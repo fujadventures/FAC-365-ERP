@@ -1,0 +1,29 @@
+import type { Project, ProjectTask } from '@/types';
+
+export const INITIAL_PROJECTS: Project[] = [
+  { id: 'PRJ-001', name: 'Wadi Wurayah Trail Upgrade', status: 'In Progress', priority: 'High', budget: 850000, spent: 612000, completion: 72, pm: 'Salem Al Neyadi', dept: 'Destination', startDate: '2025-01-15', endDate: '2025-09-30', team: ['Salem Al Neyadi', 'Khalifa Al Ketbi', 'Noura Al Ketbi'], desc: 'Full upgrade of Wadi Wurayah hiking trail including signage, rest stops, and safety rails' },
+  { id: 'PRJ-002', name: 'Visitor Centre Renovation', status: 'On Hold', priority: 'Medium', budget: 420000, spent: 187000, completion: 44, pm: 'Sara Al Nuaimi', dept: 'Admin', startDate: '2025-02-01', endDate: '2025-08-15', team: ['Sara Al Nuaimi', 'Lamia Al Shamsi', 'Admin Team'], desc: 'Complete renovation of the main visitor centre lobby and exhibition hall' },
+  { id: 'PRJ-003', name: 'GPS Tracking System Deploy', status: 'In Progress', priority: 'High', budget: 220000, spent: 198000, completion: 90, pm: 'Omar Al Dhaheri', dept: 'IT', startDate: '2025-03-01', endDate: '2025-06-30', team: ['Omar Al Dhaheri', 'Mohammed Arshed'], desc: 'Deploy GPS tracking devices on all ranger vehicles and hiking equipment' },
+  { id: 'PRJ-004', name: 'ERP Oracle Integration Phase 2', status: 'Planning', priority: 'Medium', budget: 380000, spent: 12000, completion: 3, pm: 'Omar Al Dhaheri', dept: 'IT', startDate: '2025-07-01', endDate: '2026-01-31', team: ['Omar Al Dhaheri', 'Mohammed Arshed', 'IT Team'], desc: 'Phase 2 of Oracle ERP integration — financial modules and HRIS sync' },
+  { id: 'PRJ-005', name: 'Solar Power Installation', status: 'In Progress', priority: 'High', budget: 650000, spent: 422000, completion: 65, pm: 'Khalid Al Hammadi', dept: 'Facilities', startDate: '2025-04-01', endDate: '2025-10-31', team: ['Khalid Al Hammadi', 'Facilities Team'], desc: 'Install solar panels across all centre buildings to reduce grid dependency' },
+  { id: 'PRJ-006', name: 'MTB Trail Network Expansion', status: 'Planning', priority: 'Medium', budget: 280000, spent: 8000, completion: 5, pm: 'Faisal Al Bloushi', dept: 'Rangers', startDate: '2025-08-01', endDate: '2026-02-28', team: ['Faisal Al Bloushi', 'Abdullah Al Qubaisi', 'Hamad Al Rashidi'], desc: 'Expand MTB trail network with 3 new intermediate-level trails' },
+  { id: 'PRJ-007', name: 'Climbing Wall Indoor Facility', status: 'In Progress', priority: 'Medium', budget: 320000, spent: 142000, completion: 44, pm: 'Mohammed Al Zaabi', dept: 'Training', startDate: '2025-05-01', endDate: '2025-12-31', team: ['Mohammed Al Zaabi', 'Noura Al Ketbi', 'Training Team'], desc: 'Construct indoor climbing wall facility at the training centre' },
+];
+
+export const INITIAL_PROJECT_TASKS: ProjectTask[] = [
+  { id: 'TSK-001', projectId: 'PRJ-001', task: 'Trail surface assessment', assignee: 'Salem Al Neyadi', status: 'Completed', priority: 'High', dueDate: '2025-02-15', estimatedHrs: 40, actualHrs: 38 },
+  { id: 'TSK-002', projectId: 'PRJ-001', task: 'Install safety rails on steep sections', assignee: 'Khalifa Al Ketbi', status: 'In Progress', priority: 'High', dueDate: '2025-06-30', estimatedHrs: 120, actualHrs: 85 },
+  { id: 'TSK-003', projectId: 'PRJ-001', task: 'Design and install trail signage', assignee: 'Noura Al Ketbi', status: 'In Progress', priority: 'Medium', dueDate: '2025-07-15', estimatedHrs: 60, actualHrs: 42 },
+  { id: 'TSK-004', projectId: 'PRJ-001', task: 'Build rest stop shelters', assignee: 'Salem Al Neyadi', status: 'Pending', priority: 'Low', dueDate: '2025-08-30', estimatedHrs: 80, actualHrs: 0 },
+  { id: 'TSK-005', projectId: 'PRJ-002', task: 'Lobby demolition and waste removal', assignee: 'Lamia Al Shamsi', status: 'Completed', priority: 'High', dueDate: '2025-03-15', estimatedHrs: 60, actualHrs: 55 },
+  { id: 'TSK-006', projectId: 'PRJ-002', task: 'Electrical rewiring', assignee: 'Admin Team', status: 'On Hold', priority: 'High', dueDate: '2025-05-30', estimatedHrs: 100, actualHrs: 30 },
+  { id: 'TSK-007', projectId: 'PRJ-002', task: 'Exhibition hall design and fitout', assignee: 'Sara Al Nuaimi', status: 'Pending', priority: 'Medium', dueDate: '2025-07-31', estimatedHrs: 150, actualHrs: 0 },
+  { id: 'TSK-008', projectId: 'PRJ-003', task: 'Install GPS units on vehicles', assignee: 'Omar Al Dhaheri', status: 'Completed', priority: 'High', dueDate: '2025-04-30', estimatedHrs: 40, actualHrs: 36 },
+  { id: 'TSK-009', projectId: 'PRJ-003', task: 'GPS software configuration', assignee: 'Mohammed Arshed', status: 'Completed', priority: 'High', dueDate: '2025-05-15', estimatedHrs: 30, actualHrs: 28 },
+  { id: 'TSK-010', projectId: 'PRJ-003', task: 'Staff training on GPS system', assignee: 'Omar Al Dhaheri', status: 'In Progress', priority: 'Medium', dueDate: '2025-06-20', estimatedHrs: 20, actualHrs: 12 },
+  { id: 'TSK-011', projectId: 'PRJ-005', task: 'Solar panel procurement', assignee: 'Khalid Al Hammadi', status: 'Completed', priority: 'High', dueDate: '2025-05-15', estimatedHrs: 30, actualHrs: 25 },
+  { id: 'TSK-012', projectId: 'PRJ-005', task: 'Roof structural assessment', assignee: 'Facilities Team', status: 'Completed', priority: 'High', dueDate: '2025-05-30', estimatedHrs: 20, actualHrs: 18 },
+  { id: 'TSK-013', projectId: 'PRJ-005', task: 'Panel installation - Phase 1', assignee: 'Khalid Al Hammadi', status: 'In Progress', priority: 'High', dueDate: '2025-08-31', estimatedHrs: 200, actualHrs: 110 },
+  { id: 'TSK-014', projectId: 'PRJ-007', task: 'Site preparation and foundation', assignee: 'Mohammed Al Zaabi', status: 'Completed', priority: 'High', dueDate: '2025-06-15', estimatedHrs: 80, actualHrs: 72 },
+  { id: 'TSK-015', projectId: 'PRJ-007', task: 'Climbing wall structure installation', assignee: 'Training Team', status: 'In Progress', priority: 'High', dueDate: '2025-09-30', estimatedHrs: 160, actualHrs: 65 },
+];

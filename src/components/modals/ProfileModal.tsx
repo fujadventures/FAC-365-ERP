@@ -1,0 +1,214 @@
+'use client';
+
+import { useState } from 'react';
+import { useERP } from '@/context/ERPContext';
+
+const AVATAR_OPTIONS = [
+  { initials: '👤', color: '#005172' },
+  { initials: '👨‍💼', color: '#A85622' },
+  { initials: '👩‍💼', color: '#4B471A' },
+  { initials: '👨‍💻', color: '#1A6B4A' },
+  { initials: '👩‍💻', color: '#6E6A28' },
+  { initials: '🧑‍🏫', color: '#0D9488' },
+  { initials: '👨‍🔧', color: '#C46A35' },
+  { initials: '👩‍🔧', color: '#7A3B15' },
+  { initials: '🧑‍💼', color: '#DC2626' },
+  { initials: '👨‍🎓', color: '#6366F1' },
+  { initials: '👩‍🎓', color: '#8B5CF6' },
+  { initials: '🧑‍✈️', color: '#005172' },
+];
+
+export function ProfileModal() {
+  const { profileModalOpen, closeProfileModal, currentUser, updateCurrentUser } = useERP();
+  const [editMode, setEditMode] = useState(false);
+  const [name, setName] = useState(currentUser?.name || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState('');
+  const [avatar, setAvatar] = useState(currentUser?.avatar || '👤');
+  const [avatarColor, setAvatarColor] = useState('#005172');
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  if (!profileModalOpen || !currentUser) return null;
+
+  const handleSave = () => {
+    updateCurrentUser({ name, email, avatar });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+    setEditMode(false);
+  };
+
+  return (
+    <div className="modal-overlay" onClick={closeProfileModal}>
+      <div className="emp-modal-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="emp-modal-head" style={{ padding: '20px 24px' }}>
+          <div style={{ position: 'relative' }}>
+            <div
+              className="emp-modal-avatar"
+              style={{
+                width: 64, height: 64, fontSize: 28,
+                background: `linear-gradient(135deg, ${avatarColor}, ${avatarColor}88)`,
+                cursor: editMode ? 'pointer' : 'default',
+              }}
+              onClick={() => editMode && setShowAvatarPicker(!showAvatarPicker)}
+            >
+              {avatar}
+            </div>
+            {editMode && (
+              <button
+                style={{
+                  position: 'absolute', bottom: -2, right: -2,
+                  background: '#fff', border: '2px solid var(--border)',
+                  borderRadius: '50%', width: 24, height: 24, fontSize: 12,
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+                onClick={() => setShowAvatarPicker(!showAvatarPicker)}
+                title="Change picture"
+              >
+                📷
+              </button>
+            )}
+            {showAvatarPicker && (
+              <div style={{
+                position: 'absolute', top: '100%', left: 0, marginTop: 8,
+                background: 'var(--card)', border: '1px solid var(--card-border)',
+                borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,.2)',
+                padding: 12, zIndex: 10, width: 220, display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)', gap: 6,
+              }}>
+                {AVATAR_OPTIONS.map(opt => (
+                  <button key={opt.initials}
+                    style={{
+                      width: 44, height: 44, borderRadius: '50%', border: avatar === opt.initials ? '3px solid var(--burnt)' : '2px solid transparent',
+                      cursor: 'pointer', fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      background: `${opt.color}22`,
+                    }}
+                    onClick={() => { setAvatar(opt.initials); setAvatarColor(opt.color); setShowAvatarPicker(false); }}
+                  >
+                    {opt.initials}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="emp-modal-info" style={{ flex: 1 }}>
+            {editMode ? (
+              <input className="form-input" value={name} onChange={e => setName(e.target.value)}
+                style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }} placeholder="Full name" />
+            ) : (
+              <div className="emp-modal-name" style={{ fontSize: 17 }}>{currentUser.name}</div>
+            )}
+            <div className="emp-modal-role">{currentUser.role} — {currentUser.dept}</div>
+            {editMode ? (
+              <input className="form-input" value={email} onChange={e => setEmail(e.target.value)}
+                style={{ fontSize: 11, marginTop: 4 }} placeholder="Email" />
+            ) : (
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{currentUser.email}</div>
+            )}
+          </div>
+          <button className="emp-modal-close" onClick={closeProfileModal}>✕</button>
+        </div>
+
+        {/* Body */}
+        <div className="emp-modal-body">
+          <div className="emp-modal-section">
+            <div className="emp-modal-section-title">Account Information</div>
+            <div className="emp-modal-details">
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Username</span>
+                <span className="emp-detail-value">{currentUser.username}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Role</span>
+                <span className="emp-detail-value">{currentUser.role}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Department</span>
+                <span className="emp-detail-value">{currentUser.dept}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Email</span>
+                <span className="emp-detail-value">{currentUser.email}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Phone</span>
+                <span className="emp-detail-value">{phone || 'Not set'}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Status</span>
+                <span className="emp-detail-value" style={{ color: '#1A6B4A' }}>{currentUser.status}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">Last Login</span>
+                <span className="emp-detail-value" style={{ fontSize: 10 }}>{currentUser.lastLogin || 'First login'}</span>
+              </div>
+              <div className="emp-detail-item">
+                <span className="emp-detail-label">User ID</span>
+                <span className="emp-detail-value td-mono" style={{ fontSize: 10 }}>{currentUser.id}</span>
+              </div>
+            </div>
+          </div>
+
+          {editMode && (
+            <div className="emp-modal-section">
+              <div className="emp-modal-section-title">Edit Profile</div>
+              <div className="form-row" style={{ marginBottom: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Full Name</label>
+                  <input className="form-input" value={name} onChange={e => setName(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Email</label>
+                  <input className="form-input" value={email} onChange={e => setEmail(e.target.value)} />
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label className="form-label">Phone</label>
+                  <input className="form-input" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+971 XX XXX XXXX" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Profile Picture</label>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {AVATAR_OPTIONS.slice(0, 6).map(opt => (
+                      <button key={opt.initials} onClick={() => { setAvatar(opt.initials); setAvatarColor(opt.color); }}
+                        style={{
+                          width: 36, height: 36, borderRadius: '50%', border: avatar === opt.initials ? '3px solid var(--burnt)' : '2px solid var(--border)',
+                          cursor: 'pointer', fontSize: 16, background: `${opt.color}22`,
+                        }}>{opt.initials}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* AI Assistant Info */}
+          <div className="emp-modal-section">
+            <div className="emp-modal-section-title">AI Assistant Access</div>
+            <div style={{ padding: '10px 14px', background: 'linear-gradient(135deg, #2A2510, #A85622)', borderRadius: 10, color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>🤖 Your AI Assistant</div>
+              <div>Ask me about budgets, KPIs, employee data, permits, projects, or generate department reports. My data is limited to {currentUser.dept} department.</div>
+              <div style={{ marginTop: 6, opacity: 0.8, fontSize: 11 }}>Click the 🤖 AI Assistant button in the header to start.</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: '14px 24px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          {editMode ? (
+            <>
+              <button className="btn-cancel" onClick={() => { setEditMode(false); setName(currentUser.name); setEmail(currentUser.email); setAvatar(currentUser.avatar); }}>Cancel</button>
+              <button className="btn-submit" onClick={handleSave}>
+                {saved ? '✅ Saved!' : 'Save Changes'}
+              </button>
+            </>
+          ) : (
+            <button className="btn-primary" onClick={() => setEditMode(true)}>✏️ Edit Profile</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

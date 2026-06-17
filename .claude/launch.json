@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fujaira-erp",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000,
+      "env": {
+        "PATH": "/usr/local/opt/node@20/bin:/usr/local/bin:/usr/bin:/bin"
+      }
+    }
+  ]
+}

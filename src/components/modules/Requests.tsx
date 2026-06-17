@@ -1,0 +1,895 @@
+'use client';
+
+import { useState } from 'react';
+import { useERP } from '@/context/ERPContext';
+import { USERS, getManager } from '@/data/users';
+import { DEPT_TO_MODULE } from '@/data/constants';
+import type { ERPRequest } from '@/types';
+
+const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+const DEPT_MAP: Record<string, string> = {
+  administration: 'Administration', strategy: 'Strategy & Innovation',
+  finance: 'Finance & Accounts', hr: 'Human Resources',
+  assets: 'Asset Management', permits: 'Permit Management',
+  marketing: 'Marketing & Events', it: 'IT & System Admin',
+  destination: 'Destination Admin', rangers: 'Ranger Operations',
+  exploration: 'Exploration Office', training: 'Training Management',
+  projects: 'Project Management', documents: 'Document Management',
+  oracle: 'Oracle ERP Sync', support: 'Support', management: 'Management',
+};
+
+const STATUS_FLOW = [
+  'Pending Department Approval', 'Assigned', 'In Progress',
+  'Pending Final Approval', 'Completed', 'Closed',
+  'Rejected', 'On Hold', 'Under Review', 'Reopened',
+];
+
+const priorityColor = (p: string) => {
+  const m: Record<string, string> = { Low: '#6E6A28', Medium: '#C8960A', High: '#EA580C', Urgent: '#B83030' };
+  return m[p] || '#888';
+};
+
+const statusBadge = (s: string) => {
+  const m: Record<string, string> = {
+    'Pending Department Approval': 'badge-gold', Assigned: 'badge-blue',
+    'In Progress': 'badge-burnt', 'Pending Final Approval': 'badge-gold',
+    Completed: 'badge-green', Closed: 'badge-gray', Rejected: 'badge-red',
+    'On Hold': 'badge-gray', 'Under Review': 'badge-purple', Reopened: 'badge-orange',
+  };
+  return <span className={`badge ${m[s] || 'badge-gray'}`}>{s}</span>;
+};
+
+export default function Requests() {
+  const {
+    currentUser, requests, notifications, openReqModal,
+    updateRequest, addComment, addNotification, addAuditLog,
+    markNotifRead, markAllNotifRead, lang,
+  } = useERP();
+
+  const [tab, setTab] = useState<'mine' | 'assigned' | 'approvals' | 'dept' | 'progress' | 'onhold' | 'completed' | 'closed' | 'reports'>('mine');
+
+  const canViewRequest = (req: ERPRequest) => {
+    if (!currentUser) return false;
+    if (currentUser.role === 'Super Admin') return true;
+    if (req.submittedBy === currentUser.username) return true;
+    if (req.assignedOfficer === currentUser.username) return true;
+    if (currentUser.role === 'Manager' || currentUser.role === 'Super Admin') {
+      if (DEPT_TO_MODULE[currentUser.dept] === req.targetDept) return true;
+    }
+    return false;
+  };
+
+  const [viewReq, setViewReq] = useState<ERPRequest | null>(null);
+
+  const openViewReq = (req: ERPRequest) => {
+    if (canViewRequest(req)) setViewReq(req);
+  };
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterPriority, setFilterPriority] = useState('');
+  const [filterDept, setFilterDept] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [editMode, setEditMode] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [actionNote, setActionNote] = useState('');
+  const [actionFile, setActionFile] = useState('');
+
+  const myRequests = requests.filter(r => r.submittedBy === currentUser?.username);
+  const assignedToMe = requests.filter(r => r.assignedOfficer === currentUser?.username && r.submittedBy !== currentUser?.username);
+  const pendingApprovals = requests.filter(r => {
+    if (!currentUser) return false;
+    const isDeptApproval = r.status === 'Pending Department Approval';
+    const isFinalApproval = r.status === 'Pending Final Approval';
+    const isMgr = currentUser.role === 'Manager' || currentUser.role === 'Super Admin';
+    const isDeptMgr = isMgr && DEPT_TO_MODULE[currentUser.dept] === r.targetDept;
+    const isSubmitterMgr = getManager(USERS.find(u => u.username === r.submittedBy)!)?.username === currentUser.username;
+    const isSuperAdmin = currentUser.role === 'Super Admin';
+    return (isDeptApproval && (isDeptMgr || isSuperAdmin)) || (isFinalApproval && (isSubmitterMgr || isSuperAdmin));
+  });
+  const deptRequests = requests.filter(r => {
+    if (!currentUser) return false;
+    if (currentUser.role === 'Super Admin') return true;
+    return DEPT_TO_MODULE[currentUser.dept || ''] === r.targetDept;
+  });
+  const inProgressReqs = requests.filter(r =>
+    r.status === 'In Progress' && (r.submittedBy === currentUser?.username || r.assignedOfficer === currentUser?.username)
+  );
+  const onHoldReqs = requests.filter(r =>
+    r.status === 'On Hold' && (r.submittedBy === currentUser?.username || r.assignedOfficer === currentUser?.username)
+  );
+  const completedReqs = requests.filter(r =>
+    r.status === 'Completed' && (r.submittedBy === currentUser?.username || r.assignedOfficer === currentUser?.username)
+  );
+  const closedReqs = requests.filter(r =>
+    r.status === 'Closed' && (r.submittedBy === currentUser?.username || r.assignedOfficer === currentUser?.username)
+  );
+
+  const addHistoryEntry = (action: string, details?: string) => ({
+    action, user: currentUser!.username, userName: currentUser!.name,
+    date: now(), details: actionNote ? `${details} — ${actionNote}` : details,
+  });
+
+  const clearAction = () => { setActionNote(''); setActionFile(''); };
+
+  const baseFiltered = tab === 'mine' ? myRequests : tab === 'assigned' ? assignedToMe : tab === 'approvals' ? pendingApprovals : tab === 'dept' ? deptRequests : tab === 'progress' ? inProgressReqs : tab === 'onhold' ? onHoldReqs : tab === 'completed' ? completedReqs : tab === 'closed' ? closedReqs : [];
+  const filtered = baseFiltered.filter(r => {
+    const s = search.toLowerCase();
+    if (s && !r.title.toLowerCase().includes(s) && !r.submittedName.toLowerCase().includes(s) && !r.id.toLowerCase().includes(s)) return false;
+    if (filterStatus && r.status !== filterStatus) return false;
+    if (filterPriority && r.priority !== filterPriority) return false;
+    if (filterDept) {
+      const deptLabel = DEPT_MAP[r.targetDept] || r.targetDept;
+      if (!deptLabel.toLowerCase().includes(filterDept.toLowerCase())) return false;
+    }
+    return true;
+  });
+
+  const myNotifs = notifications.filter(n => n.user === currentUser?.username && !n.read);
+  const userList = USERS.filter(u => u.username !== currentUser?.username);
+
+  const [assignOfficer, setAssignOfficer] = useState('');
+  const [finalApprover, setFinalApprover] = useState('');
+  const [transferDept, setTransferDept] = useState('');
+  const [rejectTarget, setRejectTarget] = useState<ERPRequest | null>(null);
+  const [rejectAction, setRejectAction] = useState<'dept' | 'officer' | 'additional' | 'final'>('dept');
+  const [rejectRemarks, setRejectRemarks] = useState('');
+  const openRejectModal = (req: ERPRequest, action: 'dept' | 'officer' | 'additional' | 'final') => {
+    setRejectTarget(req);
+    setRejectAction(action);
+    setRejectRemarks('');
+  };
+  const confirmReject = () => {
+    if (!rejectTarget) return;
+    const remarks = rejectRemarks.trim() || 'No remarks provided';
+    switch (rejectAction) {
+      case 'dept': handleDeptReject(rejectTarget, remarks); break;
+      case 'officer': handleOfficerReject(rejectTarget, remarks); break;
+      case 'additional': handleRejectAdditional(rejectTarget, remarks); break;
+      case 'final': handleRejectFinal(rejectTarget, remarks); break;
+    }
+    setRejectTarget(null);
+    setViewReq(null);
+  };
+
+  const handleDeptApprove = (req: ERPRequest) => {
+    const officer = assignOfficer || req.assignedOfficer || currentUser?.username;
+    if (!officer) return;
+    const officerUser = USERS.find(u => u.username === officer);
+    if (!officerUser) return;
+    const details = `Approved by ${currentUser!.name}, assigned to ${officerUser.name}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Assigned', details)];
+    updateRequest(req.id, { status: 'Assigned', assignedOfficer: officer, officerName: officerUser.name, assignedTo: officer, assignedName: officerUser.name, managerApproval: 'Approved', history });
+    addNotification({ message: `Request "${req.title}" assigned to you`, user: officer, read: false, date: now(), requestId: req.id });
+    addNotification({ message: `Your request "${req.title}" was approved and assigned`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Department Approved & Assigned', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+    setAssignOfficer('');
+  };
+
+  const handleDeptReject = (req: ERPRequest, remarks: string) => {
+    const details = `Rejected by department manager ${currentUser!.name}. Remarks: ${remarks}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Rejected', details)];
+    updateRequest(req.id, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now(), history });
+    addNotification({ message: `Your request "${req.title}" was rejected. Remarks: ${remarks}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Department Rejected', module: 'Requests', ip: '127.0.0.1' });
+    if (remarks) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection remarks: ${remarks}`, date: now() });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleOfficerAccept = (req: ERPRequest) => {
+    const details = `${currentUser!.name} accepted the assignment` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('In Progress', details)];
+    updateRequest(req.id, { status: 'In Progress', history });
+    addNotification({ message: `${currentUser!.name} accepted request "${req.title}"`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Accepted Assignment', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleOfficerReject = (req: ERPRequest, remarks: string) => {
+    const details = `${currentUser!.name} rejected the assignment. Remarks: ${remarks}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Rejected', details)];
+    updateRequest(req.id, { status: 'Pending Department Approval', assignedOfficer: null, officerName: '', assignedTo: null, assignedName: '', history });
+    addNotification({ message: `${currentUser!.name} rejected assignment for "${req.title}". Remarks: ${remarks}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    // Notify department manager
+    const deptMgr = USERS.find(u => DEPT_TO_MODULE[u.dept] === req.targetDept && (u.role === 'Manager' || u.role === 'Super Admin'));
+    if (deptMgr) addNotification({ message: `Assignment rejected for "${req.title}" by ${currentUser!.name}. Remarks: ${remarks}`, user: deptMgr.username, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Rejected Assignment', module: 'Requests', ip: '127.0.0.1' });
+    if (remarks) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection remarks: ${remarks}`, date: now() });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleEditRequest = (req: ERPRequest) => {
+    setEditTitle(req.title);
+    setEditDesc(req.description || '');
+    setEditMode(true);
+  };
+
+  const handleSaveEdit = (req: ERPRequest) => {
+    const history = [...(req.history || []), addHistoryEntry('Edited', 'Request title/description updated')];
+    updateRequest(req.id, { title: editTitle, description: editDesc, history });
+    setEditMode(false);
+    addAuditLog({ user: currentUser!.username, action: 'Edited Request', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  const handleMarkUnderReview = (req: ERPRequest) => {
+    const details = `${currentUser!.name} marked as under review` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Under Review', details)];
+    updateRequest(req.id, { status: 'Under Review', history });
+    addAuditLog({ user: currentUser!.username, action: 'Marked Under Review', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handlePutOnHold = (req: ERPRequest) => {
+    const details = `${currentUser!.name} put request on hold` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('On Hold', details)];
+    updateRequest(req.id, { status: 'On Hold', history });
+    addAuditLog({ user: currentUser!.username, action: 'Request On Hold', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleResume = (req: ERPRequest) => {
+    const details = `${currentUser!.name} resumed the request` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('In Progress', details)];
+    updateRequest(req.id, { status: 'In Progress', history });
+    addAuditLog({ user: currentUser!.username, action: 'Resumed Request', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handlePendingAddApproval = (req: ERPRequest) => {
+    const details = `${currentUser!.name} requested additional approval` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Pending Additional Approval', details)];
+    updateRequest(req.id, { status: 'Pending Additional Approval', history });
+    addAuditLog({ user: currentUser!.username, action: 'Requested Additional Approval', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleApproveAdditional = (req: ERPRequest) => {
+    const details = `${currentUser!.name} approved additional approval` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('In Progress', details)];
+    updateRequest(req.id, { status: 'In Progress', history });
+    addAuditLog({ user: currentUser!.username, action: 'Approved Additional', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleRejectAdditional = (req: ERPRequest, remarks: string) => {
+    const details = `${currentUser!.name} rejected additional approval. Remarks: ${remarks}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Rejected', details)];
+    updateRequest(req.id, { status: 'Rejected', resolvedDate: now(), history });
+    addNotification({ message: `Request "${req.title}" was rejected. Remarks: ${remarks}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Rejected Additional', module: 'Requests', ip: '127.0.0.1' });
+    if (remarks) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection remarks: ${remarks}`, date: now() });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleUpdateProgress = (req: ERPRequest, pct: number) => {
+    const details = `Progress updated to ${pct}%` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Progress Update', details)];
+    updateRequest(req.id, { progress: pct, history });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleTransferDept = (req: ERPRequest) => {
+    if (!transferDept) return;
+    const newManager = USERS.find(u => DEPT_TO_MODULE[u.dept] === transferDept && u.role === 'Manager');
+    const details = `Transferred to ${transferDept} by ${currentUser!.name}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Department Transfer', details)];
+    updateRequest(req.id, { targetDept: transferDept, managerName: newManager?.name || '—', status: 'Pending Department Approval', assignedOfficer: null, officerName: '', assignedTo: null, assignedName: '', history });
+    addNotification({ message: `Request "${req.title}" transferred to ${transferDept}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    if (newManager) addNotification({ message: `Request "${req.title}" needs your approval`, user: newManager.username, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Transferred Department', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+    setTransferDept('');
+  };
+
+  const handleSubmitForApproval = (req: ERPRequest, targetUser?: string) => {
+    const target = targetUser || finalApprover || getManager(USERS.find(u => u.username === req.submittedBy)!)?.username || '';
+    const targetName = USERS.find(u => u.username === target)?.name || target;
+    const details = `${currentUser!.name} submitted for final approval to ${targetName}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Pending Final Approval', details)];
+    updateRequest(req.id, { status: 'Pending Final Approval', history });
+    if (target) addNotification({ message: `Request "${req.title}" is ready for your approval`, user: target, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Submitted for Final Approval', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+    setFinalApprover('');
+  };
+
+  const handleApproveFinal = (req: ERPRequest) => {
+    const details = `${currentUser!.name} approved final` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Completed', details)];
+    updateRequest(req.id, { status: 'Completed', resolvedDate: now(), history });
+    addNotification({ message: `Your request "${req.title}" has been approved and completed`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Final Approval', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleRejectFinal = (req: ERPRequest, remarks: string) => {
+    const details = `${currentUser!.name} rejected final approval. Remarks: ${remarks}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('In Progress', details)];
+    updateRequest(req.id, { status: 'In Progress', history });
+    addNotification({ message: `Request "${req.title}" needs more work. Remarks: ${remarks}`, user: req.assignedOfficer || req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Rejected Final Approval', module: 'Requests', ip: '127.0.0.1' });
+    if (remarks) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection remarks: ${remarks}`, date: now() });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleCloseReq = (req: ERPRequest) => {
+    const details = `${currentUser!.name} closed the request` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Closed', details)];
+    updateRequest(req.id, { status: 'Closed', history });
+    addAuditLog({ user: currentUser!.username, action: 'Closed Request', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleReopen = (req: ERPRequest) => {
+    const details = `${currentUser!.name} reopened the request` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Reopened', details)];
+    updateRequest(req.id, { status: 'Reopened', resolvedDate: null, history });
+    addAuditLog({ user: currentUser!.username, action: 'Reopened Request', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const [statusUpdate, setStatusUpdate] = useState('');
+  const handleStatusOverride = (req: ERPRequest) => {
+    if (!statusUpdate) return;
+    const details = `Status changed by ${currentUser!.name}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry(statusUpdate, details)];
+    updateRequest(req.id, { status: statusUpdate, history });
+    setStatusUpdate('');
+    addAuditLog({ user: currentUser!.username, action: `Status Override: ${statusUpdate}`, module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const addReqComment = () => {
+    if (!viewReq || !commentText.trim() || !currentUser) return;
+    addComment(viewReq.id, { requestId: viewReq.id, user: currentUser.username, userName: currentUser.name, message: commentText.trim(), date: now() });
+    setCommentText('');
+  };
+
+  return (
+    <div className="module-content">
+      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#0D9488,#005172)', marginBottom: 24 }}>
+        <div className="dept-hero-content">
+          <div className="dept-hero-title">📨 Request Management</div>
+          <div className="dept-hero-sub">Full lifecycle approval workflow system</div>
+          <div className="dept-hero-stats">
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{myRequests.length}</span><span className="dept-hero-stat-lbl">My Requests</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingApprovals.length}</span><span className="dept-hero-stat-lbl">Pending Approvals</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{assignedToMe.length}</span><span className="dept-hero-stat-lbl">Assigned to Me</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{requests.filter(r => r.status === 'Rejected').length}</span><span className="dept-hero-stat-lbl">Rejected</span></div>
+          </div>
+        </div>
+      </div>
+
+      {/* Notifications */}
+      {myNotifs.length > 0 && (
+        <div className="card" style={{ marginBottom: 16, padding: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <span className="section-label" style={{ margin: 0 }}>🔔 Notifications ({myNotifs.length})</span>
+            <button className="btn-sm" onClick={() => currentUser && markAllNotifRead(currentUser.username)}>Mark all read</button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {myNotifs.slice(0, 5).map(n => (
+              <div key={n.id} className="alert-item" style={{ cursor: 'pointer', padding: '6px 10px' }} onClick={() => markNotifRead(n.id)}>
+                <span style={{ flex: 1, fontSize: 11, color: 'var(--text-main)' }}>{n.message}</span>
+                <span style={{ fontSize: 10, color: 'var(--muted)' }}>{n.date}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div className="tab-bar" style={{ margin: 0, gap: 2 }}>
+          {(['mine', 'assigned', 'approvals', 'dept', 'progress', 'onhold', 'completed', 'closed', 'reports'] as const).map(t => (
+            <button key={t} className={`tab-btn ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}
+              style={Object.assign({ padding: '6px 10px', fontSize: 11 }, tab === t ? { background: '#0D9488', color: '#fff', borderColor: '#0D9488' } : {})}>
+              {t === 'mine' ? `📋 My` : t === 'assigned' ? `📌 Assigned (${assignedToMe.length})` : t === 'approvals' ? `⏳ Approval (${pendingApprovals.length})` : t === 'dept' ? `🏢 Dept` : t === 'progress' ? `🔄 In Progress (${inProgressReqs.length})` : t === 'onhold' ? `⏸ On Hold (${onHoldReqs.length})` : t === 'completed' ? `✅ Completed (${completedReqs.length})` : t === 'closed' ? `📁 Closed (${closedReqs.length})` : `📊 Reports`}
+            </button>
+          ))}
+        </div>
+        <button className="btn-primary" onClick={openReqModal}>+ New Request</button>
+      </div>
+
+      {/* Filters */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <select className="form-input" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ flex: 1, minWidth: 130, padding: '8px 10px', fontSize: 12 }}>
+          <option value="">All Statuses</option>
+          {STATUS_FLOW.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className="form-input" value={filterPriority} onChange={e => setFilterPriority(e.target.value)} style={{ flex: 1, minWidth: 110, padding: '8px 10px', fontSize: 12 }}>
+          <option value="">All Priorities</option>
+          {['Low', 'Medium', 'High', 'Urgent'].map(p => <option key={p} value={p}>{p}</option>)}
+        </select>
+        <select className="form-input" value={filterDept} onChange={e => setFilterDept(e.target.value)} style={{ flex: 1, minWidth: 150, padding: '8px 10px', fontSize: 12 }}>
+          <option value="">All Departments</option>
+          {Object.entries(DEPT_MAP).map(([k, v]) => <option key={k} value={v}>{v}</option>)}
+        </select>
+        {(filterStatus || filterPriority || filterDept) && (
+          <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030', padding: '8px 12px', alignSelf: 'flex-end' }} onClick={() => { setFilterStatus(''); setFilterPriority(''); setFilterDept(''); }}>Clear</button>
+        )}
+      </div>
+
+      <input className="form-input" placeholder="Search by ID, title, or submitter..." value={search}
+        onChange={e => setSearch(e.target.value)} style={{ marginBottom: 14, padding: '10px 14px', width: '100%' }} />
+
+      {filtered.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
+          <div style={{ fontSize: 40, marginBottom: 12 }}>📭</div>
+          <div style={{ color: 'var(--text-sub)', fontSize: 14 }}>
+            {tab === 'mine' ? 'No requests yet. Click "+ New Request" to create one.' :
+             tab === 'assigned' ? 'No requests assigned to you.' :
+             tab === 'approvals' ? 'No pending approvals.' :
+             tab === 'dept' ? 'No department requests.' :
+             tab === 'progress' ? 'No requests in progress.' :
+             tab === 'onhold' ? 'No requests on hold.' :
+             tab === 'completed' ? 'No completed requests.' :
+             tab === 'closed' ? 'No closed requests.' : 'No data available.'}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {filtered.map(req => (
+            <div key={req.id} className="card" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => openViewReq(req)}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 160 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
+                    <span className="td-mono" style={{ fontSize: 10 }}>{req.id}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-main)' }}>{req.title}</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, color: priorityColor(req.priority), padding: '1px 6px', borderRadius: 4, background: `${priorityColor(req.priority)}18` }}>
+                      {req.priority}
+                    </span>
+                    {req.attachments?.length ? (
+                      <span style={{ fontSize: 12, cursor: 'pointer', display: 'inline-flex', gap: 2 }} title={`${req.attachments.length} file(s)`} onClick={e => e.stopPropagation()}>
+                        {req.attachments.map((_, i) => <span key={i}>📎</span>)}
+                      </span>
+                    ) : req.attachmentData ? (
+                      <a href={req.attachmentData} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: 12, textDecoration: 'none' }}>📎</a>
+                    ) : req.attachmentName ? <span style={{ fontSize: 12 }}>📎</span> : null}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-sub)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <span>{req.submittedName}</span>
+                    <span>→ {DEPT_MAP[req.targetDept] || req.targetDept}</span>
+                    <span>{req.date}</span>
+                    {req.dueDate && <span style={{ color: '#C53030' }}>📅 {req.dueDate}</span>}
+                  </div>
+                  <div style={{ marginTop: 4 }}>{statusBadge(req.status)}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
+                  <button className="btn-sm" style={{ background: '#f0f0f0', color: 'var(--text-main)' }} onClick={() => openViewReq(req)}>👁 View</button>
+                  {req.status === 'Pending Department Approval' && (
+                    (() => {
+                      const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
+                        (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === req.targetDept);
+                      if (!isDeptMgr) return null;
+                      const deptUsers = USERS.filter(u =>
+                        DEPT_TO_MODULE[u.dept] === req.targetDept && u.role !== 'Super Admin'
+                      );
+                      return (
+                        <>
+                          <select className="form-input" style={{ padding: '4px 6px', fontSize: 11, width: 130 }}
+                            value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)}>
+                            <option value="">Select officer…</option>
+                            {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
+                          </select>
+                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleDeptApprove(req); setViewReq(null); }} disabled={!assignOfficer}>Approve</button>
+                          <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'dept'); }}>Reject</button>
+                        </>
+                      );
+                    })()
+                  )}
+                  {req.status === 'Assigned' && req.assignedOfficer === currentUser?.username && (
+                    <>
+                      <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleOfficerAccept(req); setViewReq(null); }}>Accept</button>
+                      <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'officer'); }}>Reject</button>
+                    </>
+                  )}
+                  {req.status === 'In Progress' && req.assignedOfficer === currentUser?.username && (
+                    <>
+                      <select className="form-input" style={{ padding: '4px 6px', fontSize: 11, width: 130 }}
+                        value={finalApprover} onChange={e => setFinalApprover(e.target.value)} onClick={e => e.stopPropagation()}>
+                        <option value="">Send to…</option>
+                        {USERS.filter(u => (u.role === 'Manager' || u.role === 'Super Admin') && u.username !== currentUser?.username).map(u =>
+                          <option key={u.username} value={u.username}>{u.name}</option>
+                        )}
+                      </select>
+                      <button className="btn-sm" style={{ background: '#0D9488', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</button>
+                      <button className="btn-sm" style={{ background: '#E0EFF5', color: '#7A3B15' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</button>
+                      <button className="btn-sm" style={{ background: '#E0EFF5', color: '#005172' }} onClick={() => { handleMarkUnderReview(req); setViewReq(null); }}>Review</button>
+                      <button className="btn-sm" style={{ background: '#E0EFF5', color: '#C8960A' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</button>
+                    </>
+                  )}
+                  {req.status === 'Under Review' && req.assignedOfficer === currentUser?.username && (
+                    <>
+                      <select className="form-input" style={{ padding: '4px 6px', fontSize: 11, width: 130 }}
+                        value={finalApprover} onChange={e => setFinalApprover(e.target.value)} onClick={e => e.stopPropagation()}>
+                        <option value="">Send to…</option>
+                        {USERS.filter(u => (u.role === 'Manager' || u.role === 'Super Admin') && u.username !== currentUser?.username).map(u =>
+                          <option key={u.username} value={u.username}>{u.name}</option>
+                        )}
+                      </select>
+                      <button className="btn-sm" style={{ background: '#0D9488', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</button>
+                      <button className="btn-sm" style={{ background: '#E0EFF5', color: '#7A3B15' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</button>
+                      <button className="btn-sm" style={{ background: '#E0EFF5', color: '#C8960A' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</button>
+                    </>
+                  )}
+                  {req.status === 'On Hold' && req.assignedOfficer === currentUser?.username && (
+                    <button className="btn-sm" style={{ background: '#E0EFF5', color: '#005172' }} onClick={() => { handleResume(req); setViewReq(null); }}>Resume</button>
+                  )}
+                  {req.status === 'Pending Additional Approval' && (currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager') && (
+                    <>
+                      <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleApproveAdditional(req); setViewReq(null); }}>Approve</button>
+                      <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'additional'); }}>Reject</button>
+                    </>
+                  )}
+                  {req.status === 'Pending Final Approval' && getManager(USERS.find(u => u.username === req.submittedBy)!)?.username === currentUser?.username && (
+                    <>
+                      <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleApproveFinal(req); setViewReq(null); }}>Approve</button>
+                      <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'final'); }}>Reject</button>
+                    </>
+                  )}
+                  {req.status === 'Completed' && req.submittedBy === currentUser?.username && (
+                    <>
+                      <button className="btn-sm" onClick={() => { handleCloseReq(req); setViewReq(null); }}>Close</button>
+                      <button className="btn-sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</button>
+                    </>
+                  )}
+                  {req.status === 'Closed' && req.submittedBy === currentUser?.username && (
+                    <button className="btn-sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</button>
+                  )}
+                  {req.status === 'Rejected' && req.submittedBy === currentUser?.username && (
+                    <button className="btn-sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</button>
+                  )}
+                  {req.status === 'Reopened' && req.submittedBy === currentUser?.username && (
+                    <button className="btn-sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleEditRequest(req); }}>Edit</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Detail Modal */}
+      {viewReq && (
+        <div className="modal-overlay" onClick={() => setViewReq(null)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(640px,94vw)', maxHeight: '92vh' }}>
+            <div className="form-head">
+              <div className="form-title">📄 {viewReq.id}: {editMode ? (
+                <input className="form-input" value={editTitle} onChange={e => setEditTitle(e.target.value)} style={{ width: '70%', display: 'inline', fontSize: 14, padding: '4px 8px', marginLeft: 8 }} />
+              ) : viewReq.title}</div>
+              <button className="form-close" onClick={() => { setEditMode(false); setViewReq(null); }}>✕</button>
+            </div>
+            <div className="form-body">
+              {/* Info grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 14 }}>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Status</span><div style={{ marginTop: 2 }}>{statusBadge(viewReq.status)}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Priority</span><div style={{ fontSize: 12, fontWeight: 700, color: priorityColor(viewReq.priority), marginTop: 2 }}>{viewReq.priority}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Date</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.date}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Submitted By</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.submittedName}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Department</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.submittedDept}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Employee ID</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.submittedId}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Manager</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.managerName}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Target Dept</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{DEPT_MAP[viewReq.targetDept] || viewReq.targetDept}</div></div>
+                <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Category</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.category}</div></div>
+                {viewReq.dueDate && <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Due Date</span><div style={{ fontSize: 12, fontWeight: 600, color: '#C53030', marginTop: 2 }}>📅 {viewReq.dueDate}</div></div>}
+              </div>
+
+              {/* Manager Approval Status */}
+              <div style={{ background: 'var(--row-hover)', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12 }}>
+                <strong>Manager Approval:</strong>{' '}
+                {viewReq.managerApproval === 'Approved' ? <span style={{ color: '#1A6B4A' }}>✅ Approved</span> :
+                 viewReq.managerApproval === 'Rejected' ? <span style={{ color: '#C53030' }}>❌ Rejected</span> :
+                 <span style={{ color: '#C8960A' }}>⏳ {viewReq.managerName}</span>}
+                {viewReq.assignedOfficer && <span style={{ marginLeft: 16 }}><strong>Assigned To:</strong> {viewReq.officerName}</span>}
+                {viewReq.resolvedDate && <span style={{ marginLeft: 16 }}><strong>Resolved:</strong> {viewReq.resolvedDate}</span>}
+              </div>
+
+              {/* Description */}
+              <div style={{ marginBottom: 12 }}>
+                <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Description</span>
+                {editMode ? (
+                  <textarea className="form-input" rows={4} value={editDesc} onChange={e => setEditDesc(e.target.value)} style={{ marginTop: 4, width: '100%' }} />
+                ) : viewReq.description ? (
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{viewReq.description}</div>
+                ) : <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>No description</div>}
+              </div>
+              {viewReq.attachments?.length ? (
+                <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Attachments</span>
+                  {viewReq.attachments.map((att, i) => (
+                    <div key={i} style={{ fontSize: 12, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      📎 <a href={att.data} target="_blank" rel="noopener noreferrer" style={{ color: '#0D9488', textDecoration: 'underline', cursor: 'pointer' }}>{att.name}</a>
+                      <a href={att.data} download={att.name} style={{ color: 'var(--muted)', fontSize: 11, cursor: 'pointer' }}>⬇ Download</a>
+                    </div>
+                  ))}
+                </div>
+              ) : viewReq.attachmentData ? (
+                <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  📎 <a href={viewReq.attachmentData} target="_blank" rel="noopener noreferrer" style={{ color: '#0D9488', textDecoration: 'underline', cursor: 'pointer' }}>{viewReq.attachmentName}</a>
+                  <a href={viewReq.attachmentData} download={viewReq.attachmentName} style={{ color: 'var(--muted)', fontSize: 11, cursor: 'pointer' }}>⬇ Download</a>
+                </div>
+              ) : viewReq.attachmentName ? (
+                <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--text-main)' }}>📎 {viewReq.attachmentName}</div>
+              ) : null}
+
+              {/* History Timeline */}
+              {viewReq.history && viewReq.history.length > 0 && (
+                <div style={{ marginBottom: 14 }}>
+                  <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>History</span>
+                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto' }}>
+                    {viewReq.history.map((h, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 8px', background: 'var(--input-bg)', borderRadius: 6, fontSize: 11 }}>
+                        <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#0D9488', marginTop: 4, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{h.action}{h.details ? <span style={{ fontWeight: 400, color: 'var(--text-sub)' }}> — {h.details}</span> : ''}</div>
+                          <div style={{ color: 'var(--muted)', fontSize: 10 }}>{h.userName} · {h.date}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Comments */}
+              <div style={{ marginBottom: 12 }}>
+                <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Comments ({viewReq.comments?.length || 0})</span>
+                <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
+                  {(viewReq.comments || []).map(c => (
+                    <div key={c.id} style={{ padding: '6px 10px', background: 'var(--input-bg)', borderRadius: 6, fontSize: 11 }}>
+                      <strong>{c.userName}</strong> <span style={{ color: 'var(--muted)', fontSize: 10 }}>{c.date}</span>
+                      <div style={{ marginTop: 2, color: 'var(--text-main)' }}>{c.message}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Add comment */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+                <input className="form-input" placeholder="Add a comment..." value={commentText}
+                  onChange={e => setCommentText(e.target.value)} onKeyDown={e => e.key === 'Enter' && addReqComment()} />
+                <button className="btn-sm" onClick={addReqComment} disabled={!commentText.trim()}>Send</button>
+              </div>
+
+              {/* Action note + file */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10, alignItems: 'center' }}>
+                <input className="form-input" placeholder="Add a note to this action..." value={actionNote}
+                  onChange={e => setActionNote(e.target.value)} style={{ flex: 1 }} />
+                <input type="file" id="actionFileInput" style={{ display: 'none' }}
+                  onChange={e => { const f = e.target.files?.[0]; setActionFile(f?.name || ''); e.target.value = ''; }} />
+                <button className="btn-sm" style={{ background: '#E0EFF5', color: '#005172' }} onClick={() => document.getElementById('actionFileInput')?.click()}>
+                  📎 {actionFile ? 'Change File' : 'Attach File'}
+                </button>
+                {actionFile && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{actionFile}</span>}
+              </div>
+
+              {/* Progress bar (In Progress only) */}
+              {viewReq.status === 'In Progress' && viewReq.assignedOfficer === currentUser?.username && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
+                    <span style={{ fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Progress</span>
+                    <span>{viewReq.progress || 0}%</span>
+                  </div>
+                  <input type="range" min={0} max={100} value={viewReq.progress || 0}
+                    onChange={e => handleUpdateProgress(viewReq, Number(e.target.value))}
+                    style={{ width: '100%', accentColor: '#0D9488' }} />
+                </div>
+              )}
+
+              {/* Transfer Department (officer only) */}
+              {(viewReq.status === 'In Progress' || viewReq.status === 'Under Review' || viewReq.status === 'On Hold') && viewReq.assignedOfficer === currentUser?.username && (
+                <div style={{ display: 'flex', gap: 6, marginBottom: 10, alignItems: 'center' }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>Transfer to:</span>
+                  <select className="form-input" value={transferDept} onChange={e => setTransferDept(e.target.value)} style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}>
+                    <option value="">Select department…</option>
+                    {Object.keys(DEPT_MAP).filter(id => id !== viewReq.targetDept).map(id => <option key={id} value={id}>{DEPT_MAP[id]}</option>)}
+                  </select>
+                  <button className="btn-sm" style={{ background: '#E0EFF5', color: '#005172' }} onClick={() => { handleTransferDept(viewReq); setViewReq(null); }} disabled={!transferDept}>Transfer</button>
+                </div>
+              )}
+
+              {/* Action buttons */}
+              <div className="form-actions">
+                {viewReq.status === 'Pending Department Approval' && (
+                  (() => {
+                    const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
+                      (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === viewReq.targetDept);
+                    if (!isDeptMgr) return null;
+                    return (
+                      <>
+                          <select className="form-input" value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
+                            <option value="">Select officer…</option>
+                            {USERS.filter(u =>
+                              DEPT_TO_MODULE[u.dept] === viewReq.targetDept && u.role !== 'Super Admin'
+                            ).map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
+                        </select>
+                        <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleDeptApprove(viewReq); setViewReq(null); }} disabled={!assignOfficer}>✅ Approve & Assign</button>
+                        <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'dept'); }}>❌ Reject</button>
+                      </>
+                    );
+                  })()
+                )}
+                {viewReq.status === 'Assigned' && viewReq.assignedOfficer === currentUser?.username && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleOfficerAccept(viewReq); setViewReq(null); }}>✅ Accept</button>
+                    <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'officer'); }}>❌ Reject</button>
+                  </>
+                )}
+                {viewReq.status === 'In Progress' && viewReq.assignedOfficer === currentUser?.username && (
+                  <>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', width: '100%', marginBottom: 8 }}>
+                      <select className="form-input" value={finalApprover} onChange={e => setFinalApprover(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
+                        <option value="">Select final approver…</option>
+                        {USERS.filter(u => (u.role === 'Manager' || u.role === 'Super Admin') && u.username !== currentUser?.username).map(u =>
+                          <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>
+                        )}
+                      </select>
+                    </div>
+                    <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</button>
+                    <button className="btn-submit" style={{ background: '#7A3B15' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</button>
+                    <button className="btn-submit" style={{ background: '#005172' }} onClick={() => { handleMarkUnderReview(viewReq); setViewReq(null); }}>🔍 Review</button>
+                    <button className="btn-submit" style={{ background: '#C8960A' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</button>
+                  </>
+                )}
+                {viewReq.status === 'Under Review' && viewReq.assignedOfficer === currentUser?.username && (
+                  <>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', width: '100%', marginBottom: 8 }}>
+                      <select className="form-input" value={finalApprover} onChange={e => setFinalApprover(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
+                        <option value="">Select final approver…</option>
+                        {USERS.filter(u => (u.role === 'Manager' || u.role === 'Super Admin') && u.username !== currentUser?.username).map(u =>
+                          <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>
+                        )}
+                      </select>
+                    </div>
+                    <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</button>
+                    <button className="btn-submit" style={{ background: '#7A3B15' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</button>
+                    <button className="btn-submit" style={{ background: '#C8960A' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</button>
+                  </>
+                )}
+                {viewReq.status === 'On Hold' && viewReq.assignedOfficer === currentUser?.username && (
+                  <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleResume(viewReq); setViewReq(null); }}>▶ Resume</button>
+                )}
+                {viewReq.status === 'Pending Additional Approval' && (currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager') && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveAdditional(viewReq); setViewReq(null); }}>✅ Approve</button>
+                    <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'additional'); }}>❌ Reject</button>
+                  </>
+                )}
+                {viewReq.status === 'Pending Final Approval' && getManager(USERS.find(u => u.username === viewReq.submittedBy)!)?.username === currentUser?.username && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}>✅ Approve</button>
+                    <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'final'); }}>❌ Reject</button>
+                  </>
+                )}
+                {viewReq.status === 'Completed' && viewReq.submittedBy === currentUser?.username && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#C8960A' }} onClick={() => { handleCloseReq(viewReq); setViewReq(null); }}>🔒 Close Request</button>
+                    <button className="btn-submit" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</button>
+                  </>
+                )}
+                {viewReq.status === 'Closed' && viewReq.submittedBy === currentUser?.username && (
+                  <button className="btn-submit" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</button>
+                )}
+                {viewReq.status === 'Rejected' && viewReq.submittedBy === currentUser?.username && (
+                  <button className="btn-submit" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</button>
+                )}
+                {viewReq.status === 'Reopened' && viewReq.submittedBy === currentUser?.username && !editMode && (
+                  <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => handleEditRequest(viewReq)}>✏️ Edit</button>
+                )}
+                {editMode && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleSaveEdit(viewReq); setViewReq(null); }}>💾 Save</button>
+                    <button className="btn-cancel" onClick={() => setEditMode(false)}>Cancel</button>
+                  </>
+                )}
+                {/* Manual status override for Super Admin */}
+                {currentUser?.role === 'Super Admin' && !editMode && (
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
+                    <select className="form-input" value={statusUpdate} onChange={e => setStatusUpdate(e.target.value)} style={{ padding: '6px 8px', fontSize: 11, width: 140 }}>
+                      <option value="">Change status…</option>
+                      {STATUS_FLOW.filter(s => s !== viewReq.status).map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                    <button className="btn-sm" style={{ background: '#E0EFF5', color: '#005172' }} onClick={() => handleStatusOverride(viewReq)} disabled={!statusUpdate}>Apply</button>
+                  </div>
+                )}
+                <button className="btn-cancel" onClick={() => { setEditMode(false); setViewReq(null); }}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reports & Analytics */}
+      {tab === 'reports' && (
+        <div className="card" style={{ padding: 20 }}>
+          <span className="section-label" style={{ marginBottom: 16, display: 'block' }}>📊 Reports & Analytics</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 20 }}>
+            {[
+              { label: 'Total Requests', value: requests.length, color: '#0D9488' },
+              { label: 'Pending Department Approval', value: requests.filter(r => r.status === 'Pending Department Approval').length, color: '#C8960A' },
+              { label: 'In Progress', value: requests.filter(r => r.status === 'In Progress').length, color: '#005172' },
+              { label: 'Completed', value: requests.filter(r => r.status === 'Completed').length, color: '#1A6B4A' },
+              { label: 'Closed', value: requests.filter(r => r.status === 'Closed').length, color: '#6B7280' },
+              { label: 'Rejected', value: requests.filter(r => r.status === 'Rejected').length, color: '#C53030' },
+              { label: 'On Hold', value: requests.filter(r => r.status === 'On Hold').length, color: '#7A3B15' },
+              { label: 'Overdue', value: requests.filter(r => r.dueDate && r.dueDate < now().slice(0, 10) && r.status !== 'Completed' && r.status !== 'Closed').length, color: '#B83030' },
+            ].map(stat => (
+              <div key={stat.label} className="dept-hero-stat" style={{ textAlign: 'center', padding: 16 }}>
+                <div className="dept-hero-stat-val" style={{ color: stat.color }}>{stat.value}</div>
+                <div className="dept-hero-stat-lbl">{stat.label}</div>
+              </div>
+            ))}
+          </div>
+          <div>
+            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Requests by Priority</span>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              {['Urgent', 'High', 'Medium', 'Low'].map(p => {
+                const count = requests.filter(r => r.priority === p).length;
+                const pct = requests.length ? Math.round(count / requests.length * 100) : 0;
+                return (
+                  <div key={p} style={{ flex: 1, minWidth: 120, background: 'var(--input-bg)', borderRadius: 8, padding: 12, textAlign: 'center' }}>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: priorityColor(p) }}>{count}</div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p} ({pct}%)</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject confirmation modal */}
+      {rejectTarget && (
+        <div className="modal-overlay" onClick={() => setRejectTarget(null)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(400px,94vw)' }}>
+            <div className="form-head">
+              <div className="form-title">❌ Reject Request</div>
+              <button className="form-close" onClick={() => setRejectTarget(null)}>✕</button>
+            </div>
+            <div className="form-body">
+              <div className="form-group">
+                <label className="form-label">Remarks *</label>
+                <textarea
+                  className="form-input"
+                  rows={4}
+                  placeholder="Enter reason for rejection..."
+                  value={rejectRemarks}
+                  onChange={e => setRejectRemarks(e.target.value)}
+                  autoFocus
+                />
+              </div>
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setRejectTarget(null)}>Cancel</button>
+                <button
+                  className="btn-danger"
+                  onClick={confirmReject}
+                  disabled={!rejectRemarks.trim()}
+                >Reject</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
