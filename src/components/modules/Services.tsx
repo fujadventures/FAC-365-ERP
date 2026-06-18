@@ -1,0 +1,1042 @@
+'use client';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useERP } from '@/context/ERPContext';
+
+/* ─── Types ─── */
+type PermitAppStatus = 'Draft' | 'Submitted' | 'Docs Verified' | 'Manager Approved' | 'Payment Pending' | 'Issued' | 'Rejected' | 'Expired';
+type EventStatus = 'Draft' | 'Submitted' | 'Under Review' | 'Approved' | 'Issued' | 'Rejected';
+type GuideStatus = 'Pending' | 'Approved' | 'Rejected' | 'Expired';
+type GovStatus = 'Open' | 'In Review' | 'Responded' | 'Completed';
+type ComplaintStatus = 'Open' | 'Assigned' | 'Investigation' | 'Resolved' | 'Closed';
+type ComplaintCat = 'Trail Complaint' | 'Guide Complaint' | 'Company Complaint' | 'Safety Issue' | 'Suggestion';
+
+interface PermitApplication {
+  id: string;
+  type: 'new' | 'renewal';
+  category: 'One Year' | 'One Day';
+  company: string;
+  tradeLicense: string;
+  permitNo: string;
+  contact: string;
+  email: string;
+  mobile: string;
+  activities: string;
+  expiryDate: string;
+  attachments: string[];
+  status: PermitAppStatus;
+  submittedDate: string;
+  issuedDate: string;
+  paymentDate: string;
+  notes: string;
+  revenue: number;
+  invoice: string;
+}
+
+interface EventPermit {
+  id: string;
+  eventName: string;
+  eventDate: string;
+  location: string;
+  organizer: string;
+  participants: number;
+  emergencyContact: string;
+  attachments: string[];
+  status: EventStatus;
+  submittedDate: string;
+  issuedDate: string;
+  notes: string;
+}
+
+interface GuideRegistration {
+  id: string;
+  name: string;
+  emiratesId: string;
+  nationality: string;
+  mobile: string;
+  specialization: string;
+  experience: number;
+  attachments: string[];
+  status: GuideStatus;
+  registeredDate: string;
+  expiryDate: string;
+  notes: string;
+}
+
+interface TourismCompany {
+  id: string;
+  name: string;
+  licenseNo: string;
+  contact: string;
+  email: string;
+  status: 'Active' | 'Inactive' | 'Suspended';
+  registeredDate: string;
+  permits: number;
+  guides: number;
+}
+
+interface GovRequest {
+  id: string;
+  entity: string;
+  contactPerson: string;
+  email: string;
+  requestType: 'Event Coordination' | 'Trail Access Request' | 'Data Request' | 'Inspection Request' | 'Permit Verification';
+  description: string;
+  status: GovStatus;
+  submittedDate: string;
+  completedDate: string;
+  assignedTo: string;
+  response: string;
+}
+
+interface Complaint {
+  id: string;
+  name: string;
+  mobile: string;
+  email: string;
+  category: ComplaintCat;
+  description: string;
+  location: string;
+  attachment: string;
+  status: ComplaintStatus;
+  assignedDept: string;
+  investigation: string;
+  response: string;
+  submittedDate: string;
+  closedDate: string;
+}
+
+type ServiceView = 'dashboard' | 'permits' | 'events' | 'guides' | 'tourism' | 'government' | 'complaints';
+type TabItem = { id: ServiceView; label: string; icon: string };
+
+const VIEW_TABS: TabItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+  { id: 'permits', label: 'Permit', icon: '📋' },
+  { id: 'events', label: 'Event Permits', icon: '🎪' },
+  { id: 'guides', label: 'Guides', icon: '🧭' },
+  { id: 'tourism', label: 'Tourism Companies', icon: '🏢' },
+  { id: 'government', label: 'Gov Requests', icon: '🏛️' },
+  { id: 'complaints', label: 'Complaints', icon: '📢' },
+];
+
+const ACT_CATS = [
+  'Rock Climbing', 'Hiking', 'Mountain Biking', 'Camping', 'Zip Lining',
+  'Canyoning', 'Scrambling', 'Trail Running', 'Kayaking', 'Via Ferrata',
+];
+
+const DEPARTMENTS = ['Permits', 'Rangers', 'Safety', 'Operations', 'Management'];
+const SPECIALIZATIONS = ['Rock Climbing', 'Hiking', 'Mountain Biking', 'Canyoning', 'Trail Running', 'Via Ferrata', 'General Adventure'];
+const COMPLAINT_CATS: ComplaintCat[] = ['Trail Complaint', 'Guide Complaint', 'Company Complaint', 'Safety Issue', 'Suggestion'];
+const GVT_TYPES: GovRequest['requestType'][] = ['Event Coordination', 'Trail Access Request', 'Data Request', 'Inspection Request', 'Permit Verification'];
+
+function today() { return new Date().toISOString().slice(0, 10); }
+
+/* ─── Seed Data ─── */
+const SEED_PERMITS: PermitApplication[] = [
+  { id: 'PERM-001', type: 'new', category: 'One Year', company: 'Darb', tradeLicense: '', permitNo: '', contact: 'Mohammed Abd Al Bari', email: 'info@darbadventures.com', mobile: '504343996', activities: 'Adventure Tourism', expiryDate: '2026-10-01', attachments: [], status: 'Issued', submittedDate: '2025-10-02', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-002', type: 'new', category: 'One Year', company: '7 Hikers', tradeLicense: '', permitNo: '', contact: 'Manal', email: 'seven7hikers@gmail.com', mobile: '504568576', activities: 'Hiking', expiryDate: '2026-12-14', attachments: [], status: 'Issued', submittedDate: '2025-12-15', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-003', type: 'new', category: 'One Year', company: 'ECC Adventures', tradeLicense: '', permitNo: '', contact: 'Chriss', email: 'info@eccadventures.com', mobile: '582549995', activities: 'Adventure Tourism', expiryDate: '2026-09-30', attachments: [], status: 'Issued', submittedDate: '2025-10-01', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-004', type: 'new', category: 'One Year', company: 'ATC Adventures', tradeLicense: '', permitNo: '', contact: 'Khalid Al Suwaidi', email: 'info@atcadventures.ae', mobile: '501555599', activities: 'Adventure Tourism', expiryDate: '2026-12-22', attachments: [], status: 'Issued', submittedDate: '2025-12-23', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-005', type: 'new', category: 'One Year', company: 'UAE Trekkers', tradeLicense: '', permitNo: '', contact: 'Amy', email: 'uaetrekkers@gmail.com', mobile: '556162327', activities: 'Hiking, Trekking', expiryDate: '2026-11-20', attachments: [], status: 'Issued', submittedDate: '2025-11-21', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-006', type: 'new', category: 'One Year', company: 'Trekaline', tradeLicense: '', permitNo: '', contact: 'Nicola', email: 'join@trekaline.com', mobile: '505209820', activities: 'Trekking', expiryDate: '2026-11-20', attachments: [], status: 'Issued', submittedDate: '2025-11-21', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-007', type: 'new', category: 'One Year', company: 'Checkin Adventures', tradeLicense: '', permitNo: '', contact: 'Ahmed Al Yafei', email: 'checkinadventures7@gmail.com', mobile: '524346669', activities: 'Adventure Tourism', expiryDate: '2027-01-27', attachments: [], status: 'Issued', submittedDate: '2026-01-28', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-008', type: 'new', category: 'One Year', company: 'Alpine Trekkers', tradeLicense: '', permitNo: '', contact: 'Siddiq', email: 'info@alpinetrekkersae.com', mobile: '555936448', activities: 'Trekking', expiryDate: '2027-01-26', attachments: [], status: 'Issued', submittedDate: '2026-01-27', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-009', type: 'new', category: 'One Year', company: 'Wide Go Adventures', tradeLicense: '', permitNo: '', contact: 'Faisal Al Bidwawe', email: 'info@widegoadv.com', mobile: '505595911', activities: 'Adventure Tourism', expiryDate: '2027-01-07', attachments: [], status: 'Issued', submittedDate: '2026-01-08', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-010', type: 'new', category: 'One Year', company: 'Absolute Adventure', tradeLicense: '', permitNo: '', contact: 'Paul', email: 'info@absolute-adventure.com', mobile: '506259165', activities: 'Adventure Tourism', expiryDate: '2026-11-26', attachments: [], status: 'Issued', submittedDate: '2025-11-27', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-011', type: 'new', category: 'One Year', company: 'Adventures For Life Events Organizing', tradeLicense: '', permitNo: '', contact: 'Thaer', email: 'adventures.uae.a@gmail.com', mobile: '559399968', activities: 'Events, Adventure', expiryDate: '2027-01-27', attachments: [], status: 'Issued', submittedDate: '2026-01-28', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-012', type: 'new', category: 'One Year', company: 'The Hike & Co.', tradeLicense: '', permitNo: '', contact: 'Adel', email: 'adel.masri@live.com', mobile: '562026056', activities: 'Hiking', expiryDate: '2026-12-24', attachments: [], status: 'Issued', submittedDate: '2025-12-25', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-013', type: 'new', category: 'One Year', company: 'Mountain Eagles', tradeLicense: '', permitNo: '', contact: 'Ali Al Hammadi', email: 'akalh37@gmail.com', mobile: '508906777', activities: 'Adventure Tourism', expiryDate: '2026-11-18', attachments: [], status: 'Issued', submittedDate: '2025-11-19', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-014', type: 'new', category: 'One Year', company: 'AFT Adventures', tradeLicense: '', permitNo: '', contact: 'Faisal', email: 'faisi@aftadventures.com', mobile: '555571108', activities: 'Adventure Tourism', expiryDate: '2026-10-01', attachments: [], status: 'Issued', submittedDate: '2025-10-02', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-015', type: 'new', category: 'One Year', company: 'North Star', tradeLicense: '', permitNo: '', contact: 'Jan', email: 'norstar@emirates.net.ae', mobile: '501611657', activities: 'Adventure Tourism', expiryDate: '2026-11-18', attachments: [], status: 'Issued', submittedDate: '2025-11-19', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-016', type: 'new', category: 'One Year', company: 'Navy Land Adventures', tradeLicense: '', permitNo: '', contact: 'Verna Romera', email: 'navy_dxb@hotmail.com', mobile: '529606660', activities: 'Adventure Tourism', expiryDate: '2027-04-08', attachments: [], status: 'Issued', submittedDate: '2026-04-09', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-017', type: 'new', category: 'One Year', company: 'Outscape (Hike and Bites)', tradeLicense: '', permitNo: '', contact: 'Ala', email: 'ala.jaghbeer@gmail.com', mobile: '555537092', activities: 'Hiking', expiryDate: '2026-11-19', attachments: [], status: 'Issued', submittedDate: '2025-11-20', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-018', type: 'new', category: 'One Year', company: 'Rafeeg Tourism', tradeLicense: '', permitNo: '', contact: 'Khamis', email: 'khamis@rafeeg.ae', mobile: '+971 50 733 3331', activities: 'Tourism', expiryDate: '2026-12-24', attachments: [], status: 'Issued', submittedDate: '2025-12-25', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-019', type: 'new', category: 'One Day', company: 'Al Hajar Treks', tradeLicense: 'FL-2025-0052', permitNo: '', contact: 'Hind Al Dhaheri', email: 'hind@hajar.ae', mobile: '+971 56 789 0123', activities: 'Hiking, Trail Running', expiryDate: '2027-10-01', attachments: ['Trade License', 'Insurance', 'Guide Certifications'], status: 'Submitted', submittedDate: '2026-05-20', issuedDate: '', paymentDate: '', notes: '', revenue: 2500, invoice: '' },
+  { id: 'PERM-020', type: 'new', category: 'One Day', company: 'Dibba Dive & Climb', tradeLicense: 'FL-2024-0411', permitNo: '', contact: 'Rashid Al Balushi', email: 'rashid@dibba.ae', mobile: '+971 54 234 5678', activities: 'Rock Climbing, Kayaking', expiryDate: '2026-12-15', attachments: ['Safety Plan', 'Risk Assessment'], status: 'Draft', submittedDate: '2026-06-01', issuedDate: '', paymentDate: '', notes: 'Missing insurance certificate', revenue: 2000, invoice: '' },
+];
+
+const SEED_EVENTS: EventPermit[] = [
+  { id: 'EVT-001', eventName: 'Fujairah Trail Run 2026', eventDate: '2026-09-15', location: 'Wadi al Wurayah', organizer: 'Trailblazers UAE', participants: 120, emergencyContact: '+971 50 111 2222', attachments: ['Event Plan', 'Safety Plan', 'Insurance'], status: 'Approved', submittedDate: '2026-05-01', issuedDate: '2026-06-10', notes: '' },
+  { id: 'EVT-002', eventName: 'Rock Climbing Competition', eventDate: '2026-08-20', location: 'Jebel Jais Climbing Wall', organizer: 'UAEClimb', participants: 45, emergencyContact: '+971 55 333 4444', attachments: ['Event Plan', 'Safety Plan'], status: 'Under Review', submittedDate: '2026-06-15', issuedDate: '', notes: 'Need updated insurance' },
+  { id: 'EVT-003', eventName: 'Mountain Bike Weekend', eventDate: '2026-11-05', location: 'Dibba Mountain Bike Trail', organizer: 'Cycle Fujairah', participants: 75, emergencyContact: '+971 52 555 6666', attachments: ['Event Plan', 'Location Map'], status: 'Issued', submittedDate: '2026-04-20', issuedDate: '2026-05-20', notes: '' },
+];
+
+const SEED_GUIDES: GuideRegistration[] = [
+  { id: 'GUIDE-001', name: 'Omar Al Khatib', emiratesId: '784-1985-1234567-1', nationality: 'UAE', mobile: '+971 50 777 8888', specialization: 'Rock Climbing', experience: 8, attachments: ['Emirates ID', 'First Aid Certificate', 'Guide Certificate', 'CV'], status: 'Approved', registeredDate: '2025-01-15', expiryDate: '2026-07-15', notes: '' },
+  { id: 'GUIDE-002', name: 'Layla Al Neyadi', emiratesId: '784-1990-2345678-2', nationality: 'UAE', mobile: '+971 55 999 0000', specialization: 'Hiking', experience: 5, attachments: ['Emirates ID', 'First Aid Certificate'], status: 'Approved', registeredDate: '2025-06-20', expiryDate: '2026-09-20', notes: '' },
+  { id: 'GUIDE-003', name: 'Khalid Al Zaabi', emiratesId: '784-1988-3456789-3', nationality: 'UAE', mobile: '+971 52 444 5555', specialization: 'Mountain Biking', experience: 10, attachments: ['Emirates ID', 'Guide Certificate', 'CV'], status: 'Pending', registeredDate: '2026-04-10', expiryDate: '', notes: 'Awaiting first aid cert' },
+  { id: 'GUIDE-004', name: 'Fatima Al Mazroui', emiratesId: '784-1992-4567890-4', nationality: 'UAE', mobile: '+971 54 666 7777', specialization: 'Canyoning', experience: 6, attachments: ['Emirates ID', 'First Aid Certificate', 'Guide Certificate'], status: 'Expired', registeredDate: '2023-03-01', expiryDate: '2025-03-01', notes: 'Renewal not submitted' },
+];
+
+const SEED_TOURISM: TourismCompany[] = [
+  { id: 'TC-001', name: 'Darb', licenseNo: '', contact: 'Mohammed Abd Al Bari', email: 'info@darbadventures.com', status: 'Active', registeredDate: '2025-10-02', permits: 1, guides: 0 },
+  { id: 'TC-002', name: '7 Hikers', licenseNo: '', contact: 'Manal', email: 'seven7hikers@gmail.com', status: 'Active', registeredDate: '2025-12-15', permits: 1, guides: 0 },
+  { id: 'TC-003', name: 'ECC Adventures', licenseNo: '', contact: 'Chriss', email: 'info@eccadventures.com', status: 'Active', registeredDate: '2025-10-01', permits: 1, guides: 0 },
+  { id: 'TC-004', name: 'ATC Adventures', licenseNo: '', contact: 'Khalid Al Suwaidi', email: 'info@atcadventures.ae', status: 'Active', registeredDate: '2025-12-23', permits: 1, guides: 0 },
+  { id: 'TC-005', name: 'UAE Trekkers', licenseNo: '', contact: 'Amy', email: 'uaetrekkers@gmail.com', status: 'Active', registeredDate: '2025-11-21', permits: 1, guides: 0 },
+  { id: 'TC-006', name: 'Trekaline', licenseNo: '', contact: 'Nicola', email: 'join@trekaline.com', status: 'Active', registeredDate: '2025-11-21', permits: 1, guides: 0 },
+  { id: 'TC-007', name: 'Checkin Adventures', licenseNo: '', contact: 'Ahmed Al Yafei', email: 'checkinadventures7@gmail.com', status: 'Active', registeredDate: '2026-01-28', permits: 1, guides: 0 },
+  { id: 'TC-008', name: 'Alpine Trekkers', licenseNo: '', contact: 'Siddiq', email: 'info@alpinetrekkersae.com', status: 'Active', registeredDate: '2026-01-27', permits: 1, guides: 0 },
+  { id: 'TC-009', name: 'Wide Go Adventures', licenseNo: '', contact: 'Faisal Al Bidwawe', email: 'info@widegoadv.com', status: 'Active', registeredDate: '2026-01-08', permits: 1, guides: 0 },
+  { id: 'TC-010', name: 'Absolute Adventure', licenseNo: '', contact: 'Paul', email: 'info@absolute-adventure.com', status: 'Active', registeredDate: '2025-11-27', permits: 1, guides: 0 },
+  { id: 'TC-011', name: 'Adventures For Life Events Organizing', licenseNo: '', contact: 'Thaer', email: 'adventures.uae.a@gmail.com', status: 'Active', registeredDate: '2026-01-28', permits: 1, guides: 0 },
+  { id: 'TC-012', name: 'The Hike & Co.', licenseNo: '', contact: 'Adel', email: 'adel.masri@live.com', status: 'Active', registeredDate: '2025-12-25', permits: 1, guides: 0 },
+  { id: 'TC-013', name: 'Mountain Eagles', licenseNo: '', contact: 'Ali Al Hammadi', email: 'akalh37@gmail.com', status: 'Active', registeredDate: '2025-11-19', permits: 1, guides: 0 },
+  { id: 'TC-014', name: 'AFT Adventures', licenseNo: '', contact: 'Faisal', email: 'faisi@aftadventures.com', status: 'Active', registeredDate: '2025-10-02', permits: 1, guides: 0 },
+  { id: 'TC-015', name: 'North Star', licenseNo: '', contact: 'Jan', email: 'norstar@emirates.net.ae', status: 'Active', registeredDate: '2025-11-19', permits: 1, guides: 0 },
+  { id: 'TC-016', name: 'Navy Land Adventures', licenseNo: '', contact: 'Verna Romera', email: 'navy_dxb@hotmail.com', status: 'Active', registeredDate: '2026-04-09', permits: 1, guides: 0 },
+  { id: 'TC-017', name: 'Outscape (Hike and Bites)', licenseNo: '', contact: 'Ala', email: 'ala.jaghbeer@gmail.com', status: 'Active', registeredDate: '2025-11-20', permits: 1, guides: 0 },
+  { id: 'TC-018', name: 'Rafeeg Tourism', licenseNo: '', contact: 'Khamis', email: 'khamis@rafeeg.ae', status: 'Active', registeredDate: '2025-12-25', permits: 1, guides: 0 },
+];
+
+const SEED_GOV: GovRequest[] = [
+  { id: 'GOV-001', entity: 'Fujairah Municipality', contactPerson: 'Hessa Al Shamsi', email: 'hessa@fm.gov.ae', requestType: 'Event Coordination', description: 'Coordination for National Day event at Heritage Village requiring trail access and climbing demos', status: 'In Review', submittedDate: '2026-05-10', completedDate: '', assignedTo: 'Permits Dept', response: '' },
+  { id: 'GOV-002', entity: 'Fujairah Police', contactPerson: 'Capt. Salem Al Ketbi', email: 'salem@fujpolice.gov.ae', requestType: 'Inspection Request', description: 'Request safety inspection of all Via Ferrata routes before summer season', status: 'Open', submittedDate: '2026-06-01', completedDate: '', assignedTo: '', response: '' },
+  { id: 'GOV-003', entity: 'Ministry of Tourism', contactPerson: 'Noura Al Hosani', email: 'noura@mot.gov.ae', requestType: 'Permit Verification', description: 'Verify validity of permits for 5 adventure companies operating in Fujairah', status: 'Completed', submittedDate: '2026-03-20', completedDate: '2026-04-05', assignedTo: 'Permits Dept', response: 'All permits verified and reported back to Ministry.' },
+];
+
+const SEED_COMPLAINTS: Complaint[] = [
+  { id: 'CMP-001', name: 'John Smith', mobile: '+971 50 888 9999', email: 'john@example.com', category: 'Trail Complaint', description: 'Trail markers on Wadi al Wurayah trail are missing or damaged, hikers getting lost', location: 'Wadi al Wurayah Trail', attachment: '', status: 'Investigation', assignedDept: 'Rangers', investigation: 'Rangers dispatched to inspect and replace markers', response: '', submittedDate: '2026-05-25', closedDate: '' },
+  { id: 'CMP-002', name: 'Sara Al Qubaisi', mobile: '+971 55 111 2222', email: 'sara@example.com', category: 'Safety Issue', description: 'Rusty bolts on climbing routes at Jebel Jais, dangerous for climbers', location: 'Jebel Jais Climbing Area', attachment: '', status: 'Assigned', assignedDept: 'Safety', investigation: '', response: '', submittedDate: '2026-06-10', closedDate: '' },
+  { id: 'CMP-003', name: 'David Müller', mobile: '+971 52 333 4444', email: 'david@example.com', category: 'Suggestion', description: 'Suggest adding water stations along the long hiking trails', location: 'General', attachment: '', status: 'Closed', assignedDept: 'Operations', investigation: 'Reviewed and approved for budget in Q3', response: 'Thank you for the suggestion. Water stations will be installed by September.', submittedDate: '2026-04-01', closedDate: '2026-05-10' },
+];
+
+/* ─── Status Badge ─── */
+function statusBadge(s: string) {
+  const colors: Record<string, string> = {
+    Issued: '#1A6B4A', Approved: '#1A6B4A', Active: '#1A6B4A', Resolved: '#1A6B4A', Completed: '#1A6B4A', 'Docs Verified': '#0D9488', 'Manager Approved': '#0D9488',
+    Submitted: '#2563EB', 'Under Review': '#2563EB', 'In Review': '#2563EB', Assigned: '#2563EB', Investigation: '#EA580C',
+    'Payment Pending': '#EA580C', Open: '#EA580C', Pending: '#EA580C', Draft: '#6B7280', Rejected: '#DC2626', Expired: '#DC2626', Suspended: '#DC2626', Inactive: '#DC2626',
+    Closed: '#6B7280', Responded: '#0D9488',
+  };
+  const c = colors[s] || '#6B7280';
+  return <span className={`status-badge`} style={{ background: c + '18', color: c, fontWeight: 600 }}>{s}</span>;
+}
+
+/* ─── Helpers ─── */
+function svcIcon(v: string) {
+  const map: Record<string, string> = {
+    'Event Coordination': '🎪', 'Trail Access Request': '🥾', 'Data Request': '📊', 'Inspection Request': '🔍', 'Permit Verification': '✅',
+    'Trail Complaint': '🥾', 'Guide Complaint': '🧭', 'Company Complaint': '🏢', 'Safety Issue': '🛡️', Suggestion: '💡',
+    'Rock Climbing': '🧗', Hiking: '🥾', 'Mountain Biking': '🚵', Camping: '⛺', 'Zip Lining': '🪂', Canyoning: '🌊', Scrambling: '🪨',
+    'Trail Running': '🏃', Kayaking: '🛶', 'Via Ferrata': '⛓️', 'General Adventure': '🏔️',
+  };
+  return map[v] || '📋';
+}
+
+export default function Services() {
+  const { currentUser } = useERP();
+  const [view, setView] = useState<ServiceView>('dashboard');
+  const [search, setSearch] = useState('');
+
+  /* ─── State for each service ─── */
+  const [permits, setPermits] = useState<PermitApplication[]>(() => {
+    if (typeof window === 'undefined') return SEED_PERMITS;
+    const d = localStorage.getItem('svc_permits');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_permits', JSON.stringify(SEED_PERMITS));
+    return SEED_PERMITS;
+  });
+  const [events, setEvents] = useState<EventPermit[]>(() => {
+    if (typeof window === 'undefined') return SEED_EVENTS;
+    const d = localStorage.getItem('svc_events');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_events', JSON.stringify(SEED_EVENTS));
+    return SEED_EVENTS;
+  });
+  const [guides, setGuides] = useState<GuideRegistration[]>(() => {
+    if (typeof window === 'undefined') return SEED_GUIDES;
+    const d = localStorage.getItem('svc_guides');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_guides', JSON.stringify(SEED_GUIDES));
+    return SEED_GUIDES;
+  });
+  const [tourism, setTourism] = useState<TourismCompany[]>(() => {
+    if (typeof window === 'undefined') return SEED_TOURISM;
+    const d = localStorage.getItem('svc_tourism');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_tourism', JSON.stringify(SEED_TOURISM));
+    return SEED_TOURISM;
+  });
+  const [govReqs, setGovReqs] = useState<GovRequest[]>(() => {
+    if (typeof window === 'undefined') return SEED_GOV;
+    const d = localStorage.getItem('svc_gov');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_gov', JSON.stringify(SEED_GOV));
+    return SEED_GOV;
+  });
+  const [complaints, setComplaints] = useState<Complaint[]>(() => {
+    if (typeof window === 'undefined') return SEED_COMPLAINTS;
+    const d = localStorage.getItem('svc_complaints');
+    if (d) try { return JSON.parse(d); } catch { /* ignore */ }
+    localStorage.setItem('svc_complaints', JSON.stringify(SEED_COMPLAINTS));
+    return SEED_COMPLAINTS;
+  });
+
+  /* ─── Form state (shared) ─── */
+  const [showForm, setShowForm] = useState<ServiceView | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [permitSub, setPermitSub] = useState<'applications' | 'management' | 'oneDay' | 'oneYear'>('management');
+  const [permitDetail, setPermitDetail] = useState<string | null>(null);
+  const [formState, setFormState] = useState<any>(null);
+
+  /* ─── Auto-persist ─── */
+  useEffect(() => { localStorage.setItem('svc_permits', JSON.stringify(permits)); }, [permits]);
+  useEffect(() => { localStorage.setItem('svc_events', JSON.stringify(events)); }, [events]);
+  useEffect(() => { localStorage.setItem('svc_guides', JSON.stringify(guides)); }, [guides]);
+  useEffect(() => { localStorage.setItem('svc_tourism', JSON.stringify(tourism)); }, [tourism]);
+  useEffect(() => { localStorage.setItem('svc_gov', JSON.stringify(govReqs)); }, [govReqs]);
+  useEffect(() => { localStorage.setItem('svc_complaints', JSON.stringify(complaints)); }, [complaints]);
+
+  /* ─── Dashboard metrics ─── */
+  const metrics = useMemo(() => ({
+    totalPermits: permits.length,
+    pendingPermits: permits.filter(p => p.status === 'Submitted' || p.status === 'Draft' || p.status === 'Docs Verified').length,
+    approvedPermits: permits.filter(p => p.status === 'Issued').length,
+    expiredPermits: permits.filter(p => p.status === 'Expired').length,
+    activeGuides: guides.filter(g => g.status === 'Approved').length,
+    complaintsOpen: complaints.filter(c => c.status !== 'Closed').length,
+    complaintsClosed: complaints.filter(c => c.status === 'Closed').length,
+    activeCompanies: tourism.filter(t => t.status === 'Active').length,
+    pendingEvents: events.filter(e => e.status === 'Submitted' || e.status === 'Under Review').length,
+    openGovReqs: govReqs.filter(g => g.status !== 'Completed').length,
+  }), [permits, guides, complaints, tourism, events, govReqs]);
+
+  /* ─── Delete helper ─── */
+  const delItem = useCallback((type: ServiceView, id: string) => {
+    if (!confirm('Delete this item?')) return;
+    if (type === 'permits') setPermits(p => p.filter(x => x.id !== id));
+    else if (type === 'events') setEvents(p => p.filter(x => x.id !== id));
+    else if (type === 'guides') setGuides(p => p.filter(x => x.id !== id));
+    else if (type === 'tourism') setTourism(p => p.filter(x => x.id !== id));
+    else if (type === 'government') setGovReqs(p => p.filter(x => x.id !== id));
+    else if (type === 'complaints') setComplaints(p => p.filter(x => x.id !== id));
+  }, []);
+
+  /* ─── Render item card (generic) ─── */
+  function renderCard(children: React.ReactNode, borderColor = '#0D9488') {
+    return <div className="card" style={{ borderTop: `3px solid ${borderColor}`, transition: 'transform 0.12s' }}>{children}</div>;
+  }
+
+  function renderActions(id: string, type: ServiceView, extraBtns?: React.ReactNode) {
+    return (
+      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(id); setShowForm(type); }}>✏️ Edit</button>
+        {extraBtns}
+        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => delItem(type, id)}>🗑️ Delete</button>
+      </div>
+    );
+  }
+
+  /* ─── Form modal renderer ─── */
+  function renderForm() {
+    /* All hooks unconditional — same order every render */
+    const [pf, setPf] = useState<PermitApplication>({id:`PERM-${String(permits.length+1).padStart(3,'0')}`,type:'new',category:'One Year',company:'',tradeLicense:'',permitNo:'',contact:'',email:'',mobile:'',activities:'',expiryDate:'',attachments:[],status:'Draft',submittedDate:today(),issuedDate:'',paymentDate:'',notes:'',revenue:0,invoice:''});
+    const [ef, setEf] = useState<EventPermit>({id:`EVT-${String(events.length+1).padStart(3,'0')}`,eventName:'',eventDate:'',location:'',organizer:'',participants:0,emergencyContact:'',attachments:[],status:'Draft',submittedDate:today(),issuedDate:'',notes:''});
+    const [gf, setGf] = useState<GuideRegistration>({id:`GUIDE-${String(guides.length+1).padStart(3,'0')}`,name:'',emiratesId:'',nationality:'UAE',mobile:'',specialization:'',experience:0,attachments:[],status:'Pending',registeredDate:today(),expiryDate:'',notes:''});
+    const [tpf, setTpf] = useState<TourismCompany>({id:`TC-${String(tourism.length+1).padStart(3,'0')}`,name:'',licenseNo:'',contact:'',email:'',status:'Active',registeredDate:today(),permits:0,guides:0});
+    const [gvf, setGvf] = useState<GovRequest>({id:`GOV-${String(govReqs.length+1).padStart(3,'0')}`,entity:'',contactPerson:'',email:'',requestType:'Event Coordination',description:'',status:'Open',submittedDate:today(),completedDate:'',assignedTo:'',response:''});
+    const [cf, setCf] = useState<Complaint>({id:`CMP-${String(complaints.length+1).padStart(3,'0')}`,name:'',mobile:'',email:'',category:'Trail Complaint',description:'',location:'',attachment:'',status:'Open',assignedDept:'',investigation:'',response:'',submittedDate:today(),closedDate:''});
+    useEffect(()=>{if(showForm==='permits'&&editId){const x=permits.find(p=>p.id===editId);if(x)setPf(x);}},[showForm,editId]);
+    useEffect(()=>{if(showForm==='events'&&editId){const x=events.find(e=>e.id===editId);if(x)setEf(x);}},[showForm,editId]);
+    useEffect(()=>{if(showForm==='guides'&&editId){const x=guides.find(g=>g.id===editId);if(x)setGf(x);}},[showForm,editId]);
+    useEffect(()=>{if(showForm==='tourism'&&editId){const x=tourism.find(t=>t.id===editId);if(x)setTpf(x);}},[showForm,editId]);
+    useEffect(()=>{if(showForm==='government'&&editId){const x=govReqs.find(g=>g.id===editId);if(x)setGvf(x);}},[showForm,editId]);
+    useEffect(()=>{if(showForm==='complaints'&&editId){const x=complaints.find(c=>c.id===editId);if(x)setCf(x);}},[showForm,editId]);
+    if (!showForm) return null;
+    const close = () => { setShowForm(null); setEditId(null); };
+
+    if (showForm === 'permits') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600, background: '#DAD7CB', borderRadius: 16, border: '1px solid #C4C0B2', boxShadow: '0 24px 64px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className="modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid #C4C0B2', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#2A2510' }}>
+          <span style={{ fontWeight: 700, fontSize: 14 }}>📋 {editId ? 'Edit' : 'New'} Permit Application</span>
+          <button onClick={close} style={{ background: 'rgba(42,37,16,0.08)', border: 'none', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', fontSize: 16, color: '#2A2510', fontWeight: 600 }}>✕</button>
+        </div>
+        <div className="modal-body" style={{ padding: 20, display:'flex', flexDirection:'column', gap:12, fontSize:12, color: '#2A2510', maxHeight: '65vh', overflowY: 'auto' }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Company Name</label><input className="form-input" value={pf.company} onChange={e => setPf(p => ({...p, company:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Trade License No.</label><input className="form-input" value={pf.tradeLicense} onChange={e => setPf(p => ({...p, tradeLicense:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Contact Person</label><input className="form-input" value={pf.contact} onChange={e => setPf(p => ({...p, contact:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Mobile</label><input className="form-input" value={pf.mobile} onChange={e => setPf(p => ({...p, mobile:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Email</label><input className="form-input" value={pf.email} onChange={e => setPf(p => ({...p, email:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Permit No. (renewal)</label><input className="form-input" value={pf.permitNo} onChange={e => setPf(p => ({...p, permitNo:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Permit Category</label><div style={{ display:'flex', gap:6 }}>{['One Year','One Day'].map(c => (
+            <button key={c} onClick={() => setPf(p => ({...p, category: c as 'One Year' | 'One Day'}))}
+              style={{ padding:'3px 16px', borderRadius:14, fontSize:11, border:`1px solid ${pf.category===c?'#005172':'#C4C0B2'}`, background:pf.category===c?'#005172':'transparent', color:pf.category===c?'#fff':'#5A5640', cursor:'pointer', fontWeight:pf.category===c?700:400 }}>{c==='One Year'?'📅 One Year Permit':'☀️ One Day Permit'}</button>
+          ))}</div></div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Activity Types</label>
+            <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{ACT_CATS.map(a => (
+              <button key={a} onClick={() => setPf(p => ({...p, activities: p.activities.includes(a) ? p.activities.replace(a,'').replace(', ,',',').replace(/^,|,$/g,'') : (p.activities ? `${p.activities}, ${a}` : a) }))}
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${pf.activities.includes(a)?'#005172':'#C4C0B2'}`, background:pf.activities.includes(a)?'#005172':'transparent', color:pf.activities.includes(a)?'#fff':'#5A5640', cursor:'pointer' }}>{svcIcon(a)} {a}</button>
+            ))}</div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Expiry Date</label><input className="form-input" type="date" value={pf.expiryDate} onChange={e => setPf(p => ({...p, expiryDate:e.target.value}))} /></div>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Revenue (AED)</label><input className="form-input" type="number" value={pf.revenue||''} onChange={e => setPf(p => ({...p, revenue:+e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Invoice No.</label><input className="form-input" value={pf.invoice} onChange={e => setPf(p => ({...p, invoice:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Status</label>
+            <select className="form-select" value={pf.status} onChange={e => setPf(p => ({...p, status:e.target.value as PermitAppStatus}))}>
+              {['Draft','Submitted','Docs Verified','Manager Approved','Payment Pending','Issued','Rejected','Expired'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Notes</label><textarea className="form-input" rows={2} value={pf.notes} onChange={e => setPf(p => ({...p, notes:e.target.value}))} /></div>
+        </div>
+        <div className="modal-footer" style={{ padding: '14px 20px', borderTop: '1px solid #C4C0B2', display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <button onClick={close} style={{ padding:'8px 18px', borderRadius:10, border:'1px solid #005172', background:'transparent', color:'#005172', cursor:'pointer', fontSize:12, fontWeight:600, fontFamily:'inherit' }}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setPermits(p => p.map(x => x.id === editId ? pf : x)); else setPermits(p => [pf, ...p]); close(); }}>{editId ? 'Update' : 'Create'}</button>
+        </div>
+      </div></div>
+    );
+
+    if (showForm === 'events') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
+        <div className="modal-header"><span>🎪 {editId ? 'Edit' : 'New'} Event Permit</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Event Name</label><input className="form-input" value={ef.eventName} onChange={e => setEf(p => ({...p, eventName:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Event Date</label><input className="form-input" type="date" value={ef.eventDate} onChange={e => setEf(p => ({...p, eventDate:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Location</label><input className="form-input" value={ef.location} onChange={e => setEf(p => ({...p, location:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Organizer</label><input className="form-input" value={ef.organizer} onChange={e => setEf(p => ({...p, organizer:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Participants</label><input className="form-input" type="number" value={ef.participants||''} onChange={e => setEf(p => ({...p, participants:+e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Emergency Contact</label><input className="form-input" value={ef.emergencyContact} onChange={e => setEf(p => ({...p, emergencyContact:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
+            <select className="form-select" value={ef.status} onChange={e => setEf(p => ({...p, status:e.target.value as EventStatus}))}>
+              {['Draft','Submitted','Under Review','Approved','Issued','Rejected'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Notes</label><textarea className="form-input" rows={2} value={ef.notes} onChange={e => setEf(p => ({...p, notes:e.target.value}))} /></div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setEvents(p => p.map(x => x.id === editId ? ef : x)); else setEvents(p => [ef, ...p]); close(); }}>{editId ? 'Update' : 'Create'}</button>
+        </div>
+      </div></div>
+    );
+
+    if (showForm === 'guides') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
+        <div className="modal-header"><span>🧭 {editId ? 'Edit' : 'Register'} Guide</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Full Name</label><input className="form-input" value={gf.name} onChange={e => setGf(p => ({...p, name:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Emirates ID</label><input className="form-input" value={gf.emiratesId} onChange={e => setGf(p => ({...p, emiratesId:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Nationality</label><input className="form-input" value={gf.nationality} onChange={e => setGf(p => ({...p, nationality:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Mobile</label><input className="form-input" value={gf.mobile} onChange={e => setGf(p => ({...p, mobile:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Experience (years)</label><input className="form-input" type="number" value={gf.experience||''} onChange={e => setGf(p => ({...p, experience:+e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Expiry Date</label><input className="form-input" type="date" value={gf.expiryDate} onChange={e => setGf(p => ({...p, expiryDate:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Specialization</label>
+            <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{SPECIALIZATIONS.map(s => (
+              <button key={s} onClick={() => setGf(p => ({...p, specialization:s}))}
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gf.specialization===s?'#0D9488':'var(--border)'}`, background:gf.specialization===s?'rgba(13,148,136,0.1)':'transparent', color:gf.specialization===s?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(s)} {s}</button>
+            ))}</div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
+            <select className="form-select" value={gf.status} onChange={e => setGf(p => ({...p, status:e.target.value as GuideStatus}))}>
+              {['Pending','Approved','Rejected','Expired'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Notes</label><textarea className="form-input" rows={2} value={gf.notes} onChange={e => setGf(p => ({...p, notes:e.target.value}))} /></div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setGuides(p => p.map(x => x.id === editId ? gf : x)); else setGuides(p => [gf, ...p]); close(); }}>{editId ? 'Update' : 'Register'}</button>
+        </div>
+      </div></div>
+    );
+
+    if (showForm === 'tourism') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
+        <div className="modal-header"><span>🏢 {editId ? 'Edit' : 'New'} Tourism Company</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Company Name</label><input className="form-input" value={tpf.name} onChange={e => setTpf(p => ({...p, name:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>License No.</label><input className="form-input" value={tpf.licenseNo} onChange={e => setTpf(p => ({...p, licenseNo:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Contact</label><input className="form-input" value={tpf.contact} onChange={e => setTpf(p => ({...p, contact:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Email</label><input className="form-input" value={tpf.email} onChange={e => setTpf(p => ({...p, email:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Active Permits</label><input className="form-input" type="number" value={tpf.permits||''} onChange={e => setTpf(p => ({...p, permits:+e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Registered Guides</label><input className="form-input" type="number" value={tpf.guides||''} onChange={e => setTpf(p => ({...p, guides:+e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
+            <select className="form-select" value={tpf.status} onChange={e => setTpf(p => ({...p, status:e.target.value as TourismCompany['status']}))}>
+              {['Active','Inactive','Suspended'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setTourism(p => p.map(x => x.id === editId ? tpf : x)); else setTourism(p => [tpf, ...p]); close(); }}>{editId ? 'Update' : 'Register'}</button>
+        </div>
+      </div></div>
+    );
+
+    if (showForm === 'government') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
+        <div className="modal-header"><span>🏛️ {editId ? 'Edit' : 'New'} Government Request</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Entity</label><input className="form-input" value={gvf.entity} onChange={e => setGvf(p => ({...p, entity:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Contact Person</label><input className="form-input" value={gvf.contactPerson} onChange={e => setGvf(p => ({...p, contactPerson:e.target.value}))} /></div>
+            <div style={{ gridColumn:'1/-1' }}><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Email</label><input className="form-input" value={gvf.email} onChange={e => setGvf(p => ({...p, email:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Request Type</label>
+            <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{GVT_TYPES.map(t => (
+              <button key={t} onClick={() => setGvf(p => ({...p, requestType:t}))}
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gvf.requestType===t?'#0D9488':'var(--border)'}`, background:gvf.requestType===t?'rgba(13,148,136,0.1)':'transparent', color:gvf.requestType===t?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(t)} {t}</button>
+            ))}</div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Description</label><textarea className="form-input" rows={3} value={gvf.description} onChange={e => setGvf(p => ({...p, description:e.target.value}))} /></div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
+            <select className="form-select" value={gvf.status} onChange={e => setGvf(p => ({...p, status:e.target.value as GovStatus}))}>
+              {['Open','In Review','Responded','Completed'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Assigned To</label>
+            <select className="form-select" value={gvf.assignedTo} onChange={e => setGvf(p => ({...p, assignedTo:e.target.value}))}>
+              <option value="">Unassigned</option>
+              {DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
+            </select>
+          </div>
+          {gvf.status==='Completed' && <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Completed Date</label><input className="form-input" type="date" value={gvf.completedDate} onChange={e => setGvf(p => ({...p, completedDate:e.target.value}))} /></div>}
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Response</label><textarea className="form-input" rows={2} value={gvf.response} onChange={e => setGvf(p => ({...p, response:e.target.value}))} /></div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setGovReqs(p => p.map(x => x.id === editId ? gvf : x)); else setGovReqs(p => [gvf, ...p]); close(); }}>{editId ? 'Update' : 'Submit'}</button>
+        </div>
+      </div></div>
+    );
+
+    if (showForm === 'complaints') return (
+      <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
+        <div className="modal-header"><span>📢 {editId ? 'Edit' : 'New'} Complaint</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Name</label><input className="form-input" value={cf.name} onChange={e => setCf(p => ({...p, name:e.target.value}))} /></div>
+            <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Mobile</label><input className="form-input" value={cf.mobile} onChange={e => setCf(p => ({...p, mobile:e.target.value}))} /></div>
+            <div style={{ gridColumn:'1/-1' }}><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Email</label><input className="form-input" value={cf.email} onChange={e => setCf(p => ({...p, email:e.target.value}))} /></div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Category</label>
+            <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{COMPLAINT_CATS.map(c => (
+              <button key={c} onClick={() => setCf(p => ({...p, category: c}))}
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${cf.category===c?'#0D9488':'var(--border)'}`, background:cf.category===c?'rgba(13,148,136,0.1)':'transparent', color:cf.category===c?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(c)} {c}</button>
+            ))}</div>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Location</label><input className="form-input" value={cf.location} onChange={e => setCf(p => ({...p, location:e.target.value}))} /></div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Description</label><textarea className="form-input" rows={3} value={cf.description} onChange={e => setCf(p => ({...p, description:e.target.value}))} /></div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
+            <select className="form-select" value={cf.status} onChange={e => setCf(p => ({...p, status:e.target.value as ComplaintStatus}))}>
+              {['Open','Assigned','Investigation','Resolved','Closed'].map(s => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Assigned Dept</label>
+            <select className="form-select" value={cf.assignedDept} onChange={e => setCf(p => ({...p, assignedDept:e.target.value}))}>
+              <option value="">Unassigned</option>
+              {DEPARTMENTS.map(d => <option key={d}>{d}</option>)}
+            </select>
+          </div>
+          {cf.status!=='Open' && <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Investigation Notes</label><textarea className="form-input" rows={2} value={cf.investigation} onChange={e => setCf(p => ({...p, investigation:e.target.value}))} /></div>}
+          <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Response</label><textarea className="form-input" rows={2} value={cf.response} onChange={e => setCf(p => ({...p, response:e.target.value}))} /></div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={close}>Cancel</button>
+          <button className="btn-primary" onClick={() => { if (editId) setComplaints(p => p.map(x => x.id === editId ? cf : x)); else setComplaints(p => [cf, ...p]); close(); }}>{editId ? 'Update' : 'Submit'}</button>
+        </div>
+      </div></div>
+    );
+
+    return null;
+  }
+
+  /* ─── Render Views ─── */
+  function renderDashboard() {
+    return (
+      <>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10, marginBottom: 20 }}>
+          {[
+            { label: 'Total Applications', value: metrics.totalPermits, icon: '📋', color: '#1A6B4A' },
+            { label: 'Pending Apps', value: metrics.pendingPermits, icon: '⏳', color: '#EA580C' },
+            { label: 'Approved Permits', value: metrics.approvedPermits, icon: '✅', color: '#0D9488' },
+            { label: 'Expired Permits', value: metrics.expiredPermits, icon: '⚠️', color: '#DC2626' },
+            { label: 'Active Guides', value: metrics.activeGuides, icon: '🧭', color: '#2563EB' },
+            { label: 'Active Companies', value: metrics.activeCompanies, icon: '🏢', color: '#7A3B15' },
+            { label: 'Pending Events', value: metrics.pendingEvents, icon: '🎪', color: '#EA580C' },
+            { label: 'Complaints Open', value: metrics.complaintsOpen, icon: '📢', color: '#DC2626' },
+            { label: 'Complaints Closed', value: metrics.complaintsClosed, icon: '✅', color: '#1A6B4A' },
+            { label: 'Gov Requests Open', value: metrics.openGovReqs, icon: '🏛️', color: '#2563EB' },
+          ].map(m => (
+            <div key={m.label} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${m.color}` }}>
+              <div style={{ fontSize: 24 }}>{m.icon}</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: m.color }}>{m.value}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Calendar Section: expiring permits, events, certs */}
+        <div className="section-label" style={{ marginBottom: 10 }}>📅 Upcoming Dates</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, marginBottom: 20 }}>
+          {/* Expiring Permits */}
+          <div className="card-sm">
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🪪 Permits Expiring Soon</div>
+            {permits.filter(p => p.expiryDate && p.expiryDate >= today() && p.expiryDate <= '2026-12-31').slice(0, 3).map(p => (
+              <div key={p.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                <span>{p.company}</span>
+                <span style={{ color: p.expiryDate < today() ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.expiryDate}</span>
+              </div>
+            ))}
+          </div>
+          {/* Upcoming Events */}
+          <div className="card-sm">
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🎪 Upcoming Events</div>
+            {events.filter(e => e.eventDate >= today()).sort((a, b) => a.eventDate.localeCompare(b.eventDate)).slice(0, 3).map(e => (
+              <div key={e.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                <span>{e.eventName}</span>
+                <span style={{ fontWeight: 600 }}>{e.eventDate}</span>
+              </div>
+            ))}
+          </div>
+          {/* Expiring Guide Certs */}
+          <div className="card-sm">
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🧭 Guide Certs Expiring</div>
+            {guides.filter(g => g.expiryDate && g.expiryDate >= today() && g.expiryDate <= '2026-12-31').slice(0, 3).map(g => (
+              <div key={g.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                <span>{g.name}</span>
+                <span style={{ color: g.expiryDate < today() ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{g.expiryDate}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Notifications */}
+        <div className="section-label" style={{ marginBottom: 10 }}>🔔 Notifications</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {permits.filter(p => p.status === 'Payment Pending').slice(0, 2).map(p => (
+            <div key={p.id} className="card-sm" style={{ borderLeft: '3px solid #EA580C', fontSize: 11 }}>💳 Payment pending for {p.company} — {p.id}</div>
+          ))}
+          {permits.filter(p => p.status === 'Draft').slice(0, 2).map(p => (
+            <div key={p.id} className="card-sm" style={{ borderLeft: '3px solid #6B7280', fontSize: 11 }}>📝 Draft application: {p.company} ({p.id}) — missing documents</div>
+          ))}
+          {complaints.filter(c => c.status === 'Open').slice(0, 2).map(c => (
+            <div key={c.id} className="card-sm" style={{ borderLeft: '3px solid #DC2626', fontSize: 11 }}>📢 New {c.category.toLowerCase()} — {c.name}</div>
+          ))}
+          {guides.filter(g => g.status === 'Pending').slice(0, 2).map(g => (
+            <div key={g.id} className="card-sm" style={{ borderLeft: '3px solid #2563EB', fontSize: 11 }}>🧭 Pending guide registration: {g.name}</div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  /* ─── Generic list renderer ─── */
+  function renderList<T extends Record<string, any>>(
+    items: T[],
+    type: ServiceView,
+    renderItem: (item: T, idx: number) => React.ReactNode,
+    emptyIcon: string,
+    emptyMsg: string,
+  ) {
+    const filtered = search ? items.filter(i => JSON.stringify(i).toLowerCase().includes(search.toLowerCase())) : items;
+    return (
+      <>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <div className="section-label" style={{ margin: 0 }}>{VIEW_TABS.find(t => t.id === type)?.icon} {VIEW_TABS.find(t => t.id === type)?.label} ({items.length})</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search..." />
+            <button className="btn-primary" onClick={() => { setEditId(null); setShowForm(type); }}>+ New</button>
+          </div>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 10 }}>
+          {filtered.length === 0 && <div className="placeholder" style={{ gridColumn: '1/-1' }}><div className="ph-icon">{emptyIcon}</div><div className="ph-title">{emptyMsg}</div></div>}
+          {filtered.map((item, i) => <div key={item.id || i} style={{ display: 'contents' }}>{renderItem(item, i)}</div>)}
+        </div>
+      </>
+    );
+  }
+
+  const pendingPermits = permits.filter(p => p.status === 'Submitted' || p.status === 'Draft' || p.status === 'Docs Verified').length;
+  const activeGuides = guides.filter(g => g.status === 'Approved').length;
+  const openComp = complaints.filter(c => c.status !== 'Closed').length;
+  const pendingEvents = events.filter(e => e.status === 'Submitted' || e.status === 'Under Review').length;
+
+  return (
+    <div className="module-content">
+      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#0D9488,#0F766E)', marginBottom: 20 }}>
+        <div className="dept-hero-content">
+          <div className="dept-hero-title">🤝 Services Portal {currentUser && <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>— {currentUser.name}</span>}</div>
+          <div className="dept-hero-sub">Permit issuance · Event management · Guide registration · Citizen services</div>
+          <div className="dept-hero-stats">
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{permits.length}</span><span className="dept-hero-stat-lbl">Permits</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingPermits}</span><span className="dept-hero-stat-lbl">Pending</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{activeGuides}</span><span className="dept-hero-stat-lbl">Active Guides</span></div>
+            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{openComp}</span><span className="dept-hero-stat-lbl">Open Complaints</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 20 }}>
+        <div style={{ width: 160, flexShrink: 0 }}>
+          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+            {VIEW_TABS.map(v => (
+              <button key={v.id} onClick={() => { setView(v.id); setSearch(''); }} style={{
+                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
+                background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
+                color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
+                fontWeight: view === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
+                borderBottom: '1px solid var(--card-border)', textAlign: 'left', transition: 'all .15s',
+              }}>
+                <span>{v.icon}</span><span>{v.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+        {/* ─── DASHBOARD ─── */}
+        {view === 'dashboard' && renderDashboard()}
+
+        {/* ─── PERMIT ─── */}
+        {view === 'permits' && <>
+          {/* Permit sub-tabs */}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+            {[
+              { id: 'management', label: 'Permit Management', icon: '📊' },
+              { id: 'applications', label: 'Applications', icon: '📋' },
+              { id: 'oneYear', label: 'One Year', icon: '📅' },
+              { id: 'oneDay', label: 'One Day', icon: '☀️' },
+            ].map(t => (
+              <button key={t.id} onClick={() => setPermitSub(t.id as typeof permitSub)}
+                style={{ padding: '6px 16px', borderRadius: 20, fontSize: 12, border: 'none', cursor: 'pointer',
+                  background: permitSub === t.id ? 'var(--burnt)' : 'var(--card)',
+                  color: permitSub === t.id ? '#fff' : 'var(--text)', fontWeight: 600,
+                  boxShadow: permitSub === t.id ? '0 2px 8px rgba(0,0,0,0.15)' : 'none' }}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+            <div style={{ flex: 1 }} />
+            <button onClick={() => { setEditId(null); setShowForm('permits'); }}
+              style={{ padding: '6px 18px', borderRadius: 20, fontSize: 12, border: '1px solid var(--card-border)', cursor: 'pointer',
+                background: 'var(--bg)', color: 'var(--text-main)', fontWeight: 600 }}>
+              ➕ Add Permit
+            </button>
+          </div>
+
+          {permitSub === 'management' && (() => {
+            const oneYear = permits.filter(p => p.category === 'One Year');
+            const oneDay = permits.filter(p => p.category === 'One Day');
+            const issued = permits.filter(p => p.status === 'Issued');
+            const expired = permits.filter(p => p.status === 'Expired');
+            const pending = permits.filter(p => p.status === 'Submitted' || p.status === 'Docs Verified' || p.status === 'Manager Approved' || p.status === 'Payment Pending');
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Stats grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                  {[
+                    { label: 'Total Permits', value: permits.length, icon: '📋', color: '#0D9488' },
+                    { label: 'Issued', value: issued.length, icon: '✅', color: '#1A6B4A' },
+                    { label: 'Pending Review', value: pending.length, icon: '⏳', color: '#EA580C' },
+                    { label: 'Expired', value: expired.length, icon: '⚠️', color: '#DC2626' },
+                    { label: 'One Year Permits', value: oneYear.length, icon: '📅', color: '#2563EB' },
+                    { label: 'One Day Permits', value: oneDay.length, icon: '☀️', color: '#7A3B15' },
+                  ].map(m => (
+                    <div key={m.label} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${m.color}` }}>
+                      <div style={{ fontSize: 20 }}>{m.icon}</div>
+                      <div style={{ fontSize: 20, fontWeight: 700, color: m.color }}>{m.value}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* One Year vs One Day breakdown */}
+                <div className="card-sm" style={{ padding: 14 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 8 }}>📊 Permit Category Breakdown</div>
+                  <div style={{ display: 'flex', gap: 20 }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#2563EB', marginBottom: 4 }}>📅 One Year Permits ({oneYear.length})</div>
+                      {oneYear.slice(0, 4).map(p => (
+                        <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{p.company}</span>
+                          <span style={{ color: p.status === 'Issued' ? '#1A6B4A' : p.status === 'Expired' ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#7A3B15', marginBottom: 4 }}>☀️ One Day Permits ({oneDay.length})</div>
+                      {oneDay.slice(0, 4).map(p => (
+                        <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{p.company}</span>
+                          <span style={{ color: p.status === 'Issued' ? '#1A6B4A' : p.status === 'Expired' ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Expiring soon */}
+                <div className="card-sm" style={{ padding: 14 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>⚠️ Permits Expiring Soon</div>
+                  {permits.filter(p => p.expiryDate && p.expiryDate >= today() && p.expiryDate <= '2026-12-31').sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)).slice(0, 5).map(p => (
+                    <div key={p.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>{p.company} <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>({p.category === 'One Year' ? '📅 1Y' : '☀️ 1D'})</span></span>
+                      <span style={{ color: '#EA580C', fontWeight: 600 }}>{p.expiryDate}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {['applications', 'oneYear', 'oneDay'].includes(permitSub) && (() => {
+            const data = permitSub === 'oneYear' ? permits.filter(p => p.category === 'One Year')
+              : permitSub === 'oneDay' ? permits.filter(p => p.category === 'One Day')
+              : permits;
+            const icon = permitSub === 'oneYear' ? '📅' : permitSub === 'oneDay' ? '☀️' : '📋';
+            const empty = permitSub === 'oneYear' ? 'No one-year permits' : permitSub === 'oneDay' ? 'No one-day permits' : 'No permit applications';
+            return data.length === 0 ? (
+              <div className="placeholder"><div className="ph-icon">{icon}</div><div className="ph-title">{empty}</div></div>
+            ) : (
+              <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                    <thead>
+                      <tr style={{ background: 'var(--card-hover)' }}>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Permit ID</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Company</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Type</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Category</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Status</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Expiry</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Revenue (AED)</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Invoice</th>
+                        <th style={{ padding: '8px 10px', textAlign: 'center', fontWeight: 600, borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.map(p => (
+                        <tr key={p.id} onClick={() => setPermitDetail(p.id)} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+                          <td style={{ padding: '8px 10px', fontWeight: 600, whiteSpace: 'nowrap' }}>{p.id}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.company}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.type === 'new' ? 'New' : 'Renewal'}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.category === 'One Year' ? '📅 1 Year' : '☀️ 1 Day'}</td>
+                          <td style={{ padding: '8px 10px' }}>{statusBadge(p.status)}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', color: p.expiryDate && p.expiryDate < today() ? '#DC2626' : 'inherit' }}>{p.expiryDate || '—'}</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{(p.revenue || 0).toLocaleString()}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.invoice || '—'}</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
+                              <button className="btn-sm" style={{ fontSize: 9, background: 'var(--burnt-lt)', color: 'var(--burnt)' }} onClick={() => { setEditId(p.id); setShowForm('permits'); }}>✎</button>
+                              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => { if (confirm('Delete this permit?')) setPermits(prev => prev.filter(x => x.id !== p.id)); }}>✕</button>
+                              {p.status === 'Submitted' && <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setPermits(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Docs Verified' as PermitAppStatus } : x))}>✅</button>}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Permit Detail Modal */}
+          {permitDetail && (() => {
+            const p = permits.find(x => x.id === permitDetail);
+            if (!p) return null;
+            const close = () => setPermitDetail(null);
+            return (
+              <div className="modal-overlay" onClick={close}>
+                <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 700, background: 'var(--card)', borderRadius: 16, border: '1px solid var(--card-border)', boxShadow: '0 24px 64px rgba(0,0,0,.4)' }}>
+                  <div className="modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 700, fontSize: 14 }}>📄 {p.id} — {p.company}</span>
+                    <button onClick={close} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-sub)' }}>✕</button>
+                  </div>
+                  <div className="modal-body" style={{ padding: 20, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '70vh', overflowY: 'auto' }}>
+                    {/* Info grid */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Permit ID</span><div style={{ fontWeight: 700 }}>{p.id}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Company</span><div style={{ fontWeight: 700 }}>{p.company}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Trade License</span><div>{p.tradeLicense}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Contact</span><div>{p.contact}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Email</span><div>{p.email}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Mobile</span><div>{p.mobile}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Type</span><div>{p.type === 'new' ? 'New' : 'Renewal'}{p.permitNo ? ` · ${p.permitNo}` : ''}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Category</span><div>{p.category === 'One Year' ? '📅 One Year Permit' : '☀️ One Day Permit'}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Activities</span><div>{p.activities}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Status</span><div>{statusBadge(p.status)}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Submitted Date</span><div>{p.submittedDate}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Issued Date</span><div>{p.issuedDate || '—'}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Expiry Date</span><div style={{ color: p.expiryDate && p.expiryDate < today() ? '#DC2626' : 'inherit', fontWeight: p.expiryDate && p.expiryDate < today() ? 700 : 400 }}>{p.expiryDate || '—'}</div></div>
+                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Payment Date</span><div>{p.paymentDate || '—'}</div></div>
+                    </div>
+
+                    {/* Invoice Section */}
+                    <div style={{ background: 'rgba(13,148,136,0.04)', borderRadius: 8, padding: 12, border: '1px solid rgba(13,148,136,0.15)' }}>
+                      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>🧾 Invoice Details</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Invoice No.</span><div style={{ fontWeight: 600 }}>{p.invoice || 'Not issued'}</div></div>
+                        <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Revenue (AED)</span><div style={{ fontWeight: 700, fontSize: 16, color: '#0D9488' }}>{(p.revenue || 0).toLocaleString()} AED</div></div>
+                      </div>
+                    </div>
+
+                    {/* Permit Certificate */}
+                    <div style={{ background: 'rgba(234,88,12,0.04)', borderRadius: 8, padding: 12, border: '1px solid rgba(234,88,12,0.15)' }}>
+                      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>🪪 Permit Certificate</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {p.status === 'Issued' ? (
+                          <>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                              <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Certificate No.</span><div style={{ fontWeight: 600 }}>CERT-{p.id}</div></div>
+                              <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Valid Until</span><div style={{ fontWeight: 600 }}>{p.expiryDate}</div></div>
+                            </div>
+                            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                              <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af', fontSize: 10 }}>📄 View Certificate</button>
+                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 10 }}>⬇ Download PDF</button>
+                            </div>
+                          </>
+                        ) : (
+                          <div style={{ color: 'var(--text-sub)', fontSize: 11 }}>Certificate will be available once the permit is issued.</div>
+                        )}
+                        {p.attachments.length > 0 && (
+                          <div style={{ marginTop: 4 }}>
+                            <span style={{ fontWeight: 600, color: 'var(--text-sub)', fontSize: 11, display: 'block', marginBottom: 4 }}>Attached Documents</span>
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                              {p.attachments.map(a => <span key={a} style={{ fontSize: 10, padding: '2px 8px', background: 'rgba(37,99,235,0.08)', borderRadius: 8 }}>📎 {a}</span>)}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {p.notes && (
+                      <div style={{ padding: '8px 12px', background: 'rgba(234,88,12,0.06)', borderRadius: 6, fontSize: 11 }}>
+                        <span style={{ fontWeight: 600 }}>📌 Notes: </span>{p.notes}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                    <button className="btn-secondary" onClick={close}>Close</button>
+                    <button className="btn-primary" onClick={() => { setEditId(p.id); setShowForm('permits'); setPermitDetail(null); }}>✎ Edit Permit</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </>}
+
+        {/* ─── EVENT PERMITS ─── */}
+        {view === 'events' && renderList(events, 'events', (e: EventPermit) => (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>🎪 {e.eventName}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{e.id} · {e.organizer}</div>
+              </div>
+              {statusBadge(e.status)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+              📍 {e.location} · 📅 {e.eventDate} · 👥 {e.participants} pax · 📞 {e.emergencyContact} · Submitted: {e.submittedDate}
+            </div>
+            {e.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {e.notes}</div>}
+            {renderActions(e.id, 'events', e.status === 'Under Review' ? <>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Approved' as EventStatus } : x))}>✅ Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Rejected' as EventStatus } : x))}>❌ Reject</button>
+            </> : undefined)}
+          </div>
+        ), '🎪', 'No event permits')}
+
+        {/* ─── GUIDES ─── */}
+        {view === 'guides' && renderList(guides, 'guides', (g: GuideRegistration) => (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>🧭 {g.name}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{g.id} · {g.nationality} · {g.emiratesId}</div>
+              </div>
+              {statusBadge(g.status)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+              📱 {g.mobile} · {svcIcon(g.specialization)} {g.specialization} · ⭐ {g.experience} yrs · 📅 Reg: {g.registeredDate}{g.expiryDate ? ` · Expires: ${g.expiryDate}` : ''}
+            </div>
+            <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
+              {g.attachments.map(a => <span key={a} style={{ fontSize: 9, padding: '1px 6px', background: 'rgba(37,99,235,0.08)', borderRadius: 8 }}>📎 {a}</span>)}
+            </div>
+            {g.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {g.notes}</div>}
+            {renderActions(g.id, 'guides', g.status === 'Pending' ? <>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Approved' as GuideStatus } : x))}>✅ Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Rejected' as GuideStatus } : x))}>❌ Reject</button>
+            </> : undefined)}
+          </div>
+        ), '🧭', 'No guides registered')}
+
+        {/* ─── TOURISM COMPANIES ─── */}
+        {view === 'tourism' && renderList(tourism, 'tourism', (t: TourismCompany) => (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>🏢 {t.name}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{t.id} · {t.licenseNo}</div>
+              </div>
+              {statusBadge(t.status)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+              👤 {t.contact} · 📧 {t.email} · 🪪 {t.permits} permits · 🧭 {t.guides} guides · 📅 {t.registeredDate}
+            </div>
+            {renderActions(t.id, 'tourism')}
+          </div>
+        ), '🏢', 'No tourism companies')}
+
+        {/* ─── GOVERNMENT REQUESTS ─── */}
+        {view === 'government' && renderList(govReqs, 'government', (g: GovRequest) => (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>🏛️ {g.entity}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{g.id} · {svcIcon(g.requestType)} {g.requestType}</div>
+              </div>
+              {statusBadge(g.status)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+              👤 {g.contactPerson} · 📧 {g.email}{g.assignedTo ? ` · 👷 ${g.assignedTo}` : ''}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>{g.description}</div>
+            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>📋 {g.submittedDate}{g.completedDate ? ` · ✅ ${g.completedDate}` : ''}</div>
+            {g.response && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(13,148,136,0.06)', borderRadius: 4 }}>💬 {g.response}</div>}
+            {renderActions(g.id, 'government', g.status !== 'Completed' ? <>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'In Review' as GovStatus } : x))}>📋 Start Review</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
+                const resp = prompt('Response to entity:');
+                if (resp) setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Completed' as GovStatus, completedDate: today(), response: resp } : x));
+              }}>✅ Complete</button>
+            </> : undefined)}
+          </div>
+        ), '🏛️', 'No government requests')}
+
+        {/* ─── COMPLAINTS ─── */}
+        {view === 'complaints' && renderList(complaints, 'complaints', (c: Complaint) => (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>📢 {c.name}</div>
+                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{c.id} · {svcIcon(c.category)} {c.category}</div>
+              </div>
+              {statusBadge(c.status)}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+              📱 {c.mobile} · 📧 {c.email}{c.location ? ` · 📍 ${c.location}` : ''}{c.assignedDept ? ` · 👷 ${c.assignedDept}` : ''}
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>{c.description}</div>
+            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>📋 {c.submittedDate}{c.closedDate ? ` · ✅ ${c.closedDate}` : ''}</div>
+            {c.investigation && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(234,88,12,0.06)', borderRadius: 4 }}>🔍 {c.investigation}</div>}
+            {c.response && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(13,148,136,0.06)', borderRadius: 4 }}>💬 {c.response}</div>}
+            {renderActions(c.id, 'complaints', c.status === 'Open' ? <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setComplaints(prev => prev.map(x => x.id === c.id ? { ...x, status: 'Assigned' as ComplaintStatus } : x))}>📋 Assign</button> : undefined)}
+          </div>
+        ), '📢', 'No complaints')}
+      </div>
+      </div>
+
+      {renderForm()}
+    </div>
+  );
+}

@@ -7,11 +7,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'finance', label: 'Finance & Accounts', labelAr: 'المالية والحسابات', icon: '💰', color: '#A85622', group: 'main' },
   { id: 'hr', label: 'Human Resources', labelAr: 'الموارد البشرية', icon: '👥', color: '#005172', group: 'main' },
   { id: 'assets', label: 'Asset Management', labelAr: 'إدارة الأصول', icon: '🏷️', color: '#7A3B15', group: 'main' },
-  { id: 'permits', label: 'Permit Management', labelAr: 'إدارة التصاريح', icon: '🪪', color: '#005172', group: 'main' },
   { id: 'marketing', label: 'Marketing & Events', labelAr: 'التسويق والفعاليات', icon: '📣', color: '#6E6A28', group: 'main' },
   { id: 'it', label: 'IT & System Admin', labelAr: 'تقنية المعلومات', icon: '🖥️', color: '#4B471A', group: 'main' },
   { id: 'destination', label: 'Destination Admin', labelAr: 'إدارة الوجهات', icon: '🌍', color: '#4B471A', group: 'main' },
-  { id: 'rangers', label: 'Ranger Operations', labelAr: 'عمليات الحراس', icon: '🏔️', color: '#4B471A', group: 'main' },
   { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: '🔍', color: '#C46A35', group: 'main' },
   { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: '🎓', color: '#005172', group: 'main' },
   { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: '🏗️', color: '#006B97', group: 'main' },
@@ -19,6 +17,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'oracle', label: 'Oracle ERP Sync', labelAr: 'مزامنة أوراكل', icon: '🔄', color: '#003A52', group: 'main' },
   { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: '📨', color: '#0D9488', group: 'main' },
   { id: 'adventure', label: 'Adventure Equipment', labelAr: 'معدات المغامرات', icon: '🧗', color: '#1A6B4A', group: 'main' },
+  { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: '🤝', color: '#0D9488', group: 'main' },
   { id: 'admin', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: '⚙️', color: '#B83030', group: 'main' },
 ];
 
@@ -50,9 +49,7 @@ export const MODULE_ICONS: Record<string, string> = {
   finance: '💰',
   hr: '👥',
   marketing: '📣',
-  rangers: '🏔️',
   training: '🎓',
-  permits: '🪪',
   assets: '🏷️',
   projects: '🏗️',
   destination: '🌴',
@@ -60,6 +57,7 @@ export const MODULE_ICONS: Record<string, string> = {
   it: '🖥️',
   oracle: '🔄',
   requests: '📨',
+  services: '🤝',
   adventure: '🧗',
   admin: '⚙️',
 };
@@ -71,15 +69,14 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   Finance: 'finance',
   Marketing: 'marketing',
   IT: 'it',
-  Permits: 'permits',
   Projects: 'projects',
-  Rangers: 'rangers',
   Training: 'training',
   Assets: 'assets',
   Destination: 'destination',
   Exploration: 'exploration',
   Documents: 'documents',
   Oracle: 'oracle',
+  Services: 'services',
   Support: 'support',
   'Adventure Equipment': 'adventure',
   Management: 'admin',
@@ -89,10 +86,10 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 // Returns module IDs accessible by a user based on their dept and role
 export function getAllowedModules(dept: string, role: string): string[] {
   if (role === 'Super Admin' || role === 'admin' || role === 'manager') return NAV_ITEMS.map(n => n.id);
-  const modules = ['dashboard', 'requests'];
+  const modules = ['dashboard', 'requests', 'projects'];
   const deptModule = DEPT_TO_MODULE[dept];
   if (deptModule) modules.push(deptModule);
-  if (dept === 'Strategy' || dept === 'Projects') modules.push('strategy', 'projects');
+  if (dept === 'Strategy') modules.push('strategy');
   return modules;
 }
 
@@ -101,9 +98,7 @@ export const MODULE_LABELS: Record<string, string> = {
   finance: 'Finance',
   hr: 'HR',
   marketing: 'Marketing',
-  rangers: 'Rangers',
   training: 'Training',
-  permits: 'Permits',
   assets: 'Assets',
   projects: 'Projects',
   destination: 'Destination',
@@ -111,6 +106,7 @@ export const MODULE_LABELS: Record<string, string> = {
   it: 'IT',
   oracle: 'Oracle ERP',
   requests: 'Requests',
+  services: 'Services Portal',
   adventure: 'Adventure Equipment',
   admin: 'Admin',
 };

@@ -344,6 +344,7 @@ export type ModuleId =
   | 'oracle'
   | 'requests'
   | 'adventure'
+  | 'services'
   | 'admin';
 
 export interface NavItem {

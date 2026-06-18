@@ -1,10 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS, getManager } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import type { ERPRequest } from '@/types';
+
+const EQUIP_CATS: { icon: string; label: string; items: string[] }[] = [
+  { icon: '🧗', label: 'Climbing Equipment', items: ['Helmets', 'Harnesses', 'Ropes (Static / Dynamic)', 'Carabiners', 'Belay Devices', 'Quickdraws', 'Climbing Shoes', 'Chalk Bags'] },
+  { icon: '🏕️', label: 'Trekking & Outdoor Gear', items: ['Backpacks', 'Tents', 'Sleeping Bags', 'Mats', 'Trekking Poles', 'Torches / Headlamps'] },
+  { icon: '🛟', label: 'Safety Equipment', items: ['First Aid Kits', 'Safety Locks', 'Emergency Ropes', 'Rescue Kits', 'Reflective Jackets'] },
+  { icon: '📡', label: 'Communication & Tracking', items: ['Walkie Talkies', 'GPS Devices', 'Radio Units', 'Emergency Beacons'] },
+  { icon: '🧰', label: 'Support Equipment', items: ['Tool Kits', 'Repair Kits', 'Batteries / Power Banks', 'Water Containers'] },
+];
+
+const STOCK_STATUS: Record<string, { label: string; color: string; bg: string }> = {
+  Available: { label: 'In Stock', color: '#166534', bg: '#dcfce7' },
+  'Low Stock': { label: 'Low Stock', color: '#92400e', bg: '#fef3c7' },
+  'Out of Stock': { label: 'Out of Stock', color: '#b83030', bg: '#fee2e2' },
+};
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 
@@ -75,6 +89,79 @@ export default function Requests() {
   const [editDesc, setEditDesc] = useState('');
   const [actionNote, setActionNote] = useState('');
   const [actionFile, setActionFile] = useState('');
+
+  // Equipment Categories state
+  const [showEquipCats, setShowEquipCats] = useState(false);
+  const [equipSearch, setEquipSearch] = useState('');
+  const [activeEquipCat, setActiveEquipCat] = useState<string | null>(null);
+  const [expandedCats, setExpandedCats] = useState<Set<string>>(new Set(EQUIP_CATS.map(c => c.label)));
+  const [selectedEquip, setSelectedEquip] = useState<Record<string, { qty: number; notes: string }>>({});
+  const [equipPriority, setEquipPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [equipPurpose, setEquipPurpose] = useState('');
+  const [equipTripName, setEquipTripName] = useState('');
+  const [equipAttach, setEquipAttach] = useState<{ name: string; data: string } | null>(null);
+  const [categoryStock, setCategoryStock] = useState<Record<string, string>>(() => {
+    const stock: Record<string, string> = {};
+    EQUIP_CATS.forEach(cat => cat.items.forEach(item => { stock[item] = Math.random() > 0.2 ? 'Available' : Math.random() > 0.5 ? 'Low Stock' : 'Out of Stock'; }));
+    return stock;
+  });
+
+  const toggleCat = (label: string) => {
+    setExpandedCats(prev => { const n = new Set(prev); n.has(label) ? n.delete(label) : n.add(label); return n; });
+  };
+
+  const toggleSelectAll = (catLabel: string, items: string[]) => {
+    const catItems = items.filter(i => !equipSearch || i.toLowerCase().includes(equipSearch.toLowerCase()));
+    const allSelected = catItems.every(i => selectedEquip[i]);
+    setSelectedEquip(prev => {
+      const n = { ...prev };
+      if (allSelected) catItems.forEach(i => delete n[i]);
+      else catItems.forEach(i => { if (!n[i]) n[i] = { qty: 1, notes: '' }; });
+      return n;
+    });
+  };
+
+  const toggleItem = (item: string) => {
+    setSelectedEquip(prev => {
+      const n = { ...prev };
+      if (n[item]) delete n[item];
+      else n[item] = { qty: 1, notes: '' };
+      return n;
+    });
+  };
+
+  const updateItemQty = (item: string, qty: number) => {
+    setSelectedEquip(prev => prev[item] ? { ...prev, [item]: { ...prev[item], qty: Math.max(1, qty) } } : prev);
+  };
+
+  const updateItemNotes = (item: string, notes: string) => {
+    setSelectedEquip(prev => prev[item] ? { ...prev, [item]: { ...prev[item], notes } } : prev);
+  };
+
+  const selectedCount = Object.keys(selectedEquip).length;
+  const selectedTotalQty = Object.values(selectedEquip).reduce((s, v) => s + v.qty, 0);
+  const equipFilteredCats = useMemo(() => EQUIP_CATS.map(cat => ({
+    ...cat,
+    items: cat.items.filter(i => !equipSearch || i.toLowerCase().includes(equipSearch.toLowerCase())),
+  })).filter(cat => !equipSearch || cat.items.length > 0), [equipSearch]);
+
+  const handleCreateEquipRequest = () => {
+    if (selectedCount === 0 || !currentUser) return;
+    openReqModal();
+    setShowEquipCats(false);
+    setSelectedEquip({});
+    setEquipPurpose('');
+    setEquipTripName('');
+    setEquipAttach(null);
+  };
+
+  const handleEquipAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => setEquipAttach({ name: f.name, data: reader.result as string });
+    reader.readAsDataURL(f);
+  };
 
   const myRequests = requests.filter(r => r.submittedBy === currentUser?.username);
   const assignedToMe = requests.filter(r => r.assignedOfficer === currentUser?.username && r.submittedBy !== currentUser?.username);
@@ -378,6 +465,154 @@ export default function Requests() {
             <div className="dept-hero-stat"><span className="dept-hero-stat-val">{requests.filter(r => r.status === 'Rejected').length}</span><span className="dept-hero-stat-lbl">Rejected</span></div>
           </div>
         </div>
+      </div>
+
+      {/* ─── Equipment Categories Section ─── */}
+      <div className="card" style={{ marginBottom: 14, padding: 0, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', cursor: 'pointer', background: 'var(--row-hover)' }}
+          onClick={() => setShowEquipCats(!showEquipCats)}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 16 }}>🎒</span>
+            <span style={{ fontWeight: 700, fontSize: 13 }}>Equipment Categories</span>
+            {selectedCount > 0 && (
+              <span style={{ background: '#0D9488', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 12 }}>
+                {selectedCount} items ({selectedTotalQty} units)
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {selectedCount > 0 && (
+              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 10, padding: '4px 10px' }}
+                onClick={e => { e.stopPropagation(); handleCreateEquipRequest(); }}>
+                📨 Create Request
+              </button>
+            )}
+            <span style={{ fontSize: 12, color: 'var(--muted)', transition: 'transform 0.2s', transform: showEquipCats ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+              ▼
+            </span>
+          </div>
+        </div>
+
+        {showEquipCats && (
+          <div style={{ padding: '12px 14px' }}>
+            {/* Search and Priority row */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ flex: 1, minWidth: 180, position: 'relative' }}>
+                <input className="form-input" placeholder="🔍 Search equipment..." value={equipSearch}
+                  onChange={e => setEquipSearch(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px 8px 32px', fontSize: 12, borderRadius: 8, border: '1px solid var(--border)' }} />
+                <span style={{ position: 'absolute', left: 10, top: 8, fontSize: 12, opacity: 0.5 }}>🔍</span>
+              </div>
+              <select className="form-input" value={equipPriority} onChange={e => setEquipPriority(e.target.value as typeof equipPriority)}
+                style={{ padding: '8px 12px', fontSize: 12, borderRadius: 8, minWidth: 110 }}>
+                <option value="Low">🟢 Low</option>
+                <option value="Medium">🟡 Medium</option>
+                <option value="High">🟠 High</option>
+                <option value="Urgent">🔴 Urgent</option>
+              </select>
+              <input className="form-input" placeholder="Purpose / Trip name..." value={equipPurpose}
+                onChange={e => setEquipPurpose(e.target.value)} style={{ flex: 1, minWidth: 150, padding: '8px 12px', fontSize: 12, borderRadius: 8 }} />
+              {!equipAttach ? (
+                <>
+                  <input type="file" id="equipAttachInput" style={{ display: 'none' }} onChange={handleEquipAttach} />
+                  <button className="btn-sm" style={{ fontSize: 10, padding: '6px 10px' }}
+                    onClick={() => document.getElementById('equipAttachInput')?.click()}>📎 Attach</button>
+                </>
+              ) : (
+                <span style={{ fontSize: 11, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>
+                  📎 {equipAttach.name}
+                  <span style={{ cursor: 'pointer', color: '#C53030', marginLeft: 4 }} onClick={() => setEquipAttach(null)}>✕</span>
+                </span>
+              )}
+            </div>
+
+            {/* Category pill buttons */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
+              {EQUIP_CATS.map(cat => {
+                const catSelected = cat.items.some(i => selectedEquip[i]);
+                return (
+                  <button key={cat.label}
+                    onClick={() => setActiveEquipCat(activeEquipCat === cat.label ? null : cat.label)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `2px solid ${activeEquipCat === cat.label ? '#0D9488' : 'var(--border)'}`,
+                      background: activeEquipCat === cat.label ? 'rgba(13,148,136,0.1)' : catSelected ? 'rgba(13,148,136,0.06)' : 'transparent',
+                      color: activeEquipCat === cat.label ? '#0D9488' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.15s',
+                    }}>
+                    <span>{cat.icon}</span>
+                    <span>{cat.label}</span>
+                    {catSelected && <span style={{ background: '#0D9488', color: '#fff', fontSize: 9, borderRadius: '50%', width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cat.items.filter(i => selectedEquip[i]).length}</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Expanded categories / items */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {equipFilteredCats.map(cat => (
+                <div key={cat.label} className="card-sm" style={{ padding: 0, overflow: 'hidden', border: activeEquipCat && activeEquipCat !== cat.label ? '1px solid var(--border)' : '1px solid rgba(13,148,136,0.2)' }}>
+                  {/* Category header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', cursor: 'pointer', background: expandedCats.has(cat.label) ? 'rgba(13,148,136,0.04)' : 'transparent' }}
+                    onClick={() => toggleCat(cat.label)}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 14 }}>{cat.icon}</span>
+                      <span style={{ fontWeight: 700, fontSize: 12 }}>{cat.label}</span>
+                      <span style={{ fontSize: 10, color: 'var(--muted)' }}>({cat.items.length})</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px' }}
+                        onClick={e => { e.stopPropagation(); toggleSelectAll(cat.label, cat.items); }}>
+                        {cat.items.filter(i => !equipSearch || i.toLowerCase().includes(equipSearch.toLowerCase())).every(i => selectedEquip[i]) ? 'Deselect All' : 'Select All'}
+                      </button>
+                      <span style={{ fontSize: 10, color: 'var(--muted)', transition: 'transform 0.2s', transform: expandedCats.has(cat.label) ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+                    </div>
+                  </div>
+                  {/* Items grid */}
+                  {expandedCats.has(cat.label) && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6, padding: '6px 12px 10px' }}>
+                      {cat.items.map(item => {
+                        const sel = selectedEquip[item];
+                        const stock = categoryStock[item] || 'Available';
+                        const st = STOCK_STATUS[stock];
+                        return (
+                          <div key={item} style={{
+                            display: 'flex', alignItems: 'flex-start', gap: 6, padding: '6px 8px',
+                            borderRadius: 8, cursor: 'pointer', fontSize: 11,
+                            background: sel ? 'rgba(13,148,136,0.06)' : 'var(--input-bg)',
+                            border: sel ? '1px solid rgba(13,148,136,0.3)' : '1px solid transparent',
+                            transition: 'all 0.12s',
+                          }} onClick={() => toggleItem(item)}>
+                            <input type="checkbox" checked={!!sel} onChange={() => toggleItem(item)}
+                              style={{ accentColor: '#0D9488', marginTop: 2, flexShrink: 0 }} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-main)' }}>{item}</div>
+                              <span style={{ fontSize: 9, padding: '1px 6px', borderRadius: 8, fontWeight: 600, color: st.color, background: st.bg, display: 'inline-block', marginTop: 1 }}>
+                                {st.label}
+                              </span>
+                              {sel && (
+                                <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }} onClick={e => e.stopPropagation()}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                    <span style={{ fontSize: 9, color: 'var(--muted)' }}>Qty:</span>
+                                    <input type="number" min={1} max={99} value={sel.qty}
+                                      onChange={e => updateItemQty(item, Number(e.target.value))}
+                                      style={{ width: 50, padding: '2px 4px', fontSize: 10, borderRadius: 4, border: '1px solid var(--border)', background: 'var(--card)' }} />
+                                  </div>
+                                  <input placeholder="Notes..." value={sel.notes}
+                                    onChange={e => updateItemNotes(item, e.target.value)}
+                                    style={{ width: '100%', padding: '2px 6px', fontSize: 9, borderRadius: 4, border: '1px solid var(--border)', background: 'var(--card)' }} />
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Notifications */}

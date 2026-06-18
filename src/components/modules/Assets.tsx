@@ -99,7 +99,14 @@ export default function Assets() {
   const { currentUser, employees } = useERP();
 
   const [view, setView] = useState<View>('dashboard');
-  const [assets, setAssets] = useState<Asset[]>(() => loadPersisted(LS.ASSETS, INITIAL_ASSETS));
+  const [assets, setAssets] = useState<Asset[]>(() => {
+    const saved = loadPersisted<Asset[]>(LS.ASSETS, []);
+    if (!saved || saved.length === 0) return INITIAL_ASSETS;
+    const adventureCats = ['Adventure - Climbing', 'Adventure - Trekking & Outdoor', 'Adventure - Safety', 'Adventure - Communication', 'Adventure - Support'];
+    const hasAdventure = saved.some(a => adventureCats.includes(a.cat));
+    if (!hasAdventure) return [...INITIAL_ASSETS.filter(a => adventureCats.includes(a.cat)), ...saved];
+    return saved;
+  });
   const [transactions, setTransactions] = useState<InventoryTransaction[]>(() => loadPersisted(LS.TRANSACTIONS, INITIAL_INVENTORY_TRANSACTIONS));
   const [requests, setRequests] = useState<AssetRequest[]>(() => loadPersisted(LS.REQUESTS, INITIAL_ASSET_REQUESTS));
   const [history, setHistory] = useState<AssetHistoryEntry[]>(() => loadPersisted(LS.HISTORY, INITIAL_ASSET_HISTORY));
@@ -115,6 +122,7 @@ export default function Assets() {
   const [editId, setEditId] = useState<string | null>(null);
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null);
   const [catFilter, setCatFilter] = useState('All');
+  const [showAdvCat, setShowAdvCat] = useState('');
   const [search, setSearch] = useState('');
   const [reqFilter, setReqFilter] = useState('all');
 
@@ -251,107 +259,111 @@ export default function Assets() {
               </div>
 
               {/* Filters */}
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select className="form-select" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} value={catFilter} onChange={e => setCatFilter(e.target.value)}>
-                  <option value="All">All Categories</option>
-                  {ASSET_CATS.map(c => <option key={c.cat} value={c.cat}>{c.cat}</option>)}
-                </select>
-                <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID / assigned" />
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                {['All', ...ASSET_CATS.map(c => c.cat)].map(c => (
+                  <button key={c} onClick={() => setCatFilter(c)}
+                    style={{
+                      padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `2px solid ${catFilter === c ? '#7A3B15' : 'var(--border)'}`,
+                      background: catFilter === c ? 'rgba(122,59,21,0.1)' : 'transparent',
+                      color: catFilter === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                    }}>
+                    {c === 'All' ? '🏷️ All' : c}
+                  </button>
+                ))}
+                <input className="form-input" style={{ flex: 1, minWidth: 180, fontSize: 11, padding: '6px 10px', borderRadius: 8 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID / assigned" />
               </div>
 
-              {/* Cards */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {filteredAssets.map(a => (
-                  <div key={a.id} className="card" style={{ borderLeft: `4px solid ${conditionColor(a.condition)}`, cursor: 'pointer' }}
-                    onClick={() => setDetailAsset(detailAsset?.id === a.id ? null : a)}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{a.id}</span>
-                          <span style={{ fontWeight: 700, fontSize: 14 }}>{a.name}</span>
-                          {a.qrData && <span style={{ fontSize: 10, color: '#7A3B15', background: 'rgba(122,59,21,0.1)', padding: '1px 6px', borderRadius: 8 }}>📱 QR</span>}
+              {/* Cards Grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+                {filteredAssets.map(a => {
+                  const catIcon = a.cat === 'Vehicles' ? '🚗' : a.cat === 'IT Equipment' ? '💻' : a.cat === 'Office Furniture' ? '🪑' : a.cat === 'Safety' ? '🦺' : a.cat === 'Adventure - Climbing' ? '🧗' : a.cat === 'Adventure - Trekking & Outdoor Gear' ? '🥾' : a.cat === 'Adventure - Support Equipment' ? '🔧' : a.cat === 'Adventure - Safety Equipment' ? '🛡️' : a.cat === 'Adventure - Communication & Tracking' ? '📡' : '📦';
+                  const isVehicleWarrantyExpired = a.warranty && a.warranty < today();
+                  return (
+                    <div key={a.id} className="card" style={{
+                      position: 'relative', overflow: 'hidden',
+                      borderTop: `3px solid ${isVehicleWarrantyExpired ? '#DC2626' : conditionColor(a.condition)}`,
+                      transition: 'transform 0.12s, box-shadow 0.12s',
+                    }}>
+                      {/* Top row: icon + name + badges */}
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+                        <div style={{
+                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
+                        }}>{catIcon}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
+                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{a.cat} · {a.subcat}</div>
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{a.cat} › {a.subcat} · {a.location} · {a.qty} {a.unit}</div>
-                        {a.assignedEmp && <div style={{ fontSize: 11, color: 'var(--muted)' }}>👤 {a.assignedEmp} · {a.assignedTo}</div>}
-                        {a.safetyExpiry && <div style={{ fontSize: 10, color: a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A', marginTop: 2 }}>🧪 Cert: {a.safetyExpiry} {statusBadge(a.safetyCertStatus || '')}</div>}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
+                          {statusBadge(a.condition)}
+                          <span style={{
+                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                            background: a.safetyExpiry && a.safetyExpiry < today() ? 'rgba(220,38,38,0.1)' : a.status === 'Active' || a.status === 'Available' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
+                            color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : a.status === 'Active' || a.status === 'Available' ? '#1A6B4A' : '#EA580C',
+                          }}>{a.safetyExpiry && a.safetyExpiry < today() ? '⚠️ Expired' : a.status}</span>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: 14, fontWeight: 700, color: '#7A3B15' }}>{formatCurrency(a.value)}</div>
-                          <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>{statusBadge(a.status)}{statusBadge(a.condition)}</div>
+
+                      {/* Quantity + Location row */}
+                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                        <div style={{
+                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
+                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
+                        }}>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
+                          <span>{a.qty}</span>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                          <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>✏️</button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
+                          📍 {a.location}
                         </div>
+                        {a.assignedEmp && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(37,99,235,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
+                            👤 {a.assignedEmp}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Detail row */}
+                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
+                        <span>🆔 <strong>{a.id}</strong></span>
+                        <span>💰 <strong>{formatCurrency(a.value)}</strong></span>
+                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
+                        {a.assignedTo && <span>👤 <strong>{a.assignedTo}</strong></span>}
+                      </div>
+
+                      {/* Vehicle warranty alert */}
+                      {isVehicleWarrantyExpired && (
+                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Warranty expired — review required</div>
+                      )}
+
+                      {/* Supplier */}
+                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
+
+                      {/* Actions */}
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('movement'); setEditId(a.id); }}>📦 Move</button>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
+                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
+                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
+                        }}>📤 Issue</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => {
+                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, condition: 'Damaged' } : x));
+                          addActivity('Repaired', a.name, currentUser?.name || '', 'Damage reported', a.id);
+                        }}>⚠️ Damage</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
+                          if (confirm(`Delete asset "${a.name}" (${a.id})?`)) {
+                            setAssets(prev => prev.filter(x => x.id !== a.id));
+                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
+                          }
+                        }}>🗑️ Delete</button>
                       </div>
                     </div>
-                    {/* Expandable detail with QR */}
-                    {detailAsset?.id === a.id && (
-                      <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                        <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                          {/* QR Code */}
-                          <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                            {a.qrData ? (
-                              <img src={qrUrl(a.qrData)} alt={a.name} style={{ width: 120, height: 120, border: '1px solid #ccc', borderRadius: 6 }} />
-                            ) : (
-                              <div style={{ width: 120, height: 120, border: '2px dashed #ccc', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--muted)' }}>No QR</div>
-                            )}
-                            <div style={{ fontSize: 8, color: 'var(--muted)', marginTop: 2 }}>{a.id}</div>
-                            <button className="btn-sm" style={{ fontSize: 8, padding: '2px 6px', marginTop: 2 }} onClick={() => window.open(qrUrl(a.qrData || `${a.id}|${a.name}`), '_blank')}>🖨️ QR</button>
-                          </div>
-                          {/* Details */}
-                          <div style={{ flex: 1, minWidth: 250 }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, fontSize: 11 }}>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Supplier:</span> {a.supplier}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Purchase:</span> {a.purchaseDate} ({formatCurrency(a.purchaseCost)})</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Min Stock:</span> {a.minStock}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Last Maint:</span> {a.lastMaint || '—'}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Next Maint:</span> {a.nextMaint || '—'}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Maint Interval:</span> {a.maintInterval > 0 ? `${a.maintInterval}d` : '—'}</div>
-                              {/* Vehicle-specific: show warranty expiry prominently */}
-                              {a.cat === 'Vehicles' && (
-                                <div style={{ gridColumn: '1/-1' }}>
-                                  <div style={{ display: 'flex', gap: 16, padding: 6, background: a.warranty && a.warranty < today() ? '#fee2e2' : '#dcfce7', borderRadius: 6, fontSize: 12 }}>
-                                    <span style={{ fontWeight: 700 }}>🚗 Vehicle Warranty:</span>
-                                    <span style={{ fontWeight: 700, color: a.warranty && a.warranty < today() ? '#DC2626' : '#1A6B4A' }}>
-                                      {a.warranty ? (a.warranty < today() ? `⚠️ Expired ${a.warranty}` : `✅ Valid until ${a.warranty}`) : 'No warranty'}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-                              {/* Safety cert */}
-                              {a.safetyExpiry && (
-                                <div style={{ gridColumn: '1/-1' }}>
-                                  <div style={{ display: 'flex', gap: 8, padding: 4, background: a.safetyExpiry < today() ? '#fee2e2' : '#dcfce7', borderRadius: 4, fontSize: 11 }}>
-                                    <span>🧪 Safety Cert:</span>
-                                    <span style={{ fontWeight: 600, color: a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>
-                                      {a.safetyExpiry < today() ? `⚠️ Expired ${a.safetyExpiry}` : `✅ Valid until ${a.safetyExpiry}`}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-                              <div style={{ gridColumn: '1/-1' }}><span style={{ color: 'var(--text-sub)' }}>Notes:</span> {a.notes || '—'}</div>
-                            </div>
-                            {/* Fast actions */}
-                            <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                              <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
-                              <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('movement'); setEditId(a.id); }}>📦 Record Movement</button>
-                              <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
-                              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
-                                setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
-                                addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
-                              }}>📤 Issue</button>
-                              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => {
-                                setAssets(prev => prev.map(x => x.id === a.id ? { ...x, condition: 'Damaged' } : x));
-                                addActivity('Repaired', a.name, currentUser?.name || '', 'Damage reported', a.id);
-                              }}>⚠️ Damage</button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
                 {filteredAssets.length === 0 && (
                   <div className="placeholder"><div className="ph-icon">🏷️</div><div className="ph-title">No assets found</div></div>
                 )}
@@ -449,58 +461,129 @@ export default function Assets() {
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div className="section-label" style={{ margin: 0 }}>🧗 Safety & Climbing Equipment</div>
-                <button className="btn-sm" onClick={() => {
-                  const items = assets.filter(a => adventureCats.includes(a.cat));
-                  printContent('Safety Equipment Report', `<table><thead><tr><th>Asset</th><th>Subcat</th><th>Qty</th><th>Condition</th><th>Usage</th><th>Cert Expiry</th><th>Status</th></tr></thead>
-                  <tbody>${items.map(a => `<tr><td>${a.name}</td><td>${a.subcat}</td><td>${a.qty}</td><td><span class="badge badge-${a.condition === 'Excellent' || a.condition === 'Good' ? 'green' : a.condition === 'Fair' ? 'gold' : 'red'}">${a.condition}</span></td><td>${a.usageCount || 0}</td><td>${a.safetyExpiry || '—'}</td><td><span class="badge badge-${a.safetyCertStatus === 'Valid' ? 'green' : a.safetyCertStatus === 'Expired' ? 'red' : 'gray'}">${a.safetyCertStatus || 'N/A'}</span></td></tr>`).join('')}</tbody></table>`);
-                }}>🖨️</button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn-sm" onClick={() => {
+                    const items = assets.filter(a => adventureCats.includes(a.cat));
+                    printContent('Safety Equipment Report', `<table><thead><tr><th>Asset</th><th>Subcat</th><th>Qty</th><th>Condition</th><th>Usage</th><th>Cert Expiry</th><th>Status</th></tr></thead>
+                    <tbody>${items.map(a => `<tr><td>${a.name}</td><td>${a.subcat}</td><td>${a.qty}</td><td><span class="badge badge-${a.condition === 'Excellent' || a.condition === 'Good' ? 'green' : a.condition === 'Fair' ? 'gold' : 'red'}">${a.condition}</span></td><td>${a.usageCount || 0}</td><td>${a.safetyExpiry || '—'}</td><td><span class="badge badge-${a.safetyCertStatus === 'Valid' ? 'green' : a.safetyCertStatus === 'Expired' ? 'red' : 'gray'}">${a.safetyCertStatus || 'N/A'}</span></td></tr>`).join('')}</tbody></table>`);
+                  }}>🖨️</button>
+                </div>
               </div>
 
-              {/* Summary */}
-              {(() => {
-                const items = assets.filter(a => adventureCats.includes(a.cat));
-                const valid = items.filter(a => a.safetyCertStatus === 'Valid').length;
-                const expired = items.filter(a => a.safetyCertStatus === 'Expired' || a.safetyExpiry && a.safetyExpiry < today()).length;
-                const damaged = items.filter(a => a.condition === 'Damaged' || a.condition === 'Poor').length;
-                return (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1A6B4A' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#1A6B4A' }}>{items.length}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Items</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1A6B4A' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#1A6B4A' }}>{valid}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Certified Valid</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #DC2626' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#DC2626' }}>{expired}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Expired Cert</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #EA580C' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#EA580C' }}>{damaged}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Damaged</div></div>
-                  </div>
-                );
-              })()}
+              {/* Equipment Category Buttons */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+                {['All', ...adventureCats].map(c => (
+                  <button key={c} onClick={() => setShowAdvCat(c === 'All' ? '' : c)}
+                    style={{
+                      padding: '6px 16px', borderRadius: 20, fontSize: 12, fontWeight: 600,
+                      border: `2px solid ${(c === 'All' && !showAdvCat) || showAdvCat === c ? '#7A3B15' : 'var(--border)'}`,
+                      background: (c === 'All' && !showAdvCat) || showAdvCat === c ? 'rgba(122,59,21,0.12)' : 'transparent',
+                      color: (c === 'All' && !showAdvCat) || showAdvCat === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                    }}>
+                    {c === 'All' ? '🏷️ All' : c.replace('Adventure - ', '')}
+                  </button>
+                ))}
+              </div>
 
-              {/* Safety Items */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {assets.filter(a => adventureCats.includes(a.cat)).map(a => {
+              {/* Adventure Items Grid */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+                {assets.filter(a => adventureCats.includes(a.cat)).filter(a => !showAdvCat || a.cat === showAdvCat).map(a => {
                   const usagePct = a.usageCount && a.usageCount > 50 ? Math.min((a.usageCount / 100) * 100, 100) : 0;
+                  const catShort = a.cat.replace('Adventure - ', '');
+                  const isExpired = a.safetyExpiry && a.safetyExpiry < today();
                   return (
-                    <div key={a.id} className="card" style={{ borderLeft: `4px solid ${a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : conditionColor(a.condition)}` }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13 }}>{a.name}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{a.subcat} · {a.location} · Qty: {a.qty} {a.unit}</div>
-                          <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 11 }}>
-                            <span>🧗 Usage: <strong>{a.usageCount || 0}</strong> times</span>
-                            <span>🔍 Last Inspected: <strong>{a.lastInspected || '—'}</strong></span>
-                            <span>🧪 Cert: <strong style={{ color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry || 'N/A'}</strong></span>
-                          </div>
-                          {/* Usage bar for high-use items */}
-                          {usagePct > 0 && (
-                            <div style={{ marginTop: 4, height: 6, background: 'var(--border)', borderRadius: 4, overflow: 'hidden', width: 200 }}>
-                              <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? '#DC2626' : usagePct > 50 ? '#EA580C' : '#1A6B4A', borderRadius: 4 }} />
-                            </div>
-                          )}
-                          {a.safetyExpiry && a.safetyExpiry < today() && (
-                            <div style={{ fontSize: 11, color: '#DC2626', marginTop: 2 }}>⚠️ Safety certification expired! Please inspect.</div>
-                          )}
+                    <div key={a.id} className="card" style={{
+                      position: 'relative', overflow: 'hidden',
+                      borderTop: `3px solid ${isExpired ? '#DC2626' : conditionColor(a.condition)}`,
+                      transition: 'transform 0.12s, box-shadow 0.12s',
+                    }}>
+                      {/* Top row: icon + name + badges */}
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+                        <div style={{
+                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
+                        }}>
+                          {a.subcat?.toLowerCase().includes('helmet') ? '⛑️' :
+                           a.subcat?.toLowerCase().includes('harness') ? '🦺' :
+                           a.subcat?.toLowerCase().includes('rope') ? '🪢' :
+                           a.subcat?.toLowerCase().includes('carabiner') ? '🔗' :
+                           a.subcat?.toLowerCase().includes('tent') ? '⛺' :
+                           a.subcat?.toLowerCase().includes('sleep') ? '🛌' :
+                           a.subcat?.toLowerCase().includes('bag') || a.name?.toLowerCase().includes('pack') ? '🎒' :
+                           a.subcat?.toLowerCase().includes('first') ? '🏥' :
+                           a.subcat?.toLowerCase().includes('radio') || a.subcat?.toLowerCase().includes('walkie') ? '📻' :
+                           a.subcat?.toLowerCase().includes('gps') || a.subcat?.toLowerCase().includes('beacon') ? '📍' :
+                           a.subcat?.toLowerCase().includes('power') || a.subcat?.toLowerCase().includes('battery') ? '🔋' :
+                           a.subcat?.toLowerCase().includes('tool') || a.subcat?.toLowerCase().includes('repair') ? '🔧' :
+                           a.subcat?.toLowerCase().includes('water') ? '💧' :
+                           a.subcat?.toLowerCase().includes('belt') || a.subcat?.toLowerCase().includes('rescue') ? '🦺' : '🧗'}
                         </div>
-                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
+                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{catShort} · {a.subcat}</div>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
                           {statusBadge(a.condition)}
-                          {statusBadge(a.safetyCertStatus || 'N/A')}
+                          <span style={{
+                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                            background: isExpired ? 'rgba(220,38,38,0.1)' : a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
+                            color: isExpired ? '#DC2626' : a.safetyCertStatus === 'Valid' ? '#1A6B4A' : '#EA580C',
+                          }}>{isExpired ? '⚠️ Expired' : a.safetyCertStatus || 'N/A'}</span>
                         </div>
+                      </div>
+
+                      {/* Quantity + Location row */}
+                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                        <div style={{
+                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
+                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
+                        }}>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
+                          <span>{a.qty}</span>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
+                          📍 {a.location}
+                        </div>
+                      </div>
+
+                      {/* Detail row */}
+                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
+                        <span>👤 ID: <strong>{a.id}</strong></span>
+                        <span>🧗 Usage: <strong>{a.usageCount || 0}x</strong></span>
+                        <span>🔍 Last: <strong>{a.lastInspected || '—'}</strong></span>
+                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: isExpired ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
+                      </div>
+
+                      {/* Usage bar */}
+                      {usagePct > 0 && (
+                        <div style={{ marginTop: 8, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? '#DC2626' : usagePct > 50 ? '#EA580C' : '#1A6B4A', borderRadius: 2 }} />
+                        </div>
+                      )}
+
+                      {/* Expired alert */}
+                      {isExpired && (
+                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Certification expired — schedule inspection</div>
+                      )}
+
+                      {/* Supplier */}
+                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
+
+                      {/* Actions */}
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
+                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
+                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
+                        }}>📤 Issue</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
+                          if (confirm(`Delete "${a.name}" (${a.id})?`)) {
+                            setAssets(prev => prev.filter(x => x.id !== a.id));
+                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
+                          }
+                        }}>🗑️ Delete</button>
                       </div>
                     </div>
                   );
@@ -523,68 +606,108 @@ export default function Assets() {
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Equipment</button>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select className="form-select" style={{ width: 180, fontSize: 11, padding: '4px 8px' }} value={catFilter} onChange={e => setCatFilter(e.target.value)}>
-                  <option value="All">All Adventure Categories</option>
-                  {adventureCats.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID" />
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                {['All', ...adventureCats].map(c => (
+                  <button key={c} onClick={() => setCatFilter(c)}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4, padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `2px solid ${catFilter === c ? '#7A3B15' : 'var(--border)'}`,
+                      background: catFilter === c ? 'rgba(122,59,21,0.1)' : 'transparent',
+                      color: catFilter === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                    }}>
+                    {c === 'All' ? '🏷️ All' : c.replace('Adventure - ', '').replace(' &', ',')}
+                  </button>
+                ))}
+                <input className="form-input" style={{ flex: 1, minWidth: 180, fontSize: 11, padding: '6px 10px', borderRadius: 8 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID" />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {assets.filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter) && (!search || a.name.toLowerCase().includes(search.toLowerCase()) || a.id.toLowerCase().includes(search.toLowerCase()))).map(a => (
-                  <div key={a.id} className="card" style={{ borderLeft: `4px solid ${a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : conditionColor(a.condition)}`, cursor: 'pointer' }}
-                    onClick={() => setDetailAsset(detailAsset?.id === a.id ? null : a)}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{a.id}</span>
-                          <span style={{ fontWeight: 700, fontSize: 13 }}>{a.name}</span>
-                          <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{a.subcat}</span>
-                          {a.qrData && <span style={{ fontSize: 9, color: '#7A3B15', background: 'rgba(122,59,21,0.1)', padding: '1px 6px', borderRadius: 8 }}>📱 QR</span>}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+                {assets.filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter) && (!search || a.name.toLowerCase().includes(search.toLowerCase()) || a.id.toLowerCase().includes(search.toLowerCase()))).map(a => {
+                  const usagePct = a.usageCount && a.usageCount > 50 ? Math.min((a.usageCount / 100) * 100, 100) : 0;
+                  const catShort = a.cat.replace('Adventure - ', '');
+                  const isExpired = a.safetyExpiry && a.safetyExpiry < today();
+                  const catIcon = a.subcat?.toLowerCase().includes('helmet') ? '⛑️' :
+                    a.subcat?.toLowerCase().includes('harness') ? '🦺' :
+                    a.subcat?.toLowerCase().includes('rope') ? '🪢' :
+                    a.subcat?.toLowerCase().includes('carabiner') ? '🔗' :
+                    a.subcat?.toLowerCase().includes('tent') ? '⛺' :
+                    a.subcat?.toLowerCase().includes('sleep') ? '🛌' :
+                    a.subcat?.toLowerCase().includes('bag') || a.name?.toLowerCase().includes('pack') ? '🎒' :
+                    a.subcat?.toLowerCase().includes('first') ? '🏥' :
+                    a.subcat?.toLowerCase().includes('radio') || a.subcat?.toLowerCase().includes('walkie') ? '📻' :
+                    a.subcat?.toLowerCase().includes('gps') || a.subcat?.toLowerCase().includes('beacon') ? '📍' :
+                    a.subcat?.toLowerCase().includes('power') || a.subcat?.toLowerCase().includes('battery') ? '🔋' :
+                    a.subcat?.toLowerCase().includes('tool') || a.subcat?.toLowerCase().includes('repair') ? '🔧' :
+                    a.subcat?.toLowerCase().includes('water') ? '💧' :
+                    a.subcat?.toLowerCase().includes('belt') || a.subcat?.toLowerCase().includes('rescue') ? '🦺' : '🧗';
+                  return (
+                    <div key={a.id} className="card" style={{
+                      position: 'relative', overflow: 'hidden',
+                      borderTop: `3px solid ${isExpired ? '#DC2626' : conditionColor(a.condition)}`,
+                      transition: 'transform 0.12s, box-shadow 0.12s',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+                        <div style={{
+                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
+                        }}>{catIcon}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
+                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{catShort} · {a.subcat}</div>
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{a.location} · {a.qty} {a.unit}{a.assignedEmp ? ` · 👤 ${a.assignedEmp}` : ''}</div>
-                        {a.safetyExpiry && <div style={{ fontSize: 10, color: a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A', marginTop: 1 }}>🧪 Cert: {a.safetyExpiry} {statusBadge(a.safetyCertStatus || '')}</div>}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
+                          {statusBadge(a.condition)}
+                          <span style={{
+                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
+                            background: isExpired ? 'rgba(220,38,38,0.1)' : a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
+                            color: isExpired ? '#DC2626' : a.safetyCertStatus === 'Valid' ? '#1A6B4A' : '#EA580C',
+                          }}>{isExpired ? '⚠️ Expired' : a.safetyCertStatus || 'N/A'}</span>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
-                        {statusBadge(a.status)}{statusBadge(a.condition)}
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>✏️</button>
+                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                        <div style={{
+                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
+                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
+                        }}>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
+                          <span>{a.qty}</span>
+                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
+                          📍 {a.location}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
+                        <span>🆔 <strong>{a.id}</strong></span>
+                        <span>🧗 Usage: <strong>{a.usageCount || 0}x</strong></span>
+                        <span>🔍 Last: <strong>{a.lastInspected || '—'}</strong></span>
+                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: isExpired ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
+                      </div>
+                      {usagePct > 0 && (
+                        <div style={{ marginTop: 8, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
+                          <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? '#DC2626' : usagePct > 50 ? '#EA580C' : '#1A6B4A', borderRadius: 2 }} />
+                        </div>
+                      )}
+                      {isExpired && (
+                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Certification expired — schedule inspection</div>
+                      )}
+                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
+                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
+                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
+                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
+                        }}>📤 Issue</button>
+                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
+                          if (confirm(`Delete "${a.name}" (${a.id})?`)) {
+                            setAssets(prev => prev.filter(x => x.id !== a.id));
+                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
+                          }
+                        }}>🗑️ Delete</button>
                       </div>
                     </div>
-                    {detailAsset?.id === a.id && (
-                      <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-                        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                          <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                            {a.qrData ? (
-                              <img src={qrUrl(a.qrData)} alt={a.name} style={{ width: 100, height: 100, border: '1px solid #ccc', borderRadius: 6 }} />
-                            ) : (
-                              <div style={{ width: 100, height: 100, border: '2px dashed #ccc', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: 'var(--muted)' }}>No QR</div>
-                            )}
-                            <div style={{ fontSize: 8, color: 'var(--muted)', marginTop: 2 }}>{a.id}</div>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 200 }}>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, fontSize: 11 }}>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Category:</span> {a.cat}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Supplier:</span> {a.supplier}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Purchase:</span> {a.purchaseDate} ({formatCurrency(a.purchaseCost)})</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Last Inspected:</span> {a.lastInspected || '—'}</div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Safety Expiry:</span> <span style={{ color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry || '—'}</span></div>
-                              <div><span style={{ color: 'var(--text-sub)' }}>Usage Count:</span> {a.usageCount || 0}</div>
-                            </div>
-                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>{a.notes || '—'}</div>
-                            <div style={{ marginTop: 6, display: 'flex', gap: 4 }}>
-                              <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
-                              <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
-                              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
-                                setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
-                                addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
-                              }}>📤 Issue</button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
                 {assets.filter(a => adventureCats.includes(a.cat)).length === 0 && (
                   <div className="placeholder"><div className="ph-icon">🎒</div><div className="ph-title">No adventure equipment registered</div></div>
                 )}

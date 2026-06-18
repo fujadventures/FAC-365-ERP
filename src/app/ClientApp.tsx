@@ -14,9 +14,7 @@ import Dashboard from '@/components/modules/Dashboard';
 import Finance from '@/components/modules/Finance';
 import HR from '@/components/modules/HR';
 import Marketing from '@/components/modules/Marketing';
-import Rangers from '@/components/modules/Rangers';
 import Training from '@/components/modules/Training';
-import Permits from '@/components/modules/Permits';
 import Assets from '@/components/modules/Assets';
 import Projects from '@/components/modules/Projects';
 import Documents from '@/components/modules/Documents';
@@ -28,6 +26,7 @@ import IT from '@/components/modules/IT';
 import Oracle from '@/components/modules/Oracle';
 import Requests from '@/components/modules/Requests';
 import Adventure from '@/components/modules/Adventure';
+import Services from '@/components/modules/Services';
 import AdminPanel from '@/components/modules/AdminPanel';
 
 function LoginOverlay() {
@@ -74,9 +73,7 @@ function ModuleContent() {
     case 'finance': return <Finance />;
     case 'hr': return <HR />;
     case 'marketing': return <Marketing />;
-    case 'rangers': return <Rangers />;
     case 'training': return <Training />;
-    case 'permits': return <Permits />;
     case 'assets': return <Assets />;
     case 'projects': return <Projects />;
     case 'documents': return <Documents />;
@@ -88,6 +85,7 @@ function ModuleContent() {
     case 'oracle': return <Oracle />;
     case 'requests': return <Requests />;
     case 'adventure': return <Adventure />;
+    case 'services': return <Services />;
     case 'admin': return <AdminPanel />;
     default: return <Dashboard />;
   }
