@@ -15,6 +15,8 @@ export interface Employee {
   perf: number;
   color: string;
   access: Record<string, AccessLevel>;
+  files?: { name: string; size: number; type: string }[];
+  description?: string;
 }
 
 export interface Permit {
@@ -32,6 +34,7 @@ export interface Permit {
 export interface Project {
   id: string;
   name: string;
+  code: string;
   status: string;
   priority: string;
   budget: number;
@@ -39,23 +42,52 @@ export interface Project {
   completion: number;
   pm: string;
   dept: string;
+  category: string;
+  client: string;
+  riskLevel: string;
   startDate: string;
   endDate: string;
   team: string[];
   desc: string;
+  objectives: string;
+  deliverables: string;
+  color: string;
+  actualBudget: number;
+  progress: number;
+  phase: string;
+  phaseProgress: { planning: number; development: number; testing: number; deployment: number; completion: number };
 }
 
 export interface ProjectTask {
   id: string;
   projectId: string;
-  task?: string;
-  title?: string;
+  task: string;
+  title: string;
+  description: string;
   assignee: string;
+  dept: string;
   status: string;
   priority: string;
+  startDate: string;
   dueDate: string;
   estimatedHrs: number;
   actualHrs: number;
+  progress: number;
+  phase: string;
+  parentTaskId: string;
+  isSubtask: boolean;
+  dependencies: { taskId: string; type: 'FS' | 'SS' | 'FF' | 'SF' }[];
+  attachments: string[];
+  comments: { id: string; user: string; text: string; date: string }[];
+}
+
+export interface ProjectMilestone {
+  id: string;
+  projectId: string;
+  name: string;
+  date: string;
+  status: string;
+  description: string;
 }
 
 export interface Asset {
@@ -87,6 +119,18 @@ export interface Asset {
   lastInspected?: string;
   safetyExpiry?: string;
   safetyCertStatus?: string;
+  /** Excel extra fields */
+  invoiceNo?: string;
+  expectedLife?: number | string;
+  purchaseYear?: string;
+  depreciationRate?: string;
+  depreciationExpense?: number;
+  assetAccount?: string;
+  account?: string;
+  netBookValue?: number;
+  ageYears?: string;
+  createdAt?: string;
+  files?: { name: string; data: string; type: string }[];
 }
 
 export interface InventoryTransaction {
@@ -146,6 +190,7 @@ export interface LPO {
   financeApproval: 'Pending' | 'Approved' | 'Rejected';
   paymentStatus: 'Pending' | 'Processing' | 'Paid';
   closedDate: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface BudgetItem {
@@ -304,6 +349,9 @@ export interface Notification {
   read: boolean;
   date: string;
   requestId: string;
+  type?: string;
+  time?: number;
+  link?: string;
 }
 
 export interface AuditLog {
@@ -345,7 +393,13 @@ export type ModuleId =
   | 'requests'
   | 'adventure'
   | 'services'
-  | 'admin';
+  | 'admin'
+  | 'employee-strategy'
+  | 'designers'
+  | 'photographers'
+  | 'kpi'
+  | 'work-report'
+  | 'planner';
 
 export interface NavItem {
   id: ModuleId;
@@ -354,6 +408,19 @@ export interface NavItem {
   icon: string;
   color: string;
   group: string;
+  children?: { id: ModuleId; label: string; labelAr: string; icon: string }[];
+}
+
+export interface SharedFile {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  category: 'excel' | 'pdf' | 'image' | 'other';
+  uploadedBy: string;
+  uploadedAt: string;
+  dataUrl: string;
+  parsedData?: Record<string, any>[];
 }
 
 export interface PettyCashEntry {
@@ -364,6 +431,7 @@ export interface PettyCashEntry {
   category: string;
   receiptNo: string;
   department?: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface LPOAttachment {
@@ -390,6 +458,7 @@ export interface FinanceBudget {
   createdAt: string;
   approvedBy: string;
   approvedAt: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface BudgetHistoryEntry {
@@ -446,6 +515,7 @@ export interface PurchaseRequest {
   approvedDate: string;
   attachments: PurchaseAttachment[];
   notes: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export type GoalStatus = 'Not Started' | 'In Progress' | 'Completed' | 'On Hold';
@@ -498,6 +568,8 @@ export interface StrategyKPI {
   monthlyValues: number[];
   months: string[];
   year: number;
+  createdAt?: string;
+  lastReading?: string;
 }
 
 export interface StrategyNotification {
@@ -516,7 +588,75 @@ export interface AuditLogEntry {
   user: string;
   date: string;
   details: string;
-  module: string;
+  module?: string;
+}
+
+export interface DailyWorkEntry {
+  id: string;
+  empId: string;
+  empName: string;
+  dept: string;
+  designation: string;
+  taskTitle: string;
+  projectName: string;
+  taskDescription: string;
+  startDate: string;
+  dueDate: string;
+  completionDate: string;
+  priority: 'Low' | 'Medium' | 'High' | 'Critical';
+  status: 'Pending' | 'In Progress' | 'Completed' | 'Delayed';
+  progress: number;
+  hoursWorked: number;
+  files: { name: string; size: number; type: string }[];
+  comments: string;
+  createdAt: string;
+}
+
+export interface WorkProjectUpdate {
+  id: string;
+  empId: string;
+  empName: string;
+  projectName: string;
+  milestone: string;
+  progress: number;
+  issues: string;
+  achievements: string;
+  nextPlan: string;
+  date: string;
+}
+
+export interface WorkReportReview {
+  reviewer: string;
+  role: 'Manager' | 'Dept Head';
+  comments: string;
+  rating: number;
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Revision';
+  date: string;
+}
+
+export interface WorkReport {
+  id: string;
+  empId: string;
+  empName: string;
+  dept: string;
+  designation: string;
+  manager: string;
+  period: 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'half-yearly' | 'annual' | 'custom';
+  periodStart: string;
+  periodEnd: string;
+  entries: string[];
+  totalTasks: number;
+  completedTasks: number;
+  pendingTasks: number;
+  delayedTasks: number;
+  totalHours: number;
+  completionRate: number;
+  productivityScore: number;
+  overallScore: number;
+  aiSummary: string;
+  reviews: WorkReportReview[];
+  status: 'Draft' | 'Submitted' | 'Manager Review' | 'Dept Head Review' | 'Approved' | 'Rejected';
+  createdAt: string;
 }
 
 export interface StrategyDashboardStats {
@@ -575,20 +715,87 @@ export interface AdminLetter {
   dueDate?: string;
 }
 
+export interface LetterTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subject: string;
+  body: string;
+  variables: string[];
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface DigitalSignature {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  dataUrl: string;
+  signedAt: string;
+  ip?: string;
+}
+
+export interface LetterAuditEntry {
+  id: string;
+  letterId: string;
+  action: string;
+  user: string;
+  userName: string;
+  date: string;
+  details: string;
+}
+
+export interface AdvancedLetter extends AdminLetter {
+  body: string;
+  signatures: DigitalSignature[];
+  qrData: string;
+  templateId?: string;
+  mailMergeData?: Record<string, string>;
+  auditTrail: LetterAuditEntry[];
+  archivedAt?: string;
+  tags: string[];
+  cc: string[];
+  bcc: string[];
+}
+
 export interface AdminMeeting {
   id: string;
   title: string;
   date: string;
   time: string;
   location: string;
+  onlineLink?: string;
+  meetingType?: 'Internal' | 'External' | 'Online';
   organizer: string;
   participants: string[];
   agenda: string;
   attachments: AdminAttachment[];
-  status: 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+  status: 'Scheduled' | 'Confirmed' | 'In Progress' | 'Completed' | 'Minutes Pending' | 'Submitted' | 'Closed' | 'Cancelled';
   minutes?: string;
-  attendance: string[];
+  attendance: { name: string; status: 'Present' | 'Absent' | 'Late' }[];
   reminderSent: boolean;
+  reminderEnabled?: boolean;
+  reminderMinutesBefore?: number;
+  notes?: string;
+  priority?: 'Low' | 'Medium' | 'High' | 'Urgent';
+  recurrence?: 'None' | 'Daily' | 'Weekly' | 'Biweekly' | 'Monthly';
+  recurrenceEndDate?: string;
+  department?: string;
+  createdBy?: string;
+  createdAt?: string;
+  history?: { action: string; user: string; date: string }[];
+}
+
+export interface AdminActionItem {
+  id: string;
+  meetingId: string;
+  description: string;
+  assignee: string;
+  dueDate: string;
+  priority: 'Low' | 'Medium' | 'High' | 'Urgent';
+  status: 'Pending' | 'In Progress' | 'Completed' | 'Overdue';
+  completedAt?: string;
   notes?: string;
 }
 
@@ -654,11 +861,13 @@ export interface LeaveRequest {
   to: string;
   days: number;
   reason: string;
+  description?: string;
   status: 'Pending' | 'Manager Approved' | 'HR Reviewed' | 'Approved' | 'Rejected';
   managerApproval: { by: string; date: string; } | null;
   hrReview: { by: string; date: string; } | null;
   submittedBy: string;
   submittedDate: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface HRServiceRequest {
@@ -675,6 +884,7 @@ export interface HRServiceRequest {
   submittedBy: string;
   submittedDate: string;
   completedDate: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface JobPosting {
@@ -690,6 +900,7 @@ export interface JobPosting {
   postedBy: string;
   postedDate: string;
   description: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface Candidate {
@@ -705,6 +916,8 @@ export interface Candidate {
   feedback: string;
   rating: number;
   appliedDate: string;
+  description?: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface SalaryStructure {
@@ -735,6 +948,8 @@ export interface MonthlyPayroll {
   status: 'Draft' | 'Processed' | 'Paid';
   paymentDate: string;
   slipData: string;
+  description?: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface PerformanceReview {
@@ -751,6 +966,8 @@ export interface PerformanceReview {
   targetsTotal: number;
   reviewedBy: string;
   reviewDate: string;
+  description?: string;
+  files?: { name: string; size: number; type: string }[];
 }
 
 export interface HRActivity {
@@ -772,6 +989,12 @@ export interface HRCalendarEvent {
   details: string;
 }
 
+export interface ApprovalAction {
+  by: string;
+  date: string;
+  comment: string;
+}
+
 export interface AssetRequest {
   id: string;
   empId: string;
@@ -784,15 +1007,32 @@ export interface AssetRequest {
   requiredDate: string;
   returnDate: string;
   priority: 'Low' | 'Medium' | 'High' | 'Urgent';
-  status: 'Pending' | 'Manager Approved' | 'Asset Admin Review' | 'Approved' | 'Issued' | 'Rejected' | 'Returned';
-  managerApproval: { by: string; date: string } | null;
-  assetAdminApproval: { by: string; date: string } | null;
+  status: 'REQ_SUB' | 'PEND_DEPT' | 'DEPT_REJ' | 'PEND_FINAL' | 'APPROVED' | 'FINAL_REJ' | 'ISSUED' | 'RETURNED';
+  /** Department Head who must review first */
+  deptHead: string;
+  deptHeadApproval: ApprovalAction | null;
+  /** Final Approval Manager who gives final sign-off */
+  finalManager: string;
+  finalApproval: ApprovalAction | null;
   attachment: string;
   tripName: string;
   submittedBy: string;
   submittedDate: string;
   issuedDate: string;
   returnedDate: string;
+  /** Timeline tracking */
+  timeline: {
+    createdAt: string;
+    deptReviewedAt: string;
+    finalActionedAt: string;
+  };
+  /** Audit log for workflow actions */
+  auditLog: Array<{
+    action: string;
+    user: string;
+    date: string;
+    comment: string;
+  }>;
 }
 
 export interface AssetIssueRecord {

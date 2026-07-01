@@ -1,12 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
 import { DEPT_MAP, USERS, getManager } from '@/data/users';
-import { DEPT_TO_MODULE, NAV_ITEMS } from '@/data/constants';
+import { DEPT_TO_MODULE, findNavItem } from '@/data/constants';
 import type { ModuleId } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
 
 export default function Dashboard() {
-  const { currentUser, requests, setActiveModule } = useERP();
+  const { currentUser, requests, notifications, markNotifRead, setActiveModule } = useERP();
   if (!currentUser) return null;
 
   const myReqs = requests.filter(r => r.submittedBy === currentUser.username);
@@ -18,73 +21,68 @@ export default function Dashboard() {
   });
   const isMgr = currentUser.role === 'Manager' || currentUser.role === 'Super Admin';
   const deptModule = DEPT_TO_MODULE[currentUser.dept] || '';
-  const deptNav = NAV_ITEMS.find(n => n.id === deptModule);
+  const deptNav = findNavItem(deptModule);
+  const unreadNotifs = notifications.filter(n => n.user === currentUser.username && !n.read).length;
+  const pendingAppr = requests.filter(r => {
+    if (r.status !== 'Pending Department Approval') return false;
+    const key = Object.keys(DEPT_MAP).find(k => DEPT_MAP[k].toLowerCase() === currentUser.dept.toLowerCase());
+    return key === r.targetDept;
+  }).length;
+
+  const stats = [
+    { icon: '', value: myReqs.length, label: 'My Requests', color: '#005172' },
+    { icon: '', value: assignedReqs.length, label: 'Assigned to Me', color: '#4B471A' },
+    { icon: '', value: deptReqs.length, label: 'Department Requests', color: '#1A6B4A' },
+    { icon: '', value: isMgr ? pendingAppr : 0, label: isMgr ? 'Pending Approval' : 'Active Projects', color: '#EA580C' },
+    { icon: '', value: USERS.filter(u => u.status === 'Active' && u.dept === currentUser.dept).length, label: 'Team Members', color: '#6E6A28' },
+  ];
+
+  const recentItems = [...myReqs, ...assignedReqs].slice(0, 5);
 
   return (
-    <div style={{ padding: 20 }}>
-      {/* Welcome */}
-      <div className="card" style={{ padding: 20, marginBottom: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, color: '#fff' }}>{currentUser.avatar}</div>
-          <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-main)' }}>Welcome, {currentUser.name}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{currentUser.role} · {deptLabel}</div>
-          </div>
-        </div>
-      </div>
+    <div>
+      <ModuleHeader moduleId="dashboard" />
 
-      {/* Department module quick link */}
       {deptNav && deptModule !== 'admin' && (
-        <div className="card" style={{ padding: 16, marginBottom: 16, cursor: 'pointer', borderLeft: `4px solid ${deptNav.color}` }}
+        <div className="card-sm" style={{ cursor: 'pointer', marginBottom: 18, borderLeft: `4px solid ${deptNav.color}`, padding: 14 }}
           onClick={() => setActiveModule(deptNav.id as ModuleId)}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 24 }}>{deptNav.icon}</span>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-main)' }}>{deptNav.label}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>View department dashboard</div>
+            <span style={{ fontSize: 22 }}>{deptNav.icon}</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-main)' }}>{deptNav.label}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>View department dashboard →</div>
             </div>
-            <span style={{ marginLeft: 'auto', color: 'var(--muted)' }}>→</span>
           </div>
         </div>
       )}
 
-      {/* Stats cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 16 }}>
-        <div className="card" style={{ padding: 16, cursor: 'pointer' }} onClick={() => setActiveModule('requests')}>
-          <div style={{ fontSize: 28, marginBottom: 4 }}>📋</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>{myReqs.length}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>My Requests</div>
-        </div>
-        <div className="card" style={{ padding: 16, cursor: 'pointer' }} onClick={() => setActiveModule('requests')}>
-          <div style={{ fontSize: 28, marginBottom: 4 }}>📌</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>{assignedReqs.length}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Assigned to Me</div>
-        </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div style={{ fontSize: 28, marginBottom: 4 }}>🏢</div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>{deptReqs.length}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Department Requests</div>
-        </div>
-        {(isMgr || currentUser.role === 'Super Admin') && (
-          <div className="card" style={{ padding: 16 }}>
-            <div style={{ fontSize: 28, marginBottom: 4 }}>⏳</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-main)' }}>
-              {requests.filter(r => {
-                if (r.status !== 'Pending Department Approval') return false;
-                const key = Object.keys(DEPT_MAP).find(k => DEPT_MAP[k].toLowerCase() === currentUser.dept.toLowerCase());
-                return key === r.targetDept;
-              }).length}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Pending Approval</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
+        {stats.map(s => (
+          <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}`, cursor: s.label.includes('Request') ? 'pointer' : 'default' }}
+            onClick={s.label.includes('Request') ? () => setActiveModule('requests') : undefined}>
+            <div className="stat-icon">{s.icon}</div>
+            <div className="stat-val" style={{ color: s.color }}>{s.value}</div>
+            <div className="stat-lbl">{s.label}</div>
           </div>
-        )}
+        ))}
       </div>
 
-      {/* Recent requests */}
-      <span className="section-label" style={{ marginBottom: 10, display: 'block' }}>Recent Requests</span>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {[...myReqs, ...assignedReqs].slice(0, 5).map(req => (
-          <div key={req.id} className="card" style={{ padding: '10px 14px', cursor: 'pointer' }} onClick={() => setActiveModule('requests')}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
+        <button className="btn-primary" onClick={() => setActiveModule('requests')}> New Request</button>
+        {deptNav && deptModule !== 'admin' && (
+          <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#4B471A,#6E6A28)' }} onClick={() => setActiveModule(deptNav.id as ModuleId)}>
+            {deptNav.icon} {deptNav.label}
+          </button>
+        )}
+        <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#005172,#006B97)' }} onClick={() => setActiveModule('requests')}>
+           My Tasks
+        </button>
+      </div>
+
+      <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Recent Requests ({recentItems.length})</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
+        {recentItems.map(req => (
+          <div key={req.id} className="card-sm" style={{ padding: '10px 14px', cursor: 'pointer' }} onClick={() => setActiveModule('requests')}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-main)' }}>{req.title}</span>
@@ -94,10 +92,22 @@ export default function Dashboard() {
             </div>
           </div>
         ))}
-        {myReqs.length === 0 && assignedReqs.length === 0 && (
-          <div style={{ fontSize: 12, color: 'var(--muted)', textAlign: 'center', padding: 20 }}>No requests yet. Go to Requests module to create one.</div>
+        {recentItems.length === 0 && (
+          <div className="placeholder" style={{ padding: 32 }}>
+            <div className="ph-icon"></div>
+            <div className="ph-title">No Requests Yet</div>
+            <div className="ph-desc">Go to Requests module to create your first request</div>
+          </div>
         )}
       </div>
+
+      <CalendarView moduleName="Department" lsKey="dash_calendar" eventTypes={[
+        { type: 'Deadline', color: '#C53030', icon: '' },
+        { type: 'Meeting', color: '#005172', icon: '' },
+        { type: 'Task', color: '#1A6B4A', icon: '' },
+        { type: 'Review', color: '#A85622', icon: '' },
+        { type: 'Training', color: '#6366F1', icon: '' },
+      ]} />
     </div>
   );
 }

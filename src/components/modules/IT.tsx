@@ -1,6 +1,11 @@
 ﻿'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import CalendarView from '@/components/ui/CalendarView';
+import DeptEmployees from '@/components/ui/DeptEmployees';
+import type { CalEventType } from '@/components/ui/CalendarView';
 
 type ITTab = 'dashboard'|'tickets'|'projects'|'digital'|'assets'|'security'|'requests'|'calendar'|'notifs';
 type TicketStatus = 'Open'|'Assigned'|'In Progress'|'Pending User Reply'|'Resolved'|'Closed';
@@ -9,13 +14,13 @@ type DigitalArea = 'Paperless Office'|'Automation'|'QR Systems'|'Mobile App'|'GI
 type Priority = 'Low'|'Medium'|'High'|'Critical';
 type TicketType = 'Password Reset'|'System Access'|'Email Setup'|'Software Installation'|'Hardware Issue'|'Network Issue'|'Printer Issue'|'ERP Bug Report'|'Website Issue'|'Other';
 
-interface ITTicket { id:string; empName:string; dept:string; type:TicketType; priority:Priority; description:string; location:string; status:TicketStatus; assignee:string; created:string; updated:string; resolved:string; notes:string; }
-interface ITProjectItem { id:string; name:string; dept:string; pm:string; budget:number; startDate:string; endDate:string; status:ITProjectStatus; priority:Priority; desc:string; completion:number; }
+interface ITTicket { id:string; empName:string; dept:string; type:TicketType; priority:Priority; description:string; location:string; status:TicketStatus; assignee:string; created:string; updated:string; resolved:string; notes:string; files?:Attachment[]; }
+interface ITProjectItem { id:string; name:string; dept:string; pm:string; budget:number; startDate:string; endDate:string; status:ITProjectStatus; priority:Priority; desc:string; completion:number; files?:Attachment[]; }
 interface DigitalAreaItem { id:string; area:DigitalArea; progress:number; status:'Not Started'|'In Progress'|'Live'; targetDate:string; systemsCount:number; notes:string; }
-interface ITAssetItem { id:string; name:string; type:string; assignedTo:string; dept:string; location:string; status:'Active'|'Maintenance'|'Retired'|'Available'; purchaseDate:string; warrantyEnd:string; qrCode:string; notes:string; }
+interface ITAssetItem { id:string; name:string; type:string; assignedTo:string; dept:string; location:string; status:'Active'|'Maintenance'|'Retired'|'Available'; purchaseDate:string; warrantyEnd:string; qrCode:string; notes:string; files?:Attachment[]; }
 interface AccessLog { id:string; user:string; action:string; timestamp:string; ip:string; status:'Success'|'Failed'; }
-interface ITRequest { id:string; empName:string; type:'Software'|'Hardware'|'Access'|'Data'; description:string; priority:Priority; status:'Pending'|'Approved'|'In Progress'|'Completed'|'Rejected'; created:string; resolved:string; notes:string; }
-interface ITEvent { id:string; title:string; date:string; type:'Maintenance'|'Backup'|'Deadline'|'Audit'|'Update'; description:string; }
+interface ITRequest { id:string; empName:string; type:'Software'|'Hardware'|'Access'|'Data'; description:string; priority:Priority; status:'Pending'|'Approved'|'In Progress'|'Completed'|'Rejected'; created:string; resolved:string; notes:string; files?:Attachment[]; }
+interface ITEvent { id:string; title:string; date:string; type:'Maintenance'|'Backup'|'Deadline'|'Audit'|'Update'; description:string; files?:Attachment[]; }
 interface ITNotif { id:string; message:string; read:boolean; date:string; type:'ticket'|'project'|'alert'|'reminder'; }
 
 const today = () => new Date().toISOString().slice(0,10);
@@ -147,11 +152,11 @@ export default function IT(){
   const [filterT,setFilterT]=useState('');
   const [q,setQ]=useState('');
 
-  const [ticketForm,setTicketForm]=useState({empName:'',dept:'',type:'Other'as TicketType,priority:'Medium'as Priority,description:'',location:'',assignee:'IT Support'});
-  const [projectForm,setProjectForm]=useState({name:'',dept:'IT',pm:'',budget:0,startDate:today(),endDate:'',status:'Planning'as ITProjectStatus,priority:'Medium'as Priority,desc:'',completion:0});
-  const [assetForm,setAssetForm]=useState({name:'',type:'Laptop'as string,assignedTo:'',dept:'IT',location:'',status:'Active'as'Active'|'Maintenance'|'Retired'|'Available',purchaseDate:today(),warrantyEnd:'',qrCode:'',notes:''});
-  const [requestForm,setRequestForm]=useState({empName:'',type:'Software'as'Software'|'Hardware'|'Access'|'Data',description:'',priority:'Medium'as Priority});
-  const [eventForm,setEventForm]=useState({title:'',date:today(),type:'Maintenance'as'Maintenance'|'Backup'|'Deadline'|'Audit'|'Update',description:''});
+  const [ticketForm,setTicketForm]=useState({empName:'',dept:'',type:'Other'as TicketType,priority:'Medium'as Priority,description:'',location:'',assignee:'IT Support',files:[]as Attachment[],filesB:[]as Attachment[],filesC:[]as Attachment[]});
+  const [projectForm,setProjectForm]=useState({name:'',dept:'IT',pm:'',budget:0,startDate:today(),endDate:'',status:'Planning'as ITProjectStatus,priority:'Medium'as Priority,desc:'',completion:0,files:[]as Attachment[],filesB:[]as Attachment[],filesC:[]as Attachment[]});
+  const [assetForm,setAssetForm]=useState({name:'',type:'Laptop'as string,assignedTo:'',dept:'IT',location:'',status:'Active'as'Active'|'Maintenance'|'Retired'|'Available',purchaseDate:today(),warrantyEnd:'',qrCode:'',notes:'',description:'',files:[]as Attachment[],filesB:[]as Attachment[],filesC:[]as Attachment[]});
+  const [requestForm,setRequestForm]=useState({empName:'',type:'Software'as'Software'|'Hardware'|'Access'|'Data',description:'',priority:'Medium'as Priority,files:[]as Attachment[],filesB:[]as Attachment[],filesC:[]as Attachment[]});
+  const [eventForm,setEventForm]=useState({title:'',date:today(),type:'Maintenance'as'Maintenance'|'Backup'|'Deadline'|'Audit'|'Update',description:'',files:[]as Attachment[],filesB:[]as Attachment[],filesC:[]as Attachment[]});
 
   const stats=useMemo(()=>{
     const open=tickets.filter(t=>t.status==='Open').length;
@@ -169,33 +174,45 @@ export default function IT(){
   const addNotif=(msg:string,type:ITNotif['type']='alert')=>{setItNotifs(prev=>[{id:uid(),message:msg,read:false,date:today(),type},...prev])};
 
   const TABS=[
-    {id:'dashboard'as ITTab,label:'Dashboard',icon:'📊'},
-    {id:'tickets'as ITTab,label:'Tickets',icon:'🎫'},
-    {id:'projects'as ITTab,label:'Projects',icon:'🏗️'},
-    {id:'digital'as ITTab,label:'Digital',icon:'🔄'},
-    {id:'assets'as ITTab,label:'Assets',icon:'💻'},
-    {id:'security'as ITTab,label:'Security',icon:'🔒'},
-    {id:'requests'as ITTab,label:'Requests',icon:'📨'},
-    {id:'calendar'as ITTab,label:'Calendar',icon:'📅'},
-    {id:'notifs'as ITTab,label:'Notifs'+(stats.unread?' ('+stats.unread+')':''),icon:'🔔'},
+    {id:'dashboard'as ITTab,label:'Dashboard',icon:''},
+    {id:'tickets'as ITTab,label:'Tickets',icon:''},
+    {id:'projects'as ITTab,label:'Projects',icon:''},
+    {id:'digital'as ITTab,label:'Digital',icon:''},
+    {id:'assets'as ITTab,label:'Assets',icon:''},
+    {id:'security'as ITTab,label:'Security',icon:''},
+    {id:'requests'as ITTab,label:'Requests',icon:''},
+    {id:'calendar'as ITTab,label:'Calendar',icon:''},
+    {id:'notifs'as ITTab,label:'Notifs'+(stats.unread?' ('+stats.unread+')':''),icon:''},
   ];
 
   return(<div>
-    <div className='dept-hero' style={{background:'linear-gradient(135deg,#2A2510,#4B471A)'}}>
-      <div><div className='dept-hero-title'>IT &amp; System Administration</div><div className='dept-hero-sub'>Helpdesk · Infrastructure · Digital Transformation</div></div>
-      <div className='dept-hero-stats'>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{stats.open}</div><div className='dept-hero-stat-lbl'>Open</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{stats.inProg}</div><div className='dept-hero-stat-lbl'>In Progress</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{stats.resolved}</div><div className='dept-hero-stat-lbl'>Resolved</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{stats.activeProj}</div><div className='dept-hero-stat-lbl'>Active Projects</div></div>
+    <ModuleHeader moduleId="it">
+      <div style={{ display: 'flex', gap: 14 }}>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#EA580C' }}>{stats.open}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Open</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#2563EB' }}>{stats.inProg}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>In Progress</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#1A6B4A' }}>{stats.resolved}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Resolved</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#005172' }}>{stats.activeProj}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Active Projects</div>
+        </div>
       </div>
-    </div>
+    </ModuleHeader>
     <div style={{display:'flex',gap:4,padding:4,background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:8,marginBottom:16,flexWrap:'wrap'}}>
       {TABS.map(t=>(<button key={t.id} onClick={()=>setTab(t.id)} style={{padding:'6px 14px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:tab===t.id?700:500,background:tab===t.id?'#4B471A':'transparent',color:tab===t.id?'#fff':'var(--text-main)',boxShadow:tab===t.id?'0 1px 4px rgba(75,71,26,0.2)':'none'}}>{t.icon} {t.label}</button>))}
     </div>
     {tab==='dashboard'&&(<div style={{display:'flex',flexDirection:'column',gap:16}}>
+      <DeptEmployees dept="IT" />
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(140px, 1fr))',gap:10}}>
-        {[{label:'Open Tickets',value:stats.open,icon:'🎫',color:'#EA580C'},{label:'In Progress',value:stats.inProg,icon:'⚙️',color:'#2563EB'},{label:'Resolved',value:stats.resolved,icon:'✅',color:'#1A6B4A'},{label:'Active Projects',value:stats.activeProj,icon:'🏗️',color:'#005172'},{label:'Pending Requests',value:stats.pendingReqs,icon:'📨',color:'#A85622'},{label:'Failed Logins',value:stats.failedLogs,icon:'🔒',color:'#C53030'},{label:'Maintenance',value:stats.maintAssets,icon:'🔧',color:'#EA580C'},{label:'Digital Progress',value:stats.digProg+'%',icon:'🔄',color:'#4B471A'}].map(k=>(
+        {[{label:'Open Tickets',value:stats.open,icon:'',color:'#EA580C'},{label:'In Progress',value:stats.inProg,icon:'',color:'#2563EB'},{label:'Resolved',value:stats.resolved,icon:'',color:'#1A6B4A'},{label:'Active Projects',value:stats.activeProj,icon:'',color:'#005172'},{label:'Pending Requests',value:stats.pendingReqs,icon:'',color:'#A85622'},{label:'Failed Logins',value:stats.failedLogs,icon:'',color:'#C53030'},{label:'Maintenance',value:stats.maintAssets,icon:'',color:'#EA580C'},{label:'Digital Progress',value:stats.digProg+'%',icon:'',color:'#4B471A'}].map(k=>(
         <div key={k.label} onClick={()=>{if(k.label.includes('Ticket')||k.label.includes('In Progress'))setTab('tickets');if(k.label.includes('Project'))setTab('projects');if(k.label.includes('Request'))setTab('requests');if(k.label.includes('Maintenance'))setTab('assets');if(k.label.includes('Digital'))setTab('digital');if(k.label.includes('Login'))setTab('security');}} style={{background:k.color+'10',borderRadius:10,padding:'12px 10px',border:'1px solid '+k.color+'20',cursor:'pointer',transition:'transform 0.15s'}}
           onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)'}} onMouseLeave={e=>{e.currentTarget.style.transform=''}}>
           <div style={{fontSize:18,marginBottom:4}}>{k.icon}</div><div style={{fontSize:20,fontWeight:800,color:k.color,lineHeight:1.1}}>{k.value}</div>
@@ -204,13 +221,13 @@ export default function IT(){
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
         <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>💻 System Health</div>
+          <div className='section-label' style={{marginBottom:12}}> System Health</div>
           {[{label:'ERP System',val:98,color:'#1A6B4A'},{label:'Email Server',val:100,color:'#1A6B4A'},{label:'Database',val:96,color:'#0D9488'},{label:'Network',val:99,color:'#1A6B4A'},{label:'File Server',val:97,color:'#0D9488'}].map(s=>(<div key={s.label} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s.label}</span><span style={{fontWeight:700,color:s.color}}>{s.val}%</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:s.val+'%',background:s.color,borderRadius:2}}/></div></div>))}
         </div>
         <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>📈 Performance</div>
+          <div className='section-label' style={{marginBottom:12}}> Performance</div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-            {[{label:'Resolved',val:stats.total?Math.round(stats.resolved/stats.total*100)+'%':'0%',icon:'✅',col:'#1A6B4A'},{label:'Uptime',val:'99.2%',icon:'📈',col:'#005172'},{label:'Digital',val:stats.digProg+'%',icon:'🔄',col:'#4B471A'},{label:'Active Projects',val:stats.activeProj,icon:'🏗️',col:'#2563EB'}].map(m=>(<div key={m.label} style={{background:'var(--input-bg)',borderRadius:8,padding:10,textAlign:'center'}}><div style={{fontSize:18}}>{m.icon}</div><div style={{fontSize:18,fontWeight:800,color:m.col}}>{m.val}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{m.label}</div></div>))}
+            {[{label:'Resolved',val:stats.total?Math.round(stats.resolved/stats.total*100)+'%':'0%',icon:'',col:'#1A6B4A'},{label:'Uptime',val:'99.2%',icon:'',col:'#005172'},{label:'Digital',val:stats.digProg+'%',icon:'',col:'#4B471A'},{label:'Active Projects',val:stats.activeProj,icon:'',col:'#2563EB'}].map(m=>(<div key={m.label} style={{background:'var(--input-bg)',borderRadius:8,padding:10,textAlign:'center'}}><div style={{fontSize:18}}>{m.icon}</div><div style={{fontSize:18,fontWeight:800,color:m.col}}>{m.val}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{m.label}</div></div>))}
           </div></div></div></div>)}
     {tab==='tickets'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
@@ -219,10 +236,10 @@ export default function IT(){
           <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterT} onChange={e=>setFilterT(e.target.value)}><option value=''>All Types</option>{TICKET_TYPES.map(t=><option key={t}>{t}</option>)}</select>
           <input className='form-input' style={{width:160,padding:'4px 8px',fontSize:11}} placeholder='Search...' value={q} onChange={e=>setQ(e.target.value)}/>
         </div>
-        <button className='btn-primary' onClick={()=>{setTicketForm({empName:userName,dept:'',type:'Other'as TicketType,priority:'Medium'as Priority,description:'',location:'',assignee:'IT Support'});setShowForm(p=>({...p,ticket:true}))}}>+ New Ticket</button>
+        <button className='btn-primary' onClick={()=>{setTicketForm({empName:userName,dept:'',type:'Other'as TicketType,priority:'Medium'as Priority,description:'',location:'',assignee:'IT Support',files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,ticket:true}))}}>+ New Ticket</button>
       </div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
-        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Employee</th><th style={thStyle}>Type</th><th style={{...thStyle,textAlign:'center'}}>Priority</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Assignee</th><th style={{...thStyle,textAlign:'center'}}>Created</th><th style={{...thStyle,textAlign:'center'}}>Actions</th></tr></thead>
+        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Employee</th><th style={thStyle}>Type</th><th style={{...thStyle,textAlign:'center'}}>Priority</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Assignee</th><th style={{...thStyle,textAlign:'center'}}>Created</th><th style={{...thStyle,textAlign:'center'}}>Files</th><th style={{...thStyle,textAlign:'center'}}>Actions</th></tr></thead>
         <tbody>{tickets.filter(t=>(!filterS||t.status===filterS)&&(!filterT||t.type===filterT)&&(!q||t.empName.toLowerCase().includes(q.toLowerCase())||t.description.toLowerCase().includes(q.toLowerCase())||t.id.toLowerCase().includes(q.toLowerCase()))).map(t=>(<tr key={t.id} style={{borderBottom:'1px solid var(--border)',cursor:'pointer'}} onClick={()=>setSelTicket(selTicket===t.id?null:t.id)}>
           <td style={tdStyle}><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:10}}>{t.id}</span></td>
           <td style={tdStyle}>{t.empName}<div style={{fontSize:9,color:'var(--text-sub)'}}>{t.dept}</div></td>
@@ -231,20 +248,21 @@ export default function IT(){
           <td style={{...tdStyle,textAlign:'center'}}>{badge(t.status)}</td>
           <td style={{...tdStyle,textAlign:'center',fontSize:11}}>{t.assignee}</td>
           <td style={{...tdStyle,textAlign:'center',fontSize:11}}>{t.created}</td>
+          <td style={{...tdStyle,textAlign:'center',fontSize:10}}>{t.files?.length||'—'}</td>
           <td style={{...tdStyle,textAlign:'center'}}><select className='form-select' style={{padding:'2px 4px',fontSize:10,width:100}} value={t.status} onClick={e=>e.stopPropagation()} onChange={e=>{e.stopPropagation();const ns=e.target.value as TicketStatus;setTickets(prev=>prev.map(x=>x.id===t.id?{...x,status:ns,updated:today(),resolved:ns==='Resolved'||ns==='Closed'?today():x.resolved}:x));if(ns==='Resolved')addNotif('Ticket '+t.id+' resolved','ticket')}}>{TICKET_STATUSES.map(s=><option key={s}>{s}</option>)}</select></td>
         </tr>))}</tbody></table></div>
       {selTicket&&(()=>{const t=tickets.find(x=>x.id===selTicket);if(!t)return null;
         return(<div className='modal-overlay' onClick={()=>setSelTicket(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
-          <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}><div><strong style={{fontSize:16}}>{t.type}</strong> <span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:10}}>{t.id}</span></div><button onClick={()=>setSelTicket(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:'var(--text-sub)'}}>✕</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}><div><strong style={{fontSize:16}}>{t.type}</strong> <span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:10}}>{t.id}</span></div><button onClick={()=>setSelTicket(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:'var(--text-sub)'}}></button></div>
           <div style={{fontSize:13,marginBottom:12,padding:10,background:'var(--input-bg)',borderRadius:8}}>{t.description}</div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,fontSize:12,marginBottom:12}}><div><strong>Employee:</strong> {t.empName} ({t.dept})</div><div><strong>Status:</strong> {badge(t.status)}</div><div><strong>Priority:</strong> <span style={{color:priorityColor(t.priority),fontWeight:700}}>{t.priority}</span></div><div><strong>Assignee:</strong> {t.assignee}</div><div><strong>Created:</strong> {t.created}</div><div><strong>Updated:</strong> {t.updated}</div>{t.location?<div style={{gridColumn:'1/-1'}}><strong>Location:</strong> {t.location}</div>:null}{t.resolved?<div style={{gridColumn:'1/-1'}}><strong>Resolved:</strong> {t.resolved}</div>:null}</div>
           <div style={{marginBottom:12}}><strong style={{fontSize:12}}>Notes</strong><textarea className='form-input' style={{width:'100%',marginTop:4,fontSize:12,minHeight:60}} value={t.notes} onChange={e=>setTickets(prev=>prev.map(x=>x.id===t.id?{...x,notes:e.target.value}:x))} placeholder='Add internal notes...'/></div>
-          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{TICKET_STATUSES.filter(s=>s!==t.status).map(s=>(<button key={s} className='btn-sm' style={{background:statusColor(s),color:'#fff',fontSize:10}} onClick={()=>{setTickets(prev=>prev.map(x=>x.id===t.id?{...x,status:s as TicketStatus,updated:today(),resolved:s==='Resolved'||s==='Closed'?today():x.resolved}:x));if(s==='Resolved')addNotif('Ticket '+t.id+' resolved','ticket')}}>{s==='Resolved'?'✅':s==='Closed'?'🔒':'→'} {s}</button>))}</div>
+          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{TICKET_STATUSES.filter(s=>s!==t.status).map(s=>(<button key={s} className='btn-sm' style={{background:statusColor(s),color:'#fff',fontSize:10}} onClick={()=>{setTickets(prev=>prev.map(x=>x.id===t.id?{...x,status:s as TicketStatus,updated:today(),resolved:s==='Resolved'||s==='Closed'?today():x.resolved}:x));if(s==='Resolved')addNotif('Ticket '+t.id+' resolved','ticket')}}>{s==='Resolved'?'':s==='Closed'?'':'→'} {s}</button>))}</div>
         </div></div>)})()}</div>)}
     {tab==='projects'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
         <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterS} onChange={e=>setFilterS(e.target.value)}><option value=''>All Status</option>{ITEM_STATUSES.map(s=><option key={s}>{s}</option>)}</select>
-        <button className='btn-primary' onClick={()=>{setProjectForm({name:'',dept:'IT',pm:userName,budget:0,startDate:today(),endDate:'',status:'Planning'as ITProjectStatus,priority:'Medium'as Priority,desc:'',completion:0});setShowForm(p=>({...p,project:true}))}}>+ New Project</button>
+        <button className='btn-primary' onClick={()=>{setProjectForm({name:'',dept:'IT',pm:userName,budget:0,startDate:today(),endDate:'',status:'Planning'as ITProjectStatus,priority:'Medium'as Priority,desc:'',completion:0,files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,project:true}))}}>+ New Project</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:12}}>
         {itProjects.filter(p=>!filterS||p.status===filterS).map(p=>(<div key={p.id} className='card' style={{cursor:'pointer',borderLeft:'3px solid '+statusColor(p.status)}} onClick={()=>setSelProject(selProject===p.id?null:p.id)}>
@@ -260,7 +278,7 @@ export default function IT(){
       </div></div>)})
     {tab==='digital'&&(<div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:12,marginBottom:16}}>
-        {[{label:'Overall Progress',val:stats.digProg+'%',icon:'📊',color:'#4B471A'},{label:'Areas Live',val:digital.filter(d=>d.status==='Live').length,icon:'✅',color:'#1A6B4A'},{label:'In Progress',val:digital.filter(d=>d.status==='In Progress').length,icon:'⚙️',color:'#005172'},{label:'Systems Converted',val:digital.reduce((s,d)=>s+d.systemsCount,0),icon:'🔄',color:'#0D9488'}].map(k=>(<div key={k.label} style={{background:k.color+'10',borderRadius:10,padding:'12px',border:'1px solid '+k.color+'20',textAlign:'center'}}><div style={{fontSize:18}}>{k.icon}</div><div style={{fontSize:20,fontWeight:800,color:k.color}}>{k.val}</div><div style={{fontSize:9,color:'var(--text-sub)',textTransform:'uppercase'}}>{k.label}</div></div>))}
+        {[{label:'Overall Progress',val:stats.digProg+'%',icon:'',color:'#4B471A'},{label:'Areas Live',val:digital.filter(d=>d.status==='Live').length,icon:'',color:'#1A6B4A'},{label:'In Progress',val:digital.filter(d=>d.status==='In Progress').length,icon:'',color:'#005172'},{label:'Systems Converted',val:digital.reduce((s,d)=>s+d.systemsCount,0),icon:'',color:'#0D9488'}].map(k=>(<div key={k.label} style={{background:k.color+'10',borderRadius:10,padding:'12px',border:'1px solid '+k.color+'20',textAlign:'center'}}><div style={{fontSize:18}}>{k.icon}</div><div style={{fontSize:20,fontWeight:800,color:k.color}}>{k.val}</div><div style={{fontSize:9,color:'var(--text-sub)',textTransform:'uppercase'}}>{k.label}</div></div>))}
       </div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>Area</th><th style={{...thStyle,textAlign:'center'}}>Progress</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Systems</th><th style={{...thStyle,textAlign:'center'}}>Target</th><th style={thStyle}>Notes</th></tr></thead>
@@ -273,10 +291,10 @@ export default function IT(){
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
         <div style={{display:'flex',gap:6}}><select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterS} onChange={e=>setFilterS(e.target.value)}><option value=''>All</option><option>Active</option><option>Maintenance</option><option>Retired</option><option>Available</option></select>
         <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterT} onChange={e=>setFilterT(e.target.value)}><option value=''>All Types</option>{ASSET_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
-        <button className='btn-primary' onClick={()=>{setAssetForm({name:'',type:'Laptop',assignedTo:'',dept:'IT',location:'',status:'Active',purchaseDate:today(),warrantyEnd:'',qrCode:'QR-'+uid(),notes:''});setShowForm(p=>({...p,asset:true}))}}>+ Add Asset</button></div>
+        <button className='btn-primary' onClick={()=>{setAssetForm({name:'',type:'Laptop',assignedTo:'',dept:'IT',location:'',status:'Active',purchaseDate:today(),warrantyEnd:'',qrCode:'QR-'+uid(),notes:'',description:'',files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,asset:true}))}}>+ Add Asset</button></div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
-        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Name</th><th style={thStyle}>Type</th><th style={thStyle}>Assigned To</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>QR</th><th style={{...thStyle,textAlign:'center'}}>Warranty</th></tr></thead>
-        <tbody>{itAssets.filter(a=>(!filterS||a.status===filterS)&&(!filterT||a.type===filterT)).map(a=>(<tr key={a.id} style={{borderBottom:'1px solid var(--border)'}}><td style={tdStyle}><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:9}}>{a.id}</span></td><td style={tdStyle}>{a.name}</td><td style={tdStyle}><span style={{background:statusColor(a.type)+'18',color:statusColor(a.type),padding:'2px 6px',borderRadius:6,fontSize:10}}>{a.type}</span></td><td style={tdStyle}>{a.assignedTo}</td><td style={{...tdStyle,textAlign:'center'}}>{badge(a.status)}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{a.qrCode}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{a.warrantyEnd}</td></tr>))}</tbody></table></div></div>)}
+        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Name</th><th style={thStyle}>Type</th><th style={thStyle}>Assigned To</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Files</th><th style={{...thStyle,textAlign:'center'}}>QR</th><th style={{...thStyle,textAlign:'center'}}>Warranty</th></tr></thead>
+        <tbody>{itAssets.filter(a=>(!filterS||a.status===filterS)&&(!filterT||a.type===filterT)).map(a=>(<tr key={a.id} style={{borderBottom:'1px solid var(--border)'}}><td style={tdStyle}><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:9}}>{a.id}</span></td><td style={tdStyle}>{a.name}</td><td style={tdStyle}><span style={{background:statusColor(a.type)+'18',color:statusColor(a.type),padding:'2px 6px',borderRadius:6,fontSize:10}}>{a.type}</span></td><td style={tdStyle}>{a.assignedTo}</td><td style={{...tdStyle,textAlign:'center'}}>{badge(a.status)}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{a.files?.length||'—'}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{a.qrCode}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{a.warrantyEnd}</td></tr>))}</tbody></table></div></div>)}
     {tab==='security'&&(<div>
       <div style={{display:'flex',gap:6,marginBottom:12}}>
         <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterS} onChange={e=>setFilterS(e.target.value)}><option value=''>All</option><option>Success</option><option>Failed</option></select>
@@ -294,23 +312,25 @@ export default function IT(){
         <div style={{display:'flex',gap:6}}>
           <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterS} onChange={e=>setFilterS(e.target.value)}><option value=''>All Status</option><option>Pending</option><option>Approved</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select>
           <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={filterT} onChange={e=>setFilterT(e.target.value)}><option value=''>All Types</option><option>Software</option><option>Hardware</option><option>Access</option><option>Data</option></select></div>
-        <button className='btn-primary' onClick={()=>{setRequestForm({empName:userName,type:'Software',description:'',priority:'Medium'as Priority});setShowForm(p=>({...p,request:true}))}}>+ New Request</button></div>
+        <button className='btn-primary' onClick={()=>{setRequestForm({empName:userName,type:'Software',description:'',priority:'Medium'as Priority,files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,request:true}))}}>+ New Request</button></div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
-        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Employee</th><th style={thStyle}>Type</th><th style={{...thStyle,textAlign:'center'}}>Priority</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Created</th><th style={{...thStyle,textAlign:'center'}}>Actions</th></tr></thead>
-        <tbody>{itRequests.filter(r=>(!filterS||r.status===filterS)&&(!filterT||r.type===filterT)).map(r=>(<tr key={r.id} style={{borderBottom:'1px solid var(--border)'}}><td style={tdStyle}><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:9}}>{r.id}</span></td><td style={tdStyle}>{r.empName}</td><td style={tdStyle}><span style={{background:priorityColor(r.priority)+'18',color:priorityColor(r.priority),padding:'2px 6px',borderRadius:6,fontSize:10}}>{r.type}</span></td><td style={{...tdStyle,textAlign:'center'}}><span style={{color:priorityColor(r.priority),fontWeight:700,fontSize:11}}>{r.priority}</span></td><td style={{...tdStyle,textAlign:'center'}}>{badge(r.status)}</td><td style={{...tdStyle,textAlign:'center',fontSize:11}}>{r.created}</td><td style={{...tdStyle,textAlign:'center'}}><select className='form-select' style={{padding:'2px 4px',fontSize:10,width:110}} value={r.status} onChange={e=>setItRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:e.target.value as any,resolved:e.target.value==='Completed'?today():x.resolved}:x))}><option>Pending</option><option>Approved</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></td></tr>))}</tbody></table></div></div>)}
-    {tab==='calendar'&&(<div>
-      <div style={{display:'flex',justifyContent:'space-between',marginBottom:12}}><div className='section-label' style={{margin:0}}>📅 IT Calendar</div>        <button className='btn-primary' onClick={()=>{setEventForm({title:'',date:today(),type:'Maintenance',description:''});setShowForm(p=>({...p,event:true}))}}>+ Add Event</button></div>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10}}>
-        {['Maintenance','Backup','Deadline','Audit','Update'].map(evType=>{const evs=itEvents.filter(e=>e.type===evType);
-          return(<div key={evType} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:12,minHeight:120}}>
-            <div style={{fontSize:11,fontWeight:700,marginBottom:8,color:statusColor(evType)}}>{evType} ({evs.length})</div>
-            {evs.map(e=>(<div key={e.id} style={{padding:'6px 8px',marginBottom:4,background:'var(--input-bg)',borderRadius:6,fontSize:10,borderLeft:'2px solid '+statusColor(e.type)}}><strong>{e.title}</strong><div style={{color:'var(--text-sub)',marginTop:2}}>{e.date} — {e.description}</div></div>))}
-            {evs.length===0&&<div style={{fontSize:10,color:'var(--text-sub)',textAlign:'center',padding:12,opacity:0.5}}>No {evType.toLowerCase()} events</div>}
-          </div>)})}
-      </div></div>)}
+        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}><th style={thStyle}>ID</th><th style={thStyle}>Employee</th><th style={thStyle}>Type</th><th style={{...thStyle,textAlign:'center'}}>Priority</th><th style={{...thStyle,textAlign:'center'}}>Status</th><th style={{...thStyle,textAlign:'center'}}>Created</th><th style={{...thStyle,textAlign:'center'}}>Files</th><th style={{...thStyle,textAlign:'center'}}>Actions</th></tr></thead>
+        <tbody>{itRequests.filter(r=>(!filterS||r.status===filterS)&&(!filterT||r.type===filterT)).map(r=>(<tr key={r.id} style={{borderBottom:'1px solid var(--border)'}}><td style={tdStyle}><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:9}}>{r.id}</span></td><td style={tdStyle}>{r.empName}</td><td style={tdStyle}><span style={{background:priorityColor(r.priority)+'18',color:priorityColor(r.priority),padding:'2px 6px',borderRadius:6,fontSize:10}}>{r.type}</span></td><td style={{...tdStyle,textAlign:'center'}}><span style={{color:priorityColor(r.priority),fontWeight:700,fontSize:11}}>{r.priority}</span></td><td style={{...tdStyle,textAlign:'center'}}>{badge(r.status)}</td><td style={{...tdStyle,textAlign:'center',fontSize:11}}>{r.created}</td><td style={{...tdStyle,textAlign:'center',fontSize:10}}>{r.files?.length||'—'}</td><td style={{...tdStyle,textAlign:'center'}}><select className='form-select' style={{padding:'2px 4px',fontSize:10,width:110}} value={r.status} onChange={e=>setItRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:e.target.value as any,resolved:e.target.value==='Completed'?today():x.resolved}:x))}><option>Pending</option><option>Approved</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></td></tr>))}</tbody></table></div></div>)}
+    {tab==='calendar'&&(
+      <CalendarView
+        moduleName="IT"
+        lsKey="it_calendar"
+        eventTypes={[
+          { type: 'Maintenance', color: '#A85622', icon: '' },
+          { type: 'Ticket Due', color: '#C53030', icon: '' },
+          { type: 'Upgrade', color: '#005172', icon: '' },
+          { type: 'Meeting', color: '#4B471A', icon: '' },
+        ]}
+      />
+    )}
     {tab==='notifs'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12}}>
-        <div className='section-label' style={{margin:0}}>🔔 Notifications</div>
+        <div className='section-label' style={{margin:0}}> Notifications</div>
         <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>setItNotifs(prev=>prev.map(n=>({...n,read:true})))}>Mark All Read</button>
       </div>
       {itNotifs.map(n=>(<div key={n.id} style={{padding:'10px 12px',marginBottom:6,background:n.read?'var(--card)':'rgba(75,71,26,0.06)',border:'1px solid var(--card-border)',borderRadius:8,opacity:n.read?0.6:1,cursor:'pointer'}} onClick={()=>setItNotifs(prev=>prev.map(x=>x.id===n.id?{...x,read:true}:x))}>
@@ -320,48 +340,54 @@ export default function IT(){
       {itNotifs.length===0&&<div style={{fontSize:12,color:'var(--text-sub)',textAlign:'center',padding:40}}>No notifications.</div>}
     </div>)}
     {showForm.ticket&&(<div className='modal-overlay' onClick={()=>setShowForm(p=>({...p,ticket:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:480,background:'var(--card)',borderRadius:16,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>🎫 New Ticket</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}> New Ticket</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}><input className='form-input' value={ticketForm.empName} onChange={e=>setTicketForm(p=>({...p,empName:e.target.value}))} placeholder='Employee Name' style={{fontSize:12}}/><input className='form-input' value={ticketForm.dept} onChange={e=>setTicketForm(p=>({...p,dept:e.target.value}))} placeholder='Department' style={{fontSize:12}}/></div>
         <select className='form-select' style={{width:'100%',marginBottom:8,fontSize:12}} value={ticketForm.type} onChange={e=>setTicketForm(p=>({...p,type:e.target.value as TicketType}))}>{TICKET_TYPES.map(t=><option key={t}>{t}</option>)}</select>
         <div style={{display:'flex',gap:6,marginBottom:8}}>{PRIORITIES.map(p=>(<button key={p} onClick={()=>setTicketForm(pr=>({...pr,priority:p as Priority}))} style={{padding:'4px 12px',borderRadius:10,fontSize:10,border:'1px solid '+priorityColor(p),background:ticketForm.priority===p?priorityColor(p):'transparent',color:ticketForm.priority===p?'#fff':priorityColor(p),cursor:'pointer',fontWeight:600}}>{p}</button>))}</div>
         <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:70}} value={ticketForm.description} onChange={e=>setTicketForm(p=>({...p,description:e.target.value}))} placeholder='Describe the issue...'/>
         <input className='form-input' value={ticketForm.location} onChange={e=>setTicketForm(p=>({...p,location:e.target.value}))} placeholder='Location (optional)' style={{fontSize:12,width:'100%',marginBottom:12}}/>
+        <FileUpload files={ticketForm.files} setFiles={(fn)=>setTicketForm(s=>({...s,files:typeof fn==='function'?fn(s.files):fn}))} color="#A85622"/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,ticket:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!ticketForm.empName.trim()||!ticketForm.description.trim())return;const newId='TKT-'+String(tickets.length+1).padStart(3,'0');setTickets(prev=>[{id:newId,...ticketForm,status:'Open'as TicketStatus,created:today(),updated:today(),resolved:'',notes:''},...prev]);addNotif('New ticket '+newId+' created','ticket');setShowForm(p=>({...p,ticket:false}))}}>Submit</button></div>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!ticketForm.empName.trim()||!ticketForm.description.trim())return;const newId='TKT-'+String(tickets.length+1).padStart(3,'0');setTickets(prev=>[{id:newId,...ticketForm,files:[...ticketForm.files,...ticketForm.filesB,...ticketForm.filesC],status:'Open'as TicketStatus,created:today(),updated:today(),resolved:'',notes:''},...prev]);addNotif('New ticket '+newId+' created','ticket');setShowForm(p=>({...p,ticket:false}))}}>Submit</button></div>
       </div></div>)}
     {showForm.project&&(<div className='modal-overlay' onClick={()=>setShowForm(p=>({...p,project:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:480,background:'var(--card)',borderRadius:16,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>🏗️ New IT Project</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}> New IT Project</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={projectForm.name} onChange={e=>setProjectForm(p=>({...p,name:e.target.value}))} placeholder='Project Name'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}><input className='form-input' value={projectForm.pm} onChange={e=>setProjectForm(p=>({...p,pm:e.target.value}))} placeholder='PM' style={{fontSize:12}}/><input className='form-input' type='number' value={projectForm.budget||''} onChange={e=>setProjectForm(p=>({...p,budget:Number(e.target.value)}))} placeholder='Budget AED' style={{fontSize:12}}/></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}><input className='form-input' type='date' value={projectForm.startDate} onChange={e=>setProjectForm(p=>({...p,startDate:e.target.value}))} style={{fontSize:12}}/><input className='form-input' type='date' value={projectForm.endDate} onChange={e=>setProjectForm(p=>({...p,endDate:e.target.value}))} style={{fontSize:12}}/></div>
         <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:60}} value={projectForm.desc} onChange={e=>setProjectForm(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={projectForm.files} setFiles={(fn)=>setProjectForm(s=>({...s,files:typeof fn==='function'?fn(s.files):fn}))} color="#A85622"/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,project:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!projectForm.name.trim())return;const newId='ITP-'+String(itProjects.length+1).padStart(3,'0');setItProjects(prev=>[{id:newId,...projectForm},...prev]);addNotif('New project '+newId+' created','project');setShowForm(p=>({...p,project:false}))}}>Create</button></div>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!projectForm.name.trim())return;const newId='ITP-'+String(itProjects.length+1).padStart(3,'0');setItProjects(prev=>[{id:newId,...projectForm,files:[...projectForm.files,...projectForm.filesB,...projectForm.filesC]},...prev]);addNotif('New project '+newId+' created','project');setShowForm(p=>({...p,project:false}))}}>Create</button></div>
       </div></div>)}
     {showForm.asset&&(<div className='modal-overlay' onClick={()=>setShowForm(p=>({...p,asset:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:480,background:'var(--card)',borderRadius:16,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>💻 New Asset</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}> New Asset</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}><input className='form-input' value={assetForm.name} onChange={e=>setAssetForm(p=>({...p,name:e.target.value}))} placeholder='Asset Name' style={{fontSize:12}}/><select className='form-select' style={{fontSize:12}} value={assetForm.type} onChange={e=>setAssetForm(p=>({...p,type:e.target.value}))}>{ASSET_TYPES.map(t=><option key={t}>{t}</option>)}</select></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}><input className='form-input' value={assetForm.assignedTo} onChange={e=>setAssetForm(p=>({...p,assignedTo:e.target.value}))} placeholder='Assigned To' style={{fontSize:12}}/><input className='form-input' value={assetForm.dept} onChange={e=>setAssetForm(p=>({...p,dept:e.target.value}))} placeholder='Dept' style={{fontSize:12}}/></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}><input className='form-input' value={assetForm.location} onChange={e=>setAssetForm(p=>({...p,location:e.target.value}))} placeholder='Location' style={{fontSize:12}}/><input className='form-input' type='date' value={assetForm.warrantyEnd} onChange={e=>setAssetForm(p=>({...p,warrantyEnd:e.target.value}))} style={{fontSize:12}}/></div>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={assetForm.description} onChange={e=>setAssetForm(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={assetForm.files} setFiles={(fn)=>setAssetForm(s=>({...s,files:typeof fn==='function'?fn(s.files):fn}))} color="#A85622"/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,asset:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!assetForm.name.trim())return;const newId='ITA-'+String(itAssets.length+1).padStart(3,'0');setItAssets(prev=>[{id:newId,...assetForm},...prev]);addNotif('New asset '+newId+' registered','alert');setShowForm(p=>({...p,asset:false}))}}>Add</button></div>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!assetForm.name.trim())return;const newId='ITA-'+String(itAssets.length+1).padStart(3,'0');setItAssets(prev=>[{id:newId,...assetForm,files:[...assetForm.files,...assetForm.filesB,...assetForm.filesC]},...prev]);addNotif('New asset '+newId+' registered','alert');setShowForm(p=>({...p,asset:false}))}}>Add</button></div>
       </div></div>)}
     {showForm.request&&(<div className='modal-overlay' onClick={()=>setShowForm(p=>({...p,request:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:480,background:'var(--card)',borderRadius:16,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>📨 New Request</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}> New Request</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={requestForm.empName} onChange={e=>setRequestForm(p=>({...p,empName:e.target.value}))} placeholder='Your Name'/>
         <select className='form-select' style={{width:'100%',marginBottom:8,fontSize:12}} value={requestForm.type} onChange={e=>setRequestForm(p=>({...p,type:e.target.value as any}))}><option>Software</option><option>Hardware</option><option>Access</option><option>Data</option></select>
         <div style={{display:'flex',gap:6,marginBottom:8}}>{PRIORITIES.map(p=>(<button key={p} onClick={()=>setRequestForm(pr=>({...pr,priority:p as Priority}))} style={{padding:'4px 12px',borderRadius:10,fontSize:10,border:'1px solid '+priorityColor(p),background:requestForm.priority===p?priorityColor(p):'transparent',color:requestForm.priority===p?'#fff':priorityColor(p),cursor:'pointer',fontWeight:600}}>{p}</button>))}</div>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:70}} value={requestForm.description} onChange={e=>setRequestForm(p=>({...p,description:e.target.value}))} placeholder='Describe your request...'/>
+        <FileUpload files={requestForm.files} setFiles={(fn)=>setRequestForm(s=>({...s,files:typeof fn==='function'?fn(s.files):fn}))} color="#A85622"/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,request:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!requestForm.empName.trim()||!requestForm.description.trim())return;const newId='REQ-'+String(itRequests.length+1).padStart(3,'0');setItRequests(prev=>[{id:newId,...requestForm,status:'Pending'as const,created:today(),resolved:'',notes:''},...prev]);const ticketType={'Software':'Software Installation','Hardware':'Hardware Issue','Access':'System Access','Data':'Other'}[requestForm.type] as TicketType;const tktId='TKT-'+String(tickets.length+1).padStart(3,'0');setTickets(prev=>[{id:tktId,empName:requestForm.empName,dept:'IT',type:ticketType,priority:requestForm.priority,description:'[From Request '+newId+'] '+requestForm.description,location:'',status:'Open' as TicketStatus,assignee:'IT Support',created:today(),updated:today(),resolved:'',notes:''},...prev]);addNotif('New request '+newId+' submitted → ticket '+tktId+' created','ticket');setShowForm(p=>({...p,request:false}))}}>Submit</button></div>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!requestForm.empName.trim()||!requestForm.description.trim())return;const newId='REQ-'+String(itRequests.length+1).padStart(3,'0');setItRequests(prev=>[{id:newId,...requestForm,files:[...requestForm.files,...requestForm.filesB,...requestForm.filesC],status:'Pending'as const,created:today(),resolved:'',notes:''},...prev]);const ticketType={'Software':'Software Installation','Hardware':'Hardware Issue','Access':'System Access','Data':'Other'}[requestForm.type] as TicketType;const tktId='TKT-'+String(tickets.length+1).padStart(3,'0');setTickets(prev=>[{id:tktId,empName:requestForm.empName,dept:'IT',type:ticketType,priority:requestForm.priority,description:'[From Request '+newId+'] '+requestForm.description,location:'',status:'Open' as TicketStatus,assignee:'IT Support',created:today(),updated:today(),resolved:'',notes:''},...prev]);addNotif('New request '+newId+' submitted → ticket '+tktId+' created','ticket');setShowForm(p=>({...p,request:false}))}}>Submit</button></div>
       </div></div>)}
     {showForm.event&&(<div className='modal-overlay' onClick={()=>setShowForm(p=>({...p,event:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:480,background:'var(--card)',borderRadius:16,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>📅 New Event</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}> New Event</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={eventForm.title} onChange={e=>setEventForm(p=>({...p,title:e.target.value}))} placeholder='Event Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}><input className='form-input' type='date' value={eventForm.date} onChange={e=>setEventForm(p=>({...p,date:e.target.value}))} style={{fontSize:12}}/><select className='form-select' style={{fontSize:12}} value={eventForm.type} onChange={e=>setEventForm(p=>({...p,type:e.target.value as any}))}><option>Maintenance</option><option>Backup</option><option>Deadline</option><option>Audit</option><option>Update</option></select></div>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={eventForm.description} onChange={e=>setEventForm(p=>({...p,description:e.target.value}))} placeholder='Event description'/>
+        <FileUpload files={eventForm.files} setFiles={(fn)=>setEventForm(s=>({...s,files:typeof fn==='function'?fn(s.files):fn}))} color="#A85622"/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,event:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!eventForm.title.trim())return;const newId='EVT-'+String(itEvents.length+1).padStart(3,'0');setItEvents(prev=>[{id:newId,...eventForm},...prev]);addNotif('New event: '+eventForm.title,'reminder');setShowForm(p=>({...p,event:false}))}}>Add Event</button></div>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!eventForm.title.trim())return;const newId='EVT-'+String(itEvents.length+1).padStart(3,'0');setItEvents(prev=>[{id:newId,...eventForm,files:[...eventForm.files,...eventForm.filesB,...eventForm.filesC]},...prev]);addNotif('New event: '+eventForm.title,'reminder');setShowForm(p=>({...p,event:false}))}}>Add Event</button></div>
       </div></div>)}
   </div>)
 }

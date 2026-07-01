@@ -1,0 +1,725 @@
+'use client';
+
+import { useState, useEffect, useMemo } from 'react';
+import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import DeptEmployees from '@/components/ui/DeptEmployees';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import {
+  STRATEGY_GOALS, STRATEGY_INITIATIVES, STRATEGY_KPIS,
+  STRATEGY_DEPARTMENTS,
+} from '@/data/strategy';
+import type { StrategyGoal, StrategyInitiative } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
+import type { CalEventType } from '@/components/ui/CalendarView';
+
+type MenuId = 'dashboard' | 'objectives' | 'kpis' | 'tasks' | 'reviews' | 'recognition' | 'manager' | 'calendar';
+
+const MENU: { id: MenuId; l: string; ic: string }[] = [
+  { id: 'dashboard', l: 'My Strategy Dashboard', ic: '' },
+  { id: 'objectives', l: 'My Objectives (OKR)', ic: '' },
+  { id: 'kpis', l: 'My KPI Dashboard', ic: '' },
+  { id: 'tasks', l: 'Strategic Tasks', ic: '' },
+  { id: 'reviews', l: 'Performance Review', ic: '' },
+  { id: 'recognition', l: 'Recognition & Rewards', ic: '' },
+  { id: 'manager', l: 'Manager Dashboard', ic: '' },
+  { id: 'calendar', l: 'Calendar', ic: '' },
+];
+
+const SC: Record<string, string> = {
+  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#1A6B4A', 'Delayed': '#B83030',
+  'On Target': '#1A6B4A', 'Needs Improvement': '#EA580C', 'Critical': '#B83030',
+  'Assigned': '#6366F1', 'Accepted': '#0D9488', 'Extension Requested': '#EA580C',
+  'Draft': '#6B7280', 'Submitted': '#6366F1', 'Reviewed': '#0D9488',
+  'Quarterly': '#005172', 'Annual': '#A85622',
+};
+
+const hc = (s: string) => SC[s] || '#6B7280';
+
+function num(n: number) { return n.toLocaleString('en-US'); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function today() { return new Date().toISOString().slice(0, 10); }
+
+const DEPTS = ['Strategy', 'Management', 'IT', 'Marketing', 'Projects', 'Finance', 'HR', 'Training', 'Rangers', 'Permits', 'Assets', 'Destination'];
+
+interface EmpObjective {
+  id: string; objNumber: string; name: string; description: string;
+  relatedGoalId: string; weight: number; startDate: string; endDate: string;
+  progress: number; status: 'Not Started' | 'In Progress' | 'Completed' | 'Delayed';
+  evidence: string[]; createdAt: string; updatedAt: string;
+}
+
+interface EmpKPI {
+  id: string; name: string; target: number; currentValue: number; unit: string;
+  dueDate: string; status: 'On Target' | 'Needs Improvement' | 'Critical';
+  monthlyValues: number[]; year: number;
+}
+
+interface StrategicTask {
+  id: string; title: string; description: string;
+  type: 'Strategic Task' | 'Strategic Initiative' | 'Improvement Action' | 'Performance Action' | 'Department Deliverable';
+  status: 'Assigned' | 'Accepted' | 'In Progress' | 'Completed' | 'Extension Requested';
+  progress: number; documents: string[]; extensionReason: string;
+  completionReport: string; dueDate: string; createdAt: string;
+}
+
+interface PerfReview {
+  id: string; type: 'Quarterly' | 'Annual'; quarter?: number; year: number;
+  achievements: string; challenges: string; improvements: string;
+  managerFeedback: string; employeeComments: string;
+  finalScore: number; strategicContributionScore: number;
+  promotionRecommendations: string; developmentPlan: string;
+  status: 'Draft' | 'Submitted' | 'Reviewed' | 'Completed';
+}
+
+interface Recognition {
+  id: string; awardType: string; rank: number; score: number; date: string;
+}
+
+interface FormModalProps { title: string; children: React.ReactNode; onClose: () => void; onSave: () => void; }
+function FormModal({ title, children, onClose, onSave }: FormModalProps) {
+  return <div className="modal-overlay" onClick={onClose}>
+    <div className="modal" onClick={e => e.stopPropagation()}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div className="section-label" style={{ margin: 0 }}>{title}</div>
+        <button className="btn-cancel" onClick={onClose} style={{ fontSize: 11, padding: '3px 10px' }}>✕</button>
+      </div>
+      {children}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
+        <button className="btn-cancel" onClick={onClose} style={{ fontSize: 11 }}>Cancel</button>
+        <button className="btn-submit" onClick={onSave} style={{ fontSize: 11 }}>Save</button>
+      </div>
+    </div>
+  </div>;
+}
+
+function StatTile({ icon, val, lbl, col }: { icon: string; val: string; lbl: string; col?: string }) {
+  return <div className="stat-tile">
+    <div className="stat-icon" style={col ? { background: col + '18', color: col } : undefined}>{icon}</div>
+    <div className="stat-val">{val}</div>
+    <div className="stat-lbl">{lbl}</div>
+  </div>;
+}
+
+export default function EmployeeStrategy() {
+  const ctx = useERP();
+  const { currentUser, lang } = ctx;
+  if (!currentUser) return null;
+
+  const [menu, setMenu] = useState<MenuId>('dashboard');
+
+  const load = <T,>(key: string, fb: T): T => { try { const d = localStorage.getItem(key); return d ? JSON.parse(d) : fb; } catch { return fb; } };
+  const save = (key: string, d: any) => { try { localStorage.setItem(key, JSON.stringify(d)); } catch {} };
+
+  const LS = {
+    OBJS: 'es_objs', KPIS: 'es_kpis', TASKS: 'es_tasks',
+    REVIEWS: 'es_reviews', RECOG: 'es_recog',
+  };
+
+  const [objs, setObjs] = useState<EmpObjective[]>(() => load(LS.OBJS, []));
+  const [kpis, setKpis] = useState<EmpKPI[]>(() => load(LS.KPIS, []));
+  const [tasks, setTasks] = useState<StrategicTask[]>(() => load(LS.TASKS, []));
+  const [reviews, setReviews] = useState<PerfReview[]>(() => load(LS.REVIEWS, []));
+  const [recogs, setRecogs] = useState<Recognition[]>(() => load(LS.RECOG, []));
+  const [showF, setShowF] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [selDept, setSelDept] = useState('');
+  const [alignOpen, setAlignOpen] = useState(true);
+
+  useEffect(() => { save(LS.OBJS, objs); }, [objs]);
+  useEffect(() => { save(LS.KPIS, kpis); }, [kpis]);
+  useEffect(() => { save(LS.TASKS, tasks); }, [tasks]);
+  useEffect(() => { save(LS.REVIEWS, reviews); }, [reviews]);
+  useEffect(() => { save(LS.RECOG, recogs); }, [recogs]);
+
+  const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+  const oStats = useMemo(() => ({
+    total: objs.length, ip: objs.filter(o => o.status === 'In Progress').length,
+    done: objs.filter(o => o.status === 'Completed').length,
+    avgP: Math.round(objs.reduce((s, o) => s + o.progress, 0) / (objs.length || 1)),
+  }), [objs]);
+
+  const kStats = useMemo(() => ({
+    total: kpis.length, onTarget: kpis.filter(k => k.status === 'On Target').length,
+    avgAch: kpis.length ? Math.round(kpis.reduce((s, k) => s + (k.currentValue / k.target * 100), 0) / kpis.length) : 0,
+  }), [kpis]);
+
+  const taskStats = useMemo(() => ({
+    total: tasks.length, done: tasks.filter(t => t.status === 'Completed').length,
+    ip: tasks.filter(t => t.status === 'In Progress' || t.status === 'Accepted').length,
+    avgP: Math.round(tasks.reduce((s, t) => s + t.progress, 0) / (tasks.length || 1)),
+  }), [tasks]);
+
+  const perfScore = useMemo(() => {
+    const kpi = kStats.avgAch || 70;
+    const task = taskStats.avgP || 75;
+    const att = 92;
+    const trn = 85;
+    return Math.round(kpi * 0.35 + task * 0.3 + att * 0.2 + trn * 0.15);
+  }, [kStats.avgAch, taskStats.avgP]);
+
+  const deptPerf: Record<string, { goals: number; kpis: number; perf: number }> = {
+    'Management': { goals: 85, kpis: 90, perf: 88 },
+    'Strategy': { goals: 78, kpis: 82, perf: 80 },
+    'Finance': { goals: 92, kpis: 95, perf: 93 },
+    'Marketing': { goals: 70, kpis: 75, perf: 72 },
+    'IT': { goals: 88, kpis: 85, perf: 86 },
+    'Projects': { goals: 76, kpis: 80, perf: 78 },
+    'HR': { goals: 82, kpis: 86, perf: 84 },
+    'Training': { goals: 74, kpis: 78, perf: 76 },
+    'Assets': { goals: 80, kpis: 84, perf: 82 },
+    'Rangers': { goals: 86, kpis: 88, perf: 87 },
+    'Permits': { goals: 72, kpis: 76, perf: 74 },
+    'Destination': { goals: 84, kpis: 82, perf: 83 },
+  };
+
+  const sidebar = () => (
+    <div style={{ width: 180, flexShrink: 0 }}>
+      <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+        {MENU.map(m => (
+          <button key={m.id} onClick={() => setMenu(m.id)} style={{
+            width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px',
+            border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
+            background: menu === m.id ? 'var(--burnt-lt)' : 'transparent',
+            color: menu === m.id ? 'var(--burnt)' : 'var(--text-sub)',
+            fontWeight: menu === m.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
+            textAlign: 'left', transition: 'all .15s',
+          }}><span>{m.ic}</span><span>{m.l}</span></button>
+        ))}
+      </div>
+    </div>
+  );
+
+  // ─── DASHBOARD ─────────────────────────────────────────────
+  function DashboardView() {
+    const org = {
+      vision: 'أن تكون الفجيرة وجهة عالمية لسياحة المغامرات المستدامة',
+      visionEn: 'To be a global destination for sustainable adventure tourism.',
+      mission: 'تمكين المجتمع من ممارسة رياضة المغامرات من خلال تطوير المسارات الجبلية والبيئية، وتوفير بنية تحتية متخصصة وخدمات آمنة تعزز الهوية الطبيعية والسياحية لإمارة الفجيرة',
+      missionEn: 'Empower the community to practice adventure sports by developing mountain and environmental trails, providing specialized infrastructure and safe services.',
+      values: [
+        { ar: 'السلامة', en: 'Safety', icon: '', color: '#005172' },
+        { ar: 'روح المغامرة', en: 'Adventure Spirit', icon: '', color: '#EA580C' },
+        { ar: 'المسؤولية المجتمعية', en: 'Community Responsibility', icon: '', color: '#1A6B4A' },
+        { ar: 'الابتكار', en: 'Innovation', icon: '', color: '#6366F1' },
+        { ar: 'الاستدامة', en: 'Sustainability', icon: '', color: '#0D9488' },
+      ],
+      pillars: [
+        { ar: 'استقطاب وتنمية مهارات المغامرين المواطنين', en: 'Attract & Develop Citizen Adventurers', icon: '', color: '#005172' },
+        { ar: 'تعزيز شبكة الشراكات العالمية', en: 'Enhance Global Partnership Network', icon: '', color: '#6366F1' },
+        { ar: 'خلق بيئة آمنة لممارسة أنشطة المغامرات', en: 'Create a Safe Adventure Environment', icon: '', color: '#1A6B4A' },
+        { ar: 'تطوير البنية التحتية وتوسعة المسارات الجبلية', en: 'Develop Infrastructure & Expand Trails', icon: '', color: '#EA580C' },
+        { ar: 'تعزيز مكانة الفجيرة في سياحة المغامرات', en: 'Enhance Fujairah\'s Position in Adventure Tourism', icon: '', color: '#A85622' },
+      ],
+      objectives: [
+        'بناء قاعدة مستدامة من الكفاءات الوطنية في مجال أنشطة المغامرات',
+        'بناء منظومة متكاملة تربط المركز مع أبرز الشركات والمنظمات الدولية',
+        'ضمان أعلى معايير السلامة والأمن في جميع أنشطة المغامرات',
+        'تطوير بنية تحتية متكاملة ومستدامة تدعم أنشطة المغامرات',
+        'ترسيخ موقع إمارة الفجيرة كوجهة رائدة في سياحة المغامرات',
+      ],
+    };
+
+    const sampleGoals = STRATEGY_GOALS.slice(0, 3);
+    const deptGoal = 'Deliver 20% increase in departmental efficiency';
+    const empObj = objs.length > 0 ? objs[0].name : 'Complete Q2 strategic milestones';
+    const empTask = tasks.length > 0 ? tasks[0].title : 'Implement process improvement initiative';
+
+    const cascade = [
+      { label: 'Vision', val: org.visionEn.slice(0, 35) + '...', color: '#005172', icon: '', bg: 'linear-gradient(135deg, #005172, #006B97)' },
+      { label: 'Strategic Goal', val: sampleGoals[0]?.title?.slice(0, 35) + '...' || 'Digitize operations', color: '#6366F1', icon: '', bg: 'linear-gradient(135deg, #6366F1, #818CF8)' },
+      { label: 'Dept Goal', val: deptGoal.slice(0, 35) + '...', color: '#0D9488', icon: '', bg: 'linear-gradient(135deg, #0D9488, #14B8A6)' },
+      { label: 'My Objective', val: empObj.slice(0, 35) + '...', color: '#A85622', icon: '', bg: 'linear-gradient(135deg, #A85622, #C46A35)' },
+      { label: 'My Task', val: empTask.slice(0, 35) + '...', color: '#1A6B4A', icon: '', bg: 'linear-gradient(135deg, #1A6B4A, #22C55E)' },
+    ];
+
+    return <div>
+      <DeptEmployees dept="Strategy" />
+      {/* Toggle Header */}
+      <div className="card" style={{ padding: '12px 16px', marginBottom: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }} onClick={() => setAlignOpen(!alignOpen)}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #005172, #6366F1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#fff' }}></div>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>Organization Strategy Alignment</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>See how your work connects to organizational success — اضغط لعرض الاستراتيجية</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: '4px 10px', borderRadius: 6, fontWeight: 600 }}>{alignOpen ? ' Enabled' : ' Disabled'}</span>
+          <span style={{ fontSize: 18, color: 'var(--text-sub)', transition: 'transform .2s', transform: alignOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+        </div>
+      </div>
+
+      {alignOpen && <>
+        {/* Cascading Alignment Flow */}
+        <div className="card" style={{ padding: '20px 24px', marginBottom: 16, background: 'linear-gradient(180deg, var(--card) 0%, rgba(99,102,241,0.03) 100%)', border: '1px solid var(--card-border)', borderRadius: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, position: 'relative' }}>
+            {cascade.map((item, i) => <div key={i} style={{ flex: 1, textAlign: 'center', position: 'relative' }}>
+              <div style={{ width: 48, height: 48, borderRadius: 14, background: item.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', fontSize: 22, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', position: 'relative', zIndex: 2 }}>{item.icon}</div>
+              <div style={{ fontSize: 10, fontWeight: 800, color: item.color, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{item.label}</div>
+              <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.4, padding: '0 4px' }}>{item.val}</div>
+              {i < 4 && <div style={{ position: 'absolute', right: -12, top: 20, fontSize: 20, color: '#CBD5E1', zIndex: 1 }}></div>}
+            </div>)}
+          </div>
+          <div style={{ marginTop: 14, padding: '10px 14px', background: 'rgba(99,102,241,0.06)', borderRadius: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-sub)' }}>
+             <strong>Strategy Cascading:</strong> Vision  Strategic Goals  Department Goals  Employee Objectives  Daily Tasks
+          </div>
+        </div>
+
+        {/* Vision, Mission, Values Cards */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+          <div className="card" style={{ padding: 16, borderTop: '3px solid #005172' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#00517218', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#005172' }}>Vision — الرؤية</div>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.vision}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.visionEn}</div>
+          </div>
+          <div className="card" style={{ padding: 16, borderTop: '3px solid #1A6B4A' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#1A6B4A18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#1A6B4A' }}>Mission — الرسالة</div>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.mission}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.missionEn}</div>
+          </div>
+          <div className="card" style={{ padding: 16, borderTop: '3px solid #A85622' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#A8562218', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#A85622' }}>Core Values — القيم</div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {org.values.map(v => <span key={v.en} className="badge" style={{ background: v.color + '15', color: v.color, fontSize: 9, padding: '4px 8px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span>{v.icon}</span><span>{v.en} | {v.ar}</span>
+              </span>)}
+            </div>
+          </div>
+        </div>
+
+        {/* Pillars & Objectives */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+          <div className="card" style={{ padding: 16 }}>
+            <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Strategic Pillars — الأعمدة الاستراتيجية</div>
+            {org.pillars.map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ width: 26, height: 26, borderRadius: 8, background: p.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{p.icon}</div>
+              <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{p.en}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{p.ar}</div></div>
+            </div>)}
+          </div>
+          <div className="card" style={{ padding: 16 }}>
+            <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Strategic Objectives — الأهداف الاستراتيجية</div>
+            {org.objectives.map((o, i) => <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+              <span style={{ fontSize: 16, flexShrink: 0 }}>{['', '', '', '', ''][i]}</span>
+              <span style={{ fontSize: 11 }}>{o}</span>
+            </div>)}
+          </div>
+        </div>
+      </>}
+
+      {/* Stats */}
+      <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> My Strategic Contribution — مساهمتي الاستراتيجية</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
+          <div className="stat-tile"><div className="stat-icon" style={{ background: '#6366F118', color: '#6366F1' }}></div><div className="stat-val">{oStats.total}</div><div className="stat-lbl">Objectives</div></div>
+          <div className="stat-tile"><div className="stat-icon" style={{ background: '#00517218', color: '#005172' }}></div><div className="stat-val">{kStats.total}</div><div className="stat-lbl">KPIs</div></div>
+          <div className="stat-tile"><div className="stat-icon" style={{ background: '#0D948818', color: '#0D9488' }}></div><div className="stat-val">{taskStats.total}</div><div className="stat-lbl">Tasks</div></div>
+          <div className="stat-tile"><div className="stat-icon" style={{ background: '#1A6B4A18', color: '#1A6B4A' }}></div><div className="stat-val">{perfScore}%</div><div className="stat-lbl">Perf Score</div></div>
+          <div className="stat-tile"><div className="stat-icon" style={{ background: '#A8562218', color: '#A85622' }}></div><div className="stat-val">{recogs.length}</div><div className="stat-lbl">Awards</div></div>
+        </div>
+      </div>
+
+      {/* Annual Priorities */}
+      <div className="card" style={{ padding: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Annual Priorities 2026 — الأولويات السنوية</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+          {['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'].map((q, i) => (
+            <div key={q} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+              <div style={{ fontSize: 10, fontWeight: 700, marginBottom: 4 }}>{q}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: i === 0 ? '#1A6B4A' : i === 1 ? '#0D9488' : i === 2 ? '#6366F1' : '#A85622' }}>{[85, 72, 45, 15][i]}%</div>
+              <div style={{ height: 3, background: 'var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
+                <div style={{ height: '100%', width: [85, 72, 45, 15][i] + '%', background: i === 0 ? '#1A6B4A' : i === 1 ? '#0D9488' : i === 2 ? '#6366F1' : '#A85622', borderRadius: 2 }} />
+              </div>
+              <div style={{ fontSize: 8, color: 'var(--text-sub)', marginTop: 2 }}>{['Completed', 'In Progress', 'Planned', 'Upcoming'][i]}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>;
+  }
+
+  // ─── OBJECTIVES (OKR) ──────────────────────────────────────
+  function ObjectivesView() {
+    const [f, setF] = useState({ name: '', description: '', relatedGoalId: STRATEGY_GOALS[0]?.id || '', weight: 50, startDate: today(), endDate: '', progress: 0, status: 'Not Started' as string, files: [] as Attachment[] });
+    const items = objs.filter(o => !selDept || o.status === selDept);
+    const save = () => {
+      if (!f.name) return;
+      if (editId) { setObjs(prev => prev.map(o => o.id === editId ? { ...o, ...f, status: f.status as EmpObjective['status'], updatedAt: now() } : o)); }
+      else { setObjs(prev => [{ ...f, status: f.status as EmpObjective['status'], id: uid(), objNumber: `OBJ-${String(prev.length + 1).padStart(3, '0')}`, evidence: [], createdAt: now(), updatedAt: now() } as EmpObjective, ...prev]); }
+      setShowF(null); setEditId(null);
+    };
+    return <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div className="section-label" style={{ margin: 0 }}> My Objectives ({items.length})</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={selDept} onChange={e => setSelDept(e.target.value)}><option value="">All</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Delayed</option></select>
+          <button className="btn-primary" onClick={() => { setF({ name: '', description: '', relatedGoalId: STRATEGY_GOALS[0]?.id || '', weight: 50, startDate: today(), endDate: '', progress: 0, status: 'Not Started', files: [] }); setShowF('obj'); setEditId(null); }}>+ New Objective</button>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
+        {items.map(o => <div key={o.id} className="card" style={{ padding: 14, borderLeft: `4px solid ${hc(o.status)}` }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span className="badge" style={{ background: '#6366F118', color: '#6366F1', fontSize: 9 }}>{o.objNumber}</span>
+            <span className="badge" style={{ background: hc(o.status) + '18', color: hc(o.status), fontSize: 9 }}>{o.status}</span>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{o.name}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{o.description?.slice(0, 80)}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>
+            <span> {o.weight}%</span><span> {o.endDate}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: o.progress + '%', background: hc(o.status), borderRadius: 2 }} />
+            </div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: hc(o.status) }}>{o.progress}%</span>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(o.id); setF({ name: o.name, description: o.description, relatedGoalId: o.relatedGoalId, weight: o.weight, startDate: o.startDate, endDate: o.endDate, progress: o.progress, status: o.status, files: (o as any).files || [] }); setShowF('obj'); }}></button>
+            <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setObjs(prev => prev.filter(x => x.id !== o.id)); }}></button>
+            <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setObjs(prev => prev.map(x => x.id === o.id ? { ...x, progress: Math.min(100, x.progress + 10), status: x.progress + 10 >= 100 ? 'Completed' : 'In Progress' as EmpObjective['status'] } : x)); }}>+10%</button>
+          </div>
+        </div>)}
+      </div>
+      {showF === 'obj' && <FormModal title={editId ? 'Edit Objective' : 'New Objective (OKR)'} onClose={() => setShowF(null)} onSave={save}>
+        <input className="form-input" placeholder="Objective Name" value={f.name} onChange={e => setF(p => ({ ...p, name: e.target.value }))} style={{ marginBottom: 8, fontSize: 12 }} />
+        <textarea className="form-input" placeholder="Description" value={f.description} onChange={e => setF(p => ({ ...p, description: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 50 }} />
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Related Goal</label><select className="form-select" value={f.relatedGoalId} onChange={e => setF(p => ({ ...p, relatedGoalId: e.target.value }))} style={{ fontSize: 12 }}>{STRATEGY_GOALS.map(g => <option key={g.id} value={g.id}>{g.title}</option>)}</select></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Weight %</label><input type="number" className="form-input" value={f.weight} onChange={e => setF(p => ({ ...p, weight: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div></div>
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Start</label><input type="date" className="form-input" value={f.startDate} onChange={e => setF(p => ({ ...p, startDate: e.target.value }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>End</label><input type="date" className="form-input" value={f.endDate} onChange={e => setF(p => ({ ...p, endDate: e.target.value }))} style={{ fontSize: 12 }} /></div></div>
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Progress %</label><input type="number" className="form-input" value={f.progress} onChange={e => setF(p => ({ ...p, progress: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Status</label><select className="form-select" value={f.status} onChange={e => setF(p => ({ ...p, status: e.target.value }))} style={{ fontSize: 12 }}><option>Not Started</option><option>In Progress</option><option>Completed</option><option>Delayed</option></select></div></div>
+        <FileUpload files={f.files} setFiles={(fn) => setF(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#005172" />
+      </FormModal>}
+    </div>;
+  }
+
+  // ─── KPI DASHBOARD ─────────────────────────────────────────
+  function KPIsView() {
+    const [f, setF] = useState({ name: '', target: 100, currentValue: 0, unit: '%', dueDate: '', status: 'On Target' as string, monthlyValues: [] as number[], year: 2026, description: '', files: [] as Attachment[] });
+    const items = kpis.filter(k => !selDept || k.status === selDept);
+    const save = () => {
+      if (!f.name) return;
+      const ach = Math.round((f.currentValue / f.target) * 100);
+      const st = ach >= 80 ? 'On Target' : ach >= 50 ? 'Needs Improvement' : 'Critical';
+      if (editId) { setKpis(prev => prev.map(k => k.id === editId ? { ...k, ...f, status: st as EmpKPI['status'] } : k)); }
+      else { setKpis(prev => [{ ...f, status: st as EmpKPI['status'], id: uid() } as EmpKPI, ...prev]); }
+      setShowF(null); setEditId(null);
+    };
+    return <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div className="section-label" style={{ margin: 0 }}> My KPI Dashboard ({items.length})</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={selDept} onChange={e => setSelDept(e.target.value)}><option value="">All</option><option>On Target</option><option>Needs Improvement</option><option>Critical</option></select>
+          <button className="btn-primary" onClick={() => { setF({ name: '', target: 100, currentValue: 0, unit: '%', dueDate: '', status: 'On Target', monthlyValues: [], year: 2026, description: '', files: [] }); setShowF('kpi'); setEditId(null); }}>+ New KPI</button>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
+        {items.map(k => {
+          const ach = Math.round((k.currentValue / k.target) * 100);
+          const col = ach >= 80 ? '#1A6B4A' : ach >= 50 ? '#EA580C' : '#B83030';
+          return <div key={k.id} className="card" style={{ padding: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>{k.name}</span>
+              <span style={{ fontSize: ach >= 80 ? 18 : ach >= 50 ? 18 : 18 }}>{ach >= 80 ? '' : ach >= 50 ? '' : ''}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-sub)', marginBottom: 6 }}>
+              <span>Target: {num(k.target)}{k.unit}</span><span>Current: {num(k.currentValue)}{k.unit}</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <div style={{ flex: 1, height: 6, background: 'var(--input-bg)', borderRadius: 3, overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: Math.min(ach, 100) + '%', background: col, borderRadius: 3 }} />
+              </div>
+              <span style={{ fontSize: 13, fontWeight: 800, color: col }}>{ach}%</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-sub)' }}>
+              <span className="badge" style={{ background: col + '18', color: col, fontSize: 8 }}>{k.status}</span>
+              <span> {k.dueDate || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+              <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(k.id); setF({ name: k.name, target: k.target, currentValue: k.currentValue, unit: k.unit, dueDate: k.dueDate, status: k.status, monthlyValues: k.monthlyValues, year: k.year, description: (k as any).description || '', files: (k as any).files || [] }); setShowF('kpi'); }}></button>
+              <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setKpis(prev => prev.filter(x => x.id !== k.id)); }}></button>
+            </div>
+          </div>;
+        })}
+      </div>
+      {showF === 'kpi' && <FormModal title={editId ? 'Edit KPI' : 'New KPI'} onClose={() => setShowF(null)} onSave={save}>
+        <input className="form-input" placeholder="KPI Name" value={f.name} onChange={e => setF(p => ({ ...p, name: e.target.value }))} style={{ marginBottom: 8, fontSize: 12 }} />
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Target</label><input type="number" className="form-input" value={f.target} onChange={e => setF(p => ({ ...p, target: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Current</label><input type="number" className="form-input" value={f.currentValue} onChange={e => setF(p => ({ ...p, currentValue: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Unit</label><input className="form-input" placeholder="%" value={f.unit} onChange={e => setF(p => ({ ...p, unit: e.target.value }))} style={{ fontSize: 12 }} /></div></div>
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Due Date</label><input type="date" className="form-input" value={f.dueDate} onChange={e => setF(p => ({ ...p, dueDate: e.target.value }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Year</label><input type="number" className="form-input" value={f.year} onChange={e => setF(p => ({ ...p, year: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div></div>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e => setF(p => ({...p, description: e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={f.files} setFiles={(fn) => setF(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#005172" />
+      </FormModal>}
+    </div>;
+  }
+
+  // ─── STRATEGIC TASKS ───────────────────────────────────────
+  function TasksView() {
+    const [f, setF] = useState({ title: '', description: '', type: 'Strategic Task' as string, dueDate: '', progress: 0, status: 'Assigned' as string, extensionReason: '', completionReport: '', files: [] as Attachment[] });
+    const items = tasks.filter(t => !selDept || t.status === selDept);
+    const save = () => {
+      if (!f.title) return;
+      if (editId) { setTasks(prev => prev.map(t => t.id === editId ? { ...t, ...f, type: f.type as StrategicTask['type'], status: f.status as StrategicTask['status'] } : t)); }
+      else { setTasks(prev => [{ ...f, type: f.type as StrategicTask['type'], status: f.status as StrategicTask['status'], id: uid(), documents: [], createdAt: now() } as StrategicTask, ...prev]); }
+      setShowF(null); setEditId(null);
+    };
+    return <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div className="section-label" style={{ margin: 0 }}> Strategic Tasks ({items.length})</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={selDept} onChange={e => setSelDept(e.target.value)}><option value="">All</option><option>Assigned</option><option>Accepted</option><option>In Progress</option><option>Completed</option><option>Extension Requested</option></select>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
+        {items.map(t => <div key={t.id} className="card" style={{ padding: 14, borderLeft: `4px solid ${hc(t.status)}` }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span className="badge" style={{ background: hc(t.type) + '18', color: hc(t.type), fontSize: 8 }}>{t.type}</span>
+            <span className="badge" style={{ background: hc(t.status) + '18', color: hc(t.status), fontSize: 8 }}>{t.status}</span>
+          </div>
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{t.title}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{t.description?.slice(0, 80)}</div>
+          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}> {t.dueDate}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: t.progress + '%', background: hc(t.status), borderRadius: 2 }} />
+            </div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: hc(t.status) }}>{t.progress}%</span>
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {t.status === 'Assigned' && <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: 'Accepted' as StrategicTask['status'] } : x))}>✓ Accept</button>}
+            {t.status !== 'Completed' && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(t.id); setF({ title: t.title, description: t.description, type: t.type, dueDate: t.dueDate, progress: t.progress, status: t.status, extensionReason: t.extensionReason, completionReport: t.completionReport, files: (t as any).files || [] }); setShowF('task'); }}></button>}
+            {t.status !== 'Completed' && <button className="btn-sm" style={{ background: '#A85622', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, progress: Math.min(100, x.progress + 10), status: x.progress + 10 >= 100 ? 'Completed' as StrategicTask['status'] : 'In Progress' as StrategicTask['status'] } : x))}>+10%</button>}
+          </div>
+        </div>)}
+      </div>
+      {showF === 'task' && <FormModal title={editId ? 'Update Task' : 'New Strategic Task'} onClose={() => setShowF(null)} onSave={save}>
+        <input className="form-input" placeholder="Task Title" value={f.title} onChange={e => setF(p => ({ ...p, title: e.target.value }))} style={{ marginBottom: 8, fontSize: 12 }} />
+        <textarea className="form-input" placeholder="Description" value={f.description} onChange={e => setF(p => ({ ...p, description: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 50 }} />
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Type</label><select className="form-select" value={f.type} onChange={e => setF(p => ({ ...p, type: e.target.value }))} style={{ fontSize: 12 }}><option>Strategic Task</option><option>Strategic Initiative</option><option>Improvement Action</option><option>Performance Action</option><option>Department Deliverable</option></select></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Due</label><input type="date" className="form-input" value={f.dueDate} onChange={e => setF(p => ({ ...p, dueDate: e.target.value }))} style={{ fontSize: 12 }} /></div></div>
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Progress %</label><input type="number" className="form-input" value={f.progress} onChange={e => setF(p => ({ ...p, progress: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Status</label><select className="form-select" value={f.status} onChange={e => setF(p => ({ ...p, status: e.target.value }))} style={{ fontSize: 12 }}><option>Assigned</option><option>Accepted</option><option>In Progress</option><option>Completed</option><option>Extension Requested</option></select></div></div>
+        {(f.status === 'Extension Requested' || editId) && <textarea className="form-input" placeholder="Extension Reason" value={f.extensionReason} onChange={e => setF(p => ({ ...p, extensionReason: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />}
+        {f.status === 'Completed' && <textarea className="form-input" placeholder="Completion Report" value={f.completionReport} onChange={e => setF(p => ({ ...p, completionReport: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />}
+        <FileUpload files={f.files} setFiles={(fn) => setF(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#005172" />
+      </FormModal>}
+    </div>;
+  }
+
+  // ─── PERFORMANCE REVIEW ────────────────────────────────────
+  function ReviewsView() {
+    const [f, setF] = useState({ type: 'Quarterly' as string, quarter: 1, year: 2026, achievements: '', challenges: '', improvements: '', managerFeedback: '', employeeComments: '', finalScore: 0, strategicContributionScore: 0, promotionRecommendations: '', developmentPlan: '', description: '', status: 'Draft' as string, files: [] as Attachment[] });
+    const items = reviews.filter(r => !selDept || r.status === selDept);
+    const save = () => {
+      if (editId) { setReviews(prev => prev.map(r => r.id === editId ? { ...r, ...f, status: f.status as PerfReview['status'], type: f.type as PerfReview['type'] } : r)); }
+      else { setReviews(prev => [{ ...f, status: f.status as PerfReview['status'], type: f.type as PerfReview['type'], id: uid() } as PerfReview, ...prev]); }
+      setShowF(null); setEditId(null);
+    };
+    return <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+        <div className="section-label" style={{ margin: 0 }}> Performance Reviews ({items.length})</div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={selDept} onChange={e => setSelDept(e.target.value)}><option value="">All</option><option>Draft</option><option>Submitted</option><option>Reviewed</option><option>Completed</option></select>
+          <button className="btn-primary" onClick={() => { setF({ type: 'Quarterly', quarter: 1, year: 2026, achievements: '', challenges: '', improvements: '', managerFeedback: '', employeeComments: '', finalScore: 0, strategicContributionScore: 0, promotionRecommendations: '', developmentPlan: '', description: '', status: 'Draft', files: [] }); setShowF('rev'); setEditId(null); }}>+ New Review</button>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 10 }}>
+        {items.map(r => <div key={r.id} className="card" style={{ padding: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="badge" style={{ background: hc(r.type) + '18', color: hc(r.type), fontSize: 9 }}>{r.type} {r.quarter ? `Q${r.quarter}` : ''} {r.year}</span>
+            <span className="badge" style={{ background: hc(r.status) + '18', color: hc(r.status), fontSize: 9 }}>{r.status}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
+            <div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Final Score</div><div style={{ fontSize: 18, fontWeight: 800, color: r.finalScore >= 80 ? '#1A6B4A' : r.finalScore >= 60 ? '#EA580C' : '#B83030' }}>{r.finalScore}%</div></div>
+            <div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Strategic Contribution</div><div style={{ fontSize: 18, fontWeight: 800, color: '#6366F1' }}>{r.strategicContributionScore}%</div></div>
+          </div>
+          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}> {r.achievements?.slice(0, 60) || 'No achievements recorded'}</div>
+          <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+            <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(r.id); setF({ type: r.type, quarter: r.quarter || 1, year: r.year, achievements: r.achievements, challenges: r.challenges, improvements: r.improvements, managerFeedback: r.managerFeedback, employeeComments: r.employeeComments, finalScore: r.finalScore, strategicContributionScore: r.strategicContributionScore, promotionRecommendations: r.promotionRecommendations, developmentPlan: r.developmentPlan, description: (r as any).description || '', status: r.status, files: (r as any).files || [] }); setShowF('rev'); }}></button>
+            <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setReviews(prev => prev.filter(x => x.id !== r.id)); }}></button>
+          </div>
+        </div>)}
+      </div>
+      {showF === 'rev' && <FormModal title={editId ? 'Edit Review' : 'New Performance Review'} onClose={() => setShowF(null)} onSave={save}>
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Type</label><select className="form-select" value={f.type} onChange={e => setF(p => ({ ...p, type: e.target.value }))} style={{ fontSize: 12 }}><option>Quarterly</option><option>Annual</option></select></div>
+          {f.type === 'Quarterly' && <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Quarter</label><select className="form-select" value={f.quarter} onChange={e => setF(p => ({ ...p, quarter: Number(e.target.value) }))} style={{ fontSize: 12 }}><option value={1}>Q1</option><option value={2}>Q2</option><option value={3}>Q3</option><option value={4}>Q4</option></select></div>}
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Year</label><input type="number" className="form-input" value={f.year} onChange={e => setF(p => ({ ...p, year: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div></div>
+        <textarea className="form-input" placeholder="Achievements" value={f.achievements} onChange={e => setF(p => ({ ...p, achievements: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <textarea className="form-input" placeholder="Challenges" value={f.challenges} onChange={e => setF(p => ({ ...p, challenges: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <textarea className="form-input" placeholder="Areas for Improvement" value={f.improvements} onChange={e => setF(p => ({ ...p, improvements: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Final Score %</label><input type="number" className="form-input" value={f.finalScore} onChange={e => setF(p => ({ ...p, finalScore: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
+          <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Strategic Contribution %</label><input type="number" className="form-input" value={f.strategicContributionScore} onChange={e => setF(p => ({ ...p, strategicContributionScore: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div></div>
+        <textarea className="form-input" placeholder="Manager Feedback" value={f.managerFeedback} onChange={e => setF(p => ({ ...p, managerFeedback: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <textarea className="form-input" placeholder="Employee Comments" value={f.employeeComments} onChange={e => setF(p => ({ ...p, employeeComments: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <textarea className="form-input" placeholder="Promotion Recommendations" value={f.promotionRecommendations} onChange={e => setF(p => ({ ...p, promotionRecommendations: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <textarea className="form-input" placeholder="Development Plan" value={f.developmentPlan} onChange={e => setF(p => ({ ...p, developmentPlan: e.target.value }))} style={{ marginBottom: 8, fontSize: 12, minHeight: 40 }} />
+        <select className="form-select" value={f.status} onChange={e => setF(p => ({ ...p, status: e.target.value }))} style={{ fontSize: 12, width: '100%' }}><option>Draft</option><option>Submitted</option><option>Reviewed</option><option>Completed</option></select>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e => setF(p => ({...p, description: e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={f.files} setFiles={(fn) => setF(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#005172" />
+      </FormModal>}
+    </div>;
+  }
+
+  // ─── RECOGNITION & LEADERBOARD ─────────────────────────────
+  function RecognitionView() {
+    const leaderboard = [
+      { rank: 1, name: 'Ahmed Al Mansouri', dept: 'Strategy', score: 96, award: 'Top Performer' },
+      { rank: 2, name: 'Fatima Al Zahra', dept: 'Finance', score: 92, award: 'Strategic Champion' },
+      { rank: 3, name: 'Khalid Al Rashid', dept: 'IT', score: 89, award: 'Innovation Award' },
+      { rank: 4, name: 'Mariam Al Ketbi', dept: 'Marketing', score: 87, award: 'KPI Achievement' },
+      { rank: 5, name: 'Saeed Al Tenaiji', dept: 'Projects', score: 85, award: 'Department Excellence' },
+    ];
+    const awards = [
+      { type: 'Top Performer', icon: '', desc: 'Highest overall performance score', count: 3 },
+      { type: 'Strategic Champion', icon: '', desc: 'Best strategic alignment & contribution', count: 2 },
+      { type: 'Innovation Award', icon: '', desc: 'Most innovative ideas implemented', count: 5 },
+      { type: 'KPI Achievement', icon: '', desc: 'Consistent KPI target achievement', count: 4 },
+      { type: 'Department Excellence', icon: '', desc: 'Best department performance', count: 1 },
+    ];
+    return <div>
+      <div style={{ marginBottom: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 4 }}> Recognition & Rewards</div>
+        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Celebrating excellence across the organization</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12, marginBottom: 16 }}>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Leaderboard</div>
+          {leaderboard.map((l, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+            <div style={{ fontSize: 22 }}>{['', '', '', '', ''][i]}</div>
+            <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 700 }}>{l.name}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.dept} · {l.award}</div></div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: l.score >= 90 ? '#1A6B4A' : l.score >= 80 ? '#0D9488' : '#6366F1' }}>{l.score}%</div>
+          </div>)}
+        </div>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Award Categories</div>
+          {awards.map((a, i) => <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+            <span style={{ fontSize: 16 }}>{a.icon}</span>
+            <div><div style={{ fontSize: 11, fontWeight: 700 }}>{a.type}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{a.desc}</div><span className="badge" style={{ background: '#00517218', color: '#005172', fontSize: 8, marginTop: 2 }}>{a.count} awarded</span></div>
+          </div>)}
+        </div>
+      </div>
+      <div className="card" style={{ padding: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Department Performance Ranking</div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="table-wrap" style={{ fontSize: 11, width: '100%' }}>
+            <thead><tr><th>Rank</th><th>Department</th><th>Goals</th><th>KPIs</th><th>Performance</th><th>Score</th></tr></thead>
+            <tbody>{Object.entries(deptPerf).sort((a, b) => b[1].perf - a[1].perf).map(([dept, d], i) => (
+              <tr key={dept}><td style={{ fontWeight: 700 }}>{['', '', '', ...[i + 1 + '']][i] || i + 1}</td><td>{dept}</td><td>{d.goals}%</td><td>{d.kpis}%</td><td>{d.perf}%</td>
+                <td><div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: d.perf + '%', background: d.perf >= 85 ? '#1A6B4A' : d.perf >= 70 ? '#EA580C' : '#B83030', borderRadius: 2 }} /></div></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>;
+  }
+
+  // ─── MANAGER DASHBOARD ─────────────────────────────────────
+  function ManagerView() {
+    const teamMembers = [
+      { name: 'Ahmed Al Mansouri', dept: 'Strategy', kpi: 94, tasks: 90, perf: 92, status: 'On Target' },
+      { name: 'Noura Al Kaabi', dept: 'Strategy', kpi: 78, tasks: 85, perf: 81, status: 'Needs Improvement' },
+      { name: 'Hamad Al Tenaiji', dept: 'Strategy', kpi: 65, tasks: 70, perf: 68, status: 'Critical' },
+      { name: 'Mona Al Shamsi', dept: 'Strategy', kpi: 88, tasks: 92, perf: 90, status: 'On Target' },
+      { name: 'Rashid Al Nuaimi', dept: 'Strategy', kpi: 72, tasks: 68, perf: 70, status: 'Needs Improvement' },
+    ];
+    const teamKpi = Math.round(teamMembers.reduce((s, m) => s + m.kpi, 0) / teamMembers.length);
+    const teamPerf = Math.round(teamMembers.reduce((s, m) => s + m.perf, 0) / teamMembers.length);
+    const onTarget = teamMembers.filter(m => m.status === 'On Target').length;
+    const riskCount = teamMembers.filter(m => m.status === 'Critical').length;
+
+    return <div>
+      <div style={{ marginBottom: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 4 }}> Manager Strategic Dashboard</div>
+        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Team performance overview and strategic contribution</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 16 }}>
+        <StatTile icon="" val={String(teamMembers.length)} lbl="Team Members" col="#6366F1" />
+        <StatTile icon="" val={teamKpi + '%'} lbl="Team KPI Avg" col="#005172" />
+        <StatTile icon="" val={teamPerf + '%'} lbl="Team Performance" col="#1A6B4A" />
+        <StatTile icon="" val={String(onTarget)} lbl="On Target" col="#0D9488" />
+        <StatTile icon="" val={String(riskCount)} lbl="Risk Areas" col="#B83030" />
+      </div>
+      <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Team Member Performance</div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="table-wrap" style={{ fontSize: 11, width: '100%' }}>
+            <thead><tr><th>Member</th><th>Dept</th><th>KPI</th><th>Tasks</th><th>Perf Score</th><th>Status</th></tr></thead>
+            <tbody>{teamMembers.map((m, i) => (
+              <tr key={i}>
+                <td style={{ fontWeight: 600 }}>{m.name}</td><td>{m.dept}</td>
+                <td><div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2 }}><div style={{ height: '100%', width: m.kpi + '%', background: m.kpi >= 80 ? '#1A6B4A' : m.kpi >= 60 ? '#EA580C' : '#B83030', borderRadius: 2 }} /></div>{m.kpi}%</div></td>
+                <td>{m.tasks}%</td><td><span style={{ fontWeight: 700, color: m.perf >= 80 ? '#1A6B4A' : m.perf >= 60 ? '#EA580C' : '#B83030' }}>{m.perf}%</span></td>
+                <td><span className="badge" style={{ background: hc(m.status) + '18', color: hc(m.status), fontSize: 9 }}>{m.status === 'On Target' ? '' : m.status === 'Needs Improvement' ? '' : ''} {m.status}</span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Risk Areas</div>
+          {teamMembers.filter(m => m.status !== 'On Target').map((m, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+            <span style={{ fontSize: m.status === 'Critical' ? 18 : 14 }}>{m.status === 'Critical' ? '' : ''}</span>
+            <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{m.name}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Score: {m.perf}% - Needs support</div></div>
+          </div>)}
+        </div>
+        <div className="card" style={{ padding: 16 }}>
+          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Strategic Goal Progress</div>
+          {STRATEGY_GOALS.slice(0, 4).map((g, i) => <div key={i} style={{ marginBottom: 10 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginBottom: 3 }}>
+              <span>{g.title?.slice(0, 30)}</span><span style={{ fontWeight: 700 }}>{g.progress}%</span>
+            </div>
+            <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: g.progress + '%', background: g.progress >= 70 ? '#1A6B4A' : g.progress >= 40 ? '#EA580C' : '#B83030', borderRadius: 2 }} />
+            </div>
+          </div>)}
+        </div>
+      </div>
+    </div>;
+  }
+
+  // ─── RENDER ────────────────────────────────────────────────
+  return (
+    <div id="module">
+      <ModuleHeader moduleId="employee-strategy" />
+      <div id="module-body" style={{ display: 'flex', gap: 16 }}>
+        {sidebar()}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {menu === 'dashboard' && <DashboardView />}
+          {menu === 'objectives' && <ObjectivesView />}
+          {menu === 'kpis' && <KPIsView />}
+          {menu === 'tasks' && <TasksView />}
+          {menu === 'reviews' && <ReviewsView />}
+          {menu === 'recognition' && <RecognitionView />}
+          {menu === 'manager' && <ManagerView />}
+          {menu === 'calendar' && (
+            <CalendarView
+              moduleName="Employee Strategy"
+              lsKey="empstrat_calendar"
+              eventTypes={[
+                { type: 'Review', color: '#6366F1', icon: '' },
+                { type: 'KPI Due', color: '#A85622', icon: '' },
+                { type: 'Training', color: '#0D9488', icon: '' },
+                { type: 'Meeting', color: '#005172', icon: '' },
+              ]}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { USERS } from '@/data/users';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import DeptEmployees from '@/components/ui/DeptEmployees';
 import {
   INITIAL_ASSETS, INITIAL_INVENTORY_TRANSACTIONS,
   INITIAL_ASSET_REQUESTS, INITIAL_ASSET_HISTORY,
@@ -11,17 +14,20 @@ import type {
   Asset, InventoryTransaction, AssetRequest,
   AssetInspection, AssetHistoryEntry,
 } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 
-type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history';
+type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history' | 'calendar';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard',   label: 'Dashboard',            icon: '📊' },
-  { id: 'assets',      label: 'All Assets',            icon: '🏷️' },
-  { id: 'requests',    label: 'Requests',              icon: '📋' },
-  { id: 'adventure',   label: 'Adventure Gear',        icon: '🧗' },
-  { id: 'adv-equip',   label: 'Adventure Equipment',   icon: '🎒' },
-  { id: 'inspections', label: 'Inspections',           icon: '🔍' },
-  { id: 'history',     label: 'History',               icon: '📜' },
+  { id: 'dashboard',   label: 'Dashboard',            icon: '' },
+  { id: 'assets',      label: 'All Assets',            icon: '' },
+  { id: 'requests',    label: 'Requests',              icon: '' },
+  { id: 'adventure',   label: 'Adventure Gear',        icon: '' },
+  { id: 'adv-equip',   label: 'Adventure Equipment',   icon: '' },
+  { id: 'inspections', label: 'Inspections',           icon: '' },
+  { id: 'history',     label: 'History',               icon: '' },
+  { id: 'calendar',    label: 'Calendar',              icon: '' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -49,8 +55,9 @@ const statusBadge = (s: string) => {
     Active: 'badge-green', Available: 'badge-green', 'In Maintenance': 'badge-gold',
     Retired: 'badge-gray', Lost: 'badge-red', 'On Loan': 'badge-blue',
     Excellent: 'badge-green', Good: 'badge-blue', Fair: 'badge-gold', Poor: 'badge-orange', Damaged: 'badge-red',
-    Pending: 'badge-gold', 'Manager Approved': 'badge-blue', 'Asset Admin Review': 'badge-blue',
-    Approved: 'badge-green', Issued: 'badge-blue', Rejected: 'badge-red', Returned: 'badge-gray',
+    REQ_SUB: 'badge-blue', PEND_DEPT: 'badge-gold', DEPT_REJ: 'badge-red',
+    PEND_FINAL: 'badge-gold', APPROVED: 'badge-green', FINAL_REJ: 'badge-red',
+    ISSUED: 'badge-blue', RETURNED: 'badge-gray',
     Pass: 'badge-green', Fail: 'badge-red', 'Requires Repair': 'badge-gold',
     Valid: 'badge-green', Expired: 'badge-red',
     Low: 'badge-gray', Medium: 'badge-blue', High: 'badge-gold', Urgent: 'badge-red',
@@ -96,19 +103,19 @@ const CONDITIONS = ['Excellent', 'Good', 'Fair', 'Poor', 'Damaged'];
 const UNITS = ['unit', 'set', 'pack', 'system', 'pair', 'box', 'roll'];
 
 export default function Assets() {
-  const { currentUser, employees } = useERP();
+  const { currentUser, employees, addNotification, activeModule } = useERP();
 
   const [view, setView] = useState<View>('dashboard');
-  const [assets, setAssets] = useState<Asset[]>(() => {
-    const saved = loadPersisted<Asset[]>(LS.ASSETS, []);
-    if (!saved || saved.length === 0) return INITIAL_ASSETS;
-    const adventureCats = ['Adventure - Climbing', 'Adventure - Trekking & Outdoor', 'Adventure - Safety', 'Adventure - Communication', 'Adventure - Support'];
-    const hasAdventure = saved.some(a => adventureCats.includes(a.cat));
-    if (!hasAdventure) return [...INITIAL_ASSETS.filter(a => adventureCats.includes(a.cat)), ...saved];
-    return saved;
-  });
+  const [assets, setAssets] = useState<Asset[]>(INITIAL_ASSETS);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>(() => loadPersisted(LS.TRANSACTIONS, INITIAL_INVENTORY_TRANSACTIONS));
-  const [requests, setRequests] = useState<AssetRequest[]>(() => loadPersisted(LS.REQUESTS, INITIAL_ASSET_REQUESTS));
+  const [requests, setRequests] = useState<AssetRequest[]>(() => {
+    const saved = loadPersisted<AssetRequest[]>(LS.REQUESTS, INITIAL_ASSET_REQUESTS);
+    if (saved && saved.length > 0 && !saved[0].status.startsWith('REQ_') && !saved[0].status.startsWith('PEND_') && !saved[0].status.startsWith('DEPT_') && !saved[0].status.startsWith('FINAL_')) {
+      savePersisted(LS.REQUESTS, INITIAL_ASSET_REQUESTS);
+      return INITIAL_ASSET_REQUESTS;
+    }
+    return saved || INITIAL_ASSET_REQUESTS;
+  });
   const [history, setHistory] = useState<AssetHistoryEntry[]>(() => loadPersisted(LS.HISTORY, INITIAL_ASSET_HISTORY));
   const [inspections, setInspections] = useState<AssetInspection[]>(() => loadPersisted(LS.INSPECTIONS, INITIAL_ASSET_INSPECTIONS));
 
@@ -121,52 +128,111 @@ export default function Assets() {
   const [showForm, setShowForm] = useState<'asset' | 'request' | 'inspection' | 'movement' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [detailAsset, setDetailAsset] = useState<Asset | null>(null);
+  const [editingDetail, setEditingDetail] = useState(false);
+  const [detailForm, setDetailForm] = useState<Asset | null>(null);
   const [catFilter, setCatFilter] = useState('All');
+  const [yearFilter, setYearFilter] = useState('All');
+  const [assetSearch, setAssetSearch] = useState('');
+  const [sortCol, setSortCol] = useState<string>('id');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [advSearch, setAdvSearch] = useState('');
+  const [advSortCol, setAdvSortCol] = useState<string>('name');
+  const [advSortDir, setAdvSortDir] = useState<'asc' | 'desc'>('asc');
+  const [safetySearch, setSafetySearch] = useState('');
+  const [safetySortCol, setSafetySortCol] = useState<string>('name');
+  const [safetySortDir, setSafetySortDir] = useState<'asc' | 'desc'>('asc');
   const [showAdvCat, setShowAdvCat] = useState('');
-  const [search, setSearch] = useState('');
   const [reqFilter, setReqFilter] = useState('all');
 
+  useEffect(() => {
+    if (activeModule === 'adventure') setView('adv-equip');
+  }, [activeModule]);
+
+  /* Track QR scan / detail view for history */
+  useEffect(() => {
+    if (detailAsset) {
+      const assetId = detailAsset.id;
+      const key = 'ast_history';
+      const logs = JSON.parse(localStorage.getItem(key) || '[]');
+      const todayStr = today();
+      const recentScan = logs.find((h: any) => h.assetId === assetId && h.date === todayStr && h.action === 'QR Scanned');
+      if (!recentScan) {
+        const entry: AssetHistoryEntry = { id: `AH-${Date.now()}`, assetId, assetName: detailAsset.name, action: 'QR Scanned', user: currentUser?.name || 'Unknown', date: todayStr, details: 'QR code scanned — Asset details viewed' };
+        logs.unshift(entry);
+        localStorage.setItem(key, JSON.stringify(logs.slice(0, 500)));
+        setHistory(prev => [entry, ...prev]);
+      }
+    }
+  }, [detailAsset]);
 
   const isAdmin = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
+
+  const STATUS_LABEL: Record<string, string> = {
+    REQ_SUB: 'Submitted', PEND_DEPT: 'Pending Dept Head', DEPT_REJ: 'Rejected by Dept Head',
+    PEND_FINAL: 'Pending Final Approval', APPROVED: 'Approved', FINAL_REJ: 'Rejected by Final Mgr',
+    ISSUED: 'Issued', RETURNED: 'Returned',
+  };
+  const STATUS_FLOW = [
+    { code: 'REQ_SUB', label: 'Submitted', color: '#005172', bg: 'rgba(0,81,114,0.1)' },
+    { code: 'PEND_DEPT', label: 'Pending Dept', color: '#EA580C', bg: 'rgba(234,88,12,0.1)' },
+    { code: 'DEPT_REJ', label: 'Dept Rejected', color: '#B83030', bg: 'rgba(184,48,48,0.1)' },
+    { code: 'PEND_FINAL', label: 'Pending Final', color: '#7A3B15', bg: 'rgba(122,59,21,0.1)' },
+    { code: 'APPROVED', label: 'Approved', color: '#1A6B4A', bg: 'rgba(26,107,74,0.1)' },
+    { code: 'FINAL_REJ', label: 'Final Rejected', color: '#DC2626', bg: 'rgba(220,38,38,0.1)' },
+    { code: 'ISSUED', label: 'Issued', color: '#6366F1', bg: 'rgba(99,102,241,0.1)' },
+    { code: 'RETURNED', label: 'Returned', color: '#64748B', bg: 'rgba(100,116,139,0.1)' },
+  ];
 
   const addActivity = useCallback((action: string, assetName: string, user: string, details: string, assetId: string) => {
     setHistory(prev => [{ id: `AH-${Date.now()}`, assetId, assetName, action, user, date: today(), details }, ...prev]);
   }, []);
 
+  const yearsList = useMemo(() => {
+    const y = new Set<string>();
+    assets.forEach(a => { if (a.purchaseYear) y.add(a.purchaseYear); });
+    return ['All', ...[...y].sort()];
+  }, [assets]);
+
   const filteredAssets = useMemo(() => {
     let list = assets;
     if (catFilter !== 'All') list = list.filter(a => a.cat === catFilter);
-    if (search) {
-      const q = search.toLowerCase();
-      list = list.filter(a => a.name.toLowerCase().includes(q) || a.id.toLowerCase().includes(q) || a.assignedTo.toLowerCase().includes(q));
+    if (yearFilter !== 'All') list = list.filter(a => a.purchaseYear === yearFilter);
+    if (assetSearch) {
+      const q = assetSearch.toLowerCase();
+      list = list.filter(a =>
+        a.id.toLowerCase().includes(q) ||
+        a.name.toLowerCase().includes(q) ||
+        (a.subcat || '').toLowerCase().includes(q) ||
+        (a.supplier || '').toLowerCase().includes(q) ||
+        a.cat.toLowerCase().includes(q) ||
+        (a.location || '').toLowerCase().includes(q)
+      );
     }
+    list.sort((a, b) => {
+      const av = (a as any)[sortCol] ?? '';
+      const bv = (b as any)[sortCol] ?? '';
+      const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv));
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
     return list;
-  }, [assets, catFilter, search]);
+  }, [assets, catFilter, yearFilter, assetSearch, sortCol, sortDir]);
 
   const totalAssets = assets.length;
   const activeAssets = assets.filter(a => a.status === 'Active' || a.status === 'Available').length;
   const inUseAssets = assets.filter(a => a.status === 'In Use' || a.assignedEmp && a.status === 'Active').length;
   const damagedAssets = assets.filter(a => a.condition === 'Damaged' || a.condition === 'Poor').length;
-  const pendingReqs = requests.filter(r => r.status === 'Pending').length;
+  const pendingReqs = requests.filter(r => r.status === 'PEND_DEPT' || r.status === 'PEND_FINAL').length;
   const adventureCats = ['Adventure - Climbing', 'Adventure - Trekking & Outdoor', 'Adventure - Safety', 'Adventure - Communication', 'Adventure - Support'];
   const safetyItems = assets.filter(a => adventureCats.includes(a.cat));
   const expiredSafety = safetyItems.filter(a => a.safetyExpiry && a.safetyExpiry < today() && a.safetyCertStatus === 'Valid');
+  const qrScannedToday = history.filter(h => h.action === 'QR Scanned' && h.date === today()).length;
+  const inMaintenance = assets.filter(a => a.status === 'In Maintenance').length;
+  const lostAssets = assets.filter(a => a.status === 'Lost').length;
+  const withQR = assets.filter(a => a.qrData).length;
 
   return (
     <div className="module-content">
-      {/* Hero */}
-      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#7A3B15,#5A2A0A)', marginBottom: 20 }}>
-        <div className="dept-hero-content">
-          <div className="dept-hero-title">🏷️ Asset Management — QR System</div>
-          <div className="dept-hero-sub">Track · Request · QR Scan · Safety · Inspections</div>
-          <div className="dept-hero-stats">
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{totalAssets}</span><span className="dept-hero-stat-lbl">Total Assets</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{activeAssets}</span><span className="dept-hero-stat-lbl">Available</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingReqs}</span><span className="dept-hero-stat-lbl">Pending Requests</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{safetyItems.length}</span><span className="dept-hero-stat-lbl">Safety Items</span></div>
-          </div>
-        </div>
-      </div>
+      <ModuleHeader moduleId="assets" />
 
       <div style={{ display: 'flex', gap: 20 }}>
         {/* Sidebar */}
@@ -192,22 +258,25 @@ export default function Assets() {
           {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
             <>
+              <DeptEmployees dept="Assets" />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>📊 Asset Dashboard</div>
+                <div className="section-label" style={{ margin: 0 }}> Asset Dashboard</div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12, marginBottom: 16 }}>
                 {[
-                  { icon: '🏷️', val: totalAssets, lbl: 'Total Assets', color: '#7A3B15' },
-                  { icon: '✅', val: activeAssets, lbl: 'Available', color: '#1A6B4A' },
-                  { icon: '📋', val: pendingReqs, lbl: 'Pending Requests', color: '#EA580C' },
-                  { icon: '🔧', val: damagedAssets, lbl: 'Damaged', color: '#B83030' },
-                  { icon: '🧗', val: safetyItems.length, lbl: 'Safety Items', color: '#005172' },
-                  { icon: '⚠️', val: expiredSafety.length, lbl: 'Expired Safety', color: '#DC2626' },
+                  { icon: '', val: totalAssets, lbl: 'Total Assets', color: '#7A3B15' },
+                  { icon: '', val: activeAssets, lbl: 'Available', color: '#1A6B4A' },
+                  { icon: '', val: pendingReqs, lbl: 'Pending Requests', color: '#EA580C' },
+                  { icon: '', val: damagedAssets, lbl: 'Damaged', color: '#B83030' },
+                  { icon: '', val: qrScannedToday, lbl: 'QR Scanned Today', color: '#005172' },
+                  { icon: '', val: inMaintenance, lbl: 'In Maintenance', color: '#EA580C' },
+                  { icon: '', val: withQR, lbl: 'Active QR Codes', color: '#1A6B4A' },
+                  { icon: '', val: lostAssets, lbl: 'Missing Assets', color: '#DC2626' },
                 ].map(s => (
-                  <div key={s.lbl} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${s.color}` }}>
-                    <div style={{ fontSize: 22, marginBottom: 2 }}>{s.icon}</div>
-                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.val}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{s.lbl}</div>
+                  <div key={s.lbl} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
+                    <div className="stat-icon">{s.icon}</div>
+                    <div className="stat-val" style={{ color: s.color }}>{s.val}</div>
+                    <div className="stat-lbl">{s.lbl}</div>
                   </div>
                 ))}
               </div>
@@ -215,7 +284,7 @@ export default function Assets() {
               {/* Safety Alerts */}
               {expiredSafety.length > 0 && (
                 <div className="card" style={{ border: '2px solid #DC2626', marginBottom: 16 }}>
-                  <div className="card-title" style={{ color: '#DC2626' }}>⚠️ Safety Alerts</div>
+                  <div className="card-title" style={{ color: '#DC2626' }}> Safety Alerts</div>
                   {expiredSafety.map(a => (
                     <div key={a.id} style={{ padding: '6px 10px', background: '#fee2e2', borderRadius: 6, marginBottom: 4, fontSize: 12 }}>
                       <strong>{a.name}</strong> — {a.safetyExpiry && `Expired ${a.safetyExpiry}`} · Please inspect and recertify
@@ -226,12 +295,12 @@ export default function Assets() {
 
               {/* Recent Activity */}
               <div className="card">
-                <div className="card-title">📜 Recent Activity</div>
+                <div className="card-title"> Recent Activity</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   {history.slice(0, 6).map(h => (
                     <div key={h.id} style={{ display: 'flex', gap: 8, padding: '5px 8px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 10 }}>
                       <span style={{ fontSize: 12, flexShrink: 0 }}>
-                        {h.action === 'Purchased' ? '🛒' : h.action === 'Assigned' ? '👤' : h.action === 'Inspected' ? '🔍' : h.action === 'Used in Trip' ? '🧗' : h.action === 'Returned' ? '📥' : h.action === 'Repaired' ? '🔧' : '📋'}
+                        {h.action === 'Purchased' ? '' : h.action === 'Assigned' ? '' : h.action === 'Inspected' ? '' : h.action === 'Used in Trip' ? '' : h.action === 'Returned' ? '' : h.action === 'Repaired' ? '' : ''}
                       </span>
                       <div style={{ flex: 1 }}>
                         <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{h.action}: {h.assetName}</div>
@@ -244,473 +313,628 @@ export default function Assets() {
             </>
           )}
 
-          {/* ─── ALL ASSETS ─── */}
+          {/* ─── ALL ASSETS — Modern Table ─── */}
           {view === 'assets' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label" style={{ margin: 0 }}>🏷️ All Assets ({assets.length})</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div className="section-label" style={{ margin: 0 }}> All Assets ({assets.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    printContent('Asset Inventory', `<table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Status</th><th>Condition</th><th>Location</th><th>Qty</th><th>Value</th><th>Assigned To</th></tr></thead>
-                    <tbody>${filteredAssets.map(a => `<tr><td>${a.id}</td><td>${a.name}</td><td>${a.cat}</td><td><span class="badge badge-${a.status === 'Active' ? 'green' : 'gold'}">${a.status}</span></td><td><span class="badge badge-${a.condition === 'Excellent' || a.condition === 'Good' ? 'green' : 'gold'}">${a.condition}</span></td><td>${a.location}</td><td>${a.qty}</td><td>${formatCurrency(a.value)}</td><td>${a.assignedTo}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  <input
+                    type="text" placeholder="Search assets..."
+                    value={assetSearch}
+                    onChange={e => setAssetSearch(e.target.value)}
+                    style={{
+                      padding: '7px 14px', borderRadius: 8, border: '1.5px solid #e2e8f0',
+                      fontSize: 12, width: 220, outline: 'none', fontFamily: 'inherit',
+                      background: '#f8fafc', transition: 'all 0.15s',
+                    }}
+                    onFocus={e => { e.target.style.borderColor = '#005172'; e.target.style.background = '#fff'; }}
+                    onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                  />
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Asset</button>
+                  <button className="btn-sm" style={{ background: '#005172', color: '#fff' }}
+                    onClick={() => {
+                      const batch = filteredAssets.slice(0, 20);
+                      const w = window.open('', '_blank');
+                      if (!w) return;
+                      w.document.write(`<!DOCTYPE html><html><head><title>QR Labels</title><style>body{font-family:system-ui;padding:20px}@media print{@page{size:A4;margin:10mm}}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.label{text-align:center;border:1px solid #ccc;border-radius:8px;padding:16px;page-break-inside:avoid}img{width:120px;height:120px;display:block;margin:0 auto 8px}h3{margin:0 0 2px;font-size:13px;color:#1e293b}.bid{font-size:11px;color:#005172;font-weight:600}.bdept{font-size:10px;color:#6B7280}}</style></head><body><div class="grid">${batch.map(a => `<div class="label"><div style="font-weight:800;font-size:14px;color:#005172;margin-bottom:4px">FAC</div><img src="https://chart.googleapis.com/chart?cht=qr&chs=120x120&chl=${encodeURIComponent(a.qrData || `https://erp.fujairah.gov.ae/assets/view/${a.id}`)}" alt="QR"/><h3>${a.name}</h3><div class="bid">${a.id}</div><div class="bdept">${a.dept || ''} · ${a.cat}</div></div>`).join('')}</div><script>window.print()</script></body></html>`);
+                      w.document.close();
+                    }}>Print QR Labels</button>
                 </div>
               </div>
 
-              {/* Filters */}
-              <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 {['All', ...ASSET_CATS.map(c => c.cat)].map(c => (
                   <button key={c} onClick={() => setCatFilter(c)}
                     style={{
-                      padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-                      border: `2px solid ${catFilter === c ? '#7A3B15' : 'var(--border)'}`,
-                      background: catFilter === c ? 'rgba(122,59,21,0.1)' : 'transparent',
-                      color: catFilter === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                      padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `1.5px solid ${catFilter === c ? '#005172' : '#e2e8f0'}`,
+                      background: catFilter === c ? 'rgba(0,81,114,0.08)' : 'transparent',
+                      color: catFilter === c ? '#005172' : '#64748b', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
-                    {c === 'All' ? '🏷️ All' : c}
+                    {c === 'All' ? 'All' : c}
                   </button>
                 ))}
-                <input className="form-input" style={{ flex: 1, minWidth: 180, fontSize: 11, padding: '6px 10px', borderRadius: 8 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID / assigned" />
+              </div>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600, marginRight: 4 }}>Year:</span>
+                {yearsList.map(y => (
+                  <button key={y} onClick={() => setYearFilter(y)}
+                    style={{
+                      padding: '4px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `1.5px solid ${yearFilter === y ? '#A85622' : '#e2e8f0'}`,
+                      background: yearFilter === y ? 'rgba(168,86,34,0.08)' : 'transparent',
+                      color: yearFilter === y ? '#A85622' : '#64748b', cursor: 'pointer', transition: 'all 0.15s',
+                    }}>
+                    {y === 'All' ? 'All' : y}
+                  </button>
+                ))}
               </div>
 
-              {/* Cards Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
-                {filteredAssets.map(a => {
-                  const catIcon = a.cat === 'Vehicles' ? '🚗' : a.cat === 'IT Equipment' ? '💻' : a.cat === 'Office Furniture' ? '🪑' : a.cat === 'Safety' ? '🦺' : a.cat === 'Adventure - Climbing' ? '🧗' : a.cat === 'Adventure - Trekking & Outdoor Gear' ? '🥾' : a.cat === 'Adventure - Support Equipment' ? '🔧' : a.cat === 'Adventure - Safety Equipment' ? '🛡️' : a.cat === 'Adventure - Communication & Tracking' ? '📡' : '📦';
-                  const isVehicleWarrantyExpired = a.warranty && a.warranty < today();
-                  return (
-                    <div key={a.id} className="card" style={{
-                      position: 'relative', overflow: 'hidden',
-                      borderTop: `3px solid ${isVehicleWarrantyExpired ? '#DC2626' : conditionColor(a.condition)}`,
-                      transition: 'transform 0.12s, box-shadow 0.12s',
-                    }}>
-                      {/* Top row: icon + name + badges */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-                        <div style={{
-                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
-                        }}>{catIcon}</div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
-                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{a.cat} · {a.subcat}</div>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
-                          {statusBadge(a.condition)}
-                          <span style={{
-                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                            background: a.safetyExpiry && a.safetyExpiry < today() ? 'rgba(220,38,38,0.1)' : a.status === 'Active' || a.status === 'Available' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
-                            color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : a.status === 'Active' || a.status === 'Available' ? '#1A6B4A' : '#EA580C',
-                          }}>{a.safetyExpiry && a.safetyExpiry < today() ? '⚠️ Expired' : a.status}</span>
-                        </div>
-                      </div>
-
-                      {/* Quantity + Location row */}
-                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                        <div style={{
-                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
-                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
-                        }}>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
-                          <span>{a.qty}</span>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
-                          📍 {a.location}
-                        </div>
-                        {a.assignedEmp && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(37,99,235,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
-                            👤 {a.assignedEmp}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Detail row */}
-                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
-                        <span>🆔 <strong>{a.id}</strong></span>
-                        <span>💰 <strong>{formatCurrency(a.value)}</strong></span>
-                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
-                        {a.assignedTo && <span>👤 <strong>{a.assignedTo}</strong></span>}
-                      </div>
-
-                      {/* Vehicle warranty alert */}
-                      {isVehicleWarrantyExpired && (
-                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Warranty expired — review required</div>
-                      )}
-
-                      {/* Supplier */}
-                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
-
-                      {/* Actions */}
-                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('movement'); setEditId(a.id); }}>📦 Move</button>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
-                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
-                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
-                        }}>📤 Issue</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => {
-                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, condition: 'Damaged' } : x));
-                          addActivity('Repaired', a.name, currentUser?.name || '', 'Damage reported', a.id);
-                        }}>⚠️ Damage</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
-                          if (confirm(`Delete asset "${a.name}" (${a.id})?`)) {
-                            setAssets(prev => prev.filter(x => x.id !== a.id));
-                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
-                          }
-                        }}>🗑️ Delete</button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {filteredAssets.length === 0 && (
-                  <div className="placeholder"><div className="ph-icon">🏷️</div><div className="ph-title">No assets found</div></div>
-                )}
+              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                    <thead>
+                      <tr style={{ background: '#005172', color: '#fff' }}>
+                        {[
+                          { key: 'qr', label: 'QR' },
+                          { key: 'id', label: 'Asset#' },
+                          { key: 'name', label: 'Description' },
+                          { key: 'cat', label: 'Category' },
+                          { key: 'subcat', label: 'Subcat' },
+                          { key: 'supplier', label: 'Supplier' },
+                          { key: 'qty', label: 'Qty' },
+                          { key: 'purchaseCost', label: 'Cost' },
+                          { key: 'netBookValue', label: 'NBV' },
+                          { key: 'location', label: 'Location' },
+                          { key: 'purchaseDate', label: 'Purchased' },
+                          { key: 'condition', label: 'Cond.' },
+                          { key: 'status', label: 'Status' },
+                        ].map(col => (
+                          <th key={col.key} onClick={() => {
+                            if (sortCol === col.key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+                            else { setSortCol(col.key); setSortDir('asc'); }
+                          }} style={{
+                            padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap',
+                            cursor: 'pointer', userSelect: 'none', letterSpacing: '0.02em',
+                            borderBottom: '3px solid rgba(255,255,255,0.08)',
+                            background: sortCol === col.key ? 'rgba(255,255,255,0.08)' : 'transparent',
+                          }}>
+                            {col.label} {sortCol === col.key ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAssets.map((a, i) => {
+                        const isExpired = a.safetyExpiry && a.safetyExpiry < today();
+                        const isWarrantyExp = a.warranty && a.warranty < today();
+                        return (
+                          <tr key={a.id} style={{
+                            background: i % 2 === 0 ? '#fff' : '#f8fafc',
+                            cursor: 'pointer', transition: 'background 0.12s',
+                            borderBottom: '1px solid #f1f5f9',
+                          }}
+                            onClick={() => setDetailAsset(a)}
+                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f0f7ff'}
+                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
+                          >
+                            <td style={{ padding: '9px 10px', textAlign: 'center' }}>
+                              <img src={`https://chart.googleapis.com/chart?cht=qr&chs=28x28&chl=${encodeURIComponent(a.qrData || `https://erp.fujairah.gov.ae/assets/view/${a.id}`)}`}
+                                alt="QR" style={{ width: 24, height: 24, cursor: 'pointer', verticalAlign: 'middle' }}
+                                onClick={e => { e.stopPropagation(); setDetailAsset(a); }} title="Scan QR" />
+                            </td>
+                            <td style={{ padding: '9px 10px', fontWeight: 700, color: '#005172', fontSize: 11, whiteSpace: 'nowrap' }}>{a.id}</td>
+                            <td style={{ padding: '9px 10px', fontWeight: 600, color: '#1e293b' }}>
+                              {a.name}
+                              {(isExpired || isWarrantyExp) && <span style={{ marginLeft: 5, color: '#b83030', fontSize: 11 }}>⚠</span>}
+                              {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#ea580c', fontSize: 11 }}>⚠</span>}
+                            </td>
+                            <td style={{ padding: '9px 10px', color: '#a85622', fontSize: 11, whiteSpace: 'nowrap' }}>{a.cat}</td>
+                            <td style={{ padding: '9px 10px', color: '#4b471a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.subcat}</td>
+                            <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.supplier || '—'}</td>
+                            <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#b83030' : '#1a6b4a', fontSize: 13 }}>{a.qty}</td>
+                            <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.purchaseCost ? '#1e293b' : '#94a3b8', fontSize: 11 }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</td>
+                            <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.netBookValue ? '#334155' : '#94a3b8', fontSize: 11 }}>{a.netBookValue ? formatCurrency(a.netBookValue) : '—'}</td>
+                            <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
+                            <td style={{ padding: '9px 10px', color: '#64748b', fontSize: 11, whiteSpace: 'nowrap' }}>{a.purchaseDate || '—'}</td>
+                            <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
+                            <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  {filteredAssets.length === 0 && (
+                    <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No assets found</div>
+                  )}
+                </div>
               </div>
             </>
           )}
 
-          {/* ─── REQUESTS ─── */}
+          {/* ─── REQUESTS (Workflow Engine) ─── */}
           {view === 'requests' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label" style={{ margin: 0 }}>📋 Asset Requests ({requests.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> Asset Requests ({requests.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Asset Requests', `<table><thead><tr><th>ID</th><th>Employee</th><th>Asset</th><th>Qty</th><th>Purpose</th><th>Status</th></tr></thead>
-                    <tbody>${requests.map(r => `<tr><td>${r.id}</td><td>${r.empName}</td><td>${r.assetType}</td><td>${r.quantity}</td><td>${r.purpose}</td><td><span class="badge badge-${r.status === 'Approved' || r.status === 'Issued' ? 'green' : r.status === 'Rejected' ? 'red' : 'gold'}">${r.status}</span></td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                    <tbody>${requests.map(r => `<tr><td>${r.id}</td><td>${r.empName}</td><td>${r.assetType}</td><td>${r.quantity}</td><td>${r.purpose}</td><td><span class="badge badge-${r.status === 'APPROVED' || r.status === 'ISSUED' ? 'green' : r.status === 'DEPT_REJ' || r.status === 'FINAL_REJ' ? 'red' : 'gold'}">${STATUS_LABEL[r.status]}</span></td></tr>`).join('')}</tbody></table>`);
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('request'); }}>+ New Request</button>
                 </div>
               </div>
 
-              {/* Filters */}
-              <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
-                {['all', 'Pending', 'Manager Approved', 'Asset Admin Review', 'Approved', 'Issued', 'Returned', 'Rejected'].map(f => {
-                  const count = f === 'all' ? requests.length : requests.filter(r => r.status === f).length;
+              {/* Status Matrix */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 8, marginBottom: 16 }}>
+                <button onClick={() => setReqFilter('all')}
+                  style={{
+                    padding: '8px 4px', borderRadius: 8, border: `2px solid ${reqFilter === 'all' ? '#7A3B15' : 'var(--border)'}`,
+                    background: reqFilter === 'all' ? 'rgba(122,59,21,0.1)' : 'transparent', cursor: 'pointer', textAlign: 'center',
+                  }}>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: '#7A3B15' }}>{requests.length}</div>
+                  <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.3 }}>All</div>
+                </button>
+                {STATUS_FLOW.map(s => {
+                  const count = requests.filter(r => r.status === s.code).length;
                   return (
-                    <button key={f} className="btn-sm"
-                      style={{ background: reqFilter === f ? 'var(--burnt-lt)' : 'transparent', color: reqFilter === f ? 'var(--burnt)' : 'var(--text-sub)' }}
-                      onClick={() => setReqFilter(f)}>
-                      {f === 'all' ? 'All' : f} ({count})
+                    <button key={s.code} onClick={() => setReqFilter(s.code)}
+                      style={{
+                        padding: '8px 4px', borderRadius: 8, border: `2px solid ${reqFilter === s.code ? s.color : 'var(--border)'}`,
+                        background: reqFilter === s.code ? s.bg : 'transparent', cursor: 'pointer', textAlign: 'center',
+                      }}>
+                      <div style={{ fontSize: 18, fontWeight: 700, color: s.color }}>{count}</div>
+                      <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.3 }}>{s.label}</div>
                     </button>
                   );
                 })}
               </div>
 
+              {/* Request List */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {(reqFilter === 'all' ? requests : requests.filter(r => r.status === reqFilter)).map(r => (
-                  <div key={r.id} className="card" style={{ borderLeft: `4px solid ${r.priority === 'Urgent' ? '#DC2626' : r.priority === 'High' ? '#EA580C' : r.priority === 'Medium' ? '#7A3B15' : '#6B7280'}` }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 700, fontSize: 13 }}>{r.empName} — {r.assetCat} › {r.assetType} × {r.quantity}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{r.dept} · 🎯 {r.purpose}{r.tripName ? ` · 🧗 ${r.tripName}` : ''}</div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>📅 {r.requiredDate}{r.returnDate ? ` → ${r.returnDate}` : ''} · {statusBadge(r.priority)}</div>
-                        {r.managerApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}>✅ Manager: {r.managerApproval.by} ({r.managerApproval.date})</div>}
-                        {r.assetAdminApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}>✅ Asset Admin: {r.assetAdminApproval.by} ({r.assetAdminApproval.date})</div>}
+                {(reqFilter === 'all' ? requests : requests.filter(r => r.status === reqFilter)).map(r => {
+                  const sl = STATUS_LABEL[r.status] || r.status;
+                  const isDeptHead = currentUser?.name === r.deptHead;
+                  const isFinalMgr = currentUser?.name === r.finalManager;
+                  const isAdmin = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
+
+                  return (
+                    <div key={r.id} className="card" style={{
+                      borderLeft: `4px solid ${r.priority === 'Urgent' ? '#DC2626' : r.priority === 'High' ? '#EA580C' : r.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`,
+                    }}>
+                      {/* Row 1: Header */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 6 }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: 13 }}>{r.empName}</span>
+                            <span style={{ fontSize: 11, color: '#7A3B15' }}>{r.assetCat} › {r.assetType} × {r.quantity}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 1 }}>
+                            {r.dept} · {r.purpose}{r.tripName ? ` · ${r.tripName}` : ''}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 1 }}>
+                            {r.requiredDate}{r.returnDate ? ` → ${r.returnDate}` : ''} · {statusBadge(r.priority)}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                          {statusBadge(sl)}
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-                        {statusBadge(r.status)}
-                        {/* Small items auto-approve */}
-                        {r.status === 'Pending' && (r.assetCat === 'Hiking & Climbing' && ['Helmets', 'Gloves'].includes(r.assetType) || r.quantity <= 5) && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
-                            setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', managerApproval: { by: currentUser?.name || '', date: today() }, assetAdminApproval: { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Assigned', `${r.assetType} × ${r.quantity}`, currentUser?.name || '', `Auto-approved: ${r.purpose}`, r.id);
-                          }}>⚡ Auto Approve</button>
+
+                      {/* Row 2: Workflow Approvers */}
+                      <div style={{ display: 'flex', gap: 16, marginTop: 8, fontSize: 10, color: 'var(--muted)', flexWrap: 'wrap' }}>
+                        <span>Dept Head: <strong style={{ color: r.deptHead ? 'var(--text-main)' : '#999' }}>{r.deptHead || '—'}</strong>
+                          {r.deptHeadApproval && <span style={{ color: '#1A6B4A' }}> ✓ {r.deptHeadApproval.date}</span>}
+                        </span>
+                        <span>Final Mgr: <strong style={{ color: r.finalManager ? 'var(--text-main)' : '#999' }}>{r.finalManager || '—'}</strong>
+                          {r.finalApproval && <span style={{ color: '#1A6B4A' }}> ✓ {r.finalApproval.date}</span>}
+                        </span>
+                      </div>
+
+                      {/* Row 3: Timeline */}
+                      {r.timeline && (
+                        <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 10, color: 'var(--muted)', flexWrap: 'wrap' }}>
+                          <span>Created: <strong>{r.timeline.createdAt}</strong></span>
+                          {r.timeline.deptReviewedAt && <span>Dept Reviewed: <strong>{r.timeline.deptReviewedAt}</strong></span>}
+                          {r.timeline.finalActionedAt && <span>Final Actioned: <strong>{r.timeline.finalActionedAt}</strong></span>}
+                        </div>
+                      )}
+
+                      {/* Row 4: Audit Log */}
+                      {r.auditLog && r.auditLog.length > 0 && (
+                        <div style={{ marginTop: 6, padding: '6px 8px', background: '#f8fafc', borderRadius: 6, fontSize: 10 }}>
+                          <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text-sub)' }}>Audit Trail</div>
+                          {r.auditLog.map((a, i) => (
+                            <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 2 }}>
+                              <span style={{ color: '#7A3B15', whiteSpace: 'nowrap' }}>{a.date}</span>
+                              <span style={{ fontWeight: 600 }}>{a.user}</span>
+                              <span style={{ color: '#005172' }}>{a.action}</span>
+                              {a.comment && <span style={{ color: 'var(--muted)' }}>— {a.comment}</span>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Row 5: Action Buttons */}
+                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+
+                        {/* Dept Head: Endorse / Reject */}
+                        {(r.status === 'PEND_DEPT' || r.status === 'REQ_SUB') && isDeptHead && (
+                          <>
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }}
+                              onClick={() => {
+                                const comment = prompt('Optional comment for endorsement:');
+                                setRequests(prev => prev.map(x => x.id === r.id ? {
+                                  ...x, status: 'PEND_FINAL',
+                                  deptHeadApproval: { by: currentUser?.name || '', date: now(), comment: comment || '' },
+                                  timeline: { ...x.timeline, deptReviewedAt: now() },
+                                  auditLog: [...(x.auditLog || []), { action: 'Endorsed by Dept Head', user: currentUser?.name || '', date: now(), comment: comment || '' }]
+                                } : x));
+                                addActivity('Approved', `${r.assetType} × ${r.quantity}`, currentUser?.name || '', `Endorsed for ${r.empName}`, r.id);
+                                addNotification({ message: `Request ${r.id} from ${r.empName} has been endorsed by ${currentUser?.name} and requires your final approval.`, user: r.finalManager, read: false, date: now(), requestId: r.id });
+                              }}>Endorse</button>
+                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030' }}
+                              onClick={() => {
+                                const comment = prompt('Reason for rejection:');
+                                setRequests(prev => prev.map(x => x.id === r.id ? {
+                                  ...x, status: 'DEPT_REJ',
+                                  deptHeadApproval: { by: currentUser?.name || '', date: now(), comment: comment || '' },
+                                  timeline: { ...x.timeline, deptReviewedAt: now() },
+                                  auditLog: [...(x.auditLog || []), { action: 'Rejected by Dept Head', user: currentUser?.name || '', date: now(), comment: comment || '' }]
+                                } : x));
+                                addActivity('Rejected', `${r.assetType} × ${r.quantity}`, currentUser?.name || '', `Rejected: ${comment || 'No reason'}`, r.id);
+                                addNotification({ message: `Your request ${r.id} has been rejected by Dept Head ${currentUser?.name}.`, user: r.submittedBy, read: false, date: now(), requestId: r.id });
+                              }}>Reject</button>
+                          </>
                         )}
-                        {r.status === 'Pending' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af', fontSize: 9 }} onClick={() => {
-                            const isHighValue = r.assetCat === 'Vehicles' || r.quantity > 10;
-                            setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: isHighValue ? 'Manager Approved' : 'Approved', managerApproval: isHighValue ? { by: currentUser?.name || '', date: today() } : { by: currentUser?.name || '', date: today() }, assetAdminApproval: isHighValue ? null : { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Assigned', `${r.assetType} request ${isHighValue ? 'manager approved' : 'approved'}`, currentUser?.name || '', r.purpose, r.id);
-                          }}>✅ Approve</button>
+
+                        {/* Final Mgr: Approve / Reject */}
+                        {r.status === 'PEND_FINAL' && isFinalMgr && (
+                          <>
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }}
+                              onClick={() => {
+                                const comment = prompt('Optional approval comment:');
+                                setRequests(prev => prev.map(x => x.id === r.id ? {
+                                  ...x, status: 'APPROVED',
+                                  finalApproval: { by: currentUser?.name || '', date: now(), comment: comment || '' },
+                                  timeline: { ...x.timeline, finalActionedAt: now() },
+                                  auditLog: [...(x.auditLog || []), { action: 'Approved by Final Manager', user: currentUser?.name || '', date: now(), comment: comment || '' }]
+                                } : x));
+                                addActivity('Approved', `${r.assetType} × ${r.quantity}`, currentUser?.name || '', `Final approved for ${r.empName}`, r.id);
+                                addNotification({ message: `Your request ${r.id} has been fully approved by ${currentUser?.name}.`, user: r.submittedBy, read: false, date: now(), requestId: r.id });
+                              }}>Approve</button>
+                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030' }}
+                              onClick={() => {
+                                const comment = prompt('Reason for rejection:');
+                                setRequests(prev => prev.map(x => x.id === r.id ? {
+                                  ...x, status: 'FINAL_REJ',
+                                  finalApproval: { by: currentUser?.name || '', date: now(), comment: comment || '' },
+                                  timeline: { ...x.timeline, finalActionedAt: now() },
+                                  auditLog: [...(x.auditLog || []), { action: 'Rejected by Final Manager', user: currentUser?.name || '', date: now(), comment: comment || '' }]
+                                } : x));
+                                addActivity('Rejected', `${r.assetType} × ${r.quantity}`, currentUser?.name || '', `Final rejected: ${comment || 'No reason'}`, r.id);
+                                addNotification({ message: `Your request ${r.id} has been rejected at final level by ${currentUser?.name}.`, user: r.submittedBy, read: false, date: now(), requestId: r.id });
+                              }}>Reject</button>
+                          </>
                         )}
-                        {r.status === 'Manager Approved' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#fef3c7', color: '#92400e', fontSize: 9 }} onClick={() => {
-                            setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', assetAdminApproval: { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Assigned', `${r.assetType} × ${r.quantity} approved by asset admin`, currentUser?.name || '', r.purpose, r.id);
-                          }}>📋 Asset Admin Approve</button>
+
+                        {/* Issue (admin only when APPROVED) */}
+                        {r.status === 'APPROVED' && isAdmin && (
+                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }}
+                            onClick={() => {
+                              setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'ISSUED', issuedDate: today() } : x));
+                              addActivity('Assigned', `${r.assetType} × ${r.quantity} issued`, currentUser?.name || '', `To: ${r.empName} for ${r.purpose}`, r.id);
+                            }}>Issue</button>
                         )}
-                        {r.status === 'Approved' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
-                            setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Issued', issuedDate: today() } : x));
-                            addActivity('Assigned', `${r.assetType} × ${r.quantity} issued`, currentUser?.name || '', `To: ${r.empName} for ${r.purpose}`, r.id);
-                          }}>✅ Issue</button>
+
+                        {/* Mark Returned */}
+                        {r.status === 'ISSUED' && (
+                          <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af' }}
+                            onClick={() => {
+                              setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'RETURNED', returnedDate: today() } : x));
+                              addActivity('Returned', `${r.assetType} × ${r.quantity} returned`, currentUser?.name || '', `From: ${r.empName}`, r.id);
+                            }}>Mark Returned</button>
                         )}
-                        {r.status === 'Issued' && (
-                          <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af', fontSize: 9 }} onClick={() => {
-                            setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Returned', returnedDate: today() } : x));
-                            addActivity('Returned', `${r.assetType} × ${r.quantity} returned`, currentUser?.name || '', `From: ${r.empName}`, r.id);
-                          }}>📥 Mark Returned</button>
-                        )}
-                        {r.status === 'Pending' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 9 }} onClick={() => setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x))}>❌</button>
-                        )}
+
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
+                {requests.length === 0 && (
+                  <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No requests yet</div></div>
+                )}
               </div>
             </>
           )}
 
-          {/* ─── QR CODES ─── */}
-          {/* ─── ADVENTURE GEAR ─── */}
+          {/* ─── SAFETY & CLIMBING — Modern Table ─── */}
           {view === 'adventure' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>🧗 Safety & Climbing Equipment</div>
+                <div className="section-label" style={{ margin: 0 }}> Safety & Climbing Equipment ({assets.filter(a => adventureCats.includes(a.cat)).length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    const items = assets.filter(a => adventureCats.includes(a.cat));
-                    printContent('Safety Equipment Report', `<table><thead><tr><th>Asset</th><th>Subcat</th><th>Qty</th><th>Condition</th><th>Usage</th><th>Cert Expiry</th><th>Status</th></tr></thead>
-                    <tbody>${items.map(a => `<tr><td>${a.name}</td><td>${a.subcat}</td><td>${a.qty}</td><td><span class="badge badge-${a.condition === 'Excellent' || a.condition === 'Good' ? 'green' : a.condition === 'Fair' ? 'gold' : 'red'}">${a.condition}</span></td><td>${a.usageCount || 0}</td><td>${a.safetyExpiry || '—'}</td><td><span class="badge badge-${a.safetyCertStatus === 'Valid' ? 'green' : a.safetyCertStatus === 'Expired' ? 'red' : 'gray'}">${a.safetyCertStatus || 'N/A'}</span></td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  <input
+                    type="text" placeholder="Search equipment..."
+                    value={safetySearch}
+                    onChange={e => setSafetySearch(e.target.value)}
+                    style={{
+                      padding: '7px 14px', borderRadius: 8, border: '1.5px solid #e2e8f0',
+                      fontSize: 12, width: 220, outline: 'none', fontFamily: 'inherit',
+                      background: '#f8fafc', transition: 'all 0.15s',
+                    }}
+                    onFocus={e => { e.target.style.borderColor = '#b83030'; e.target.style.background = '#fff'; }}
+                    onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                  />
+                  <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Equipment</button>
                 </div>
               </div>
 
-              {/* Equipment Category Buttons */}
               <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
                 {['All', ...adventureCats].map(c => (
                   <button key={c} onClick={() => setShowAdvCat(c === 'All' ? '' : c)}
                     style={{
-                      padding: '6px 16px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                      border: `2px solid ${(c === 'All' && !showAdvCat) || showAdvCat === c ? '#7A3B15' : 'var(--border)'}`,
-                      background: (c === 'All' && !showAdvCat) || showAdvCat === c ? 'rgba(122,59,21,0.12)' : 'transparent',
-                      color: (c === 'All' && !showAdvCat) || showAdvCat === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                      padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `1.5px solid ${(c === 'All' && !showAdvCat) || showAdvCat === c ? '#b83030' : '#e2e8f0'}`,
+                      background: (c === 'All' && !showAdvCat) || showAdvCat === c ? 'rgba(184,48,48,0.08)' : 'transparent',
+                      color: (c === 'All' && !showAdvCat) || showAdvCat === c ? '#b83030' : '#64748b', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
-                    {c === 'All' ? '🏷️ All' : c.replace('Adventure - ', '')}
+                    {c === 'All' ? 'All' : c.replace('Adventure - ', '')}
                   </button>
                 ))}
               </div>
 
-              {/* Adventure Items Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
-                {assets.filter(a => adventureCats.includes(a.cat)).filter(a => !showAdvCat || a.cat === showAdvCat).map(a => {
-                  const usagePct = a.usageCount && a.usageCount > 50 ? Math.min((a.usageCount / 100) * 100, 100) : 0;
-                  const catShort = a.cat.replace('Adventure - ', '');
-                  const isExpired = a.safetyExpiry && a.safetyExpiry < today();
-                  return (
-                    <div key={a.id} className="card" style={{
-                      position: 'relative', overflow: 'hidden',
-                      borderTop: `3px solid ${isExpired ? '#DC2626' : conditionColor(a.condition)}`,
-                      transition: 'transform 0.12s, box-shadow 0.12s',
-                    }}>
-                      {/* Top row: icon + name + badges */}
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-                        <div style={{
-                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
-                        }}>
-                          {a.subcat?.toLowerCase().includes('helmet') ? '⛑️' :
-                           a.subcat?.toLowerCase().includes('harness') ? '🦺' :
-                           a.subcat?.toLowerCase().includes('rope') ? '🪢' :
-                           a.subcat?.toLowerCase().includes('carabiner') ? '🔗' :
-                           a.subcat?.toLowerCase().includes('tent') ? '⛺' :
-                           a.subcat?.toLowerCase().includes('sleep') ? '🛌' :
-                           a.subcat?.toLowerCase().includes('bag') || a.name?.toLowerCase().includes('pack') ? '🎒' :
-                           a.subcat?.toLowerCase().includes('first') ? '🏥' :
-                           a.subcat?.toLowerCase().includes('radio') || a.subcat?.toLowerCase().includes('walkie') ? '📻' :
-                           a.subcat?.toLowerCase().includes('gps') || a.subcat?.toLowerCase().includes('beacon') ? '📍' :
-                           a.subcat?.toLowerCase().includes('power') || a.subcat?.toLowerCase().includes('battery') ? '🔋' :
-                           a.subcat?.toLowerCase().includes('tool') || a.subcat?.toLowerCase().includes('repair') ? '🔧' :
-                           a.subcat?.toLowerCase().includes('water') ? '💧' :
-                           a.subcat?.toLowerCase().includes('belt') || a.subcat?.toLowerCase().includes('rescue') ? '🦺' : '🧗'}
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
-                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{catShort} · {a.subcat}</div>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
-                          {statusBadge(a.condition)}
-                          <span style={{
-                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                            background: isExpired ? 'rgba(220,38,38,0.1)' : a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
-                            color: isExpired ? '#DC2626' : a.safetyCertStatus === 'Valid' ? '#1A6B4A' : '#EA580C',
-                          }}>{isExpired ? '⚠️ Expired' : a.safetyCertStatus || 'N/A'}</span>
-                        </div>
-                      </div>
-
-                      {/* Quantity + Location row */}
-                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                        <div style={{
-                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
-                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
-                        }}>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
-                          <span>{a.qty}</span>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
-                          📍 {a.location}
-                        </div>
-                      </div>
-
-                      {/* Detail row */}
-                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
-                        <span>👤 ID: <strong>{a.id}</strong></span>
-                        <span>🧗 Usage: <strong>{a.usageCount || 0}x</strong></span>
-                        <span>🔍 Last: <strong>{a.lastInspected || '—'}</strong></span>
-                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: isExpired ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
-                      </div>
-
-                      {/* Usage bar */}
-                      {usagePct > 0 && (
-                        <div style={{ marginTop: 8, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? '#DC2626' : usagePct > 50 ? '#EA580C' : '#1A6B4A', borderRadius: 2 }} />
-                        </div>
-                      )}
-
-                      {/* Expired alert */}
-                      {isExpired && (
-                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Certification expired — schedule inspection</div>
-                      )}
-
-                      {/* Supplier */}
-                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
-
-                      {/* Actions */}
-                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
-                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
-                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
-                        }}>📤 Issue</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
-                          if (confirm(`Delete "${a.name}" (${a.id})?`)) {
-                            setAssets(prev => prev.filter(x => x.id !== a.id));
-                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
-                          }
-                        }}>🗑️ Delete</button>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                    <thead>
+                      <tr style={{ background: '#b83030', color: '#fff' }}>
+                        {[
+                          { key: 'id', label: 'Asset#' },
+                          { key: 'name', label: 'Equipment' },
+                          { key: 'cat', label: 'Category' },
+                          { key: 'subcat', label: 'Subcategory' },
+                          { key: 'location', label: 'Location' },
+                          { key: 'qty', label: 'Qty' },
+                          { key: 'condition', label: 'Cond.' },
+                          { key: 'usageCount', label: 'Usage' },
+                          { key: 'lastInspected', label: 'Last Insp.' },
+                          { key: 'safetyExpiry', label: 'Cert Expiry' },
+                          { key: 'safetyCertStatus', label: 'Cert' },
+                          { key: 'status', label: 'Status' },
+                        ].map(col => (
+                          <th key={col.key} onClick={() => {
+                            if (safetySortCol === col.key) setSafetySortDir(d => d === 'asc' ? 'desc' : 'asc');
+                            else { setSafetySortCol(col.key); setSafetySortDir('asc'); }
+                          }} style={{
+                            padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap',
+                            cursor: 'pointer', userSelect: 'none', letterSpacing: '0.02em',
+                            borderBottom: '3px solid rgba(255,255,255,0.08)',
+                            background: safetySortCol === col.key ? 'rgba(255,255,255,0.08)' : 'transparent',
+                          }}>
+                            {col.label} {safetySortCol === col.key ? (safetySortDir === 'asc' ? '↑' : '↓') : ''}
+                          </th>
+                        ))}
+                        <th style={{ padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {assets
+                        .filter(a => adventureCats.includes(a.cat) && (!showAdvCat || a.cat === showAdvCat))
+                        .filter(a => {
+                          if (!safetySearch) return true;
+                          const q = safetySearch.toLowerCase();
+                          return a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) ||
+                            (a.subcat || '').toLowerCase().includes(q) || (a.location || '').toLowerCase().includes(q) ||
+                            (a.safetyCertStatus || '').toLowerCase().includes(q);
+                        })
+                        .sort((a, b) => {
+                          const av = (a as any)[safetySortCol] ?? '';
+                          const bv = (b as any)[safetySortCol] ?? '';
+                          const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv));
+                          return safetySortDir === 'asc' ? cmp : -cmp;
+                        })
+                        .map((a, i) => {
+                          const isExpired = a.safetyExpiry && a.safetyExpiry < today();
+                          return (
+                            <tr key={a.id} style={{
+                              background: i % 2 === 0 ? '#fff' : '#fef2f2',
+                              cursor: 'pointer', transition: 'background 0.12s',
+                              borderBottom: '1px solid #f1f5f9',
+                            }}
+                              onClick={() => setDetailAsset(a)}
+                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fef2f2'}
+                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#fef2f2'}
+                            >
+                              <td style={{ padding: '9px 10px', fontWeight: 700, color: '#b83030', fontSize: 11, whiteSpace: 'nowrap' }}>{a.id}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: 600, color: '#1e293b' }}>
+                                {a.name}
+                                {isExpired && <span style={{ marginLeft: 5, color: '#b83030', fontSize: 11 }}>⚠</span>}
+                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#ea580c', fontSize: 11 }}>⚠</span>}
+                              </td>
+                              <td style={{ padding: '9px 10px', color: '#b83030', fontSize: 11, whiteSpace: 'nowrap' }}>{a.cat.replace('Adventure - ', '')}</td>
+                              <td style={{ padding: '9px 10px', color: '#4b471a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.subcat}</td>
+                              <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#b83030' : '#1a6b4a', fontSize: 13 }}>{a.qty} <span style={{ fontWeight: 400, color: '#94a3b8', fontSize: 10 }}>{a.unit || 'pcs'}</span></td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', color: '#475569', fontSize: 11 }}>{a.usageCount || 0}x</td>
+                              <td style={{ padding: '9px 10px', color: '#64748b', fontSize: 11, whiteSpace: 'nowrap' }}>{a.lastInspected || '—'}</td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', fontSize: 11 }}>
+                                {a.safetyExpiry ? (
+                                  <span style={{ color: isExpired ? '#b83030' : '#1a6b4a', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
+                                ) : '—'}
+                              </td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
+                                <span style={{
+                                  padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 600,
+                                  background: a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' :
+                                    a.safetyCertStatus === 'Expired' ? 'rgba(184,48,48,0.1)' : 'rgba(234,88,12,0.1)',
+                                  color: a.safetyCertStatus === 'Valid' ? '#1a6b4a' :
+                                    a.safetyCertStatus === 'Expired' ? '#b83030' : '#ea580c',
+                                }}>{a.safetyCertStatus || 'N/A'}</span>
+                              </td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
+                                <span style={{ display: 'flex', gap: 4 }}>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#fff', fontSize: 10, cursor: 'pointer', color: '#475569' }}
+                                    onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>Edit</button>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#f0fdf4', fontSize: 10, cursor: 'pointer', color: '#1a6b4a' }}
+                                    onClick={e => { e.stopPropagation(); setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x)); addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id); }}>Issue</button>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#fef2f2', fontSize: 10, cursor: 'pointer', color: '#b83030' }}
+                                    onClick={e => { e.stopPropagation(); if (confirm(`Delete "${a.name}"?`)) { setAssets(prev => prev.filter(x => x.id !== a.id)); addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id); } }}>Del</button>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                  {assets.filter(a => adventureCats.includes(a.cat) && (!showAdvCat || a.cat === showAdvCat)).length === 0 && (
+                    <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No equipment found</div>
+                  )}
+                </div>
               </div>
             </>
           )}
 
-          {/* ─── ADVENTURE EQUIPMENT ─── */}
+          {/* ─── ADVENTURE EQUIPMENT — Modern Table ─── */}
           {view === 'adv-equip' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label" style={{ margin: 0 }}>🎒 Adventure Equipment ({assets.filter(a => adventureCats.includes(a.cat)).length})</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div className="section-label" style={{ margin: 0 }}> Adventure Equipment ({assets.filter(a => adventureCats.includes(a.cat)).length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    const items = assets.filter(a => adventureCats.includes(a.cat));
-                    printContent('Adventure Equipment Inventory', `<table><thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Subcat</th><th>Qty</th><th>Status</th><th>Condition</th><th>Location</th><th>Cert Expiry</th></tr></thead>
-                    <tbody>${items.map(a => `<tr><td>${a.id}</td><td>${a.name}</td><td>${a.cat}</td><td>${a.subcat}</td><td>${a.qty}</td><td><span class="badge badge-${a.status === 'Active' || a.status === 'Available' ? 'green' : 'gold'}">${a.status}</span></td><td><span class="badge badge-${a.condition === 'Excellent' || a.condition === 'Good' ? 'green' : a.condition === 'Fair' ? 'gold' : 'red'}">${a.condition}</span></td><td>${a.location}</td><td>${a.safetyExpiry || '—'}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  <input
+                    type="text" placeholder="Search equipment..."
+                    value={advSearch}
+                    onChange={e => setAdvSearch(e.target.value)}
+                    style={{
+                      padding: '7px 14px', borderRadius: 8, border: '1.5px solid #e2e8f0',
+                      fontSize: 12, width: 220, outline: 'none', fontFamily: 'inherit',
+                      background: '#f8fafc', transition: 'all 0.15s',
+                    }}
+                    onFocus={e => { e.target.style.borderColor = '#1a6b4a'; e.target.style.background = '#fff'; }}
+                    onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                  />
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Equipment</button>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+
+              <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
                 {['All', ...adventureCats].map(c => (
                   <button key={c} onClick={() => setCatFilter(c)}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 4, padding: '5px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
-                      border: `2px solid ${catFilter === c ? '#7A3B15' : 'var(--border)'}`,
-                      background: catFilter === c ? 'rgba(122,59,21,0.1)' : 'transparent',
-                      color: catFilter === c ? '#7A3B15' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.12s',
+                      padding: '5px 14px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      border: `1.5px solid ${catFilter === c ? '#1a6b4a' : '#e2e8f0'}`,
+                      background: catFilter === c ? 'rgba(26,107,74,0.08)' : 'transparent',
+                      color: catFilter === c ? '#1a6b4a' : '#64748b', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
-                    {c === 'All' ? '🏷️ All' : c.replace('Adventure - ', '').replace(' &', ',')}
+                    {c === 'All' ? 'All' : c.replace('Adventure - ', '').replace(' &', ',')}
                   </button>
                 ))}
-                <input className="form-input" style={{ flex: 1, minWidth: 180, fontSize: 11, padding: '6px 10px', borderRadius: 8 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search name / ID" />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
-                {assets.filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter) && (!search || a.name.toLowerCase().includes(search.toLowerCase()) || a.id.toLowerCase().includes(search.toLowerCase()))).map(a => {
-                  const usagePct = a.usageCount && a.usageCount > 50 ? Math.min((a.usageCount / 100) * 100, 100) : 0;
-                  const catShort = a.cat.replace('Adventure - ', '');
-                  const isExpired = a.safetyExpiry && a.safetyExpiry < today();
-                  const catIcon = a.subcat?.toLowerCase().includes('helmet') ? '⛑️' :
-                    a.subcat?.toLowerCase().includes('harness') ? '🦺' :
-                    a.subcat?.toLowerCase().includes('rope') ? '🪢' :
-                    a.subcat?.toLowerCase().includes('carabiner') ? '🔗' :
-                    a.subcat?.toLowerCase().includes('tent') ? '⛺' :
-                    a.subcat?.toLowerCase().includes('sleep') ? '🛌' :
-                    a.subcat?.toLowerCase().includes('bag') || a.name?.toLowerCase().includes('pack') ? '🎒' :
-                    a.subcat?.toLowerCase().includes('first') ? '🏥' :
-                    a.subcat?.toLowerCase().includes('radio') || a.subcat?.toLowerCase().includes('walkie') ? '📻' :
-                    a.subcat?.toLowerCase().includes('gps') || a.subcat?.toLowerCase().includes('beacon') ? '📍' :
-                    a.subcat?.toLowerCase().includes('power') || a.subcat?.toLowerCase().includes('battery') ? '🔋' :
-                    a.subcat?.toLowerCase().includes('tool') || a.subcat?.toLowerCase().includes('repair') ? '🔧' :
-                    a.subcat?.toLowerCase().includes('water') ? '💧' :
-                    a.subcat?.toLowerCase().includes('belt') || a.subcat?.toLowerCase().includes('rescue') ? '🦺' : '🧗';
-                  return (
-                    <div key={a.id} className="card" style={{
-                      position: 'relative', overflow: 'hidden',
-                      borderTop: `3px solid ${isExpired ? '#DC2626' : conditionColor(a.condition)}`,
-                      transition: 'transform 0.12s, box-shadow 0.12s',
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
-                        <div style={{
-                          width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: 'rgba(122,59,21,0.08)', fontSize: 18, flexShrink: 0,
-                        }}>{catIcon}</div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13, lineHeight: 1.3 }}>{a.name}</div>
-                          <div style={{ fontSize: 10, color: '#7A3B15', fontWeight: 600, marginTop: 1 }}>{catShort} · {a.subcat}</div>
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-end', flexShrink: 0 }}>
-                          {statusBadge(a.condition)}
-                          <span style={{
-                            fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 4,
-                            background: isExpired ? 'rgba(220,38,38,0.1)' : a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' : 'rgba(234,88,12,0.1)',
-                            color: isExpired ? '#DC2626' : a.safetyCertStatus === 'Valid' ? '#1A6B4A' : '#EA580C',
-                          }}>{isExpired ? '⚠️ Expired' : a.safetyCertStatus || 'N/A'}</span>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-                        <div style={{
-                          display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6,
-                          background: 'rgba(26,107,74,0.08)', fontSize: 18, fontWeight: 700, color: '#1A6B4A',
-                        }}>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>Qty</span>
-                          <span>{a.qty}</span>
-                          <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>{a.unit || 'pcs'}</span>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 10px', borderRadius: 6, background: 'rgba(100,116,139,0.06)', fontSize: 11, color: 'var(--text-sub)' }}>
-                          📍 {a.location}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
-                        <span>🆔 <strong>{a.id}</strong></span>
-                        <span>🧗 Usage: <strong>{a.usageCount || 0}x</strong></span>
-                        <span>🔍 Last: <strong>{a.lastInspected || '—'}</strong></span>
-                        {a.safetyExpiry && <span>🧪 Cert: <strong style={{ color: isExpired ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry}</strong></span>}
-                      </div>
-                      {usagePct > 0 && (
-                        <div style={{ marginTop: 8, height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${usagePct}%`, background: usagePct > 80 ? '#DC2626' : usagePct > 50 ? '#EA580C' : '#1A6B4A', borderRadius: 2 }} />
-                        </div>
-                      )}
-                      {isExpired && (
-                        <div style={{ fontSize: 10, color: '#DC2626', marginTop: 6, fontWeight: 600 }}>⚠️ Certification expired — schedule inspection</div>
-                      )}
-                      {a.supplier && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>🏭 {a.supplier}</div>}
-                      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(a.id); setShowForm('asset'); }}>✏️ Edit</button>
-                        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(a.id); }}>🔍 Inspect</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
-                          setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x));
-                          addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id);
-                        }}>📤 Issue</button>
-                        <button className="btn-sm" style={{ fontSize: 9, background: '#fef2f2', color: '#991b1b' }} onClick={() => {
-                          if (confirm(`Delete "${a.name}" (${a.id})?`)) {
-                            setAssets(prev => prev.filter(x => x.id !== a.id));
-                            addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id);
-                          }
-                        }}>🗑️ Delete</button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {assets.filter(a => adventureCats.includes(a.cat)).length === 0 && (
-                  <div className="placeholder"><div className="ph-icon">🎒</div><div className="ph-title">No adventure equipment registered</div></div>
-                )}
+
+              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+                <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                    <thead>
+                      <tr style={{ background: '#1a6b4a', color: '#fff' }}>
+                        {[
+                          { key: 'id', label: 'Asset#' },
+                          { key: 'name', label: 'Equipment' },
+                          { key: 'cat', label: 'Category' },
+                          { key: 'subcat', label: 'Subcategory' },
+                          { key: 'location', label: 'Location' },
+                          { key: 'qty', label: 'Qty' },
+                          { key: 'condition', label: 'Cond.' },
+                          { key: 'purchaseCost', label: 'Cost' },
+                          { key: 'purchaseDate', label: 'Purchased' },
+                          { key: 'supplier', label: 'Supplier' },
+                          { key: 'safetyExpiry', label: 'Cert Expiry' },
+                          { key: 'status', label: 'Status' },
+                        ].map(col => (
+                          <th key={col.key} onClick={() => {
+                            if (advSortCol === col.key) setAdvSortDir(d => d === 'asc' ? 'desc' : 'asc');
+                            else { setAdvSortCol(col.key); setAdvSortDir('asc'); }
+                          }} style={{
+                            padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap',
+                            cursor: 'pointer', userSelect: 'none', letterSpacing: '0.02em',
+                            borderBottom: '3px solid rgba(255,255,255,0.08)',
+                            background: advSortCol === col.key ? 'rgba(255,255,255,0.08)' : 'transparent',
+                          }}>
+                            {col.label} {advSortCol === col.key ? (advSortDir === 'asc' ? '↑' : '↓') : ''}
+                          </th>
+                        ))}
+                        <th style={{ padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {assets
+                        .filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter))
+                        .filter(a => {
+                          if (!advSearch) return true;
+                          const q = advSearch.toLowerCase();
+                          return a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q) ||
+                            (a.subcat || '').toLowerCase().includes(q) || (a.supplier || '').toLowerCase().includes(q) ||
+                            (a.location || '').toLowerCase().includes(q);
+                        })
+                        .sort((a, b) => {
+                          const av = (a as any)[advSortCol] ?? '';
+                          const bv = (b as any)[advSortCol] ?? '';
+                          const cmp = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv));
+                          return advSortDir === 'asc' ? cmp : -cmp;
+                        })
+                        .map((a, i) => {
+                          const isExpired = a.safetyExpiry && a.safetyExpiry < today();
+                          return (
+                            <tr key={a.id} style={{
+                              background: i % 2 === 0 ? '#fff' : '#f0fdf4',
+                              cursor: 'pointer', transition: 'background 0.12s',
+                              borderBottom: '1px solid #f1f5f9',
+                            }}
+                              onClick={() => setDetailAsset(a)}
+                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f0fdf4'}
+                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f0fdf4'}
+                            >
+                              <td style={{ padding: '9px 10px', fontWeight: 700, color: '#1a6b4a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.id}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: 600, color: '#1e293b' }}>
+                                {a.name}
+                                {isExpired && <span style={{ marginLeft: 5, color: '#b83030', fontSize: 11 }}>⚠</span>}
+                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#ea580c', fontSize: 11 }}>⚠</span>}
+                              </td>
+                              <td style={{ padding: '9px 10px', color: '#1a6b4a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.cat.replace('Adventure - ', '')}</td>
+                              <td style={{ padding: '9px 10px', color: '#4b471a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.subcat}</td>
+                              <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#b83030' : '#1a6b4a', fontSize: 13 }}>{a.qty} <span style={{ fontWeight: 400, color: '#94a3b8', fontSize: 10 }}>{a.unit || 'pcs'}</span></td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.purchaseCost ? '#1e293b' : '#94a3b8', fontSize: 11 }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</td>
+                              <td style={{ padding: '9px 10px', color: '#64748b', fontSize: 11, whiteSpace: 'nowrap' }}>{a.purchaseDate || '—'}</td>
+                              <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.supplier || ''}>{a.supplier || '—'}</td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', fontSize: 11 }}>
+                                {a.safetyExpiry ? (
+                                  <span style={{ color: isExpired ? '#b83030' : '#1a6b4a', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
+                                ) : '—'}
+                              </td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
+                              <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
+                                <span style={{ display: 'flex', gap: 4 }}>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#fff', fontSize: 10, cursor: 'pointer', color: '#475569' }}
+                                    onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>Edit</button>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#f0fdf4', fontSize: 10, cursor: 'pointer', color: '#1a6b4a' }}
+                                    onClick={e => { e.stopPropagation(); setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x)); addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id); }}>Issue</button>
+                                  <button style={{ padding: '3px 8px', borderRadius: 5, border: '1px solid #e2e8f0', background: '#fef2f2', fontSize: 10, cursor: 'pointer', color: '#b83030' }}
+                                    onClick={e => { e.stopPropagation(); if (confirm(`Delete "${a.name}"?`)) { setAssets(prev => prev.filter(x => x.id !== a.id)); addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id); } }}>Del</button>
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                  {assets.filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter)).length === 0 && (
+                    <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No equipment found</div>
+                  )}
+                </div>
               </div>
             </>
           )}
@@ -719,12 +943,12 @@ export default function Assets() {
           {view === 'inspections' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>🔍 Inspections ({inspections.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> Inspections ({inspections.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Inspection Records', `<table><thead><tr><th>Asset</th><th>Inspector</th><th>Date</th><th>Condition</th><th>Status</th><th>Next Inspection</th></tr></thead>
                     <tbody>${inspections.map(i => `<tr><td>${i.assetName}</td><td>${i.inspector}</td><td>${i.date}</td><td>${i.condition}</td><td><span class="badge badge-${i.status === 'Pass' ? 'green' : i.status === 'Fail' ? 'red' : 'gold'}">${i.status}</span></td><td>${i.nextInspection}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('inspection'); }}>+ New Inspection</button>
                 </div>
               </div>
@@ -741,7 +965,7 @@ export default function Assets() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, fontSize: 13 }}>{i.assetName}</div>
-                        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>🔍 {i.inspector} · 📅 {i.date}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}> {i.inspector} ·  {i.date}</div>
                         <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Condition: {statusBadge(i.condition)} · Next: {i.nextInspection}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>Findings: {i.findings}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)' }}>Action: {i.action}</div>
@@ -760,20 +984,20 @@ export default function Assets() {
           {view === 'history' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>📜 Asset History ({history.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> Asset History ({history.length})</div>
                 <button className="btn-sm" onClick={() => {
                   printContent('Asset History Log', `<table><thead><tr><th>Date</th><th>Asset</th><th>Action</th><th>User</th><th>Details</th></tr></thead>
                   <tbody>${history.map(h => `<tr><td>${h.date}</td><td>${h.assetName}</td><td><span class="badge badge-blue">${h.action}</span></td><td>${h.user}</td><td>${h.details}</td></tr>`).join('')}</tbody></table>`);
-                }}>🖨️</button>
+                }}></button>
               </div>
 
               {/* Summary */}
               <div style={{ display: 'flex', gap: 12, marginBottom: 16, fontSize: 11, flexWrap: 'wrap' }}>
-                {['Purchased', 'Assigned', 'Inspected', 'Used in Trip', 'Returned', 'Repaired'].map(action => {
+                {['QR Scanned', 'Purchased', 'Assigned', 'Inspected', 'Used in Trip', 'Returned', 'Repaired'].map(action => {
                   const count = history.filter(h => h.action === action).length;
                   return count > 0 && (
                     <span key={action} className="card-sm" style={{ padding: '4px 10px', display: 'flex', gap: 4, alignItems: 'center' }}>
-                      <span>{action === 'Purchased' ? '🛒' : action === 'Assigned' ? '👤' : action === 'Inspected' ? '🔍' : action === 'Used in Trip' ? '🧗' : action === 'Returned' ? '📥' : '🔧'}</span>
+                      <span>{action === 'Purchased' ? '' : action === 'Assigned' ? '' : action === 'Inspected' ? '' : action === 'Used in Trip' ? '' : action === 'Returned' ? '' : ''}</span>
                       <strong>{count}</strong> {action}
                     </span>
                   );
@@ -785,7 +1009,7 @@ export default function Assets() {
                   <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 11 }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       <span style={{ fontSize: 14 }}>
-                        {h.action === 'Purchased' ? '🛒' : h.action === 'Assigned' ? '👤' : h.action === 'Inspected' ? '🔍' : h.action === 'Used in Trip' ? '🧗' : h.action === 'Returned' ? '📥' : h.action === 'Repaired' ? '🔧' : '📋'}
+                        {h.action === 'Purchased' ? '' : h.action === 'Assigned' ? '' : h.action === 'Inspected' ? '' : h.action === 'Used in Trip' ? '' : h.action === 'Returned' ? '' : h.action === 'Repaired' ? '' : ''}
                       </span>
                       <div>
                         <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{h.action}</span>
@@ -803,6 +1027,17 @@ export default function Assets() {
             </>
           )}
 
+          {/* ─── CALENDAR ─── */}
+          {view === 'calendar' && (
+            <CalendarView moduleName="Assets" lsKey="ast_calendar" eventTypes={[
+              { type: 'Purchase', color: '#1A6B4A', icon: '' },
+              { type: 'Inspection', color: '#EA580C', icon: '' },
+              { type: 'Maintenance', color: '#005172', icon: '' },
+              { type: 'Transfer', color: '#6E6A28', icon: '' },
+              { type: 'Request', color: '#A85622', icon: '' },
+            ]} />
+          )}
+
         </div>
       </div>
 
@@ -818,7 +1053,7 @@ export default function Assets() {
               addActivity('Inspected', a.name, currentUser?.name || '', 'Asset updated', editId);
             } else {
               const id = `A-${String(assets.length + 1).padStart(4, '0')}`;
-              const qrData = `${id}|${a.name}|${a.cat}|${a.status}|${a.condition}|${a.location}`;
+              const qrData = `https://erp.fujairah.gov.ae/assets/view/${id}`;
               setAssets(prev => [{ ...a, id, qrData, usageCount: 0, lastInspected: '', safetyExpiry: '', safetyCertStatus: '' }, ...prev]);
               addActivity('Purchased', a.name, currentUser?.name || '', 'Asset registered in system', id);
             }
@@ -832,8 +1067,23 @@ export default function Assets() {
         <RequestForm
           employees={employees}
           onSave={(r) => {
-            setRequests(prev => [{ ...r, id: `AR-${String(prev.length + 1).padStart(3, '0')}`, status: 'Pending', managerApproval: null, assetAdminApproval: null, submittedBy: currentUser?.name || '', submittedDate: today(), issuedDate: '', returnedDate: '' }, ...prev]);
+            const newId = `AR-${String(requests.length + 1).padStart(3, '0')}`;
+            const nowStr = now();
+            setRequests(prev => [{
+              ...r,
+              id: newId,
+              status: 'REQ_SUB',
+              deptHeadApproval: null,
+              finalApproval: null,
+              submittedBy: currentUser?.name || '',
+              submittedDate: today(),
+              issuedDate: '',
+              returnedDate: '',
+              timeline: { createdAt: nowStr, deptReviewedAt: '', finalActionedAt: '' },
+              auditLog: [{ action: 'Submitted', user: currentUser?.name || '', date: nowStr, comment: '' }],
+            }, ...prev]);
             setShowForm(null);
+            addNotification({ message: `A new request ${newId} from ${r.empName} is pending your review and endorsement.`, user: r.deptHead, read: false, date: nowStr, requestId: newId });
           }}
           onClose={() => setShowForm(null)}
         />
@@ -858,19 +1108,135 @@ export default function Assets() {
         <MovementForm
           assets={assets}
           editAssetId={editId}
-          onSave={(t) => {
-            setTransactions(prev => [{ ...t, id: `TXN-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
-            addActivity(t.type === 'Check Out' ? 'Assigned' : t.type === 'Check In' ? 'Returned' : t.type === 'Maintenance' ? 'Repaired' : 'Assigned',
-              t.notes, currentUser?.name || '', `${t.type}: ${t.from} → ${t.to}`, t.assetId);
+          onSave={t => {
+            const txn: InventoryTransaction = { ...t, id: crypto.randomUUID?.() || Date.now().toString() };
+            setTransactions(prev => [txn, ...prev]);
+            addActivity('Movement', assets.find(a => a.id === t.assetId)?.name || '', currentUser?.name || '', t.type + ' - ' + t.from + ' → ' + t.to, t.assetId);
             setShowForm(null); setEditId(null);
           }}
           onClose={() => { setShowForm(null); setEditId(null); }}
         />
       )}
 
+      {detailAsset && (
+        <div className="modal-overlay" onClick={() => { setDetailAsset(null); setEditingDetail(false); setDetailForm(null); }}>
+          <div className="form-window" style={{ width: 640, maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div className="form-head">
+              <div className="form-title">Asset Details — {detailAsset.id}</div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {editingDetail ? (
+                  <>
+                    <button className="btn-primary" style={{ fontSize: 11, padding: '4px 12px' }} onClick={() => {
+                      if (!detailForm) return;
+                      setAssets(prev => prev.map(a => a.id === detailForm.id ? detailForm : a));
+                      setDetailAsset(detailForm);
+                      setEditingDetail(false);
+                      setDetailForm(null);
+                      addActivity('Updated', detailForm.name, currentUser?.name || '', 'Asset details edited', detailForm.id);
+                    }}>Save</button>
+                    <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => { setEditingDetail(false); setDetailForm(null); }}>Cancel</button>
+                  </>
+                ) : (
+                  <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => { setDetailForm({ ...detailAsset }); setEditingDetail(true); }}>Edit</button>
+                )}
+                <button className="form-close" onClick={() => { setDetailAsset(null); setEditingDetail(false); setDetailForm(null); }}>&times;</button>
+              </div>
+            </div>
+            <div style={{ padding: 16, fontSize: 12 }}>
+              {/* QR Code section */}
+              <div style={{ display: 'flex', gap: 16, marginBottom: 16, padding: 12, background: '#F9FAFB', borderRadius: 8, border: '1px solid #e5e7eb', alignItems: 'center' }}>
+                <img src={`https://chart.googleapis.com/chart?cht=qr&chs=80x80&chl=${encodeURIComponent((detailForm || detailAsset).qrData || `https://erp.fujairah.gov.ae/assets/view/${(detailForm || detailAsset).id}`)}`}
+                  alt="QR" style={{ width: 80, height: 80, borderRadius: 6, border: '1px solid #d1d5db', flexShrink: 0 }} />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>QR Code</div>
+                  <div style={{ fontSize: 10, color: '#6B7280', marginBottom: 6, wordBreak: 'break-all' }}>
+                    {(detailForm || detailAsset).qrData || `https://erp.fujairah.gov.ae/assets/view/${(detailForm || detailAsset).id}`}
+                  </div>
+                  <button onClick={() => {
+                    const asset = detailForm || detailAsset;
+                    const qrImg = `https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(asset.qrData || `https://erp.fujairah.gov.ae/assets/view/${asset.id}`)}`;
+                    const w = window.open('', '_blank');
+                    if (!w) return;
+                    w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:2px dashed #005172;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px;color:#1e293b}.id{font-size:14px;color:#005172;font-weight:700;margin-bottom:4}.dept{font-size:12px;color:#6B7280;margin-bottom:2}.cat{font-size:11px;color:#9CA3AF}.logo{font-size:18px;font-weight:800;color:#005172;margin-bottom:8}</style></head><body><div class="label"><div class="logo">FAC</div><img src="${qrImg}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="cat">${asset.cat}</div></div><script>window.print()</script></body></html>`);
+                    w.document.close();
+                  }} style={{ padding: '4px 12px', background: '#005172', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>Print Label</button>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 20px' }}>
+                {[
+                  { label: 'Asset #', key: 'id' },
+                  { label: 'Description', key: 'name' },
+                  { label: 'Category', key: 'cat' },
+                  { label: 'Subcategory', key: 'subcat' },
+                  { label: 'Department', key: 'dept' },
+                  { label: 'Supplier', key: 'supplier' },
+                  { label: 'Invoice No.', key: 'invoiceNo' },
+                  { label: 'Qty', key: 'qty', type: 'number' },
+                  { label: 'Unit', key: 'unit' },
+                  { label: 'Location', key: 'location' },
+                  { label: 'Status', key: 'status' },
+                  { label: 'Condition', key: 'condition' },
+                  { label: 'Assigned To', key: 'assignedTo' },
+                  { label: 'Assigned Employee', key: 'assignedEmp' },
+                  { label: 'Purchase Date', key: 'purchaseDate' },
+                  { label: 'Purchase Cost', key: 'purchaseCost', type: 'number' },
+                  { label: 'Net Book Value', key: 'value', type: 'number' },
+                  { label: 'Depreciation Rate', key: 'depreciationRate' },
+                  { label: 'Depreciation Expense', key: 'depreciationExpense', type: 'number' },
+                  { label: 'Expected Life (yrs)', key: 'expectedLife', type: 'number' },
+                  { label: 'Age (yrs)', key: 'ageYears' },
+                  { label: 'Asset Account', key: 'assetAccount' },
+                  { label: 'Account', key: 'account' },
+                  { label: 'Warranty Until', key: 'warranty' },
+                  { label: 'Last Maintenance', key: 'lastMaint' },
+                  { label: 'Next Maintenance', key: 'nextMaint' },
+                  { label: 'Maint Interval (days)', key: 'maintInterval', type: 'number' },
+                  { label: 'Created At', key: 'createdAt' },
+                  { label: 'Min Stock', key: 'minStock', type: 'number' },
+                  { label: 'Notes', key: 'notes' },
+                ].map(f => {
+                  const a = detailForm || detailAsset;
+                  const val = (a as any)[f.key];
+                  const display = val != null && val !== '' ? String(val) : '—';
+                  if (f.type === 'number' && val != null && val !== '') {
+                    const num = Number(val);
+                    if (f.key === 'purchaseCost' || f.key === 'value' || f.key === 'depreciationExpense') {
+                      return <DetailRow key={f.key} label={f.label} value={editingDetail && detailForm
+                        ? <input style={inputStyle} type="number" value={String((detailForm as any)[f.key] ?? '')} onChange={e => setDetailForm(prev => prev ? { ...prev, [f.key]: e.target.value === '' ? '' : Number(e.target.value) } : prev)} />
+                        : formatCurrency(num)} />;
+                    }
+                    return <DetailRow key={f.key} label={f.label} value={editingDetail && detailForm
+                      ? <input style={inputStyle} type="number" value={String((detailForm as any)[f.key] ?? '')} onChange={e => setDetailForm(prev => prev ? { ...prev, [f.key]: e.target.value === '' ? '' : Number(e.target.value) } : prev)} />
+                      : String(num)} />;
+                  }
+                  return (
+                    <DetailRow key={f.key} label={f.label} value={editingDetail && detailForm
+                      ? <input style={inputStyle} value={String((detailForm as any)[f.key] ?? '')} onChange={e => setDetailForm(prev => prev ? { ...prev, [f.key]: e.target.value } : prev)} />
+                      : display} />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
+
+const inputStyle: React.CSSProperties = {
+  width: '100%', padding: '3px 6px', borderRadius: 4, border: '1px solid #ccc',
+  fontSize: 11, fontFamily: 'inherit', textAlign: 'right', boxSizing: 'border-box',
+};
+
+/* ─── DETAIL ROW ─── */
+const DetailRow = ({ label, value }: { label: string; value: React.ReactNode }) => (
+  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid #eee', alignItems: 'center' }}>
+    <span style={{ color: '#666', fontWeight: 500, flexShrink: 0, marginRight: 8 }}>{label}</span>
+    <span style={{ fontWeight: 600, textAlign: 'right', maxWidth: '55%', wordBreak: 'break-word' }}>{value}</span>
+  </div>
+);
 
 /* ─── FORMS ─── */
 
@@ -896,7 +1262,12 @@ function AssetForm({ editAsset, employees, onSave, onClose }: {
   const [minStock, setMinStock] = useState(editAsset?.minStock || 0);
   const [maintInterval, setMaintInterval] = useState(editAsset?.maintInterval || 0);
   const [lastMaint, setLastMaint] = useState(editAsset?.lastMaint || '');
+  const [description, setDescription] = useState(editAsset?.notes || '');
   const [notes, setNotes] = useState(editAsset?.notes || '');
+  const [minimized, setMinimized] = useState(false);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const catCfg = ASSET_CATS.find(c => c.cat === cat);
   const subcats = catCfg?.subcats || [];
 
@@ -904,13 +1275,19 @@ function AssetForm({ editAsset, employees, onSave, onClose }: {
     e.preventDefault();
     if (!name || !cat || !subcat) return;
     const nextMaint = lastMaint && maintInterval > 0 ? (() => { const d = new Date(lastMaint); d.setDate(d.getDate() + maintInterval); return d.toISOString().slice(0, 10); })() : '';
-    onSave({ name, cat, subcat, dept, location, qty, unit, minStock, value, purchaseCost, purchaseDate, supplier, warranty, status, condition, assignedTo, assignedEmp, maintInterval, lastMaint, nextMaint, notes, image: '' });
+    onSave({ ...{ name, cat, subcat, dept, location, qty, unit, minStock, value, purchaseCost, purchaseDate, supplier, warranty, status, condition, assignedTo, assignedEmp, maintInterval, lastMaint, nextMaint, description, notes, image: '' }, files: [...files, ...filesB, ...filesC] } as any);
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editAsset ? '✏️ Edit Asset' : '🏷️ Add Asset'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+    <div className="modal-overlay" style={{ cursor: 'default' }}>
+      <div className="form-window" style={{ width: 620 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title">{editAsset ? ' Edit Asset' : ' Add Asset'}</div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
+            <button className="form-close" onClick={onClose}></button>
+          </div>
+        </div>
+        {!minimized && (
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Asset Name *</label><input className="form-input" value={name} onChange={e => setName(e.target.value)} required /></div>
@@ -994,19 +1371,25 @@ function AssetForm({ editAsset, employees, onSave, onClose }: {
             <div className="form-group"><label className="form-label">Maint Interval (days)</label><input className="form-input" type="number" min={0} value={maintInterval} onChange={e => setMaintInterval(Number(e.target.value))} /></div>
             <div className="form-group"><label className="form-label">Last Maintenance</label><input className="form-input" type="date" value={lastMaint} onChange={e => setLastMaint(e.target.value)} /></div>
           </div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the asset details, specifications, etc." /></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editAsset ? 'Update' : 'Add Asset'}</button></div>
         </form>
+        )}
       </div>
     </div>
   );
 }
 
 function RequestForm({ employees, onSave, onClose }: {
-  employees: { id: string; name: string; dept: string }[]; onSave: (r: Omit<AssetRequest, 'id' | 'status' | 'managerApproval' | 'assetAdminApproval' | 'submittedBy' | 'submittedDate' | 'issuedDate' | 'returnedDate'>) => void; onClose: () => void;
+  employees: { id: string; name: string; dept: string }[]; onSave: (r: Omit<AssetRequest, 'id' | 'status' | 'deptHeadApproval' | 'finalApproval' | 'submittedBy' | 'submittedDate' | 'issuedDate' | 'returnedDate' | 'timeline' | 'auditLog'>) => void; onClose: () => void;
 }) {
+  const [minimized, setMinimized] = useState(false);
   const [empId, setEmpId] = useState(employees[0]?.id || '');
-  const [assetCat, setAssetCat] = useState('Hiking & Climbing');
+  const [assetCat, setAssetCat] = useState('IT Equipment');
   const [assetType, setAssetType] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [purpose, setPurpose] = useState('');
@@ -1014,17 +1397,47 @@ function RequestForm({ employees, onSave, onClose }: {
   const [returnDate, setReturnDate] = useState('');
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
   const [tripName, setTripName] = useState('');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
+
   const emp = employees.find(e => e.id === empId);
+
+  const deptHeads: Record<string, string> = {};
+  USERS.filter(u => (u.role === 'Manager' || u.role === 'Super Admin')).forEach(u => {
+    deptHeads[u.dept] = u.name;
+  });
+  const defaultDeptHead = emp ? (deptHeads[emp.dept] || deptHeads['Management'] || '') : '';
+  const [deptHead, setDeptHead] = useState(defaultDeptHead);
+
+  const finalMgrs = USERS.filter(u => u.role === 'Super Admin' || u.role === 'Manager');
+  const [finalManager, setFinalManager] = useState(finalMgrs[0]?.name || '');
+
+  useEffect(() => {
+    if (emp) {
+      const dh = deptHeads[emp.dept] || deptHeads['Management'] || '';
+      setDeptHead(dh);
+    }
+  }, [empId]);
+
   const catCfg = ASSET_CATS.find(c => c.cat === assetCat);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!empId || !assetType || !purpose) return;
-    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', assetCat, assetType, quantity, purpose, requiredDate, returnDate, priority, attachment: '', tripName });
+    if (!empId || !assetType || !purpose || !deptHead || !finalManager) return;
+    onSave({ ...{ empId, empName: emp?.name || '', dept: emp?.dept || '', assetCat, assetType, quantity, purpose, requiredDate, returnDate, priority, attachment: '', tripName, description, deptHead, finalManager }, files: [...files, ...filesB, ...filesC] } as any);
   };
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">📋 New Asset Request</div><button className="form-close" onClick={onClose}>✕</button></div>
+    <div className="modal-overlay" style={{ cursor: 'default' }}>
+      <div className="form-window" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head">
+          <div className="form-title"> New Asset Request</div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
+            <button className="form-close" onClick={onClose}></button>
+          </div>
+        </div>
+        {!minimized && (
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1058,8 +1471,33 @@ function RequestForm({ employees, onSave, onClose }: {
             <div className="form-group"><label className="form-label">Return Date</label><input className="form-input" type="date" value={returnDate} onChange={e => setReturnDate(e.target.value)} /></div>
           </div>
           <div className="form-group"><label className="form-label">Trip Name (optional)</label><input className="form-input" value={tripName} onChange={e => setTripName(e.target.value)} placeholder="e.g. Jebel Jais Climb" /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the reason for request, details, etc." /></div>
+
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: '#7A3B15', marginBottom: 6 }}>Approval Routing</div>
+            <div className="form-group"><label className="form-label">Department Head (Reviewer) *</label>
+              <select className="form-select" value={deptHead} onChange={e => setDeptHead(e.target.value)} required>
+                <option value="">Select</option>
+                {Object.entries(deptHeads).map(([dept, name]) => (
+                  <option key={dept} value={name}>{name} ({dept})</option>
+                ))}
+              </select>
+              <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 2 }}>Auto-populated from employee department; change for cross-dept routing</div>
+            </div>
+            <div className="form-group"><label className="form-label">Final Approval Manager *</label>
+              <select className="form-select" value={finalManager} onChange={e => setFinalManager(e.target.value)} required>
+                <option value="">Select</option>
+                {finalMgrs.map(u => <option key={u.id} value={u.name}>{u.name} ({u.dept})</option>)}
+              </select>
+            </div>
+          </div>
+
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Submit Request</button></div>
         </form>
+        )}
       </div>
     </div>
   );
@@ -1068,24 +1506,35 @@ function RequestForm({ employees, onSave, onClose }: {
 function InspectionForm({ assets, editAssetId, onSave, onClose }: {
   assets: Asset[]; editAssetId: string | null; onSave: (i: Omit<AssetInspection, 'id'>) => void; onClose: () => void;
 }) {
+  const [minimized, setMinimized] = useState(false);
   const [assetId, setAssetId] = useState(editAssetId || assets[0]?.id || '');
   const [inspector, setInspector] = useState('');
   const [date, setDate] = useState(today());
   const [condition, setCondition] = useState('Good');
   const [findings, setFindings] = useState('');
+  const [description, setDescription] = useState('');
   const [action, setAction] = useState('');
   const [status, setStatus] = useState<'Pass' | 'Fail' | 'Requires Repair'>('Pass');
   const [nextInspection, setNextInspection] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const asset = assets.find(a => a.id === assetId);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!assetId || !inspector) return;
-    onSave({ assetId, assetName: asset?.name || '', inspector, date, condition, findings, action, nextInspection, status });
+    onSave({ ...{ assetId, assetName: asset?.name || '', inspector, date, condition, findings, description, action, nextInspection, status }, files: [...files, ...filesB, ...filesC] } as any);
   };
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">🔍 New Inspection</div><button className="form-close" onClick={onClose}>✕</button></div>
+    <div className="modal-overlay" style={{ cursor: 'default' }}>
+      <div className="form-window" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title"> New Inspection</div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
+            <button className="form-close" onClick={onClose}></button>
+          </div>
+        </div>
+        {!minimized && (
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Asset *</label>
             <select className="form-select" value={assetId} onChange={e => setAssetId(e.target.value)} required>
@@ -1109,10 +1558,15 @@ function InspectionForm({ assets, editAssetId, onSave, onClose }: {
             </div>
           </div>
           <div className="form-group"><label className="form-label">Findings</label><textarea className="form-input" rows={2} value={findings} onChange={e => setFindings(e.target.value)} placeholder="Describe what was found" /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Additional inspection details" /></div>
           <div className="form-group"><label className="form-label">Action Taken</label><input className="form-input" value={action} onChange={e => setAction(e.target.value)} placeholder="e.g. Return to inventory, Schedule repair" /></div>
           <div className="form-group"><label className="form-label">Next Inspection Date</label><input className="form-input" type="date" value={nextInspection} onChange={e => setNextInspection(e.target.value)} /></div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Save Inspection</button></div>
         </form>
+        )}
       </div>
     </div>
   );
@@ -1121,6 +1575,7 @@ function InspectionForm({ assets, editAssetId, onSave, onClose }: {
 function MovementForm({ assets, editAssetId, onSave, onClose }: {
   assets: Asset[]; editAssetId: string | null; onSave: (t: Omit<InventoryTransaction, 'id'>) => void; onClose: () => void;
 }) {
+  const [minimized, setMinimized] = useState(false);
   const [assetId, setAssetId] = useState(editAssetId || assets[0]?.id || '');
   const [type, setType] = useState<'Check Out' | 'Check In' | 'Restock' | 'Transfer' | 'Maintenance'>('Check Out');
   const [qty, setQty] = useState(1);
@@ -1129,16 +1584,26 @@ function MovementForm({ assets, editAssetId, onSave, onClose }: {
   const [by, setBy] = useState('');
   const [date, setDate] = useState(today());
   const [notes, setNotes] = useState('');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const asset = assets.find(a => a.id === assetId);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!assetId || !from || !by) return;
-    onSave({ assetId, type, qty, from, to, by, date, notes });
+    onSave({ ...{ assetId, type, qty, from, to, by, date, notes, description }, files: [...files, ...filesB, ...filesC] } as any);
   };
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">📦 Record Movement</div><button className="form-close" onClick={onClose}>✕</button></div>
+    <div className="modal-overlay" style={{ cursor: 'default' }}>
+      <div className="form-window" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title"> Record Movement</div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
+            <button className="form-close" onClick={onClose}></button>
+          </div>
+        </div>
+        {!minimized && (
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Asset *</label>
             <select className="form-select" value={assetId} onChange={e => setAssetId(e.target.value)} required>
@@ -1173,8 +1638,13 @@ function MovementForm({ assets, editAssetId, onSave, onClose }: {
             <div className="form-group"><label className="form-label">Date</label><input className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
           </div>
           <div className="form-group"><label className="form-label">Notes</label><input className="form-input" value={notes} onChange={e => setNotes(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the movement details" /></div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Record</button></div>
         </form>
+        )}
       </div>
     </div>
   );

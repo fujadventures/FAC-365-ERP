@@ -20,7 +20,7 @@ const apiFetch = (url: string, init?: RequestInit) =>
 import type {
   Employee, Permit, Project, ProjectTask, Asset, InventoryTransaction,
   Course, LPO, BudgetItem, Campaign, SocialPost, HRRequest, Fine,
-  ModuleId, PettyCashEntry, SystemUser, ERPRequest, Notification, AuditLog, RequestComment,
+  ModuleId, PettyCashEntry, SystemUser, ERPRequest, Notification, AuditLog, RequestComment, SharedFile,
 } from '@/types';
 import { USERS } from '@/data/users';
 import { EMPLOYEES } from '@/data/employees';
@@ -74,6 +74,8 @@ interface ERPState {
   empEditModalId: string | null;
   reqModalOpen: boolean;
   profileModalOpen: boolean;
+  sharedFiles: SharedFile[];
+  crossModuleData: Record<string, any>;
 }
 
 interface ERPActions {
@@ -121,6 +123,7 @@ interface ERPActions {
   addPettyCash: (entry: PettyCashEntry) => void;
   // HR
   updateEmployee: (id: string, e: Partial<Employee>) => void;
+  setEmployees: (emps: Employee[]) => void;
   addHRRequest: (r: Omit<HRRequest, 'id'>) => void;
   updateHRRequest: (idx: number, status: string) => void;
   // Marketing
@@ -143,6 +146,10 @@ interface ERPActions {
   openProfileModal: () => void;
   closeProfileModal: () => void;
   updateCurrentUser: (updates: Partial<SystemUser>) => void;
+  uploadFile: (file: File) => Promise<SharedFile>;
+  deleteSharedFile: (id: string) => void;
+  setCrossModuleData: (key: string, data: any) => void;
+  getCrossModuleData: (key: string) => any;
 }
 
 const ERPContext = createContext<(ERPState & ERPActions) | null>(null);
@@ -190,22 +197,26 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     empEditModalId: null,
     reqModalOpen: false,
     profileModalOpen: false,
+    sharedFiles: [],
+    crossModuleData: {},
   });
 
   // Auto-login from localStorage
   useEffect(() => {
     const saved = localStorage.getItem('erpUser');
+    const savedModule = localStorage.getItem('erpActiveModule') as ModuleId | null;
     if (saved) {
       const user = USERS.find(u => u.username === saved);
       if (user) {
         _currentUserDept = user.dept;
-        setState(s => ({ ...s, currentUser: user, loggedIn: true }));
+        setState(s => ({ ...s, currentUser: user, loggedIn: true, activeModule: savedModule && savedModule !== 'dashboard' ? savedModule : s.activeModule }));
       }
     }
   }, []);
 
   const setActiveModule = useCallback((id: ModuleId) => {
     setState(s => ({ ...s, activeModule: id }));
+    try { localStorage.setItem('erpActiveModule', id); } catch {}
   }, []);
 
   const toggleDark = useCallback(() => {
@@ -333,8 +344,36 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify(attachData ? { ...updates, ...attachData } : updates),
     }).catch(() => {});
     setState(s => {
+      const req = s.requests.find(x => x.id === id);
       const updated = s.requests.map(x => x.id === id ? { ...x, ...updates } : x);
       saveLocalRequests(updated);
+      const newStatus = updates.status;
+      if (newStatus === 'Completed' || newStatus === 'Approved' || newStatus === 'Rejected') {
+        const crossData = { ...s.crossModuleData };
+        crossData[`approval_${id}`] = { requestId: id, status: newStatus, updatedAt: new Date().toISOString(), title: req?.title || '', dept: req?.submittedDept || '' };
+        // Sync with projects
+        if (req?.category === 'Project' || req?.title?.toLowerCase().includes('project')) {
+          const projIdx = s.projects.findIndex(p => p.name === req?.title);
+          if (projIdx >= 0 && newStatus === 'Completed') {
+            const proj = { ...s.projects[projIdx], status: 'In Progress' as const };
+            const projects = [...s.projects];
+            projects[projIdx] = proj;
+            crossData.projects_sync = { id: proj.id, status: 'In Progress', timestamp: Date.now() };
+            return { ...s, requests: updated, crossModuleData: crossData, projects };
+          }
+        }
+        // Sync with budgets
+        const reqAny = req as any;
+        if (req && reqAny.amount && newStatus === 'Completed') {
+          const budgetItem = s.budgetData.find(b => b.dept === req.submittedDept);
+          if (budgetItem) {
+            const budgetData = s.budgetData.map(b => b.dept === req.submittedDept ? { ...b, spent: (b.spent || 0) + Number(reqAny.amount || 0) } : b);
+            crossData.budget_sync = { dept: req.submittedDept, amount: reqAny.amount, timestamp: Date.now() };
+            return { ...s, requests: updated, crossModuleData: crossData, budgetData };
+          }
+        }
+        return { ...s, requests: updated, crossModuleData: crossData };
+      }
       return { ...s, requests: updated };
     });
   }, []);
@@ -382,7 +421,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addNotification = useCallback((n: Omit<Notification, 'id'>) => {
-    const id = `NOTIF-${Date.now()}`;
+    const id = `NOTIF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const notif = { ...n, id } as Notification;
     apiFetch(`${API}/notifs`, { method: 'POST', body: JSON.stringify(notif) }).catch(() => {});
     setState(s => {
@@ -563,6 +602,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setState(s => ({ ...s, employees: s.employees.map(x => x.id === id ? { ...x, ...e } : x) }));
   }, []);
 
+  const setEmployees = useCallback((emps: Employee[]) => {
+    setState(s => ({ ...s, employees: emps }));
+  }, []);
+
   const addHRRequest = useCallback((r: Omit<HRRequest, 'id'>) => {
     setState(s => {
       const id = `REQ-${s.hrRequests.length + 1}`;
@@ -640,6 +683,63 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const uploadFile = useCallback(async (file: File): Promise<SharedFile> => {
+    const id = `FILE-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const isExcel = ['xlsx', 'xls', 'csv'].includes(ext);
+    const isPdf = ext === 'pdf';
+    const isImage = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext);
+    const category = isExcel ? 'excel' : isPdf ? 'pdf' : isImage ? 'image' : 'other';
+    let parsedData: Record<string, any>[] | undefined;
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      if (isImage || isPdf) reader.readAsDataURL(file);
+      else reader.readAsDataURL(file);
+    });
+    if (isExcel) {
+      try {
+        const XLSX = await import('xlsx');
+        const arrayBuf = await file.arrayBuffer();
+        const wb = XLSX.read(arrayBuf, { type: 'array' });
+        const firstSheet = wb.Sheets[wb.SheetNames[0]];
+        parsedData = XLSX.utils.sheet_to_json(firstSheet);
+      } catch (e) { console.warn('Excel parse failed:', e); }
+    }
+    const sf: SharedFile = { id, name: file.name, type: file.type, size: file.size, category, uploadedBy: state.currentUser?.username || 'unknown', uploadedAt: new Date().toISOString(), dataUrl, parsedData };
+    setState(s => {
+      const updated = [sf, ...s.sharedFiles];
+      try { localStorage.setItem('erp_shared_files', JSON.stringify(updated)); } catch {}
+      return { ...s, sharedFiles: updated };
+    });
+    return sf;
+  }, [state.currentUser]);
+
+  const deleteSharedFile = useCallback((id: string) => {
+    setState(s => {
+      const updated = s.sharedFiles.filter(f => f.id !== id);
+      try { localStorage.setItem('erp_shared_files', JSON.stringify(updated)); } catch {}
+      return { ...s, sharedFiles: updated };
+    });
+  }, []);
+
+  const setCrossModuleData = useCallback((key: string, data: any) => {
+    setState(s => ({ ...s, crossModuleData: { ...s.crossModuleData, [key]: data } }));
+  }, []);
+
+  const getCrossModuleData = useCallback((key: string) => {
+    return state.crossModuleData[key];
+  }, [state.crossModuleData]);
+
+  // Load shared files from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('erp_shared_files');
+      if (saved) setState(s => ({ ...s, sharedFiles: JSON.parse(saved) }));
+    } catch {}
+  }, []);
+
   return (
     <ERPContext.Provider value={{
       ...state,
@@ -653,7 +753,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       addTask, updateTask, deleteTask,
       addAsset, updateAsset, addTransaction,
       addLPO, updateLPO, deleteLPO, updateBudget, addPettyCash,
-      updateEmployee, addHRRequest, updateHRRequest,
+      updateEmployee, setEmployees, addHRRequest, updateHRRequest,
       addCampaign, updateCampaign, addSocialPost,
       addCourse, updateCourse,
       addFine, updateFine,
@@ -663,6 +763,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       openReqModal, closeReqModal,
       openProfileModal, closeProfileModal,
       updateCurrentUser,
+      uploadFile, deleteSharedFile, setCrossModuleData, getCrossModuleData,
     }}>
       {children}
     </ERPContext.Provider>

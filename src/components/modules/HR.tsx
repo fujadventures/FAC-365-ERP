@@ -2,6 +2,10 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import CalendarView from '@/components/ui/CalendarView';
+import type { CalEventType } from '@/components/ui/CalendarView';
 import { EMPLOYEES } from '@/data/employees';
 import {
   INITIAL_ATTENDANCE, INITIAL_LEAVE_BALANCES, INITIAL_LEAVE_REQUESTS,
@@ -15,17 +19,18 @@ import type {
   HRActivity, HRCalendarEvent, EmpLeaveBalance,
 } from '@/types';
 
-type View = 'dashboard' | 'employees' | 'attendance' | 'leave' | 'requests' | 'recruitment' | 'payroll' | 'performance';
+type View = 'dashboard' | 'employees' | 'attendance' | 'leave' | 'requests' | 'recruitment' | 'payroll' | 'performance' | 'calendar';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard',   label: 'Dashboard',           icon: '📊' },
-  { id: 'employees',   label: 'Employees',            icon: '👥' },
-  { id: 'attendance',  label: 'Attendance',           icon: '⏰' },
-  { id: 'leave',       label: 'Leave Management',     icon: '🏖️' },
-  { id: 'requests',    label: 'HR Requests',          icon: '📋' },
-  { id: 'recruitment', label: 'Recruitment',          icon: '🎯' },
-  { id: 'payroll',     label: 'Payroll',              icon: '💰' },
-  { id: 'performance', label: 'Performance',          icon: '⭐' },
+  { id: 'dashboard',   label: 'Dashboard',           icon: '' },
+  { id: 'employees',   label: 'Employees',            icon: '' },
+  { id: 'attendance',  label: 'Attendance',           icon: '' },
+  { id: 'leave',       label: 'Leave Management',     icon: '' },
+  { id: 'requests',    label: 'HR Requests',          icon: '' },
+  { id: 'recruitment', label: 'Recruitment',          icon: '' },
+  { id: 'payroll',     label: 'Payroll',              icon: '' },
+  { id: 'performance', label: 'Performance',          icon: '' },
+  { id: 'calendar',    label: 'Calendar',             icon: '' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -92,7 +97,7 @@ const printContent = (title: string, bodyHtml: string) => {
 };
 
 export default function HR() {
-  const { currentUser } = useERP();
+  const { currentUser, setEmployees } = useERP();
 
   const [view, setView] = useState<View>('dashboard');
 
@@ -109,6 +114,7 @@ export default function HR() {
   const [calendarEvents, setCalendarEvents] = useState<HRCalendarEvent[]>(() => loadPersisted(LS.CALENDAR, INITIAL_HR_CALENDAR_EVENTS));
 
   useEffect(() => { savePersisted(LS.EMPLOYEES, hrEmployees); }, [hrEmployees]);
+  useEffect(() => { setEmployees(hrEmployees); }, [hrEmployees, setEmployees]);
   useEffect(() => { savePersisted(LS.ATTENDANCE, attendance); }, [attendance]);
   useEffect(() => { savePersisted(LS.LEAVES, leaveRequests); }, [leaveRequests]);
   useEffect(() => { savePersisted(LS.LEAVE_BALANCE, leaveBalances); }, [leaveBalances]);
@@ -157,25 +163,19 @@ export default function HR() {
 
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  return (
-    <div className="module-content">
-      {/* Module Header */}
-      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#005172,#003A52)', marginBottom: 20 }}>
-        <div className="dept-hero-content">
-          <div className="dept-hero-title">👥 Human Resources {currentUser && <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>— {currentUser.name}</span>}</div>
-          <div className="dept-hero-sub">Employee Management · Attendance · Leave · Payroll · Recruitment</div>
-          <div className="dept-hero-stats">
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{hrEmployees.length}</span><span className="dept-hero-stat-lbl">Total Employees</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{activeCount}</span><span className="dept-hero-stat-lbl">Active</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingLeaveCount}</span><span className="dept-hero-stat-lbl">Pending Leave</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingServiceCount}</span><span className="dept-hero-stat-lbl">Service Requests</span></div>
-          </div>
-        </div>
-      </div>
+  const hrStats = [
+    { icon: '', val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
+    { icon: '', val: activeCount, lbl: 'Active Employees', color: '#1A6B4A' },
+    { icon: '', val: pendingLeaveCount, lbl: 'Pending Leave', color: '#EA580C' },
+    { icon: '', val: pendingServiceCount, lbl: 'HR Requests Pending', color: '#6366F1' },
+    { icon: '', val: todayAttendees.length, lbl: 'Today Present', color: '#005172' },
+  ];
 
-      {/* Body: Sidebar + Content */}
+  return (
+    <div>
+      <ModuleHeader moduleId="hr" />
+
       <div style={{ display: 'flex', gap: 20 }}>
-        {/* Left Sidebar */}
         <div style={{ width: 160, flexShrink: 0 }}>
           <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
             {VIEWS.map(v => (
@@ -192,30 +192,26 @@ export default function HR() {
           </div>
         </div>
 
-        {/* Main Content */}
         <div style={{ flex: 1, minWidth: 0 }}>
-
-          {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>📊 HR Dashboard</div>
+              {/* Quick Actions */}
+              <div className="card" style={{ marginBottom: 16 }}>
+                <div className="card-title"> Quick Actions</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn-sm" onClick={() => setShowForm('leave')}> New Leave Request</button>
+                  <button className="btn-sm" onClick={() => setShowForm('service')}> New HR Request</button>
+                  <button className="btn-sm" onClick={() => setView('employees')}> Manage Employees</button>
+                  <button className="btn-sm" onClick={() => setView('attendance')}> Record Attendance</button>
+                </div>
               </div>
 
-              {/* Stat Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
-                {[
-                  { icon: '👥', val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
-                  { icon: '✅', val: activeCount, lbl: 'Active Employees', color: '#1A6B4A' },
-                  { icon: '🏖️', val: pendingLeaveCount, lbl: 'Pending Leave', color: '#EA580C' },
-                  { icon: '📋', val: pendingServiceCount, lbl: 'HR Requests Pending', color: '#6366F1' },
-                  { icon: '⏰', val: todayAttendees.length, lbl: 'Today Present', color: '#005172' },
-                  { icon: '🆕', val: newJoiners, lbl: 'New Joiners (2026)', color: '#A85622' },
-                ].map(s => (
-                  <div key={s.lbl} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${s.color}` }}>
-                    <div style={{ fontSize: 22, marginBottom: 2 }}>{s.icon}</div>
-                    <div style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{s.val}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{s.lbl}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
+                {hrStats.map(s => (
+                  <div key={s.lbl} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
+                    <div className="stat-icon">{s.icon}</div>
+                    <div className="stat-val" style={{ color: s.color }}>{s.val}</div>
+                    <div className="stat-lbl">{s.lbl}</div>
                   </div>
                 ))}
               </div>
@@ -224,11 +220,11 @@ export default function HR() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
                 {/* Calendar */}
                 <div className="card">
-                  <div className="card-title">📅 HR Calendar</div>
+                  <div className="card-title"> HR Calendar</div>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 12, alignItems: 'center', marginBottom: 8 }}>
-                    <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }}>◀</button>
+                    <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }}></button>
                     <span style={{ fontSize: 13, fontWeight: 700 }}>{monthNames[calMonth]} {calYear}</span>
-                    <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }}>▶</button>
+                    <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }}></button>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', fontSize: 9, fontWeight: 700, color: 'var(--text-sub)', textAlign: 'center', marginBottom: 2 }}>
                     {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
@@ -266,7 +262,7 @@ export default function HR() {
                       <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>{selectedDate}</div>
                       {calendarEvents.filter(e => e.date === selectedDate).map(e => (
                         <div key={e.id} style={{ fontSize: 10, padding: '3px 0', display: 'flex', gap: 6 }}>
-                          <span>{e.type === 'Leave' ? '🏖️' : e.type === 'Birthday' ? '🎂' : e.type === 'Contract Renewal' ? '📄' : e.type === 'Interview' ? '🎯' : '📚'}</span>
+                          <span>{e.type === 'Leave' ? '' : e.type === 'Birthday' ? '' : e.type === 'Contract Renewal' ? '' : e.type === 'Interview' ? '' : ''}</span>
                           <span>{e.title}</span>
                         </div>
                       ))}
@@ -277,12 +273,12 @@ export default function HR() {
 
                 {/* Activity Log */}
                 <div className="card">
-                  <div className="card-title">📜 Recent Activity</div>
+                  <div className="card-title"> Recent Activity</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {activities.slice(0, 8).map(a => (
                       <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 8px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 10 }}>
                         <span style={{ fontSize: 12, flexShrink: 0 }}>
-                          {a.type === 'Employee' ? '👤' : a.type === 'Leave' ? '🏖️' : a.type === 'Payroll' ? '💰' : a.type === 'Document' ? '📄' : a.type === 'Request' ? '📋' : a.type === 'Recruitment' ? '🎯' : '⏰'}
+                          {a.type === 'Employee' ? '' : a.type === 'Leave' ? '' : a.type === 'Payroll' ? '' : a.type === 'Document' ? '' : a.type === 'Request' ? '' : a.type === 'Recruitment' ? '' : ''}
                         </span>
                         <div style={{ flex: 1 }}>
                           <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{a.description}</div>
@@ -293,17 +289,6 @@ export default function HR() {
                   </div>
                 </div>
               </div>
-
-              {/* Quick Links */}
-              <div className="card">
-                <div className="card-title">⚡ Quick Actions</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn-sm" onClick={() => setShowForm('leave')}>🏖️ New Leave Request</button>
-                  <button className="btn-sm" onClick={() => setShowForm('service')}>📋 New HR Request</button>
-                  <button className="btn-sm" onClick={() => setView('employees')}>👥 Manage Employees</button>
-                  <button className="btn-sm" onClick={() => setView('attendance')}>⏰ Record Attendance</button>
-                </div>
-              </div>
             </>
           )}
 
@@ -311,12 +296,12 @@ export default function HR() {
           {view === 'employees' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>👥 Employee Management ({hrEmployees.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> Employee Management ({hrEmployees.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Employee Directory', `<table><thead><tr><th>ID</th><th>Name</th><th>Dept</th><th>Role</th><th>Status</th><th>Email</th><th>Phone</th><th>Join Date</th></tr></thead>
                     <tbody>${hrEmployees.map(e => `<tr><td>${e.id}</td><td>${e.name}</td><td>${e.dept}</td><td>${e.role}</td><td><span class="badge badge-${e.status === 'Active' ? 'green' : e.status === 'On Leave' ? 'gold' : 'gray'}">${e.status}</span></td><td>${e.email}</td><td>${e.phone}</td><td>${e.join}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('employee'); }}>+ Add Employee</button>}
                 </div>
               </div>
@@ -355,7 +340,7 @@ export default function HR() {
           {view === 'attendance' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>⏰ Attendance Dashboard</div>
+                <div className="section-label" style={{ margin: 0 }}> Attendance Dashboard</div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <input type="date" className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={attendanceDate} onChange={e => setAttendanceDate(e.target.value)} />
                   {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('attendance'); }}>+ Record</button>}
@@ -396,13 +381,13 @@ export default function HR() {
                   );
                 })}
                 {attendance.filter(a => a.date === attendanceDate).length === 0 && (
-                  <div className="placeholder"><div className="ph-icon">⏰</div><div className="ph-title">No attendance records for this date</div></div>
+                  <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No attendance records for this date</div></div>
                 )}
               </div>
 
               {/* Monthly Summary */}
               <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title">📊 Monthly Attendance Summary (June 2026)</div>
+                <div className="card-title"> Monthly Attendance Summary (June 2026)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 10, fontSize: 11 }}>
                   <div><span className="badge badge-green">Present</span> {attendance.filter(a => a.status === 'Present').length}</div>
                   <div><span className="badge badge-gold">Late</span> {attendance.filter(a => a.status === 'Late').length}</div>
@@ -418,20 +403,20 @@ export default function HR() {
           {view === 'leave' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>🏖️ Leave Management</div>
+                <div className="section-label" style={{ margin: 0 }}> Leave Management</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Leave Requests', `<table><thead><tr><th>Employee</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th></tr></thead>
                     <tbody>${leaveRequests.map(r => `<tr><td>${r.empName}</td><td>${r.type}</td><td>${r.from}</td><td>${r.to}</td><td>${r.days}</td><td><span class="badge badge-${r.status === 'Approved' ? 'green' : r.status === 'Rejected' ? 'red' : 'gold'}">${r.status}</span></td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('leave'); }}>+ New Leave</button>
                 </div>
               </div>
 
               {/* Tabs */}
               <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
-                <button className="btn-sm" style={{ background: leaveTab === 'requests' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'requests' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('requests')}>📋 Requests ({leaveRequests.length})</button>
-                <button className="btn-sm" style={{ background: leaveTab === 'balances' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'balances' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('balances')}>⚖️ Leave Balances</button>
+                <button className="btn-sm" style={{ background: leaveTab === 'requests' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'requests' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('requests')}> Requests ({leaveRequests.length})</button>
+                <button className="btn-sm" style={{ background: leaveTab === 'balances' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'balances' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('balances')}> Leave Balances</button>
               </div>
 
               {leaveTab === 'requests' && (
@@ -444,8 +429,8 @@ export default function HR() {
                           <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{lr.dept} — {lr.type} ({lr.days} day{lr.days > 1 ? 's' : ''})</div>
                           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{lr.from} → {lr.to}</div>
                           {lr.reason && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2, fontStyle: 'italic' }}>"{lr.reason}"</div>}
-                          {lr.managerApproval && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>✅ Manager: {lr.managerApproval.by} on {lr.managerApproval.date}</div>}
-                          {lr.hrReview && <div style={{ fontSize: 10, color: 'var(--muted)' }}>✅ HR: {lr.hrReview.by} on {lr.hrReview.date}</div>}
+                          {lr.managerApproval && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}> Manager: {lr.managerApproval.by} on {lr.managerApproval.date}</div>}
+                          {lr.hrReview && <div style={{ fontSize: 10, color: 'var(--muted)' }}> HR: {lr.hrReview.by} on {lr.hrReview.date}</div>}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
                           <div>{statusBadge(lr.status)}</div>
@@ -456,7 +441,7 @@ export default function HR() {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
                                   addActivity('Leave', `Manager approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id}`);
-                                }}>✅ Approve</button>
+                                }}> Approve</button>
                             )}
                             {lr.status === 'Manager Approved' && isHRAdmin && (
                               <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 10 }}
@@ -464,14 +449,14 @@ export default function HR() {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'used', lr.days);
                                   addActivity('Leave', `Leave approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id} HR reviewed`);
-                                }}>✅ HR Review</button>
+                                }}> HR Review</button>
                             )}
                             {lr.status === 'Pending' && isManager && (
                               <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 10 }}
                                 onClick={() => {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Rejected' } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
-                                }}>❌ Reject</button>
+                                }}> Reject</button>
                             )}
                           </div>
                         </div>
@@ -512,12 +497,12 @@ export default function HR() {
           {view === 'requests' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>📋 HR Service Requests ({serviceRequests.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> HR Service Requests ({serviceRequests.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('HR Service Requests', `<table><thead><tr><th>ID</th><th>Employee</th><th>Type</th><th>Status</th><th>Date</th></tr></thead>
                     <tbody>${serviceRequests.map(r => `<tr><td>${r.id}</td><td>${r.empName}</td><td>${r.type}</td><td><span class="badge badge-${r.status === 'Completed' ? 'green' : r.status === 'Rejected' ? 'red' : 'gold'}">${r.status}</span></td><td>${r.submittedDate}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('service'); }}>+ New Request</button>
                 </div>
               </div>
@@ -539,8 +524,8 @@ export default function HR() {
                         <div style={{ fontWeight: 700, fontSize: 13 }}>{sr.type}</div>
                         <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{sr.empName} — {sr.dept}</div>
                         <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{sr.details}</div>
-                        {sr.managerApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}>✅ Manager: {sr.managerApproval.by} ({sr.managerApproval.date})</div>}
-                        {sr.hrApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}>✅ HR: {sr.hrApproval.by} ({sr.hrApproval.date})</div>}
+                        {sr.managerApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}> Manager: {sr.managerApproval.by} ({sr.managerApproval.date})</div>}
+                        {sr.hrApproval && <div style={{ fontSize: 10, color: 'var(--muted)' }}> HR: {sr.hrApproval.by} ({sr.hrApproval.date})</div>}
                       </div>
                       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                         {statusBadge(sr.status)}
@@ -549,8 +534,8 @@ export default function HR() {
                             <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
                               addActivity('Request', `Manager approved: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                            }}>✅ Manager</button>
-                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 9 }} onClick={() => setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Rejected' } : x))}>❌</button>
+                            }}> Manager</button>
+                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 9 }} onClick={() => setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Rejected' } : x))}></button>
                           </>
                         )}
                         {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && (
@@ -558,11 +543,11 @@ export default function HR() {
                             <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af', fontSize: 9 }} onClick={() => {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: sr.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: sr.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: sr.requiresManager ? { by: '', date: '' } : null } : x));
                               addActivity('Request', `HR processing: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                            }}>📋 HR Process</button>
+                            }}> HR Process</button>
                             <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x));
                               addActivity('Document', `Request completed: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                            }}>✅ Complete</button>
+                            }}> Complete</button>
                           </>
                         )}
                       </div>
@@ -577,12 +562,12 @@ export default function HR() {
           {view === 'recruitment' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>🎯 Recruitment</div>
+                <div className="section-label" style={{ margin: 0 }}> Recruitment</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Job Openings', `<table><thead><tr><th>Title</th><th>Dept</th><th>Type</th><th>Openings</th><th>Status</th></tr></thead>
                     <tbody>${jobs.map(j => `<tr><td>${j.title}</td><td>${j.department}</td><td>${j.type}</td><td>${j.openings}</td><td><span class="badge badge-${j.status === 'Open' ? 'green' : 'gray'}">${j.status}</span></td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('job'); }}>+ New Job</button>}
                 </div>
               </div>
@@ -607,12 +592,12 @@ export default function HR() {
                           <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{job.department} · {job.type} · {job.experience} exp · {job.salaryRange}</div>
                           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>{job.description}</div>
                           <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>
-                            🛠️ {job.requiredSkills.join(', ')} · 👥 {job.openings} opening{job.openings > 1 ? 's' : ''} · 📅 {job.postedDate}
+                             {job.requiredSkills.join(', ')} ·  {job.openings} opening{job.openings > 1 ? 's' : ''} ·  {job.postedDate}
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                           {statusBadge(job.status)}
-                          {isHRAdmin && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(job.id); setShowForm('job'); }}>✏️</button>}
+                          {isHRAdmin && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(job.id); setShowForm('job'); }}></button>}
                         </div>
                       </div>
                       {/* Candidates for this job */}
@@ -625,12 +610,12 @@ export default function HR() {
                                 <div>
                                   <span style={{ fontWeight: 600 }}>{c.name}</span>
                                   <span style={{ color: 'var(--text-sub)', marginLeft: 6 }}>{c.email}</span>
-                                  <span style={{ color: 'var(--muted)', marginLeft: 6 }}>📅 {c.appliedDate}</span>
+                                  <span style={{ color: 'var(--muted)', marginLeft: 6 }}> {c.appliedDate}</span>
                                 </div>
                                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                                   {statusBadge(c.interviewStatus)}
-                                  {c.interviewDate && <span style={{ fontSize: 10, color: 'var(--muted)' }}>🎯 {c.interviewDate}</span>}
-                                  {c.rating > 0 && <span style={{ fontSize: 10, color: '#EA580C' }}>⭐ {c.rating}/5</span>}
+                                  {c.interviewDate && <span style={{ fontSize: 10, color: 'var(--muted)' }}> {c.interviewDate}</span>}
+                                  {c.rating > 0 && <span style={{ fontSize: 10, color: '#EA580C' }}> {c.rating}/5</span>}
                                   {isHRAdmin && c.interviewStatus !== 'Hired' && c.interviewStatus !== 'Rejected' && (
                                     <select className="form-select" style={{ fontSize: 9, width: 90, padding: '2px 4px' }} value={c.interviewStatus}
                                       onChange={e => setCandidates(prev => prev.map(x => x.id === c.id ? { ...x, interviewStatus: e.target.value as Candidate['interviewStatus'] } : x))}>
@@ -661,7 +646,7 @@ export default function HR() {
           {view === 'payroll' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>💰 Payroll Management</div>
+                <div className="section-label" style={{ margin: 0 }}> Payroll Management</div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <select className="form-select" style={{ width: 80, fontSize: 11, padding: '4px 6px' }} value={payrollMonth} onChange={e => setPayrollMonth(Number(e.target.value))}>
                     {monthNames.map((m, i) => <option key={i} value={i}>{m}</option>)}
@@ -674,7 +659,7 @@ export default function HR() {
                     printContent(`Payroll — ${monthNames[payrollMonth]} ${payrollYear}`, `<table><thead><tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Overtime</th><th>Bonus</th><th>Deductions</th><th>Net Pay</th><th>Status</th></tr></thead>
                     <tbody>${recs.map(p => `<tr><td>${p.empName}</td><td>${formatCurrency(p.basic)}</td><td>${formatCurrency(p.allowances)}</td><td>${formatCurrency(p.overtime)}</td><td>${formatCurrency(p.bonus)}</td><td>${formatCurrency(p.deductions)}</td><td><strong>${formatCurrency(p.netPay)}</strong></td><td><span class="badge badge-${p.status === 'Paid' ? 'green' : p.status === 'Processed' ? 'blue' : 'gray'}">${p.status}</span></td></tr>`).join('')}</tbody></table>
                     <div class="section"><h3>Summary</h3><p>Total Payroll: ${formatCurrency(recs.reduce((s, p) => s + p.netPay, 0))} · ${recs.length} employees</p></div>`);
-                  }}>🖨️</button>
+                  }}></button>
                   {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('payroll'); }}>+ Add Payroll</button>}
                 </div>
               </div>
@@ -731,19 +716,19 @@ export default function HR() {
                             </table>
                             <p style="font-size:11px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
                           </div>`);
-                        }}>🧾 Slip</button>
+                        }}> Slip</button>
                         {isHRAdmin && p.status === 'Processed' && (
                           <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
                             setPayrolls(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Paid', paymentDate: today() } : x));
                             addActivity('Payroll', `Salary paid: ${p.empName}`, currentUser?.name || '', `${monthNames[p.month - 1]} ${p.year}`);
-                          }}>💰 Mark Paid</button>
+                          }}> Mark Paid</button>
                         )}
                       </div>
                     </div>
                   </div>
                 ))}
                 {payrolls.filter(p => p.month === payrollMonth + 1 && p.year === payrollYear).length === 0 && (
-                  <div className="placeholder"><div className="ph-icon">💰</div><div className="ph-title">No payroll records for {monthNames[payrollMonth]} {payrollYear}</div></div>
+                  <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No payroll records for {monthNames[payrollMonth]} {payrollYear}</div></div>
                 )}
               </div>
             </>
@@ -753,12 +738,12 @@ export default function HR() {
           {view === 'performance' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>⭐ Performance Management (KPI & Reviews)</div>
+                <div className="section-label" style={{ margin: 0 }}> Performance Management (KPI & Reviews)</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
                     printContent('Performance Reviews', `<table><thead><tr><th>Employee</th><th>Dept</th><th>Period</th><th>KPI Score</th><th>Rating</th><th>Targets</th></tr></thead>
                     <tbody>${performances.map(p => `<tr><td>${p.empName}</td><td>${p.dept}</td><td>${monthNames[p.month - 1]} ${p.year}</td><td>${p.kpiScore}%</td><td><span class="badge badge-${p.rating === 'Excellent' ? 'green' : p.rating === 'Good' ? 'blue' : p.rating === 'Average' ? 'gold' : 'red'}">${p.rating}</span></td><td>${p.targetsAchieved}/${p.targetsTotal}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('performance'); }}>+ New Review</button>}
                 </div>
               </div>
@@ -797,21 +782,35 @@ export default function HR() {
                           <span style={{ fontSize: 16, fontWeight: 700, color: pr.kpiScore >= 90 ? '#1A6B4A' : pr.kpiScore >= 75 ? '#005172' : '#EA580C' }}>{pr.kpiScore}%</span>
                         </div>
                         <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 11 }}>
-                          <span>🎯 Targets: {pr.targetsAchieved}/{pr.targetsTotal}</span>
-                          <span>👤 Reviewed by: {pr.reviewedBy}</span>
-                          <span>📅 {pr.reviewDate}</span>
+                          <span> Targets: {pr.targetsAchieved}/{pr.targetsTotal}</span>
+                          <span> Reviewed by: {pr.reviewedBy}</span>
+                          <span> {pr.reviewDate}</span>
                         </div>
                         {pr.managerFeedback && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4, fontStyle: 'italic' }}>"{pr.managerFeedback}"</div>}
                       </div>
                       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         {statusBadge(pr.rating)}
-                        {isHRAdmin && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(pr.id); setShowForm('performance'); }}>✏️</button>}
+                        {isHRAdmin && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(pr.id); setShowForm('performance'); }}></button>}
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
             </>
+          )}
+
+          {/* ─── CALENDAR ─── */}
+          {view === 'calendar' && (
+            <CalendarView
+              moduleName="HR"
+              lsKey="hr_calendar"
+              eventTypes={[
+                { type: 'Leave', color: '#A85622', icon: '' },
+                { type: 'Review', color: '#6366F1', icon: '' },
+                { type: 'Training', color: '#0D9488', icon: '' },
+                { type: 'Meeting', color: '#005172', icon: '' },
+              ]}
+            />
           )}
 
         </div>
@@ -960,6 +959,10 @@ function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
   const [nationality, setNationality] = useState(editEmployee?.nationality || 'UAE');
   const [visa, setVisa] = useState(editEmployee?.visa || 'Citizen');
   const [join, setJoin] = useState(editEmployee?.join || '');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !dept || !role) return;
@@ -967,13 +970,13 @@ function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
       id: editEmployee?.id || '', name, dept, role, nationality, visa, status, email, phone, join,
       tasks: editEmployee?.tasks || 0, perf: editEmployee?.perf || 0,
       color: editEmployee?.color || ['#005172','#1A6B4A','#EA580C','#6366F1','#A85622','#6E6A28','#DC2626','#4B471A'][Math.floor(Math.random() * 8)],
-      access: editEmployee?.access || {},
+      access: editEmployee?.access || {}, description, files: [...files, ...filesB, ...filesC],
     });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editEmployee ? '✏️ Edit Employee' : '👤 Add Employee'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editEmployee ? ' Edit Employee' : ' Add Employee'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Full Name *</label><input className="form-input" value={name} onChange={e => setName(e.target.value)} required /></div>
@@ -1009,6 +1012,10 @@ function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
               </select>
             </div>
           </div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editEmployee ? 'Update' : 'Add Employee'}</button></div>
         </form>
       </div>
@@ -1024,6 +1031,10 @@ function LeaveForm({ employees, leaveBalances, onSave, onClose }: {
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
   const [reason, setReason] = useState('');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const emp = employees.find(e => e.id === empId);
   const days = Math.max(1, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86400000) + 1);
   const bl = empId ? leaveBalances[empId] : null;
@@ -1034,13 +1045,13 @@ function LeaveForm({ employees, leaveBalances, onSave, onClose }: {
     e.preventDefault();
     if (!empId || days <= 0) return;
     if (days > remaining) { alert(`Insufficient ${type} balance. Remaining: ${remaining} days`); return; }
-    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', type, from, to, days, reason });
+    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', type, from, to, days, reason, description, files: [...files, ...filesB, ...filesC] });
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">🏖️ New Leave Request</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> New Leave Request</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1058,8 +1069,12 @@ function LeaveForm({ employees, leaveBalances, onSave, onClose }: {
             <div className="form-group"><label className="form-label">From *</label><input className="form-input" type="date" value={from} onChange={e => setFrom(e.target.value)} required /></div>
             <div className="form-group"><label className="form-label">To *</label><input className="form-input" type="date" value={to} min={from} onChange={e => setTo(e.target.value)} required /></div>
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}>📅 {days} day{days > 1 ? 's' : ''} · ⚖️ Remaining {type} balance: {remaining} days</div>
+          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}> {days} day{days > 1 ? 's' : ''} ·  Remaining {type} balance: {remaining} days</div>
           <div className="form-group"><label className="form-label">Reason</label><textarea className="form-input" rows={3} value={reason} onChange={e => setReason(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Submit Leave</button></div>
         </form>
       </div>
@@ -1073,16 +1088,19 @@ function ServiceRequestForm({ employees, onSave, onClose }: {
   const [empId, setEmpId] = useState(employees[0]?.id || '');
   const [type, setType] = useState<HRServiceRequest['type']>('Salary Certificate');
   const [details, setDetails] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const emp = employees.find(e => e.id === empId);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!empId || !details) return;
-    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', type, details, requiresManager: type === 'Attendance Correction' || type === 'Resignation', });
+    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', type, details, requiresManager: type === 'Attendance Correction' || type === 'Resignation', files: [...files, ...filesB, ...filesC] });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">📋 New Service Request</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> New Service Request</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1097,6 +1115,9 @@ function ServiceRequestForm({ employees, onSave, onClose }: {
             </select>
           </div>
           <div className="form-group"><label className="form-label">Details *</label><textarea className="form-input" rows={4} value={details} onChange={e => setDetails(e.target.value)} required placeholder="Describe your request..." /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Submit Request</button></div>
         </form>
       </div>
@@ -1116,18 +1137,21 @@ function JobForm({ editJob, onSave, onClose }: {
   const [salaryRange, setSalaryRange] = useState(editJob?.salaryRange || '');
   const [description, setDescription] = useState(editJob?.description || '');
   const [status, setStatus] = useState(editJob?.status || 'Open');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !department) return;
     onSave({
       title, department, requiredSkills: skills.split(',').map(s => s.trim()).filter(Boolean),
-      experience, type: type as JobPosting['type'], openings, salaryRange, status: status as JobPosting['status'], description,
+      experience, type: type as JobPosting['type'], openings, salaryRange, status: status as JobPosting['status'], description, files: [...files, ...filesB, ...filesC],
     });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editJob ? '✏️ Edit Job' : '🎯 Post New Job'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editJob ? ' Edit Job' : ' Post New Job'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Job Title *</label><input className="form-input" value={title} onChange={e => setTitle(e.target.value)} required /></div>
@@ -1158,6 +1182,9 @@ function JobForm({ editJob, onSave, onClose }: {
             </div>
           </div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={3} value={description} onChange={e => setDescription(e.target.value)} /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editJob ? 'Update' : 'Post Job'}</button></div>
         </form>
       </div>
@@ -1175,15 +1202,19 @@ function CandidateForm({ jobs, jobId, onSave, onClose }: {
   const [cvName, setCvName] = useState('');
   const [interviewDate, setInterviewDate] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !email || !selectedJob) return;
-    onSave({ jobId: selectedJob, name, email, phone, cvName, cvData: '', interviewDate, interviewStatus: 'New', feedback, rating: 0 });
+    onSave({ jobId: selectedJob, name, email, phone, cvName, cvData: '', interviewDate, interviewStatus: 'New', feedback, rating: 0, description, files: [...files, ...filesB, ...filesC] });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">➕ Add Candidate</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> Add Candidate</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Job *</label>
             <select className="form-select" value={selectedJob} onChange={e => setSelectedJob(e.target.value)} required>
@@ -1200,6 +1231,10 @@ function CandidateForm({ jobs, jobId, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Interview Date</label><input className="form-input" type="date" value={interviewDate} onChange={e => setInterviewDate(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Feedback</label><textarea className="form-input" rows={2} value={feedback} onChange={e => setFeedback(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Add Candidate</button></div>
         </form>
       </div>
@@ -1216,17 +1251,21 @@ function PayrollForm({ employees, month, year, onSave, onClose }: {
   const [overtime, setOvertime] = useState(0);
   const [bonus, setBonus] = useState(0);
   const [deductions, setDeductions] = useState(0);
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const emp = employees.find(e => e.id === empId);
   const netPay = basic + allowances + overtime + bonus - deductions;
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!empId || basic <= 0) return;
-    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', month, year, basic, allowances, overtime, bonus, deductions, netPay });
+    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', month, year, basic, allowances, overtime, bonus, deductions, netPay, description, files: [...files, ...filesB, ...filesC] });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">💰 Add Payroll Record</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> Add Payroll Record</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1243,6 +1282,10 @@ function PayrollForm({ employees, month, year, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Deductions</label><input className="form-input" type="number" min={0} value={deductions || ''} onChange={e => setDeductions(Number(e.target.value))} /></div>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#005172', marginBottom: 12 }}>Net Pay: {formatCurrency(netPay)}</div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Save Payroll</button></div>
         </form>
       </div>
@@ -1260,17 +1303,21 @@ function PerformanceForm({ editReview, employees, onSave, onClose }: {
   const [feedback, setFeedback] = useState(editReview?.managerFeedback || '');
   const [targetsAchieved, setTargetsAchieved] = useState(editReview?.targetsAchieved || 0);
   const [targetsTotal, setTargetsTotal] = useState(editReview?.targetsTotal || 0);
+  const [description, setDescription] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
   const emp = employees.find(e => e.id === empId);
   const rating = kpiScore >= 90 ? 'Excellent' : kpiScore >= 75 ? 'Good' : kpiScore >= 60 ? 'Average' : 'Needs Improvement';
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!empId || kpiScore <= 0) return;
-    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', month, year, kpiScore, managerFeedback: feedback, rating: rating as PerformanceReview['rating'], targetsAchieved, targetsTotal, reviewedBy: '', reviewDate: today() });
+    onSave({ empId, empName: emp?.name || '', dept: emp?.dept || '', month, year, kpiScore, managerFeedback: feedback, rating: rating as PerformanceReview['rating'], targetsAchieved, targetsTotal, reviewedBy: '', reviewDate: today(), description, files: [...files, ...filesB, ...filesC] });
   };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editReview ? '✏️ Edit Review' : '⭐ New Performance Review'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editReview ? ' Edit Review' : ' New Performance Review'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1298,6 +1345,10 @@ function PerformanceForm({ editReview, employees, onSave, onClose }: {
             <div className="form-group"><label className="form-label">Total Targets</label><input className="form-input" type="number" min={0} value={targetsTotal || ''} onChange={e => setTargetsTotal(Number(e.target.value))} /></div>
           </div>
           <div className="form-group"><label className="form-label">Manager Feedback</label><textarea className="form-input" rows={3} value={feedback} onChange={e => setFeedback(e.target.value)} /></div>
+          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
+          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editReview ? 'Update' : 'Save Review'}</button></div>
         </form>
       </div>
@@ -1330,7 +1381,7 @@ function AttendanceForm({ employees, onSave, onClose }: {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">⏰ Record Attendance</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> Record Attendance</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Employee *</label>
             <select className="form-select" value={empId} onChange={e => setEmpId(e.target.value)} required>
@@ -1347,7 +1398,7 @@ function AttendanceForm({ employees, onSave, onClose }: {
               <option value="Present">Present</option><option value="Late">Late</option><option value="Absent">Absent</option><option value="Half Day">Half Day</option>
             </select>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>⏱️ {totalHours.toFixed(1)}h · {checkIn > '08:00' ? '⚠️ Late' : '✅ On time'} · Overtime: {Math.max(0, calc('16:00', checkOut)).toFixed(1)}h</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}> {totalHours.toFixed(1)}h · {checkIn > '08:00' ? ' Late' : ' On time'} · Overtime: {Math.max(0, calc('16:00', checkOut)).toFixed(1)}h</div>
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Record</button></div>
         </form>
       </div>

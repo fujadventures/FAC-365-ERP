@@ -1,6 +1,12 @@
 'use client';
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import CertificateDocument from './docs/CertificateDocument';
+import InvoiceDocument from './docs/InvoiceDocument';
+import { PermitApplication, LETTERHEAD, today } from './docs/types';
+import CalendarView from '@/components/ui/CalendarView';
+import type { CalEventType } from '@/components/ui/CalendarView';
 
 /* ─── Types ─── */
 type PermitAppStatus = 'Draft' | 'Submitted' | 'Docs Verified' | 'Manager Approved' | 'Payment Pending' | 'Issued' | 'Rejected' | 'Expired';
@@ -9,28 +15,6 @@ type GuideStatus = 'Pending' | 'Approved' | 'Rejected' | 'Expired';
 type GovStatus = 'Open' | 'In Review' | 'Responded' | 'Completed';
 type ComplaintStatus = 'Open' | 'Assigned' | 'Investigation' | 'Resolved' | 'Closed';
 type ComplaintCat = 'Trail Complaint' | 'Guide Complaint' | 'Company Complaint' | 'Safety Issue' | 'Suggestion';
-
-interface PermitApplication {
-  id: string;
-  type: 'new' | 'renewal';
-  category: 'One Year' | 'One Day';
-  company: string;
-  tradeLicense: string;
-  permitNo: string;
-  contact: string;
-  email: string;
-  mobile: string;
-  activities: string;
-  expiryDate: string;
-  attachments: string[];
-  status: PermitAppStatus;
-  submittedDate: string;
-  issuedDate: string;
-  paymentDate: string;
-  notes: string;
-  revenue: number;
-  invoice: string;
-}
 
 interface EventPermit {
   id: string;
@@ -105,17 +89,18 @@ interface Complaint {
   closedDate: string;
 }
 
-type ServiceView = 'dashboard' | 'permits' | 'events' | 'guides' | 'tourism' | 'government' | 'complaints';
+type ServiceView = 'dashboard' | 'permits' | 'events' | 'guides' | 'tourism' | 'government' | 'complaints' | 'calendar';
 type TabItem = { id: ServiceView; label: string; icon: string };
 
 const VIEW_TABS: TabItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '📊' },
-  { id: 'permits', label: 'Permit', icon: '📋' },
-  { id: 'events', label: 'Event Permits', icon: '🎪' },
-  { id: 'guides', label: 'Guides', icon: '🧭' },
-  { id: 'tourism', label: 'Tourism Companies', icon: '🏢' },
-  { id: 'government', label: 'Gov Requests', icon: '🏛️' },
-  { id: 'complaints', label: 'Complaints', icon: '📢' },
+  { id: 'dashboard', label: 'Dashboard', icon: '' },
+  { id: 'permits', label: 'Permit', icon: '' },
+  { id: 'events', label: 'Event Permits', icon: '' },
+  { id: 'guides', label: 'Guides', icon: '' },
+  { id: 'tourism', label: 'Tourism Companies', icon: '' },
+  { id: 'government', label: 'Gov Requests', icon: '' },
+  { id: 'complaints', label: 'Complaints', icon: '' },
+  { id: 'calendar', label: 'Calendar', icon: '' },
 ];
 
 const ACT_CATS = [
@@ -127,8 +112,6 @@ const DEPARTMENTS = ['Permits', 'Rangers', 'Safety', 'Operations', 'Management']
 const SPECIALIZATIONS = ['Rock Climbing', 'Hiking', 'Mountain Biking', 'Canyoning', 'Trail Running', 'Via Ferrata', 'General Adventure'];
 const COMPLAINT_CATS: ComplaintCat[] = ['Trail Complaint', 'Guide Complaint', 'Company Complaint', 'Safety Issue', 'Suggestion'];
 const GVT_TYPES: GovRequest['requestType'][] = ['Event Coordination', 'Trail Access Request', 'Data Request', 'Inspection Request', 'Permit Verification'];
-
-function today() { return new Date().toISOString().slice(0, 10); }
 
 /* ─── Seed Data ─── */
 const SEED_PERMITS: PermitApplication[] = [
@@ -215,18 +198,18 @@ function statusBadge(s: string) {
 /* ─── Helpers ─── */
 function svcIcon(v: string) {
   const map: Record<string, string> = {
-    'Event Coordination': '🎪', 'Trail Access Request': '🥾', 'Data Request': '📊', 'Inspection Request': '🔍', 'Permit Verification': '✅',
-    'Trail Complaint': '🥾', 'Guide Complaint': '🧭', 'Company Complaint': '🏢', 'Safety Issue': '🛡️', Suggestion: '💡',
+    'Event Coordination': '', 'Trail Access Request': '🥾', 'Data Request': '', 'Inspection Request': '🔍', 'Permit Verification': '',
+    'Trail Complaint': '🥾', 'Guide Complaint': '', 'Company Complaint': '', 'Safety Issue': '🛡️', Suggestion: '💡',
     'Rock Climbing': '🧗', Hiking: '🥾', 'Mountain Biking': '🚵', Camping: '⛺', 'Zip Lining': '🪂', Canyoning: '🌊', Scrambling: '🪨',
     'Trail Running': '🏃', Kayaking: '🛶', 'Via Ferrata': '⛓️', 'General Adventure': '🏔️',
   };
-  return map[v] || '📋';
+  return map[v] || '';
 }
 
 export default function Services() {
   const { currentUser } = useERP();
   const [view, setView] = useState<ServiceView>('dashboard');
-  const [search, setSearch] = useState('');
+
 
   /* ─── State for each service ─── */
   const [permits, setPermits] = useState<PermitApplication[]>(() => {
@@ -278,6 +261,7 @@ export default function Services() {
   const [permitSub, setPermitSub] = useState<'applications' | 'management' | 'oneDay' | 'oneYear'>('management');
   const [permitDetail, setPermitDetail] = useState<string | null>(null);
   const [formState, setFormState] = useState<any>(null);
+  const [printDoc, setPrintDoc] = useState<{ type: 'cert' | 'inv'; permit: PermitApplication } | null>(null);
 
   /* ─── Auto-persist ─── */
   useEffect(() => { localStorage.setItem('svc_permits', JSON.stringify(permits)); }, [permits]);
@@ -348,7 +332,7 @@ export default function Services() {
     if (showForm === 'permits') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600, background: '#DAD7CB', borderRadius: 16, border: '1px solid #C4C0B2', boxShadow: '0 24px 64px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div className="modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid #C4C0B2', display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#2A2510' }}>
-          <span style={{ fontWeight: 700, fontSize: 14 }}>📋 {editId ? 'Edit' : 'New'} Permit Application</span>
+          <span style={{ fontWeight: 700, fontSize: 14 }}> {editId ? 'Edit' : 'New'} Permit Application</span>
           <button onClick={close} style={{ background: 'rgba(42,37,16,0.08)', border: 'none', borderRadius: 8, padding: '4px 10px', cursor: 'pointer', fontSize: 16, color: '#2A2510', fontWeight: 600 }}>✕</button>
         </div>
         <div className="modal-body" style={{ padding: 20, display:'flex', flexDirection:'column', gap:12, fontSize:12, color: '#2A2510', maxHeight: '65vh', overflowY: 'auto' }}>
@@ -362,7 +346,7 @@ export default function Services() {
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Permit Category</label><div style={{ display:'flex', gap:6 }}>{['One Year','One Day'].map(c => (
             <button key={c} onClick={() => setPf(p => ({...p, category: c as 'One Year' | 'One Day'}))}
-              style={{ padding:'3px 16px', borderRadius:14, fontSize:11, border:`1px solid ${pf.category===c?'#005172':'#C4C0B2'}`, background:pf.category===c?'#005172':'transparent', color:pf.category===c?'#fff':'#5A5640', cursor:'pointer', fontWeight:pf.category===c?700:400 }}>{c==='One Year'?'📅 One Year Permit':'☀️ One Day Permit'}</button>
+              style={{ padding:'3px 16px', borderRadius:14, fontSize:11, border:`1px solid ${pf.category===c?'#005172':'#C4C0B2'}`, background:pf.category===c?'#005172':'transparent', color:pf.category===c?'#fff':'#5A5640', cursor:'pointer', fontWeight:pf.category===c?700:400 }}>{c==='One Year'?' One Year Permit':' One Day Permit'}</button>
           ))}</div></div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Activity Types</label>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{ACT_CATS.map(a => (
@@ -391,7 +375,7 @@ export default function Services() {
 
     if (showForm === 'events') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
-        <div className="modal-header"><span>🎪 {editId ? 'Edit' : 'New'} Event Permit</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-header"><span> {editId ? 'Edit' : 'New'} Event Permit</span><button className="btn-close" onClick={close}>✕</button></div>
         <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Event Name</label><input className="form-input" value={ef.eventName} onChange={e => setEf(p => ({...p, eventName:e.target.value}))} /></div>
@@ -417,7 +401,7 @@ export default function Services() {
 
     if (showForm === 'guides') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
-        <div className="modal-header"><span>🧭 {editId ? 'Edit' : 'Register'} Guide</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-header"><span> {editId ? 'Edit' : 'Register'} Guide</span><button className="btn-close" onClick={close}>✕</button></div>
         <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Full Name</label><input className="form-input" value={gf.name} onChange={e => setGf(p => ({...p, name:e.target.value}))} /></div>
@@ -449,7 +433,7 @@ export default function Services() {
 
     if (showForm === 'tourism') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
-        <div className="modal-header"><span>🏢 {editId ? 'Edit' : 'New'} Tourism Company</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-header"><span> {editId ? 'Edit' : 'New'} Tourism Company</span><button className="btn-close" onClick={close}>✕</button></div>
         <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Company Name</label><input className="form-input" value={tpf.name} onChange={e => setTpf(p => ({...p, name:e.target.value}))} /></div>
@@ -474,7 +458,7 @@ export default function Services() {
 
     if (showForm === 'government') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
-        <div className="modal-header"><span>🏛️ {editId ? 'Edit' : 'New'} Government Request</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-header"><span> {editId ? 'Edit' : 'New'} Government Request</span><button className="btn-close" onClick={close}>✕</button></div>
         <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Entity</label><input className="form-input" value={gvf.entity} onChange={e => setGvf(p => ({...p, entity:e.target.value}))} /></div>
@@ -511,7 +495,7 @@ export default function Services() {
 
     if (showForm === 'complaints') return (
       <div className="modal-overlay" onClick={close}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth:500 }}>
-        <div className="modal-header"><span>📢 {editId ? 'Edit' : 'New'} Complaint</span><button className="btn-close" onClick={close}>✕</button></div>
+        <div className="modal-header"><span> {editId ? 'Edit' : 'New'} Complaint</span><button className="btn-close" onClick={close}>✕</button></div>
         <div className="modal-body" style={{ display:'flex', flexDirection:'column', gap:10, fontSize:12 }}>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
             <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Name</label><input className="form-input" value={cf.name} onChange={e => setCf(p => ({...p, name:e.target.value}))} /></div>
@@ -554,29 +538,29 @@ export default function Services() {
   function renderDashboard() {
     return (
       <>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10, marginBottom: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 20 }}>
           {[
-            { label: 'Total Applications', value: metrics.totalPermits, icon: '📋', color: '#1A6B4A' },
+            { label: 'Total Applications', value: metrics.totalPermits, icon: '', color: '#1A6B4A' },
             { label: 'Pending Apps', value: metrics.pendingPermits, icon: '⏳', color: '#EA580C' },
-            { label: 'Approved Permits', value: metrics.approvedPermits, icon: '✅', color: '#0D9488' },
-            { label: 'Expired Permits', value: metrics.expiredPermits, icon: '⚠️', color: '#DC2626' },
-            { label: 'Active Guides', value: metrics.activeGuides, icon: '🧭', color: '#2563EB' },
-            { label: 'Active Companies', value: metrics.activeCompanies, icon: '🏢', color: '#7A3B15' },
-            { label: 'Pending Events', value: metrics.pendingEvents, icon: '🎪', color: '#EA580C' },
-            { label: 'Complaints Open', value: metrics.complaintsOpen, icon: '📢', color: '#DC2626' },
-            { label: 'Complaints Closed', value: metrics.complaintsClosed, icon: '✅', color: '#1A6B4A' },
-            { label: 'Gov Requests Open', value: metrics.openGovReqs, icon: '🏛️', color: '#2563EB' },
+            { label: 'Approved Permits', value: metrics.approvedPermits, icon: '', color: '#0D9488' },
+            { label: 'Expired Permits', value: metrics.expiredPermits, icon: '', color: '#DC2626' },
+            { label: 'Active Guides', value: metrics.activeGuides, icon: '', color: '#2563EB' },
+            { label: 'Active Companies', value: metrics.activeCompanies, icon: '', color: '#7A3B15' },
+            { label: 'Pending Events', value: metrics.pendingEvents, icon: '', color: '#EA580C' },
+            { label: 'Complaints Open', value: metrics.complaintsOpen, icon: '', color: '#DC2626' },
+            { label: 'Complaints Closed', value: metrics.complaintsClosed, icon: '', color: '#1A6B4A' },
+            { label: 'Gov Requests Open', value: metrics.openGovReqs, icon: '', color: '#2563EB' },
           ].map(m => (
-            <div key={m.label} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${m.color}` }}>
-              <div style={{ fontSize: 24 }}>{m.icon}</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: m.color }}>{m.value}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.label}</div>
+            <div key={m.label} className="stat-tile" style={{ borderTop: `3px solid ${m.color}` }}>
+              <div className="stat-icon">{m.icon}</div>
+              <div className="stat-val" style={{ color: m.color }}>{m.value}</div>
+              <div className="stat-lbl">{m.label}</div>
             </div>
           ))}
         </div>
 
         {/* Calendar Section: expiring permits, events, certs */}
-        <div className="section-label" style={{ marginBottom: 10 }}>📅 Upcoming Dates</div>
+        <div className="section-label" style={{ marginBottom: 10 }}> Upcoming Dates</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, marginBottom: 20 }}>
           {/* Expiring Permits */}
           <div className="card-sm">
@@ -590,7 +574,7 @@ export default function Services() {
           </div>
           {/* Upcoming Events */}
           <div className="card-sm">
-            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🎪 Upcoming Events</div>
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}> Upcoming Events</div>
             {events.filter(e => e.eventDate >= today()).sort((a, b) => a.eventDate.localeCompare(b.eventDate)).slice(0, 3).map(e => (
               <div key={e.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                 <span>{e.eventName}</span>
@@ -600,7 +584,7 @@ export default function Services() {
           </div>
           {/* Expiring Guide Certs */}
           <div className="card-sm">
-            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🧭 Guide Certs Expiring</div>
+            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}> Guide Certs Expiring</div>
             {guides.filter(g => g.expiryDate && g.expiryDate >= today() && g.expiryDate <= '2026-12-31').slice(0, 3).map(g => (
               <div key={g.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                 <span>{g.name}</span>
@@ -620,10 +604,10 @@ export default function Services() {
             <div key={p.id} className="card-sm" style={{ borderLeft: '3px solid #6B7280', fontSize: 11 }}>📝 Draft application: {p.company} ({p.id}) — missing documents</div>
           ))}
           {complaints.filter(c => c.status === 'Open').slice(0, 2).map(c => (
-            <div key={c.id} className="card-sm" style={{ borderLeft: '3px solid #DC2626', fontSize: 11 }}>📢 New {c.category.toLowerCase()} — {c.name}</div>
+            <div key={c.id} className="card-sm" style={{ borderLeft: '3px solid #DC2626', fontSize: 11 }}> New {c.category.toLowerCase()} — {c.name}</div>
           ))}
           {guides.filter(g => g.status === 'Pending').slice(0, 2).map(g => (
-            <div key={g.id} className="card-sm" style={{ borderLeft: '3px solid #2563EB', fontSize: 11 }}>🧭 Pending guide registration: {g.name}</div>
+            <div key={g.id} className="card-sm" style={{ borderLeft: '3px solid #2563EB', fontSize: 11 }}> Pending guide registration: {g.name}</div>
           ))}
         </div>
       </>
@@ -638,19 +622,17 @@ export default function Services() {
     emptyIcon: string,
     emptyMsg: string,
   ) {
-    const filtered = search ? items.filter(i => JSON.stringify(i).toLowerCase().includes(search.toLowerCase())) : items;
     return (
       <>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div className="section-label" style={{ margin: 0 }}>{VIEW_TABS.find(t => t.id === type)?.icon} {VIEW_TABS.find(t => t.id === type)?.label} ({items.length})</div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 Search..." />
             <button className="btn-primary" onClick={() => { setEditId(null); setShowForm(type); }}>+ New</button>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 10 }}>
-          {filtered.length === 0 && <div className="placeholder" style={{ gridColumn: '1/-1' }}><div className="ph-icon">{emptyIcon}</div><div className="ph-title">{emptyMsg}</div></div>}
-          {filtered.map((item, i) => <div key={item.id || i} style={{ display: 'contents' }}>{renderItem(item, i)}</div>)}
+          {items.length === 0 && <div className="placeholder" style={{ gridColumn: '1/-1' }}><div className="ph-icon">{emptyIcon}</div><div className="ph-title">{emptyMsg}</div></div>}
+          {items.map((item, i) => <div key={item.id || i} style={{ display: 'contents' }}>{renderItem(item, i)}</div>)}
         </div>
       </>
     );
@@ -663,24 +645,13 @@ export default function Services() {
 
   return (
     <div className="module-content">
-      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#0D9488,#0F766E)', marginBottom: 20 }}>
-        <div className="dept-hero-content">
-          <div className="dept-hero-title">🤝 Services Portal {currentUser && <span style={{ fontSize: 12, fontWeight: 400, opacity: 0.7 }}>— {currentUser.name}</span>}</div>
-          <div className="dept-hero-sub">Permit issuance · Event management · Guide registration · Citizen services</div>
-          <div className="dept-hero-stats">
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{permits.length}</span><span className="dept-hero-stat-lbl">Permits</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingPermits}</span><span className="dept-hero-stat-lbl">Pending</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{activeGuides}</span><span className="dept-hero-stat-lbl">Active Guides</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{openComp}</span><span className="dept-hero-stat-lbl">Open Complaints</span></div>
-          </div>
-        </div>
-      </div>
+      <ModuleHeader moduleId="services" />
 
       <div style={{ display: 'flex', gap: 20 }}>
         <div style={{ width: 160, flexShrink: 0 }}>
           <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
             {VIEW_TABS.map(v => (
-              <button key={v.id} onClick={() => { setView(v.id); setSearch(''); }} style={{
+              <button key={v.id} onClick={() => { setView(v.id); }} style={{
                 display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
                 background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
                 color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
@@ -702,10 +673,10 @@ export default function Services() {
           {/* Permit sub-tabs */}
           <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
             {[
-              { id: 'management', label: 'Permit Management', icon: '📊' },
-              { id: 'applications', label: 'Applications', icon: '📋' },
-              { id: 'oneYear', label: 'One Year', icon: '📅' },
-              { id: 'oneDay', label: 'One Day', icon: '☀️' },
+              { id: 'management', label: 'Permit Management', icon: '' },
+              { id: 'applications', label: 'Applications', icon: '' },
+              { id: 'oneYear', label: 'One Year', icon: '' },
+              { id: 'oneDay', label: 'One Day', icon: '' },
             ].map(t => (
               <button key={t.id} onClick={() => setPermitSub(t.id as typeof permitSub)}
                 style={{ padding: '6px 16px', borderRadius: 20, fontSize: 12, border: 'none', cursor: 'pointer',
@@ -734,12 +705,12 @@ export default function Services() {
                 {/* Stats grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
                   {[
-                    { label: 'Total Permits', value: permits.length, icon: '📋', color: '#0D9488' },
-                    { label: 'Issued', value: issued.length, icon: '✅', color: '#1A6B4A' },
+                    { label: 'Total Permits', value: permits.length, icon: '', color: '#0D9488' },
+                    { label: 'Issued', value: issued.length, icon: '', color: '#1A6B4A' },
                     { label: 'Pending Review', value: pending.length, icon: '⏳', color: '#EA580C' },
-                    { label: 'Expired', value: expired.length, icon: '⚠️', color: '#DC2626' },
-                    { label: 'One Year Permits', value: oneYear.length, icon: '📅', color: '#2563EB' },
-                    { label: 'One Day Permits', value: oneDay.length, icon: '☀️', color: '#7A3B15' },
+                    { label: 'Expired', value: expired.length, icon: '', color: '#DC2626' },
+                    { label: 'One Year Permits', value: oneYear.length, icon: '', color: '#2563EB' },
+                    { label: 'One Day Permits', value: oneDay.length, icon: '', color: '#7A3B15' },
                   ].map(m => (
                     <div key={m.label} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${m.color}` }}>
                       <div style={{ fontSize: 20 }}>{m.icon}</div>
@@ -751,10 +722,10 @@ export default function Services() {
 
                 {/* One Year vs One Day breakdown */}
                 <div className="card-sm" style={{ padding: 14 }}>
-                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 8 }}>📊 Permit Category Breakdown</div>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 8 }}> Permit Category Breakdown</div>
                   <div style={{ display: 'flex', gap: 20 }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#2563EB', marginBottom: 4 }}>📅 One Year Permits ({oneYear.length})</div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#2563EB', marginBottom: 4 }}> One Year Permits ({oneYear.length})</div>
                       {oneYear.slice(0, 4).map(p => (
                         <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                           <span>{p.company}</span>
@@ -763,7 +734,7 @@ export default function Services() {
                       ))}
                     </div>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#7A3B15', marginBottom: 4 }}>☀️ One Day Permits ({oneDay.length})</div>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#7A3B15', marginBottom: 4 }}> One Day Permits ({oneDay.length})</div>
                       {oneDay.slice(0, 4).map(p => (
                         <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                           <span>{p.company}</span>
@@ -776,10 +747,10 @@ export default function Services() {
 
                 {/* Expiring soon */}
                 <div className="card-sm" style={{ padding: 14 }}>
-                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>⚠️ Permits Expiring Soon</div>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}> Permits Expiring Soon</div>
                   {permits.filter(p => p.expiryDate && p.expiryDate >= today() && p.expiryDate <= '2026-12-31').sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)).slice(0, 5).map(p => (
                     <div key={p.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{p.company} <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>({p.category === 'One Year' ? '📅 1Y' : '☀️ 1D'})</span></span>
+                      <span>{p.company} <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>({p.category === 'One Year' ? ' 1Y' : ' 1D'})</span></span>
                       <span style={{ color: '#EA580C', fontWeight: 600 }}>{p.expiryDate}</span>
                     </div>
                   ))}
@@ -792,7 +763,7 @@ export default function Services() {
             const data = permitSub === 'oneYear' ? permits.filter(p => p.category === 'One Year')
               : permitSub === 'oneDay' ? permits.filter(p => p.category === 'One Day')
               : permits;
-            const icon = permitSub === 'oneYear' ? '📅' : permitSub === 'oneDay' ? '☀️' : '📋';
+            const icon = permitSub === 'oneYear' ? '' : permitSub === 'oneDay' ? '' : '';
             const empty = permitSub === 'oneYear' ? 'No one-year permits' : permitSub === 'oneDay' ? 'No one-day permits' : 'No permit applications';
             return data.length === 0 ? (
               <div className="placeholder"><div className="ph-icon">{icon}</div><div className="ph-title">{empty}</div></div>
@@ -819,7 +790,7 @@ export default function Services() {
                           <td style={{ padding: '8px 10px', fontWeight: 600, whiteSpace: 'nowrap' }}>{p.id}</td>
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.company}</td>
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.type === 'new' ? 'New' : 'Renewal'}</td>
-                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.category === 'One Year' ? '📅 1 Year' : '☀️ 1 Day'}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.category === 'One Year' ? ' 1 Year' : ' 1 Day'}</td>
                           <td style={{ padding: '8px 10px' }}>{statusBadge(p.status)}</td>
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', color: p.expiryDate && p.expiryDate < today() ? '#DC2626' : 'inherit' }}>{p.expiryDate || '—'}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{(p.revenue || 0).toLocaleString()}</td>
@@ -828,7 +799,7 @@ export default function Services() {
                             <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                               <button className="btn-sm" style={{ fontSize: 9, background: 'var(--burnt-lt)', color: 'var(--burnt)' }} onClick={() => { setEditId(p.id); setShowForm('permits'); }}>✎</button>
                               <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => { if (confirm('Delete this permit?')) setPermits(prev => prev.filter(x => x.id !== p.id)); }}>✕</button>
-                              {p.status === 'Submitted' && <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setPermits(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Docs Verified' as PermitAppStatus } : x))}>✅</button>}
+                              {p.status === 'Submitted' && <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setPermits(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Docs Verified' as PermitAppStatus } : x))}></button>}
                             </div>
                           </td>
                         </tr>
@@ -846,78 +817,153 @@ export default function Services() {
             if (!p) return null;
             const close = () => setPermitDetail(null);
             return (
-              <div className="modal-overlay" onClick={close}>
-                <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 700, background: 'var(--card)', borderRadius: 16, border: '1px solid var(--card-border)', boxShadow: '0 24px 64px rgba(0,0,0,.4)' }}>
-                  <div className="modal-header" style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="modal-overlay" onClick={close} style={{ backdropFilter: 'blur(4px)', background: 'rgba(42,37,16,0.5)' }}>
+                <div className="modal" onClick={e => e.stopPropagation()} style={{
+                  maxWidth: 720, background: '#DAD7CB', borderRadius: 16,
+                  border: '1px solid #C4C0B2', boxShadow: '0 24px 64px rgba(0,0,0,.4)',
+                  display: 'flex', flexDirection: 'column', overflow: 'hidden',
+                }}>
+                  {/* Header */}
+                  <div style={{
+                    padding: '16px 20px', borderBottom: '1px solid #C4C0B2',
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    background: '#005172', color: '#fff',
+                  }}>
                     <span style={{ fontWeight: 700, fontSize: 14 }}>📄 {p.id} — {p.company}</span>
-                    <button onClick={close} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-sub)' }}>✕</button>
+                    <button onClick={close} style={{
+                      background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: 8,
+                      padding: '4px 10px', cursor: 'pointer', fontSize: 16, color: '#fff', fontWeight: 600,
+                    }}>✕</button>
                   </div>
-                  <div className="modal-body" style={{ padding: 20, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '70vh', overflowY: 'auto' }}>
-                    {/* Info grid */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Permit ID</span><div style={{ fontWeight: 700 }}>{p.id}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Company</span><div style={{ fontWeight: 700 }}>{p.company}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Trade License</span><div>{p.tradeLicense}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Contact</span><div>{p.contact}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Email</span><div>{p.email}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Mobile</span><div>{p.mobile}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Type</span><div>{p.type === 'new' ? 'New' : 'Renewal'}{p.permitNo ? ` · ${p.permitNo}` : ''}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Category</span><div>{p.category === 'One Year' ? '📅 One Year Permit' : '☀️ One Day Permit'}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Activities</span><div>{p.activities}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Status</span><div>{statusBadge(p.status)}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Submitted Date</span><div>{p.submittedDate}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Issued Date</span><div>{p.issuedDate || '—'}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Expiry Date</span><div style={{ color: p.expiryDate && p.expiryDate < today() ? '#DC2626' : 'inherit', fontWeight: p.expiryDate && p.expiryDate < today() ? 700 : 400 }}>{p.expiryDate || '—'}</div></div>
-                      <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Payment Date</span><div>{p.paymentDate || '—'}</div></div>
-                    </div>
-
-                    {/* Invoice Section */}
-                    <div style={{ background: 'rgba(13,148,136,0.04)', borderRadius: 8, padding: 12, border: '1px solid rgba(13,148,136,0.15)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>🧾 Invoice Details</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                        <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Invoice No.</span><div style={{ fontWeight: 600 }}>{p.invoice || 'Not issued'}</div></div>
-                        <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Revenue (AED)</span><div style={{ fontWeight: 700, fontSize: 16, color: '#0D9488' }}>{(p.revenue || 0).toLocaleString()} AED</div></div>
+                  {/* Body — no scroll */}
+                  <div style={{
+                    padding: '14px 16px', fontSize: 11, color: '#2A2510',
+                    display: 'flex', flexDirection: 'column', gap: 10,
+                  }}>
+                    {/* Info grid — glass card, condensed */}
+                    <div style={{
+                      background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)',
+                      borderRadius: 10, padding: '10px 14px', border: '1px solid rgba(255,255,255,0.8)',
+                    }}>
+                      <div style={{ fontWeight: 700, fontSize: 12, color: '#005172', marginBottom: 6 }}> Permit Information</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2px 14px' }}>
+                        {[
+                          ['Permit ID', p.id],
+                          ['Company', p.company],
+                          ['Trade License', p.tradeLicense || '—'],
+                          ['Contact', p.contact || '—'],
+                          ['Email', p.email || '—'],
+                          ['Mobile', p.mobile || '—'],
+                          ['Type', p.type === 'new' ? 'New' : 'Renewal' + (p.permitNo ? ` · ${p.permitNo}` : '')],
+                          ['Category', p.category === 'One Year' ? ' 1 Year' : ' 1 Day'],
+                          ['Activities', p.activities || '—'],
+                        ].map(([label, val], i) => (
+                          <div key={i} style={{ padding: '3px 0', borderBottom: '1px solid rgba(0,81,114,0.06)' }}>
+                            <div style={{ fontSize: 8, fontWeight: 600, color: '#A85622', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</div>
+                            <div style={{ fontWeight: 600, color: '#2A2510', fontSize: 11 }}>{val}</div>
+                          </div>
+                        ))}
+                        <div style={{ gridColumn: '1/-1', display: 'flex', gap: 8, padding: '4px 0', flexWrap: 'wrap' }}>
+                          {[
+                            ['Submitted', p.submittedDate || '—'],
+                            ['Issued', p.issuedDate || '—'],
+                            ['Expiry', p.expiryDate || '—'],
+                            ['Payment', p.paymentDate || '—'],
+                          ].map(([label, val]) => (
+                            <div key={label} style={{ fontSize: 10, background: 'rgba(0,81,114,0.06)', borderRadius: 6, padding: '2px 8px' }}>
+                              <span style={{ fontWeight: 600, color: '#A85622' }}>{label}:</span> {val}
+                            </div>
+                          ))}
+                          <div style={{ fontSize: 10, background: 'rgba(0,81,114,0.06)', borderRadius: 6, padding: '2px 8px' }}>
+                            <span style={{ fontWeight: 600, color: '#A85622' }}>Status:</span> {statusBadge(p.status)}
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Permit Certificate */}
-                    <div style={{ background: 'rgba(234,88,12,0.04)', borderRadius: 8, padding: 12, border: '1px solid rgba(234,88,12,0.15)' }}>
-                      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>🪪 Permit Certificate</div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {/* Invoice + Certificate side by side */}
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      {/* Invoice */}
+                      <div style={{
+                        flex: 1, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)',
+                        borderRadius: 10, padding: 10, border: '1px solid rgba(255,255,255,0.8)',
+                        borderLeft: '3px solid #0D9488',
+                      }}>
+                        <div style={{ fontWeight: 700, fontSize: 11, color: '#0D9488', marginBottom: 4 }}>🧾 Invoice</div>
                         {p.status === 'Issued' ? (
-                          <>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                              <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Certificate No.</span><div style={{ fontWeight: 600 }}>CERT-{p.id}</div></div>
-                              <div><span style={{ fontWeight: 600, color: 'var(--text-sub)' }}>Valid Until</span><div style={{ fontWeight: 600 }}>{p.expiryDate}</div></div>
-                            </div>
-                            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                              <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af', fontSize: 10 }}>📄 View Certificate</button>
-                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 10 }}>⬇ Download PDF</button>
-                            </div>
-                          </>
-                        ) : (
-                          <div style={{ color: 'var(--text-sub)', fontSize: 11 }}>Certificate will be available once the permit is issued.</div>
-                        )}
-                        {p.attachments.length > 0 && (
-                          <div style={{ marginTop: 4 }}>
-                            <span style={{ fontWeight: 600, color: 'var(--text-sub)', fontSize: 11, display: 'block', marginBottom: 4 }}>Attached Documents</span>
-                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                              {p.attachments.map(a => <span key={a} style={{ fontSize: 10, padding: '2px 8px', background: 'rgba(37,99,235,0.08)', borderRadius: 8 }}>📎 {a}</span>)}
+                          <div style={{ fontSize: 10 }}>
+                            <div><strong>No:</strong> {p.invoice || `INV-${p.id}`} <strong>|</strong> <strong>Amount:</strong> {(p.revenue || 0).toLocaleString()} AED</div>
+                            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                              <button style={{ padding: '3px 10px', borderRadius: 6, border: 'none', background: '#005172', color: '#fff', fontSize: 9, cursor: 'pointer', fontWeight: 600 }}
+                                onClick={() => setPrintDoc({ type: 'inv', permit: p })}>👁️ View</button>
+                              <button style={{ padding: '3px 10px', borderRadius: 6, border: '1px solid #005172', background: 'transparent', color: '#005172', fontSize: 9, cursor: 'pointer', fontWeight: 600 }}
+                                onClick={() => { setPrintDoc({ type: 'inv', permit: p }); setTimeout(() => window.print(), 100); }}>⬇ PDF</button>
                             </div>
                           </div>
+                        ) : (
+                          <div style={{ fontSize: 9, color: '#5A5640' }}>Issued on approval</div>
+                        )}
+                      </div>
+                      {/* Certificate */}
+                      <div style={{
+                        flex: 1, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)',
+                        borderRadius: 10, padding: 10, border: '1px solid rgba(255,255,255,0.8)',
+                        borderLeft: '3px solid #A85622',
+                      }}>
+                        <div style={{ fontWeight: 700, fontSize: 11, color: '#A85622', marginBottom: 4 }}>🪪 Certificate</div>
+                        {p.status === 'Issued' ? (
+                          <div style={{ fontSize: 10 }}>
+                            <div><strong>No:</strong> CERT-{p.id} <strong>|</strong> <strong>Exp:</strong> {p.expiryDate}</div>
+                            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                              <button style={{ padding: '3px 10px', borderRadius: 6, border: 'none', background: '#005172', color: '#fff', fontSize: 9, cursor: 'pointer', fontWeight: 600 }}
+                                onClick={() => setPrintDoc({ type: 'cert', permit: p })}>📄 View</button>
+                              <button style={{ padding: '3px 10px', borderRadius: 6, border: '1px solid #005172', background: 'transparent', color: '#005172', fontSize: 9, cursor: 'pointer', fontWeight: 600 }}
+                                onClick={() => { setPrintDoc({ type: 'cert', permit: p }); setTimeout(() => window.print(), 100); }}>⬇ PDF</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 9, color: '#5A5640' }}>Issued on approval</div>
                         )}
                       </div>
                     </div>
 
-                    {p.notes && (
-                      <div style={{ padding: '8px 12px', background: 'rgba(234,88,12,0.06)', borderRadius: 6, fontSize: 11 }}>
-                        <span style={{ fontWeight: 600 }}>📌 Notes: </span>{p.notes}
-                      </div>
-                    )}
+                    {/* Notes + Attachments inline */}
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                      {p.notes && (
+                        <div style={{
+                          flex: 1, background: 'rgba(255,255,255,0.5)', borderRadius: 8,
+                          padding: '6px 10px', borderLeft: '3px solid #4B471A', fontSize: 10,
+                        }}>
+                          <span style={{ fontWeight: 600, color: '#4B471A' }}>📌 Notes: </span>{p.notes}
+                        </div>
+                      )}
+                      {p.attachments.length > 0 && (
+                        <div>
+                          <div style={{ fontWeight: 600, color: '#2A2510', fontSize: 10, marginBottom: 3 }}>📎 Docs</div>
+                          <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                            {p.attachments.map(a => (
+                              <span key={a} style={{ fontSize: 9, padding: '2px 8px', background: 'rgba(255,255,255,0.6)', borderRadius: 6, border: '1px solid rgba(0,81,114,0.12)' }}>{a}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                    <button className="btn-secondary" onClick={close}>Close</button>
-                    <button className="btn-primary" onClick={() => { setEditId(p.id); setShowForm('permits'); setPermitDetail(null); }}>✎ Edit Permit</button>
+                  {/* Footer */}
+                  <div style={{
+                    padding: '12px 20px', borderTop: '1px solid #C4C0B2',
+                    display: 'flex', gap: 8, justifyContent: 'flex-end',
+                  }}>
+                    <button onClick={close} style={{
+                      padding: '8px 18px', borderRadius: 10, border: '1px solid #005172',
+                      background: 'transparent', color: '#005172', cursor: 'pointer',
+                      fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
+                    }}>Close</button>
+                    <button style={{
+                      padding: '8px 18px', borderRadius: 10, border: 'none',
+                      background: '#005172', color: '#fff', cursor: 'pointer',
+                      fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
+                    }} onClick={() => { setEditId(p.id); setShowForm('permits'); setPermitDetail(null); }}>✎ Edit Permit</button>
                   </div>
                 </div>
               </div>
@@ -930,69 +976,69 @@ export default function Services() {
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🎪 {e.eventName}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}> {e.eventName}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{e.id} · {e.organizer}</div>
               </div>
               {statusBadge(e.status)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
-              📍 {e.location} · 📅 {e.eventDate} · 👥 {e.participants} pax · 📞 {e.emergencyContact} · Submitted: {e.submittedDate}
+              📍 {e.location} ·  {e.eventDate} · 👥 {e.participants} pax · 📞 {e.emergencyContact} · Submitted: {e.submittedDate}
             </div>
             {e.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {e.notes}</div>}
             {renderActions(e.id, 'events', e.status === 'Under Review' ? <>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Approved' as EventStatus } : x))}>✅ Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Approved' as EventStatus } : x))}> Approve</button>
               <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Rejected' as EventStatus } : x))}>❌ Reject</button>
             </> : undefined)}
           </div>
-        ), '🎪', 'No event permits')}
+        ), '', 'No event permits')}
 
         {/* ─── GUIDES ─── */}
         {view === 'guides' && renderList(guides, 'guides', (g: GuideRegistration) => (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🧭 {g.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}> {g.name}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{g.id} · {g.nationality} · {g.emiratesId}</div>
               </div>
               {statusBadge(g.status)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
-              📱 {g.mobile} · {svcIcon(g.specialization)} {g.specialization} · ⭐ {g.experience} yrs · 📅 Reg: {g.registeredDate}{g.expiryDate ? ` · Expires: ${g.expiryDate}` : ''}
+              📱 {g.mobile} · {svcIcon(g.specialization)} {g.specialization} · ⭐ {g.experience} yrs ·  Reg: {g.registeredDate}{g.expiryDate ? ` · Expires: ${g.expiryDate}` : ''}
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
               {g.attachments.map(a => <span key={a} style={{ fontSize: 9, padding: '1px 6px', background: 'rgba(37,99,235,0.08)', borderRadius: 8 }}>📎 {a}</span>)}
             </div>
             {g.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {g.notes}</div>}
             {renderActions(g.id, 'guides', g.status === 'Pending' ? <>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Approved' as GuideStatus } : x))}>✅ Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Approved' as GuideStatus } : x))}> Approve</button>
               <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Rejected' as GuideStatus } : x))}>❌ Reject</button>
             </> : undefined)}
           </div>
-        ), '🧭', 'No guides registered')}
+        ), '', 'No guides registered')}
 
         {/* ─── TOURISM COMPANIES ─── */}
         {view === 'tourism' && renderList(tourism, 'tourism', (t: TourismCompany) => (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🏢 {t.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}> {t.name}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{t.id} · {t.licenseNo}</div>
               </div>
               {statusBadge(t.status)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
-              👤 {t.contact} · 📧 {t.email} · 🪪 {t.permits} permits · 🧭 {t.guides} guides · 📅 {t.registeredDate}
+              👤 {t.contact} · 📧 {t.email} · 🪪 {t.permits} permits ·  {t.guides} guides ·  {t.registeredDate}
             </div>
             {renderActions(t.id, 'tourism')}
           </div>
-        ), '🏢', 'No tourism companies')}
+        ), '', 'No tourism companies')}
 
         {/* ─── GOVERNMENT REQUESTS ─── */}
         {view === 'government' && renderList(govReqs, 'government', (g: GovRequest) => (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🏛️ {g.entity}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}> {g.entity}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{g.id} · {svcIcon(g.requestType)} {g.requestType}</div>
               </div>
               {statusBadge(g.status)}
@@ -1001,24 +1047,24 @@ export default function Services() {
               👤 {g.contactPerson} · 📧 {g.email}{g.assignedTo ? ` · 👷 ${g.assignedTo}` : ''}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>{g.description}</div>
-            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>📋 {g.submittedDate}{g.completedDate ? ` · ✅ ${g.completedDate}` : ''}</div>
+            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}> {g.submittedDate}{g.completedDate ? ` ·  ${g.completedDate}` : ''}</div>
             {g.response && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(13,148,136,0.06)', borderRadius: 4 }}>💬 {g.response}</div>}
             {renderActions(g.id, 'government', g.status !== 'Completed' ? <>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'In Review' as GovStatus } : x))}>📋 Start Review</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'In Review' as GovStatus } : x))}> Start Review</button>
               <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
                 const resp = prompt('Response to entity:');
                 if (resp) setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Completed' as GovStatus, completedDate: today(), response: resp } : x));
-              }}>✅ Complete</button>
+              }}> Complete</button>
             </> : undefined)}
           </div>
-        ), '🏛️', 'No government requests')}
+        ), '', 'No government requests')}
 
         {/* ─── COMPLAINTS ─── */}
         {view === 'complaints' && renderList(complaints, 'complaints', (c: Complaint) => (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>📢 {c.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}> {c.name}</div>
                 <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>{c.id} · {svcIcon(c.category)} {c.category}</div>
               </div>
               {statusBadge(c.status)}
@@ -1027,14 +1073,51 @@ export default function Services() {
               📱 {c.mobile} · 📧 {c.email}{c.location ? ` · 📍 ${c.location}` : ''}{c.assignedDept ? ` · 👷 ${c.assignedDept}` : ''}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>{c.description}</div>
-            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>📋 {c.submittedDate}{c.closedDate ? ` · ✅ ${c.closedDate}` : ''}</div>
+            <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}> {c.submittedDate}{c.closedDate ? ` ·  ${c.closedDate}` : ''}</div>
             {c.investigation && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(234,88,12,0.06)', borderRadius: 4 }}>🔍 {c.investigation}</div>}
             {c.response && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(13,148,136,0.06)', borderRadius: 4 }}>💬 {c.response}</div>}
-            {renderActions(c.id, 'complaints', c.status === 'Open' ? <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setComplaints(prev => prev.map(x => x.id === c.id ? { ...x, status: 'Assigned' as ComplaintStatus } : x))}>📋 Assign</button> : undefined)}
+            {renderActions(c.id, 'complaints', c.status === 'Open' ? <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setComplaints(prev => prev.map(x => x.id === c.id ? { ...x, status: 'Assigned' as ComplaintStatus } : x))}> Assign</button> : undefined)}
           </div>
-        ), '📢', 'No complaints')}
+        ), '', 'No complaints')}
+
+        {/* ─── CALENDAR ─── */}
+        {view === 'calendar' && (
+          <CalendarView
+            moduleName="Services"
+            lsKey="svc_calendar"
+            eventTypes={[
+              { type: 'Permit', color: '#005172', icon: '' },
+              { type: 'Inspection', color: '#A85622', icon: '' },
+              { type: 'Renewal', color: '#C53030', icon: '' },
+              { type: 'Follow-up', color: '#1A6B4A', icon: '' },
+            ]}
+          />
+        )}
       </div>
       </div>
+
+      {/* ─── Print Overlay ─── */}
+      {printDoc && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 10000, background: '#fff',
+          overflow: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center',
+        }} className="print-overlay">
+          <div style={{ position: 'sticky', top: 0, width: '100%', background: '#005172', padding: '8px 16px', display: 'flex', gap: 8, zIndex: 10, alignItems: 'center' }}>
+            <span style={{ color: '#fff', fontWeight: 700, flex: 1, fontSize: 13 }}>
+              {printDoc.type === 'cert' ? '📄 Certificate Preview' : '🧾 Invoice Preview'}
+            </span>
+            <button onClick={() => window.print()} style={{ padding: '5px 14px', borderRadius: 6, border: 'none', background: '#A85622', color: '#fff', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>🖨️ Print / PDF</button>
+            <button onClick={() => setPrintDoc(null)} style={{ padding: '5px 14px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.4)', background: 'transparent', color: '#fff', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}>✕ Close</button>
+          </div>
+          <div style={{ padding: '20px 0', flex: 1 }}>
+            {printDoc.type === 'cert' ? (
+              <CertificateDocument p={printDoc.permit} />
+            ) : (
+              <InvoiceDocument p={printDoc.permit} />
+            )}
+          </div>
+        </div>
+      )}
 
       {renderForm()}
     </div>

@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import DeptEmployees from '@/components/ui/DeptEmployees';
 import {
   INITIAL_LETTERS, INITIAL_MEETINGS, INITIAL_DOCUMENTS,
   INITIAL_ADMIN_TASKS, INITIAL_ADMIN_NOTIFS,
@@ -9,20 +11,25 @@ import {
 } from '@/data/administration';
 import type {
   AdminLetter, AdminMeeting, AdminDocument, AdminTask,
-  AdminAttachment, AdminComment, AdminNotification,
+  AdminAttachment, AdminComment, AdminNotification, AdminActionItem,
 } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import OfficialLetters from './OfficialLetters';
 
-type View = 'dashboard' | 'letters' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports';
+type View = 'dashboard' | 'letters' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'official';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '🏛️' },
-  { id: 'letters', label: 'Outgoing Letters', icon: '📤' },
-  { id: 'incoming', label: 'Incoming Letters', icon: '📥' },
-  { id: 'approvals', label: 'Pending Approvals', icon: '✅' },
-  { id: 'meetings', label: 'Meetings', icon: '📅' },
-  { id: 'documents', label: 'Documents', icon: '📁' },
-  { id: 'facfiles', label: 'FAC Files', icon: '🗂️' },
-  { id: 'reports', label: 'Search & Reports', icon: '🔍' },
+  { id: 'dashboard', label: 'Dashboard', icon: '' },
+  { id: 'official', label: 'Official Letters', icon: '' },
+  { id: 'letters', label: 'Outgoing Letters', icon: '' },
+  { id: 'incoming', label: 'Incoming Letters', icon: '' },
+  { id: 'approvals', label: 'Pending Approvals', icon: '' },
+  { id: 'meetings', label: 'Meetings', icon: '' },
+  { id: 'documents', label: 'Documents', icon: '' },
+  { id: 'facfiles', label: 'FAC Files', icon: '' },
+  { id: 'reports', label: 'Search & Reports', icon: '' },
+  { id: 'calendar', label: 'Calendar', icon: '' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -34,7 +41,7 @@ const savePersisted = (key: string, data: unknown) => {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
 };
 
-const LS = { LETTERS: 'admin_letters', MEETINGS: 'admin_meetings', DOCS: 'admin_docs', TASKS: 'admin_tasks', NOTIFS: 'admin_notifs' };
+const LS = { LETTERS: 'admin_letters', MEETINGS: 'admin_meetings', DOCS: 'admin_docs', TASKS: 'admin_tasks', NOTIFS: 'admin_notifs', ACTIONS: 'admin_action_items' };
 
 const priorityColor = (p: string) => ({ Low: '#6B7280', Medium: '#6E6A28', High: '#EA580C', Urgent: '#B83030' }[p] || '#888');
 const statusColor = (s: string) => ({
@@ -48,7 +55,9 @@ const statusBadge = (s: string) => {
     Draft: 'badge-gray', 'Pending Manager Approval': 'badge-gold', Approved: 'badge-green',
     Sent: 'badge-blue', Archived: 'badge-gray', Rejected: 'badge-red',
     'Returned for Correction': 'badge-burnt', Resubmitted: 'badge-teal',
-    Scheduled: 'badge-blue', 'In Progress': 'badge-burnt', Completed: 'badge-green', Cancelled: 'badge-gray',
+    Scheduled: 'badge-blue', Confirmed: 'badge-teal', 'In Progress': 'badge-burnt',
+    Completed: 'badge-green', 'Minutes Pending': 'badge-gold', Submitted: 'badge-purple',
+    Closed: 'badge-gray', Cancelled: 'badge-gray',
   };
   return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
 };
@@ -100,23 +109,30 @@ export default function Administration() {
   const [docs, setDocs] = useState<AdminDocument[]>(() => loadPersisted(LS.DOCS, INITIAL_DOCUMENTS));
   const [tasks, setTasks] = useState<AdminTask[]>(() => loadPersisted(LS.TASKS, INITIAL_ADMIN_TASKS));
   const [notifs, setNotifs] = useState<AdminNotification[]>(() => loadPersisted(LS.NOTIFS, INITIAL_ADMIN_NOTIFS));
+  const [actionItems, setActionItems] = useState<AdminActionItem[]>(() => loadPersisted(LS.ACTIONS, []));
   const [showForm, setShowForm] = useState<'letter' | 'incoming' | 'meeting' | 'document' | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
+  const [meetingSubView, setMeetingSubView] = useState<'calendar' | 'history' | 'actions'>('calendar');
 
+  useEffect(() => { try { const v = localStorage.getItem('admin_meetings_v'); if (v !== '9') { localStorage.removeItem('admin_meetings'); 
+  localStorage.removeItem('admin_letters'); localStorage.removeItem('admin_docs'); 
+  localStorage.removeItem('admin_tasks'); localStorage.removeItem('admin_notifs'); setMeetings(INITIAL_MEETINGS); 
+  setLetters(INITIAL_LETTERS); setDocs(INITIAL_DOCUMENTS); setTasks(INITIAL_ADMIN_TASKS); 
+  setNotifs(INITIAL_ADMIN_NOTIFS); localStorage.setItem('admin_meetings_v', '9'); } } catch {} }, []);
   useEffect(() => { savePersisted(LS.LETTERS, letters); }, [letters]);
   useEffect(() => { savePersisted(LS.MEETINGS, meetings); }, [meetings]);
   useEffect(() => { savePersisted(LS.DOCS, docs); }, [docs]);
   useEffect(() => { savePersisted(LS.TASKS, tasks); }, [tasks]);
   useEffect(() => { savePersisted(LS.NOTIFS, notifs); }, [notifs]);
+  useEffect(() => { savePersisted(LS.ACTIONS, actionItems); }, [actionItems]);
 
   const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
   const isAdmin = currentUser?.dept === 'Administration' || currentUser?.role === 'Super Admin';
 
   const pendingApprovals = letters.filter(l => l.status === 'Pending Manager Approval');
   const myLetters = isAdmin ? letters : letters.filter(l => l.createdBy === currentUser?.username);
-  const upcomMeetings = meetings.filter(m => m.status === 'Scheduled' || m.status === 'In Progress');
+  const upcomMeetings = meetings.filter(m => m.status === 'Scheduled' || m.status === 'Confirmed' || m.status === 'In Progress');
   const unreadNotifs = notifs.filter(n => !n.read).length;
 
   const calcStats = () => ({
@@ -138,24 +154,13 @@ export default function Administration() {
 
   const filteredLetters = useMemo(() => {
     let items = myLetters;
-    if (searchTerm) items = items.filter(l =>
-      l.letterNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.subject.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      l.recipient.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    if (filterStatus) items = items.filter(l => l.status === filterStatus);
     return items;
-  }, [myLetters, searchTerm, filterStatus]);
+  }, [myLetters, filterStatus]);
 
   const filteredMeetings = useMemo(() => {
     let items = meetings;
-    if (searchTerm) items = items.filter(m =>
-      m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      m.organizer.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-    if (filterStatus) items = items.filter(m => m.status === filterStatus);
     return items;
-  }, [meetings, searchTerm, filterStatus]);
+  }, [meetings, filterStatus]);
 
   const handleSaveLetter = (letter: AdminLetter) => {
     if (editingId) {
@@ -171,7 +176,7 @@ export default function Administration() {
   const handleApprove = (id: string) => {
     setLetters(prev => prev.map(l => l.id === id ? {
       ...l, status: 'Approved', approvedBy: currentUser?.name,
-      approvalDate: today(), comments: [...l.comments, { id: `C-${Date.now()}`, user: currentUser?.username || '', userName: currentUser?.name || '', text: 'Approved ✓', date: now() }],
+      approvalDate: today(), comments: [...l.comments, { id: `C-${Date.now()}`, user: currentUser?.username || '', userName: currentUser?.name || '', text: 'Approved ', date: now() }],
     } : l));
     addAuditNotif('approved', `Letter approved by ${currentUser?.name}`);
   };
@@ -200,17 +205,59 @@ export default function Administration() {
   };
 
   const handleSaveMeeting = (meeting: AdminMeeting) => {
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
     if (editingId) {
       setMeetings(prev => prev.map(m => m.id === editingId ? meeting : m));
       addAuditNotif('meeting', `Meeting "${meeting.title}" updated`);
     } else {
-      setMeetings(prev => [{ ...meeting, id: `M-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
+      const newMeeting: AdminMeeting = {
+        ...meeting,
+        id: `M-${String(meetings.length + 1).padStart(3, '0')}`,
+        createdBy: currentUser?.name || '',
+        createdAt: now,
+        history: [{ action: 'Created', user: currentUser?.name || '', date: now }],
+      };
+      setMeetings(prev => [newMeeting, ...prev]);
       addAuditNotif('meeting', `Meeting "${meeting.title}" scheduled`);
     }
     setShowForm(null); setEditingId(null);
   };
 
   const handleMarkRead = (id: string) => setNotifs(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+
+  const statusFlow: Record<string, string[]> = {
+    Scheduled: ['Confirmed', 'Cancelled'],
+    Confirmed: ['In Progress', 'Cancelled'],
+    'In Progress': ['Completed', 'Cancelled'],
+    Completed: ['Minutes Pending', 'Cancelled'],
+    'Minutes Pending': ['Submitted', 'Cancelled'],
+    Submitted: ['Closed', 'Cancelled'],
+    Closed: [],
+    Cancelled: [],
+  };
+
+  const handleSaveMinutes = (id: string, minutes: string, newAttachments: AdminAttachment[]) => {
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    setMeetings(prev => prev.map(m => m.id === id ? {
+      ...m,
+      minutes,
+      notes: minutes,
+      attachments: [...m.attachments, ...newAttachments],
+      status: m.status === 'Scheduled' || m.status === 'Confirmed' ? 'Minutes Pending' : m.status === 'In Progress' ? 'Completed' : m.status,
+      history: [...(m.history || []), { action: 'Minutes Saved', user: currentUser?.name || '', date: now }],
+    } : m));
+    addAuditNotif('meeting', `Minutes saved for meeting`);
+  };
+
+  const handleStatusChange = (id: string, newStatus: string) => {
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    setMeetings(prev => prev.map(m => m.id === id ? {
+      ...m,
+      status: newStatus as AdminMeeting['status'],
+      history: [...(m.history || []), { action: `Status → ${newStatus}`, user: currentUser?.name || '', date: now }],
+    } : m));
+    addAuditNotif('meeting', `Meeting status changed to ${newStatus}`);
+  };
 
   const ProgressCircle = ({ pct, color, size = 60 }: { pct: number; color: string; size?: number }) => {
     const r = (size - 10) / 2;
@@ -229,25 +276,7 @@ export default function Administration() {
 
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'Playfair Display', serif" }}>
-            📋 Administration Department
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
-            Office Management • Correspondence • Approvals • Meetings
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <div style={{ position: 'relative' }}>
-            <button className="btn-sm" onClick={() => setNotifs(prev => prev.map(n => ({ ...n, read: true })))}>
-              🔔 {unreadNotifs > 0 && <span style={{ background: '#B83030', color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 10, marginLeft: 4 }}>{unreadNotifs}</span>}
-            </button>
-          </div>
-          <input className="form-input" placeholder="Search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: 180, padding: '5px 10px', fontSize: 11 }} />
-        </div>
-      </div>
+      <ModuleHeader moduleId="administration" />
 
       <div style={{ display: 'flex', gap: 20 }}>
         {/* Sidebar */}
@@ -277,13 +306,14 @@ export default function Administration() {
           {/* DASHBOARD */}
           {view === 'dashboard' && (
             <>
+              <DeptEmployees dept="Administration" />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
                 {[
-                  { icon: '📤', value: stats.totalOutgoing, label: 'Outgoing Letters', color: '#005172', view: 'letters' },
-                  { icon: '📥', value: stats.totalIncoming, label: 'Incoming Letters', color: '#4B471A', view: 'incoming' },
-                  { icon: '✅', value: stats.pendingApprovals, label: 'Pending Approvals', color: '#EA580C', view: 'approvals' },
-                  { icon: '📅', value: upcomMeetings.length, label: 'Upcoming Meetings', color: '#1A6B4A', view: 'meetings' },
-                  { icon: '📁', value: stats.totalDocs, label: 'Documents', color: '#6E6A28', view: 'documents' },
+                  { icon: '', value: stats.totalOutgoing, label: 'Outgoing Letters', color: '#005172', view: 'letters' },
+                  { icon: '', value: stats.totalIncoming, label: 'Incoming Letters', color: '#4B471A', view: 'incoming' },
+                  { icon: '', value: stats.pendingApprovals, label: 'Pending Approvals', color: '#EA580C', view: 'approvals' },
+                  { icon: '', value: upcomMeetings.length, label: 'Upcoming Meetings', color: '#1A6B4A', view: 'meetings' },
+                  { icon: '', value: stats.totalDocs, label: 'Documents', color: '#6E6A28', view: 'documents' },
                 ].map(s => (
                   <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}`, cursor: 'pointer' }}
                     onClick={() => setView(s.view as View)}>
@@ -296,22 +326,22 @@ export default function Administration() {
 
               {/* Quick Actions */}
               <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-                <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}>📤 Create Letter</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#4B471A,#6E6A28)' }} onClick={() => { setEditingId(null); setShowForm('incoming'); }}>📥 Receive Letter</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#005172,#006B97)' }} onClick={() => { setEditingId(null); setShowForm('meeting'); }}>📅 Schedule Meeting</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#6E6A28,#4B471A)' }} onClick={() => { setEditingId(null); setShowForm('document'); }}>📁 Upload Document</button>
-                {isManager && <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#EA580C,#B83030)' }} onClick={() => setView('approvals')}>✅ View Approvals ({pendingApprovals.length})</button>}
+                <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}> Create Letter</button>
+                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#4B471A,#6E6A28)' }} onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
+                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#005172,#006B97)' }} onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
+                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#6E6A28,#4B471A)' }} onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
+                {isManager && <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#EA580C,#B83030)' }} onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                 {/* Recent Letters */}
                 <div className="card">
-                  <div className="card-title">📋 Recent Correspondence</div>
+                  <div className="card-title"> Recent Correspondence</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {letters.slice(0, 5).map(l => (
                       <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
                         onClick={() => { setView('letters'); }}>
-                        <span style={{ fontSize: 16 }}>{l.direction === 'Outgoing' ? '📤' : '📥'}</span>
+                        <span style={{ fontSize: 16 }}>{l.direction === 'Outgoing' ? '' : ''}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
                           <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>
@@ -324,13 +354,13 @@ export default function Administration() {
 
                 {/* Upcoming Meetings — Mini Calendar */}
                 <div className="card">
-                  <div className="card-title" style={{ cursor: 'pointer' }} onClick={() => setView('meetings')}>📅 Upcoming Meetings ↗</div>
+                  <div className="card-title" style={{ cursor: 'pointer' }} onClick={() => setView('meetings')}> Upcoming Meetings ↗</div>
                   {(() => {
                     const today = new Date(); const y = today.getFullYear(); const m = today.getMonth();
                     const daysIn = new Date(y, m + 1, 0).getDate(); const first = new Date(y, m, 1).getDay();
                     const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
                     const meetingDates = new Set(upcomMeetings.map(x => x.date));
-                    const getColor = (s: string) => ({ Scheduled: '#005172', 'In Progress': '#EA580C', Completed: '#1A6B4A', Cancelled: '#B83030' }[s] || '#888');
+                    const getColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
                     const dayMeetings = (date: string) => upcomMeetings.filter(x => x.date === date);
                     return (
                       <div>
@@ -361,8 +391,8 @@ export default function Administration() {
                                   <div style={{ display:'flex', justifyContent:'center', gap: 1, flexWrap:'wrap' }}>
                                     {ms.slice(0,3).map(x => <div key={x.id} style={{ width:4, height:4, borderRadius:'50%', background: getColor(x.status), display:'inline-block' }} />)}
                                   </div>
-                                )}
-                              </div>
+              )}
+            </div>
                             );
                           })}
                         </div>
@@ -381,7 +411,7 @@ export default function Administration() {
 
               {/* Tasks */}
               <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title">📝 Admin Tasks</div>
+                <div className="card-title"> Admin Tasks</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {tasks.slice(0, 6).map(t => (
                     <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
@@ -401,6 +431,8 @@ export default function Administration() {
           )}
 
           {/* OUTGOING LETTERS */}
+          {view === 'official' && <OfficialLetters />}
+
           {view === 'letters' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
@@ -423,7 +455,7 @@ export default function Administration() {
                       <tbody>${out.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.recipient}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
                       <div class="section"><h3>Summary</h3><p style="font-size:13px">Total outgoing: ${out.length} · Sent: ${out.filter(l => l.status === 'Sent').length} · Pending: ${out.filter(l => l.status === 'Pending Manager Approval').length} · Draft: ${out.filter(l => l.status === 'Draft').length}</p></div>
                     `);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}>+ New Letter</button>
                 </div>
               </div>
@@ -453,7 +485,7 @@ export default function Administration() {
                       <tbody>${inc.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.senderName || ''}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Approved' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
                       <div class="section"><h3>Summary</h3><p style="font-size:13px">Total incoming: ${inc.length} · Approved: ${inc.filter(l => l.status === 'Approved').length} · Pending: ${inc.filter(l => l.status === 'Pending Manager Approval').length}</p></div>
                     `);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}>+ Receive Letter</button>
                 </div>
               </div>
@@ -473,10 +505,10 @@ export default function Administration() {
                     <tbody>${pendingApprovals.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-gold">${l.status}</span></td></tr>`).join('')}</tbody></table>
                     <div class="section"><h3>Summary</h3><p style="font-size:13px">Total pending: ${pendingApprovals.length}</p></div>
                   `);
-                }}>🖨️ Print All</button>
+                }}> Print All</button>
               </div>
               {pendingApprovals.length === 0 ? (
-                <div className="placeholder"><div className="ph-icon">✅</div><div className="ph-title">No pending approvals</div><div className="ph-desc">All letters have been reviewed.</div></div>
+                <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No pending approvals</div><div className="ph-desc">All letters have been reviewed.</div></div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {pendingApprovals.map(l => (
@@ -490,7 +522,7 @@ export default function Administration() {
                           {l.attachments.length > 0 && (
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
                               {l.attachments.map((a, i) => (
-                                <span key={i} className="badge badge-blue" style={{ fontSize: 9 }}>📎 {a.name}</span>
+                                <span key={i} className="badge badge-blue" style={{ fontSize: 9 }}> {a.name}</span>
                               ))}
                             </div>
                           )}
@@ -518,15 +550,15 @@ export default function Administration() {
                               <tr><td style="font-weight:600">From</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td></tr>
                               <tr><td style="font-weight:600">To</td><td>${l.recipient}</td></tr></table></div>
                               ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
-                              ${l.attachments.length ? `<div class="section"><h3>Attachments</h3><p style="font-size:12px">${l.attachments.map(a => '📎 ' + a.name).join('<br>')}</p></div>` : ''}
-                            `)}>🖨️</button>
+                              ${l.attachments.length ? `<div class="section"><h3>Attachments</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
+                            `)}></button>
                         </div>
                       </div>
                       {isManager && (
                         <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                          <button className="btn-submit" onClick={() => handleApprove(l.id)}>✅ Approve</button>
-                          <button className="btn-danger" onClick={() => handleReject(l.id)}>❌ Reject</button>
-                          <button className="btn-cancel" onClick={() => handleReturnForCorrection(l.id)}>🔄 Return for Correction</button>
+                          <button className="btn-submit" onClick={() => handleApprove(l.id)}> Approve</button>
+                          <button className="btn-danger" onClick={() => handleReject(l.id)}> Reject</button>
+                          <button className="btn-cancel" onClick={() => handleReturnForCorrection(l.id)}> Return for Correction</button>
                         </div>
                       )}
                     </div>
@@ -538,7 +570,51 @@ export default function Administration() {
 
           {/* MEETINGS — Mini Calendar */}
           {view === 'meetings' && (
-            <MiniMeetings meetings={meetings} isAdmin={isAdmin} onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }} onAdd={() => { setEditingId(null); setShowForm('meeting'); }} />
+            <>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                <button className={meetingSubView === 'calendar' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('calendar')} style={{ fontSize: 11 }}>📅 Calendar</button>
+                <button className={meetingSubView === 'history' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('history')} style={{ fontSize: 11 }}> History</button>
+                <button className={meetingSubView === 'actions' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('actions')} style={{ fontSize: 11 }}> Action Items</button>
+                <button className="btn-sm" style={{ fontSize: 11, borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => {
+                  const completed = meetings.filter(m => ['Completed','Minutes Pending','Submitted','Closed'].includes(m.status));
+                  const upcoming = meetings.filter(m => ['Scheduled','Confirmed','In Progress'].includes(m.status));
+                  const cancelled = meetings.filter(m => m.status === 'Cancelled');
+                  const relatedActions = actionItems;
+                  printContent('Meetings Report', `
+                    <div class="meta">
+                      <span>Total: ${meetings.length}</span>
+                      <span>Upcoming: ${upcoming.length}</span>
+                      <span>Completed: ${completed.length}</span>
+                      <span>Cancelled: ${cancelled.length}</span>
+                      <span>Action Items: ${relatedActions.length}</span>
+                    </div>
+                    <div class="section"><h3>Upcoming Meetings (${upcoming.length})</h3>
+                      <table><thead><tr><th>Title</th><th>Date</th><th>Time</th><th>Type</th><th>Priority</th><th>Status</th><th>Organizer</th><th>Department</th></tr></thead>
+                      <tbody>${upcoming.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time.slice(0,5)}</td><td>${m.meetingType || 'Internal'}</td><td><span class="badge badge-${(m.priority || 'Medium') === 'Urgent' ? 'red' : (m.priority || 'Medium') === 'High' ? 'gold' : 'blue'}">${m.priority || 'Medium'}</span></td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : 'gold'}">${m.status}</span></td><td>${m.organizer || '—'}</td><td>${m.department || 'Administration'}</td></tr>`).join('')}</tbody></table>
+                    </div>
+                    <div class="section"><h3>Completed Meetings (${completed.length})</h3>
+                      <table><thead><tr><th>Title</th><th>Date</th><th>Priority</th><th>Status</th><th>Organizer</th><th>Participants</th><th>Attendance</th></tr></thead>
+                      <tbody>${completed.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td><span class="badge badge-${(m.priority || 'Medium') === 'Urgent' ? 'red' : (m.priority || 'Medium') === 'High' ? 'gold' : 'blue'}">${m.priority || 'Medium'}</span></td><td><span class="badge badge-green">${m.status}</span></td><td>${m.organizer || '—'}</td><td>${m.participants.join(', ')}</td><td>${m.attendance.length}/${m.participants.length}</td></tr>`).join('')}</tbody></table>
+                    </div>
+                    ${cancelled.length ? `<div class="section"><h3>Cancelled Meetings (${cancelled.length})</h3>
+                      <table><thead><tr><th>Title</th><th>Date</th><th>Organizer</th></tr></thead>
+                      <tbody>${cancelled.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.organizer || '—'}</td></tr>`).join('')}</tbody></table>
+                    </div>` : ''}
+                    ${relatedActions.length ? `<div class="section"><h3>Action Items (${relatedActions.length})</h3>
+                      <table><thead><tr><th>Description</th><th>Assignee</th><th>Due Date</th><th>Priority</th><th>Status</th></tr></thead>
+                      <tbody>${relatedActions.map(a => `<tr><td>${a.description}</td><td>${a.assignee}</td><td>${a.dueDate}</td><td><span class="badge badge-${a.priority === 'Urgent' ? 'red' : a.priority === 'High' ? 'gold' : 'blue'}">${a.priority}</span></td><td>${a.status}</td></tr>`).join('')}</tbody></table>
+                    </div>` : ''}
+                  `);
+                }}>📊 Report</button>
+              </div>
+              {meetingSubView === 'calendar' ? (
+                <MiniMeetings meetings={meetings} isAdmin={isAdmin} statusFlow={statusFlow} onStatusChange={handleStatusChange} onSaveMinutes={handleSaveMinutes} onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }} onAdd={() => { setEditingId(null); setShowForm('meeting'); }} />
+              ) : meetingSubView === 'history' ? (
+                <MeetingHistory meetings={meetings} />
+              ) : (
+                <ActionItemsView actionItems={actionItems} setActionItems={setActionItems} meetings={meetings} isAdmin={isAdmin} />
+              )}
+            </>
           )}
 
           {/* DOCUMENTS */}
@@ -547,14 +623,13 @@ export default function Administration() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div className="section-label" style={{ margin: 0 }}>Documents ({docs.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <input className="form-input" placeholder="Search documents..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: 160, padding: '5px 10px', fontSize: 11 }} />
                   <button className="btn-sm" onClick={() => {
                     if (!docs.length) return;
                     printContent('Document Inventory', `
                       <table><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Category</th><th>Uploaded By</th><th>Date</th><th>Status</th></tr></thead>
                       <tbody>${docs.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${(d.size / 1024).toFixed(0)} KB</td><td>${d.category}</td><td>${d.uploadedBy}</td><td>${d.uploadDate}</td><td><span class="badge badge-${d.status === 'Approved' ? 'green' : 'gray'}">${d.status}</span></td></tr>`).join('')}</tbody></table>
                     `);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('document'); }}>+ Upload</button>
                 </div>
               </div>
@@ -562,7 +637,7 @@ export default function Administration() {
                 {docs.map(d => (
                   <div key={d.id} className="card-sm" style={{ cursor: 'pointer' }}>
                     <div style={{ fontSize: 32, marginBottom: 6 }}>
-                      {d.type === 'PDF' ? '📄' : d.type === 'DOCX' ? '📝' : d.type === 'XLSX' ? '📊' : '📁'}
+                      {d.type === 'PDF' ? '' : d.type === 'DOCX' ? '' : d.type === 'XLSX' ? '' : ''}
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>{d.name}</div>
                     <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{d.type} · {(d.size / 1024).toFixed(0)} KB · {d.category}</div>
@@ -584,7 +659,7 @@ export default function Administration() {
                           <tr><td style="font-weight:600">Upload Date</td><td>${d.uploadDate}</td></tr>
                           <tr><td style="font-weight:600">Tags</td><td>${d.tags.join(', ')}</td></tr></table></div>
                           ${d.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${d.description}</p></div>` : ''}
-                        `)}>🖨️</button>
+                        `)}></button>
                     </div>
                   </div>
                 ))}
@@ -596,31 +671,30 @@ export default function Administration() {
           {view === 'facfiles' && (
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>🗂️ FAC Files ({docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length})</div>
+                <div className="section-label" style={{ margin: 0 }}> FAC Files ({docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <input className="form-input" placeholder="Search FAC files..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: 160, padding: '5px 10px', fontSize: 11 }} />
                   <button className="btn-sm" onClick={() => {
                     const fac = docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC'));
                     if (!fac.length) return;
                     printContent('FAC Files', `<table><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Category</th><th>Uploaded By</th><th>Date</th></tr></thead>
                       <tbody>${fac.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${(d.size / 1024).toFixed(0)} KB</td><td>${d.category}</td><td>${d.uploadedBy}</td><td>${d.uploadDate}</td></tr>`).join('')}</tbody></table>`);
-                  }}>🖨️</button>
+                  }}></button>
                   <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('document'); }}>+ Upload FAC File</button>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
                 {(docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).concat(
                   docs.length === 0 ? [] : docs.slice(0, 2).map(d => ({ ...d, id: `FAC-${d.id}`, category: 'FAC', name: `FAC_${d.name}` }))
-                )).filter((d, i, a) => a.findIndex(x => x.id === d.id) === i).filter(d => !searchTerm || d.name.toLowerCase().includes(searchTerm.toLowerCase()) || d.category.toLowerCase().includes(searchTerm.toLowerCase())).map(d => (
+                )).filter((d, i, a) => a.findIndex(x => x.id === d.id) === i).map(d => (
                   <div key={d.id} className="card-sm" style={{ cursor: 'pointer', borderTop: '3px solid #8B4513' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <span style={{ fontSize: 28 }}>📄</span>
+                      <span style={{ fontSize: 28 }}></span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
                         <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{d.type} · {(d.size / 1024).toFixed(0)} KB</div>
                       </div>
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>📂 {d.category} · By {d.uploadedBy} · {d.uploadDate}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}> {d.category} · By {d.uploadedBy} · {d.uploadDate}</div>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
                       {d.tags.map(t => <span key={t} className="badge badge-gray" style={{ fontSize: 8, padding: '1px 6px' }}>{t}</span>)}
                     </div>
@@ -636,14 +710,14 @@ export default function Administration() {
                           <tr><td style="font-weight:600">Uploaded By</td><td>${d.uploadedBy}</td></tr>
                           <tr><td style="font-weight:600">Date</td><td>${d.uploadDate}</td></tr>
                           <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${d.status === 'Approved' ? 'green' : 'gray'}">${d.status}</span></td></tr></table></div>
-                        `)}>🖨️</button>
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', marginLeft: 4 }}>⬇</button>
+                        `)}></button>
+                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', marginLeft: 4 }}></button>
                     </div>
                   </div>
                 ))}
-                {docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length === 0 && !searchTerm && (
+                {docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length === 0 && (
                   <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 40, fontSize: 13, color: 'var(--muted)' }}>
-                    🔒 No FAC files yet. Upload the first one!
+                     No FAC files yet. Upload the first one!
                   </div>
                 )}
               </div>
@@ -654,12 +728,12 @@ export default function Administration() {
           {view === 'reports' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
               {[
-                { icon: '📋', title: 'Correspondence Log', desc: 'Complete log of all outgoing and incoming letters with status and dates.', color: '#005172' },
-                { icon: '📊', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#EA580C' },
-                { icon: '📅', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#1A6B4A' },
-                { icon: '📁', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#6E6A28' },
-                { icon: '📈', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#4B471A' },
-                { icon: '📤', title: 'Export All Reports', desc: 'Download comprehensive reports in PDF or Excel format.', color: '#A85622' },
+                { icon: '', title: 'Correspondence Log', desc: 'Complete log of all outgoing and incoming letters with status and dates.', color: '#005172' },
+                { icon: '', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#EA580C' },
+                { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#1A6B4A' },
+                { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#6E6A28' },
+                { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#4B471A' },
+                { icon: '', title: 'Export All Reports', desc: 'Download comprehensive reports in PDF or Excel format.', color: '#A85622' },
               ].map(r => (
                 <div key={r.title} className="card-sm" style={{ cursor: 'pointer', textAlign: 'center', padding: 28, borderTop: `3px solid ${r.color}` }}
                   onClick={() => alert(`Report: ${r.title}\n\n${r.desc}\n\nThis will generate a detailed PDF/Excel report.`)}>
@@ -669,6 +743,19 @@ export default function Administration() {
                 </div>
               ))}
             </div>
+          )}
+
+          {view === 'calendar' && (
+            <CalendarView moduleName="Administration" lsKey="admin_calendar" initialEvents={meetings.map(m => ({
+              id: m.id, date: m.date, title: m.title, type: 'Meeting',
+              description: `${m.time} · ${m.location} · ${m.organizer}`,
+            }))} eventTypes={[
+              { type: 'Meeting', color: '#005172', icon: '' },
+              { type: 'Approval', color: '#EA580C', icon: '' },
+              { type: 'Letter', color: '#1A6B4A', icon: '' },
+              { type: 'Document', color: '#6E6A28', icon: '' },
+              { type: 'Task', color: '#A85622', icon: '' },
+            ]} />
           )}
         </div>
       </div>
@@ -690,74 +777,150 @@ export default function Administration() {
   );
 }
 
-/* ── Letter List ── */
+/* ── Letter List (Table RTL) ── */
 function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkSent, onEdit }: {
   letters: AdminLetter[]; isManager: boolean; onApprove: (id: string) => void; onReject: (id: string) => void;
   onReturn: (id: string) => void; onMarkSent: (id: string) => void; onEdit: (id: string) => void;
 }) {
+  const [detailLetter, setDetailLetter] = useState<AdminLetter | null>(null);
   if (letters.length === 0) return <div className="placeholder"><div className="ph-title">No letters found</div></div>;
+  const th: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', fontWeight: 600, fontSize: 11 };
+  const tc: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', verticalAlign: 'top' };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {letters.map(l => (
-        <div key={l.id} className="card" style={{ borderLeft: `4px solid ${priorityColor(l.priority)}` }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{l.subject}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 2 }}>{l.letterNo} · {l.date} · {l.type}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 2 }}>
-                {l.direction === 'Outgoing' ? `From: ${l.createdByName}` : `From: ${l.senderName}`} → To: {l.recipient}
-              </div>
-              {l.description && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 6, lineHeight: 1.4 }}>{l.description}</div>}
-              {l.attachments.length > 0 && (
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                  {l.attachments.map((a, i) => <span key={i} className="badge badge-blue" style={{ fontSize: 9 }}>📎 {a.name}</span>)}
+    <>
+      <div dir="rtl">
+        <div style={{ overflowX: 'auto', borderRadius: 8, border: '1px solid var(--border)' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <thead>
+            <tr style={{ background: '#005172', color: '#fff' }}>
+              <th style={th}>#</th>
+              <th style={th}>الموضوع</th>
+              <th style={{ ...th, textAlign: 'center' }}>مرفق</th>
+              <th style={th}>الجهة</th>
+              <th style={th}>رقم المرجع</th>
+              <th style={th}>التاريخ</th>
+              <th style={{ ...th, textAlign: 'center' }}>الأولوية</th>
+              <th style={{ ...th, textAlign: 'center' }}>الحالة</th>
+              <th style={{ ...th, textAlign: 'center' }}>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {letters.map((l, idx) => (
+              <tr key={l.id} onClick={() => setDetailLetter(l)} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)', background: idx % 2 === 0 ? 'var(--card)' : 'var(--row-hover)' }}>
+                <td style={{ ...tc, color: 'var(--muted)', fontSize: 11 }}>{idx + 1}</td>
+                <td style={{ ...tc, fontWeight: 600, maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.subject}</td>
+                <td style={{ ...tc, textAlign: 'center' }}>
+                  {l.attachments.length > 0 ? <span style={{ fontSize: 14, cursor: 'default' }} title={l.attachments.map(a => a.name).join(', ')}>📎</span> : '—'}
+                </td>
+                <td style={tc}>{l.direction === 'Outgoing' ? l.createdByName : (l.senderName || '—')}</td>
+                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 11 }}>{l.referenceNo || '—'}</td>
+                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 11, whiteSpace: 'nowrap' }}>{l.date}</td>
+                <td style={{ ...tc, textAlign: 'center' }}>
+                  <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 9 }}>{l.priority}</span>
+                </td>
+                <td style={{ ...tc, textAlign: 'center' }}>{statusBadge(l.status)}</td>
+                <td style={{ ...tc, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+                  <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
+                    <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px' }} onClick={() => onEdit(l.id)} title="تعديل"></button>
+                    <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px' }} onClick={() => printContent(`Letter: ${l.subject}`, `
+                      <div class="section"><h3>Letter Details</h3>
+                      <table><tr><td style="width:140px;font-weight:600">Letter No</td><td>${l.letterNo}</td></tr>
+                      <tr><td style="font-weight:600">Date</td><td>${l.date}</td></tr>
+                      <tr><td style="font-weight:600">Type</td><td>${l.type} · ${l.direction}</td></tr>
+                      <tr><td style="font-weight:600">Priority</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td></tr>
+                      <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${l.status === 'Approved' || l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>
+                      <tr><td style="font-weight:600">From</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td></tr>
+                      <tr><td style="font-weight:600">To</td><td>${l.recipient}</td></tr>
+                      ${l.approvedBy ? `<tr><td style="font-weight:600">Approved By</td><td>${l.approvedBy} on ${l.approvalDate}</td></tr>` : ''}
+                      ${l.sentDate ? `<tr><td style="font-weight:600">Sent Date</td><td>${l.sentDate}</td></tr>` : ''}
+                      </table></div>
+                      ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
+                      ${l.attachments.length ? `<div class="section"><h3>Attachments (${l.attachments.length})</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
+                      ${l.comments.length ? `<div class="section"><h3>Comments (${l.comments.length})</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
+                    `)} title="طباعة"></button>
+                    {l.status === 'Approved' && !l.sentDate && (
+                      <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => onMarkSent(l.id)} title="تعيين مرسل"></button>
+                    )}
+                    {isManager && l.status === 'Pending Manager Approval' && (
+                      <>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => onApprove(l.id)} title="اعتماد"></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#B83030', color: '#B83030' }} onClick={() => onReject(l.id)} title="رفض"></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#EA580C', color: '#EA580C' }} onClick={() => onReturn(l.id)} title="إعادة"></button>
+                      </>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+            </tbody>
+              </table>
+          </div>
+      </div>
+
+      {detailLetter && (
+        <div className="modal-overlay" onClick={() => setDetailLetter(null)}>
+          <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()} dir="rtl">
+            <div className="form-head">
+              <div className="form-title">تفاصيل الخطاب — {detailLetter.letterNo}</div>
+              <button className="form-close" onClick={() => setDetailLetter(null)}></button>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 13 }}>{detailLetter.letterNo}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 13 }}>{detailLetter.date}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 13 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>رقم المرجع</span><span style={{ fontSize: 13 }}>{detailLetter.referenceNo || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الأولوية</span><span>{statusBadge(detailLetter.priority)}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الحالة</span><span>{statusBadge(detailLetter.status)}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>من</span><span style={{ fontSize: 13 }}>{detailLetter.direction === 'Outgoing' ? detailLetter.createdByName : (detailLetter.senderName || '—')}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الجهة</span><span style={{ fontSize: 13 }}>{detailLetter.senderDept || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>إلى</span><span style={{ fontSize: 13 }}>{detailLetter.recipient}</span></div>
+                {detailLetter.assignTo && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>مسند إلى</span><span style={{ fontSize: 13 }}>{detailLetter.assignTo}</span></div>}
+                {detailLetter.approvedBy && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>اعتمد من</span><span style={{ fontSize: 13 }}>{detailLetter.approvedBy} في {detailLetter.approvalDate}</span></div>}
+                {detailLetter.sentDate && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>تاريخ الإرسال</span><span style={{ fontSize: 13 }}>{detailLetter.sentDate}</span></div>}
+
+              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12, paddingBottom: 8, borderBottom: '2px solid #005172', color: '#005172' }}>{detailLetter.subject}</div>
+
+              {detailLetter.description && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>الوصف</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)', whiteSpace: 'pre-line', lineHeight: 1.5, padding: '10px 12px', background: 'var(--row-hover)', borderRadius: 6 }}>{detailLetter.description}</div>
                 </div>
               )}
-              {l.comments.length > 0 && l.comments.map(c => (
-                <div key={c.id} style={{ fontSize: 10, color: 'var(--text-sub)', padding: '3px 8px', background: 'var(--row-hover)', borderRadius: 6, marginBottom: 3 }}>
-                  <strong>{c.userName}</strong>: {c.text} <span style={{ color: 'var(--muted)' }}>{c.date}</span>
+
+              {detailLetter.attachments.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>المرفقات ({detailLetter.attachments.length})</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {detailLetter.attachments.map((a, i) => (
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--row-hover)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 16 }}>📄</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-main)' }}>{a.name}</span>
+                        </div>
+                        {a.url && (
+                          <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration: 'none', fontSize: 10, padding: '4px 10px', background: '#005172', color: '#fff', borderRadius: 4 }}>فتح</a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
-              {l.approvedBy && <div style={{ fontSize: 10, color: '#1A6B4A' }}>✅ Approved by {l.approvedBy} on {l.approvalDate}</div>}
-              {l.sentDate && <div style={{ fontSize: 10, color: '#006B97' }}>📤 Sent on {l.sentDate}</div>}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', marginLeft: 12 }}>
-              {statusBadge(l.status)}
-              <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 9 }}>{l.priority}</span>
-              <button className="btn-sm" onClick={() => onEdit(l.id)}>✏️</button>
-              <button className="btn-sm" onClick={() => printContent(`Letter: ${l.subject}`, `
-                <div class="section"><h3>Letter Details</h3>
-                <table><tr><td style="width:140px;font-weight:600">Letter No</td><td>${l.letterNo}</td></tr>
-                <tr><td style="font-weight:600">Date</td><td>${l.date}</td></tr>
-                <tr><td style="font-weight:600">Type</td><td>${l.type} · ${l.direction}</td></tr>
-                <tr><td style="font-weight:600">Priority</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td></tr>
-                <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${l.status === 'Approved' || l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>
-                <tr><td style="font-weight:600">From</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td></tr>
-                <tr><td style="font-weight:600">To</td><td>${l.recipient}</td></tr>
-                ${l.approvedBy ? `<tr><td style="font-weight:600">Approved By</td><td>${l.approvedBy} on ${l.approvalDate}</td></tr>` : ''}
-                ${l.sentDate ? `<tr><td style="font-weight:600">Sent Date</td><td>${l.sentDate}</td></tr>` : ''}
-                </table></div>
-                ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
-                ${l.attachments.length ? `<div class="section"><h3>Attachments (${l.attachments.length})</h3><p style="font-size:12px">${l.attachments.map(a => '📎 ' + a.name).join('<br>')}</p></div>` : ''}
-                ${l.comments.length ? `<div class="section"><h3>Comments (${l.comments.length})</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
-              `)}>🖨️</button>
+              )}
+
+              {detailLetter.comments.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>التعليقات ({detailLetter.comments.length})</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {detailLetter.comments.map(c => (
+                      <div key={c.id} style={{ fontSize: 11, color: 'var(--text-sub)', padding: '6px 10px', background: 'var(--row-hover)', borderRadius: 6 }}>
+                        <strong>{c.userName}</strong>: {c.text} <span style={{ color: 'var(--muted)', fontSize: 10 }}>{c.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-          {l.status === 'Approved' && !l.sentDate && (
-            <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-              <button className="btn-submit" onClick={() => onMarkSent(l.id)}>📤 Mark as Sent</button>
-            </div>
-          )}
-          {isManager && l.status === 'Pending Manager Approval' && (
-            <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', gap: 6 }}>
-              <button className="btn-submit" onClick={() => onApprove(l.id)}>✅ Approve</button>
-              <button className="btn-danger" onClick={() => onReject(l.id)}>❌ Reject</button>
-              <button className="btn-cancel" onClick={() => onReturn(l.id)}>🔄 Return</button>
-            </div>
-          )}
         </div>
-      ))}
-    </div>
+      )}
+    </>
   );
 }
 
@@ -768,7 +931,9 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
   const [type, setType] = useState<'Internal' | 'External'>(editLetter?.type || 'Internal');
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>(editLetter?.priority || 'Medium');
   const [desc, setDesc] = useState(editLetter?.description || '');
-  const [attachments, setAttachments] = useState<AdminAttachment[]>(editLetter?.attachments || []);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
 
   const handleSubmit = (e: React.FormEvent, saveAsDraft = false) => {
     e.preventDefault();
@@ -777,7 +942,7 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
       id: editLetter?.id || '', letterNo: editLetter?.letterNo || generateLetterNo('Outgoing'),
       date: today(), subject, type, recipient, description: desc, priority,
       status: saveAsDraft ? 'Draft' : 'Pending Manager Approval',
-      createdBy: '', createdByName: '', attachments, comments: [],
+      createdBy: '', createdByName: '', attachments: [...files, ...filesB, ...filesC], comments: [],
       direction: 'Outgoing', dueDate: '',
     });
   };
@@ -785,7 +950,7 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editLetter ? '✏️ Edit Letter' : '📤 New Outgoing Letter'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editLetter ? ' Edit Letter' : ' New Outgoing Letter'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Subject *</label><input className="form-input" value={subject} onChange={e => setSubject(e.target.value)} required /></div>
           <div className="form-row">
@@ -797,19 +962,12 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
             <div className="form-group"><label className="form-label">Due Date</label><input className="form-input" type="date" /></div>
           </div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} rows={3} /></div>
-          <div className="form-group">
-            <label className="form-label">Attachments</label>
-            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {attachments.map((a, i) => <span key={i} className="badge badge-blue">📎 {a.name} <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#B83030', fontSize: 10 }} onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))}>✕</button></span>)}
-            </div>
-            <button type="button" className="btn-sm" style={{ marginTop: 4 }} onClick={() => {
-              const name = prompt('File name:');
-              if (name) setAttachments(prev => [...prev, { name, type: name.split('.').pop() || 'file', size: 0 }]);
-            }}>+ Add Attachment</button>
-          </div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions">
             <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
-            <button type="button" className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={(e) => handleSubmit(e, true)}>💾 Save as Draft</button>
+            <button type="button" className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={(e) => handleSubmit(e, true)}> Save as Draft</button>
             <button type="submit" className="btn-submit">Submit for Approval</button>
           </div>
         </form>
@@ -826,6 +984,9 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
   const [assignTo, setAssignTo] = useState(editLetter?.assignTo || '');
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>(editLetter?.priority || 'Medium');
   const [desc, setDesc] = useState(editLetter?.description || '');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -834,7 +995,7 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
       id: editLetter?.id || '', letterNo: editLetter?.letterNo || generateLetterNo('Incoming'),
       date: today(), subject, type: 'External', recipient: 'Fujairah Adventures Centre',
       description: desc, priority, status: 'Pending Manager Approval',
-      createdBy: 'system', createdByName: 'System', attachments: [], comments: [],
+      createdBy: 'system', createdByName: 'System', attachments: [...files, ...filesB, ...filesC], comments: [],
       direction: 'Incoming', senderName, assignTo, referenceNo: refNo,
     });
   };
@@ -842,7 +1003,7 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editLetter ? '✏️ Edit' : '📥 Receive Incoming Letter'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editLetter ? ' Edit' : ' Receive Incoming Letter'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Subject *</label><input className="form-input" value={subject} onChange={e => setSubject(e.target.value)} required /></div>
@@ -854,6 +1015,9 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
           </div>
           <div className="form-group"><label className="form-label">Priority</label><select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} rows={3} /></div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Receive Letter</button></div>
         </form>
       </div>
@@ -861,39 +1025,118 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
   );
 }
 
-/* ── Meeting Form ── */
+/* ── Meeting Form (Enhanced) ── */
 function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeeting | null; onSave: (m: AdminMeeting) => void; onClose: () => void }) {
   const [title, setTitle] = useState(editMeeting?.title || '');
   const [date, setDate] = useState(editMeeting?.date || today());
   const [time, setTime] = useState(editMeeting?.time || '10:00');
   const [location, setLocation] = useState(editMeeting?.location || '');
+  const [onlineLink, setOnlineLink] = useState(editMeeting?.onlineLink || '');
+  const [meetingType, setMeetingType] = useState<'Internal' | 'External' | 'Online'>(editMeeting?.meetingType || 'Internal');
+  const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>(editMeeting?.priority || 'Medium');
+  const [department, setDepartment] = useState(editMeeting?.department || 'Administration');
   const [agenda, setAgenda] = useState(editMeeting?.agenda || '');
+  const [description, setDescription] = useState(editMeeting?.notes || '');
   const [participants, setParticipants] = useState(editMeeting?.participants.join(', ') || '');
+  const [reminderEnabled, setReminderEnabled] = useState(editMeeting?.reminderEnabled ?? true);
+  const [reminderMinutes, setReminderMinutes] = useState(editMeeting?.reminderMinutesBefore || 15);
+  const [recurrence, setRecurrence] = useState<'None' | 'Daily' | 'Weekly' | 'Biweekly' | 'Monthly'>(editMeeting?.recurrence || 'None');
+  const [recurrenceEnd, setRecurrenceEnd] = useState(editMeeting?.recurrenceEndDate || '');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !date || !time) return;
+    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
     onSave({
-      id: editMeeting?.id || '', title, date, time, location, organizer: '',
+      id: editMeeting?.id || '',
+      title, date, time, location, onlineLink, meetingType, priority, department,
+      organizer: editMeeting?.organizer || '',
       participants: participants.split(',').map(p => p.trim()).filter(Boolean),
-      agenda, attachments: editMeeting?.attachments || [],
-      status: 'Scheduled', attendance: [], reminderSent: false,
-    });
+      agenda,
+      notes: description,
+      attachments: [...files, ...filesB, ...filesC],
+      status: editMeeting?.status || 'Scheduled',
+      attendance: editMeeting?.attendance || [],
+      reminderSent: editMeeting?.reminderSent || false,
+      reminderEnabled,
+      reminderMinutesBefore: reminderMinutes,
+      recurrence,
+      recurrenceEndDate: recurrence || 'None',
+      createdBy: editMeeting?.createdBy || '',
+      createdAt: editMeeting?.createdAt || now,
+      history: editMeeting?.history || [{ action: 'Created', user: '', date: now }],
+    } as AdminMeeting);
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editMeeting ? '✏️ Edit Meeting' : '📅 Schedule Meeting'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+      <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title">{editMeeting ? ' Edit Meeting' : ' Schedule Meeting'}</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Title *</label><input className="form-input" value={title} onChange={e => setTitle(e.target.value)} required /></div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Date *</label><input className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} required /></div>
             <div className="form-group"><label className="form-label">Time *</label><input className="form-input" type="time" value={time} onChange={e => setTime(e.target.value)} required /></div>
           </div>
-          <div className="form-group"><label className="form-label">Location / Online Link</label><input className="form-input" value={location} onChange={e => setLocation(e.target.value)} placeholder="Room / MS Teams link" /></div>
-          <div className="form-group"><label className="form-label">Participants (comma-separated)</label><input className="form-input" value={participants} onChange={e => setParticipants(e.target.value)} placeholder="Name1, Name2, Name3" /></div>
-          <div className="form-group"><label className="form-label">Agenda</label><textarea className="form-input" value={agenda} onChange={e => setAgenda(e.target.value)} rows={4} /></div>
+          <div className="form-row">
+            <div className="form-group"><label className="form-label">Meeting Type</label>
+              <select className="form-select" value={meetingType} onChange={e => setMeetingType(e.target.value as any)}>
+                <option value="Internal">Internal</option><option value="External">External</option><option value="Online">Online</option>
+              </select>
+            </div>
+            <div className="form-group"><label className="form-label">Priority</label>
+              <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}>
+                <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option>
+              </select>
+            </div>
+          </div>
+          {meetingType === 'Online' ? (
+            <div className="form-group"><label className="form-label">Online Meeting Link</label><input className="form-input" value={onlineLink} onChange={e => setOnlineLink(e.target.value)} placeholder="https://teams.microsoft.com/..." /></div>
+          ) : (
+            <div className="form-group"><label className="form-label">Location</label><input className="form-input" value={location} onChange={e => setLocation(e.target.value)} placeholder="Room / Hall" /></div>
+          )}
+          <div className="form-row">
+            <div className="form-group"><label className="form-label">Department</label>
+              <select className="form-select" value={department} onChange={e => setDepartment(e.target.value)}>
+                {ORG_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="form-group"><label className="form-label">Participants (comma-separated)</label><input className="form-input" value={participants} onChange={e => setParticipants(e.target.value)} placeholder="Name1, Name2" /></div>
+          </div>
+          <div className="form-group"><label className="form-label">Agenda</label><textarea className="form-input" value={agenda} onChange={e => setAgenda(e.target.value)} rows={3} /></div>
+          <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} /></div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Recurrence</label>
+              <select className="form-select" value={recurrence} onChange={e => setRecurrence(e.target.value as any)}>
+                <option value="None">None</option><option value="Daily">Daily</option><option value="Weekly">Weekly</option><option value="Biweekly">Bi-weekly</option><option value="Monthly">Monthly</option>
+              </select>
+            </div>
+            {recurrence !== 'None' && (
+              <div className="form-group"><label className="form-label">End Date</label><input className="form-input" type="date" value={recurrenceEnd} onChange={e => setRecurrenceEnd(e.target.value)} /></div>
+            )}
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">
+                <input type="checkbox" checked={reminderEnabled} onChange={e => setReminderEnabled(e.target.checked)} style={{ marginRight: 6 }} />
+                Send Reminder
+              </label>
+            </div>
+            {reminderEnabled && (
+              <div className="form-group"><label className="form-label">Reminder Before</label>
+                <select className="form-select" value={reminderMinutes} onChange={e => setReminderMinutes(Number(e.target.value))}>
+                  <option value={5}>5 min</option><option value={15}>15 min</option><option value={30}>30 min</option><option value={60}>1 hour</option><option value={1440}>1 day</option>
+                </select>
+              </div>
+            )}
+          </div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editMeeting ? 'Update' : 'Schedule'} Meeting</button></div>
         </form>
       </div>
@@ -906,13 +1149,18 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
   const [name, setName] = useState(editDoc?.name || '');
   const [category, setCategory] = useState(editDoc?.category || 'Policies');
   const [desc, setDesc] = useState(editDoc?.description || '');
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [filesB, setFilesB] = useState<Attachment[]>([]);
+  const [filesC, setFilesC] = useState<Attachment[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name) return;
+    const allFiles = [...files, ...filesB, ...filesC];
+    const f = allFiles[0];
     onSave({
-      id: editDoc?.id || '', name, type: name.split('.').pop()?.toUpperCase() || 'PDF',
-      category, uploadedBy: '', uploadDate: today(), size: 0,
+      id: editDoc?.id || '', name: f?.name || name, type: f?.type || name.split('.').pop()?.toUpperCase() || 'PDF',
+      category, uploadedBy: '', uploadDate: today(), size: f?.size || 0,
       status: 'Draft', description: desc, tags: [],
     });
   };
@@ -920,11 +1168,14 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 440 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">📁 Upload Document</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title"> Upload Document</div><button className="form-close" onClick={onClose}></button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">File Name *</label><input className="form-input" value={name} onChange={e => setName(e.target.value)} required placeholder="e.g. Report_2026.pdf" /></div>
           <div className="form-group"><label className="form-label">Category</label><select className="form-select" value={category} onChange={e => setCategory(e.target.value)}><option value="Policies">Policies</option><option value="Quality">Quality</option><option value="Finance">Finance</option><option value="Legal">Legal</option><option value="Templates">Templates</option><option value="Administration">Administration</option></select></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} rows={2} /></div>
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Upload</button></div>
         </form>
       </div>
@@ -933,18 +1184,24 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
 }
 
 /* ── Mini Meetings ── */
-function MiniMeetings({ meetings, isAdmin, onEdit, onAdd }: {
-  meetings: AdminMeeting[]; isAdmin: boolean; onEdit: (id: string) => void; onAdd: () => void;
+function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMinutes, onEdit, onAdd }: {
+  meetings: AdminMeeting[]; isAdmin: boolean; statusFlow: Record<string, string[]>;
+  onStatusChange: (id: string, s: string) => void; onSaveMinutes: (id: string, minutes: string, attachments: AdminAttachment[]) => void;
+  onEdit: (id: string) => void; onAdd: () => void;
 }) {
   const today = new Date();
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [calYear, setCalYear] = useState(today.getFullYear());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState('');
+  const [detailMeeting, setDetailMeeting] = useState<AdminMeeting | null>(null);
+  const [minutesEdit, setMinutesEdit] = useState<AdminMeeting | null>(null);
+  const [minutesText, setMinutesText] = useState('');
+  const [files, setFiles] = useState<Attachment[]>([]);
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const getStatusColor = (s: string) => ({ Scheduled: '#005172', 'In Progress': '#EA580C', Completed: '#1A6B4A', Cancelled: '#B83030' }[s] || '#888');
+  const getStatusColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
 
   const meetingDates = useMemo(() => {
     const map = new Map<string, AdminMeeting[]>();
@@ -970,20 +1227,22 @@ function MiniMeetings({ meetings, isAdmin, onEdit, onAdd }: {
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div className="section-label" style={{ margin: 0 }}>
-          📅 {selectedDate || `${monthNames[calMonth]} ${calYear}`}
+           {selectedDate || `${monthNames[calMonth]} ${calYear}`}
           {selectedDate && <span style={{ fontWeight: 400, color: 'var(--text-sub)', marginLeft: 4 }}>({selectedMeetings.length})</span>}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 120, padding: '5px 10px', fontSize: 11 }}>
-            <option value="">All</option><option value="Scheduled">Scheduled</option><option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option><option value="Cancelled">Cancelled</option>
+          <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 11 }}>
+            <option value="">All</option><option value="Scheduled">Scheduled</option><option value="Confirmed">Confirmed</option>
+            <option value="In Progress">In Progress</option><option value="Completed">Completed</option>
+            <option value="Minutes Pending">Minutes Pending</option><option value="Submitted">Submitted</option>
+            <option value="Closed">Closed</option><option value="Cancelled">Cancelled</option>
           </select>
           <button className="btn-sm" onClick={() => { const d = new Date(); setCalMonth(d.getMonth()); setCalYear(d.getFullYear()); setSelectedDate(null); }}>Today</button>
           <button className="btn-sm" onClick={() => printContent('Meetings Calendar', `
             <table><thead><tr><th>Title</th><th>Date</th><th>Time</th><th>Location</th><th>Organizer</th><th>Participants</th><th>Status</th></tr></thead>
             <tbody>${meetings.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time}</td><td>${m.location}</td><td>${m.organizer}</td><td>${m.participants.length}</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>`).join('')}</tbody></table>
             <div class="section"><h3>Summary</h3><p style="font-size:13px">Total: ${meetings.length} · Upcoming: ${meetings.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${meetings.filter(m => m.status === 'Completed').length} · Cancelled: ${meetings.filter(m => m.status === 'Cancelled').length}</p></div>
-          `)}>🖨️</button>
+          `)}></button>
           <button className="btn-primary" onClick={onAdd}>+ Schedule</button>
         </div>
       </div>
@@ -992,9 +1251,9 @@ function MiniMeetings({ meetings, isAdmin, onEdit, onAdd }: {
         {/* Mini Calendar Grid */}
         <div style={{ flex: '0 0 340px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }}>◀</button>
+            <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }}></button>
             <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>{monthNames[calMonth]} {calYear}</span>
-            <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }}>▶</button>
+            <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }}></button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginBottom: 2 }}>
             {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:9, fontWeight:700, color:'var(--text-sub)', padding:'4px 0', textTransform:'uppercase' }}>{d}</div>)}
@@ -1032,45 +1291,446 @@ function MiniMeetings({ meetings, isAdmin, onEdit, onAdd }: {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="card" style={{ maxHeight: 500, overflowY: 'auto' }}>
             <div className="card-title" style={{ position:'sticky', top:0, background:'var(--card)', zIndex:1, paddingBottom:8 }}>
-              {selectedDate ? `📅 ${selectedDate}` : `📅 ${monthNames[calMonth]}`}
+              {selectedDate ? ` ${selectedDate}` : ` ${monthNames[calMonth]}`}
             </div>
             {selectedMeetings.length === 0 ? (
               <div style={{ textAlign:'center', padding:24, fontSize:12, color:'var(--muted)' }}>
                 {selectedDate ? 'No meetings on this date' : 'No meetings this month'}
               </div>
             ) : selectedMeetings.map(m => (
-              <div key={m.id} style={{ padding:10, borderRadius:8, marginBottom:8, background:'var(--row-hover)', border:'1px solid var(--border)', borderLeft:`3px solid ${getStatusColor(m.status)}` }}>
+              <div key={m.id} onClick={() => setDetailMeeting(m)} style={{ cursor:'pointer', padding:10, borderRadius:8, marginBottom:8, background:'var(--row-hover)', border:'1px solid var(--border)', borderLeft:`3px solid ${getStatusColor(m.status)}` }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:4 }}>
                   <div><span style={{ fontSize:12, fontWeight:700, color:'var(--text-main)' }}>{m.title}</span></div>
                   <div style={{ display:'flex', gap:4, alignItems:'center' }}>
                     {statusBadge(m.status)}
-                    {isAdmin && <button className="btn-sm" style={{ fontSize:9, padding:'2px 6px' }} onClick={() => onEdit(m.id)}>✏️</button>}
+                    {isAdmin && <button className="btn-sm" style={{ fontSize:9, padding:'2px 6px' }} onClick={(e) => { e.stopPropagation(); onEdit(m.id); }}></button>}
                     <button className="btn-sm" style={{ fontSize:9, padding:'2px 6px' }}
-                      onClick={() => printContent(`Meeting: ${m.title}`, `
+                      onClick={(e) => { e.stopPropagation(); printContent(`Meeting: ${m.title}`, `
                         <div class="section"><h3>Meeting Details</h3>
                         <table><tr><td style="width:140px;font-weight:600">Title</td><td>${m.title}</td></tr>
                         <tr><td style="font-weight:600">Date</td><td>${m.date}</td></tr>
                         <tr><td style="font-weight:600">Time</td><td>${m.time}</td></tr>
-                        <tr><td style="font-weight:600">Location</td><td>${m.location}</td></tr>
-                        <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>
+                        <tr><td style="font-weight:600">Type</td><td>${m.meetingType || 'Internal'}</td></tr>
+                        <tr><td style="font-weight:600">Location</td><td>${m.location || (m.onlineLink || '—')}</td></tr>
+                        <tr><td style="font-weight:600">Priority</td><td><span class="badge badge-${(m.priority || 'Medium') === 'Urgent' ? 'red' : (m.priority || 'Medium') === 'High' ? 'gold' : 'blue'}">${m.priority || 'Medium'}</span></td></tr>
+                        <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' || m.status === 'Confirmed' ? 'gold' : 'blue'}">${m.status}</span></td></tr>
                         <tr><td style="font-weight:600">Organizer</td><td>${m.organizer}</td></tr>
+                        <tr><td style="font-weight:600">Department</td><td>${m.department || 'Administration'}</td></tr>
                         <tr><td style="font-weight:600">Participants</td><td>${m.participants.join(', ')}</td></tr>
                         <tr><td style="font-weight:600">Attendance</td><td>${m.attendance.length} / ${m.participants.length}</td></tr>
-                        <tr><td style="font-weight:600">Reminder Sent</td><td>${m.reminderSent ? 'Yes' : 'No'}</td></tr></table></div>
+                        <tr><td style="font-weight:600">Reminder</td><td>${m.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
+                        <tr><td style="font-weight:600">Recurrence</td><td>${m.recurrence || 'None'}</td></tr></table></div>
                         ${m.agenda ? `<div class="section"><h3>Agenda</h3><p style="font-size:13px;white-space:pre-line">${m.agenda}</p></div>` : ''}
-                        ${m.attendance.length ? `<div class="section"><h3>Attendance</h3><p style="font-size:13px">${m.attendance.join(', ')}</p></div>` : ''}
-                      `)}>🖨️</button>
+                        ${m.attendance.length ? `<div class="section"><h3>Attendance</h3><p style="font-size:13px">${m.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ')}</p></div>` : ''}
+                      `); }}></button>
                   </div>
                 </div>
-                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}>📅 {m.date} · ⏰ {m.time.slice(0,5)} · 📍 {m.location}</div>
-                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}>👤 {m.organizer} · 👥 {m.participants.length} participants</div>
-                {m.agenda && <div style={{ fontSize:10, color:'var(--text-sub)', marginTop:4, lineHeight:1.4, whiteSpace:'pre-line' }}>📋 {m.agenda.split('\n').slice(0,3).join(' · ')}</div>}
-                <div style={{ fontSize:10, color:'var(--muted)', marginTop:4 }}>👥 {m.attendance.length}/{m.participants.length} attended{m.reminderSent && ' · 🔔 Reminder sent'}</div>
+                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}> {m.date} ·  {m.time.slice(0,5)} ·  {m.meetingType === 'Online' ? (m.onlineLink || m.location) : m.location}</div>
+                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}> {m.organizer} ·  {m.participants.length} participants ·  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 8, padding: '1px 6px' }}>{m.priority || 'Medium'}</span></div>
+                {m.agenda && <div style={{ fontSize:10, color:'var(--text-sub)', marginTop:4, lineHeight:1.4, whiteSpace:'pre-line' }}> {m.agenda.split('\n').slice(0,3).join(' · ')}</div>}
+                <div style={{ fontSize:10, color:'var(--muted)', marginTop:4 }}> {m.attendance.length}/{m.participants.length} attended{m.reminderSent && ' ·  Reminder sent'}{m.recurrence && m.recurrence !== 'None' ? ` ·  Repeats: ${m.recurrence}` : ''}</div>
               </div>
             ))}
           </div>
         </div>
       </div>
+
+      {detailMeeting && (
+        <div className="modal-overlay" onClick={() => setDetailMeeting(null)}>
+          <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+            <div className="form-head">
+              <div className="form-title"> Meeting Details</div>
+              <button className="form-close" onClick={() => setDetailMeeting(null)}></button>
+            </div>
+            <div className="form-body">
+              <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <tbody>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)', width:130 }}>Title</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.title}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Date</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.date}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.time || '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Type</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType || 'Internal'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Location</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType === 'Online' ? (detailMeeting.onlineLink || '—') : (detailMeeting.location || '—')}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Priority</td><td style={{ padding:'6px 10px', fontSize:13 }}><span className="badge" style={{ background: priorityColor(detailMeeting.priority || 'Medium'), color: '#fff', fontSize: 9 }}>{detailMeeting.priority || 'Medium'}</span></td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Organizer</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.organizer || '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Status</td><td style={{ padding:'6px 10px' }}>{statusBadge(detailMeeting.status)}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Participants</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.participants.length ? detailMeeting.participants.join(', ') : '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Attendance</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.attendance.length ? detailMeeting.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ') : '—'} ({detailMeeting.attendance.length}/{detailMeeting.participants.length})</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Department</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.department || 'Administration'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Reminder</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Recurrence</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.recurrence || 'None'}</td></tr>
+                </tbody>
+              </table>
+              {detailMeeting.agenda && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight:700, fontSize:12, marginBottom:4 }}>Agenda</div>
+                  <div style={{ fontSize:12, color:'var(--text-sub)', whiteSpace:'pre-line', lineHeight:1.5, padding:'8px 10px', background:'var(--row-hover)', borderRadius:6 }}>{detailMeeting.agenda}</div>
+                </div>
+              )}
+              {detailMeeting.notes && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight:700, fontSize:12, marginBottom:4 }}>Notes</div>
+                  <div style={{ fontSize:12, color:'var(--text-sub)', whiteSpace:'pre-line', lineHeight:1.5, padding:'8px 10px', background:'var(--row-hover)', borderRadius:6 }}>{detailMeeting.notes}</div>
+                </div>
+              )}
+              {['Completed','Minutes Pending','Submitted','Closed'].includes(detailMeeting.status) && (detailMeeting.minutes || detailMeeting.attachments.length > 0) && (
+                <div style={{ marginTop: 12, padding: 10, background: '#F8FAFB', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ fontWeight:700, fontSize:12, marginBottom:6, color: '#005172' }}> Meeting Minutes</div>
+                  {detailMeeting.attachments.length > 0 && (
+                    <div style={{ marginBottom: detailMeeting.minutes ? 8 : 0 }}>
+                      <div style={{ fontWeight:600, fontSize:11, marginBottom:4, color:'var(--text-sub)' }}>Attachments ({detailMeeting.attachments.length})</div>
+                      <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
+                        {detailMeeting.attachments.map((a, i) => (
+                          <div key={i} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'6px 10px', background:'var(--card)', borderRadius:6, border:'1px solid var(--border)' }}>
+                            <span style={{ fontSize:12 }}>{a.name}</span>
+                            <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration:'none', fontSize:10, padding:'4px 10px', background:'#005172', color:'#fff', borderRadius:4 }}>Open</a>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {detailMeeting.minutes && (
+                    <div>
+                      <div style={{ fontWeight:600, fontSize:11, marginBottom:4, color:'var(--text-sub)' }}>Minutes Text</div>
+                      <div style={{ fontSize:12, color:'var(--text-main)', whiteSpace:'pre-line', lineHeight:1.5, padding:'8px 10px', background:'var(--card)', borderRadius:6, maxHeight:180, overflow:'auto' }}>{detailMeeting.minutes}</div>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="form-actions" style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={() => {
+                  setMinutesEdit(detailMeeting);
+                  setMinutesText(detailMeeting.minutes || detailMeeting.notes || '');
+                  setFiles([]);
+                }}>📝 Meeting Minutes</button>
+                {isAdmin && (statusFlow[detailMeeting.status] || []).map(nextStatus => (
+                  <button key={nextStatus} type="button" className="btn-sm" style={{
+                    fontSize: 10, borderColor: nextStatus === 'Cancelled' ? '#B83030' : '#005172',
+                    color: nextStatus === 'Cancelled' ? '#B83030' : '#005172',
+                  }} onClick={() => { onStatusChange(detailMeeting.id, nextStatus); setDetailMeeting(null); }}>
+                    → {nextStatus}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {minutesEdit && (
+        <div className="modal-overlay" onClick={() => setMinutesEdit(null)}>
+          <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+            <div className="form-head">
+              <div className="form-title"> Meeting Minutes — {minutesEdit.title}</div>
+              <button className="form-close" onClick={() => setMinutesEdit(null)}></button>
+            </div>
+            <div className="form-body">
+              <table style={{ width:'100%', borderCollapse:'collapse' }}>
+                <tbody>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)', width:130 }}>Title</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.title}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Date</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.date}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.time || '—'}</td></tr>
+                </tbody>
+              </table>
+
+              {minutesEdit.attachments.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontWeight:700, fontSize:12, marginBottom:4 }}>Attachments ({minutesEdit.attachments.length})</div>
+                  <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
+                    {minutesEdit.attachments.map((a, i) => (
+                      <div key={i} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'6px 10px', background:'var(--row-hover)', borderRadius:6 }}>
+                        <span style={{ fontSize:12 }}>{a.name}</span>
+                        <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration:'none', fontSize:10, padding:'4px 10px', background:'#005172', color:'#fff', borderRadius:4 }}>Open</a>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="form-group" style={{ marginTop: 10 }}>
+                <label className="form-label">Minutes</label>
+                <textarea className="form-input" value={minutesText} onChange={e => setMinutesText(e.target.value)} rows={8} placeholder="Write meeting minutes here..." style={{ minHeight: 150 }} />
+              </div>
+
+              <FileUpload files={files} setFiles={setFiles} />
+
+              <div className="form-actions">
+                <button type="button" className="btn-cancel" onClick={() => setMinutesEdit(null)}>Cancel</button>
+                <button type="button" className="btn-submit" onClick={() => {
+                  if (minutesEdit) {
+                    const newAttachments = files.map(f => ({ name: f.name, type: f.type, size: f.size, url: '' }));
+                    onSaveMinutes(minutesEdit.id, minutesText, newAttachments);
+                    setMinutesEdit(null);
+                    setFiles([]);
+                  }
+                }}>Save Minutes</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
+  );
+}
+
+/* ── Meeting History ── */
+function MeetingHistory({ meetings }: { meetings: AdminMeeting[] }) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [deptFilter, setDeptFilter] = useState('');
+  const [viewDetail, setViewDetail] = useState<AdminMeeting | null>(null);
+
+  const filtered = meetings.filter(m => {
+    if (search && !m.title.toLowerCase().includes(search.toLowerCase()) && !m.date.includes(search)) return false;
+    if (statusFilter && m.status !== statusFilter) return false;
+    if (deptFilter && (m.department || 'Administration') !== deptFilter) return false;
+    return true;
+  }).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
+
+  const statusOptions = ['Scheduled', 'Confirmed', 'In Progress', 'Completed', 'Minutes Pending', 'Submitted', 'Closed', 'Cancelled'];
+
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+        <input className="form-input" style={{ width: 200, padding: '5px 10px', fontSize: 11 }} placeholder="Search title or date..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 11 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="">All Status</option>
+          {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 11 }} value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
+          <option value="">All Departments</option>
+          {ORG_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+        </select>
+        <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>{filtered.length} meetings</span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="placeholder"><div className="ph-title">No meetings found</div></div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {filtered.map(m => (
+            <div key={m.id} className="card-sm" style={{ cursor: 'pointer', borderLeft: `3px solid ${({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[m.status] || '#888')}` }}
+              onClick={() => setViewDetail(m)}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{m.title}</div>
+                  <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.date} · {m.time.slice(0,5)} · {m.organizer || '—'} · {m.department || 'Administration'}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {statusBadge(m.status)}
+                  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 8 }}>{m.priority || 'Medium'}</span>
+                </div>
+              </div>
+              {m.history && m.history.length > 0 && (
+                <div style={{ marginTop: 6, fontSize: 10, color: 'var(--muted)' }}>
+                  Last: {m.history[m.history.length - 1].action} — {m.history[m.history.length - 1].date}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {viewDetail && (
+        <div className="modal-overlay" onClick={() => setViewDetail(null)}>
+          <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
+            <div className="form-head"><div className="form-title">{viewDetail.title}</div><button className="form-close" onClick={() => setViewDetail(null)}></button></div>
+            <div className="form-body">
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <tbody>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)', width: 120 }}>Date</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.date}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Time</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.time || '—'}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Status</td><td style={{ padding: '4px 8px' }}>{statusBadge(viewDetail.status)}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Priority</td><td style={{ padding: '4px 8px' }}><span className="badge" style={{ background: priorityColor(viewDetail.priority || 'Medium'), color: '#fff', fontSize: 9 }}>{viewDetail.priority || 'Medium'}</span></td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Organizer</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.organizer || '—'}</td></tr>
+                </tbody>
+              </table>
+              {viewDetail.history && viewDetail.history.length > 0 && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>History</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 200, overflow: 'auto' }}>
+                    {viewDetail.history.map((h, i) => (
+                      <div key={i} style={{ fontSize: 11, color: 'var(--text-sub)', padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 4 }}>
+                        <span style={{ fontWeight: 600 }}>{h.action}</span> — {h.user} <span style={{ color: 'var(--muted)', fontSize: 10 }}>{h.date}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setViewDetail(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Action Items View ── */
+function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
+  actionItems: AdminActionItem[]; setActionItems: React.Dispatch<React.SetStateAction<AdminActionItem[]>>;
+  meetings: AdminMeeting[]; isAdmin: boolean;
+}) {
+  const [filter, setFilter] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState<string | null>(null);
+  const [desc, setDesc] = useState('');
+  const [assignee, setAssignee] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [meetingId, setMeetingId] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const filteredItems = actionItems
+    .filter(a => !filter || a.status === filter)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const openNew = () => {
+    setEditId(null); setDesc(''); setAssignee(''); setDueDate(''); setPriority('Medium');
+    setMeetingId(''); setNotes(''); setShowForm(true);
+  };
+
+  const openEdit = (a: AdminActionItem) => {
+    setEditId(a.id); setDesc(a.description); setAssignee(a.assignee); setDueDate(a.dueDate);
+    setPriority(a.priority); setMeetingId(a.meetingId); setNotes(a.notes || ''); setShowForm(true);
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!desc || !assignee || !dueDate) return;
+    if (editId) {
+      setActionItems(prev => prev.map(a => a.id === editId ? { ...a, description: desc, assignee, dueDate, priority, meetingId, notes } : a));
+    } else {
+      setActionItems(prev => [{
+        id: `AI-${String(prev.length + 1).padStart(3, '0')}`,
+        meetingId, description: desc, assignee, dueDate, priority, status: 'Pending', notes,
+      }, ...prev]);
+    }
+    setShowForm(false); setEditId(null);
+  };
+
+  const markComplete = (id: string) => {
+    const now = new Date().toISOString().slice(0, 10);
+    setActionItems(prev => prev.map(a => a.id === id ? {
+      ...a, status: 'Completed' as const, completedAt: now,
+    } : a));
+  };
+
+  const markInProgress = (id: string) => {
+    setActionItems(prev => prev.map(a => a.id === id ? { ...a, status: 'In Progress' as const } : a));
+  };
+
+  const overdueItems = filteredItems.filter(a => a.dueDate < today() && a.status !== 'Completed');
+  const pendingItems = filteredItems.filter(a => a.status === 'Pending');
+  const inProgressItems = filteredItems.filter(a => a.status === 'In Progress');
+  const completedItems = filteredItems.filter(a => a.status === 'Completed');
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div className="section-label" style={{ margin: 0 }}>Action Items ({actionItems.length})</div>
+          {overdueItems.length > 0 && <span style={{ fontSize: 11, color: '#B83030', fontWeight: 600 }}> {overdueItems.length} overdue</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <select className="form-select" style={{ width: 120, padding: '5px 10px', fontSize: 11 }} value={filter} onChange={e => setFilter(e.target.value)}>
+            <option value="">All</option><option value="Pending">Pending</option><option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option><option value="Overdue">Overdue</option>
+          </select>
+          {isAdmin && <button className="btn-primary" onClick={openNew}>+ New Item</button>}
+        </div>
+      </div>
+
+      {/* Stats cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
+        <div className="stat-tile" style={{ borderTop: '3px solid #D4A017' }}>
+          <div className="stat-val" style={{ color: '#D4A017' }}>{pendingItems.length}</div>
+          <div className="stat-lbl">Pending</div>
+        </div>
+        <div className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
+          <div className="stat-val" style={{ color: '#005172' }}>{inProgressItems.length}</div>
+          <div className="stat-lbl">In Progress</div>
+        </div>
+        <div className="stat-tile" style={{ borderTop: '3px solid #1A6B4A' }}>
+          <div className="stat-val" style={{ color: '#1A6B4A' }}>{completedItems.length}</div>
+          <div className="stat-lbl">Completed</div>
+        </div>
+        <div className="stat-tile" style={{ borderTop: '3px solid #B83030' }}>
+          <div className="stat-val" style={{ color: '#B83030' }}>{overdueItems.length}</div>
+          <div className="stat-lbl">Overdue</div>
+        </div>
+      </div>
+
+      {filteredItems.length === 0 ? (
+        <div className="placeholder"><div className="ph-title">No action items</div></div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {filteredItems.map(a => {
+            const meeting = meetings.find(m => m.id === a.meetingId);
+            const isOverdue = a.dueDate < today() && a.status !== 'Completed';
+            return (
+              <div key={a.id} className="card-sm" style={{
+                borderLeft: `3px solid ${isOverdue ? '#B83030' : ({ Low: '#6B7280', Medium: '#D4A017', High: '#EA580C', Urgent: '#B83030' }[a.priority] || '#888')}`,
+                opacity: a.status === 'Completed' ? 0.6 : 1,
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{a.description}</div>
+                    <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+                      Assigned to: {a.assignee} · Due: {a.dueDate}
+                      {isOverdue && <span style={{ color: '#B83030', fontWeight: 600 }}> (OVERDUE)</span>}
+                    </div>
+                    {meeting && <div style={{ fontSize: 10, color: 'var(--muted)' }}>From: {meeting.title}</div>}
+                    {a.notes && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{a.notes}</div>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
+                    <span className="badge" style={{ background: priorityColor(a.priority), color: '#fff', fontSize: 8 }}>{a.priority}</span>
+                    {statusBadge(a.status)}
+                    {isAdmin && a.status !== 'Completed' && (
+                      <>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => openEdit(a)}></button>
+                        {a.status === 'Pending' && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#005172', color: '#005172' }} onClick={() => markInProgress(a.id)}>Start</button>}
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => markComplete(a.id)}>Done</button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showForm && (
+        <div className="modal-overlay" onClick={() => setShowForm(false)}>
+          <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+            <div className="form-head"><div className="form-title">{editId ? 'Edit Action Item' : 'New Action Item'}</div><button className="form-close" onClick={() => setShowForm(false)}></button></div>
+            <form className="form-body" onSubmit={handleSave}>
+              <div className="form-group"><label className="form-label">Description *</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} required rows={2} /></div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Assignee *</label><input className="form-input" value={assignee} onChange={e => setAssignee(e.target.value)} required placeholder="Person name" /></div>
+                <div className="form-group"><label className="form-label">Due Date *</label><input className="form-input" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} required /></div>
+              </div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Priority</label>
+                  <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}>
+                    <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option>
+                  </select>
+                </div>
+                <div className="form-group"><label className="form-label">Related Meeting</label>
+                  <select className="form-select" value={meetingId} onChange={e => setMeetingId(e.target.value)}>
+                    <option value="">None</option>
+                    {meetings.map(m => <option key={m.id} value={m.id}>{m.title} ({m.date})</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" value={notes} onChange={e => setNotes(e.target.value)} rows={2} /></div>
+              <div className="form-actions"><button type="button" className="btn-cancel" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-submit">{editId ? 'Update' : 'Create'} Item</button></div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

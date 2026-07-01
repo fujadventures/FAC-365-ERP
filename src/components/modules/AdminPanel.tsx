@@ -2,18 +2,21 @@
 
 import { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import { USERS } from '@/data/users';
 import type { SystemUser } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
 
 export default function AdminPanel() {
   const {
     currentUser, requests, auditLogs, addUser, updateUser, lang,
   } = useERP();
 
-  const [tab, setTab] = useState<'overview' | 'users' | 'audit'>('overview');
+  const [tab, setTab] = useState<'overview' | 'users' | 'audit' | 'calendar'>('overview');
   const [userModal, setUserModal] = useState(false);
   const [editUser, setEditUser] = useState<SystemUser | null>(null);
-  const [userForm, setUserForm] = useState({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '' });
+  const [userForm, setUserForm] = useState({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '', files: [] as Attachment[] });
 
   const isAdmin = currentUser?.role === 'Super Admin';
 
@@ -24,13 +27,13 @@ export default function AdminPanel() {
   const total = requests.length;
 
   const resetUserForm = () => {
-    setUserForm({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '' });
+    setUserForm({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '', files: [] });
     setEditUser(null);
   };
 
   const openEditUser = (u: SystemUser) => {
     setEditUser(u);
-    setUserForm({ username: u.username, password: u.password, name: u.name, role: u.role, dept: u.dept, email: u.email });
+    setUserForm({ username: u.username, password: u.password, name: u.name, role: u.role, dept: u.dept, email: u.email, files: [] });
     setUserModal(true);
   };
 
@@ -55,7 +58,7 @@ export default function AdminPanel() {
     return (
       <div className="module-content">
         <div className="card" style={{ textAlign: 'center', padding: '60px 20px' }}>
-          <div style={{ fontSize: 48, marginBottom: 14 }}>🔒</div>
+          <div style={{ fontSize: 48, marginBottom: 14 }}></div>
           <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-main)', marginBottom: 8 }}>Access Denied</div>
           <div style={{ fontSize: 13, color: 'var(--text-sub)' }}>Super Admin access required for this module.</div>
         </div>
@@ -65,32 +68,39 @@ export default function AdminPanel() {
 
   return (
     <div className="module-content">
-      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#2A2510,#4B471A)', marginBottom: 24 }}>
-        <div className="dept-hero-content">
-          <div className="dept-hero-title">⚙️ Admin Control Panel</div>
-          <div className="dept-hero-sub">System management, users, and audit</div>
-        </div>
-      </div>
+      <ModuleHeader moduleId="admin" />
 
-      <div className="tab-bar" style={{ marginBottom: 16 }}>
-        {(['overview', 'users', 'audit'] as const).map(t => (
-          <button key={t} className={`tab-btn ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)} style={tab === t ? { background: '#4B471A', color: '#fff', borderColor: '#4B471A' } : {}}>
-            {t === 'overview' ? '📊 Overview' : t === 'users' ? '👥 Users' : '🔒 Audit Log'}
-          </button>
-        ))}
-      </div>
+      <div style={{ display: 'flex', gap: 20 }}>
+        <div style={{ width: 160, flexShrink: 0 }}>
+          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+            {(['overview', 'users', 'audit', 'calendar'] as const).map(t => (
+              <button key={t} onClick={() => setTab(t)} style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
+                border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
+                background: tab === t ? 'var(--burnt-lt)' : 'transparent',
+                color: tab === t ? 'var(--burnt)' : 'var(--text-sub)',
+                fontWeight: tab === t ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
+                textAlign: 'left', transition: 'all .15s',
+              }}>
+                <span>{t === 'overview' ? '' : t === 'users' ? '' : t === 'audit' ? '' : ''}</span>
+                <span>{t === 'overview' ? 'Overview' : t === 'users' ? 'Users' : t === 'audit' ? 'Audit Log' : 'Calendar'}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
 
       {tab === 'overview' && (
         <>
-          <div className="kpi-grid">
-            <div className="kpi-card"><div className="kpi-icon">📨</div><div className="kpi-value">{total}</div><div className="kpi-label">Total Requests</div></div>
-            <div className="kpi-card"><div className="kpi-icon">⏳</div><div className="kpi-value">{pending}</div><div className="kpi-label">Pending</div></div>
-            <div className="kpi-card"><div className="kpi-icon">✅</div><div className="kpi-value">{accepted}</div><div className="kpi-label">Accepted</div></div>
-            <div className="kpi-card"><div className="kpi-icon">✔️</div><div className="kpi-value">{completed}</div><div className="kpi-label">Completed</div></div>
-            <div className="kpi-card"><div className="kpi-icon">❌</div><div className="kpi-value">{rejected}</div><div className="kpi-label">Rejected</div></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 6 }}>
+            <div className="stat-tile"><div className="stat-icon"></div><div className="stat-val">{total}</div><div className="stat-lbl">Total Requests</div></div>
+            <div className="stat-tile"><div className="stat-icon"></div><div className="stat-val">{pending}</div><div className="stat-lbl">Pending</div></div>
+            <div className="stat-tile"><div className="stat-icon"></div><div className="stat-val">{accepted}</div><div className="stat-lbl">Accepted</div></div>
+            <div className="stat-tile"><div className="stat-icon"></div><div className="stat-val">{completed}</div><div className="stat-lbl">Completed</div></div>
+            <div className="stat-tile"><div className="stat-icon"></div><div className="stat-val">{rejected}</div><div className="stat-lbl">Rejected</div></div>
           </div>
           <div className="card" style={{ marginTop: 16 }}>
-            <div className="section-label">📋 Recent Requests</div>
+            <div className="section-label"> Recent Requests</div>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>ID</th><th>Title</th><th>Submitter</th><th>Dept</th><th>Status</th><th>Date</th></tr></thead>
@@ -116,7 +126,7 @@ export default function AdminPanel() {
       {tab === 'users' && (
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <div className="section-label" style={{ margin: 0 }}>👥 User Accounts ({USERS.length})</div>
+            <div className="section-label" style={{ margin: 0 }}> User Accounts ({USERS.length})</div>
             <button className="btn-primary" onClick={() => { resetUserForm(); setUserModal(true); }}>+ Add User</button>
           </div>
           <div className="table-wrap">
@@ -144,7 +154,7 @@ export default function AdminPanel() {
 
       {tab === 'audit' && (
         <div className="card">
-          <div className="section-label">🔒 System Audit Log</div>
+          <div className="section-label"> System Audit Log</div>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Module</th><th>IP</th></tr></thead>
@@ -165,12 +175,25 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {tab === 'calendar' && (
+        <CalendarView moduleName="Admin Panel" lsKey="admin_panel_calendar" eventTypes={[
+          { type: 'User Action', color: '#005172', icon: '' },
+          { type: 'Audit Event', color: '#EA580C', icon: '' },
+          { type: 'System Change', color: '#1A6B4A', icon: '' },
+          { type: 'Access', color: '#4B471A', icon: '' },
+          { type: 'Maintenance', color: '#A85622', icon: '' },
+        ]} />
+      )}
+
+        </div>
+      </div>
+
       {/* User Modal */}
       {userModal && (
         <div className="modal-overlay" onClick={() => { setUserModal(false); resetUserForm(); }}>
           <div className="form-window" onClick={e => e.stopPropagation()}>
             <div className="form-head">
-              <div className="form-title">{editUser ? '✏️ Edit User' : '➕ Add User'}</div>
+              <div className="form-title">{editUser ? ' Edit User' : ' Add User'}</div>
               <button className="form-close" onClick={() => { setUserModal(false); resetUserForm(); }}>✕</button>
             </div>
             <div className="form-body">
@@ -201,6 +224,7 @@ export default function AdminPanel() {
                 <label className="form-label">Email</label>
                 <input className="form-input" type="email" value={userForm.email} onChange={e => setUserForm(f => ({ ...f, email: e.target.value }))} />
               </div>
+              <FileUpload files={userForm.files} setFiles={(fn) => setUserForm(s => ({...s, files: typeof fn === 'function' ? fn(s.files) : fn}))} color="#A85622"/>
               <div className="form-actions">
                 <button className="btn-cancel" onClick={() => { setUserModal(false); resetUserForm(); }}>Cancel</button>
                 <button className="btn-submit" onClick={handleUserSubmit} disabled={!userForm.name || !userForm.username}>{editUser ? 'Update' : 'Add User'}</button>

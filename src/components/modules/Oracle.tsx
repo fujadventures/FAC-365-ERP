@@ -1,6 +1,7 @@
 'use client';
 
 import { INTEGRATIONS } from '@/data/it';
+import CalendarView from '@/components/ui/CalendarView';
 
 const num = (n: number) => n.toLocaleString();
 
@@ -39,7 +40,7 @@ export default function Oracle() {
               style={{ background: '#fff', color: '#003A52', fontWeight: 700 }}
               onClick={() => alert('Sync initiated')}
             >
-              🔄 Sync All
+               Sync All
             </button>
           </div>
         </div>
@@ -91,6 +92,16 @@ export default function Oracle() {
             <div style={{ fontWeight: 600 }}>0</div>
           </div>
         </div>
+      </div>
+
+      <div style={{ marginTop: 24 }}>
+        <CalendarView moduleName="Oracle ERP" lsKey="oracle_calendar" eventTypes={[
+          { type: 'Sync', color: '#1A6B4A', icon: '' },
+          { type: 'Update', color: '#005172', icon: '' },
+          { type: 'Audit', color: '#A85622', icon: '' },
+          { type: 'Maintenance', color: '#EA580C', icon: '' },
+          { type: 'Report', color: '#6366F1', icon: '' },
+        ]} />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
 import {
   STRATEGY_GOALS, STRATEGY_INITIATIVES, STRATEGY_KPIS,
   STRATEGY_NOTIFICATIONS, STRATEGY_AUDIT_LOGS,
@@ -11,24 +12,84 @@ import type {
   StrategyGoal, StrategyInitiative, StrategyKPI,
   StrategyNotification, AuditLogEntry, GoalStatus,
 } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
+import KPIReport from '@/components/ui/KPIReport';
 
-type MenuId = 'dashboard' | 'goals' | 'initiatives' | 'kpis' | 'reports' | 'departments' | 'users' | 'audit';
+type MenuId = 'dashboard' | 'goals' | 'initiatives' | 'kpis' | 'reports' | 'organization' | 'departments' | 'users' | 'audit' | 'calendar';
 
 const MENU_ITEMS: { id: MenuId; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '🏛️' },
-  { id: 'goals', label: 'Strategic Goals', icon: '🎯' },
-  { id: 'initiatives', label: 'Initiatives', icon: '🚀' },
-  { id: 'kpis', label: 'KPIs', icon: '📊' },
-  { id: 'reports', label: 'Reports', icon: '📈' },
-  { id: 'departments', label: 'Departments', icon: '🏢' },
-  { id: 'users', label: 'Users', icon: '👥' },
-  { id: 'audit', label: 'Audit Logs', icon: '📋' },
+  { id: 'dashboard', label: 'Dashboard', icon: '' },
+  { id: 'goals', label: 'Strategic Goals', icon: '' },
+  { id: 'initiatives', label: 'Initiatives', icon: '' },
+  { id: 'kpis', label: 'KPIs', icon: '' },
+  { id: 'reports', label: 'Reports', icon: '' },
+  { id: 'organization', label: 'Organization', icon: '' },
+  { id: 'departments', label: 'Departments', icon: '' },
+  { id: 'users', label: 'Users', icon: '' },
+  { id: 'audit', label: 'Audit Logs', icon: '' },
+  { id: 'calendar', label: 'Calendar', icon: '' },
 ];
 
 const STATUS_COLORS: Record<string, string> = {
   'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#1A6B4A', 'On Hold': '#B83030',
   'Critical': '#B83030', 'High': '#EA580C', 'Medium': '#6E6A28', 'Low': '#6B7280',
 };
+
+interface OrgUnit { id: string; name: string; nameAr: string; type: 'Directorate' | 'Department' | 'Section' | 'Unit'; parentId: string | null; head: string; headTitle: string; members: number; color: string; children?: OrgUnit[]; }
+
+const ORG_TREE: OrgUnit[] = [
+  { id: 'dir-exec', name: 'Executive Directorate', nameAr: 'الإدارة التنفيذية', type: 'Directorate', parentId: null, head: 'Omar Zain Al-Din', headTitle: 'Executive Director', members: 3, color: '#A85622', children: [
+    { id: 'dep-deputy', name: 'Deputy Director Office', nameAr: 'مكتب نائب المدير', type: 'Department', parentId: 'dir-exec', head: 'Bainah Al Yammahi', headTitle: 'Deputy Director', members: 2, color: '#7A3B15', children: [
+      { id: 'sec-admin', name: 'Administration Section', nameAr: 'قسم الإدارة', type: 'Section', parentId: 'dep-deputy', head: 'Fatima Al Ketbi', headTitle: 'Section Head', members: 4, color: '#6E6A28' },
+      { id: 'sec-quality', name: 'Quality & Excellence Section', nameAr: 'قسم الجودة والتميز', type: 'Section', parentId: 'dep-deputy', head: 'Noora Al Mansoori', headTitle: 'Section Head', members: 3, color: '#0D9488' },
+    ]},
+  ]},
+  { id: 'dir-strategy', name: 'Strategy & Innovation Directorate', nameAr: 'إدارة الاستراتيجية والابتكار', type: 'Directorate', parentId: null, head: 'Shorouq Al Zeyoudi', headTitle: 'Director of Strategy', members: 5, color: '#005172', children: [
+    { id: 'dep-planning', name: 'Strategic Planning Department', nameAr: 'إدارة التخطيط الاستراتيجي', type: 'Department', parentId: 'dir-strategy', head: 'Shorouq Al Zeyoudi', headTitle: 'Department Head', members: 3, color: '#006B97', children: [
+      { id: 'sec-kpi', name: 'KPI & Performance Section', nameAr: 'قسم مؤشرات الأداء', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#6366F1' },
+      { id: 'sec-initiatives', name: 'Initiatives Section', nameAr: 'قسم المبادرات', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#1A6B4A' },
+    ]},
+    { id: 'dep-innovation', name: 'Innovation & Digital Transformation', nameAr: 'إدارة الابتكار والتحول الرقمي', type: 'Department', parentId: 'dir-strategy', head: 'Shorouq Al Zeyoudi', headTitle: 'Department Head', members: 3, color: '#4B471A', children: [
+      { id: 'sec-digital', name: 'Digital Solutions Section', nameAr: 'قسم الحلول الرقمية', type: 'Section', parentId: 'dep-innovation', head: 'Mohammed Arshed', headTitle: 'Section Head', members: 3, color: '#0D9488' },
+    ]},
+    { id: 'dep-rangers', name: 'Ranger Operations Department', nameAr: 'إدارة عمليات الحراس', type: 'Department', parentId: 'dir-strategy', head: 'Bainah Al Yammahi', headTitle: 'Department Head', members: 5, color: '#4B471A' },
+  ]},
+  { id: 'dir-ops', name: 'Operations Directorate', nameAr: 'إدارة العمليات', type: 'Directorate', parentId: null, head: 'Bainah Al Yammahi', headTitle: 'Director of Operations', members: 15, color: '#6E6A28', children: [
+    { id: 'dep-marketing', name: 'Marketing & Events Department', nameAr: 'إدارة التسويق والفعاليات', type: 'Department', parentId: 'dir-ops', head: 'Ghayah Al Bulghouni', headTitle: 'Marketing Manager', members: 6, color: '#6E6A28' },
+    { id: 'dep-projects', name: 'Project Management Department', nameAr: 'إدارة المشاريع', type: 'Department', parentId: 'dir-ops', head: 'Abdulrahman Al Awdah', headTitle: 'Projects Manager', members: 3, color: '#DC2626' },
+    { id: 'dep-training', name: 'Training Department', nameAr: 'إدارة التدريب', type: 'Department', parentId: 'dir-ops', head: 'Shorouq Al Zeyoudi', headTitle: 'Training Manager', members: 2, color: '#A85622' },
+    { id: 'dep-permits', name: 'Permit Management Department', nameAr: 'إدارة التصاريح', type: 'Department', parentId: 'dir-ops', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#EA580C' },
+  ]},
+  { id: 'dir-support', name: 'Support Services Directorate', nameAr: 'إدارة الخدمات المساندة', type: 'Directorate', parentId: null, head: 'Omar Zain Al-Din', headTitle: 'Director', members: 8, color: '#1A6B4A', children: [
+    { id: 'dep-finance', name: 'Finance & Accounts Department', nameAr: 'إدارة المالية والحسابات', type: 'Department', parentId: 'dir-support', head: 'Halima Al-Kindi', headTitle: 'Finance Manager', members: 3, color: '#1A6B4A' },
+    { id: 'dep-hr', name: 'Human Resources Department', nameAr: 'إدارة الموارد البشرية', type: 'Department', parentId: 'dir-support', head: 'Bainah Al Yammahi', headTitle: 'HR Manager', members: 2, color: '#005172' },
+    { id: 'dep-it', name: 'IT & System Administration', nameAr: 'إدارة تقنية المعلومات', type: 'Department', parentId: 'dir-support', head: 'Mohammed Arshed', headTitle: 'IT Manager', members: 2, color: '#4B471A' },
+    { id: 'dep-assets', name: 'Asset Management Department', nameAr: 'إدارة الأصول', type: 'Department', parentId: 'dir-support', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#0D9488' },
+  ]},
+];
+
+function OrgNode({ unit, depth = 0 }: { unit: OrgUnit; depth?: number }) {
+  const [expanded, setExpanded] = useState(depth < 2);
+  const hasChildren = unit.children && unit.children.length > 0;
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', marginLeft: depth * 24, background: depth === 0 ? 'var(--burnt-lt)' : depth === 1 ? '#f8f6f0' : 'transparent', borderRadius: 8, marginBottom: 4, cursor: 'pointer', border: '1px solid var(--border)', transition: 'all .15s' }}
+        onClick={() => hasChildren && setExpanded(!expanded)}>
+        {hasChildren ? <span style={{ fontSize: 10, width: 16, textAlign: 'center', color: 'var(--muted)' }}>{expanded ? '▼' : '▶'}</span> : <span style={{ width: 16 }} />}
+        <div style={{ width: 3, height: 28, borderRadius: 2, background: unit.color }} />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 12, fontWeight: depth === 0 ? 700 : 600 }}>{unit.name}</div>
+          <div style={{ fontSize: 10, color: 'var(--muted)', display: 'flex', gap: 8 }}>
+            <span>{unit.head} · {unit.headTitle}</span>
+            <span>{unit.members} members</span>
+          </div>
+        </div>
+        <span className="badge" style={{ background: unit.color + '18', color: unit.color, border: `1px solid ${unit.color}30`, fontSize: 9, fontWeight: 600 }}>{unit.type}</span>
+      </div>
+      {expanded && hasChildren && unit.children!.map(child => <OrgNode key={child.id} unit={child} depth={depth + 1} />)}
+    </div>
+  );
+}
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
@@ -55,7 +116,7 @@ const savePersisted = (key: string, data: unknown) => {
 const LS_KEYS = { GOALS: 'strategy_goals', INITS: 'strategy_initiatives', KPIS: 'strategy_kpis', NOTIFS: 'strategy_notifs', AUDIT: 'strategy_audit' };
 
 export default function StrategyManagement() {
-  const { currentUser, lang } = useERP();
+  const { currentUser, lang, employees } = useERP();
   const [activeMenu, setActiveMenu] = useState<MenuId>('dashboard');
   const [goals, setGoals] = useState<StrategyGoal[]>(() => loadPersisted(LS_KEYS.GOALS, STRATEGY_GOALS));
   const [initiatives, setInitiatives] = useState<StrategyInitiative[]>(() => loadPersisted(LS_KEYS.INITS, STRATEGY_INITIATIVES));
@@ -64,9 +125,8 @@ export default function StrategyManagement() {
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() => loadPersisted(LS_KEYS.AUDIT, STRATEGY_AUDIT_LOGS));
   const [showForm, setShowForm] = useState<'goal' | 'initiative' | 'kpi' | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('');
-  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [reportView, setReportView] = useState<string | null>(null);
 
   useEffect(() => { savePersisted(LS_KEYS.GOALS, goals); }, [goals]);
   useEffect(() => { savePersisted(LS_KEYS.INITS, initiatives); }, [initiatives]);
@@ -97,23 +157,19 @@ export default function StrategyManagement() {
 
   const filteredGoals = useMemo(() => {
     let items = isAdmin ? goals : goals.filter(g => g.ownerDept === currentUser?.dept || g.departmentId === currentUser?.dept);
-    if (searchTerm) items = items.filter(g => g.title.toLowerCase().includes(searchTerm.toLowerCase()) || g.owner.toLowerCase().includes(searchTerm.toLowerCase()));
     if (filterStatus) items = items.filter(g => g.status === filterStatus);
     return items;
-  }, [goals, searchTerm, filterStatus, isAdmin, currentUser]);
+  }, [goals, filterStatus, isAdmin, currentUser]);
 
   const filteredInitiatives = useMemo(() => {
     let items = initiatives;
-    if (searchTerm) items = items.filter(i => i.name.toLowerCase().includes(searchTerm.toLowerCase()) || i.lead.toLowerCase().includes(searchTerm.toLowerCase()) || i.department.toLowerCase().includes(searchTerm.toLowerCase()));
     if (filterStatus) items = items.filter(i => i.status === filterStatus);
     return items;
-  }, [initiatives, searchTerm, filterStatus]);
+  }, [initiatives, filterStatus]);
 
   const filteredKPIs = useMemo(() => {
-    let items = kpis;
-    if (searchTerm) items = items.filter(k => k.name.toLowerCase().includes(searchTerm.toLowerCase()) || k.owner.toLowerCase().includes(searchTerm.toLowerCase()));
-    return items;
-  }, [kpis, searchTerm]);
+    return kpis;
+  }, [kpis]);
 
   const unreadNotifs = notifs.filter(n => !n.read).length;
 
@@ -219,44 +275,7 @@ export default function StrategyManagement() {
 
   return (
     <div>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'Playfair Display', serif" }}>
-            🎯 Strategy Management Department
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
-            Strategic Planning • Performance Management • Quality Assurance
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <div style={{ position: 'relative' }}>
-            <button className="btn-sm" onClick={() => setShowNotifPanel(!showNotifPanel)}>
-              🔔 {unreadNotifs > 0 && <span style={{ background: '#B83030', color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 10, marginLeft: 4 }}>{unreadNotifs}</span>}
-            </button>
-            {showNotifPanel && (
-              <div style={{ position: 'absolute', right: 0, top: 36, width: 340, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, boxShadow: '0 12px 40px rgba(0,0,0,.2)', zIndex: 100, padding: 16 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--text-main)' }}>Notifications</div>
-                <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {notifs.slice(0, 10).map(n => (
-                    <div key={n.id} onClick={() => handleMarkNotifRead(n.id)}
-                      style={{ padding: '8px 10px', borderRadius: 8, cursor: 'pointer', background: n.read ? 'transparent' : 'var(--row-hover)', fontSize: 12, color: 'var(--text-main)', border: '1px solid var(--border)' }}>
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                        <span>{n.type === 'deadline' ? '⏰' : n.type === 'kpi' ? '📊' : n.type === 'approval' ? '✅' : '📝'}</span>
-                        <div>
-                          <div>{n.message}</div>
-                          <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 3 }}>{n.date}</div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <input className="form-input" placeholder="Search..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: 200 }} />
-        </div>
-      </div>
+      <ModuleHeader moduleId="strategy" />
 
       {/* Sidebar + Content */}
       <div style={{ display: 'flex', gap: 20 }}>
@@ -288,11 +307,11 @@ export default function StrategyManagement() {
               {/* Hero Stats */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 20 }}>
                 {[
-                  { icon: '🎯', value: stats.totalGoals, label: 'Total Goals', color: '#005172' },
-                  { icon: '🚀', value: stats.totalInitiatives, label: 'Initiatives', color: '#006B97' },
-                  { icon: '📊', value: stats.totalKPIs, label: 'Total KPIs', color: '#4B471A' },
-                  { icon: '✅', value: stats.completed, label: 'Goals Completed', color: '#1A6B4A' },
-                  { icon: '📈', value: `${stats.avgGoalProgress}%`, label: 'Avg Progress', color: '#6E6A28' },
+                  { icon: '', value: stats.totalGoals, label: 'Total Goals', color: '#005172' },
+                  { icon: '', value: stats.totalInitiatives, label: 'Initiatives', color: '#006B97' },
+                  { icon: '', value: stats.totalKPIs, label: 'Total KPIs', color: '#4B471A' },
+                  { icon: '', value: stats.completed, label: 'Goals Completed', color: '#1A6B4A' },
+                  { icon: '', value: `${stats.avgGoalProgress}%`, label: 'Avg Progress', color: '#6E6A28' },
                 ].map(s => (
                   <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
                     <div className="stat-icon">{s.icon}</div>
@@ -305,7 +324,7 @@ export default function StrategyManagement() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
                 {/* Goals Progress */}
                 <div className="card">
-                  <div className="card-title">🎯 Strategic Goals Progress</div>
+                  <div className="card-title"> Strategic Goals Progress</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {goals.slice(0, 5).map(g => (
                       <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -322,7 +341,7 @@ export default function StrategyManagement() {
 
                 {/* KPI Scorecard */}
                 <div className="card">
-                  <div className="card-title">📊 KPI Scorecard</div>
+                  <div className="card-title"> KPI Scorecard</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {kpis.slice(0, 5).map(k => {
                       const pct = Math.min(100, (k.currentValue / k.targetValue) * 100);
@@ -344,7 +363,7 @@ export default function StrategyManagement() {
               {/* Budget Overview */}
               <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
                 <div className="card">
-                  <div className="card-title">💰 Budget Overview</div>
+                  <div className="card-title"> Budget Overview</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                     <div style={{ textAlign: 'center', padding: 16, background: 'var(--row-hover)', borderRadius: 10 }}>
                       <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Budget</div>
@@ -370,7 +389,7 @@ export default function StrategyManagement() {
 
                 {/* Recent Activity */}
                 <div className="card">
-                  <div className="card-title">📝 Recent Activity</div>
+                  <div className="card-title"> Recent Activity</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {auditLogs.slice(0, 5).map(log => (
                       <div key={log.id} style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-sub)', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
@@ -411,10 +430,10 @@ export default function StrategyManagement() {
                         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', marginBottom: 4 }}>{g.title}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>{g.description}</div>
                         <div style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
-                          <span>👤 {g.owner}</span>
-                          <span>🏢 {g.ownerDept}</span>
-                          <span>📅 {g.startDate} → {g.endDate}</span>
-                          <span>⚡ {g.priority}</span>
+                          <span> {g.owner}</span>
+                          <span> {g.ownerDept}</span>
+                          <span> {g.startDate} → {g.endDate}</span>
+                          <span> {g.priority}</span>
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -423,8 +442,8 @@ export default function StrategyManagement() {
                           {statusBadge(g.status)}
                           {isAdmin && (
                             <div style={{ display: 'flex', gap: 4 }}>
-                              <button className="btn-sm" onClick={() => { setEditingId(g.id); setShowForm('goal'); }}>✏️</button>
-                              <button className="btn-sm" onClick={() => handleDeleteGoal(g.id)} style={{ color: '#B83030' }}>🗑️</button>
+                              <button className="btn-sm" onClick={() => { setEditingId(g.id); setShowForm('goal'); }}></button>
+                              <button className="btn-sm" onClick={() => handleDeleteGoal(g.id)} style={{ color: '#B83030' }}></button>
                             </div>
                           )}
                         </div>
@@ -472,9 +491,9 @@ export default function StrategyManagement() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
                 {[
-                  { icon: '🚀', value: stats.totalInitiatives, label: 'Total Initiatives', color: '#005172' },
-                  { icon: '🔄', value: stats.initiativesInProgress, label: 'In Progress', color: '#006B97' },
-                  { icon: '✅', value: stats.initiativesCompleted, label: 'Completed', color: '#1A6B4A' },
+                  { icon: '', value: stats.totalInitiatives, label: 'Total Initiatives', color: '#005172' },
+                  { icon: '', value: stats.initiativesInProgress, label: 'In Progress', color: '#006B97' },
+                  { icon: '', value: stats.initiativesCompleted, label: 'Completed', color: '#1A6B4A' },
                 ].map(s => (
                   <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
                     <div className="stat-icon">{s.icon}</div>
@@ -494,19 +513,19 @@ export default function StrategyManagement() {
                           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>{i.name}</div>
                           <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 4 }}>{i.description}</div>
                           <div style={{ display: 'flex', gap: 12, fontSize: 11, color: 'var(--text-sub)', flexWrap: 'wrap' }}>
-                            <span>🎯 {goalTitle}</span>
-                            <span>👤 {i.lead}</span>
-                            <span>🏢 {i.department}</span>
-                            <span>💰 AED {i.budget.toLocaleString()} / AED {i.spent.toLocaleString()}</span>
-                            <span>📅 {i.startDate} → {i.endDate}</span>
+                            <span> {goalTitle}</span>
+                            <span> {i.lead}</span>
+                            <span> {i.department}</span>
+                            <span> AED {i.budget.toLocaleString()} / AED {i.spent.toLocaleString()}</span>
+                            <span> {i.startDate} → {i.endDate}</span>
                           </div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {statusBadge(i.status)}
                           {isAdmin && (
                             <div style={{ display: 'flex', gap: 4 }}>
-                              <button className="btn-sm" onClick={() => { setEditingId(i.id); setShowForm('initiative'); }}>✏️</button>
-                              <button className="btn-sm" onClick={() => handleDeleteInitiative(i.id)} style={{ color: '#B83030' }}>🗑️</button>
+                              <button className="btn-sm" onClick={() => { setEditingId(i.id); setShowForm('initiative'); }}></button>
+                              <button className="btn-sm" onClick={() => handleDeleteInitiative(i.id)} style={{ color: '#B83030' }}></button>
                             </div>
                           )}
                         </div>
@@ -540,17 +559,16 @@ export default function StrategyManagement() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div className="section-label" style={{ margin: 0 }}>Key Performance Indicators</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <input className="form-input" placeholder="Search KPI..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} style={{ width: 180, padding: '5px 10px', fontSize: 11 }} />
                   {isAdmin && <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('kpi'); }}>+ New KPI</button>}
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
                 {[
-                  { icon: '📊', value: stats.totalKPIs, label: 'Total KPIs', color: '#005172' },
-                  { icon: '✅', value: stats.kpisOnTarget, label: 'On Target', color: '#1A6B4A' },
-                  { icon: '⚠️', value: stats.totalKPIs - stats.kpisOnTarget, label: 'Behind Target', color: '#B83030' },
-                  { icon: '📈', value: `${Math.round((stats.kpisOnTarget / (stats.totalKPIs || 1)) * 100)}%`, label: 'Achievement Rate', color: '#6E6A28' },
+                  { icon: '', value: stats.totalKPIs, label: 'Total KPIs', color: '#005172' },
+                  { icon: '', value: stats.kpisOnTarget, label: 'On Target', color: '#1A6B4A' },
+                  { icon: '', value: stats.totalKPIs - stats.kpisOnTarget, label: 'Behind Target', color: '#B83030' },
+                  { icon: '', value: `${Math.round((stats.kpisOnTarget / (stats.totalKPIs || 1)) * 100)}%`, label: 'Achievement Rate', color: '#6E6A28' },
                 ].map(s => (
                   <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
                     <div className="stat-icon">{s.icon}</div>
@@ -569,11 +587,11 @@ export default function StrategyManagement() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-main)' }}>{k.name}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>🎯 {getGoalTitle(k.goalId)}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}> {getGoalTitle(k.goalId)}</div>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                           <span style={{ fontSize: 14, fontWeight: 700, color: trendColor(k.trend) }}>{trendIcon(k.trend)}</span>
-                          {isAdmin && <button className="btn-sm" onClick={() => { setEditingId(k.id); setShowForm('kpi'); }}>✏️</button>}
+                          {isAdmin && <button className="btn-sm" onClick={() => { setEditingId(k.id); setShowForm('kpi'); }}></button>}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', marginBottom: 4 }}>
@@ -582,7 +600,7 @@ export default function StrategyManagement() {
                       </div>
                       <div className="prog-bg"><div className="prog-fill" style={{ width: `${pct}%`, height: 6, background: barColor }} /></div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>
-                        <span>👤 {k.owner}</span>
+                        <span> {k.owner}</span>
                         <span>{k.frequency} · {k.achievementPct}% achieved</span>
                       </div>
                       {k.monthlyValues.length > 0 && (
@@ -607,27 +625,52 @@ export default function StrategyManagement() {
           )}
 
           {/* REPORTS */}
-          {activeMenu === 'reports' && (
+          {activeMenu === 'reports' && !reportView && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
               {[
-                { icon: '📊', title: 'Goal Achievement Report', desc: 'View comprehensive progress of all strategic goals with status breakdowns and trends.', color: '#005172' },
-                { icon: '📈', title: 'KPI Performance Report', desc: 'Analyze KPI performance against targets with monthly trend data and achievement rates.', color: '#006B97' },
-                { icon: '🏢', title: 'Department Performance Report', desc: 'Department-level strategy alignment, initiative progress, and contribution analysis.', color: '#4B471A' },
-                { icon: '🚀', title: 'Initiatives Status Report', desc: 'Detailed status of all strategic initiatives including budget utilization and timelines.', color: '#A85622' },
-                { icon: '💰', title: 'Budget vs Actual Report', desc: 'Compare planned initiative budgets against actual spending across all departments.', color: '#1A6B4A' },
-                { icon: '📅', title: 'Executive Summary', desc: 'High-level strategic overview for leadership, stakeholders, and board presentations.', color: '#6E6A28' },
-                { icon: '📋', title: 'Audit Trail Report', desc: 'Complete history of all strategic actions, changes, and approvals with timestamps.', color: '#7A3B15' },
-                { icon: '✅', title: 'Compliance Report', desc: 'ISO 9001 compliance status, QMS documentation progress, and certification readiness.', color: '#0D9488' },
-                { icon: '📤', title: 'Export All Reports', desc: 'Download all strategy reports in PDF or Excel format for offline review and distribution.', color: '#C46A35' },
+                { icon: '', title: 'Goal Achievement Report', desc: 'View comprehensive progress of all strategic goals with status breakdowns and trends.', color: '#005172' },
+                { icon: '', title: 'KPI Performance Report', desc: 'Analyze KPI performance against targets with monthly trend data and achievement rates.', color: '#006B97' },
+                { icon: '', title: 'Department Performance Report', desc: 'Department-level strategy alignment, initiative progress, and contribution analysis.', color: '#4B471A' },
+                { icon: '', title: 'Initiatives Status Report', desc: 'Detailed status of all strategic initiatives including budget utilization and timelines.', color: '#A85622' },
+                { icon: '', title: 'Budget vs Actual Report', desc: 'Compare planned initiative budgets against actual spending across all departments.', color: '#1A6B4A' },
+                { icon: '', title: 'Executive Summary', desc: 'High-level strategic overview for leadership, stakeholders, and board presentations.', color: '#6E6A28' },
+                { icon: '', title: 'Audit Trail Report', desc: 'Complete history of all strategic actions, changes, and approvals with timestamps.', color: '#7A3B15' },
+                { icon: '', title: 'Compliance Report', desc: 'ISO 9001 compliance status, QMS documentation progress, and certification readiness.', color: '#0D9488' },
+                { icon: '', title: 'Export All Reports', desc: 'Download all strategy reports in PDF or Excel format for offline review and distribution.', color: '#C46A35' },
+                { icon: '', title: 'FAC KPI', desc: 'FAC monthly KPI dashboard with achievement tracking, file uploads, and CSV export.', color: '#EA580C' },
               ].map(r => (
                 <div key={r.title} className="card-sm" style={{ cursor: 'pointer', textAlign: 'center', padding: 28, borderTop: `3px solid ${r.color}`, transition: 'transform .15s' }}
-                  onClick={() => alert(`Report: ${r.title}\n\n${r.desc}\n\nThis feature will generate a detailed PDF/Excel report.`)}>
+                  onClick={() => r.title === 'FAC KPI' ? setReportView('fac_kpi') : alert(`Report: ${r.title}\n\n${r.desc}\n\nThis feature will generate a detailed PDF/Excel report.`)}>
                   <div style={{ fontSize: 36, marginBottom: 10 }}>{r.icon}</div>
                   <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6, color: 'var(--text-main)' }}>{r.title}</div>
                   <div style={{ fontSize: 11, color: 'var(--text-sub)', lineHeight: 1.5 }}>{r.desc}</div>
                 </div>
               ))}
             </div>
+          )}
+          {activeMenu === 'reports' && reportView === 'fac_kpi' && (
+            <div>
+              <button onClick={() => setReportView(null)}
+                style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600, marginBottom: 16 }}>&larr; Back to Reports</button>
+              <KPIReport employees={employees} />
+            </div>
+          )}
+
+          {/* ORGANIZATION */}
+          {activeMenu === 'organization' && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                <div className="section-label" style={{ margin: 0 }}>Organization Structure</div>
+                <div style={{ display: 'flex', gap: 8, fontSize: 10, color: 'var(--muted)', alignItems: 'center' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#A85622' }} /> Directorate</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#006B97' }} /> Department</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#6366F1' }} /> Section</span>
+                </div>
+              </div>
+              <div className="card" style={{ padding: 16 }}>
+                {ORG_TREE.map(unit => <OrgNode key={unit.id} unit={unit} />)}
+              </div>
+            </>
           )}
 
           {/* DEPARTMENTS */}
@@ -700,6 +743,16 @@ export default function StrategyManagement() {
               </div>
             </>
           )}
+
+          {activeMenu === 'calendar' && (
+            <CalendarView moduleName="Strategy" lsKey="strategy_calendar" eventTypes={[
+              { type: 'Goal Review', color: '#6366F1', icon: '' },
+              { type: 'Initiative', color: '#0D9488', icon: '' },
+              { type: 'KPI Review', color: '#EA580C', icon: '' },
+              { type: 'Report', color: '#005172', icon: '' },
+              { type: 'Meeting', color: '#1A6B4A', icon: '' },
+            ]} />
+          )}
         </div>
       </div>
     </div>
@@ -735,7 +788,7 @@ function GoalFormModal({ editGoal, onSave, onClose }: { editGoal: StrategyGoal |
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" onClick={e => e.stopPropagation()}>
         <div className="form-head">
-          <div className="form-title">{editGoal ? '✏️ Edit Goal' : '🎯 New Strategic Goal'}</div>
+          <div className="form-title">{editGoal ? ' Edit Goal' : ' New Strategic Goal'}</div>
           <button className="form-close" onClick={onClose}>✕</button>
         </div>
         <form className="form-body" onSubmit={handleSubmit}>
@@ -831,7 +884,7 @@ function InitiativeFormModal({ editInitiative, goals, onSave, onClose }: {
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" onClick={e => e.stopPropagation()}>
         <div className="form-head">
-          <div className="form-title">{editInitiative ? '✏️ Edit Initiative' : '🚀 New Initiative'}</div>
+          <div className="form-title">{editInitiative ? ' Edit Initiative' : ' New Initiative'}</div>
           <button className="form-close" onClick={onClose}>✕</button>
         </div>
         <form className="form-body" onSubmit={handleSubmit}>
@@ -938,7 +991,7 @@ function KPIFormModal({ editKPI, goals, onSave, onClose }: {
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" onClick={e => e.stopPropagation()}>
         <div className="form-head">
-          <div className="form-title">{editKPI ? '✏️ Edit KPI' : '📊 New KPI'}</div>
+          <div className="form-title">{editKPI ? ' Edit KPI' : ' New KPI'}</div>
           <button className="form-close" onClick={onClose}>✕</button>
         </div>
         <form className="form-body" onSubmit={handleSubmit}>

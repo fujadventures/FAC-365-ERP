@@ -73,7 +73,7 @@ Answer concisely, professionally, data-driven. Under 180 words. Only reference d
       <div className="ai-window" onClick={e => e.stopPropagation()}>
         <div className="ai-header">
           <div>
-            <div className="ai-title">🤖 Fujairah Adventures AI</div>
+            <div className="ai-title"> Fujairah Adventures AI</div>
             <div className="ai-sub">Executive Assistant · Live ERP Access</div>
           </div>
           <button className="ai-close" onClick={closeAIModal}>✕</button>
@@ -101,7 +101,7 @@ Answer concisely, professionally, data-driven. Under 180 words. Only reference d
             placeholder="Ask about KPIs, budgets, employees..."
           />
           <button className="btn-primary" onClick={send} disabled={loading} style={{ padding: '10px 16px' }}>
-            ➤
+            
           </button>
         </div>
       </div>

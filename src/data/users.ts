@@ -26,6 +26,13 @@ export const USERS: SystemUser[] = [
   { id: 'U023', username: 'salimaldhanhani', password: '123456', name: 'Salem Hassan Abdullah Al Dhanhani', role: 'Employee', dept: 'Rangers', email: 'salimaldhanhani@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'bainah' },
   { id: 'U024', username: 'aliabdulla', password: '123456', name: 'Ali Abdullah Al Dhanhani', role: 'Employee', dept: 'Rangers', email: 'aliabdulla@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'bainah' },
   { id: 'U025', username: 'm.alsereidi', password: '123456', name: 'Manei Rabie Al Sereidi', role: 'Employee', dept: 'Rangers', email: 'm.alsereidi@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'bainah' },
+  { id: 'U026', username: 'hr.manager', password: '123456', name: 'HR Department', role: 'Employee', dept: 'Human Resources', email: 'hr@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HR', managerUsername: 'bainah' },
+  { id: 'U027', username: 'training.officer', password: '123456', name: 'Training Department', role: 'Employee', dept: 'Training', email: 'training@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'TR', managerUsername: 'bainah' },
+  { id: 'U028', username: 'assets.officer', password: '123456', name: 'Asset Management', role: 'Employee', dept: 'Asset Management', email: 'assets@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AM', managerUsername: 'bainah' },
+  { id: 'U029', username: 'destination.officer', password: '123456', name: 'Destination Admin', role: 'Employee', dept: 'Destination', email: 'destination@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'DA', managerUsername: 'bainah' },
+  { id: 'U030', username: 'exploration.officer', password: '123456', name: 'Exploration Office', role: 'Employee', dept: 'Exploration', email: 'exploration@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'EO', managerUsername: 'bainah' },
+  { id: 'U031', username: 'documents.officer', password: '123456', name: 'Document Management', role: 'Employee', dept: 'Documents', email: 'documents@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'DM', managerUsername: 'bainah' },
+  { id: 'U032', username: 'oracle.officer', password: '123456', name: 'Oracle ERP', role: 'Employee', dept: 'Oracle', email: 'oracle@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'OE', managerUsername: 'bainah' },
 ];
 
 export const DEPARTMENTS = [

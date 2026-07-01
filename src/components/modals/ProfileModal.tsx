@@ -4,18 +4,18 @@ import { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 
 const AVATAR_OPTIONS = [
-  { initials: '👤', color: '#005172' },
-  { initials: '👨‍💼', color: '#A85622' },
-  { initials: '👩‍💼', color: '#4B471A' },
-  { initials: '👨‍💻', color: '#1A6B4A' },
-  { initials: '👩‍💻', color: '#6E6A28' },
-  { initials: '🧑‍🏫', color: '#0D9488' },
-  { initials: '👨‍🔧', color: '#C46A35' },
-  { initials: '👩‍🔧', color: '#7A3B15' },
-  { initials: '🧑‍💼', color: '#DC2626' },
-  { initials: '👨‍🎓', color: '#6366F1' },
-  { initials: '👩‍🎓', color: '#8B5CF6' },
-  { initials: '🧑‍✈️', color: '#005172' },
+  { initials: '', color: '#005172' },
+  { initials: '', color: '#A85622' },
+  { initials: '', color: '#4B471A' },
+  { initials: '', color: '#1A6B4A' },
+  { initials: '', color: '#6E6A28' },
+  { initials: '', color: '#0D9488' },
+  { initials: '', color: '#C46A35' },
+  { initials: '', color: '#7A3B15' },
+  { initials: '', color: '#DC2626' },
+  { initials: '', color: '#6366F1' },
+  { initials: '', color: '#8B5CF6' },
+  { initials: '', color: '#005172' },
 ];
 
 export function ProfileModal() {
@@ -24,7 +24,7 @@ export function ProfileModal() {
   const [name, setName] = useState(currentUser?.name || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [phone, setPhone] = useState('');
-  const [avatar, setAvatar] = useState(currentUser?.avatar || '👤');
+  const [avatar, setAvatar] = useState(currentUser?.avatar || '');
   const [avatarColor, setAvatarColor] = useState('#005172');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -66,7 +66,7 @@ export function ProfileModal() {
                 onClick={() => setShowAvatarPicker(!showAvatarPicker)}
                 title="Change picture"
               >
-                📷
+                
               </button>
             )}
             {showAvatarPicker && (
@@ -188,9 +188,9 @@ export function ProfileModal() {
           <div className="emp-modal-section">
             <div className="emp-modal-section-title">AI Assistant Access</div>
             <div style={{ padding: '10px 14px', background: 'linear-gradient(135deg, #2A2510, #A85622)', borderRadius: 10, color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
-              <div style={{ fontWeight: 700, marginBottom: 4 }}>🤖 Your AI Assistant</div>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}> Your AI Assistant</div>
               <div>Ask me about budgets, KPIs, employee data, permits, projects, or generate department reports. My data is limited to {currentUser.dept} department.</div>
-              <div style={{ marginTop: 6, opacity: 0.8, fontSize: 11 }}>Click the 🤖 AI Assistant button in the header to start.</div>
+              <div style={{ marginTop: 6, opacity: 0.8, fontSize: 11 }}>Click the  AI Assistant button in the header to start.</div>
             </div>
           </div>
         </div>
@@ -201,11 +201,11 @@ export function ProfileModal() {
             <>
               <button className="btn-cancel" onClick={() => { setEditMode(false); setName(currentUser.name); setEmail(currentUser.email); setAvatar(currentUser.avatar); }}>Cancel</button>
               <button className="btn-submit" onClick={handleSave}>
-                {saved ? '✅ Saved!' : 'Save Changes'}
+                {saved ? ' Saved!' : 'Save Changes'}
               </button>
             </>
           ) : (
-            <button className="btn-primary" onClick={() => setEditMode(true)}>✏️ Edit Profile</button>
+            <button className="btn-primary" onClick={() => setEditMode(true)}> Edit Profile</button>
           )}
         </div>
       </div>

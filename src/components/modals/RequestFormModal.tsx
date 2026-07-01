@@ -30,7 +30,11 @@ export default function RequestFormModal() {
     addRequest, addNotification, addAuditLog,
   } = useERP();
   const fileRef = useRef<HTMLInputElement>(null);
+  const fileRefB = useRef<HTMLInputElement>(null);
+  const fileRefC = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<{ name: string; data: string; type: string }[]>([]);
+  const [attachmentsB, setAttachmentsB] = useState<{ name: string; data: string; type: string }[]>([]);
+  const [attachmentsC, setAttachmentsC] = useState<{ name: string; data: string; type: string }[]>([]);
 
   const [form, setForm] = useState({
     title: '',
@@ -63,24 +67,32 @@ export default function RequestFormModal() {
     setSelectedOfficer('');
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const makeFileHandler = (setter: typeof setAttachments) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || !files.length) return;
     Array.from(files).forEach(file => {
       const reader = new FileReader();
       reader.onload = () => {
-        setAttachments(prev => [...prev, { name: file.name, data: reader.result as string, type: file.type }]);
+        setter(prev => [...prev, { name: file.name, data: reader.result as string, type: file.type }]);
       };
       reader.readAsDataURL(file);
     });
   };
 
+  const handleFileChange = makeFileHandler(setAttachments);
+  const handleFileChangeB = makeFileHandler(setAttachmentsB);
+  const handleFileChangeC = makeFileHandler(setAttachmentsC);
+
   const resetForm = () => {
     setForm({ title: '', description: '', targetDept: 'finance', category: '', priority: 'Medium', dueDate: '' });
     setAttachments([]);
+    setAttachmentsB([]);
+    setAttachmentsC([]);
     setSelectedOfficer('');
     setSubmitError('');
     if (fileRef.current) fileRef.current.value = '';
+    if (fileRefB.current) fileRefB.current.value = '';
+    if (fileRefC.current) fileRefC.current.value = '';
   };
 
   useEffect(() => {
@@ -118,7 +130,7 @@ export default function RequestFormModal() {
       resolvedDate: null,
       notes: '',
       type: 'request',
-      attachments: attachments.length ? attachments : undefined,
+      attachments: [...attachments, ...attachmentsB, ...attachmentsC].length ? [...attachments, ...attachmentsB, ...attachmentsC] : undefined,
       attachmentName: attachments[0]?.name || undefined,
       attachmentData: attachments[0]?.data || undefined,
       attachmentType: attachments[0]?.type || undefined,
@@ -159,16 +171,21 @@ export default function RequestFormModal() {
     closeReqModal();
   };
 
+  const [minimized, setMinimized] = useState(false);
   const handleClose = () => { resetForm(); closeReqModal(); };
   if (!reqModalOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={handleClose}>
-      <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(560px,94vw)', maxHeight: '92vh' }}>
+    <div className="modal-overlay" style={{ cursor: 'default' }}>
+      <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(640px,94vw)', maxHeight: '92vh' }}>
         <div className="form-head">
           <div className="form-title">📨 New Request</div>
-          <button className="form-close" onClick={handleClose}>✕</button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
+            <button className="form-close" onClick={handleClose}></button>
+          </div>
         </div>
+        {!minimized && (
         <div className="form-body">
           <div className="form-group">
             <label className="form-label">Subject *</label>
@@ -203,9 +220,23 @@ export default function RequestFormModal() {
               <label className="form-label">Due Date</label>
               <input type="date" className="form-input" style={{ padding: 8 }} value={form.dueDate} onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))} />
             </div>
+          </div>
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--primary)', marginBottom: 6 }}>Attachments</div>
             <div className="form-group">
-              <label className="form-label">Attachments</label>
+              <label className="form-label">Attachment 1</label>
               <input ref={fileRef} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChange} />
+              {attachments.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachments.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
+            </div>
+            <div className="form-group">
+              <label className="form-label">Attachment 2</label>
+              <input ref={fileRefB} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChangeB} />
+              {attachmentsB.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachmentsB.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
+            </div>
+            <div className="form-group">
+              <label className="form-label">Attachment 3</label>
+              <input ref={fileRefC} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChangeC} />
+              {attachmentsC.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachmentsC.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
             </div>
           </div>
           <div className="form-group">
@@ -215,7 +246,6 @@ export default function RequestFormModal() {
               {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name} ({u.role})</option>)}
             </select>
           </div>
-          {attachments.length > 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 10 }}>{attachments.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
           <div className="form-group">
             <label className="form-label">Detailed Description *</label>
             <textarea className="form-input" rows={4} placeholder="Describe your request in detail..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
@@ -229,6 +259,7 @@ export default function RequestFormModal() {
             <button className="btn-submit" onClick={handleSubmit} disabled={!form.title || !form.category || !form.description}>Submit</button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

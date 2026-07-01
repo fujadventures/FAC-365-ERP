@@ -2,16 +2,18 @@
 
 import { useState, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
-import { USERS, getManager } from '@/data/users';
+import { USERS, getManager, getDeptHead } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import type { ERPRequest } from '@/types';
+import CalendarView from '@/components/ui/CalendarView';
+import { ApprovalChainWidget } from '@/components/approval/ApprovalChain';
 
 const EQUIP_CATS: { icon: string; label: string; items: string[] }[] = [
-  { icon: '🧗', label: 'Climbing Equipment', items: ['Helmets', 'Harnesses', 'Ropes (Static / Dynamic)', 'Carabiners', 'Belay Devices', 'Quickdraws', 'Climbing Shoes', 'Chalk Bags'] },
-  { icon: '🏕️', label: 'Trekking & Outdoor Gear', items: ['Backpacks', 'Tents', 'Sleeping Bags', 'Mats', 'Trekking Poles', 'Torches / Headlamps'] },
-  { icon: '🛟', label: 'Safety Equipment', items: ['First Aid Kits', 'Safety Locks', 'Emergency Ropes', 'Rescue Kits', 'Reflective Jackets'] },
-  { icon: '📡', label: 'Communication & Tracking', items: ['Walkie Talkies', 'GPS Devices', 'Radio Units', 'Emergency Beacons'] },
-  { icon: '🧰', label: 'Support Equipment', items: ['Tool Kits', 'Repair Kits', 'Batteries / Power Banks', 'Water Containers'] },
+  { icon: '', label: 'Climbing Equipment', items: ['Helmets', 'Harnesses', 'Ropes (Static / Dynamic)', 'Carabiners', 'Belay Devices', 'Quickdraws', 'Climbing Shoes', 'Chalk Bags'] },
+  { icon: '', label: 'Trekking & Outdoor Gear', items: ['Backpacks', 'Tents', 'Sleeping Bags', 'Mats', 'Trekking Poles', 'Torches / Headlamps'] },
+  { icon: '', label: 'Safety Equipment', items: ['First Aid Kits', 'Safety Locks', 'Emergency Ropes', 'Rescue Kits', 'Reflective Jackets'] },
+  { icon: '', label: 'Communication & Tracking', items: ['Walkie Talkies', 'GPS Devices', 'Radio Units', 'Emergency Beacons'] },
+  { icon: '', label: 'Support Equipment', items: ['Tool Kits', 'Repair Kits', 'Batteries / Power Banks', 'Water Containers'] },
 ];
 
 const STOCK_STATUS: Record<string, { label: string; color: string; bg: string }> = {
@@ -34,7 +36,7 @@ const DEPT_MAP: Record<string, string> = {
 };
 
 const STATUS_FLOW = [
-  'Pending Department Approval', 'Assigned', 'In Progress',
+  'Pending Department Approval', 'Pending GM Approval', 'Assigned', 'In Progress',
   'Pending Final Approval', 'Completed', 'Closed',
   'Rejected', 'On Hold', 'Under Review', 'Reopened',
 ];
@@ -46,7 +48,8 @@ const priorityColor = (p: string) => {
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
-    'Pending Department Approval': 'badge-gold', Assigned: 'badge-blue',
+    'Pending Department Approval': 'badge-gold', 'Pending GM Approval': 'badge-gold',
+    Assigned: 'badge-blue',
     'In Progress': 'badge-burnt', 'Pending Final Approval': 'badge-gold',
     Completed: 'badge-green', Closed: 'badge-gray', Rejected: 'badge-red',
     'On Hold': 'badge-gray', 'Under Review': 'badge-purple', Reopened: 'badge-orange',
@@ -61,7 +64,7 @@ export default function Requests() {
     markNotifRead, markAllNotifRead, lang,
   } = useERP();
 
-  const [tab, setTab] = useState<'mine' | 'assigned' | 'approvals' | 'dept' | 'progress' | 'onhold' | 'completed' | 'closed' | 'reports'>('mine');
+  const [tab, setTab] = useState<'mine' | 'assigned' | 'approvals' | 'dept' | 'progress' | 'onhold' | 'completed' | 'closed' | 'reports' | 'calendar'>('mine');
 
   const canViewRequest = (req: ERPRequest) => {
     if (!currentUser) return false;
@@ -79,7 +82,6 @@ export default function Requests() {
   const openViewReq = (req: ERPRequest) => {
     if (canViewRequest(req)) setViewReq(req);
   };
-  const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
   const [filterDept, setFilterDept] = useState('');
@@ -173,7 +175,9 @@ export default function Requests() {
     const isDeptMgr = isMgr && DEPT_TO_MODULE[currentUser.dept] === r.targetDept;
     const isSubmitterMgr = getManager(USERS.find(u => u.username === r.submittedBy)!)?.username === currentUser.username;
     const isSuperAdmin = currentUser.role === 'Super Admin';
-    return (isDeptApproval && (isDeptMgr || isSuperAdmin)) || (isFinalApproval && (isSubmitterMgr || isSuperAdmin));
+    const needsDeptHead = r.deptHeadApproval === 'Pending' && (isDeptMgr || isSuperAdmin);
+    const needsGM = (r.managerApproval === 'Pending' || r.managerApproval === null) && r.deptHeadApproval === 'Approved' && isSuperAdmin;
+    return (isDeptApproval && (isDeptMgr || isSuperAdmin)) || (isFinalApproval && (isSubmitterMgr || isSuperAdmin)) || needsDeptHead || needsGM;
   });
   const deptRequests = requests.filter(r => {
     if (!currentUser) return false;
@@ -202,8 +206,6 @@ export default function Requests() {
 
   const baseFiltered = tab === 'mine' ? myRequests : tab === 'assigned' ? assignedToMe : tab === 'approvals' ? pendingApprovals : tab === 'dept' ? deptRequests : tab === 'progress' ? inProgressReqs : tab === 'onhold' ? onHoldReqs : tab === 'completed' ? completedReqs : tab === 'closed' ? closedReqs : [];
   const filtered = baseFiltered.filter(r => {
-    const s = search.toLowerCase();
-    if (s && !r.title.toLowerCase().includes(s) && !r.submittedName.toLowerCase().includes(s) && !r.id.toLowerCase().includes(s)) return false;
     if (filterStatus && r.status !== filterStatus) return false;
     if (filterPriority && r.priority !== filterPriority) return false;
     if (filterDept) {
@@ -435,6 +437,49 @@ export default function Requests() {
   };
 
   const [statusUpdate, setStatusUpdate] = useState('');
+  const handleDeptHeadApprove = (req: ERPRequest) => {
+    const details = `Approved by Dept Head — ${currentUser!.name}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Dept Head Approved', details)];
+    updateRequest(req.id, { deptHeadApproval: 'Approved', history });
+    addNotification({ message: `Request "${req.title}" approved by Dept Head`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Dept Head Approved', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+  };
+
+  const handleDeptHeadReject = (req: ERPRequest) => {
+    const details = `Rejected by Dept Head — ${currentUser!.name}. Remarks: ${actionNote || 'No remarks'}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('Dept Head Rejected', details)];
+    updateRequest(req.id, { deptHeadApproval: 'Rejected', history });
+    addNotification({ message: `Request "${req.title}" rejected by Dept Head.`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'Dept Head Rejected', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection: ${actionNote}`, date: now() });
+    clearAction();
+  };
+
+  const handleGMApprove = (req: ERPRequest) => {
+    const details = `Approved by General Manager — ${currentUser!.name}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('GM Approved', details)];
+    updateRequest(req.id, { managerApproval: 'Approved', history });
+    addNotification({ message: `Request "${req.title}" approved by General Manager`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'GM Approved', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    clearAction();
+    if (req.deptHeadApproval === 'Approved' && req.managerApproval !== 'Approved') {
+      updateRequest(req.id, { status: 'Completed', resolvedDate: now(), history: [...history, addHistoryEntry('Completed', 'Both approvals obtained')] });
+    }
+  };
+
+  const handleGMReject = (req: ERPRequest) => {
+    const details = `Rejected by General Manager — ${currentUser!.name}. Remarks: ${actionNote || 'No remarks'}` + (actionFile ? ` [${actionFile}]` : '');
+    const history = [...(req.history || []), addHistoryEntry('GM Rejected', details)];
+    updateRequest(req.id, { managerApproval: 'Rejected', status: 'Rejected', resolvedDate: now(), history });
+    addNotification({ message: `Request "${req.title}" rejected by General Manager.`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser!.username, action: 'GM Rejected', module: 'Requests', ip: '127.0.0.1' });
+    if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection: ${actionNote}`, date: now() });
+    clearAction();
+  };
+
   const handleStatusOverride = (req: ERPRequest) => {
     if (!statusUpdate) return;
     const details = `Status changed by ${currentUser!.name}` + (actionFile ? ` [${actionFile}]` : '');
@@ -453,19 +498,46 @@ export default function Requests() {
   };
 
   return (
-    <div className="module-content">
-      <div className="dept-hero" style={{ background: 'linear-gradient(135deg,#0D9488,#005172)', marginBottom: 24 }}>
-        <div className="dept-hero-content">
-          <div className="dept-hero-title">📨 Request Management</div>
-          <div className="dept-hero-sub">Full lifecycle approval workflow system</div>
-          <div className="dept-hero-stats">
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{myRequests.length}</span><span className="dept-hero-stat-lbl">My Requests</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{pendingApprovals.length}</span><span className="dept-hero-stat-lbl">Pending Approvals</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{assignedToMe.length}</span><span className="dept-hero-stat-lbl">Assigned to Me</span></div>
-            <div className="dept-hero-stat"><span className="dept-hero-stat-val">{requests.filter(r => r.status === 'Rejected').length}</span><span className="dept-hero-stat-lbl">Rejected</span></div>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>
+            📨 Request Management
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
+            Full lifecycle approval workflow system
           </div>
         </div>
       </div>
+      <div style={{ display: 'flex', gap: 20 }}>
+        <div style={{ width: 160, flexShrink: 0 }}>
+          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+            {([
+              {id:'mine',l:'My Requests',ic:''},
+              {id:'assigned',l:`Assigned (${assignedToMe.length})`,ic:'📌'},
+              {id:'approvals',l:`Approvals (${pendingApprovals.length})`,ic:'⏳'},
+              {id:'dept',l:'Dept',ic:'🏢'},
+              {id:'progress',l:`In Progress (${inProgressReqs.length})`,ic:'🔄'},
+              {id:'onhold',l:`On Hold (${onHoldReqs.length})`,ic:'⏸'},
+              {id:'completed',l:`Completed (${completedReqs.length})`,ic:''},
+              {id:'closed',l:`Closed (${closedReqs.length})`,ic:'📁'},
+              {id:'reports',l:'Reports',ic:''},
+              {id:'calendar',l:'Calendar',ic:''},
+            ] as const).map(t => (
+              <button key={t.id} onClick={() => setTab(t.id)} style={{
+                width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
+                border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
+                background: tab === t.id ? 'var(--burnt-lt)' : 'transparent',
+                color: tab === t.id ? 'var(--burnt)' : 'var(--text-sub)',
+                fontWeight: tab === t.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
+                textAlign: 'left', transition: 'all .15s',
+              }}>
+                <span>{t.ic}</span><span>{t.l}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
 
       {/* ─── Equipment Categories Section ─── */}
       <div className="card" style={{ marginBottom: 14, padding: 0, overflow: 'hidden' }}>
@@ -615,34 +687,9 @@ export default function Requests() {
         )}
       </div>
 
-      {/* Notifications */}
-      {myNotifs.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, padding: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span className="section-label" style={{ margin: 0 }}>🔔 Notifications ({myNotifs.length})</span>
-            <button className="btn-sm" onClick={() => currentUser && markAllNotifRead(currentUser.username)}>Mark all read</button>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {myNotifs.slice(0, 5).map(n => (
-              <div key={n.id} className="alert-item" style={{ cursor: 'pointer', padding: '6px 10px' }} onClick={() => markNotifRead(n.id)}>
-                <span style={{ flex: 1, fontSize: 11, color: 'var(--text-main)' }}>{n.message}</span>
-                <span style={{ fontSize: 10, color: 'var(--muted)' }}>{n.date}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <div className="tab-bar" style={{ margin: 0, gap: 2 }}>
-          {(['mine', 'assigned', 'approvals', 'dept', 'progress', 'onhold', 'completed', 'closed', 'reports'] as const).map(t => (
-            <button key={t} className={`tab-btn ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}
-              style={Object.assign({ padding: '6px 10px', fontSize: 11 }, tab === t ? { background: '#0D9488', color: '#fff', borderColor: '#0D9488' } : {})}>
-              {t === 'mine' ? `📋 My` : t === 'assigned' ? `📌 Assigned (${assignedToMe.length})` : t === 'approvals' ? `⏳ Approval (${pendingApprovals.length})` : t === 'dept' ? `🏢 Dept` : t === 'progress' ? `🔄 In Progress (${inProgressReqs.length})` : t === 'onhold' ? `⏸ On Hold (${onHoldReqs.length})` : t === 'completed' ? `✅ Completed (${completedReqs.length})` : t === 'closed' ? `📁 Closed (${closedReqs.length})` : `📊 Reports`}
-            </button>
-          ))}
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
         <button className="btn-primary" onClick={openReqModal}>+ New Request</button>
       </div>
 
@@ -664,9 +711,6 @@ export default function Requests() {
           <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030', padding: '8px 12px', alignSelf: 'flex-end' }} onClick={() => { setFilterStatus(''); setFilterPriority(''); setFilterDept(''); }}>Clear</button>
         )}
       </div>
-
-      <input className="form-input" placeholder="Search by ID, title, or submitter..." value={search}
-        onChange={e => setSearch(e.target.value)} style={{ marginBottom: 14, padding: '10px 14px', width: '100%' }} />
 
       {filtered.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
@@ -706,7 +750,7 @@ export default function Requests() {
                     <span>{req.submittedName}</span>
                     <span>→ {DEPT_MAP[req.targetDept] || req.targetDept}</span>
                     <span>{req.date}</span>
-                    {req.dueDate && <span style={{ color: '#C53030' }}>📅 {req.dueDate}</span>}
+                    {req.dueDate && <span style={{ color: '#C53030' }}> {req.dueDate}</span>}
                   </div>
                   <div style={{ marginTop: 4 }}>{statusBadge(req.status)}</div>
                 </div>
@@ -722,16 +766,25 @@ export default function Requests() {
                       );
                       return (
                         <>
+                          {req.deptHeadApproval !== 'Approved' && (
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleDeptHeadApprove(req); setViewReq(null); }}>Dept Head Approve</button>
+                          )}
                           <select className="form-input" style={{ padding: '4px 6px', fontSize: 11, width: 130 }}
                             value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)}>
                             <option value="">Select officer…</option>
                             {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
                           </select>
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleDeptApprove(req); setViewReq(null); }} disabled={!assignOfficer}>Approve</button>
+                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleDeptApprove(req); setViewReq(null); }} disabled={!assignOfficer}>Approve & Assign</button>
                           <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'dept'); }}>Reject</button>
                         </>
                       );
                     })()
+                  )}
+                  {req.deptHeadApproval === 'Approved' && (req.managerApproval === null || req.managerApproval === 'Pending') && currentUser?.role === 'Super Admin' && (
+                    <>
+                      <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleGMApprove(req); setViewReq(null); }}>GM Approve</button>
+                      <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { handleGMReject(req); setViewReq(null); }}>GM Reject</button>
+                    </>
                   )}
                   {req.status === 'Assigned' && req.assignedOfficer === currentUser?.username && (
                     <>
@@ -827,17 +880,17 @@ export default function Requests() {
                 <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Manager</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.managerName}</div></div>
                 <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Target Dept</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{DEPT_MAP[viewReq.targetDept] || viewReq.targetDept}</div></div>
                 <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Category</span><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginTop: 2 }}>{viewReq.category}</div></div>
-                {viewReq.dueDate && <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Due Date</span><div style={{ fontSize: 12, fontWeight: 600, color: '#C53030', marginTop: 2 }}>📅 {viewReq.dueDate}</div></div>}
+                {viewReq.dueDate && <div><span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Due Date</span><div style={{ fontSize: 12, fontWeight: 600, color: '#C53030', marginTop: 2 }}> {viewReq.dueDate}</div></div>}
               </div>
 
-              {/* Manager Approval Status */}
-              <div style={{ background: 'var(--row-hover)', borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12 }}>
-                <strong>Manager Approval:</strong>{' '}
-                {viewReq.managerApproval === 'Approved' ? <span style={{ color: '#1A6B4A' }}>✅ Approved</span> :
-                 viewReq.managerApproval === 'Rejected' ? <span style={{ color: '#C53030' }}>❌ Rejected</span> :
-                 <span style={{ color: '#C8960A' }}>⏳ {viewReq.managerName}</span>}
-                {viewReq.assignedOfficer && <span style={{ marginLeft: 16 }}><strong>Assigned To:</strong> {viewReq.officerName}</span>}
-                {viewReq.resolvedDate && <span style={{ marginLeft: 16 }}><strong>Resolved:</strong> {viewReq.resolvedDate}</span>}
+              {/* Approval Chain */}
+              <div style={{ background: 'var(--row-hover)', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>
+                <ApprovalChainWidget approval={{
+                  deptHead: { status: viewReq.deptHeadApproval || 'Not Required' },
+                  gm: { status: viewReq.managerApproval || 'Not Required' },
+                }} targetDept={viewReq.targetDept} />
+                {viewReq.assignedOfficer && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}><strong>Assigned To:</strong> {viewReq.officerName}</div>}
+                {viewReq.resolvedDate && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}><strong>Resolved:</strong> {viewReq.resolvedDate}</div>}
               </div>
 
               {/* Description */}
@@ -950,23 +1003,33 @@ export default function Requests() {
                     const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
                       (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === viewReq.targetDept);
                     if (!isDeptMgr) return null;
+                    const deptUsers = USERS.filter(u =>
+                      DEPT_TO_MODULE[u.dept] === viewReq.targetDept && u.role !== 'Super Admin'
+                    );
                     return (
                       <>
-                          <select className="form-input" value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
-                            <option value="">Select officer…</option>
-                            {USERS.filter(u =>
-                              DEPT_TO_MODULE[u.dept] === viewReq.targetDept && u.role !== 'Super Admin'
-                            ).map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
+                        {viewReq.deptHeadApproval !== 'Approved' && (
+                          <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleDeptHeadApprove(viewReq); setViewReq(null); }}> Dept Head Approve</button>
+                        )}
+                        <select className="form-input" value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
+                          <option value="">Select officer…</option>
+                          {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
                         </select>
-                        <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleDeptApprove(viewReq); setViewReq(null); }} disabled={!assignOfficer}>✅ Approve & Assign</button>
+                        <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleDeptApprove(viewReq); setViewReq(null); }} disabled={!assignOfficer}> Approve & Assign</button>
                         <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'dept'); }}>❌ Reject</button>
                       </>
                     );
                   })()
                 )}
+                {viewReq.deptHeadApproval === 'Approved' && (viewReq.managerApproval === null || viewReq.managerApproval === 'Pending') && currentUser?.role === 'Super Admin' && (
+                  <>
+                    <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleGMApprove(viewReq); setViewReq(null); }}> GM Approve</button>
+                    <button className="btn-danger" onClick={() => { handleGMReject(viewReq); setViewReq(null); }}>❌ GM Reject</button>
+                  </>
+                )}
                 {viewReq.status === 'Assigned' && viewReq.assignedOfficer === currentUser?.username && (
                   <>
-                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleOfficerAccept(viewReq); setViewReq(null); }}>✅ Accept</button>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleOfficerAccept(viewReq); setViewReq(null); }}> Accept</button>
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'officer'); }}>❌ Reject</button>
                   </>
                 )}
@@ -1006,13 +1069,13 @@ export default function Requests() {
                 )}
                 {viewReq.status === 'Pending Additional Approval' && (currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager') && (
                   <>
-                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveAdditional(viewReq); setViewReq(null); }}>✅ Approve</button>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveAdditional(viewReq); setViewReq(null); }}> Approve</button>
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'additional'); }}>❌ Reject</button>
                   </>
                 )}
                 {viewReq.status === 'Pending Final Approval' && getManager(USERS.find(u => u.username === viewReq.submittedBy)!)?.username === currentUser?.username && (
                   <>
-                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}>✅ Approve</button>
+                    <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}> Approve</button>
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'final'); }}>❌ Reject</button>
                   </>
                 )}
@@ -1057,11 +1120,12 @@ export default function Requests() {
       {/* Reports & Analytics */}
       {tab === 'reports' && (
         <div className="card" style={{ padding: 20 }}>
-          <span className="section-label" style={{ marginBottom: 16, display: 'block' }}>📊 Reports & Analytics</span>
+          <span className="section-label" style={{ marginBottom: 16, display: 'block' }}> Reports & Analytics</span>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 20 }}>
             {[
               { label: 'Total Requests', value: requests.length, color: '#0D9488' },
-              { label: 'Pending Department Approval', value: requests.filter(r => r.status === 'Pending Department Approval').length, color: '#C8960A' },
+              { label: 'Pending Dept Approval', value: requests.filter(r => r.status === 'Pending Department Approval').length, color: '#C8960A' },
+              { label: 'Pending GM Approval', value: requests.filter(r => r.status === 'Pending GM Approval' || (r.deptHeadApproval === 'Approved' && r.managerApproval !== 'Approved' && r.managerApproval !== 'Rejected')).length, color: '#6366F1' },
               { label: 'In Progress', value: requests.filter(r => r.status === 'In Progress').length, color: '#005172' },
               { label: 'Completed', value: requests.filter(r => r.status === 'Completed').length, color: '#1A6B4A' },
               { label: 'Closed', value: requests.filter(r => r.status === 'Closed').length, color: '#6B7280' },
@@ -1091,6 +1155,16 @@ export default function Requests() {
             </div>
           </div>
         </div>
+      )}
+
+      {tab === 'calendar' && (
+        <CalendarView moduleName="Requests" lsKey="req_calendar" eventTypes={[
+          { type: 'Submission', color: '#0D9488', icon: '' },
+          { type: 'Approval', color: '#A85622', icon: '' },
+          { type: 'Deadline', color: '#C53030', icon: '⏰' },
+          { type: 'Meeting', color: '#005172', icon: '' },
+          { type: 'Review', color: '#6E6A28', icon: '' },
+        ]} />
       )}
 
       {/* Reject confirmation modal */}
@@ -1125,6 +1199,8 @@ export default function Requests() {
           </div>
         </div>
       )}
+      </div>
     </div>
+  </div>
   );
 }

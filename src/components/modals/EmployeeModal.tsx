@@ -51,7 +51,7 @@ export function EmployeeModal() {
       <div className="modal-overlay" onClick={closeEmpEditModal}>
         <div className="form-window" onClick={e => e.stopPropagation()}>
           <div className="form-head">
-            <span className="form-title">✏️ Edit Employee — {editEmp.id}</span>
+            <span className="form-title"> Edit Employee — {editEmp.id}</span>
             <button className="form-close" onClick={closeEmpEditModal}>✕</button>
           </div>
           <div className="form-body">
@@ -111,7 +111,7 @@ export function EmployeeModal() {
             </div>
             <div className="form-actions">
               <button className="btn-cancel" onClick={closeEmpEditModal}>Cancel</button>
-              <button className="btn-submit" onClick={saveEdit}>💾 Save Changes</button>
+              <button className="btn-submit" onClick={saveEdit}> Save Changes</button>
             </div>
           </div>
         </div>
@@ -141,7 +141,7 @@ export function EmployeeModal() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-            <button className="btn-sm" onClick={openEdit} style={{ background: col, color: '#fff', border: 'none', padding: '6px 12px' }}>✏️ Edit</button>
+            <button className="btn-sm" onClick={openEdit} style={{ background: col, color: '#fff', border: 'none', padding: '6px 12px' }}> Edit</button>
             <button className="emp-modal-close" onClick={closeEmpModal}>✕</button>
           </div>
         </div>
@@ -177,7 +177,7 @@ export function EmployeeModal() {
                 Object.entries(emp.access).map(([module, lvl]) => (
                   <div key={module} className="access-item">
                     <div className="access-module">
-                      <span>{MODULE_ICONS[module] || '📋'}</span>
+                      <span>{MODULE_ICONS[module] || ''}</span>
                       {MODULE_LABELS[module] || module}
                     </div>
                     <span className={`access-lvl access-${lvl}`}>{ACCESS_LVLS[lvl] || lvl}</span>

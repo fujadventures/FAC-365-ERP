@@ -8,16 +8,20 @@ export function Sidebar() {
   const { activeModule, sidebarOpen, lang, currentUser, loggedIn, setActiveModule, toggleSidebar } = useERP();
   const collapsed = !sidebarOpen;
   const allowedIds = currentUser ? getAllowedModules(currentUser.dept, currentUser.role) : ['dashboard', 'requests'];
-  const visibleItems = NAV_ITEMS.filter(item => allowedIds.includes(item.id));
+  const visibleItems = NAV_ITEMS.filter(item => {
+    if (allowedIds.includes(item.id)) return true;
+    if (item.children?.some(c => allowedIds.includes(c.id))) return true;
+    return false;
+  });
 
   return (
     <div id="sidebar" className={`${collapsed ? 'collapsed' : 'open'}${sidebarOpen ? ' open' : ''}`}>
       <div className="sidebar-logo">
-        <div className="logo-icon">🏔️</div>
+        <img src="/fac-logo.png" alt="FAC" style={{ height: 28, width: 'auto', filter: 'brightness(0) invert(1)' }} />
         {!collapsed && (
           <div id="logoText">
             <div className="logo-text">Fujairah Adventures</div>
-            <div className="logo-sub">{currentUser ? currentUser.dept : ''}</div>
+            <div className="logo-sub">{currentUser ? currentUser.dept : 'Centre'}</div>
           </div>
         )}
       </div>
@@ -31,7 +35,6 @@ export function Sidebar() {
             onClick={() => setActiveModule(item.id as ModuleId)}
             title={collapsed ? item.label : undefined}
           >
-            <span className="nav-icon">{item.icon}</span>
             <span className="nav-label">{lang === 'ar' ? item.labelAr : item.label}</span>
           </button>
         ))}

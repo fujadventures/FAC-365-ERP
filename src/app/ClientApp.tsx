@@ -10,7 +10,7 @@ import { EmployeeModal } from '@/components/modals/EmployeeModal';
 import { ProfileModal } from '@/components/modals/ProfileModal';
 import RequestFormModal from '@/components/modals/RequestFormModal';
 import { getAllowedModules } from '@/data/constants';
-import Dashboard from '@/components/modules/Dashboard';
+import ExecutiveDashboard from '@/components/modules/ExecutiveDashboard';
 import Finance from '@/components/modules/Finance';
 import HR from '@/components/modules/HR';
 import Marketing from '@/components/modules/Marketing';
@@ -19,25 +19,31 @@ import Assets from '@/components/modules/Assets';
 import Projects from '@/components/modules/Projects';
 import Documents from '@/components/modules/Documents';
 import Administration from '@/components/modules/Administration';
-import Strategy from '@/components/modules/Strategy';
+import StrategyPlatform from '@/components/modules/StrategyPlatform';
+import PlannerView from '@/components/modules/Planner';
+import Designers from '@/components/modules/Designers';
+import Photographers from '@/components/modules/Photographers';
+import KPIModule from '@/components/modules/KPIModule';
 import Exploration from '@/components/modules/Exploration';
 import Destination from '@/components/modules/Destination';
 import IT from '@/components/modules/IT';
 import Oracle from '@/components/modules/Oracle';
 import Requests from '@/components/modules/Requests';
-import Adventure from '@/components/modules/Adventure';
+
 import Services from '@/components/modules/Services';
 import AdminPanel from '@/components/modules/AdminPanel';
+import EmployeeStrategy from '@/components/modules/EmployeeStrategy';
+import WorkReport from '@/components/modules/WorkReport';
 
 function LoginOverlay() {
   const { login, loggedIn } = useERP();
   const [selUser, setSelUser] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const users = USERS.filter(u => u.status === 'Active');
 
   const handleLogin = () => {
     if (!selUser) { setError('Please select a user'); return; }
+    if (!password) { setError('Password is required'); return; }
     const ok = login(selUser, password);
     if (!ok) { setError('Invalid username or password'); return; }
     setError('');
@@ -46,19 +52,43 @@ function LoginOverlay() {
   if (loggedIn) return null;
   return (
     <div className="login-overlay">
-      <div className="login-card">
-        <div className="logo">🏜️</div>
-        <h1>Fujairah Adventures Centre</h1>
-        <p>Enterprise Resource Planning System</p>
-        <select className="login-input" value={selUser} onChange={e => setSelUser(e.target.value)}>
-          <option value="">— Select User —</option>
-          {users.map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
-        </select>
-        <input className="login-input" type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleLogin()} />
-        <button className="login-btn" onClick={handleLogin}>Sign In</button>
-        {error && <div className="login-error">{error}</div>}
-        <div className="login-footer">Password for employees: <strong>123456</strong> &nbsp;|&nbsp; Admin: <strong>admin123</strong></div>
+      <div className="login-left">
+        <div className="login-wrap">
+          <div className="login-card">
+            <h2>Welcome Back</h2>
+            <p className="login-desc">Sign in to your account</p>
+            <form onSubmit={e => { e.preventDefault(); handleLogin(); }}>
+              <div className="field">
+                <label>Username</label>
+                <select value={selUser} onChange={e => setSelUser(e.target.value)}>
+                  <option value="">— Select User —</option>
+                  {USERS.filter(u => u.status === 'Active').map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label>Password</label>
+                <input type="password" placeholder="Enter password" value={password} onChange={e => setPassword(e.target.value)} />
+              </div>
+              <div className="login-row">
+                <label className="remember"><input type="checkbox" /> Remember me</label>
+              </div>
+              <button type="submit" className="login-btn-primary">Sign In</button>
+              {error && <div className="login-error-new">{error}</div>}
+            </form>
+            <div className="login-footer-info" style={{ textAlign: 'center', marginTop: 14, fontSize: 12, color: '#9c9683' }}>
+              Employees: <strong>123456</strong> &nbsp;|&nbsp; Admin: <strong>admin123</strong>
+            </div>
+          </div>
+          <div className="login-foot-strip">
+            <img src="/fujaira.png" alt="Fujairah" />
+            <div className="sep" />
+            <img src="/fac-logo.png" alt="FAC" />
+            <div className="sep" />
+            <div className="foot-text">Fujairah Adventures Centre<br />Authorized Personnel Only</div>
+          </div>
+        </div>
       </div>
+      <div className="login-right" />
     </div>
   );
 }
@@ -67,9 +97,9 @@ function ModuleContent() {
   const { activeModule, loggedIn, currentUser } = useERP();
   if (!loggedIn) return null;
   const allowedIds = currentUser ? getAllowedModules(currentUser.dept, currentUser.role) : [];
-  if (!allowedIds.includes(activeModule)) return <Dashboard />;
+  if (!allowedIds.includes(activeModule)) return <ExecutiveDashboard />;
   switch (activeModule) {
-    case 'dashboard': return <Dashboard />;
+    case 'dashboard': return <ExecutiveDashboard />;
     case 'finance': return <Finance />;
     case 'hr': return <HR />;
     case 'marketing': return <Marketing />;
@@ -78,16 +108,22 @@ function ModuleContent() {
     case 'projects': return <Projects />;
     case 'documents': return <Documents />;
     case 'administration': return <Administration />;
-    case 'strategy': return <Strategy />;
+    case 'strategy': return <StrategyPlatform />;
+    case 'planner': return <PlannerView />;
     case 'exploration': return <Exploration />;
     case 'destination': return <Destination />;
     case 'it': return <IT />;
     case 'oracle': return <Oracle />;
     case 'requests': return <Requests />;
-    case 'adventure': return <Adventure />;
+    case 'adventure': return <Assets />;
     case 'services': return <Services />;
     case 'admin': return <AdminPanel />;
-    default: return <Dashboard />;
+    case 'employee-strategy': return <EmployeeStrategy />;
+    case 'designers': return <Designers />;
+    case 'photographers': return <Photographers />;
+    case 'kpi': return <KPIModule />;
+    case 'work-report': return <WorkReport />;
+    default: return <ExecutiveDashboard />;
   }
 }
 

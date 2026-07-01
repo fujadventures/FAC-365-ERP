@@ -1,8 +1,13 @@
 'use client';
 import { useState, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import CalendarView from '@/components/ui/CalendarView';
+import DeptEmployees from '@/components/ui/DeptEmployees';
+import type { CalEventType } from '@/components/ui/CalendarView';
 
-type DTab = 'dashboard'|'destinations'|'rangers'|'maintenance'|'finance'|'calendar'|'documents';
+type DTab = 'dashboard'|'destinations'|'rangers'|'maintenance'|'finance'|'calendar'|'documents'|'warnings'|'fines';
 type DestCat = 'Hiking'|'Climbing'|'MTB'|'Camping';
 type Difficulty = 'Easy'|'Medium'|'Hard';
 type DestStatus = 'Active'|'Inactive';
@@ -41,6 +46,12 @@ interface CalEv2 {
 interface Doc2 {
   id:string; name:string; size:number; type:string; upAt:string; upBy:string;
   dest2:string; cat:string; notes:string; ver:number; dataUrl:string;
+}
+interface WarningEntry {
+  id:string; title:string; person:string; date:string; reason:string; issuedBy:string; file:string; fileName:string;
+}
+interface FineEntry {
+  id:string; title:string; person:string; date:string; amount:number; reason:string; issuedBy:string; file:string; fileName:string;
 }
 
 const today = () => new Date().toISOString().slice(0,10);
@@ -134,6 +145,8 @@ export default function DARO(){
   const [vns,setVns]=useState<Vendor2[]>(()=>ld(LS.V,SV));
   const [evs,setEvs]=useState<CalEv2[]>(()=>ld(LS.CE,SCE));
   const [dcs,setDcs]=useState<Doc2[]>(()=>ld(LS.DOC,SDOCS));
+  const [warns,setWarns]=useState<WarningEntry[]>(()=>ld('dest_warnings',[]));
+  const [fines,setFines]=useState<FineEntry[]>(()=>ld('dest_fines',[]));
   const [sf,setSf]=useState<Record<string,boolean>>({});
   const [sD,setSD]=useState<string|null>(null);
   const [sM,setSM]=useState<string|null>(null);
@@ -144,6 +157,7 @@ export default function DARO(){
   useEffect(()=>{sv(LS.D,ds)},[ds]);useEffect(()=>{sv(LS.R,rs)},[rs]);useEffect(()=>{sv(LS.RL,rls)},[rls]);
   useEffect(()=>{sv(LS.M,ms)},[ms]);useEffect(()=>{sv(LS.I,ivs)},[ivs]);useEffect(()=>{sv(LS.E,exs)},[exs]);
   useEffect(()=>{sv(LS.V,vns)},[vns]);useEffect(()=>{sv(LS.CE,evs)},[evs]);useEffect(()=>{sv(LS.DOC,dcs)},[dcs]);
+  useEffect(()=>{sv('dest_warnings',warns)},[warns]);useEffect(()=>{sv('dest_fines',fines)},[fines]);
   useEffect(()=>{setF1('');setF2('');setFq('');setSD(null);setSM(null)},[tab]);
 
   const st2=useMemo(()=>{
@@ -158,38 +172,51 @@ export default function DARO(){
   },[ds,rs,ms,exs,ivs,evs]);
 
   const tabs:{id:DTab;l:string;ic:string}[]=[
-    {id:'dashboard',l:'Dashboard',ic:'📊'},{id:'destinations',l:'Destinations',ic:'🏔️'},
-    {id:'rangers',l:'Rangers',ic:'👤'},{id:'maintenance',l:'Maintenance',ic:'🔧'},
-    {id:'finance',l:'Finance',ic:'💰'},{id:'calendar',l:'Calendar',ic:'📅'},
-    {id:'documents',l:'Documents',ic:'📄'},
+    {id:'dashboard',l:'Dashboard',ic:''},{id:'destinations',l:'Destinations',ic:''},
+    {id:'rangers',l:'Rangers',ic:''},{id:'maintenance',l:'Maintenance',ic:''},
+    {id:'finance',l:'Finance',ic:''},{id:'calendar',l:'Calendar',ic:''},
+    {id:'documents',l:'Documents',ic:''},
+    {id:'warnings',l:'Warnings',ic:''},{id:'fines',l:'Fines',ic:''},
   ];
 
   return(<div>
-    <div className='dept-hero' style={{background:'linear-gradient(135deg,#4B471A,#2A2510)'}}>
-      <div><div className='dept-hero-title'>Destination Admin &amp; Ranger Operations</div><div className='dept-hero-sub'>Trail Management · Ranger Operations · Maintenance · Finance</div></div>
-      <div className='dept-hero-stats'>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{st2.td2}</div><div className='dept-hero-stat-lbl'>Destinations</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{st2.tr}</div><div className='dept-hero-stat-lbl'>Rangers</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{st2.ad}</div><div className='dept-hero-stat-lbl'>Active</div></div>
-        <div className='dept-hero-stat'><div className='dept-hero-stat-val'>{st2.om}</div><div className='dept-hero-stat-lbl'>Open Tasks</div></div>
+    <ModuleHeader moduleId="destination">
+      <div style={{ display: 'flex', gap: 14 }}>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#4B471A' }}>{st2.td2}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Destinations</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#005172' }}>{st2.tr}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Rangers</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#1A6B4A' }}>{st2.ad}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Active</div>
+        </div>
+        <div style={{ borderLeft: '2px solid #4B471A30', paddingLeft: 14, textAlign: 'center' }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color: '#EA580C' }}>{st2.om}</div>
+          <div style={{ fontSize: 11, opacity: .7, textTransform: 'uppercase', letterSpacing: '.05em' }}>Open Tasks</div>
+        </div>
       </div>
-    </div>
+    </ModuleHeader>
     <div style={{display:'flex',gap:4,padding:4,background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:8,marginBottom:16,flexWrap:'wrap'}}>
       {tabs.map(t=>(<button key={t.id} onClick={()=>setTab(t.id)} style={{padding:'6px 14px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:tab===t.id?700:500,background:tab===t.id?'#4B471A':'transparent',color:tab===t.id?'#fff':'var(--text-main)'}}>{t.ic} {t.l}</button>))}
     </div>
 
     {/* === DASHBOARD === */}
     {tab==='dashboard'&&(<div style={{display:'flex',flexDirection:'column',gap:16}}>
+      <DeptEmployees dept="Destination" />
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(140px, 1fr))',gap:10}}>
         {[
-          {l:'Total Destinations',v:st2.td2,ic:'🏔️',c:'#4B471A'},
-          {l:'Total Rangers',v:st2.tr,ic:'👤',c:'#005172'},
-          {l:'Active Trails',v:st2.ad,ic:'✅',c:'#1A6B4A'},
-          {l:'Open Maintenance',v:st2.om,ic:'🔧',c:'#EA580C'},
-          {l:'Monthly Expenses',v:'AED '+num(st2.mex),ic:'💰',c:'#C53030'},
-          {l:'Completed Tasks',v:st2.cm,ic:'✔️',c:'#1A6B4A'},
-          {l:'Upcoming Events',v:st2.ue,ic:'📅',c:'#2563EB'},
-          {l:'Pending Invoices',v:st2.pi,ic:'📋',c:'#A85622'},
+          {l:'Total Destinations',v:st2.td2,ic:'',c:'#4B471A'},
+          {l:'Total Rangers',v:st2.tr,ic:'',c:'#005172'},
+          {l:'Active Trails',v:st2.ad,ic:'',c:'#1A6B4A'},
+          {l:'Open Maintenance',v:st2.om,ic:'',c:'#EA580C'},
+          {l:'Monthly Expenses',v:'AED '+num(st2.mex),ic:'',c:'#C53030'},
+          {l:'Completed Tasks',v:st2.cm,ic:'',c:'#1A6B4A'},
+          {l:'Upcoming Events',v:st2.ue,ic:'',c:'#2563EB'},
+          {l:'Pending Invoices',v:st2.pi,ic:'',c:'#A85622'},
         ].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'12px 10px',border:'1px solid '+k.c+'20',cursor:'pointer'}} onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)'}} onMouseLeave={e=>{e.currentTarget.style.transform=''}} onClick={()=>{if(k.l.includes('Destination'))setTab('destinations');if(k.l.includes('Ranger'))setTab('rangers');if(k.l.includes('Maintenance')||k.l.includes('Completed'))setTab('maintenance');if(k.l.includes('Expenses')||k.l.includes('Invoice'))setTab('finance');if(k.l.includes('Event'))setTab('calendar')}}><div style={{fontSize:18}}>{k.ic}</div><div style={{fontSize:20,fontWeight:800,color:k.c,lineHeight:1.1}}>{typeof k.v==='number'?k.v:k.v}</div><div style={{fontSize:9,color:'var(--text-sub)',marginTop:2,textTransform:'uppercase'}}>{k.l}</div></div>))}
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
@@ -231,7 +258,7 @@ export default function DARO(){
         </div>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:10}}>
-        {[{l:'Avg Completion Time',v:st2.avg+' days',ic:'⏱️',c:'#005172'},{l:'Total Invoiced',v:'AED '+num(st2.ti),ic:'🧾',c:'#4B471A'},{l:'Total Tasks',v:st2.tm,ic:'🔧',c:'#A85622'},{l:'Vendors',v:vns.length,ic:'🏢',c:'#0D9488'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:12,textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:18}}>{k.ic}</div><div style={{fontSize:18,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)',textTransform:'uppercase'}}>{k.l}</div></div>))}
+        {[{l:'Avg Completion Time',v:st2.avg+' days',ic:'',c:'#005172'},{l:'Total Invoiced',v:'AED '+num(st2.ti),ic:'',c:'#4B471A'},{l:'Total Tasks',v:st2.tm,ic:'',c:'#A85622'},{l:'Vendors',v:vns.length,ic:'',c:'#0D9488'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:12,textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:18}}>{k.ic}</div><div style={{fontSize:18,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)',textTransform:'uppercase'}}>{k.l}</div></div>))}
       </div>
     </div>)}
 
@@ -259,12 +286,12 @@ export default function DARO(){
           <td style={{...td,textAlign:'center',fontSize:10}}>{d.hours}</td>
           <td style={{...td,textAlign:'center'}}>
             <button className='btn-sm' style={{background:'#005172',color:'#fff',marginRight:4}} onClick={()=>{setSD(sD===d.id?null:d.id)}}>{sD===d.id?'−':'+'}</button>
-            <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(confirm('Delete this destination?'))setDs(prev=>prev.filter(x=>x.id!==d.id))}}>🗑</button>
+            <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(confirm('Delete this destination?'))setDs(prev=>prev.filter(x=>x.id!==d.id))}}></button>
           </td>
         </tr>))}</tbody></table></div>
       {sD&&(()=>{const d=ds.find(x=>x.id===sD);if(!d)return null;return(
         <div className='modal-overlay' onClick={()=>setSD(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
-          <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}><div><strong style={{fontSize:16}}>{d.name}</strong><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:10,marginLeft:8}}>{d.id}</span></div><button onClick={()=>setSD(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:'var(--text-sub)'}}>✕</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:14}}><div><strong style={{fontSize:16}}>{d.name}</strong><span className='badge' style={{background:'#4B471A',color:'#fff',fontSize:10,marginLeft:8}}>{d.id}</span></div><button onClick={()=>setSD(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18,color:'var(--text-sub)'}}></button></div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,fontSize:12,marginBottom:12}}>
             <div><strong>Category:</strong> {bg(d.cat,catC(d.cat))}</div><div><strong>Difficulty:</strong> {bg(d.diff,diffC(d.diff))}</div>
             <div><strong>Location:</strong> {d.loc}</div><div><strong>Contact:</strong> {d.contact}</div>
@@ -328,7 +355,7 @@ export default function DARO(){
         <button className='btn-primary' onClick={()=>setSf(p=>({...p,maint:true}))}>+ New Request</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:10,marginBottom:16}}>
-        {[{l:'Completed',v:st2.cm,ic:'✅',c:'#1A6B4A'},{l:'Pending',v:st2.om,ic:'⏳',c:'#EA580C'},{l:'Avg Time',v:st2.avg+'d',ic:'⏱️',c:'#005172'},{l:'Total Cost',v:'AED '+num(ms.reduce((s,m)=>s+m.cost,0)),ic:'💰',c:'#C53030'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'10px',textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:16}}>{k.ic}</div><div style={{fontSize:16,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{k.l}</div></div>))}
+        {[{l:'Completed',v:st2.cm,ic:'',c:'#1A6B4A'},{l:'Pending',v:st2.om,ic:'',c:'#EA580C'},{l:'Avg Time',v:st2.avg+'d',ic:'',c:'#005172'},{l:'Total Cost',v:'AED '+num(ms.reduce((s,m)=>s+m.cost,0)),ic:'',c:'#C53030'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'10px',textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:16}}>{k.ic}</div><div style={{fontSize:16,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{k.l}</div></div>))}
       </div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
@@ -359,7 +386,7 @@ export default function DARO(){
         <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>setSf(p=>({...p,vnd:true}))}>+ Vendor</button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(150px, 1fr))',gap:10,marginBottom:16}}>
-        {[{l:'Total Invoiced',v:'AED '+num(ivs.reduce((s,i)=>s+i.amount,0)),ic:'🧾',c:'#4B471A'},{l:'Total Expenses',v:'AED '+num(exs.reduce((s,e)=>s+e.amount,0)),ic:'💰',c:'#C53030'},{l:'Pending',v:ivs.filter(i=>i.status==='Pending').length,ic:'⏳',c:'#A85622'},{l:'Vendors',v:vns.length,ic:'🏢',c:'#005172'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'10px',textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:16}}>{k.ic}</div><div style={{fontSize:16,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{k.l}</div></div>))}
+        {[{l:'Total Invoiced',v:'AED '+num(ivs.reduce((s,i)=>s+i.amount,0)),ic:'',c:'#4B471A'},{l:'Total Expenses',v:'AED '+num(exs.reduce((s,e)=>s+e.amount,0)),ic:'',c:'#C53030'},{l:'Pending',v:ivs.filter(i=>i.status==='Pending').length,ic:'',c:'#A85622'},{l:'Vendors',v:vns.length,ic:'',c:'#005172'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'10px',textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:16}}>{k.ic}</div><div style={{fontSize:16,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{k.l}</div></div>))}
       </div>
       {(!f1||f1==='inv')&&(<div style={{marginBottom:16}}>
         <div className='section-label' style={{marginBottom:8}}>Invoices</div>
@@ -409,25 +436,18 @@ export default function DARO(){
     </div>)}
 
     {/* === CALENDAR === */}
-    {tab==='calendar'&&(<div>
-      <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div style={{display:'flex',gap:6}}>
-          {['daily','weekly','monthly'].map(v=>(<button key={v} className='btn-sm' style={{background:cv===v?'#4B471A':'var(--input-bg)',color:cv===v?'#fff':'var(--text-main)',fontSize:11,textTransform:'capitalize'}} onClick={()=>setCv(v as any)}>{v}</button>))}
-          <input type='date' className='form-input' style={{width:150,padding:'4px 8px',fontSize:11}} value={cd} onChange={e=>setCd(e.target.value)}/>
-        </div>
-        <button className='btn-primary' onClick={()=>setSf(p=>({...p,event:true}))}>+ Add Event</button>
-      </div>
-      <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
-        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
-          <th style={th}>Date</th><th style={th}>Title</th><th style={th}>Type</th><th style={th}>Description</th>
-        </tr></thead>
-        <tbody>{evs.filter(e=>cv==='daily'?e.date===cd:cv==='weekly'?(()=>{const d=new Date(cd);const w=d.getDay();const s=new Date(d);s.setDate(d.getDate()-w);const en=new Date(s);en.setDate(s.getDate()+6);const ed=new Date(e.date);return ed>=s&&ed<=en})():e.date.slice(0,7)===cd.slice(0,7)).map(e=>(<tr key={e.id} style={{borderBottom:'1px solid var(--border)'}}>
-          <td style={{...td,fontSize:10}}>{e.date}</td>
-          <td style={td}><strong>{e.title}</strong></td>
-          <td style={td}>{bg(e.type,stC(e.type.replace(' ',''))||'#888')}</td>
-          <td style={{...td,fontSize:10,color:'var(--text-sub)'}}>{e.desc}</td>
-        </tr>))}</tbody></table></div>
-    </div>)}
+    {tab==='calendar'&&(
+      <CalendarView
+        moduleName="Destination"
+        lsKey="dest_calendar"
+        eventTypes={[
+          { type: 'Tour', color: '#0D9488', icon: '' },
+          { type: 'Maintenance', color: '#A85622', icon: '' },
+          { type: 'Invoice', color: '#C53030', icon: '' },
+          { type: 'Event', color: '#005172', icon: '' },
+        ]}
+      />
+    )}
 
     {/* === DOCUMENTS === */}
     {tab==='documents'&&(<div>
@@ -446,16 +466,65 @@ export default function DARO(){
           <td style={{...td,fontSize:11}}>{d.upBy}</td>
           <td style={{...td,textAlign:'center',fontSize:10}}>{d.upAt}</td>
           <td style={{...td,textAlign:'center'}}>
-            {d.dataUrl&&<button className='btn-sm' style={{background:'#1A6B4A',color:'#fff',marginRight:4}} onClick={()=>{const a=document.createElement('a');a.href=d.dataUrl;a.download=d.name;a.click()}}>⬇</button>}
-            <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(confirm('Delete?'))setDcs(prev=>prev.filter(x=>x.id!==d.id))}}>🗑</button>
+            {d.dataUrl&&<button className='btn-sm' style={{background:'#1A6B4A',color:'#fff',marginRight:4}} onClick={()=>{const a=document.createElement('a');a.href=d.dataUrl;a.download=d.name;a.click()}}></button>}
+            <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(confirm('Delete?'))setDcs(prev=>prev.filter(x=>x.id!==d.id))}}></button>
           </td>
         </tr>))}</tbody></table></div>
       {dcs.length===0&&<div style={{textAlign:'center',padding:40,fontSize:12,color:'var(--text-sub)'}}>No documents uploaded yet.</div>}
     </div>)}
 
+    {/* === WARNINGS === */}
+    {tab==='warnings'&&<div>
+      <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
+        <div style={{fontSize:14,fontWeight:700,color:'#A85622'}}>⚠ Warnings ({warns.length})</div>
+        <button className='btn-sm' style={{background:'#A85622',color:'#fff',fontSize:11,padding:'6px 14px',fontWeight:700}} onClick={()=>setSf(p=>({...p,warn:true}))}>+ Add Warning</button>
+      </div>
+      {warns.length===0?<div className="card" style={{padding:30,textAlign:'center',fontSize:12,color:'var(--text-sub)'}}>No warnings recorded.</div>:
+      <div className="table-wrap"><table style={{width:'100%',borderCollapse:'collapse'}}>
+        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+          <th style={th}>Title</th><th style={th}>Person</th><th style={th}>Date</th><th style={th}>Reason</th><th style={th}>Issued By</th><th style={{...th,textAlign:'center'}}>File</th><th style={{...th,textAlign:'center'}}>Actions</th>
+        </tr></thead>
+        <tbody>{warns.map(w=>(<tr key={w.id} style={{borderBottom:'1px solid var(--border)'}}>
+          <td style={td}><strong>{w.title}</strong></td>
+          <td style={td}>{w.person}</td>
+          <td style={{...td,fontSize:10}}>{w.date}</td>
+          <td style={{...td,fontSize:11,maxWidth:200,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{w.reason}</td>
+          <td style={td}>{w.issuedBy}</td>
+          <td style={{...td,textAlign:'center'}}>{w.fileName?<a href={w.file} download={w.fileName} style={{color:'#A85622',fontWeight:600,fontSize:11}}>{w.fileName}</a>:'—'}</td>
+          <td style={{...td,textAlign:'center'}}>
+            <button className='btn-sm' style={{background:'#C53030',color:'#fff',fontSize:9}} onClick={()=>{if(confirm('Delete this warning?'))setWarns(prev=>prev.filter(x=>x.id!==w.id))}}>×</button>
+          </td>
+        </tr>))}</tbody></table></div>}
+    </div>}
+
+    {/* === FINES === */}
+    {tab==='fines'&&<div>
+      <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
+        <div style={{fontSize:14,fontWeight:700,color:'#C53030'}}>💰 Fines ({fines.length})</div>
+        <button className='btn-sm' style={{background:'#C53030',color:'#fff',fontSize:11,padding:'6px 14px',fontWeight:700}} onClick={()=>setSf(p=>({...p,fine:true}))}>+ Add Fine</button>
+      </div>
+      {fines.length===0?<div className="card" style={{padding:30,textAlign:'center',fontSize:12,color:'var(--text-sub)'}}>No fines recorded.</div>:
+      <div className="table-wrap"><table style={{width:'100%',borderCollapse:'collapse'}}>
+        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+          <th style={th}>Title</th><th style={th}>Person</th><th style={th}>Date</th><th style={th}>Amount</th><th style={th}>Reason</th><th style={th}>Issued By</th><th style={{...th,textAlign:'center'}}>File</th><th style={{...th,textAlign:'center'}}>Actions</th>
+        </tr></thead>
+        <tbody>{fines.map(f=>(<tr key={f.id} style={{borderBottom:'1px solid var(--border)'}}>
+          <td style={td}><strong>{f.title}</strong></td>
+          <td style={td}>{f.person}</td>
+          <td style={{...td,fontSize:10}}>{f.date}</td>
+          <td style={{...td,fontWeight:700,color:'#C53030'}}>AED {num(f.amount)}</td>
+          <td style={{...td,fontSize:11,maxWidth:150,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{f.reason}</td>
+          <td style={td}>{f.issuedBy}</td>
+          <td style={{...td,textAlign:'center'}}>{f.fileName?<a href={f.file} download={f.fileName} style={{color:'#C53030',fontWeight:600,fontSize:11}}>{f.fileName}</a>:'—'}</td>
+          <td style={{...td,textAlign:'center'}}>
+            <button className='btn-sm' style={{background:'#C53030',color:'#fff',fontSize:9}} onClick={()=>{if(confirm('Delete this fine?'))setFines(prev=>prev.filter(x=>x.id!==f.id))}}>×</button>
+          </td>
+        </tr>))}</tbody></table></div>}
+    </div>}
+
     {/* === MODAL FORMS === */}
     {sf.dest&&(()=>{
-      const [f,setF]=useState({name:'',cat:'Hiking'as DestCat,diff:'Medium'as Difficulty,gpsLat:0,gpsLng:0,image:'',safety:'',hours:'06:00-18:00',status:'Active'as DestStatus,desc:'',loc:'',contact:''});
+      const [f,setF]=useState({name:'',cat:'Hiking'as DestCat,diff:'Medium'as Difficulty,gpsLat:0,gpsLng:0,image:'',safety:'',hours:'06:00-18:00',status:'Active'as DestStatus,desc:'',loc:'',contact:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,dest:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Destination</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -477,6 +546,7 @@ export default function DARO(){
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
         <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.safety} onChange={e=>setF(p=>({...p,safety:e.target.value}))} placeholder='Safety Info'/>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,dest:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='DEST-'+String(ds.length+1).padStart(3,'0');setDs(prev=>[{id,...f,created:today()}as Dest2,...prev]);setSf(p=>({...p,dest:false}))}}>Create</button>
@@ -484,7 +554,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.ranger&&(()=>{
-      const [f,setF]=useState({name:'',empId:'',contact:'',area:'',trails:'',status:'Available'as RangerStatus});
+      const [f,setF]=useState({name:'',empId:'',contact:'',area:'',trails:'',status:'Available'as RangerStatus,description:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,ranger:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Ranger</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -493,7 +563,9 @@ export default function DARO(){
         </div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.area} onChange={e=>setF(p=>({...p,area:e.target.value}))} placeholder='Assigned Area'/>
-        <input className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} value={f.trails} onChange={e=>setF(p=>({...p,trails:e.target.value}))} placeholder='Assigned Trails'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.trails} onChange={e=>setF(p=>({...p,trails:e.target.value}))} placeholder='Assigned Trails'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,ranger:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='RNG-'+String(rs.length+1).padStart(3,'0');setRs(prev=>[{id,...f}as Ranger2,...prev]);setSf(p=>({...p,ranger:false}))}}>Add</button>
@@ -501,7 +573,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.rlog&&(()=>{
-      const [f,setF]=useState({rid:'',trail:'',advType:'Hiking',visitors:0,incidents:'',safetyObs:'',wildlifeObs:'',maintReqs:'',notes:'',date:today()});
+      const [f,setF]=useState({rid:'',trail:'',advType:'Hiking',visitors:0,incidents:'',safetyObs:'',wildlifeObs:'',maintReqs:'',notes:'',description:'',date:today(),files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,rlog:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Ranger Log</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -516,7 +588,9 @@ export default function DARO(){
         <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.safetyObs} onChange={e=>setF(p=>({...p,safetyObs:e.target.value}))} placeholder='Safety Observations'/>
         <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.wildlifeObs} onChange={e=>setF(p=>({...p,wildlifeObs:e.target.value}))} placeholder='Wildlife Observations'/>
         <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.maintReqs} onChange={e=>setF(p=>({...p,maintReqs:e.target.value}))} placeholder='Maintenance Requests'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.notes} onChange={e=>setF(p=>({...p,notes:e.target.value}))} placeholder='Daily Notes'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:50}} value={f.notes} onChange={e=>setF(p=>({...p,notes:e.target.value}))} placeholder='Daily Notes'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,rlog:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.rid||!f.trail)return;const id='RLOG-'+String(rls.length+1).padStart(3,'0');setRls(prev=>[{id,...f,date:today()}as RLog,...prev]);setSf(p=>({...p,rlog:false}))}}>Save</button>
@@ -524,7 +598,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.maint&&(()=>{
-      const [f,setF]=useState({did:'',title:'',desc:'',rangerId:'',pri:'Medium'as MaintP,status:'Open'as MaintS,compDate:'',photos:'',cost:0,loc:'',created:today()});
+      const [f,setF]=useState({did:'',title:'',desc:'',rangerId:'',pri:'Medium'as MaintP,status:'Open'as MaintS,compDate:'',photos:'',cost:0,loc:'',created:today(),files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,maint:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Maintenance Request</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -540,6 +614,7 @@ export default function DARO(){
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}>
           <input className='form-input' type='number' style={{fontSize:12}} value={f.cost||''} onChange={e=>setF(p=>({...p,cost:Number(e.target.value)}))} placeholder='Cost (AED)'/>
         </div>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,maint:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.did||!f.title)return;const id='MAINT-'+String(ms.length+1).padStart(3,'0');setMs(prev=>[{id,...f}as Maint2,...prev]);setSf(p=>({...p,maint:false}))}}>Create</button>
@@ -547,7 +622,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.inv&&(()=>{
-      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'Signage',desc:'',status:'Pending'as'Paid'|'Pending'|'Overdue',did:''});
+      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'Signage',desc:'',status:'Pending'as'Paid'|'Pending'|'Overdue',did:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,inv:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Invoice</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -559,6 +634,7 @@ export default function DARO(){
           <input className='form-input' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
         </div>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,inv:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.vendor)return;const id='INV-'+String(ivs.length+1).padStart(3,'0');setIvs(prev=>[{id,...f}as Invoice2,...prev]);setSf(p=>({...p,inv:false}))}}>Create</button>
@@ -566,7 +642,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.exp&&(()=>{
-      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'',desc:'',did:'',iid:''});
+      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'',desc:'',did:'',iid:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,exp:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Expense</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -578,6 +654,7 @@ export default function DARO(){
           <input className='form-input' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
         </div>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,exp:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.vendor)return;const id='EXP-'+String(exs.length+1).padStart(3,'0');setExs(prev=>[{id,...f}as Expense2,...prev]);setSf(p=>({...p,exp:false}))}}>Add</button>
@@ -585,7 +662,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.vnd&&(()=>{
-      const [f,setF]=useState({name:'',contact:'',email:'',phone:'',cat:''});
+      const [f,setF]=useState({name:'',contact:'',email:'',phone:'',cat:'',description:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,vnd:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Vendor</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -596,7 +673,9 @@ export default function DARO(){
           <input className='form-input' style={{fontSize:12}} value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))} placeholder='Email'/>
           <input className='form-input' style={{fontSize:12}} value={f.phone} onChange={e=>setF(p=>({...p,phone:e.target.value}))} placeholder='Phone'/>
         </div>
-        <input className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#005172" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,vnd:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='VND-'+String(vns.length+1).padStart(3,'0');setVns(prev=>[{id,...f}as Vendor2,...prev]);setSf(p=>({...p,vnd:false}))}}>Add</button>
@@ -604,7 +683,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.event&&(()=>{
-      const [f,setF]=useState({title:'',date:today(),desc:'',type:'Ranger Schedule',allDay:false});
+      const [f,setF]=useState({title:'',date:today(),desc:'',type:'Ranger Schedule',allDay:false,files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,event:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Event</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Event Title'/>
@@ -613,6 +692,7 @@ export default function DARO(){
           <select className='form-select' style={{fontSize:12}} value={f.type} onChange={e=>setF(p=>({...p,type:e.target.value}))}><option>Ranger Schedule</option><option>Maintenance</option><option>Adventure Event</option><option>Inspection</option><option>Deadline</option><option>Reminder</option></select>
         </div>
         <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,event:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.title)return;const id='CEVT-'+String(evs.length+1).padStart(3,'0');setEvs(prev=>[{id,...f}as CalEv2,...prev]);setSf(p=>({...p,event:false}))}}>Add</button>
@@ -620,7 +700,7 @@ export default function DARO(){
       </div></div>)})()}
 
     {sf.doc&&(()=>{
-      const [f,setF]=useState({name:'',dest2:'',cat:'',notes:'',file:null as File|null});
+      const [f,setF]=useState({name:'',dest2:'',cat:'',notes:'',file:null as File|null,files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,doc:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>Upload Document</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} placeholder='File Name'/>
@@ -630,9 +710,47 @@ export default function DARO(){
         </div>
         <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={f.notes} onChange={e=>setF(p=>({...p,notes:e.target.value}))} placeholder='Notes'/>
         <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} onChange={e=>{const file=e.target.files?.[0];if(file){setF(p=>({...p,file,name:p.name||file.name}))}}} accept='.pdf,.xls,.xlsx,.doc,.docx'/>
+        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,doc:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.file||!f.name)return;const reader=new FileReader();reader.onload=()=>{const id='DOC-'+String(dcs.length+1).padStart(3,'0');setDcs(prev=>[{id,name:f.name,size:f.file!.size,type:f.file!.name.split('.').pop()||'',upAt:today(),upBy:un,dest2:f.dest2,cat:f.cat,notes:f.notes,ver:1,dataUrl:reader.result as string},...prev]);setF({name:'',dest2:'',cat:'',notes:'',file:null})};reader.readAsDataURL(f.file);setSf(p=>({...p,doc:false}))}}>Upload</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.file||!f.name)return;const reader=new FileReader();reader.onload=()=>{const id='DOC-'+String(dcs.length+1).padStart(3,'0');setDcs(prev=>[{id,name:f.name,size:f.file!.size,type:f.file!.name.split('.').pop()||'',upAt:today(),upBy:un,dest2:f.dest2,cat:f.cat,notes:f.notes,ver:1,dataUrl:reader.result as string},...prev]);setF({name:'',dest2:'',cat:'',notes:'',file:null,files:[]})};reader.readAsDataURL(f.file);setSf(p=>({...p,doc:false}))}}>Upload</button>
+        </div>
+      </div></div>)})()}
+
+    {sf.warn&&(()=>{
+      const [f,setF]=useState({title:'',person:'',date:today(),reason:'',file:'',fileName:''});
+      return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,warn:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color:'#A85622'}}>⚠ New Warning</div>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Warning Title'/>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
+          <input type='date' className='form-input' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
+        </div>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.reason} onChange={e=>setF(p=>({...p,reason:e.target.value}))} placeholder='Reason for warning'/>
+        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setF(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
+        <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
+          <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,warn:false}))}>Cancel</button>
+          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.title||!f.person)return;setWarns(prev=>[{...f,id:'WARN-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,warn:false}))}}>Save</button>
+        </div>
+      </div></div>)})()}
+
+    {sf.fine&&(()=>{
+      const [f,setF]=useState({title:'',person:'',date:today(),amount:0,reason:'',file:'',fileName:''});
+      return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,fine:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color:'#C53030'}}>💰 New Fine</div>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Fine Title'/>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
+          <input type='date' className='form-input' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' type='number' style={{fontSize:12}} value={f.amount||''} onChange={e=>setF(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount (AED)'/>
+        </div>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.reason} onChange={e=>setF(p=>({...p,reason:e.target.value}))} placeholder='Reason for fine'/>
+        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setF(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
+        <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
+          <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,fine:false}))}>Cancel</button>
+          <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(!f.title||!f.person)return;setFines(prev=>[{...f,id:'FINE-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,fine:false}))}}>Save</button>
         </div>
       </div></div>)})()}
 
