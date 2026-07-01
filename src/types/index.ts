@@ -121,7 +121,7 @@ export interface Asset {
   safetyCertStatus?: string;
   /** Excel extra fields */
   invoiceNo?: string;
-  expectedLife?: number | string;
+  expectedLife?: number;
   purchaseYear?: string;
   depreciationRate?: string;
   depreciationExpense?: number;

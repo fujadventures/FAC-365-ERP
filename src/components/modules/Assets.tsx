@@ -16,8 +16,10 @@ import type {
 } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import QRCodeImage from '@/components/ui/QRCodeImage';
+import { getAssetQRUrl, generateQRDataURL } from '@/lib/qr';
 
-type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history' | 'calendar';
+type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history' | 'calendar' | 'advanced';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'dashboard',   label: 'Dashboard',            icon: '' },
@@ -28,6 +30,7 @@ const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'inspections', label: 'Inspections',           icon: '' },
   { id: 'history',     label: 'History',               icon: '' },
   { id: 'calendar',    label: 'Calendar',              icon: '' },
+  { id: 'advanced',    label: 'Advanced',              icon: '' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -47,8 +50,6 @@ const LS = {
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 const formatCurrency = (n: number) => 'AED ' + n.toLocaleString('en-AE');
-
-const qrUrl = (data: string) => `https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(data)}`;
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
@@ -333,11 +334,15 @@ export default function Assets() {
                   />
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Asset</button>
                   <button className="btn-sm" style={{ background: '#005172', color: '#fff' }}
-                    onClick={() => {
+                    onClick={async () => {
                       const batch = filteredAssets.slice(0, 20);
+                      const labels = await Promise.all(batch.map(async a => {
+                        const url = await generateQRDataURL(getAssetQRUrl(a.id), 120);
+                        return `<div class="label"><div style="font-weight:800;font-size:14px;color:#005172;margin-bottom:4px">FAC</div><img src="${url}" alt="QR"/><h3>${a.name}</h3><div class="bid">${a.id}</div><div class="bdept">${a.dept || ''} · ${a.cat}</div></div>`;
+                      }));
                       const w = window.open('', '_blank');
                       if (!w) return;
-                      w.document.write(`<!DOCTYPE html><html><head><title>QR Labels</title><style>body{font-family:system-ui;padding:20px}@media print{@page{size:A4;margin:10mm}}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.label{text-align:center;border:1px solid #ccc;border-radius:8px;padding:16px;page-break-inside:avoid}img{width:120px;height:120px;display:block;margin:0 auto 8px}h3{margin:0 0 2px;font-size:13px;color:#1e293b}.bid{font-size:11px;color:#005172;font-weight:600}.bdept{font-size:10px;color:#6B7280}}</style></head><body><div class="grid">${batch.map(a => `<div class="label"><div style="font-weight:800;font-size:14px;color:#005172;margin-bottom:4px">FAC</div><img src="https://chart.googleapis.com/chart?cht=qr&chs=120x120&chl=${encodeURIComponent(a.qrData || `https://erp.fujairah.gov.ae/assets/view/${a.id}`)}" alt="QR"/><h3>${a.name}</h3><div class="bid">${a.id}</div><div class="bdept">${a.dept || ''} · ${a.cat}</div></div>`).join('')}</div><script>window.print()</script></body></html>`);
+                      w.document.write(`<!DOCTYPE html><html><head><title>QR Labels</title><style>body{font-family:system-ui;padding:20px}@media print{@page{size:A4;margin:10mm}}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.label{text-align:center;border:1px solid #ccc;border-radius:8px;padding:16px;page-break-inside:avoid}img{width:120px;height:120px;display:block;margin:0 auto 8px}h3{margin:0 0 2px;font-size:13px;color:#1e293b}.bid{font-size:11px;color:#005172;font-weight:600}.bdept{font-size:10px;color:#6B7280}}</style></head><body><div class="grid">${labels.join('')}</div><script>window.print()</script></body></html>`);
                       w.document.close();
                     }}>Print QR Labels</button>
                 </div>
@@ -420,9 +425,7 @@ export default function Assets() {
                             onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
                           >
                             <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                              <img src={`https://chart.googleapis.com/chart?cht=qr&chs=28x28&chl=${encodeURIComponent(a.qrData || `https://erp.fujairah.gov.ae/assets/view/${a.id}`)}`}
-                                alt="QR" style={{ width: 24, height: 24, cursor: 'pointer', verticalAlign: 'middle' }}
-                                onClick={e => { e.stopPropagation(); setDetailAsset(a); }} title="Scan QR" />
+                              <QRCodeImage assetId={a.id} size={28} style={{ cursor: 'pointer', verticalAlign: 'middle', display: 'inline-block' }} />
                             </td>
                             <td style={{ padding: '9px 10px', fontWeight: 700, color: '#005172', fontSize: 11, whiteSpace: 'nowrap' }}>{a.id}</td>
                             <td style={{ padding: '9px 10px', fontWeight: 600, color: '#1e293b' }}>
@@ -1038,6 +1041,28 @@ export default function Assets() {
             ]} />
           )}
 
+          {/* ─── ADVANCED ─── */}
+          {view === 'advanced' && (
+            <AdvancedView
+              assets={assets}
+              filteredAssets={filteredAssets}
+              catFilter={catFilter}
+              setCatFilter={setCatFilter}
+              onBulkStatusUpdate={(status: string, ids: string[]) => {
+                setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, status } : a));
+              }}
+              exportCSV={() => {
+                const headers = ['ID','Name','Category','Subcategory','Department','Location','Status','Condition','Value','Purchase Date','Supplier','Assigned To'];
+                const rows = filteredAssets.map(a => [a.id,a.name,a.cat,a.subcat||'',a.dept||'',a.location||'',a.status||'',a.condition||'',a.value||0,a.purchaseDate||'',a.supplier||'',a.assignedTo||'']);
+                const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(','))].join('\n');
+                const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = `assets_export_${today()}.csv`; a.click();
+                URL.revokeObjectURL(url);
+              }}
+            />
+          )}
+
         </div>
       </div>
 
@@ -1145,19 +1170,18 @@ export default function Assets() {
             <div style={{ padding: 16, fontSize: 12 }}>
               {/* QR Code section */}
               <div style={{ display: 'flex', gap: 16, marginBottom: 16, padding: 12, background: '#F9FAFB', borderRadius: 8, border: '1px solid #e5e7eb', alignItems: 'center' }}>
-                <img src={`https://chart.googleapis.com/chart?cht=qr&chs=80x80&chl=${encodeURIComponent((detailForm || detailAsset).qrData || `https://erp.fujairah.gov.ae/assets/view/${(detailForm || detailAsset).id}`)}`}
-                  alt="QR" style={{ width: 80, height: 80, borderRadius: 6, border: '1px solid #d1d5db', flexShrink: 0 }} />
+                <QRCodeImage assetId={(detailForm || detailAsset).id} size={80} style={{ borderRadius: 6, border: '1px solid #d1d5db', flexShrink: 0 }} />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>QR Code</div>
                   <div style={{ fontSize: 10, color: '#6B7280', marginBottom: 6, wordBreak: 'break-all' }}>
-                    {(detailForm || detailAsset).qrData || `https://erp.fujairah.gov.ae/assets/view/${(detailForm || detailAsset).id}`}
+                    {getAssetQRUrl((detailForm || detailAsset).id)}
                   </div>
-                  <button onClick={() => {
+                  <button onClick={async () => {
                     const asset = detailForm || detailAsset;
-                    const qrImg = `https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(asset.qrData || `https://erp.fujairah.gov.ae/assets/view/${asset.id}`)}`;
+                    const qrDataUrl = await generateQRDataURL(getAssetQRUrl(asset.id), 200);
                     const w = window.open('', '_blank');
                     if (!w) return;
-                    w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:2px dashed #005172;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px;color:#1e293b}.id{font-size:14px;color:#005172;font-weight:700;margin-bottom:4}.dept{font-size:12px;color:#6B7280;margin-bottom:2}.cat{font-size:11px;color:#9CA3AF}.logo{font-size:18px;font-weight:800;color:#005172;margin-bottom:8}</style></head><body><div class="label"><div class="logo">FAC</div><img src="${qrImg}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="cat">${asset.cat}</div></div><script>window.print()</script></body></html>`);
+                    w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:2px dashed #005172;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px;color:#1e293b}.id{font-size:14px;color:#005172;font-weight:700;margin-bottom:4}.dept{font-size:12px;color:#6B7280;margin-bottom:2}.cat{font-size:11px;color:#9CA3AF}.logo{font-size:18px;font-weight:800;color:#005172;margin-bottom:8}</style></head><body><div class="label"><div class="logo">FAC</div><img src="${qrDataUrl}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="cat">${asset.cat}</div></div><script>window.print()</script></body></html>`);
                     w.document.close();
                   }} style={{ padding: '4px 12px', background: '#005172', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>Print Label</button>
                 </div>
@@ -1237,6 +1261,275 @@ const DetailRow = ({ label, value }: { label: string; value: React.ReactNode }) 
     <span style={{ fontWeight: 600, textAlign: 'right', maxWidth: '55%', wordBreak: 'break-word' }}>{value}</span>
   </div>
 );
+
+/* ─── ADVANCED VIEW ─── */
+
+function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkStatusUpdate, exportCSV }: {
+  assets: Asset[]; filteredAssets: Asset[]; catFilter: string;
+  setCatFilter: (v: string) => void;
+  onBulkStatusUpdate: (status: string, ids: string[]) => void; exportCSV: () => void;
+}) {
+  const catTotals = useMemo(() => {
+    const m: Record<string, number> = {};
+    assets.forEach(a => { m[a.cat] = (m[a.cat] || 0) + (a.value || a.purchaseCost || 0); });
+    return Object.entries(m).sort((a,b) => b[1]-a[1]);
+  }, [assets]);
+
+  const statusDist = useMemo(() => {
+    const m: Record<string, number> = {};
+    assets.forEach(a => { m[a.status] = (m[a.status] || 0) + 1; });
+    return Object.entries(m).sort((a,b) => b[1]-a[1]);
+  }, [assets]);
+
+  const condDist = useMemo(() => {
+    const m: Record<string, number> = {};
+    assets.forEach(a => { m[a.condition] = (m[a.condition] || 0) + 1; });
+    return Object.entries(m).sort((a,b) => b[1]-a[1]);
+  }, [assets]);
+
+  const deptDist = useMemo(() => {
+    const m: Record<string, number> = {};
+    assets.forEach(a => { const d = a.dept || 'Unassigned'; m[d] = (m[d] || 0) + 1; });
+    return Object.entries(m).sort((a,b) => b[1]-a[1]);
+  }, [assets]);
+
+  const maxVal = Math.max(...catTotals.map(([,v]) => v), 1);
+  const totalValue = assets.reduce((s, a) => s + (a.value || a.purchaseCost || 0), 0);
+  const totalCost = assets.reduce((s, a) => s + (a.purchaseCost || 0), 0);
+
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [minVal, setMinVal] = useState('');
+  const [maxValFilter, setMaxValFilter] = useState('');
+  const [selCats, setSelCats] = useState<string[]>([]);
+  const [activeTab, setActiveTab] = useState<'analytics' | 'filter' | 'export'>('analytics');
+  const uniqueCats = [...new Set(assets.map(a => a.cat))].sort();
+
+  const dateFiltered = useMemo(() => {
+    let f = [...filteredAssets];
+    if (dateFrom) f = f.filter(a => a.purchaseDate >= dateFrom);
+    if (dateTo) f = f.filter(a => a.purchaseDate <= dateTo);
+    if (minVal) f = f.filter(a => (a.value || a.purchaseCost || 0) >= Number(minVal));
+    if (maxValFilter) f = f.filter(a => (a.value || a.purchaseCost || 0) <= Number(maxValFilter));
+    if (selCats.length) f = f.filter(a => selCats.includes(a.cat));
+    return f;
+  }, [filteredAssets, dateFrom, dateTo, minVal, maxValFilter, selCats]);
+
+  const barColors = ['#005172','#A85622','#4B471A','#C46A35','#6E6A28','#1A6B4A','#0D9488','#EA580C'];
+
+  return (
+    <div style={{ padding: 16 }}>
+      {/* Tab Bar */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '2px solid #e5e7eb', paddingBottom: 0 }}>
+        {([['analytics','Analytics & Charts'],['filter','Advanced Filter'],['export','Export & Bulk']] as const).map(([id,label]) => (
+          <button key={id} onClick={() => setActiveTab(id)}
+            style={{ padding: '10px 20px', border: 'none', background: activeTab === id ? '#005172' : 'transparent', color: activeTab === id ? '#fff' : '#6B7280', cursor: 'pointer', fontSize: 13, fontWeight: 600, borderRadius: '8px 8px 0 0', transition: 'all .15s' }}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Analytics Tab ── */}
+      {activeTab === 'analytics' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* Summary Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12 }}>
+            {([
+              ['Total Assets', assets.length, '#005172'],
+              ['Filtered Assets', filteredAssets.length, '#A85622'],
+              ['Total Value', `AED ${(totalValue/1000).toFixed(0)}K`, '#1A6B4A'],
+              ['Total Cost', `AED ${(totalCost/1000).toFixed(0)}K`, '#4B471A'],
+              ['Categories', uniqueCats.length, '#0D9488'],
+              ['Departments', deptDist.length, '#EA580C'],
+            ] as [string, string | number, string][]).map(([lbl, val, color]) => (
+              <div key={lbl} style={{ background: '#fff', borderRadius: 10, padding: '14px 16px', border: '1px solid #e5e7eb' }}>
+                <div style={{ fontSize: 11, color: '#9CA3AF', fontWeight: 600, marginBottom: 4 }}>{lbl}</div>
+                <div style={{ fontSize: 22, fontWeight: 800, color }}>{val}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            {/* Value by Category */}
+            <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 16 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Value by Category</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {catTotals.slice(0, 8).map(([cat, val], i) => (
+                  <div key={cat}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600, color: '#374151' }}>{cat}</span>
+                      <span style={{ color: '#6B7280' }}>AED {(val/1000).toFixed(0)}K</span>
+                    </div>
+                    <div style={{ height: 8, background: '#F3F4F6', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${(val/maxVal)*100}%`, background: barColors[i % barColors.length], borderRadius: 4, transition: 'width .5s ease' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Status Distribution */}
+            <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 16 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Status Distribution</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {statusDist.map(([status, count]) => (
+                  <div key={status}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600, color: '#374151' }}>{status}</span>
+                      <span style={{ color: '#6B7280' }}>{count} ({((count/assets.length)*100).toFixed(0)}%)</span>
+                    </div>
+                    <div style={{ height: 8, background: '#F3F4F6', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${(count/assets.length)*100}%`, background: '#A85622', borderRadius: 4, transition: 'width .5s ease' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Condition Breakdown */}
+            <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 16 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Condition</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {condDist.map(([cond, count]) => (
+                  <div key={cond}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600, color: '#374151' }}>{cond}</span>
+                      <span style={{ color: '#6B7280' }}>{count}</span>
+                    </div>
+                    <div style={{ height: 8, background: '#F3F4F6', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${(count/(condDist.reduce((s,[,c]) => s + c, 0)))*100}%`, background: '#005172', borderRadius: 4 }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Department Distribution */}
+            <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 16 }}>
+              <h3 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>By Department</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {deptDist.map(([dept, count]) => (
+                  <div key={dept}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                      <span style={{ fontWeight: 600, color: '#374151' }}>{dept}</span>
+                      <span style={{ color: '#6B7280' }}>{count}</span>
+                    </div>
+                    <div style={{ height: 8, background: '#F3F4F6', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${(count/assets.length)*100}%`, background: '#4B471A', borderRadius: 4 }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Advanced Filter Tab ── */}
+      {activeTab === 'filter' && (
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 20 }}>
+          <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 16px 0', color: '#111827' }}>Advanced Filters</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 16 }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Purchase Date From</label>
+              <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, fontFamily: 'inherit' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Purchase Date To</label>
+              <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, fontFamily: 'inherit' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Category</label>
+              <select value={selCats[0] || ''} onChange={e => setSelCats(e.target.value ? [e.target.value] : [])}
+                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, fontFamily: 'inherit' }}>
+                <option value="">All Categories</option>
+                {uniqueCats.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Min Value (AED)</label>
+              <input type="number" value={minVal} onChange={e => setMinVal(e.target.value)} placeholder="0"
+                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, fontFamily: 'inherit' }} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Max Value (AED)</label>
+              <input type="number" value={maxValFilter} onChange={e => setMaxValFilter(e.target.value)} placeholder="999999"
+                style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12, fontFamily: 'inherit' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+              <button onClick={() => { setDateFrom(''); setDateTo(''); setMinVal(''); setMaxValFilter(''); setSelCats([]); }}
+                style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#6B7280', width: '100%' }}>
+                Clear Filters
+              </button>
+            </div>
+          </div>
+          <div style={{ fontSize: 12, color: '#6B7280', marginTop: 8 }}>
+            Showing {dateFiltered.length} of {assets.length} assets
+          </div>
+          {dateFiltered.length > 0 && (
+            <div style={{ maxHeight: 300, overflowY: 'auto', marginTop: 12, border: '1px solid #e5e7eb', borderRadius: 8 }}>
+              <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr style={{ background: '#F9FAFB', position: 'sticky', top: 0 }}>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>ID</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>Name</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>Category</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>Status</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>Value</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid #e5e7eb' }}>Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dateFiltered.map(a => (
+                    <tr key={a.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                      <td style={{ padding: '6px 10px', fontWeight: 600, color: '#005172' }}>{a.id}</td>
+                      <td style={{ padding: '6px 10px', color: '#111827' }}>{a.name}</td>
+                      <td style={{ padding: '6px 10px', color: '#6B7280' }}>{a.cat}</td>
+                      <td style={{ padding: '6px 10px' }}>{statusBadge(a.status)}</td>
+                      <td style={{ padding: '6px 10px', color: '#374151' }}>AED {(a.value || 0).toLocaleString()}</td>
+                      <td style={{ padding: '6px 10px', color: '#9CA3AF', fontSize: 10 }}>{a.purchaseDate}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Export & Bulk Tab ── */}
+      {activeTab === 'export' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 20 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Export Data</h3>
+            <p style={{ fontSize: 12, color: '#6B7280', marginBottom: 16 }}>Export {filteredAssets.length} filtered assets to CSV format. Includes all fields.</p>
+            <button onClick={exportCSV}
+              style={{ padding: '10px 24px', background: '#005172', color: '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+              Export CSV ({filteredAssets.length} assets)
+            </button>
+          </div>
+          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 20 }}>
+            <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Bulk Status Update</h3>
+            <p style={{ fontSize: 12, color: '#6B7280', marginBottom: 16 }}>Update status for all {filteredAssets.length} filtered assets at once.</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {['Active','In Maintenance','Available','Damaged','Retired'].map(s => (
+                <button key={s} onClick={() => {
+                  if (!confirm(`Set all ${filteredAssets.length} filtered assets to "${s}"?`)) return;
+                  onBulkStatusUpdate(s, filteredAssets.map(a => a.id));
+                }}
+                  style={{ padding: '7px 14px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#374151' }}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* ─── FORMS ─── */
 

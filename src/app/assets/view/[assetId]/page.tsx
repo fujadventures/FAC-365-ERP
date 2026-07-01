@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import type { Asset } from '@/types';
 import Link from 'next/link';
+import QRCodeImage from '@/components/ui/QRCodeImage';
+import { getAssetQRUrl, generateQRDataURL } from '@/lib/qr';
 
 const STATUSES = ['Active', 'In Use', 'Available', 'In Maintenance', 'Damaged', 'Lost', 'Retired'];
 
@@ -190,15 +192,13 @@ export default function AssetQRView() {
           {/* QR Code */}
           <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', padding: 20, textAlign: 'center' }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>QR Code</h2>
-            <img
-              src={`https://chart.googleapis.com/chart?cht=qr&chs=160x160&chl=${encodeURIComponent(`https://erp.fujairah.gov.ae/assets/view/${asset.id}`)}`}
-              alt="QR Code" style={{ width: 160, height: 160, display: 'block', margin: '0 auto' }}
-            />
-            <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 8 }}>Scan to open asset profile</div>
-            <button onClick={() => {
+            <QRCodeImage assetId={asset.id} size={160} style={{ display: 'block', margin: '0 auto' }} />
+            <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 8, wordBreak: 'break-all' }}>{getAssetQRUrl(asset.id)}</div>
+            <button onClick={async () => {
+              const qrDataUrl = await generateQRDataURL(getAssetQRUrl(asset.id), 200);
               const w = window.open('', '_blank');
               if (!w) return;
-              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:11px;color:#999}</style></head><body><div class="label"><img src="${`https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(`https://erp.fujairah.gov.ae/assets/view/${asset.id}`)}`}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="dept">${asset.cat}</div></div></body></html>`);
+              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:11px;color:#999}</style></head><body><div class="label"><img src="${qrDataUrl}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="dept">${asset.cat}</div></div></body></html>`);
               w.document.close(); w.print();
             }} style={{ marginTop: 8, padding: '6px 16px', background: '#005172', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}> Print Label</button>
           </div>
