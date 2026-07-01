@@ -237,17 +237,20 @@ export default function Assets() {
 
       <div style={{ display: 'flex', gap: 20 }}>
         {/* Sidebar */}
-        <div style={{ width: 150, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ width: 170, flexShrink: 0 }}>
+          <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+            <div style={{ padding: '12px 14px', borderBottom: '1px solid #e5e7eb', fontSize: 12, fontWeight: 700, color: '#005172', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Asset Views</div>
             {VIEWS.map(v => (
               <button key={v.id} onClick={() => setView(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px',
-                background: view === v.id ? 'rgba(122,59,21,0.12)' : 'transparent',
-                color: view === v.id ? '#7A3B15' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left',
+                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 14px',
+                background: view === v.id ? '#f0f7ff' : 'transparent',
+                color: view === v.id ? '#005172' : '#6B7280',
+                fontWeight: view === v.id ? 700 : 500, fontSize: 12, border: 'none', cursor: 'pointer',
+                borderBottom: '1px solid #f3f4f6', textAlign: 'left', transition: 'all 0.12s',
+                borderLeft: view === v.id ? '3px solid #005172' : '3px solid transparent',
               }}>
                 <span>{v.icon}</span><span>{v.label}</span>
+                {view === v.id && <span style={{ marginLeft: 'auto', fontSize: 9, color: '#005172' }}>●</span>}
               </button>
             ))}
           </div>
@@ -260,24 +263,35 @@ export default function Assets() {
           {view === 'dashboard' && (
             <>
               <DeptEmployees dept="Assets" />
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Asset Dashboard</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#111827' }}>Asset Dashboard</div>
+                <div style={{ fontSize: 12, color: '#9CA3AF' }}>Last updated: {now()}</div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12, marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
                 {[
-                  { icon: '', val: totalAssets, lbl: 'Total Assets', color: '#7A3B15' },
-                  { icon: '', val: activeAssets, lbl: 'Available', color: '#1A6B4A' },
-                  { icon: '', val: pendingReqs, lbl: 'Pending Requests', color: '#EA580C' },
-                  { icon: '', val: damagedAssets, lbl: 'Damaged', color: '#B83030' },
-                  { icon: '', val: qrScannedToday, lbl: 'QR Scanned Today', color: '#005172' },
-                  { icon: '', val: inMaintenance, lbl: 'In Maintenance', color: '#EA580C' },
-                  { icon: '', val: withQR, lbl: 'Active QR Codes', color: '#1A6B4A' },
-                  { icon: '', val: lostAssets, lbl: 'Missing Assets', color: '#DC2626' },
+                  { val: totalAssets, lbl: 'Total Assets', color: '#005172', sub: 'All registered assets', icon: '📦' },
+                  { val: activeAssets, lbl: 'Available', color: '#059669', sub: 'Ready for use', icon: '✅' },
+                  { val: pendingReqs, lbl: 'Pending Requests', color: '#D97706', sub: 'Awaiting approval', icon: '📋' },
+                  { val: inMaintenance, lbl: 'In Maintenance', color: '#DC2626', sub: 'Under service', icon: '🔧' },
+                  { val: damagedAssets, lbl: 'Damaged', color: '#7C3AED', sub: 'Needs repair', icon: '⚠️' },
+                  { val: qrScannedToday, lbl: 'QR Scanned Today', color: '#0891B2', sub: 'Today\'s scans', icon: '📱' },
+                  { val: withQR, lbl: 'Active QR Codes', color: '#0D9488', sub: 'Labels printed', icon: '🔲' },
+                  { val: lostAssets, lbl: 'Missing Assets', color: '#BE185D', sub: 'Unaccounted', icon: '❓' },
                 ].map(s => (
-                  <div key={s.lbl} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.val}</div>
-                    <div className="stat-lbl">{s.lbl}</div>
+                  <div key={s.lbl} style={{
+                    background: '#fff', borderRadius: 12, padding: '18px 20px',
+                    border: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                    display: 'flex', alignItems: 'center', gap: 16,
+                  }}>
+                    <div style={{
+                      width: 48, height: 48, borderRadius: 12, background: `${s.color}12`,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0,
+                    }}>{s.icon}</div>
+                    <div>
+                      <div style={{ fontSize: 26, fontWeight: 800, color: s.color, lineHeight: 1.2 }}>{s.val}</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#111827', marginTop: 1 }}>{s.lbl}</div>
+                      <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 1 }}>{s.sub}</div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -376,36 +390,36 @@ export default function Assets() {
                 ))}
               </div>
 
-              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                 <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
-                      <tr style={{ background: '#005172', color: '#fff' }}>
+                      <tr style={{ background: '#1e293b', color: '#fff' }}>
                         {[
-                          { key: 'qr', label: 'QR' },
-                          { key: 'id', label: 'Asset#' },
+                          { key: 'qr', label: '' },
+                          { key: 'id', label: 'Asset #' },
                           { key: 'name', label: 'Description' },
                           { key: 'cat', label: 'Category' },
-                          { key: 'subcat', label: 'Subcat' },
-                          { key: 'supplier', label: 'Supplier' },
                           { key: 'qty', label: 'Qty' },
                           { key: 'purchaseCost', label: 'Cost' },
                           { key: 'netBookValue', label: 'NBV' },
                           { key: 'location', label: 'Location' },
                           { key: 'purchaseDate', label: 'Purchased' },
-                          { key: 'condition', label: 'Cond.' },
+                          { key: 'condition', label: 'Condition' },
                           { key: 'status', label: 'Status' },
                         ].map(col => (
                           <th key={col.key} onClick={() => {
+                            if (col.key === 'qr') return;
                             if (sortCol === col.key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
                             else { setSortCol(col.key); setSortDir('asc'); }
                           }} style={{
-                            padding: '10px 10px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap',
-                            cursor: 'pointer', userSelect: 'none', letterSpacing: '0.02em',
-                            borderBottom: '3px solid rgba(255,255,255,0.08)',
-                            background: sortCol === col.key ? 'rgba(255,255,255,0.08)' : 'transparent',
+                            padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap',
+                            cursor: col.key === 'qr' ? 'default' : 'pointer', userSelect: 'none',
+                            letterSpacing: '0.03em', textTransform: 'uppercase',
+                            borderBottom: '3px solid rgba(255,255,255,0.1)',
+                            background: sortCol === col.key ? 'rgba(255,255,255,0.1)' : 'transparent',
                           }}>
-                            {col.label} {sortCol === col.key ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                            {col.label} {sortCol === col.key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
                           </th>
                         ))}
                       </tr>
@@ -414,6 +428,7 @@ export default function Assets() {
                       {filteredAssets.map((a, i) => {
                         const isExpired = a.safetyExpiry && a.safetyExpiry < today();
                         const isWarrantyExp = a.warranty && a.warranty < today();
+                        const isLowStock = a.minStock > 0 && a.qty <= a.minStock;
                         return (
                           <tr key={a.id} style={{
                             background: i % 2 === 0 ? '#fff' : '#f8fafc',
@@ -424,32 +439,46 @@ export default function Assets() {
                             onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f0f7ff'}
                             onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
                           >
-                            <td style={{ padding: '9px 10px', textAlign: 'center' }}>
-                              <QRCodeImage assetId={a.id} size={28} style={{ cursor: 'pointer', verticalAlign: 'middle', display: 'inline-block' }} />
+                            <td style={{ padding: '10px 12px', textAlign: 'center', width: 32 }}>
+                              <QRCodeImage assetId={a.id} size={26} style={{ verticalAlign: 'middle', display: 'inline-block' }} />
                             </td>
-                            <td style={{ padding: '9px 10px', fontWeight: 700, color: '#005172', fontSize: 11, whiteSpace: 'nowrap' }}>{a.id}</td>
-                            <td style={{ padding: '9px 10px', fontWeight: 600, color: '#1e293b' }}>
-                              {a.name}
-                              {(isExpired || isWarrantyExp) && <span style={{ marginLeft: 5, color: '#b83030', fontSize: 11 }}>⚠</span>}
-                              {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#ea580c', fontSize: 11 }}>⚠</span>}
+                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#005172', fontSize: 11, whiteSpace: 'nowrap', fontFamily: 'monospace' }}>{a.id}</td>
+                            <td style={{ padding: '10px 12px', fontWeight: 500, color: '#111827' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                                <span>{a.name}</span>
+                                {isExpired && <span style={{ color: '#DC2626', fontSize: 13 }} title="Safety expired">⚠</span>}
+                                {isWarrantyExp && <span style={{ color: '#D97706', fontSize: 13 }} title="Warranty expired">⌛</span>}
+                                {isLowStock && <span style={{ color: '#EA580C', fontSize: 13 }} title="Low stock">📦</span>}
+                              </div>
+                              <div style={{ fontSize: 10, color: '#9CA3AF', marginTop: 1 }}>{a.subcat || ''} · {a.supplier || 'No supplier'}</div>
                             </td>
-                            <td style={{ padding: '9px 10px', color: '#a85622', fontSize: 11, whiteSpace: 'nowrap' }}>{a.cat}</td>
-                            <td style={{ padding: '9px 10px', color: '#4b471a', fontSize: 11, whiteSpace: 'nowrap' }}>{a.subcat}</td>
-                            <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.supplier || '—'}</td>
-                            <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#b83030' : '#1a6b4a', fontSize: 13 }}>{a.qty}</td>
-                            <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.purchaseCost ? '#1e293b' : '#94a3b8', fontSize: 11 }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</td>
-                            <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.netBookValue ? '#334155' : '#94a3b8', fontSize: 11 }}>{a.netBookValue ? formatCurrency(a.netBookValue) : '—'}</td>
-                            <td style={{ padding: '9px 10px', color: '#475569', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
-                            <td style={{ padding: '9px 10px', color: '#64748b', fontSize: 11, whiteSpace: 'nowrap' }}>{a.purchaseDate || '—'}</td>
-                            <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
-                            <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
+                            <td style={{ padding: '10px 12px', fontSize: 11, whiteSpace: 'nowrap' }}>
+                              <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 4, fontWeight: 600 }}>{a.cat}</span>
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: isLowStock ? '#DC2626' : '#059669', fontSize: 14 }}>{a.qty}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: '#374151', fontSize: 12, fontFamily: 'monospace' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : <span style={{color:'#D1D5DB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: '#6B7280', fontSize: 12, fontFamily: 'monospace' }}>{a.netBookValue ? formatCurrency(a.netBookValue) : <span style={{color:'#D1D5DB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', color: '#6B7280', fontSize: 11, whiteSpace: 'nowrap', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || <span style={{color:'#D1D5DB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', color: '#9CA3AF', fontSize: 11, whiteSpace: 'nowrap', fontFamily: 'monospace' }}>{a.purchaseDate || '—'}</td>
+                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                              <span style={{
+                                padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 600,
+                                background: a.condition === 'Excellent' ? '#D1FAE5' : a.condition === 'Good' ? '#DBEAFE' : a.condition === 'Fair' ? '#FEF3C7' : '#FEE2E2',
+                                color: a.condition === 'Excellent' ? '#065F46' : a.condition === 'Good' ? '#1E40AF' : a.condition === 'Fair' ? '#92400E' : '#991B1B',
+                              }}>{a.condition}</span>
+                            </td>
+                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
                   {filteredAssets.length === 0 && (
-                    <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>No assets found</div>
+                    <div style={{ padding: 60, textAlign: 'center' }}>
+                      <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
+                      <div style={{ color: '#9CA3AF', fontSize: 14, fontWeight: 500 }}>No assets match your filters</div>
+                      <button onClick={() => { setCatFilter('All'); setYearFilter('All'); setAssetSearch(''); }} style={{ marginTop: 12, padding: '8px 20px', borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', fontSize: 12, color: '#005172', fontWeight: 600 }}>Clear Filters</button>
+                    </div>
                   )}
                 </div>
               </div>
