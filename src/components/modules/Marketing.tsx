@@ -7,6 +7,8 @@ import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import {
   SOCIAL_MEDIA,
@@ -19,10 +21,9 @@ import type { Campaign, SocialPost } from '@/data/marketing-data';
 /* ─── Constants ─── */
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LS = 'mkt_';
-type Tab = 'overview' | 'dashboard' | 'social' | 'events' | 'gallery' | 'calendar';
+type Tab = 'dashboard' | 'social' | 'events' | 'gallery' | 'calendar';
 
 const VIEWS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: '' },
   { id: 'dashboard', label: 'Dashboard', icon: '' },
   { id: 'social', label: 'Social Media', icon: '' },
   { id: 'events', label: 'Events', icon: '' },
@@ -80,7 +81,7 @@ function PriorityBadge({ p }: { p: string }) {
    ══════════════════════════════════════════════════════════════ */
 export default function Marketing() {
   const { campaigns, socialPosts, addCampaign, updateCampaign, addSocialPost } = useERP();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>('dashboard');
   const [modalOpen, setModalOpen] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [form, setForm] = useState({ name: '', type: 'Event', date: '', budget: '', leads: '0', design: 'Not Started', desc: '', files: [] as Attachment[], filesB: [] as Attachment[], filesC: [] as Attachment[] });
@@ -230,142 +231,107 @@ export default function Marketing() {
       </ModuleHeader>
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setTab(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
-                background: tab === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: tab === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: tab === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left', transition: 'all .15s',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Marketing</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item${tab === v.id ? ' active' : ''}`} onClick={() => setTab(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'social' && <><circle cx="6" cy="6" r="3" /><circle cx="14" cy="4" r="3" /><circle cx="14" cy="16" r="3" /><path d="M8 8l5-2M8 12l5 2" /></>}
+                {v.id === 'events' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /><path d="M7 12l2 2 4-4" /></>}
+                {v.id === 'gallery' && <><rect x="3" y="3" width="14" height="14" rx="2" /><circle cx="8" cy="8" r="2" /><path d="M3 15l4-4 3 3 3-4 4 5" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
 
-          {/* ═══ OVERVIEW TAB ═══ */}
-          {tab === 'overview' && (
-            <>
-              <div className="stat-grid-4" style={{ gap: 12, marginBottom: 20 }}>
-                <StatCard label="Events" value={campaigns.length} color="#6E6A28" />
-                <StatCard label="Total Leads" value={num(totalLeads)} color="#A85622" />
-                <StatCard label="Total Budget" value={'AED ' + num(totalBudget)} color="#4B471A" />
-                <StatCard label="Design Completed" value={designDone + '%'} color="#1A6B4A" />
-                <StatCard label="Social Followers" value={num(totalFollowers)} color="#005172" />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label">Campaigns &amp; Events</div>
-                <button className="btn-primary" onClick={openAdd}>+ Add Event</button>
-              </div>
-
-              {campaigns.length === 0 && (
-                <div className="card" style={{ textAlign: 'center', padding: '32px', color: '#888' }}>
-                  No campaigns yet. Add your first event.
-                </div>
-              )}
-
-              <div className="charts-row-3">
-                {campaigns.map((c, idx) => (
-                  <div className="card" key={idx}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                      <div>
-                        <div className="card-title" style={{ marginBottom: 2 }}>{c.name}</div>
-                        <div style={{ fontSize: 12, color: '#888' }}>{c.date} · {c.type}</div>
-                      </div>
-                      <span className="badge" style={{ background: designBadgeColor(c.design) + '18', color: designBadgeColor(c.design), border: `1px solid ${designBadgeColor(c.design)}30`, fontSize: 11 }}>{c.design}</span>
-                    </div>
-                    <div style={{ marginBottom: 8 }}>
-                      <ProgressBar label={'Budget: AED ' + num(c.budget)} value={c.budget > 0 ? Math.min(100, Math.round((c.spent / c.budget) * 100)) : 0} color="#6E6A28" />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                      <span className="badge" style={{ background: '#A8562218', color: '#A85622', border: '1px solid #A8562230' }}> {c.leads} Leads</span>
-                      <button className="btn-sm" onClick={() => openEdit(idx)}>Edit</button>
-                    </div>
-                    {c.desc && <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>{c.desc}</div>}
-                  </div>
-                ))}
-              </div>
-
-              <div className="section-label" style={{ marginTop: 28, marginBottom: 12 }}>Social Media Channels</div>
-              <div className="charts-row" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-                {SOCIAL_MEDIA.map((sm) => (
-                  <div className="card" key={sm.platform} style={{ borderTop: `3px solid ${sm.color}` }}>
-                    <div className="card-title">{sm.platform}</div>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: sm.color, margin: '6px 0' }}>{num(sm.followers)}</div>
-                    <div style={{ fontSize: 12, color: '#888' }}>Followers</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 12 }}>
-                      <span>Engagement: <strong>{sm.engagement}%</strong></span>
-                      <span>Posts: <strong>{sm.posts}</strong></span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 28, marginBottom: 12 }}>
-                <div className="section-label">Social Posts by Country &amp; Platform</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select className="form-select" value={filterMonth} onChange={e => setFilterMonth(Number(e.target.value))} style={{ width: 100 }}>
-                    {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-                  </select>
-                  <select className="form-select" value={filterYear} onChange={e => setFilterYear(Number(e.target.value))} style={{ width: 90 }}>
-                    {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="table-wrap">
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr className="table-header">
-                      <th style={{ textAlign: 'left', padding: '8px 12px' }}>Country</th>
-                      {postPlatforms.map(p => <th key={p} style={{ textAlign: 'center', padding: '8px 12px' }}>{p}</th>)}
-                      <th style={{ textAlign: 'center', padding: '8px 12px' }}>Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {postCountries.length === 0 ? (
-                      <tr><td colSpan={postPlatforms.length + 2} style={{ textAlign: 'center', padding: 24, color: '#888' }}>No posts for this period</td></tr>
-                    ) : postCountries.map(country => {
-                      const rowPosts = filteredPosts.filter(p => p.country === country);
-                      const total = rowPosts.reduce((s, p) => s + p.count, 0);
-                      return (
-                        <tr key={country} style={{ borderBottom: '1px solid var(--border)' }}>
-                          <td style={{ padding: '8px 12px', fontWeight: 500 }}>{country}</td>
-                          {postPlatforms.map(platform => {
-                            const post = rowPosts.find(p => p.platform === platform);
-                            return <td key={platform} style={{ textAlign: 'center', padding: '8px 12px' }}>{post ? post.count : '—'}</td>;
-                          })}
-                          <td style={{ textAlign: 'center', padding: '8px 12px', fontWeight: 700 }}>{total}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-
           {/* ═══ DASHBOARD TAB ═══ */}
           {tab === 'dashboard' && (
-            <div>
+            <>
               <DeptEmployees dept="Marketing" />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
-                <StatCard label="Total Events" value={totalEvents} color="#005172" onClick={() => setTab('events')} />
-                <StatCard label="Total Participants" value={num(totalParticipants)} color="#1A6B4A" />
-                <StatCard label="Total Revenue" value={'AED ' + num(totalRevenue)} color="#A85622" />
-                <StatCard label="Success Rate" value={eventSuccessRate + '%'} color="#4B471A" />
+
+              <div style={{
+                background: 'linear-gradient(135deg,#5C3D2E,#8B5E3C,#A67B5B)',
+                borderRadius: 14,
+                padding: '20px 24px',
+                marginBottom: 16,
+                color: '#fff',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 12,
+              }}>
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 700, fontFamily: "'Poppins',sans-serif" }}>Marketing Dashboard</div>
+                  <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>Events, revenue and engagement overview</div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn-primary" style={{ borderRadius: 20, padding: '8px 18px', fontSize: 11, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff' }} onClick={() => setTab('events')}>
+                    View Events
+                  </button>
+                  <button className="btn-primary" style={{ borderRadius: 20, padding: '8px 18px', fontSize: 11, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff' }} onClick={openAdd}>
+                    + New Campaign
+                  </button>
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div className="card">
-                  <div className="card-title">Monthly Events</div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 120, padding: '10px 0' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: 12, marginBottom: 16 }}>
+                {[
+                  { label: 'Total Events', value: totalEvents, sub: `${approvedEvents} approved`, color: '#8B5E3C', bg: '#F3E3DC', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg> },
+                  { label: 'Total Participants', value: num(totalParticipants), sub: 'across all events', color: '#6B8E5A', bg: '#E4F2EA', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /></svg> },
+                  { label: 'Total Revenue', value: 'AED ' + num(totalRevenue), sub: 'AED ' + num(totalExpenses) + ' expenses', color: '#A67B5B', bg: '#F7EFDD', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M3 12h18" /></svg> },
+                  { label: 'Success Rate', value: eventSuccessRate + '%', sub: totalEvents - approvedEvents + ' pending', color: '#5C3D2E', bg: '#DFEEF3', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20V10M11 20V4M18 20v-7" /></svg> },
+                  { label: 'Active Campaigns', value: campaigns.length, sub: 'ongoing campaigns', color: '#8B6914', bg: '#F7EFDD', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg> },
+                  { label: 'Social Posts', value: socialPosts.length, sub: 'across all platforms', color: '#4A6B8A', bg: '#E4EEF0', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="6" cy="6" r="3" /><circle cx="14" cy="4" r="3" /><circle cx="14" cy="16" r="3" /><path d="M8 8l5-2M8 12l5 2" /></svg> },
+                ].map((kpi, i) => (
+                  <div key={i} style={{
+                    background: 'rgba(255,255,255,0.78)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    borderRadius: 14,
+                    padding: '14px 16px',
+                    border: '1px solid rgba(161,92,47,0.07)',
+                    boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                    flex: 1, minWidth: 0,
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 7, background: kpi.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: kpi.color }}>
+                        {kpi.icon}
+                      </div>
+                      <span style={{ fontSize: 10.5, fontWeight: 600, color: kpi.color }}>{kpi.label}</span>
+                    </div>
+                    <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "'Poppins',sans-serif", color: '#3C3625', lineHeight: 1.2, letterSpacing: '-0.4px' }}>{kpi.value}</div>
+                    <div style={{ fontSize: 11, fontWeight: 500, color: '#8A8670', marginTop: 4 }}>{kpi.sub}</div>
+                  </div>
+                ))}
+              <BudgetSummaryCard dept="Marketing" />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Campaigns &amp; Events</div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Performance metrics and distribution</div>
+                </div>
+              </div>
+
+              <div className="panel-row" style={{ gap: 12, marginBottom: 16 }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Monthly Events</div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 100 }}>
                     {MONTHS.slice(0, 12).map((m, i) => {
                       const count = events.filter(e => new Date(e.date).getMonth() === i && new Date(e.date).getFullYear() === new Date().getFullYear()).length;
                       const monthCounts = events.filter(e => new Date(e.date).getFullYear() === new Date().getFullYear()).reduce((acc, e) => { const mo = new Date(e.date).getMonth(); acc[mo] = (acc[mo] || 0) + 1; return acc; }, {} as Record<number, number>);
@@ -373,51 +339,197 @@ export default function Marketing() {
                       const h = count > 0 ? Math.max(20, (count / max) * 100) : 8;
                       return (
                         <div key={m} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#A85622,#A85622cc)', borderRadius: '4px 4px 0 0', height: h, transition: 'height 0.3s', minHeight: 8 }} />
-                          <div style={{ fontSize: 8, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
+                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#8B5E3C,#A67B5Bcc)', borderRadius: '4px 4px 0 0', height: h, transition: 'height 0.3s', minHeight: 8 }} />
+                          <div style={{ fontSize: 7, color: '#8A8670', whiteSpace: 'nowrap' }}>{m}</div>
                         </div>
                       );
                     })}
                   </div>
                 </div>
-                <div className="card">
-                  <div className="card-title">Revenue vs Expenses</div>
-                  <div style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'center', height: 120 }}>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Revenue vs Expenses</div>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center', height: 100 }}>
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 28, fontWeight: 800, color: '#1A6B4A' }}>AED {num(totalRevenue)}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>Total Revenue</div>
+                      <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "'Poppins',sans-serif", color: '#6B8E5A' }}>AED {num(totalRevenue)}</div>
+                      <div style={{ fontSize: 10, color: '#8A8670' }}>Revenue</div>
                     </div>
-                    <div style={{ width: 1, height: 60, background: 'var(--border)' }} />
+                    <div style={{ width: 1, height: 50, background: 'rgba(161,92,47,0.15)' }} />
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 28, fontWeight: 800, color: '#C53030' }}>AED {num(totalExpenses)}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>Total Expenses</div>
+                      <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "'Poppins',sans-serif", color: '#C53030' }}>AED {num(totalExpenses)}</div>
+                      <div style={{ fontSize: 10, color: '#8A8670' }}>Expenses</div>
                     </div>
-                    <div style={{ width: 1, height: 60, background: 'var(--border)' }} />
+                    <div style={{ width: 1, height: 50, background: 'rgba(161,92,47,0.15)' }} />
                     <div style={{ textAlign: 'center' }}>
-                      <div style={{ fontSize: 28, fontWeight: 800, color: totalRevenue - totalExpenses >= 0 ? '#1A6B4A' : '#C53030' }}>AED {num(totalRevenue - totalExpenses)}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>Profit/Loss</div>
+                      <div style={{ fontSize: 20, fontWeight: 800, fontFamily: "'Poppins',sans-serif", color: totalRevenue - totalExpenses >= 0 ? '#6B8E5A' : '#C53030' }}>AED {num(totalRevenue - totalExpenses)}</div>
+                      <div style={{ fontSize: 10, color: '#8A8670' }}>Profit</div>
                     </div>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Campaign Status</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(() => {
+                      const statuses = ['Not Started', 'In Progress', 'Completed'];
+                      return statuses.map(s => {
+                        const count = campaigns.filter(c => c.design === s).length;
+                        const pct = campaigns.length > 0 ? Math.round((count / campaigns.length) * 100) : 0;
+                        return (
+                          <div key={s}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginBottom: 3 }}>
+                              <span style={{ color: '#3C3625', fontWeight: 600 }}>{s}</span>
+                              <span style={{ color: '#8A8670' }}>{count} ({pct}%)</span>
+                            </div>
+                            <div style={{ height: 6, background: 'rgba(161,92,47,0.08)', borderRadius: 4, overflow: 'hidden' }}>
+                              <div style={{ width: pct + '%', height: '100%', background: s === 'Completed' ? '#6B8E5A' : s === 'In Progress' ? '#A85622' : '#8A8670', borderRadius: 4, transition: 'width 0.5s' }} />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
                   </div>
                 </div>
               </div>
 
-              <div className="card">
-                <div className="card-title">Platform Engagement</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {SOCIAL_MEDIA.map(sm => (
-                    <div key={sm.platform}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                        <span style={{ fontWeight: 600, color: sm.color }}>{sm.platform}</span>
-                        <span>{sm.followers.toLocaleString()} followers · {sm.engagement}%</span>
-                      </div>
-                      <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ width: sm.engagement + '%', height: '100%', background: sm.color, borderRadius: 4, transition: 'width 0.5s' }} />
-                      </div>
-                    </div>
-                  ))}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Social &amp; Engagement</div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Platform performance and activity</div>
                 </div>
               </div>
-            </div>
+
+              <div className="panel-row" style={{ gap: 12 }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Platform Engagement</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {SOCIAL_MEDIA.map(sm => (
+                      <div key={sm.platform}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, marginBottom: 3 }}>
+                          <span style={{ fontWeight: 600, color: sm.color }}>{sm.platform}</span>
+                          <span style={{ color: '#8A8670' }}>{sm.followers.toLocaleString()} · {sm.engagement}%</span>
+                        </div>
+                        <div style={{ height: 6, background: 'rgba(161,92,47,0.08)', borderRadius: 4, overflow: 'hidden' }}>
+                          <div style={{ width: sm.engagement * 10 + '%', height: '100%', background: sm.color, borderRadius: 4, transition: 'width 0.5s' }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Posts by Country</div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <select className="form-select" value={filterMonth} onChange={e => setFilterMonth(Number(e.target.value))} style={{ width: 70, fontSize: 9, padding: '2px 4px', height: 22 }}>
+                        {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                      </select>
+                      <select className="form-select" value={filterYear} onChange={e => setFilterYear(Number(e.target.value))} style={{ width: 65, fontSize: 9, padding: '2px 4px', height: 22 }}>
+                        {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginBottom: 8 }}>
+                    {filteredPosts.reduce((s, p) => s + p.count, 0)} posts across {postCountries.length} countries
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {postCountries.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: 12, fontSize: 10, color: '#8A8670' }}>No posts this period</div>
+                    ) : postCountries.slice(0, 5).map(country => {
+                      const rowPosts = filteredPosts.filter(p => p.country === country);
+                      const total = rowPosts.reduce((s, p) => s + p.count, 0);
+                      return (
+                        <div key={country} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ width: 60, fontSize: 9, fontWeight: 600, color: '#3C3625' }}>{country}</span>
+                          <div style={{ flex: 1, display: 'flex', gap: 3 }}>
+                            {postPlatforms.slice(0, 4).map(platform => {
+                              const post = rowPosts.find(p => p.platform === platform);
+                              const maxTotal = Math.max(1, ...postCountries.map(c => filteredPosts.filter(p => p.country === c).reduce((s, p) => s + p.count, 0)));
+                              const w = post ? Math.max(4, (post.count / maxTotal) * 100) : 0;
+                              const color = SOCIAL_MEDIA.find(sm => sm.platform === platform)?.color || '#8A8670';
+                              return (
+                                <div key={platform} style={{ flex: 1, height: 14, background: 'rgba(161,92,47,0.06)', borderRadius: 3, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 7, color: '#fff', fontWeight: 600, minWidth: w > 0 ? w : 0 }}>
+                                  {post ? <div style={{ width: '100%', height: '100%', background: color, borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{post.count}</div> : null}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <span style={{ fontSize: 9, fontWeight: 700, color: '#8B5E3C', minWidth: 20, textAlign: 'right' }}>{total}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Recent Events</div>
+                    <button className="btn-sm" style={{ fontSize: 9, padding: '3px 8px', borderRadius: 10 }} onClick={() => setTab('events')}>View All</button>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {events.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: 12, fontSize: 10, color: '#8A8670' }}>No events yet</div>
+                    ) : events.slice(0, 5).map(ev => (
+                      <div key={ev.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderRadius: 8, background: 'rgba(161,92,47,0.04)', cursor: 'pointer' }} onClick={() => { setTab('events'); setEventDetail(ev.id); }}>
+                        <div style={{ width: 30, height: 30, borderRadius: 8, background: 'linear-gradient(135deg,#8B5E3C20,#A67B5B20)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8B5E3C', flexShrink: 0 }}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 10, fontWeight: 600, color: '#3C3625', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.name}</div>
+                          <div style={{ fontSize: 9, color: '#8A8670' }}>{ev.date} · {ev.location}</div>
+                        </div>
+                        <span className="badge" style={{ background: (EVENT_STATUS_COLORS[ev.status] || '#64748B') + '18', color: EVENT_STATUS_COLORS[ev.status] || '#64748B', border: `1px solid ${(EVENT_STATUS_COLORS[ev.status] || '#64748B')}30`, fontSize: 8, padding: '2px 6px', whiteSpace: 'nowrap' }}>{ev.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
           )}
 
           {/* ═══ SOCIAL MEDIA TAB ═══ */}

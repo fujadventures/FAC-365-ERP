@@ -5,6 +5,8 @@ import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import type { CalEventType } from '@/components/ui/CalendarView';
 
 type ITTab = 'dashboard'|'tickets'|'projects'|'digital'|'assets'|'security'|'requests'|'calendar'|'notifs';
@@ -206,29 +208,200 @@ export default function IT(){
         </div>
       </div>
     </ModuleHeader>
-    <div style={{display:'flex',gap:4,padding:4,background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:8,marginBottom:16,flexWrap:'wrap'}}>
-      {TABS.map(t=>(<button key={t.id} onClick={()=>setTab(t.id)} style={{padding:'6px 14px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:tab===t.id?700:500,background:tab===t.id?'#4B471A':'transparent',color:tab===t.id?'#fff':'var(--text-main)',boxShadow:tab===t.id?'0 1px 4px rgba(75,71,26,0.2)':'none'}}>{t.icon} {t.label}</button>))}
-    </div>
+    <div style={{display:'flex',gap:20}}>
+      <nav className="module-nav">
+        <div className="mn-label">IT</div>
+        {TABS.map(t => (
+          <div key={t.id} className={`mn-item${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+              {t.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+              {t.id === 'tickets' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5" /><path d="M7 8h6M7 11h6" /></>}
+              {t.id === 'projects' && <><rect x="3" y="3" width="14" height="14" rx="2" /><path d="M3 10h14M10 3v14" /></>}
+              {t.id === 'digital' && <><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></>}
+              {t.id === 'assets' && <><rect x="4" y="3" width="12" height="14" rx="1" /><path d="M8 10l2 2 4-4" /></>}
+              {t.id === 'security' && <><path d="M10 2l6 3v4c0 4-3 8-6 9-3-1-6-5-6-9V5l6-3z" /></>}
+              {t.id === 'requests' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
+              {t.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              {t.id === 'notifs' && <><circle cx="10" cy="10" r="7" /><path d="M10 6v4" /><circle cx="10" cy="13" r="1" fill="currentColor" stroke="none" /></>}
+            </svg>
+            <span>{t.label}</span>
+            {t.id === 'notifs' && stats.unread > 0 && <span className="mn-count">{stats.unread}</span>}
+          </div>
+        ))}
+      </nav>
+      <div style={{flex:1,minWidth:0}}>
     {tab==='dashboard'&&(<div style={{display:'flex',flexDirection:'column',gap:16}}>
-      <DeptEmployees dept="IT" />
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(140px, 1fr))',gap:10}}>
-        {[{label:'Open Tickets',value:stats.open,icon:'',color:'#EA580C'},{label:'In Progress',value:stats.inProg,icon:'',color:'#2563EB'},{label:'Resolved',value:stats.resolved,icon:'',color:'#1A6B4A'},{label:'Active Projects',value:stats.activeProj,icon:'',color:'#005172'},{label:'Pending Requests',value:stats.pendingReqs,icon:'',color:'#A85622'},{label:'Failed Logins',value:stats.failedLogs,icon:'',color:'#C53030'},{label:'Maintenance',value:stats.maintAssets,icon:'',color:'#EA580C'},{label:'Digital Progress',value:stats.digProg+'%',icon:'',color:'#4B471A'}].map(k=>(
-        <div key={k.label} onClick={()=>{if(k.label.includes('Ticket')||k.label.includes('In Progress'))setTab('tickets');if(k.label.includes('Project'))setTab('projects');if(k.label.includes('Request'))setTab('requests');if(k.label.includes('Maintenance'))setTab('assets');if(k.label.includes('Digital'))setTab('digital');if(k.label.includes('Login'))setTab('security');}} style={{background:k.color+'10',borderRadius:10,padding:'12px 10px',border:'1px solid '+k.color+'20',cursor:'pointer',transition:'transform 0.15s'}}
-          onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)'}} onMouseLeave={e=>{e.currentTarget.style.transform=''}}>
-          <div style={{fontSize:18,marginBottom:4}}>{k.icon}</div><div style={{fontSize:20,fontWeight:800,color:k.color,lineHeight:1.1}}>{k.value}</div>
-          <div style={{fontSize:9,color:'var(--text-sub)',marginTop:2,textTransform:'uppercase',letterSpacing:'0.04em'}}>{k.label}</div>
-        </div>))}
-      </div>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}> System Health</div>
-          {[{label:'ERP System',val:98,color:'#1A6B4A'},{label:'Email Server',val:100,color:'#1A6B4A'},{label:'Database',val:96,color:'#0D9488'},{label:'Network',val:99,color:'#1A6B4A'},{label:'File Server',val:97,color:'#0D9488'}].map(s=>(<div key={s.label} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s.label}</span><span style={{fontWeight:700,color:s.color}}>{s.val}%</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:s.val+'%',background:s.color,borderRadius:2}}/></div></div>))}
+      {/* Premium warm header */}
+      <div style={{background:'linear-gradient(135deg,#4B2E15,#8B5E3C,#A67B5B)',borderRadius:16,padding:'20px 24px',color:'#fff',position:'relative',overflow:'hidden'}}>
+        <div style={{position:'absolute',top:0,right:0,width:200,height:200,background:'rgba(255,255,255,0.05)',borderRadius:'50%',transform:'translate(40%,-40%)'}} />
+        <div style={{position:'absolute',bottom:0,left:0,width:150,height:150,background:'rgba(255,255,255,0.04)',borderRadius:'50%',transform:'translate(-30%,30%)'}} />
+        <div style={{fontSize:22,fontWeight:800,fontFamily:'Poppins,sans-serif',marginBottom:4}}>IT Operations</div>
+        <div style={{fontSize:12,opacity:0.85,marginBottom:12}}>{today()} · {stats.total} total tickets · {stats.activeProj} active projects</div>
+        <div style={{display:'flex',gap:8}}>
+          <button onClick={()=>{setTicketForm({empName:userName,dept:'',type:'Other'as TicketType,priority:'Medium'as Priority,description:'',location:'',assignee:'IT Support',files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,ticket:true}))}} style={{background:'rgba(255,255,255,0.22)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>+ New Ticket</button>
+          <button onClick={()=>{setProjectForm({name:'',dept:'IT',pm:userName,budget:0,startDate:today(),endDate:'',status:'Planning'as ITProjectStatus,priority:'Medium'as Priority,desc:'',completion:0,files:[],filesB:[],filesC:[]});setShowForm(p=>({...p,project:true}))}} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>+ New Project</button>
+          <button onClick={()=>setTab('tickets')} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>View Tickets</button>
+          <button onClick={()=>setTab('projects')} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>View Projects</button>
         </div>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}> Performance</div>
-          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-            {[{label:'Resolved',val:stats.total?Math.round(stats.resolved/stats.total*100)+'%':'0%',icon:'',col:'#1A6B4A'},{label:'Uptime',val:'99.2%',icon:'',col:'#005172'},{label:'Digital',val:stats.digProg+'%',icon:'',col:'#4B471A'},{label:'Active Projects',val:stats.activeProj,icon:'',col:'#2563EB'}].map(m=>(<div key={m.label} style={{background:'var(--input-bg)',borderRadius:8,padding:10,textAlign:'center'}}><div style={{fontSize:18}}>{m.icon}</div><div style={{fontSize:18,fontWeight:800,color:m.col}}>{m.val}</div><div style={{fontSize:9,color:'var(--text-sub)'}}>{m.label}</div></div>))}
-          </div></div></div></div>)}
+      </div>
+      {/* Glass KPI cards */}
+      <div className="kpi-grid">
+        {[
+          {cl:'k1',label:'Open Tickets',val:stats.open,icon:'<path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5"/>',on:()=>setTab('tickets')},
+          {cl:'k2',label:'In Progress',val:stats.inProg,icon:'<circle cx="10" cy="10" r="7"/><path d="M10 6v4"/><circle cx="10" cy="13.5" r=".7" fill="currentColor" stroke="none"/>',on:()=>setTab('tickets')},
+          {cl:'k3',label:'Resolved',val:stats.resolved,icon:'<path d="M14 6l-6 6-3-3"/><circle cx="10" cy="10" r="7"/>',on:()=>setTab('tickets')},
+          {cl:'k4',label:'Active Projects',val:stats.activeProj,icon:'<circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/>',on:()=>setTab('projects')},
+          {cl:'k5',label:'Pending Requests',val:stats.pendingReqs,icon:'<path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/>',on:()=>setTab('requests')},
+          {cl:'k6',label:'Failed Logins',val:stats.failedLogs,icon:'<path d="M10 2l6 3v4c0 4-3 8-6 9-3-1-6-5-6-9V5l6-3z"/><path d="M8 11l4 4M12 11l-4 4"/>',on:()=>setTab('security')},
+          {cl:'k7',label:'Maintenance',val:stats.maintAssets,icon:'<rect x="4" y="3" width="12" height="14" rx="1"/><path d="M8 10l2 2 4-4"/>',on:()=>setTab('assets')},
+          {cl:'k8',label:'Digital Progress',val:stats.digProg+'%',icon:'<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>',on:()=>setTab('digital')},
+        ].map(k=>(
+          <div key={k.label} className={`kpi-card ${k.cl}`} onClick={k.on} style={{cursor:'pointer',background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div className="kpi-top">
+              <div className="kpi-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="18" height="18" dangerouslySetInnerHTML={{__html:k.icon}} /></div>
+            </div>
+            <div className="kpi-label">{k.label}</div>
+            <div className="kpi-value">{k.val}</div>
+          </div>
+        ))}
+        <BudgetSummaryCard dept="IT" />
+      </div>
+      {/* Section: Tickets & Projects */}
+      <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+        <div className="section-title">Tickets &amp; Projects</div>
+        <div className="section-sub">Support activity and project progress</div>
+      </div>
+      <div className="panel-row">
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">Ticket Status</div><div className="panel-sub">Distribution by status</div></div><button className="btn-sm btn-ghost" onClick={()=>setTab('tickets')}>View All</button></div>
+          <div style={{display:'flex',flexDirection:'column',gap:6}}>
+            {[
+              {label:'Open',val:tickets.filter(t=>t.status==='Open').length,c:'#EA580C'},
+              {label:'Assigned',val:tickets.filter(t=>t.status==='Assigned').length,c:'#005172'},
+              {label:'In Progress',val:tickets.filter(t=>t.status==='In Progress').length,c:'#2563EB'},
+              {label:'Pending Reply',val:tickets.filter(t=>t.status==='Pending User Reply').length,c:'#A85622'},
+              {label:'Resolved',val:tickets.filter(t=>t.status==='Resolved').length,c:'#1A6B4A'},
+              {label:'Closed',val:tickets.filter(t=>t.status==='Closed').length,c:'#6B7280'},
+            ].map(s=>{const pct=stats.total>0?Math.round(s.val/stats.total*100):0;return(
+              <div key={s.label} style={{padding:'4px 0'}}>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:3}}>
+                  <span style={{fontSize:10.5,fontWeight:600}}>{s.label}</span>
+                  <span style={{fontSize:10.5,fontWeight:700,color:s.c}}>{s.val} ({pct}%)</span>
+                </div>
+                <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                  <div style={{height:'100%',width:pct+'%',background:s.c,borderRadius:2}}/>
+                </div>
+              </div>
+            )})}
+          </div>
+        </div>
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">Active Projects</div><div className="panel-sub">{stats.activeProj} projects in progress</div></div><button className="btn-sm btn-ghost" onClick={()=>setTab('projects')}>View All</button></div>
+          <div style={{display:'flex',flexDirection:'column',gap:4}}>
+            {itProjects.filter(p=>p.status!=='Completed').slice(0,5).map(p=>(
+              <div key={p.id} style={{padding:'5px 0'}}>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:2}}>
+                  <span style={{fontSize:11,fontWeight:600,flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{p.name}</span>
+                  <span style={{fontSize:10,fontWeight:700,color:p.completion>=80?'#1A6B4A':p.completion>=40?'#005172':'#EA580C',marginLeft:8}}>{p.completion}%</span>
+                </div>
+                <div style={{height:3,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                  <div style={{height:'100%',width:p.completion+'%',background:p.completion>=80?'#1A6B4A':p.completion>=40?'#005172':'#EA580C',borderRadius:2}}/>
+                </div>
+                <div style={{fontSize:9,color:'var(--text-sub)',marginTop:2}}>{badge(p.status)} · {p.pm}</div>
+              </div>
+            ))}
+            {itProjects.filter(p=>p.status!=='Completed').length===0&&<div style={{fontSize:11,color:'var(--text-sub)',textAlign:'center',padding:12}}>No active projects</div>}
+          </div>
+        </div>
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">Pending Requests</div><div className="panel-sub">Awaiting processing</div></div><button className="btn-sm btn-ghost" onClick={()=>setTab('requests')}>View All</button></div>
+          <div>
+            {itRequests.slice(0,5).map(r=>(
+              <div key={r.id} style={{padding:'7px 0',borderBottom:'1px solid var(--border)',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11,fontWeight:600}}>{r.empName}</div>
+                  <div style={{fontSize:9.5,color:'var(--text-sub)'}}>{r.type} · {r.description.slice(0,30)}{r.description.length>30?'…':''}</div>
+                </div>
+                <div style={{textAlign:'right',marginLeft:8}}>
+                  <div style={{fontSize:9,marginBottom:2}}>{badge(r.status)}</div>
+                  <span style={{fontSize:9,color:priorityColor(r.priority),fontWeight:600}}>{r.priority}</span>
+                </div>
+              </div>
+            ))}
+            {itRequests.length===0&&<div style={{fontSize:11,color:'var(--text-sub)',textAlign:'center',padding:12}}>No requests</div>}
+          </div>
+        </div>
+      </div>
+      {/* Section: System & Digital */}
+      <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+        <div className="section-title">System &amp; Digital</div>
+        <div className="section-sub">Infrastructure health and digital transformation</div>
+      </div>
+      <div className="panel-row">
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">System Health</div><div className="panel-sub">Current infrastructure status</div></div></div>
+          <div>
+            {[{label:'ERP System',val:98,color:'#1A6B4A'},{label:'Email Server',val:100,color:'#1A6B4A'},{label:'Database',val:96,color:'#0D9488'},{label:'Network',val:99,color:'#1A6B4A'},{label:'File Server',val:97,color:'#0D9488'}].map(s=>(
+              <div key={s.label} style={{marginBottom:10}}>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
+                  <span>{s.label}</span>
+                  <span style={{fontWeight:700,color:s.color}}>{s.val}%</span>
+                </div>
+                <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                  <div style={{height:'100%',width:s.val+'%',background:s.color,borderRadius:2}}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">Digital Areas</div><div className="panel-sub">Transformation progress</div></div><button className="btn-sm btn-ghost" onClick={()=>setTab('digital')}>View All</button></div>
+          <div style={{display:'flex',flexDirection:'column',gap:6}}>
+            {digital.slice(0,5).map(d=>(
+              <div key={d.id} style={{padding:'4px 0'}}>
+                <div style={{display:'flex',justifyContent:'space-between',marginBottom:2}}>
+                  <span style={{fontSize:10.5,fontWeight:600}}>{d.area}</span>
+                  <div style={{display:'flex',alignItems:'center',gap:4}}>
+                    {badge(d.status)}
+                    <span style={{fontSize:10.5,fontWeight:700,color:d.progress>=80?'#1A6B4A':d.progress>=40?'#005172':'#EA580C'}}>{d.progress}%</span>
+                  </div>
+                </div>
+                <div style={{height:3,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                  <div style={{height:'100%',width:d.progress+'%',background:d.progress>=80?'#1A6B4A':d.progress>=40?'#005172':'#EA580C',borderRadius:2}}/>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="panel" style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div className="panel-head"><div><div className="panel-title">Events &amp; Notifications</div><div className="panel-sub">Upcoming and unread</div></div></div>
+          <div style={{display:'flex',flexDirection:'column',gap:8}}>
+            <div style={{display:'flex',flexDirection:'column',gap:2}}>
+              <div style={{fontSize:9,fontWeight:700,textTransform:'uppercase',color:'var(--text-sub)',letterSpacing:'0.04em',marginBottom:4}}>Upcoming Events</div>
+              {itEvents.slice(0,3).map(e=>(
+                <div key={e.id} style={{display:'flex',alignItems:'center',gap:6,padding:'3px 0'}}>
+                  <div style={{width:4,height:4,borderRadius:'50%',background:{Maintenance:'#A85622',Backup:'#005172',Deadline:'#C53030',Audit:'#4B471A',Update:'#2563EB'}[e.type]||'#888',flexShrink:0}}/>
+                  <div style={{fontSize:10.5,flex:1}}>{e.title}</div>
+                  <span style={{fontSize:9,color:'var(--text-sub)',whiteSpace:'nowrap'}}>{e.date}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{borderTop:'1px solid var(--border)',paddingTop:6,display:'flex',flexDirection:'column',gap:2}}>
+              <div style={{fontSize:9,fontWeight:700,textTransform:'uppercase',color:'var(--text-sub)',letterSpacing:'0.04em',marginBottom:4}}>Notifications ({stats.unread} unread)</div>
+              {itNotifs.filter(n=>!n.read).slice(0,3).map(n=>(
+                <div key={n.id} style={{display:'flex',alignItems:'center',gap:6,padding:'3px 0'}}>
+                  <div style={{width:4,height:4,borderRadius:'50%',background:{ticket:'#2563EB',project:'#0D9488',alert:'#EA580C',reminder:'#A85622'}[n.type]||'#888',flexShrink:0}}/>
+                  <div style={{fontSize:10.5,flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{n.message}</div>
+                  <span style={{fontSize:9,color:'var(--text-sub)',whiteSpace:'nowrap'}}>{n.date}</span>
+                </div>
+              ))}
+              {itNotifs.filter(n=>!n.read).length===0&&<div style={{fontSize:10,color:'var(--text-sub)',padding:'2px 0'}}>All caught up!</div>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <DeptEmployees dept="IT" />
+    </div>)}
     {tab==='tickets'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
         <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
@@ -389,5 +562,7 @@ export default function IT(){
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}><button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setShowForm(p=>({...p,event:false}))}>Cancel</button>
           <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!eventForm.title.trim())return;const newId='EVT-'+String(itEvents.length+1).padStart(3,'0');setItEvents(prev=>[{id:newId,...eventForm,files:[...eventForm.files,...eventForm.filesB,...eventForm.filesC]},...prev]);addNotif('New event: '+eventForm.title,'reminder');setShowForm(p=>({...p,event:false}))}}>Add Event</button></div>
       </div></div>)}
+      </div>
+    </div>
   </div>)
 }

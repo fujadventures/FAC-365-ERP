@@ -185,14 +185,18 @@ const SEED_COMPLAINTS: Complaint[] = [
 
 /* ─── Status Badge ─── */
 function statusBadge(s: string) {
-  const colors: Record<string, string> = {
-    Issued: '#1A6B4A', Approved: '#1A6B4A', Active: '#1A6B4A', Resolved: '#1A6B4A', Completed: '#1A6B4A', 'Docs Verified': '#0D9488', 'Manager Approved': '#0D9488',
-    Submitted: '#2563EB', 'Under Review': '#2563EB', 'In Review': '#2563EB', Assigned: '#2563EB', Investigation: '#EA580C',
-    'Payment Pending': '#EA580C', Open: '#EA580C', Pending: '#EA580C', Draft: '#6B7280', Rejected: '#DC2626', Expired: '#DC2626', Suspended: '#DC2626', Inactive: '#DC2626',
-    Closed: '#6B7280', Responded: '#0D9488',
+  const m: Record<string, string> = {
+    Issued: 'tag-completed', Approved: 'tag-completed', Active: 'tag-completed',
+    Resolved: 'tag-completed', Completed: 'tag-completed',
+    'Docs Verified': 'tag-progress', 'Manager Approved': 'tag-progress',
+    Submitted: 'tag-pending', 'Under Review': 'tag-progress', 'In Review': 'tag-pending',
+    Assigned: 'tag-progress', Investigation: 'tag-pending',
+    'Payment Pending': 'tag-pending', Open: 'tag-pending', Pending: 'tag-pending',
+    Draft: 'tag-draft', Rejected: 'tag-rejected', Expired: 'tag-rejected',
+    Suspended: 'tag-rejected', Inactive: 'tag-rejected',
+    Closed: 'tag-draft', Responded: 'tag-success',
   };
-  const c = colors[s] || '#6B7280';
-  return <span className={`status-badge`} style={{ background: c + '18', color: c, fontWeight: 600 }}>{s}</span>;
+  return <span className={`status-tag ${m[s] || 'tag-draft'}`}>{s}</span>;
 }
 
 /* ─── Helpers ─── */
@@ -204,6 +208,10 @@ function svcIcon(v: string) {
     'Trail Running': '🏃', Kayaking: '🛶', 'Via Ferrata': '⛓️', 'General Adventure': '🏔️',
   };
   return map[v] || '';
+}
+
+function formatCurrency(n: number) {
+  return new Intl.NumberFormat('en-AE', { style: 'currency', currency: 'AED', minimumFractionDigits: 0 }).format(n);
 }
 
 export default function Services() {
@@ -536,79 +544,185 @@ export default function Services() {
 
   /* ─── Render Views ─── */
   function renderDashboard() {
+    const glass = { background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)', borderRadius: 10, padding: '12px 14px', border: '1px solid rgba(255,255,255,0.8)' };
+    const kpiColors = ['#005172', '#EA580C', '#1A6B4A', '#DC2626', '#0D9488', '#2563EB', '#7A3B15', '#B83030'];
+    const statusLabels = ['Draft', 'Submitted', 'Docs Verified', 'Issued', 'Expired', 'Rejected'];
+    const statusValues = statusLabels.map(s => permits.filter(p => p.status === s).length);
+    const maxVal = Math.max(...statusValues, 1);
+    const upcomingEvents = events.filter(e => e.eventDate >= today()).sort((a, b) => a.eventDate.localeCompare(b.eventDate)).slice(0, 3);
+    const recentComplaints = [...complaints].sort((a, b) => b.submittedDate.localeCompare(a.submittedDate)).slice(0, 3);
+    const activeGuidesList = guides.filter(g => g.status === 'Approved').slice(0, 4);
+    const openGovReqs = govReqs.filter(g => g.status !== 'Completed').slice(0, 4);
+    const kpis = [
+      { label: 'Total Applications', value: metrics.totalPermits },
+      { label: 'Pending', value: metrics.pendingPermits },
+      { label: 'Approved', value: metrics.approvedPermits },
+      { label: 'Expired', value: metrics.expiredPermits },
+      { label: 'Active Guides', value: metrics.activeGuides },
+      { label: 'Active Companies', value: metrics.activeCompanies },
+      { label: 'Pending Events', value: metrics.pendingEvents },
+      { label: 'Open Complaints', value: metrics.complaintsOpen },
+    ];
+    const kpiIcons = ['📋', '⏳', '✅', '⏰', '🧑‍🤝‍🧑', '🏢', '📅', '📢'];
+    const barColors = ['#6B7280', '#EA580C', '#2563EB', '#1A6B4A', '#DC2626', '#B83030'];
+    const notifications: { msg: string; color: string }[] = [];
+    permits.filter(p => p.status === 'Payment Pending').slice(0, 2).forEach(p => notifications.push({ msg: `💳 Payment pending: ${p.company} (${p.id})`, color: '#EA580C' }));
+    permits.filter(p => p.status === 'Draft').slice(0, 2).forEach(p => notifications.push({ msg: `📝 Draft: ${p.company} (${p.id})`, color: '#6B7280' }));
+    complaints.filter(c => c.status === 'Open').slice(0, 2).forEach(c => notifications.push({ msg: `📢 Open ${c.category.toLowerCase()}: ${c.name}`, color: '#DC2626' }));
+    guides.filter(g => g.status === 'Pending').slice(0, 2).forEach(g => notifications.push({ msg: `🧑‍🏫 Pending guide: ${g.name}`, color: '#2563EB' }));
     return (
       <>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 20 }}>
-          {[
-            { label: 'Total Applications', value: metrics.totalPermits, icon: '', color: '#1A6B4A' },
-            { label: 'Pending Apps', value: metrics.pendingPermits, icon: '⏳', color: '#EA580C' },
-            { label: 'Approved Permits', value: metrics.approvedPermits, icon: '', color: '#0D9488' },
-            { label: 'Expired Permits', value: metrics.expiredPermits, icon: '', color: '#DC2626' },
-            { label: 'Active Guides', value: metrics.activeGuides, icon: '', color: '#2563EB' },
-            { label: 'Active Companies', value: metrics.activeCompanies, icon: '', color: '#7A3B15' },
-            { label: 'Pending Events', value: metrics.pendingEvents, icon: '', color: '#EA580C' },
-            { label: 'Complaints Open', value: metrics.complaintsOpen, icon: '', color: '#DC2626' },
-            { label: 'Complaints Closed', value: metrics.complaintsClosed, icon: '', color: '#1A6B4A' },
-            { label: 'Gov Requests Open', value: metrics.openGovReqs, icon: '', color: '#2563EB' },
-          ].map(m => (
-            <div key={m.label} className="stat-tile" style={{ borderTop: `3px solid ${m.color}` }}>
-              <div className="stat-icon">{m.icon}</div>
-              <div className="stat-val" style={{ color: m.color }}>{m.value}</div>
-              <div className="stat-lbl">{m.label}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: '#2A2510' }}>☀️ Services Dashboard</div>
+            <div style={{ fontSize: 11, color: '#5A5640', marginTop: 2 }}>Overview of permits, guides, events, and more</div>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {['All', 'Permits', 'Events', 'Guides', 'Complaints'].map(pill => (
+              <button key={pill} style={{ padding: '4px 14px', borderRadius: 20, fontSize: 11, border: '1px solid rgba(255,255,255,0.8)', background: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(4px)', cursor: 'pointer', fontWeight: 600, color: '#2A2510', fontFamily: 'inherit' }}>
+                {pill}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
+          {kpis.map((k, idx) => (
+            <div key={k.label} style={{ ...glass, textAlign: 'center', padding: '14px 10px', borderTop: `3px solid ${kpiColors[idx]}` }}>
+              <div style={{ fontSize: 18, marginBottom: 2 }}>{kpiIcons[idx]}</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: kpiColors[idx] }}>{k.value}</div>
+              <div style={{ fontSize: 10, color: '#5A5640', fontWeight: 600, marginTop: 1 }}>{k.label}</div>
             </div>
           ))}
         </div>
-
-        {/* Calendar Section: expiring permits, events, certs */}
-        <div className="section-label" style={{ marginBottom: 10 }}> Upcoming Dates</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, marginBottom: 20 }}>
-          {/* Expiring Permits */}
-          <div className="card-sm">
-            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>🪪 Permits Expiring Soon</div>
-            {permits.filter(p => p.expiryDate && p.expiryDate >= today() && p.expiryDate <= '2026-12-31').slice(0, 3).map(p => (
-              <div key={p.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{p.company}</span>
-                <span style={{ color: p.expiryDate < today() ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.expiryDate}</span>
-              </div>
-            ))}
+        <div className="section-header" style={{ marginTop: 20 }}>
+          <div className="section-title">Applications & Events</div>
+          <div className="section-sub">Permit status, upcoming events, and recent complaints</div>
+        </div>
+        <div className="panel-row">
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Permit Status Distribution</div>
+              <div className="panel-sub">Current breakdown</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
+              {statusLabels.map((s, i) => (
+                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10 }}>
+                  <span style={{ width: 70, fontWeight: 600, color: '#2A2510', flexShrink: 0 }}>{s}</span>
+                  <div style={{ flex: 1, height: 18, background: 'rgba(0,0,0,0.06)', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${(statusValues[i] / maxVal) * 100}%`, background: barColors[i], borderRadius: 4, transition: 'width 0.3s' }} />
+                  </div>
+                  <span style={{ fontWeight: 700, color: '#2A2510', width: 24, textAlign: 'right' }}>{statusValues[i]}</span>
+                </div>
+              ))}
+            </div>
           </div>
-          {/* Upcoming Events */}
-          <div className="card-sm">
-            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}> Upcoming Events</div>
-            {events.filter(e => e.eventDate >= today()).sort((a, b) => a.eventDate.localeCompare(b.eventDate)).slice(0, 3).map(e => (
-              <div key={e.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{e.eventName}</span>
-                <span style={{ fontWeight: 600 }}>{e.eventDate}</span>
-              </div>
-            ))}
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Upcoming Events</div>
+              <div className="panel-sub">Next scheduled</div>
+            </div>
+            <div>
+              {upcomingEvents.length === 0 ? (
+                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No upcoming events</div>
+              ) : upcomingEvents.map(e => (
+                <div key={e.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                  <div>
+                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{e.eventName}</div>
+                    <div style={{ fontSize: 9, color: '#5A5640' }}>{e.location} · {e.organizer}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 600, color: '#2A2510', fontSize: 10 }}>{e.eventDate}</div>
+                    <div>{statusBadge(e.status)}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          {/* Expiring Guide Certs */}
-          <div className="card-sm">
-            <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}> Guide Certs Expiring</div>
-            {guides.filter(g => g.expiryDate && g.expiryDate >= today() && g.expiryDate <= '2026-12-31').slice(0, 3).map(g => (
-              <div key={g.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{g.name}</span>
-                <span style={{ color: g.expiryDate < today() ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{g.expiryDate}</span>
-              </div>
-            ))}
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Recent Complaints</div>
+              <div className="panel-sub">Latest submissions</div>
+            </div>
+            <div>
+              {recentComplaints.length === 0 ? (
+                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No complaints</div>
+              ) : recentComplaints.map(c => (
+                <div key={c.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{c.name}</div>
+                    <div>{statusBadge(c.status)}</div>
+                  </div>
+                  <div style={{ fontSize: 9, color: '#5A5640', marginTop: 1 }}>{c.category} · {c.submittedDate}</div>
+                  <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-
-        {/* Notifications */}
-        <div className="section-label" style={{ marginBottom: 10 }}>🔔 Notifications</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {permits.filter(p => p.status === 'Payment Pending').slice(0, 2).map(p => (
-            <div key={p.id} className="card-sm" style={{ borderLeft: '3px solid #EA580C', fontSize: 11 }}>💳 Payment pending for {p.company} — {p.id}</div>
-          ))}
-          {permits.filter(p => p.status === 'Draft').slice(0, 2).map(p => (
-            <div key={p.id} className="card-sm" style={{ borderLeft: '3px solid #6B7280', fontSize: 11 }}>📝 Draft application: {p.company} ({p.id}) — missing documents</div>
-          ))}
-          {complaints.filter(c => c.status === 'Open').slice(0, 2).map(c => (
-            <div key={c.id} className="card-sm" style={{ borderLeft: '3px solid #DC2626', fontSize: 11 }}> New {c.category.toLowerCase()} — {c.name}</div>
-          ))}
-          {guides.filter(g => g.status === 'Pending').slice(0, 2).map(g => (
-            <div key={g.id} className="card-sm" style={{ borderLeft: '3px solid #2563EB', fontSize: 11 }}> Pending guide registration: {g.name}</div>
-          ))}
+        <div className="section-header" style={{ marginTop: 20 }}>
+          <div className="section-title">Guides & Services</div>
+          <div className="section-sub">Active guides, government requests, and alerts</div>
+        </div>
+        <div className="panel-row">
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Active Guides</div>
+              <div className="panel-sub">Certification status</div>
+            </div>
+            <div>
+              {activeGuidesList.length === 0 ? (
+                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No active guides</div>
+              ) : activeGuidesList.map(g => (
+                <div key={g.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{g.name}</div>
+                    <div style={{ fontSize: 9, color: '#5A5640' }}>{g.specialization} · {g.experience} yrs</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: 9, color: g.expiryDate && g.expiryDate < today() ? '#DC2626' : '#1A6B4A', fontWeight: 600 }}>
+                      {g.expiryDate ? `Until ${g.expiryDate}` : 'No expiry'}
+                    </div>
+                    <div>{statusBadge(g.status)}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Government Requests</div>
+              <div className="panel-sub">Open and in progress</div>
+            </div>
+            <div>
+              {openGovReqs.length === 0 ? (
+                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No open requests</div>
+              ) : openGovReqs.map(g => (
+                <div key={g.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{g.entity}</div>
+                    <div>{statusBadge(g.status)}</div>
+                  </div>
+                  <div style={{ fontSize: 9, color: '#5A5640', marginTop: 1 }}>{g.requestType} · {g.submittedDate}</div>
+                  <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.description}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel">
+            <div className="panel-head">
+              <div className="panel-title">Notifications & Alerts</div>
+              <div className="panel-sub">Items requiring attention</div>
+            </div>
+            <div>
+              {notifications.length === 0 ? (
+                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No pending alerts</div>
+              ) : notifications.map((n, i) => (
+                <div key={i} className="card-sm" style={{ borderLeft: `3px solid ${n.color}`, fontSize: 11, padding: '6px 10px', marginBottom: 4 }}>
+                  {n.msg}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </>
     );
@@ -622,16 +736,18 @@ export default function Services() {
     emptyIcon: string,
     emptyMsg: string,
   ) {
+    const label = VIEW_TABS.find(t => t.id === type)?.label || '';
     return (
       <>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div className="section-label" style={{ margin: 0 }}>{VIEW_TABS.find(t => t.id === type)?.icon} {VIEW_TABS.find(t => t.id === type)?.label} ({items.length})</div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-primary" onClick={() => { setEditId(null); setShowForm(type); }}>+ New</button>
+          <div className="section-header" style={{ margin: 0 }}>
+            <div className="section-title">{label}</div>
+            <div className="section-sub">{items.length} total</div>
           </div>
+          <button className="btn-primary" onClick={() => { setEditId(null); setShowForm(type); }}>+ New</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 10 }}>
-          {items.length === 0 && <div className="placeholder" style={{ gridColumn: '1/-1' }}><div className="ph-icon">{emptyIcon}</div><div className="ph-title">{emptyMsg}</div></div>}
+          {items.length === 0 && <div className="empty-state" style={{ gridColumn: '1/-1' }}><div className="empty-icon">{emptyIcon}</div><div className="empty-title">{emptyMsg}</div></div>}
           {items.map((item, i) => <div key={item.id || i} style={{ display: 'contents' }}>{renderItem(item, i)}</div>)}
         </div>
       </>
@@ -648,21 +764,24 @@ export default function Services() {
       <ModuleHeader moduleId="services" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEW_TABS.map(v => (
-              <button key={v.id} onClick={() => { setView(v.id); }} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
-                background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left', transition: 'all .15s',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Services</div>
+          {VIEW_TABS.map(v => (
+            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => setView(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'permits' && <><path d="M5 3h4l1 2h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /></>}
+                {v.id === 'events' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /><path d="M7 12l2 2 4-4" /></>}
+                {v.id === 'guides' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
+                {v.id === 'tourism' && <><rect x="3" y="5" width="14" height="12" rx="1" /><path d="M3 9h14M10 5v3" /></>}
+                {v.id === 'government' && <><path d="M10 2l8 5H2l8-5z" /><rect x="4" y="7" width="12" height="10" rx="1" /><path d="M7 7v4M13 7v4M10 7v4" /></>}
+                {v.id === 'complaints' && <><circle cx="10" cy="10" r="7" /><path d="M10 7v3M10 13.5v.01" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
         {/* ─── DASHBOARD ─── */}
@@ -766,9 +885,9 @@ export default function Services() {
             const icon = permitSub === 'oneYear' ? '' : permitSub === 'oneDay' ? '' : '';
             const empty = permitSub === 'oneYear' ? 'No one-year permits' : permitSub === 'oneDay' ? 'No one-day permits' : 'No permit applications';
             return data.length === 0 ? (
-              <div className="placeholder"><div className="ph-icon">{icon}</div><div className="ph-title">{empty}</div></div>
+              <div className="empty-state"><div className="empty-icon">{icon}</div><div className="empty-title">{empty}</div></div>
             ) : (
-              <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+              <div className="panel" style={{ padding: 0 }}>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
                     <thead>

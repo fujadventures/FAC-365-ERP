@@ -1,18 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { ERPProvider } from '@/context/ERPContext';
-import { Archivo, Archivo_Black } from 'next/font/google';
+import { Inter, Poppins } from 'next/font/google';
 
-const archivo = Archivo({
+const inter = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800', '900'],
-  variable: '--font-archivo',
+  variable: '--font-inter',
 });
 
-const archivoBlack = Archivo_Black({
+const poppins = Poppins({
   subsets: ['latin'],
-  weight: '400',
-  variable: '--font-archivo-black',
+  weight: ['400', '600', '700', '800', '900'],
+  variable: '--font-poppins',
 });
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${archivo.variable} ${archivoBlack.variable}`}>
+    <html lang="en" className={`${inter.variable} ${poppins.variable}`}>
       <body suppressHydrationWarning>
         <ERPProvider>
           {children}

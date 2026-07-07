@@ -6,6 +6,8 @@ import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
+
 type ExpTab = 'dashboard'|'missions'|'sites'|'petroglyphs'|'reports'|'media'|'team'|'approvals'|'analytics'|'calendar'|'warnings'|'fines';
 type MissionStatus = 'Planning'|'Active'|'Completed'|'Cancelled';
 type MissionType = 'Trail Discovery'|'Heritage Survey'|'GIS Mapping'|'Photography'|'Geological Survey'|'Marine Exploration'|'Archaeological'|'General Recon';
@@ -174,10 +176,18 @@ export default function Exploration() {
   const misMap=useMemo(()=>{const m:Record<string,Mission2>={};missions.forEach(x=>{m[x.id]=x});return m},[missions]);
 
   const tabs:{id:ExpTab;l:string;ic:string}[]=[
-    {id:'dashboard',l:'Dashboard',ic:''},{id:'missions',l:'Missions',ic:''},{id:'sites',l:'Sites & Trails',ic:''},
-    {id:'petroglyphs',l:'Petroglyphs',ic:''},{id:'reports',l:'Field Reports',ic:''},{id:'media',l:'Media',ic:''},
-    {id:'team',l:'Team',ic:''},{id:'approvals',l:'Approvals',ic:''},{id:'analytics',l:'Analytics',ic:''},{id:'calendar',l:'Calendar',ic:''},
-    {id:'warnings',l:'Warnings',ic:''},{id:'fines',l:'Fines',ic:''},
+    {id:'dashboard',  l:'Dashboard',      ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>'},
+    {id:'missions',   l:'Missions',       ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="8"/><path d="M10 2v2"/><path d="M10 16v2"/><path d="M2 10h2"/><path d="M16 10h2"/><polygon points="9,5 14,9 10,10 9,14 5,10 9,9" fill="currentColor"/></svg>'},
+    {id:'sites',      l:'Sites & Trails', ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M10 2a6 6 0 0 0-6 6c0 4 6 10 6 10s6-6 6-10a6 6 0 0 0-6-6z"/><circle cx="10" cy="8" r="2"/></svg>'},
+    {id:'petroglyphs',l:'Petroglyphs',    ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 16 6 8l4 4 4-6 4 10"/><circle cx="7" cy="5" r="1.5"/></svg>'},
+    {id:'reports',    l:'Field Reports',  ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 18 8 8l4 4 6-8"/><path d="M16 4h4v4"/></svg>'},
+    {id:'media',      l:'Media',          ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="3" width="16" height="14" rx="2"/><circle cx="7" cy="8" r="1.5"/><path d="M2 15l5-5 4 4 3-3 4 4"/></svg>'},
+    {id:'team',       l:'Team',           ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="7" cy="6" r="2.5"/><path d="M2 17c0-2.5 2.5-4.5 5-4.5s5 2 5 4.5"/><circle cx="14" cy="6" r="2"/><path d="M12 17c0-2 2-3.5 4.5-3.5S21 15 21 17"/></svg>'},
+    {id:'approvals',  l:'Approvals',      ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="8"/><path d="m7 10 2 2 4-4"/></svg>'},
+    {id:'analytics',  l:'Analytics',      ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 16V8"/><path d="M8 16V4"/><path d="M12 16v-5"/><path d="M16 16V9"/></svg>'},
+    {id:'calendar',   l:'Calendar',       ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/></svg>'},
+    {id:'warnings',   l:'Warnings',       ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M10 3 1 17h18z"/><path d="M10 8v4"/><circle cx="10" cy="14" r=".5" fill="currentColor"/></svg>'},
+    {id:'fines',      l:'Fines',          ic:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="8"/><path d="M7 12.5c0 1 .8 2 2.5 2h1.5a1.5 1.5 0 0 0 0-3h-2a1.5 1.5 0 0 1 0-3h1.5c1.5 0 2.5.5 2.5 2"/><path d="M10 6v9"/></svg>'},
   ];
 
   const statsArray = [
@@ -192,48 +202,97 @@ export default function Exploration() {
       <ModuleHeader moduleId="exploration" />
 
     <div style={{ display: 'flex', gap: 20 }}>
-      <div style={{ width: 160, flexShrink: 0 }}>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} style={{
-              width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
-              border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-              background: tab === t.id ? 'var(--burnt-lt)' : 'transparent',
-              color: tab === t.id ? 'var(--burnt)' : 'var(--text-sub)',
-              fontWeight: tab === t.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
-              textAlign: 'left', transition: 'all .15s',
-            }}>
-              <span>{t.ic}</span><span>{t.l}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <nav className="module-nav">
+        <div className="mn-label">Exploration Module</div>
+        {tabs.map(t => (
+          <div key={t.id} className={`mn-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+            <span dangerouslySetInnerHTML={{ __html: t.ic }} />
+            <span style={{flex:1}}>{t.l}</span>
+          </div>
+        ))}
+      </nav>
       <div style={{ flex: 1, minWidth: 0 }}>
 
     {/* === DASHBOARD === */}
     {tab==='dashboard'&&(<div>
       <DeptEmployees dept="Exploration" />
-      <div style={{display:'grid',gridTemplateColumns:'repeat(5, 1fr)',gap:12,marginBottom:18}}>
-        {statsArray.map(k=>(<div key={k.l} className="stat-tile" style={{borderTop:`3px solid ${k.c}`}}><div className="stat-icon">{k.ic}</div><div className="stat-val" style={{color:k.c}}>{typeof k.v==='number'?k.v:k.v}</div><div className="stat-lbl">{k.l}</div></div>))}
+
+      <div style={{marginBottom:12}}>
+        <div style={{fontSize:18,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Exploration Dashboard</div>
+        <div style={{fontSize:11,color:'#8A8670',marginTop:2,fontFamily:"'Poppins',sans-serif"}}>Last updated: {new Date().toLocaleDateString()}</div>
       </div>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Missions by Status</div>
-          {M_STATS.map(s=>{const cnt=missions.filter(m=>m.status===s).length;const pct=missions.length?((cnt/missions.length)*100)+'%':'0%';return(<div key={s} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s}</span><span style={{fontWeight:700,color:stC(s)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(s),borderRadius:2}}/></div></div>)})}
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12,marginBottom:16}}>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Active Missions</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#F3E3DC',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#C46A35" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="10" cy="10" r="8"/><path d="M10 2v2"/><path d="M10 16v2"/><path d="M2 10h2"/><path d="M16 10h2"/><polygon points="9,5 14,9 10,10 9,14 5,10 9,9" fill="#C46A35"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{activeMis.length}</div>
+           <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{missions.length} total</div>
         </div>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Sites by Status</div>
-          {S_STATS.map(s=>{const cnt=sites.filter(x=>x.status===s).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={s} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s}</span><span style={{fontWeight:700,color:stC(s)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(s),borderRadius:2}}/></div></div>)})}
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Sites Found</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#E4F2EA',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#4A7C59" strokeWidth="1.5" style={{width:15,height:15}}><path d="M1 17 6 9l4 4 4-7 5 11z"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{sites.length}</div>
+           <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{totalDist.toFixed(1)} km mapped</div>
         </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Planning</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#DFEEF3',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#5B7FAF" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 2a6 6 0 0 0-6 6c0 4 6 10 6 10s6-6 6-10a6 6 0 0 0-6-6z"/><circle cx="10" cy="8" r="2"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{planningMis.length}</div>
+          <div style={{fontSize:10,color:'#8A8670',marginTop:4,fontFamily:"'Poppins',sans-serif"}}>Upcoming missions</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Completed</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#8B735522,#8B735544)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#8B7355" strokeWidth="1.5" style={{width:15,height:15}}><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m7 11 2 2 4-4"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{compMis.length}</div>
+          <div style={{fontSize:10,color:'#8A8670',marginTop:4,fontFamily:"'Poppins',sans-serif"}}>{missions.length ? Math.round(compMis.length/missions.length*100) : 0}% success</div>
+        </div>
+      <BudgetSummaryCard dept="Exploration" />
       </div>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginTop:16}}>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Sites by Type</div>
-          {S_TYPES.map(t=>{const cnt=sites.filter(s=>s.type===t).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={t} style={{marginBottom:6}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{t}</span><span style={{fontWeight:700,color:stC(t)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(t),borderRadius:2}}/></div></div>)})}
+
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:16}}>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Missions by Status</div>
+          <div>
+            {M_STATS.map(s=>{const cnt=missions.filter(m=>m.status===s).length;const pct=missions.length?((cnt/missions.length)*100)+'%':'0%';return(<div key={s} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s}</span><span style={{fontWeight:700,color:stC(s)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(s),borderRadius:2}}/></div></div>)})}
+          </div>
         </div>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Safety Risk Distribution</div>
-          {['Low','Medium','High','Extreme'].map(r=>{const cnt=sites.filter(s=>s.safetyRisk===r).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={r} style={{marginBottom:6}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{r}</span><span style={{fontWeight:700,color:stC(r)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(r),borderRadius:2}}/></div></div>)})}
+
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Sites by Status</div>
+          <div>
+            {S_STATS.map(s=>{const cnt=sites.filter(x=>x.status===s).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={s} style={{marginBottom:8}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{s}</span><span style={{fontWeight:700,color:stC(s)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(s),borderRadius:2}}/></div></div>)})}
+          </div>
+        </div>
+
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Sites by Type</div>
+          <div>
+            {S_TYPES.map(t=>{const cnt=sites.filter(s=>s.type===t).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={t} style={{marginBottom:6}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{t}</span><span style={{fontWeight:700,color:stC(t)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(t),borderRadius:2}}/></div></div>)})}
+          </div>
+        </div>
+
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Safety Risk Distribution</div>
+          <div>
+            {['Low','Medium','High','Extreme'].map(r=>{const cnt=sites.filter(s=>s.safetyRisk===r).length;const pct=sites.length?((cnt/sites.length)*100)+'%':'0%';return(<div key={r} style={{marginBottom:6}}><div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}><span>{r}</span><span style={{fontWeight:700,color:stC(r)}}>{cnt}</span></div><div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:pct,background:stC(r),borderRadius:2}}/></div></div>)})}
+          </div>
         </div>
       </div>
     </div>)}

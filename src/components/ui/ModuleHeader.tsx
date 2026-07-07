@@ -29,8 +29,7 @@ export default function ModuleHeader({ moduleId, title, children }: ModuleHeader
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: 22, color: '#fff',
           boxShadow: `0 4px 14px ${color}40`,
-        }}>
-        </div>
+        }} dangerouslySetInnerHTML={{ __html: nav?.icon || '' }} />
         <div>
           <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>
             {label}

@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import { EMPLOYEES } from '@/data/employees';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
@@ -527,261 +529,309 @@ export default function Projects() {
       {view === 'dashboard' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <DeptEmployees dept="Projects" />
-          {/* KPI Cards - Professional styling */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, marginBottom: 16 }}>
               {([
-                { label: 'Total Projects', value: stats.total, icon: '', color: '#005172', bg: 'rgba(0,81,114,0.08)', onClick: () => setView('projects') },
-                { label: 'Active', value: stats.active, icon: '', color: '#0D9488', bg: 'rgba(13,148,136,0.08)', onClick: () => { setFilterStatus('In Progress'); setView('projects'); } },
-                { label: 'Completed', value: stats.completed, icon: '', color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => { setFilterStatus('Completed'); setView('projects'); } },
-                { label: 'Delayed', value: stats.delayed, icon: '', color: '#C53030', bg: 'rgba(197,48,48,0.08)', onClick: () => { setFilterStatus('Delayed'); setView('projects'); } },
+                { label: 'Total Projects', value: stats.total, color: '#005172', bg: 'rgba(0,81,114,0.08)', onClick: () => setView('projects') },
+                { label: 'Active', value: stats.active, color: '#0D9488', bg: 'rgba(13,148,136,0.08)', onClick: () => { setFilterStatus('In Progress'); setView('projects'); } },
+                { label: 'Completed', value: stats.completed, color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => { setFilterStatus('Completed'); setView('projects'); } },
+                { label: 'Delayed', value: stats.delayed, color: '#C53030', bg: 'rgba(197,48,48,0.08)', onClick: () => { setFilterStatus('Delayed'); setView('projects'); } },
                 ...(userRole === 'employee' ? [
-                  { label: 'My Tasks', value: stats.myTasks, icon: '', color: '#6E6A28', bg: 'rgba(110,106,40,0.08)', onClick: () => setView('tasks') },
-                  { label: 'Done', value: stats.myDone, icon: '', color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => setView('tasks') },
-                  { label: 'Pending', value: stats.myPending, icon: '', color: '#EA580C', bg: 'rgba(234,88,12,0.08)', onClick: () => setView('tasks') },
+                  { label: 'My Tasks', value: stats.myTasks, color: '#6E6A28', bg: 'rgba(110,106,40,0.08)', onClick: () => setView('tasks') },
+                  { label: 'Done', value: stats.myDone, color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => setView('tasks') },
+                  { label: 'Pending', value: stats.myPending, color: '#EA580C', bg: 'rgba(234,88,12,0.08)', onClick: () => setView('tasks') },
                 ] : [
-                  { label: 'Total Tasks', value: stats.totalTasks, icon: '', color: '#6E6A28', bg: 'rgba(110,106,40,0.08)', onClick: () => setView('tasks') },
-                  { label: 'Tasks Done', value: stats.doneTasks, icon: '', color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => setView('tasks') },
-                  { label: 'Overdue', value: stats.overdue, icon: '', color: '#C53030', bg: 'rgba(197,48,48,0.08)', onClick: () => setView('tasks') },
+                  { label: 'Total Tasks', value: stats.totalTasks, color: '#6E6A28', bg: 'rgba(110,106,40,0.08)', onClick: () => setView('tasks') },
+                  { label: 'Tasks Done', value: stats.doneTasks, color: '#1A6B4A', bg: 'rgba(26,107,74,0.08)', onClick: () => setView('tasks') },
+                  { label: 'Overdue', value: stats.overdue, color: '#C53030', bg: 'rgba(197,48,48,0.08)', onClick: () => setView('tasks') },
                 ]),
-                { label: 'Avg Completion', value: `${stats.avgCompletion}%`, icon: '', color: '#A85622', bg: 'rgba(168,86,34,0.08)', onClick: () => setView('reports') },
-              ] as const).map(k => (
-                <div key={k.label} onClick={k.onClick} style={{
-                  background: k.bg, borderRadius: 12, padding: '14px 12px',
-                  border: `1px solid ${k.color}20`, position: 'relative', overflow: 'hidden',
-                  cursor: 'pointer', transition: 'transform 0.15s, box-shadow 0.15s',
-                }}
-                  onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = `0 4px 12px ${k.color}30`; }}
-                  onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; }}>
-                  <div style={{ fontSize: 20, marginBottom: 6 }}>{k.icon}</div>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: k.color, lineHeight: 1.1, fontFamily: "'Playfair Display',serif" }}>{k.value}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k.label}</div>
-                  <div style={{ position: 'absolute', right: -8, bottom: -8, fontSize: 48, opacity: 0.06, color: k.color }}>{k.icon}</div>
+                { label: 'Avg Completion', value: `${stats.avgCompletion}%`, color: '#A85622', bg: 'rgba(168,86,34,0.08)', onClick: () => setView('reports') },
+              ] as const).map((k) => (
+                <div key={k.label} onClick={k.onClick} style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: '14px 16px', border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', cursor: 'pointer', flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif" }}>{k.label}</div>
+                    <div style={{ width: 32, height: 32, borderRadius: 10, background: `linear-gradient(135deg,${k.color}22,${k.color}44)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg viewBox="0 0 20 20" fill="none" stroke={k.color} strokeWidth="1.5" style={{ width: 15, height: 15 }}>
+                        {k.label === 'Total Projects' || k.label === 'Active' ? <><path d="M10 2a6 6 0 0 0-6 6c0 4 6 10 6 10s6-6 6-10a6 6 0 0 0-6-6z"/><circle cx="10" cy="8" r="2"/></> : 
+                         k.label === 'Completed' ? <path d="M9 2 2 10h3v8h10v-8h3L11 2z" strokeLinejoin="round"/> : 
+                         k.label === 'Delayed' ? <><circle cx="10" cy="10" r="8"/><path d="M10 6v4l3 2"/></> : 
+                         k.label === 'My Tasks' || k.label === 'Total Tasks' ? <><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8h14"/></> : 
+                         k.label === 'Done' || k.label === 'Tasks Done' ? <path d="M7 10l2 2 4-4"/> : 
+                         k.label === 'Pending' ? <><circle cx="10" cy="10" r="8"/><path d="M10 6v4l3 2"/></> : 
+                         k.label === 'Overdue' ? <><circle cx="10" cy="10" r="8"/><path d="M10 6v4l2.5 1.5"/></> : 
+                         <><rect x="3" y="10" width="4" height="7" rx="0.5"/><rect x="8.5" y="6" width="4" height="11" rx="0.5"/><rect x="14" y="3" width="4" height="14" rx="0.5"/></>}
+                      </svg>
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", lineHeight: 1.1 }}>{k.value}</div>
                 </div>
               ))}
+          <BudgetSummaryCard dept="Projects" />
           </div>
 
           {/* Main content: 2-column layout */}
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
             {/* LEFT COLUMN */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Employee: My Projects & Tasks */}
               {userRole === 'employee' && (
                 <>
-                  <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <div className="section-label" style={{ margin: 0 }}> My Projects</div>
-                      <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total: {visibleProjects.length}</span>
-                    </div>
-                    {visibleProjects.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 16 }}>No projects assigned.</div>
-                    : visibleProjects.slice(0, 5).map(p => (
-                      <div key={p.id} onClick={() => setShowDetail(showDetail === p.id ? null : p.id)}
-                        style={{ cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div><strong style={{ fontSize: 13 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 11 }}> {p.startDate} → {p.endDate}</div></div>
-                          <div style={{ textAlign: 'right' }}>
-                            <span className="badge" style={{ background: statusColor(p.status), color: '#fff', fontSize: 10 }}>{p.status}</span>
-                            <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginTop: 2 }}>{p.completion}%</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                    <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>My Projects</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Total: {visibleProjects.length}</div>
+                      <div>
+                        {visibleProjects.length === 0 ? (
+                          <div className="empty-state">
+                            <div className="empty-title">No projects assigned</div>
+                            <div className="empty-desc">You are not assigned to any projects yet</div>
                           </div>
-                        </div>
-                        {showDetail === p.id && (
-                          <div style={{ marginTop: 8, padding: 8, background: 'var(--input-bg)', borderRadius: 8 }}>
-                            <div style={{ fontSize: 11, marginBottom: 4 }}><strong>PM:</strong> {p.pm} · <strong>Dept:</strong> {p.dept}</div>
-                            <div style={{ fontSize: 11, marginBottom: 4 }}><strong>Progress:</strong>
-                              <div style={{ height: 4, background: 'var(--card)', borderRadius: 2, overflow: 'hidden', marginTop: 2 }}>
-                                <div style={{ height: '100%', width: `${p.completion}%`, background: '#005172', borderRadius: 2 }} />
+                        ) : visibleProjects.slice(0, 5).map(p => (
+                          <div key={p.id} onClick={() => setShowDetail(showDetail === p.id ? null : p.id)}
+                            style={{ cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <div><strong style={{ fontSize: 13 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 11 }}> {p.startDate} → {p.endDate}</div></div>
+                              <div style={{ textAlign: 'right' }}>
+                                <span className={`status-tag ${p.status === 'Completed' ? 'completed' : p.status === 'Delayed' ? 'overdue' : p.status === 'In Progress' || p.status === 'Approved' || p.status === 'Planning' ? 'progress' : 'draft'}`} style={{ background: statusColor(p.status), color: '#fff', fontSize: 10 }}>{p.status}</span>
+                                <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginTop: 2 }}>{p.completion}%</div>
                               </div>
                             </div>
-                            <div style={{ fontSize: 11 }}><strong>Milestones:</strong> {milestones.filter(m => m.projectId === p.id && m.status === 'Completed').length}/{milestones.filter(m => m.projectId === p.id).length} done</div>
+                            {showDetail === p.id && (
+                              <div style={{ marginTop: 8, padding: 8, background: 'var(--input-bg)', borderRadius: 8 }}>
+                                <div style={{ fontSize: 11, marginBottom: 4 }}><strong>PM:</strong> {p.pm} · <strong>Dept:</strong> {p.dept}</div>
+                                <div style={{ fontSize: 11, marginBottom: 4 }}><strong>Progress:</strong>
+                                  <div style={{ height: 4, background: 'var(--card)', borderRadius: 2, overflow: 'hidden', marginTop: 2 }}>
+                                    <div style={{ height: '100%', width: `${p.completion}%`, background: '#005172', borderRadius: 2 }} />
+                                  </div>
+                                </div>
+                                <div style={{ fontSize: 11 }}><strong>Milestones:</strong> {milestones.filter(m => m.projectId === p.id && m.status === 'Completed').length}/{milestones.filter(m => m.projectId === p.id).length} done</div>
+                              </div>
+                            )}
                           </div>
-                        )}
+                        ))}
+                        {visibleProjects.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('projects')}>View all {visibleProjects.length} projects →</div>}
                       </div>
-                    ))}
-                    {visibleProjects.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('projects')}>View all {visibleProjects.length} projects →</div>}
-                  </div>
-                  <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <div className="section-label" style={{ margin: 0 }}> My Tasks</div>
-                      <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Pending: {stats.myPending} · Overdue: {stats.overdue}</span>
                     </div>
-                    {visibleTasks.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 16 }}>No tasks assigned.</div>
-                    : visibleTasks.slice(0, 5).map(t => {
-                      const ext = extTasks.find(e => e.taskId === t.id);
-                      const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
-                      return (
-                        <div key={t.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                            <div>
-                              <strong style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setSelTask(selTask === t.id ? null : t.id)}>{t.task || t.title}</strong>
-                              <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'var(--text-sub)', fontSize: 11 }}>
-                                Due: {t.dueDate} {t.dueDate < today() && t.status !== 'Completed' ? ' Overdue' : ''}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                    <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>My Tasks</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Pending: {stats.myPending} · Overdue: {stats.overdue}</div>
+                      <div>
+                        {visibleTasks.length === 0 ? (
+                          <div className="empty-state">
+                            <div className="empty-title">No tasks assigned</div>
+                            <div className="empty-desc">You have no pending tasks</div>
+                          </div>
+                        ) : visibleTasks.slice(0, 5).map(t => {
+                          const ext = extTasks.find(e => e.taskId === t.id);
+                          const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
+                          return (
+                            <div key={t.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                                <div>
+                                  <strong style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setSelTask(selTask === t.id ? null : t.id)}>{t.task || t.title}</strong>
+                                  <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'var(--text-sub)', fontSize: 11 }}>
+                                    Due: {t.dueDate} {t.dueDate < today() && t.status !== 'Completed' ? ' Overdue' : ''}
+                                  </div>
+                                </div>
+                                <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'In Progress' ? 'progress' : t.status === 'Delayed' || t.status === 'Rejected' ? 'overdue' : t.status === 'Not Started' || t.status === 'Assigned' ? 'pending' : 'draft'}`} style={{ background: statusColor(t.status), color: '#fff', fontSize: 10 }}>{t.status}</span>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                                <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+                                  <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1A6B4A' : '#005172', borderRadius: 2 }} />
+                                </div>
+                                <span style={{ fontSize: 10, fontWeight: 700, color: prog >= 100 ? '#1A6B4A' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
+                                <input type="range" min={0} max={100} value={prog}
+                                  onChange={e => updateTaskProgress(t.id, Number(e.target.value))}
+                                  style={{ width: 80, height: 4 }} />
+                              </div>
+                              <div style={{ display: 'flex', gap: 4 }}>
+                                <button className="btn-sm" onClick={() => { setTaskUpdate(''); setSelTask(t.id); }}
+                                  style={{ background: '#005172', color: '#fff', fontSize: 10, padding: '2px 8px' }}> Update</button>
+                                <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 9 }} value={t.status}
+                                  onChange={e => { ctx.updateTask(t.id, { status: e.target.value } as any); addNotif(`Task "${t.task || t.title}" status changed to ${e.target.value}`); }}>
+                                  {TASK_STATUSES.map(s => <option key={s}>{s}</option>)}
+                                </select>
                               </div>
                             </div>
-                            <span className="badge" style={{ background: statusColor(t.status), color: '#fff', fontSize: 10 }}>{t.status}</span>
-                          </div>
-                          {/* Inline Progress + Update */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                            <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1A6B4A' : '#005172', borderRadius: 2 }} />
-                            </div>
-                            <span style={{ fontSize: 10, fontWeight: 700, color: prog >= 100 ? '#1A6B4A' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
-                            <input type="range" min={0} max={100} value={prog}
-                              onChange={e => updateTaskProgress(t.id, Number(e.target.value))}
-                              style={{ width: 80, height: 4 }} />
-                          </div>
-                          {/* Quick actions */}
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <button className="btn-sm" onClick={() => { setTaskUpdate(''); setSelTask(t.id); }}
-                              style={{ background: '#005172', color: '#fff', fontSize: 10, padding: '2px 8px' }}> Update</button>
-                            <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 9 }} value={t.status}
-                              onChange={e => { ctx.updateTask(t.id, { status: e.target.value } as any); addNotif(`Task "${t.task || t.title}" status changed to ${e.target.value}`); }}>
-                              {TASK_STATUSES.map(s => <option key={s}>{s}</option>)}
-                            </select>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {visibleTasks.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('tasks')}>View all {visibleTasks.length} tasks →</div>}
+                          );
+                        })}
+                        {visibleTasks.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('tasks')}>View all {visibleTasks.length} tasks →</div>}
+                      </div>
+                    </div>
                   </div>
                 </>
               )}
 
-              {/* Coordinator/Manager: Project Progress */}
               {(userRole === 'coordinator' || userRole === 'manager') && (
-                <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <div className="section-label" style={{ margin: 0 }}> Project Progress</div>
-                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Avg: {stats.avgCompletion}%</span>
-                  </div>
-                  {visibleProjects.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 20 }}>No projects found.</div>
-                  : visibleProjects.slice(0, 8).map(p => (
-                    <div key={p.id} style={{ marginBottom: 10 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                        <span><strong>{p.name}</strong> <span style={{ color: 'var(--text-sub)' }}>· {p.pm}</span></span>
-                        <span style={{ color: statusColor(p.status), fontWeight: 700, fontSize: 11 }}>{p.status} · {p.completion}%</span>
-                      </div>
-                      <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#1A6B4A' : '#005172', borderRadius: 4, transition: 'width 0.3s' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Strategic: Analytics */}
-              {userRole === 'strategic' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
-                    <div className="section-label" style={{ marginBottom: 12 }}> Project Analytics</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      {[
-                        { label: 'Completion Rate', value: `${stats.avgCompletion}%`, color: '#005172' },
-                        { label: 'Success Rate', value: `${stats.total ? Math.round(stats.completed / stats.total * 100) : 0}%`, color: '#1A6B4A' },
-                        { label: 'Delayed Rate', value: `${stats.total ? Math.round(stats.delayed / stats.total * 100) : 0}%`, color: '#C53030' },
-                        { label: 'Task Completion', value: `${stats.totalTasks ? Math.round(stats.doneTasks / stats.totalTasks * 100) : 0}%`, color: '#A85622' },
-                      ].map(m => (
-                        <div key={m.label} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: '10px 12px' }}>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 2 }}>{m.label}</div>
-                          <div style={{ fontSize: 20, fontWeight: 800, color: m.color, fontFamily: "'Playfair Display',serif" }}>{m.value}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                  <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>Project Progress</div>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Avg: {stats.avgCompletion}%</div>
+                    <div>
+                      {visibleProjects.length === 0 ? (
+                        <div className="empty-state">
+                          <div className="empty-title">No projects found</div>
+                          <div className="empty-desc">No projects match your criteria</div>
+                        </div>
+                      ) : visibleProjects.slice(0, 8).map(p => (
+                        <div key={p.id} style={{ marginBottom: 10 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                            <span><strong>{p.name}</strong> <span style={{ color: 'var(--text-sub)' }}>· {p.pm}</span></span>
+                            <span style={{ color: statusColor(p.status), fontWeight: 700, fontSize: 11 }}>{p.status} · {p.completion}%</span>
+                          </div>
+                          <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
+                            <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#1A6B4A' : '#005172', borderRadius: 4, transition: 'width 0.3s' }} />
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
-                  <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
-                    <div className="section-label" style={{ marginBottom: 12 }}> Dept Performance</div>
-                    {DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).slice(0, 6).map(d => {
-                      const dProjs = projects.filter(p => p.dept === d);
-                      const dAvg = dProjs.length ? Math.round(dProjs.reduce((s, p) => s + p.completion, 0) / dProjs.length) : 0;
-                      return (
-                        <div key={d} style={{ marginBottom: 8 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                            <span>{d}</span><strong>{dAvg}%</strong>
-                          </div>
-                          <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${dAvg}%`, background: dAvg >= 80 ? '#1A6B4A' : dAvg >= 50 ? '#005172' : '#C53030', borderRadius: 2 }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
                 </div>
+              )}
+
+              {userRole === 'strategic' && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                    <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>Project Analytics</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Key performance metrics</div>
+                      <div>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          {[
+                            { label: 'Completion Rate', value: `${stats.avgCompletion}%`, color: '#005172' },
+                            { label: 'Success Rate', value: `${stats.total ? Math.round(stats.completed / stats.total * 100) : 0}%`, color: '#1A6B4A' },
+                            { label: 'Delayed Rate', value: `${stats.total ? Math.round(stats.delayed / stats.total * 100) : 0}%`, color: '#C53030' },
+                            { label: 'Task Completion', value: `${stats.totalTasks ? Math.round(stats.doneTasks / stats.totalTasks * 100) : 0}%`, color: '#A85622' },
+                          ].map(m => (
+                            <div key={m.label} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: '10px 12px' }}>
+                              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 2 }}>{m.label}</div>
+                              <div style={{ fontSize: 20, fontWeight: 800, color: m.color, fontFamily: "'Playfair Display',serif" }}>{m.value}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                    <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>Dept Performance</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Department-wise project completion</div>
+                      <div>
+                        {DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).slice(0, 6).length === 0 ? (
+                          <div className="empty-state">
+                            <div className="empty-title">No department data</div>
+                            <div className="empty-desc">Projects need to be created to see department performance</div>
+                          </div>
+                        ) : DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).slice(0, 6).map(d => {
+                          const dProjs = projects.filter(p => p.dept === d);
+                          const dAvg = dProjs.length ? Math.round(dProjs.reduce((s, p) => s + p.completion, 0) / dProjs.length) : 0;
+                          return (
+                            <div key={d} style={{ marginBottom: 8 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
+                                <span>{d}</span><strong>{dAvg}%</strong>
+                              </div>
+                              <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+                                <div style={{ height: '100%', width: `${dAvg}%`, background: dAvg >= 80 ? '#1A6B4A' : dAvg >= 50 ? '#005172' : '#C53030', borderRadius: 2 }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
 
-            {/* RIGHT COLUMN: Calendar + Activity */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Compact Calendar */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 14, overflow: 'hidden' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div className="section-label" style={{ margin: 0, fontSize: 12 }}> This Month</div>
-                  <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1, fontSize: 9 }}>
-                  {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
-                    <div key={d} style={{ textAlign: 'center', fontWeight: 700, padding: '2px 0', color: 'var(--text-sub)', fontSize: 8 }}>{d}</div>
-                  ))}
-                  {calendarDays.map((d, i) => {
-                    const hasTasks = d.tasks.length > 0;
-                    const isToday = d.date === today();
-                    return (
-                      <div key={i} style={{
-                        padding: '3px 0', textAlign: 'center', borderRadius: 4, fontSize: 9,
-                        background: isToday ? '#005172' : hasTasks ? 'rgba(0,81,114,0.1)' : 'transparent',
-                        color: isToday ? '#fff' : hasTasks ? '#005172' : 'var(--text)',
-                        fontWeight: isToday || hasTasks ? 700 : 400,
-                        cursor: hasTasks ? 'pointer' : 'default',
-                      }} title={d.tasks.map(t => `${t.task || t.title}`).join(', ')}>
-                        {new Date(d.date).getDate()}
-                        {hasTasks && <div style={{ fontSize: 6, marginTop: 0 }}>●</div>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Activity Feed */}
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 14, flex: 1 }}>
-                <div className="section-label" style={{ marginBottom: 10, fontSize: 12 }}> Recent Activity</div>
-                <div style={{ maxHeight: 220, overflowY: 'auto', fontSize: 11 }}>
-                  {activities.length === 0 ? (
-                    <div style={{ color: 'var(--text-sub)', textAlign: 'center', padding: 20, fontSize: 11 }}>No activity yet.</div>
-                  ) : activities.slice(0, 10).map(a => (
-                    <div key={a.id} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
-                      <span style={{ fontWeight: 700, color: '#005172' }}>{a.user}</span>
-                      <span style={{ color: 'var(--text)' }}> {a.action}</span>
-                      <div style={{ color: 'var(--text-sub)', fontSize: 9, marginTop: 1 }}>{a.date}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>This Month</div>
+                  <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}</div>
+                  <div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1, fontSize: 9 }}>
+                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
+                        <div key={d} style={{ textAlign: 'center', fontWeight: 700, padding: '2px 0', color: 'var(--text-sub)', fontSize: 8 }}>{d}</div>
+                      ))}
+                      {calendarDays.map((d, i) => {
+                        const hasTasks = d.tasks.length > 0;
+                        const isToday = d.date === today();
+                        return (
+                          <div key={i} style={{
+                            padding: '3px 0', textAlign: 'center', borderRadius: 4, fontSize: 9,
+                            background: isToday ? '#005172' : hasTasks ? 'rgba(0,81,114,0.1)' : 'transparent',
+                            color: isToday ? '#fff' : hasTasks ? '#005172' : 'var(--text)',
+                            fontWeight: isToday || hasTasks ? 700 : 400,
+                            cursor: hasTasks ? 'pointer' : 'default',
+                          }} title={d.tasks.map(t => `${t.task || t.title}`).join(', ')}>
+                            {new Date(d.date).getDate()}
+                            {hasTasks && <div style={{ fontSize: 6, marginTop: 0 }}>●</div>}
+                          </div>
+                        );
+                      })}
                     </div>
-                  ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Resource Workload */}
-              {userRole !== 'employee' && (
-                <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 14 }}>
-                  <div className="section-label" style={{ marginBottom: 10, fontSize: 12 }}> Resource Workload</div>
-                  {(() => {
-                    const taskAssignees = [...new Set(visibleTasks.map(t => t.assignee))].slice(0, 8);
-                    return taskAssignees.length === 0 ? (
-                      <div style={{ fontSize: 11, color: 'var(--text-sub)', textAlign: 'center', padding: 12 }}>No tasks assigned.</div>
-                    ) : taskAssignees.map(name => {
-                      const total = visibleTasks.filter(t => t.assignee === name).length;
-                      const done = visibleTasks.filter(t => t.assignee === name && t.status === 'Completed').length;
-                      const pct = total ? Math.round(done / total * 100) : 0;
-                      const overdue = visibleTasks.filter(t => t.assignee === name && t.dueDate < today() && t.status !== 'Completed').length;
-                      return (
-                        <div key={name} style={{ marginBottom: 8, fontSize: 11 }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
-                            <span style={{ fontWeight: 600 }}>{name}</span>
-                            <span style={{ color: overdue > 0 ? '#C53030' : 'var(--text-sub)' }}>
-                              {done}/{total} tasks {overdue > 0 && `· ${overdue} overdue`}
-                            </span>
-                          </div>
-                          <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: overdue > 0 ? '#C53030' : '#005172', borderRadius: 2 }} />
-                          </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>Recent Activity</div>
+                  <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Latest project events</div>
+                  <div>
+                    <div style={{ maxHeight: 220, overflowY: 'auto', fontSize: 11 }}>
+                      {activities.length === 0 ? (
+                        <div className="empty-state">
+                          <div className="empty-title">No activity yet</div>
+                          <div className="empty-desc">Activity will appear as projects are updated</div>
                         </div>
-                      );
-                    });
-                  })()}
+                      ) : activities.slice(0, 10).map(a => (
+                        <div key={a.id} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
+                          <span style={{ fontWeight: 700, color: '#005172' }}>{a.user}</span>
+                          <span style={{ color: 'var(--text)' }}> {a.action}</span>
+                          <div style={{ color: 'var(--text-sub)', fontSize: 9, marginTop: 1 }}>{a.date}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {userRole !== 'employee' && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
+                  <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "'Poppins',sans-serif" }}>Resource Workload</div>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Task distribution by assignee</div>
+                    <div>
+                      {(() => {
+                        const taskAssignees = [...new Set(visibleTasks.map(t => t.assignee))].slice(0, 8);
+                        return taskAssignees.length === 0 ? (
+                          <div className="empty-state">
+                            <div className="empty-title">No tasks assigned</div>
+                            <div className="empty-desc">Tasks need to be assigned to see workload</div>
+                          </div>
+                        ) : taskAssignees.map(name => {
+                          const total = visibleTasks.filter(t => t.assignee === name).length;
+                          const done = visibleTasks.filter(t => t.assignee === name && t.status === 'Completed').length;
+                          const pct = total ? Math.round(done / total * 100) : 0;
+                          const overdue = visibleTasks.filter(t => t.assignee === name && t.dueDate < today() && t.status !== 'Completed').length;
+                          return (
+                            <div key={name} style={{ marginBottom: 8, fontSize: 11 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+                                <span style={{ fontWeight: 600 }}>{name}</span>
+                                <span style={{ color: overdue > 0 ? '#C53030' : 'var(--text-sub)' }}>
+                                  {done}/{total} tasks {overdue > 0 && `· ${overdue} overdue`}
+                                </span>
+                              </div>
+                              <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
+                                <div style={{ height: '100%', width: `${pct}%`, background: overdue > 0 ? '#C53030' : '#005172', borderRadius: 2 }} />
+                              </div>
+                            </div>
+                          );
+                        });
+                      })()}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

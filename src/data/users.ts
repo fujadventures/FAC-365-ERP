@@ -2,7 +2,7 @@ import type { SystemUser } from '@/types';
 
 export const USERS: SystemUser[] = [
   { id: 'U001', username: 'admin', password: 'admin123', name: 'Super Admin', role: 'Super Admin', dept: 'Management', email: 'admin@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA' },
-  { id: 'U002', username: 'omar.zain', password: '123456', name: 'Omar Zain Al-Din', role: 'Super Admin', dept: 'Management', email: 'omar.zain@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'OZ', managerUsername: 'admin' },
+  { id: 'U002', username: 'omar.zain', password: '123456', name: 'Amr Zein', role: 'Super Admin', dept: 'Management', email: 'omar.zain@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AZ', managerUsername: 'admin' },
   { id: 'U003', username: 'mozoun.ak', password: '123456', name: 'Mozoun Mohammed Al-Kaabi', role: 'Employee', dept: 'Administration', email: 'mozoun.ak@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MK', managerUsername: 'omar.zain' },
   { id: 'U004', username: 'shorouq', password: '123456', name: 'Shorouq Al Zeyoudi', role: 'Manager', dept: 'Strategy', email: 'Shorouq@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SZ', managerUsername: 'omar.zain' },
   { id: 'U005', username: 'bainah', password: '123456', name: 'Bainah Humaid Khameis Al Yammahi', role: 'Manager', dept: 'Management', email: 'bainah@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'BH', managerUsername: 'admin' },

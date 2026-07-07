@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import {
   INITIAL_LETTERS, INITIAL_MEETINGS, INITIAL_DOCUMENTS,
   INITIAL_ADMIN_TASKS, INITIAL_ADMIN_NOTIFS,
@@ -279,27 +281,29 @@ export default function Administration() {
       <ModuleHeader moduleId="administration" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        {/* Sidebar */}
-        <div style={{ width: 180, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
-                border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-                background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
-                textAlign: 'left', transition: 'all .1s',
-              }}>
-                <span>{v.icon}</span>
-                <span>{v.label}</span>
-                {v.id === 'approvals' && pendingApprovals.length > 0 && (
-                  <span style={{ marginLeft: 'auto', background: '#B83030', color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 9 }}>{pendingApprovals.length}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Administration</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => setView(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'official' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" /></>}
+                {v.id === 'letters' && <><path d="M3 17l14-7L3 3l3 7-3 7z" /><path d="M6 10h8" /></>}
+                {v.id === 'incoming' && <><path d="M3 13h4l1 2h4l1-2h4" /><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9" /><path d="M10 3v7M7 7l3 3 3-3" /></>}
+                {v.id === 'approvals' && <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></>}
+                {v.id === 'meetings' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+                {v.id === 'documents' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 9h6M7 12h4" /></>}
+                {v.id === 'facfiles' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
+                {v.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+              {v.id === 'approvals' && pendingApprovals.length > 0 && (
+                <span className="mn-count">{pendingApprovals.length}</span>
+              )}
+            </div>
+          ))}
+        </nav>
 
         {/* Main */}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -307,121 +311,150 @@ export default function Administration() {
           {view === 'dashboard' && (
             <>
               <DeptEmployees dept="Administration" />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
+              <div className="section-header">
+                <div className="section-title">Administration Dashboard</div>
+                <div className="section-sub">Overview of correspondence, meetings, and documents</div>
+              </div>
+              <div className="kpi-grid">
                 {[
-                  { icon: '', value: stats.totalOutgoing, label: 'Outgoing Letters', color: '#005172', view: 'letters' },
-                  { icon: '', value: stats.totalIncoming, label: 'Incoming Letters', color: '#4B471A', view: 'incoming' },
-                  { icon: '', value: stats.pendingApprovals, label: 'Pending Approvals', color: '#EA580C', view: 'approvals' },
-                  { icon: '', value: upcomMeetings.length, label: 'Upcoming Meetings', color: '#1A6B4A', view: 'meetings' },
-                  { icon: '', value: stats.totalDocs, label: 'Documents', color: '#6E6A28', view: 'documents' },
-                ].map(s => (
-                  <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}`, cursor: 'pointer' }}
-                    onClick={() => setView(s.view as View)}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.value}</div>
-                    <div className="stat-lbl">{s.label}</div>
+                  { label: 'Outgoing Letters', value: stats.totalOutgoing, view: 'letters', icon: <><path d="M3 17l14-7L3 3l3 7-3 7z" /><path d="M6 10h8" strokeWidth="1.5" /></> },
+                  { label: 'Incoming Letters', value: stats.totalIncoming, view: 'incoming', icon: <><path d="M3 13h4l1 2h4l1-2h4" /><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9" /><path d="M10 3v7M7 7l3 3 3-3" /></> },
+                  { label: 'Pending Approvals', value: stats.pendingApprovals, view: 'approvals', icon: <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></> },
+                  { label: 'Upcoming Meetings', value: upcomMeetings.length, view: 'meetings', icon: <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></> },
+                  { label: 'Documents', value: stats.totalDocs, view: 'documents', icon: <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 9h6M7 12h4" /></> },
+                ].map((k, idx) => (
+                  <div key={k.label} className={`kpi-card k${idx + 1}`} onClick={() => setView(k.view as View)} style={{ cursor: 'pointer' }}>
+                    <div className="kpi-top">
+                      <div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18">{k.icon}</svg></div>
+                    </div>
+                    <div className="kpi-label">{k.label}</div>
+                    <div className="kpi-value">{k.value}</div>
+                    <div className="kpi-trend trend-up">Active</div>
                   </div>
                 ))}
+              <BudgetSummaryCard dept="Administration" />
               </div>
 
-              {/* Quick Actions */}
               <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
                 <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}> Create Letter</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#4B471A,#6E6A28)' }} onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#005172,#006B97)' }} onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#6E6A28,#4B471A)' }} onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
-                {isManager && <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#EA580C,#B83030)' }} onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
+                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
+                <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
+                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
+                {isManager && <button className="btn-primary" onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                {/* Recent Letters */}
-                <div className="card">
-                  <div className="card-title"> Recent Correspondence</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {letters.slice(0, 5).map(l => (
+              <div className="panel-row">
+                <div className="panel">
+                  <div className="panel-head">
+                    <div>
+                      <div className="panel-title">Recent Correspondence</div>
+                      <div className="panel-sub">Latest letters and communications</div>
+                    </div>
+                  </div>
+                  <div>
+                    {letters.slice(0, 5).length === 0 ? (
+                      <div className="empty-state">
+                        <div className="empty-title">No correspondence</div>
+                        <div className="empty-desc">Create your first letter to get started</div>
+                      </div>
+                    ) : letters.slice(0, 5).map(l => (
                       <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
                         onClick={() => { setView('letters'); }}>
-                        <span style={{ fontSize: 16 }}>{l.direction === 'Outgoing' ? '' : ''}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
                           <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>
                         </div>
-                        {statusBadge(l.status)}
+                        <span className={`status-tag ${l.status === 'Approved' || l.status === 'Sent' ? 'tag-completed' : l.status === 'Rejected' ? 'rejected' : l.status === 'Pending Manager Approval' ? 'pending' : 'draft'}`}>{l.status}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* Upcoming Meetings — Mini Calendar */}
-                <div className="card">
-                  <div className="card-title" style={{ cursor: 'pointer' }} onClick={() => setView('meetings')}> Upcoming Meetings ↗</div>
-                  {(() => {
-                    const today = new Date(); const y = today.getFullYear(); const m = today.getMonth();
-                    const daysIn = new Date(y, m + 1, 0).getDate(); const first = new Date(y, m, 1).getDay();
-                    const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-                    const meetingDates = new Set(upcomMeetings.map(x => x.date));
-                    const getColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
-                    const dayMeetings = (date: string) => upcomMeetings.filter(x => x.date === date);
-                    return (
-                      <div>
-                        <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-main)', marginBottom: 10 }}>
-                          {['January','February','March','April','May','June','July','August','September','October','November','December'][m]} {y}
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginBottom: 4 }}>
-                          {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:9, fontWeight:700, color:'var(--text-sub)', padding:'2px 0' }}>{d}</div>)}
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>
-                          {Array.from({ length: first }).map((_, i) => <div key={`e${i}`} />)}
-                          {Array.from({ length: daysIn }).map((_, i) => {
-                            const day = i + 1;
-                            const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-                            const isToday = today.getDate() === day;
-                            const has = meetingDates.has(dateStr);
-                            const ms = dayMeetings(dateStr);
-                            return (
-                              <div key={day} onClick={() => setView('meetings')} style={{
-                                textAlign:'center', padding:'4px 0', cursor:'pointer', borderRadius:6,
-                                fontSize: 11, fontWeight: isToday ? 800 : 500,
-                                background: isToday ? '#005172' : 'transparent',
-                                color: isToday ? '#fff' : 'var(--text-main)',
-                                transition: 'background .1s',
-                              }}>
-                                <div style={{ marginBottom: 2 }}>{day}</div>
-                                {has && (
-                                  <div style={{ display:'flex', justifyContent:'center', gap: 1, flexWrap:'wrap' }}>
-                                    {ms.slice(0,3).map(x => <div key={x.id} style={{ width:4, height:4, borderRadius:'50%', background: getColor(x.status), display:'inline-block' }} />)}
-                                  </div>
-              )}
-            </div>
-                            );
-                          })}
-                        </div>
-                        {upcomMeetings.length > 0 && (
-                          <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 6 }}>Next: {upcomMeetings[0].date} · {upcomMeetings[0].time.slice(0,5)}</div>
-                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)' }}>{upcomMeetings[0].title}</div>
-                            <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{upcomMeetings[0].location} · {upcomMeetings[0].organizer}</div>
+                <div className="panel">
+                  <div className="panel-head">
+                    <div>
+                      <div className="panel-title">Upcoming Meetings</div>
+                      <div className="panel-sub">Scheduled and confirmed meetings</div>
+                    </div>
+                  </div>
+                  <div>
+                    {(() => {
+                      const today = new Date(); const y = today.getFullYear(); const m = today.getMonth();
+                      const daysIn = new Date(y, m + 1, 0).getDate(); const first = new Date(y, m, 1).getDay();
+                      const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+                      const meetingDates = new Set(upcomMeetings.map(x => x.date));
+                      const getColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
+                      const dayMeetings = (date: string) => upcomMeetings.filter(x => x.date === date);
+                      return (
+                        <div>
+                          <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-main)', marginBottom: 10 }}>
+                            {['January','February','March','April','May','June','July','August','September','October','November','December'][m]} {y}
                           </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginBottom: 4 }}>
+                            {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:9, fontWeight:700, color:'var(--text-sub)', padding:'2px 0' }}>{d}</div>)}
+                          </div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>
+                            {Array.from({ length: first }).map((_, i) => <div key={`e${i}`} />)}
+                            {Array.from({ length: daysIn }).map((_, i) => {
+                              const day = i + 1;
+                              const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+                              const isToday = today.getDate() === day;
+                              const has = meetingDates.has(dateStr);
+                              const ms = dayMeetings(dateStr);
+                              return (
+                                <div key={day} onClick={() => setView('meetings')} style={{
+                                  textAlign:'center', padding:'4px 0', cursor:'pointer', borderRadius:6,
+                                  fontSize: 11, fontWeight: isToday ? 800 : 500,
+                                  background: isToday ? '#005172' : 'transparent',
+                                  color: isToday ? '#fff' : 'var(--text-main)',
+                                  transition: 'background .1s',
+                                }}>
+                                  <div style={{ marginBottom: 2 }}>{day}</div>
+                                  {has && (
+                                    <div style={{ display:'flex', justifyContent:'center', gap: 1, flexWrap:'wrap' }}>
+                                      {ms.slice(0,3).map(x => <div key={x.id} style={{ width:4, height:4, borderRadius:'50%', background: getColor(x.status), display:'inline-block' }} />)}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {upcomMeetings.length > 0 && (
+                            <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 6 }}>Next: {upcomMeetings[0].date} · {upcomMeetings[0].time.slice(0,5)}</div>
+                              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)' }}>{upcomMeetings[0].title}</div>
+                              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{upcomMeetings[0].location} · {upcomMeetings[0].organizer}</div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </div>
               </div>
 
-              {/* Tasks */}
-              <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title"> Admin Tasks</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {tasks.slice(0, 6).map(t => (
+              <div className="panel">
+                <div className="panel-head">
+                  <div>
+                    <div className="panel-title">Admin Tasks</div>
+                    <div className="panel-sub">Open and pending tasks</div>
+                  </div>
+                </div>
+                <div>
+                  {tasks.slice(0, 6).length === 0 ? (
+                    <div className="empty-state">
+                      <div className="empty-title">No tasks</div>
+                      <div className="empty-desc">All tasks have been completed</div>
+                    </div>
+                  ) : tasks.slice(0, 6).map(t => (
                     <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
                       <div style={{ flex: 1 }}>
                         <span style={{ fontSize: 12, color: 'var(--text-main)', fontWeight: 500 }}>{t.name}</span>
                         <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>— {t.assignee}</span>
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.priority}</span>
-                        <span className="badge" style={{ background: statusColor(t.status) !== '#888' ? statusColor(t.status) : '#6B7280', color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.status}</span>
+                        <span className={`status-tag ${t.priority === 'Urgent' ? 'overdue' : t.priority === 'High' ? 'rejected' : 'pending'}`} style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.priority}</span>
+                        <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'Cancelled' || t.status === 'Rejected' ? 'rejected' : t.status === 'Pending Manager Approval' || t.status === 'Draft' ? 'draft' : 'progress'}`} style={{ background: statusColor(t.status) !== '#888' ? statusColor(t.status) : '#6B7280', color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.status}</span>
                       </div>
                     </div>
                   ))}

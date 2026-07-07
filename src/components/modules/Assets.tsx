@@ -5,6 +5,8 @@ import { useERP } from '@/context/ERPContext';
 import { USERS } from '@/data/users';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import {
   INITIAL_ASSETS, INITIAL_INVENTORY_TRANSACTIONS,
   INITIAL_ASSET_REQUESTS, INITIAL_ASSET_HISTORY,
@@ -22,15 +24,15 @@ import { getAssetQRUrl, generateQRDataURL } from '@/lib/qr';
 type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history' | 'calendar' | 'advanced';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard',   label: 'Dashboard',            icon: '' },
-  { id: 'assets',      label: 'All Assets',            icon: '' },
-  { id: 'requests',    label: 'Requests',              icon: '' },
-  { id: 'adventure',   label: 'Adventure Gear',        icon: '' },
-  { id: 'adv-equip',   label: 'Adventure Equipment',   icon: '' },
-  { id: 'inspections', label: 'Inspections',           icon: '' },
-  { id: 'history',     label: 'History',               icon: '' },
-  { id: 'calendar',    label: 'Calendar',              icon: '' },
-  { id: 'advanced',    label: 'Advanced',              icon: '' },
+  { id: 'dashboard',   label: 'Dashboard',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
+  { id: 'assets',      label: 'All Assets',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z"/><path d="M10 10 3 6.5"/><path d="M10 10l7-3.5"/><path d="M10 10v7"/></svg>' },
+  { id: 'requests',    label: 'Requests',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/><path d="M6 9h8"/><path d="M6 12h6"/><path d="M6 15h4"/></svg>' },
+  { id: 'adventure',   label: 'Adventure Gear',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M10 2 3 5v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V5l-7-3z"/><path d="m7 10 2 2 4-4"/></svg>' },
+  { id: 'adv-equip',   label: 'Adventure Equipment',   icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M14.5 2 8.5 8a4.5 4.5 0 1 0 3 3l6-6a2 2 0 0 0-3-3z"/><path d="M6.5 8.5 7 8"/></svg>' },
+  { id: 'inspections', label: 'Inspections',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="2" width="14" height="16" rx="2"/><path d="M7 2v3h6V2"/><path d="m7 10 2 2 4-4"/></svg>' },
+  { id: 'history',     label: 'History',               icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="8"/><path d="M10 6v4l3 2"/></svg>' },
+  { id: 'calendar',    label: 'Calendar',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/></svg>' },
+  { id: 'advanced',    label: 'Advanced',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="3"/><path d="M10 1.5v2"/><path d="M10 16.5v2"/><path d="M4.3 4.3l1.4 1.4"/><path d="M14.3 14.3l1.4 1.4"/><path d="M1.5 10h2"/><path d="M16.5 10h2"/><path d="M4.3 15.7l1.4-1.4"/><path d="M14.3 5.7l1.4-1.4"/></svg>' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -144,6 +146,8 @@ export default function Assets() {
   const [safetySortDir, setSafetySortDir] = useState<'asc' | 'desc'>('asc');
   const [showAdvCat, setShowAdvCat] = useState('');
   const [reqFilter, setReqFilter] = useState('all');
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 50;
 
   useEffect(() => {
     if (activeModule === 'adventure') setView('adv-equip');
@@ -218,6 +222,14 @@ export default function Assets() {
     return list;
   }, [assets, catFilter, yearFilter, assetSearch, sortCol, sortDir]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredAssets.length / PAGE_SIZE));
+  const safePage = page >= totalPages ? 0 : page;
+  const pageStart = safePage * PAGE_SIZE;
+  const pageEnd = pageStart + PAGE_SIZE;
+  const pageItems = filteredAssets.slice(pageStart, pageEnd);
+
+  useEffect(() => { setPage(0); }, [catFilter, yearFilter, assetSearch]);
+
   const totalAssets = assets.length;
   const activeAssets = assets.filter(a => a.status === 'Active' || a.status === 'Available').length;
   const inUseAssets = assets.filter(a => a.status === 'In Use' || a.assignedEmp && a.status === 'Active').length;
@@ -236,96 +248,261 @@ export default function Assets() {
       <ModuleHeader moduleId="assets" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        {/* Sidebar */}
-        <div style={{ width: 170, flexShrink: 0 }}>
-          <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-            <div style={{ padding: '12px 14px', borderBottom: '1px solid #e5e7eb', fontSize: 12, fontWeight: 700, color: '#005172', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Asset Views</div>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 14px',
-                background: view === v.id ? '#f0f7ff' : 'transparent',
-                color: view === v.id ? '#005172' : '#6B7280',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 12, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid #f3f4f6', textAlign: 'left', transition: 'all 0.12s',
-                borderLeft: view === v.id ? '3px solid #005172' : '3px solid transparent',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-                {view === v.id && <span style={{ marginLeft: 'auto', fontSize: 9, color: '#005172' }}>●</span>}
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Assets Module</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>
+              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
+              <span style={{flex:1}}>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         {/* Content */}
         <div style={{ flex: 1, minWidth: 0 }}>
 
           {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
-            <>
-              <DeptEmployees dept="Assets" />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: '#111827' }}>Asset Dashboard</div>
-                <div style={{ fontSize: 12, color: '#9CA3AF' }}>Last updated: {now()}</div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
-                {[
-                  { val: totalAssets, lbl: 'Total Assets', color: '#005172', sub: 'All registered assets', icon: '📦' },
-                  { val: activeAssets, lbl: 'Available', color: '#059669', sub: 'Ready for use', icon: '✅' },
-                  { val: pendingReqs, lbl: 'Pending Requests', color: '#D97706', sub: 'Awaiting approval', icon: '📋' },
-                  { val: inMaintenance, lbl: 'In Maintenance', color: '#DC2626', sub: 'Under service', icon: '🔧' },
-                  { val: damagedAssets, lbl: 'Damaged', color: '#7C3AED', sub: 'Needs repair', icon: '⚠️' },
-                  { val: qrScannedToday, lbl: 'QR Scanned Today', color: '#0891B2', sub: 'Today\'s scans', icon: '📱' },
-                  { val: withQR, lbl: 'Active QR Codes', color: '#0D9488', sub: 'Labels printed', icon: '🔲' },
-                  { val: lostAssets, lbl: 'Missing Assets', color: '#BE185D', sub: 'Unaccounted', icon: '❓' },
-                ].map(s => (
-                  <div key={s.lbl} style={{
-                    background: '#fff', borderRadius: 12, padding: '18px 20px',
-                    border: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                    display: 'flex', alignItems: 'center', gap: 16,
-                  }}>
-                    <div style={{
-                      width: 48, height: 48, borderRadius: 12, background: `${s.color}12`,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0,
-                    }}>{s.icon}</div>
+              <>
+                <DeptEmployees dept="Assets" />
+
+                {/* ── Header ── */}
+                <div style={{marginBottom:20,padding:'18px 22px',borderRadius:14,background:'linear-gradient(135deg,#F7F3EE 0%,#F0E8E0 100%)',border:'1px solid rgba(161,92,47,0.12)',boxShadow:'0 1px 4px rgba(161,92,47,0.06)'}}>
+                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
                     <div>
-                      <div style={{ fontSize: 26, fontWeight: 800, color: s.color, lineHeight: 1.2 }}>{s.val}</div>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: '#111827', marginTop: 1 }}>{s.lbl}</div>
-                      <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 1 }}>{s.sub}</div>
+                      <div style={{fontSize:18,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif",letterSpacing:'-0.3px'}}>Assets Dashboard</div>
+                      <div style={{fontSize:11,color:'#8A8670',marginTop:2}}>Asset &amp; inventory overview</div>
+                    </div>
+                    <div style={{fontSize:22,fontWeight:700,color:'#A15C2F',fontFamily:"'Poppins',sans-serif"}}>{formatCurrency(assets.reduce((s,a) => s + a.value, 0))}</div>
+                  </div>
+                </div>
+
+                {/* ── Pill Actions ── */}
+                <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:20}}>
+                  <button className="btn-primary btn-sm" onClick={()=>{setShowForm('asset');setEditId(null);}} style={{borderRadius:20,padding:'6px 16px',fontSize:11,fontWeight:500,background:'linear-gradient(135deg,#A15C2F,#C47A4A)',border:'none',color:'#fff',cursor:'pointer',boxShadow:'0 2px 8px rgba(161,92,47,0.2)'}}> + New Asset</button>
+                  <button className="btn-primary btn-sm" onClick={()=>setShowForm('request')} style={{borderRadius:20,padding:'6px 16px',fontSize:11,fontWeight:500,background:'linear-gradient(135deg,#A15C2F,#C47A4A)',border:'none',color:'#fff',cursor:'pointer',boxShadow:'0 2px 8px rgba(161,92,47,0.2)'}}> + New Request</button>
+                  <button className="btn-outline btn-sm" onClick={()=>setView('assets')} style={{borderRadius:20,padding:'6px 16px',fontSize:11,fontWeight:500,border:'1px solid rgba(161,92,47,0.25)',color:'#A15C2F',background:'rgba(161,92,47,0.06)',cursor:'pointer'}}> View All Assets</button>
+                  <button className="btn-outline btn-sm" onClick={()=>setView('inspections')} style={{borderRadius:20,padding:'6px 16px',fontSize:11,fontWeight:500,border:'1px solid rgba(161,92,47,0.25)',color:'#A15C2F',background:'rgba(161,92,47,0.06)',cursor:'pointer'}}> Inspections</button>
+                </div>
+
+                {/* ── KPI Cards ── */}
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))',gap:12,marginBottom:20}}>
+                  {[{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5z"/><path d="M10 10 3 6.5"/><path d="M10 10l7-3.5"/><path d="M10 10v7"/></svg>,
+                    bg: '#DFEEF3', color: '#005172',
+                    val: totalAssets, lbl: 'Total Assets',
+                    trend: `${activeAssets} active`,
+                  },{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>,
+                    bg: '#E4F2EA', color: '#2E8B57',
+                    val: activeAssets, lbl: 'Active / Available',
+                    trend: `${inUseAssets} in use`,
+                  },{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M9 14l2 2 4-4"/></svg>,
+                    bg: '#F3E3DC', color: '#A85622',
+                    val: inUseAssets, lbl: 'In Use',
+                    trend: 'Deployed',
+                  },{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 2a8 8 0 0 0-8 8c0 5 8 12 8 12s8-7 8-12a8 8 0 0 0-8-8z"/><path d="M12 11a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/></svg>,
+                    bg: '#FCE8E8', color: '#B83030',
+                    val: damagedAssets, lbl: 'Damaged / Poor',
+                    trend: `${lostAssets} lost`,
+                  },{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="7" cy="6" r="2.5"/><path d="M2 17c0-2.5 2.5-4.5 5-4.5s5 2 5 4.5"/><circle cx="14" cy="6" r="2"/><path d="M12 17c0-2 2-3.5 4.5-3.5S21 15 21 17"/></svg>,
+                    bg: '#F7EFDD', color: '#C98A1B',
+                    val: pendingReqs, lbl: 'Pending Requests',
+                    trend: `${requests.length} total`,
+                  },{
+                    icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14.5 2 8.5 8a4.5 4.5 0 1 0 3 3l6-6a2 2 0 0 0-3-3z"/></svg>,
+                    bg: '#E4EEF0', color: '#6366F1',
+                    val: inMaintenance, lbl: 'In Maintenance',
+                    trend: 'Under service',
+                  }].map((k,i)=>(
+                    <div key={i} style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+                      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+                        <div style={{width:28,height:28,borderRadius:7,background:k.bg,display:'flex',alignItems:'center',justifyContent:'center',color:k.color}}>{k.icon}</div>
+                        <span style={{fontSize:10.5,fontWeight:600,color:k.color}}>{k.trend}</span>
+                      </div>
+                      <div style={{fontSize:20,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.2,letterSpacing:'-0.4px'}}>{k.val}</div>
+                      <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{k.lbl}</div>
+                    </div>
+                  ))}
+                <BudgetSummaryCard dept="Assets" />
+                </div>
+
+                {/* ── Asset Overview ── */}
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:4,marginBottom:12}}>
+                  <div>
+                    <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Asset Overview</div>
+                    <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Category, status and condition breakdown</div>
+                  </div>
+                </div>
+                <div className="panel-row" style={{marginBottom:18}}>
+                  {/* By Category */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:12}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Assets by Category</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Distribution across asset categories</div>
+                    </div>
+                    <div style={{display:'flex',flexDirection:'column',gap:5}}>
+                      {(()=>{
+                        const catCounts = ASSET_CATS.map(c => ({cat: c.cat, count: assets.filter(a => a.cat === c.cat).length})).filter(c => c.count > 0).sort((a,b) => b.count - a.count);
+                        const maxCount = Math.max(1, ...catCounts.map(c => c.count));
+                        const catColors = ['#005172','#A85622','#C98A1B','#2E8B57','#6366F1','#B83030','#4B471A'];
+                        return catCounts.map((c,i) => (
+                          <div key={c.cat} style={{display:'flex',alignItems:'center',gap:8}}>
+                            <span style={{fontSize:10,fontWeight:600,color:'#5A5640',minWidth:100,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c.cat}</span>
+                            <div className="bar-track" style={{flex:1,height:4,background:'rgba(161,92,47,0.08)',borderRadius:2,overflow:'hidden'}}>
+                              <div className="bar-fill" style={{width:`${(c.count / maxCount) * 100}%`,height:'100%',background:catColors[i % catColors.length],borderRadius:2}} />
+                            </div>
+                            <span style={{fontSize:11,fontWeight:700,color:'#3C3625',minWidth:18,textAlign:'right'}}>{c.count}</span>
+                          </div>
+                        ));
+                      })()}
+                      {assets.length === 0 && <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:10}}>No assets</div>}
                     </div>
                   </div>
-                ))}
-              </div>
-
-              {/* Safety Alerts */}
-              {expiredSafety.length > 0 && (
-                <div className="card" style={{ border: '2px solid #DC2626', marginBottom: 16 }}>
-                  <div className="card-title" style={{ color: '#DC2626' }}> Safety Alerts</div>
-                  {expiredSafety.map(a => (
-                    <div key={a.id} style={{ padding: '6px 10px', background: '#fee2e2', borderRadius: 6, marginBottom: 4, fontSize: 12 }}>
-                      <strong>{a.name}</strong> — {a.safetyExpiry && `Expired ${a.safetyExpiry}`} · Please inspect and recertify
+                  {/* By Status */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:10}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Assets by Status</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Current status distribution</div>
                     </div>
-                  ))}
+                    {(()=>{
+                      const statusCounts = STATUSES.map(s => ({status: s, count: assets.filter(a => a.status === s).length})).filter(s => s.count > 0);
+                      const statusColors: Record<string,string> = {Active:'#005172',Available:'#2E8B57','In Maintenance':'#C98A1B','On Loan':'#6366F1',Retired:'#8A8670',Lost:'#B83030'};
+                      return (
+                        <>
+                          <div style={{display:'flex',gap:5,marginBottom:10}}>
+                            {statusCounts.map(s => (
+                              <div key={s.status} style={{flex:1,textAlign:'center',padding:'7px 2px',borderRadius:8,background:(statusColors[s.status] || '#8A8670') + '0D'}}>
+                                <div style={{fontSize:15,fontWeight:700,color:statusColors[s.status] || '#8A8670',fontFamily:"'Poppins',sans-serif"}}>{s.count}</div>
+                                <div style={{fontSize:7,color:'#8A8670',marginTop:1}}>{s.status}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{display:'flex',height:3,borderRadius:2,overflow:'hidden',gap:1}}>
+                            {statusCounts.map(s => (
+                              <div key={s.status} style={{flex:s.count || 0.01,background:statusColors[s.status] || '#8A8670'}} />
+                            ))}
+                          </div>
+                          <div style={{fontSize:9,color:'#8A8670',marginTop:6,textAlign:'center'}}>{assets.length} total assets</div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  {/* By Condition */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:10}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Assets by Condition</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Physical condition breakdown</div>
+                    </div>
+                    {(()=>{
+                      const condCounts = CONDITIONS.map(c => ({cond: c, count: assets.filter(a => a.condition === c).length})).filter(c => c.count > 0);
+                      const condColors: Record<string,string> = {Excellent:'#1A6B4A',Good:'#005172',Fair:'#EA580C',Poor:'#B83030',Damaged:'#DC2626'};
+                      return (
+                        <>
+                          <div style={{display:'flex',gap:5,marginBottom:10}}>
+                            {condCounts.map(c => (
+                              <div key={c.cond} style={{flex:1,textAlign:'center',padding:'7px 2px',borderRadius:8,background:(condColors[c.cond] || '#8A8670') + '0D'}}>
+                                <div style={{fontSize:15,fontWeight:700,color:condColors[c.cond] || '#8A8670',fontFamily:"'Poppins',sans-serif"}}>{c.count}</div>
+                                <div style={{fontSize:7,color:'#8A8670',marginTop:1}}>{c.cond}</div>
+                              </div>
+                            ))}
+                          </div>
+                          <div style={{display:'flex',height:3,borderRadius:2,overflow:'hidden',gap:1}}>
+                            {condCounts.map(c => (
+                              <div key={c.cond} style={{flex:c.count || 0.01,background:condColors[c.cond] || '#8A8670'}} />
+                            ))}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
                 </div>
-              )}
 
-              {/* Recent Activity */}
-              <div className="card">
-                <div className="card-title"> Recent Activity</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  {history.slice(0, 6).map(h => (
-                    <div key={h.id} style={{ display: 'flex', gap: 8, padding: '5px 8px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 10 }}>
-                      <span style={{ fontSize: 12, flexShrink: 0 }}>
-                        {h.action === 'Purchased' ? '' : h.action === 'Assigned' ? '' : h.action === 'Inspected' ? '' : h.action === 'Used in Trip' ? '' : h.action === 'Returned' ? '' : h.action === 'Repaired' ? '' : ''}
-                      </span>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{h.action}: {h.assetName}</div>
-                        <div style={{ color: 'var(--muted)' }}>{h.date} · {h.user}</div>
+                {/* ── Inventory & Activity ── */}
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:0,marginBottom:12}}>
+                  <div>
+                    <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Inventory &amp; Activity</div>
+                    <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Recent transactions, requests and events</div>
+                  </div>
+                </div>
+                <div className="panel-row" style={{marginBottom:0}}>
+                  {/* Recent Transactions */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:10}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Recent Transactions</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Latest inventory movements</div>
+                    </div>
+                    {transactions.length > 0 ? (
+                      <div style={{display:'flex',flexDirection:'column',gap:4}}>
+                        {transactions.slice(0,5).map(t => (
+                          <div key={t.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(161,92,47,0.04)'}}>
+                            <div style={{width:22,height:22,borderRadius:6,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',background:t.type === 'Stock In' ? 'rgba(46,139,87,0.1)' : t.type === 'Stock Out' ? 'rgba(184,48,48,0.1)' : 'rgba(99,102,241,0.1)',color:t.type === 'Stock In' ? '#2E8B57' : t.type === 'Stock Out' ? '#B83030' : '#6366F1'}}>
+                              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 14h12"/><path d="M10 4v10"/></svg>
+                            </div>
+                            <div style={{flex:1,minWidth:0}}>
+                              <div style={{fontSize:9.5,fontWeight:600,color:'#3C3625',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{t.type} · {t.assetId}</div>
+                              <div style={{fontSize:8,color:'#8A8670',marginTop:1}}>{t.date} · {t.by} · Qty: {t.qty}</div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
+                    ) : (
+                      <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:14}}>No transactions yet</div>
+                    )}
+                  </div>
+                  {/* Pending Requests */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:10}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Pending Requests</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Awaiting department or final approval</div>
                     </div>
-                  ))}
+                    {(()=>{
+                      const pendList = requests.filter(r => r.status === 'PEND_DEPT' || r.status === 'PEND_FINAL');
+                      return pendList.length > 0 ? (
+                        <div style={{display:'flex',flexDirection:'column',gap:4}}>
+                          {pendList.slice(0,5).map(r => (
+                            <div key={r.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(161,92,47,0.04)'}}>
+                              <div style={{width:22,height:22,borderRadius:6,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',background:r.status === 'PEND_DEPT' ? 'rgba(234,88,12,0.1)' : 'rgba(122,59,21,0.1)',color:r.status === 'PEND_DEPT' ? '#EA580C' : '#7A3B15'}}>
+                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/></svg>
+                              </div>
+                              <div style={{flex:1,minWidth:0}}>
+                                <div style={{fontSize:9.5,fontWeight:600,color:'#3C3625',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.assetCat} · {r.empName}</div>
+                                <div style={{fontSize:8,color:'#8A8670',marginTop:1}}>{r.dept} · {r.submittedDate} · {statusBadge(r.status)}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:14}}>No pending requests</div>
+                      );
+                    })()}
+                  </div>
+                  {/* Recent Activity */}
+                  <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                    <div style={{marginBottom:10}}>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Recent Activity</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Latest asset events</div>
+                    </div>
+                    <div style={{display:'flex',flexDirection:'column',gap:0}}>
+                      {history.slice(0,6).map((h,idx) => (
+                        <div key={h.id} style={{display:'flex',gap:8,alignItems:'flex-start',padding:'7px 0',borderBottom:idx < Math.min(history.slice(0,6).length,6) - 1 ? '1px solid rgba(161,92,47,0.05)' : 'none',fontSize:9}}>
+                          <div style={{width:20,height:20,borderRadius:6,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',background:h.action === 'QR Scanned' ? 'rgba(99,102,241,0.1)' : h.action === 'Created' ? 'rgba(0,81,114,0.1)' : h.action === 'Updated' ? 'rgba(201,138,27,0.1)' : h.action === 'Deleted' ? 'rgba(184,48,48,0.1)' : 'rgba(168,86,34,0.1)',color:h.action === 'QR Scanned' ? '#6366F1' : h.action === 'Created' ? '#005172' : h.action === 'Updated' ? '#C98A1B' : h.action === 'Deleted' ? '#B83030' : '#A85622'}}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="8"/><path d="M10 6v8M6 10h8"/></svg>
+                          </div>
+                          <div style={{flex:1,minWidth:0}}>
+                            <div style={{color:'#3C3625',fontWeight:500,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{h.action}: {h.assetName}</div>
+                            <div style={{color:'#8A8670',marginTop:1}}>{h.date} &middot; {h.user}</div>
+                          </div>
+                        </div>
+                      ))}
+                      {history.length === 0 && <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:14}}>No activity yet</div>}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </>
+              </>
           )}
 
           {/* ─── ALL ASSETS — Modern Table ─── */}
@@ -425,7 +602,7 @@ export default function Assets() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredAssets.map((a, i) => {
+                      {pageItems.map((a, i) => {
                         const isExpired = a.safetyExpiry && a.safetyExpiry < today();
                         const isWarrantyExp = a.warranty && a.warranty < today();
                         const isLowStock = a.minStock > 0 && a.qty <= a.minStock;
@@ -478,6 +655,20 @@ export default function Assets() {
                       <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
                       <div style={{ color: '#9CA3AF', fontSize: 14, fontWeight: 500 }}>No assets match your filters</div>
                       <button onClick={() => { setCatFilter('All'); setYearFilter('All'); setAssetSearch(''); }} style={{ marginTop: 12, padding: '8px 20px', borderRadius: 8, border: '1px solid #e5e7eb', background: '#fff', cursor: 'pointer', fontSize: 12, color: '#005172', fontWeight: 600 }}>Clear Filters</button>
+                    </div>
+                  )}
+                  {filteredAssets.length > PAGE_SIZE && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderTop: '1px solid #e5e7eb', background: '#fff' }}>
+                      <span style={{ fontSize: 11, color: '#6B7280' }}>{filteredAssets.length} assets · Page {safePage + 1} of {totalPages}</span>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid #e5e7eb', background: safePage === 0 ? '#f3f4f6' : '#fff', color: safePage === 0 ? '#d1d5db' : '#374151', cursor: safePage === 0 ? 'default' : 'pointer', fontSize: 11, fontWeight: 600 }}>← Prev</button>
+                        {[0, 1, 2].map(i => {
+                          const p = Math.min(Math.max(0, safePage - 1) + i, totalPages - 1);
+                          if (p < 0 || p >= totalPages || (i > 0 && p <= Math.max(0, safePage - 1))) return null;
+                          return <button key={p} onClick={() => setPage(p)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #e5e7eb', background: p === safePage ? '#005172' : '#fff', color: p === safePage ? '#fff' : '#374151', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>{p + 1}</button>;
+                        })}
+                        <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={safePage >= totalPages - 1} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid #e5e7eb', background: safePage >= totalPages - 1 ? '#f3f4f6' : '#fff', color: safePage >= totalPages - 1 ? '#d1d5db' : '#374151', cursor: safePage >= totalPages - 1 ? 'default' : 'pointer', fontSize: 11, fontWeight: 600 }}>Next →</button>
+                      </div>
                     </div>
                   )}
                 </div>

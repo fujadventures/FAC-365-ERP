@@ -305,26 +305,30 @@ export default function StrategyManagement() {
           {activeMenu === 'dashboard' && (
             <>
               {/* Hero Stats */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 20 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, marginBottom: 16 }}>
                 {[
-                  { icon: '', value: stats.totalGoals, label: 'Total Goals', color: '#005172' },
-                  { icon: '', value: stats.totalInitiatives, label: 'Initiatives', color: '#006B97' },
-                  { icon: '', value: stats.totalKPIs, label: 'Total KPIs', color: '#4B471A' },
-                  { icon: '', value: stats.completed, label: 'Goals Completed', color: '#1A6B4A' },
-                  { icon: '', value: `${stats.avgGoalProgress}%`, label: 'Avg Progress', color: '#6E6A28' },
+                  { value: stats.totalGoals, label: 'Total Goals', color: '#005172', icon: <><circle cx="10" cy="10" r="8"/><path d="M10 4v12M4 10h12"/></> },
+                  { value: stats.totalInitiatives, label: 'Initiatives', color: '#006B97', icon: <path d="M4 16 8 4l4 6 4-8 2 14"/> },
+                  { value: stats.totalKPIs, label: 'Total KPIs', color: '#4B471A', icon: <><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8h14"/></> },
+                  { value: stats.completed, label: 'Goals Completed', color: '#1A6B4A', icon: <path d="M9 2 2 10h3v8h10v-8h3L11 2z" strokeLinejoin="round"/> },
+                  { value: `${stats.avgGoalProgress}%`, label: 'Avg Progress', color: '#6E6A28', icon: <><rect x="3" y="10" width="4" height="7" rx="0.5"/><rect x="8.5" y="6" width="4" height="11" rx="0.5"/><rect x="14" y="3" width="4" height="14" rx="0.5"/></> },
                 ].map(s => (
-                  <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.value}</div>
-                    <div className="stat-lbl">{s.label}</div>
+                  <div key={s.label} style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: '14px 16px', border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif" }}>{s.label}</div>
+                      <div style={{ width: 32, height: 32, borderRadius: 10, background: `linear-gradient(135deg,${s.color}22,${s.color}44)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <svg viewBox="0 0 20 20" fill="none" stroke={s.color} strokeWidth="1.5" style={{ width: 15, height: 15 }}>{s.icon}</svg>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 24, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", lineHeight: 1.1 }}>{s.value}</div>
                   </div>
                 ))}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                 {/* Goals Progress */}
-                <div className="card">
-                  <div className="card-title"> Strategic Goals Progress</div>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Strategic Goals Progress</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {goals.slice(0, 5).map(g => (
                       <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -340,8 +344,8 @@ export default function StrategyManagement() {
                 </div>
 
                 {/* KPI Scorecard */}
-                <div className="card">
-                  <div className="card-title"> KPI Scorecard</div>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> KPI Scorecard</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {kpis.slice(0, 5).map(k => {
                       const pct = Math.min(100, (k.currentValue / k.targetValue) * 100);
@@ -361,16 +365,16 @@ export default function StrategyManagement() {
               </div>
 
               {/* Budget Overview */}
-              <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
-                <div className="card">
-                  <div className="card-title"> Budget Overview</div>
+              <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Budget Overview</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                    <div style={{ textAlign: 'center', padding: 16, background: 'var(--row-hover)', borderRadius: 10 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Budget</div>
+                    <div style={{ textAlign: 'center', padding: 16, background: 'rgba(0,81,114,0.04)', borderRadius: 10 }}>
+                      <div style={{ fontSize: 11, color: '#8A8670' }}>Total Budget</div>
                       <div style={{ fontSize: 22, fontWeight: 900, color: '#005172', marginTop: 4 }}>AED {stats.totalBudget.toLocaleString()}</div>
                     </div>
-                    <div style={{ textAlign: 'center', padding: 16, background: 'var(--row-hover)', borderRadius: 10 }}>
-                      <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Spent</div>
+                    <div style={{ textAlign: 'center', padding: 16, background: 'rgba(168,86,34,0.04)', borderRadius: 10 }}>
+                      <div style={{ fontSize: 11, color: '#8A8670' }}>Total Spent</div>
                       <div style={{ fontSize: 22, fontWeight: 900, color: '#A85622', marginTop: 4 }}>AED {stats.totalSpent.toLocaleString()}</div>
                     </div>
                   </div>
@@ -388,14 +392,14 @@ export default function StrategyManagement() {
                 </div>
 
                 {/* Recent Activity */}
-                <div className="card">
-                  <div className="card-title"> Recent Activity</div>
+                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Recent Activity</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {auditLogs.slice(0, 5).map(log => (
-                      <div key={log.id} style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--text-sub)', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                        <span style={{ fontWeight: 700, color: 'var(--burnt)', whiteSpace: 'nowrap' }}>{log.action}</span>
+                      <div key={log.id} style={{ display: 'flex', gap: 10, fontSize: 11, color: '#8A8670', padding: '6px 0', borderBottom: '1px solid rgba(161,92,47,0.07)' }}>
+                        <span style={{ fontWeight: 700, color: '#A85622', whiteSpace: 'nowrap' }}>{log.action}</span>
                         <span style={{ flex: 1 }}>{log.details}</span>
-                        <span style={{ color: 'var(--muted)', fontSize: 10, whiteSpace: 'nowrap' }}>{log.date}</span>
+                        <span style={{ color: '#A5A08A', fontSize: 10, whiteSpace: 'nowrap' }}>{log.date}</span>
                       </div>
                     ))}
                   </div>

@@ -2,7 +2,8 @@
 
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
-import { USERS, REQ_CATEGORIES, getManager, DEPT_MAP } from '@/data/users';
+import { USERS, REQ_CATEGORIES, getManager } from '@/data/users';
+import { DEPT_TO_MODULE } from '@/data/constants';
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 
@@ -50,16 +51,12 @@ export default function RequestFormModal() {
 
   const categories = REQ_CATEGORIES[form.targetDept] || [];
 
-  const deptUsers = USERS.filter(u => {
-    const deptName = Object.keys(DEPT_MAP).find(k => DEPT_MAP[k] === form.targetDept);
-    return deptName && u.dept === deptName && u.role !== 'Super Admin';
-  });
+  const deptUsers = USERS.filter(u =>
+    DEPT_TO_MODULE[u.dept] === form.targetDept && u.role !== 'Super Admin'
+  );
 
   const getDeptManager = (deptId: string) => {
-    const deptName = Object.keys(DEPT_MAP).find(k => DEPT_MAP[k] === deptId);
-    if (!deptName) return null;
-    return USERS.find(u => u.dept === deptName && u.role === 'Manager')
-      || USERS.find(u => u.role === 'Super Admin') || null;
+    return USERS.find(u => DEPT_TO_MODULE[u.dept] === deptId && u.role === 'Manager') || null;
   };
 
   const handleDeptChange = (deptId: string) => {
@@ -157,6 +154,21 @@ export default function RequestFormModal() {
         read: false,
         date: now(),
         requestId: `REQ-${seq}`,
+      });
+    } else if (!isAssigned && !deptManager) {
+      const notifyList = USERS.filter(u =>
+        DEPT_TO_MODULE[u.dept] === form.targetDept &&
+        u.role !== 'Super Admin' &&
+        u.username !== currentUser.username
+      );
+      notifyList.forEach(u => {
+        addNotification({
+          message: `New request "${form.title}" for your department`,
+          user: u.username,
+          read: false,
+          date: now(),
+          requestId: `REQ-${seq}`,
+        });
       });
     }
     addNotification({

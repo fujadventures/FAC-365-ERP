@@ -48,13 +48,13 @@ const priorityColor = (p: string) => {
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
-    'Pending Department Approval': 'badge-gold', 'Pending GM Approval': 'badge-gold',
-    Assigned: 'badge-blue',
-    'In Progress': 'badge-burnt', 'Pending Final Approval': 'badge-gold',
-    Completed: 'badge-green', Closed: 'badge-gray', Rejected: 'badge-red',
-    'On Hold': 'badge-gray', 'Under Review': 'badge-purple', Reopened: 'badge-orange',
+    'Pending Department Approval': 'tag-pending', 'Pending GM Approval': 'tag-pending',
+    Assigned: 'tag-progress',
+    'In Progress': 'tag-progress', 'Pending Final Approval': 'tag-pending',
+    Completed: 'tag-completed', Closed: 'tag-draft', Rejected: 'tag-rejected',
+    'On Hold': 'tag-draft', 'Under Review': 'tag-pending', Reopened: 'tag-pending',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`}>{s}</span>;
+  return <span className={`status-tag ${m[s] || 'tag-draft'}`}>{s}</span>;
 };
 
 export default function Requests() {
@@ -173,7 +173,8 @@ export default function Requests() {
     const isFinalApproval = r.status === 'Pending Final Approval';
     const isMgr = currentUser.role === 'Manager' || currentUser.role === 'Super Admin';
     const isDeptMgr = isMgr && DEPT_TO_MODULE[currentUser.dept] === r.targetDept;
-    const isSubmitterMgr = getManager(USERS.find(u => u.username === r.submittedBy)!)?.username === currentUser.username;
+    const submitterUser = USERS.find(u => u.username === r.submittedBy);
+    const isSubmitterMgr = submitterUser ? getManager(submitterUser)?.username === currentUser.username : false;
     const isSuperAdmin = currentUser.role === 'Super Admin';
     const needsDeptHead = r.deptHeadApproval === 'Pending' && (isDeptMgr || isSuperAdmin);
     const needsGM = (r.managerApproval === 'Pending' || r.managerApproval === null) && r.deptHeadApproval === 'Approved' && isSuperAdmin;
@@ -249,7 +250,7 @@ export default function Requests() {
     if (!officerUser) return;
     const details = `Approved by ${currentUser!.name}, assigned to ${officerUser.name}` + (actionFile ? ` [${actionFile}]` : '');
     const history = [...(req.history || []), addHistoryEntry('Assigned', details)];
-    updateRequest(req.id, { status: 'Assigned', assignedOfficer: officer, officerName: officerUser.name, assignedTo: officer, assignedName: officerUser.name, managerApproval: 'Approved', history });
+    updateRequest(req.id, { status: 'Assigned', assignedOfficer: officer, officerName: officerUser.name, assignedTo: officer, assignedName: officerUser.name, deptHeadApproval: 'Approved', managerApproval: 'Approved', history });
     addNotification({ message: `Request "${req.title}" assigned to you`, user: officer, read: false, date: now(), requestId: req.id });
     addNotification({ message: `Your request "${req.title}" was approved and assigned`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
     addAuditLog({ user: currentUser!.username, action: 'Department Approved & Assigned', module: 'Requests', ip: '127.0.0.1' });
@@ -400,7 +401,7 @@ export default function Requests() {
   const handleApproveFinal = (req: ERPRequest) => {
     const details = `${currentUser!.name} approved final` + (actionFile ? ` [${actionFile}]` : '');
     const history = [...(req.history || []), addHistoryEntry('Completed', details)];
-    updateRequest(req.id, { status: 'Completed', resolvedDate: now(), history });
+    updateRequest(req.id, { status: 'Completed', managerApproval: 'Approved', resolvedDate: now(), history });
     addNotification({ message: `Your request "${req.title}" has been approved and completed`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
     addAuditLog({ user: currentUser!.username, action: 'Final Approval', module: 'Requests', ip: '127.0.0.1' });
     if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
@@ -499,62 +500,56 @@ export default function Requests() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>
-            📨 Request Management
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
-            Full lifecycle approval workflow system
-          </div>
-        </div>
+      <div className="section-header">
+        <div className="section-title">Request Management</div>
+        <div className="section-sub">Full lifecycle approval workflow system</div>
       </div>
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {([
-              {id:'mine',l:'My Requests',ic:''},
-              {id:'assigned',l:`Assigned (${assignedToMe.length})`,ic:'📌'},
-              {id:'approvals',l:`Approvals (${pendingApprovals.length})`,ic:'⏳'},
-              {id:'dept',l:'Dept',ic:'🏢'},
-              {id:'progress',l:`In Progress (${inProgressReqs.length})`,ic:'🔄'},
-              {id:'onhold',l:`On Hold (${onHoldReqs.length})`,ic:'⏸'},
-              {id:'completed',l:`Completed (${completedReqs.length})`,ic:''},
-              {id:'closed',l:`Closed (${closedReqs.length})`,ic:'📁'},
-              {id:'reports',l:'Reports',ic:''},
-              {id:'calendar',l:'Calendar',ic:''},
-            ] as const).map(t => (
-              <button key={t.id} onClick={() => setTab(t.id)} style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
-                border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-                background: tab === t.id ? 'var(--burnt-lt)' : 'transparent',
-                color: tab === t.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: tab === t.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
-                textAlign: 'left', transition: 'all .15s',
-              }}>
-                <span>{t.ic}</span><span>{t.l}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Requests</div>
+          {([
+            {id:'mine',l:'My Requests'},
+            {id:'assigned',l:'Assigned',c:assignedToMe.length},
+            {id:'approvals',l:'Approvals',c:pendingApprovals.length},
+            {id:'dept',l:'Dept'},
+            {id:'progress',l:'In Progress',c:inProgressReqs.length},
+            {id:'onhold',l:'On Hold',c:onHoldReqs.length},
+            {id:'completed',l:'Completed',c:completedReqs.length},
+            {id:'closed',l:'Closed',c:closedReqs.length},
+            {id:'reports',l:'Reports'},
+            {id:'calendar',l:'Calendar'},
+          ] as const).map(t => (
+            <div key={t.id} className={`mn-item${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {t.id === 'mine' && <><path d="M3 5h14M3 10h14M3 15h10" /></>}
+                {t.id === 'assigned' && <><path d="M10 2l8 5H2l8-5z" /><rect x="4" y="7" width="12" height="10" rx="1" /></>}
+                {t.id === 'approvals' && <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></>}
+                {t.id === 'dept' && <><rect x="3" y="5" width="14" height="12" rx="1" /><path d="M3 9h14M10 5v3" /></>}
+                {t.id === 'progress' && <><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></>}
+                {t.id === 'onhold' && <><circle cx="10" cy="10" r="7" /><rect x="7" y="8" width="6" height="4" rx="1" /></>}
+                {t.id === 'completed' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 10l2 2 4-4" /></>}
+                {t.id === 'closed' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
+                {t.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
+                {t.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{t.l}</span>
+              {(t as any).c > 0 && <span className="mn-count">{(t as any).c}</span>}
+            </div>
+          ))}
+        </nav>
         <div style={{ flex: 1, minWidth: 0 }}>
 
       {/* ─── Equipment Categories Section ─── */}
-      <div className="card" style={{ marginBottom: 14, padding: 0, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', cursor: 'pointer', background: 'var(--row-hover)' }}
+      <div className="panel" style={{ marginBottom: 14 }}>
+        <div className="panel-head" style={{ cursor: 'pointer' }}
           onClick={() => setShowEquipCats(!showEquipCats)}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 16 }}>🎒</span>
-            <span style={{ fontWeight: 700, fontSize: 13 }}>Equipment Categories</span>
-            {selectedCount > 0 && (
-              <span style={{ background: '#0D9488', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 12 }}>
-                {selectedCount} items ({selectedTotalQty} units)
-              </span>
-            )}
+          <div>
+            <div className="panel-title">Equipment Categories</div>
+            <div className="panel-sub">{selectedCount > 0 ? `${selectedCount} items (${selectedTotalQty} units) selected` : 'Browse and select equipment'}</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {selectedCount > 0 && (
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 10, padding: '4px 10px' }}
+              <button className="btn-sm btn-success" style={{ fontSize: 10, padding: '4px 10px' }}
                 onClick={e => { e.stopPropagation(); handleCreateEquipRequest(); }}>
                 📨 Create Request
               </button>
@@ -713,23 +708,26 @@ export default function Requests() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>📭</div>
-          <div style={{ color: 'var(--text-sub)', fontSize: 14 }}>
-            {tab === 'mine' ? 'No requests yet. Click "+ New Request" to create one.' :
-             tab === 'assigned' ? 'No requests assigned to you.' :
-             tab === 'approvals' ? 'No pending approvals.' :
-             tab === 'dept' ? 'No department requests.' :
-             tab === 'progress' ? 'No requests in progress.' :
-             tab === 'onhold' ? 'No requests on hold.' :
-             tab === 'completed' ? 'No completed requests.' :
-             tab === 'closed' ? 'No closed requests.' : 'No data available.'}
+        <div className="empty-state">
+          <div className="empty-icon">📭</div>
+          <div className="empty-title">
+            {tab === 'mine' ? 'No requests yet' :
+             tab === 'assigned' ? 'No requests assigned' :
+             tab === 'approvals' ? 'No pending approvals' :
+             tab === 'dept' ? 'No department requests' :
+             tab === 'progress' ? 'No requests in progress' :
+             tab === 'onhold' ? 'No requests on hold' :
+             tab === 'completed' ? 'No completed requests' :
+             tab === 'closed' ? 'No closed requests' : 'No data available'}
+          </div>
+          <div className="empty-desc">
+            {tab === 'mine' ? 'Click "+ New Request" to create one.' : ''}
           </div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.map(req => (
-            <div key={req.id} className="card" style={{ padding: '12px 16px', cursor: 'pointer' }} onClick={() => openViewReq(req)}>
+            <div key={req.id} className="card-sm" style={{ cursor: 'pointer' }} onClick={() => openViewReq(req)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 160 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
@@ -830,7 +828,7 @@ export default function Requests() {
                       <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'additional'); }}>Reject</button>
                     </>
                   )}
-                  {req.status === 'Pending Final Approval' && getManager(USERS.find(u => u.username === req.submittedBy)!)?.username === currentUser?.username && (
+                  {req.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === req.submittedBy); return u ? getManager(u)?.username === currentUser?.username : false; })() && (
                     <>
                       <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleApproveFinal(req); setViewReq(null); }}>Approve</button>
                       <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030' }} onClick={() => { openRejectModal(req, 'final'); }}>Reject</button>
@@ -1073,7 +1071,7 @@ export default function Requests() {
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'additional'); }}>❌ Reject</button>
                   </>
                 )}
-                {viewReq.status === 'Pending Final Approval' && getManager(USERS.find(u => u.username === viewReq.submittedBy)!)?.username === currentUser?.username && (
+                {viewReq.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === viewReq.submittedBy); return u ? getManager(u)?.username === currentUser?.username : false; })() && (
                   <>
                     <button className="btn-submit" style={{ background: '#1A6B4A' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}> Approve</button>
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'final'); }}>❌ Reject</button>
@@ -1119,28 +1117,42 @@ export default function Requests() {
 
       {/* Reports & Analytics */}
       {tab === 'reports' && (
-        <div className="card" style={{ padding: 20 }}>
-          <span className="section-label" style={{ marginBottom: 16, display: 'block' }}> Reports & Analytics</span>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12, marginBottom: 20 }}>
-            {[
-              { label: 'Total Requests', value: requests.length, color: '#0D9488' },
-              { label: 'Pending Dept Approval', value: requests.filter(r => r.status === 'Pending Department Approval').length, color: '#C8960A' },
-              { label: 'Pending GM Approval', value: requests.filter(r => r.status === 'Pending GM Approval' || (r.deptHeadApproval === 'Approved' && r.managerApproval !== 'Approved' && r.managerApproval !== 'Rejected')).length, color: '#6366F1' },
-              { label: 'In Progress', value: requests.filter(r => r.status === 'In Progress').length, color: '#005172' },
-              { label: 'Completed', value: requests.filter(r => r.status === 'Completed').length, color: '#1A6B4A' },
-              { label: 'Closed', value: requests.filter(r => r.status === 'Closed').length, color: '#6B7280' },
-              { label: 'Rejected', value: requests.filter(r => r.status === 'Rejected').length, color: '#C53030' },
-              { label: 'On Hold', value: requests.filter(r => r.status === 'On Hold').length, color: '#7A3B15' },
-              { label: 'Overdue', value: requests.filter(r => r.dueDate && r.dueDate < now().slice(0, 10) && r.status !== 'Completed' && r.status !== 'Closed').length, color: '#B83030' },
-            ].map(stat => (
-              <div key={stat.label} className="dept-hero-stat" style={{ textAlign: 'center', padding: 16 }}>
-                <div className="dept-hero-stat-val" style={{ color: stat.color }}>{stat.value}</div>
-                <div className="dept-hero-stat-lbl">{stat.label}</div>
-              </div>
-            ))}
+        <div className="panel">
+          <div className="panel-head">
+            <div>
+              <div className="panel-title">Reports & Analytics</div>
+              <div className="panel-sub">Request statistics and metrics</div>
+            </div>
           </div>
           <div>
-            <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: 8 }}>Requests by Priority</span>
+            <div className="section-header">
+              <div className="section-title">Request Status Overview</div>
+              <div className="section-sub">Current distribution across statuses</div>
+            </div>
+            <div className="kpi-grid" style={{gridTemplateColumns:'repeat(auto-fill, minmax(180px, 1fr))'}}>
+              {[
+                { label: 'Total Requests', value: requests.length, trend: 'All time' },
+                { label: 'Pending Dept Approval', value: requests.filter(r => r.status === 'Pending Department Approval').length, trend: 'Awaiting dept' },
+                { label: 'Pending GM Approval', value: requests.filter(r => r.status === 'Pending GM Approval' || (r.deptHeadApproval === 'Approved' && r.managerApproval !== 'Approved' && r.managerApproval !== 'Rejected')).length, trend: 'Awaiting GM' },
+                { label: 'In Progress', value: requests.filter(r => r.status === 'In Progress').length, trend: 'Active' },
+                { label: 'Completed', value: requests.filter(r => r.status === 'Completed').length, trend: 'Done' },
+                { label: 'Closed', value: requests.filter(r => r.status === 'Closed').length, trend: 'Archived' },
+                { label: 'Rejected', value: requests.filter(r => r.status === 'Rejected').length, trend: 'Declined' },
+                { label: 'On Hold', value: requests.filter(r => r.status === 'On Hold').length, trend: 'Paused' },
+                { label: 'Overdue', value: requests.filter(r => r.dueDate && r.dueDate < now().slice(0, 10) && r.status !== 'Completed' && r.status !== 'Closed').length, trend: 'Past due' },
+              ].map((stat, idx) => (
+                <div key={stat.label} className={`kpi-card k${idx + 1}`}>
+                  <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="18" height="18"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg></div></div>
+                  <div className="kpi-label">{stat.label}</div>
+                  <div className="kpi-value">{stat.value}</div>
+                  <div className="kpi-trend trend-up">{stat.trend}</div>
+                </div>
+              ))}
+            </div>
+            <div className="section-header" style={{marginTop:20}}>
+              <div className="section-title">Requests by Priority</div>
+              <div className="section-sub">Priority distribution breakdown</div>
+            </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               {['Urgent', 'High', 'Medium', 'Low'].map(p => {
                 const count = requests.filter(r => r.priority === p).length;
@@ -1148,7 +1160,7 @@ export default function Requests() {
                 return (
                   <div key={p} style={{ flex: 1, minWidth: 120, background: 'var(--input-bg)', borderRadius: 8, padding: 12, textAlign: 'center' }}>
                     <div style={{ fontSize: 20, fontWeight: 700, color: priorityColor(p) }}>{count}</div>
-                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{p} ({pct}%)</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{p} ({pct}%)</div>
                   </div>
                 );
               })}

@@ -3,7 +3,7 @@ import type { Employee } from '@/types';
 const COLORS = ['#005172','#1A6B4A','#EA580C','#6366F1','#A85622','#6E6A28','#DC2626','#4B471A'];
 
 export const EMPLOYEES: Employee[] = [
-  { id: 'E001', name: 'Omar Zain Al-Din', dept: "Director's Office", role: 'Director of Fujairah Adventures Center', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'amr@adventures.fujairah.ae', phone: '0562202053', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[0], access: {} },
+  { id: 'E001', name: 'Amr Zein', dept: "Director's Office", role: 'Director of Fujairah Adventures Center', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'amr@adventures.fujairah.ae', phone: '0562202053', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[0], access: {} },
   { id: 'E002', name: 'Bainah Humaid Khameis Al-Yammahi', dept: 'Strategic Planning & Performance Office', role: 'Strategic Planning and Performance Unit Head', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'bainah@adventures.fujairah.ae', phone: '0507506333', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[1], access: {} },
   { id: 'E003', name: 'Ghayah Mohammed Ahmed Al-Bulghouni', dept: 'Marketing & Events Office', role: 'Marketing and Events Office Director', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'Ghayah@adventures.fujairah.ae', phone: '052428000', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[2], access: {} },
   { id: 'E004', name: 'Mohammed Abu Bakr Mohammed', dept: 'Regulation & Control Dept.', role: 'Senior Permits Executive', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'm.abubaker@adventures.fujairah.ae', phone: '0526287965', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[3], access: {} },

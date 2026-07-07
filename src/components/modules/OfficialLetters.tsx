@@ -129,7 +129,7 @@ export default function OfficialLetters() {
   // ─── Print / PDF export ───
   const printLetter = (l: AdvancedLetter) => {
     const qrDataUrl = generateQR(l);
-    const sigHtml = l.signatures?.map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto"/><div style="font-size:11px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
+    const sigHtml = l.signatures?.filter(s => s.dataUrl).map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto" alt="Sig"/><div style="font-size:11px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
     const win = window.open('', '_blank');
     if (!win) return;
     const lhHtml = letterheadLogo
@@ -590,7 +590,7 @@ export default function OfficialLetters() {
                 {/* Signatures */}
                 {l.signatures?.length > 0 && <div style={{ marginBottom: 10 }}>
                   <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}> Signatures</div>
-                  <div style={{ display: 'flex', gap: 12 }}>{l.signatures.map(s => <div key={s.id} style={{ textAlign: 'center' }}><img src={s.dataUrl} style={{ height: 36 }} /><div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{s.userName} ({s.userRole})<br/>{s.signedAt}</div></div>)}</div>
+                  <div style={{ display: 'flex', gap: 12 }}>{l.signatures.filter(s => s.dataUrl).map(s => <div key={s.id} style={{ textAlign: 'center' }}><img src={s.dataUrl} style={{ height: 36 }} alt="" /><div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{s.userName} ({s.userRole})<br/>{s.signedAt}</div></div>)}</div>
                 </div>}
 
                 {/* Audit trail */}

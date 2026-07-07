@@ -5,6 +5,8 @@ import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import type { CalEventType } from '@/components/ui/CalendarView';
 
 type DTab = 'dashboard'|'destinations'|'rangers'|'maintenance'|'finance'|'calendar'|'documents'|'warnings'|'fines';
@@ -200,67 +202,178 @@ export default function DARO(){
         </div>
       </div>
     </ModuleHeader>
-    <div style={{display:'flex',gap:4,padding:4,background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:8,marginBottom:16,flexWrap:'wrap'}}>
-      {tabs.map(t=>(<button key={t.id} onClick={()=>setTab(t.id)} style={{padding:'6px 14px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:tab===t.id?700:500,background:tab===t.id?'#4B471A':'transparent',color:tab===t.id?'#fff':'var(--text-main)'}}>{t.ic} {t.l}</button>))}
-    </div>
+    <div style={{display:'flex',gap:20}}>
+      <nav className="module-nav">
+        <div className="mn-label">Destination</div>
+        {tabs.map(t => (
+          <div key={t.id} className={`mn-item${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+              {t.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+              {t.id === 'destinations' && <><path d="M2 17l6-10 4 6 3-4 5 8" /></>}
+              {t.id === 'rangers' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
+              {t.id === 'maintenance' && <><path d="M16 5l-7 7" /><path d="M5 11l4 4" /><circle cx="16" cy="5" r="3" /><circle cx="5" cy="11" r="3" /></>}
+              {t.id === 'finance' && <><rect x="3" y="7" width="14" height="10" rx="1" /><circle cx="10" cy="11" r="2" /><path d="M3 7V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2" /></>}
+              {t.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              {t.id === 'documents' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5" /></>}
+              {t.id === 'warnings' && <><circle cx="10" cy="10" r="7" /><path d="M10 6v4" /><circle cx="10" cy="13.5" r=".7" fill="currentColor" stroke="none" /></>}
+              {t.id === 'fines' && <><path d="M3 17l14-7L3 3l3 7-3 7z" /></>}
+            </svg>
+            <span>{t.l}</span>
+          </div>
+        ))}
+      </nav>
+      <div style={{flex:1,minWidth:0}}>
 
     {/* === DASHBOARD === */}
-    {tab==='dashboard'&&(<div style={{display:'flex',flexDirection:'column',gap:16}}>
+    {tab==='dashboard'&&(<>
       <DeptEmployees dept="Destination" />
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(140px, 1fr))',gap:10}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+        <div style={{fontSize:18,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Destination Overview</div>
+        <div style={{display:'flex',gap:6}}>
+          <button className="btn-sm" style={{background:'rgba(161,92,47,0.12)',color:'#A15C2F',border:'1px solid rgba(161,92,47,0.2)',borderRadius:20,padding:'4px 14px',fontSize:11,fontWeight:600,cursor:'pointer'}} onClick={()=>setTab('destinations')}>Destinations</button>
+          <button className="btn-sm" style={{background:'rgba(0,81,114,0.12)',color:'#005172',border:'1px solid rgba(0,81,114,0.2)',borderRadius:20,padding:'4px 14px',fontSize:11,fontWeight:600,cursor:'pointer'}} onClick={()=>setTab('maintenance')}>Maintenance</button>
+          <button className="btn-sm" style={{background:'rgba(26,107,74,0.12)',color:'#1A6B4A',border:'1px solid rgba(26,107,74,0.2)',borderRadius:20,padding:'4px 14px',fontSize:11,fontWeight:600,cursor:'pointer'}} onClick={()=>setTab('finance')}>Finance</button>
+        </div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:12,marginBottom:16}}>
         {[
-          {l:'Total Destinations',v:st2.td2,ic:'',c:'#4B471A'},
-          {l:'Total Rangers',v:st2.tr,ic:'',c:'#005172'},
-          {l:'Active Trails',v:st2.ad,ic:'',c:'#1A6B4A'},
-          {l:'Open Maintenance',v:st2.om,ic:'',c:'#EA580C'},
-          {l:'Monthly Expenses',v:'AED '+num(st2.mex),ic:'',c:'#C53030'},
-          {l:'Completed Tasks',v:st2.cm,ic:'',c:'#1A6B4A'},
-          {l:'Upcoming Events',v:st2.ue,ic:'',c:'#2563EB'},
-          {l:'Pending Invoices',v:st2.pi,ic:'',c:'#A85622'},
-        ].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:'12px 10px',border:'1px solid '+k.c+'20',cursor:'pointer'}} onMouseEnter={e=>{e.currentTarget.style.transform='translateY(-2px)'}} onMouseLeave={e=>{e.currentTarget.style.transform=''}} onClick={()=>{if(k.l.includes('Destination'))setTab('destinations');if(k.l.includes('Ranger'))setTab('rangers');if(k.l.includes('Maintenance')||k.l.includes('Completed'))setTab('maintenance');if(k.l.includes('Expenses')||k.l.includes('Invoice'))setTab('finance');if(k.l.includes('Event'))setTab('calendar')}}><div style={{fontSize:18}}>{k.ic}</div><div style={{fontSize:20,fontWeight:800,color:k.c,lineHeight:1.1}}>{typeof k.v==='number'?k.v:k.v}</div><div style={{fontSize:9,color:'var(--text-sub)',marginTop:2,textTransform:'uppercase'}}>{k.l}</div></div>))}
+          {l:'Total Destinations',v:st2.td2,ic:'M2 17l6-10 4 6 3-4 5 8',c:'#3C3625',bg:'#F7EFDD',onclick:()=>setTab('destinations')},
+          {l:'Active Trails',v:st2.ad,ic:'M14 6l-6 6-3-3M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',c:'#1A6B4A',bg:'#E4F2EA',onclick:()=>setTab('destinations')},
+          {l:'Total Rangers',v:st2.tr,ic:'M10 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM5 17c0-3 2-6 5-6s5 3 5 6',c:'#005172',bg:'#DFEEF3',onclick:()=>setTab('rangers')},
+          {l:'Open Maintenance',v:st2.om,ic:'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM10 6v5l3 2',c:'#A85622',bg:'#F3E3DC',onclick:()=>setTab('maintenance')},
+          {l:'Monthly Expenses',v:'AED '+num(st2.mex),ic:'M3 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM10 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',c:'#6E6A28',bg:'#F7EFDD',onclick:()=>setTab('finance')},
+          {l:'Pending Invoices',v:st2.pi,ic:'M6 2a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V6l-4-4H6zM10 10h3M10 13h3',c:'#C53030',bg:'#FCE8E8',onclick:()=>setTab('finance')}
+        ].map(k=>(
+          <div key={k.l} onClick={k.onclick} style={{cursor:'pointer',background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+              <div style={{width:28,height:28,borderRadius:7,background:k.bg,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                <svg viewBox="0 0 20 20" fill="none" stroke={k.c} strokeWidth="1.5" style={{width:14,height:14}}><path d={k.ic}/></svg>
+              </div>
+              <span style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>{k.l}</span>
+            </div>
+            <div style={{fontSize:20,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.2,letterSpacing:'-0.4px'}}>{k.v}</div>
+          </div>
+        ))}
+      <BudgetSummaryCard dept="Destination" />
       </div>
-      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Destinations by Category</div>
-          {CATS.map(c=>{
-            const cnt=ds.filter(d=>d.cat===c).length;
-            const pct=ds.length?((cnt/ds.length)*100)+'%':'0%';
-            return (
-              <div key={c} style={{marginBottom:8}}>
-                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
-                  <span>{c}</span>
-                  <span style={{fontWeight:700,color:catC(c)}}>{cnt}</span>
+      <div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:4,marginBottom:12}}>
+          <div>
+            <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Destinations & Maintenance</div>
+            <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Overview of trails, tasks and crew</div>
+          </div>
+        </div>
+        <div className="panel-row">
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Destinations by Category</div>
+            {CATS.map(c=>{
+              const cnt=ds.filter(d=>d.cat===c).length;
+              const pct=ds.length?Math.round((cnt/ds.length)*100)+'%':'0%';
+              return (
+                <div key={c} style={{marginBottom:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
+                    <span>{c}</span>
+                    <span style={{fontWeight:700,color:catC(c)}}>{cnt}</span>
+                  </div>
+                  <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                    <div style={{height:'100%',width:pct,background:catC(c),borderRadius:2}} />
+                  </div>
                 </div>
-                <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
-                  <div style={{height:'100%',width:pct,background:catC(c),borderRadius:2}} />
+              );
+            })}
+          </div>
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Maintenance Status</div>
+            {[{l:'Open',c:'#EA580C'},{l:'In Progress',c:'#2563EB'},{l:'Completed',c:'#1A6B4A'},{l:'Cancelled',c:'#C53030'}].map(s=>{
+              const cnt=ms.filter(m=>m.status===s.l).length;
+              const pct=ms.length?Math.round((cnt/ms.length)*100)+'%':'0%';
+              return (
+                <div key={s.l} style={{marginBottom:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
+                    <span>{s.l}</span>
+                    <span style={{fontWeight:700,color:s.c}}>{cnt}</span>
+                  </div>
+                  <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                    <div style={{height:'100%',width:pct,background:s.c,borderRadius:2}} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Ranger Availability</div>
+            {RSTAT.map(s=>{
+              const cnt=rs.filter(r=>r.status===s).length;
+              const pct=rs.length?Math.round((cnt/rs.length)*100)+'%':'0%';
+              return (
+                <div key={s} style={{marginBottom:8}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
+                    <span>{s}</span>
+                    <span style={{fontWeight:700,color:stC(s)}}>{cnt}</span>
+                  </div>
+                  <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
+                    <div style={{height:'100%',width:pct,background:stC(s),borderRadius:2}} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <div>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:4,marginBottom:12}}>
+          <div>
+            <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Finance & Events</div>
+            <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Upcoming events, invoices and vendors</div>
+          </div>
+        </div>
+        <div className="panel-row">
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Upcoming Events</div>
+            {(()=>{const ue=evs.filter(x=>x.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));return ue.length>0?ue.slice(0,5).map(e=>(
+              <div key={e.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.07)'}}>
+                <div style={{width:32,height:32,borderRadius:8,background:'rgba(0,81,114,0.1)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="#005172" strokeWidth="1.5" style={{width:14,height:14}}><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11,fontWeight:600,color:'#3C3625'}}>{e.title}</div>
+                  <div style={{fontSize:9,color:'#8A8670'}}>{e.date} · {e.type}</div>
                 </div>
               </div>
-            );
-          })}
-        </div>
-        <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:12,padding:16}}>
-          <div className='section-label' style={{marginBottom:12}}>Maintenance Status</div>
-          {[{l:'Open',c:'#EA580C'},{l:'In Progress',c:'#2563EB'},{l:'Completed',c:'#1A6B4A'},{l:'Cancelled',c:'#C53030'}].map(s=>{
-            const cnt=ms.filter(m=>m.status===s.l).length;
-            const pct=ms.length?((cnt/ms.length)*100)+'%':'0%';
-            return (
-              <div key={s.l} style={{marginBottom:8}}>
-                <div style={{display:'flex',justifyContent:'space-between',fontSize:11,marginBottom:2}}>
-                  <span>{s.l}</span>
-                  <span style={{fontWeight:700,color:s.c}}>{cnt}</span>
+            )):<div style={{fontSize:11,color:'#8A8670',textAlign:'center',padding:12}}>No upcoming events</div>;})()}
+          </div>
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Pending Invoices</div>
+            {(()=>{const pi=ivs.filter(x=>x.status==='Pending');return pi.length>0?pi.map(i=>(
+              <div key={i.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.07)'}}>
+                <div style={{width:32,height:32,borderRadius:8,background:'rgba(168,86,34,0.1)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="#A85622" strokeWidth="1.5" style={{width:14,height:14}}><rect x="3" y="7" width="14" height="10" rx="1"/><path d="M9 10h6M9 13h4"/></svg>
                 </div>
-                <div style={{height:4,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}>
-                  <div style={{height:'100%',width:pct,background:s.c,borderRadius:2}} />
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11,fontWeight:600,color:'#3C3625'}}>{i.vendor}</div>
+                  <div style={{fontSize:9,color:'#8A8670'}}>AED {num(i.amount)} · {i.date}</div>
+                </div>
+                {bg(i.status)}
+              </div>
+            )):<div style={{fontSize:11,color:'#8A8670',textAlign:'center',padding:12}}>No pending invoices</div>;})()}
+          </div>
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+            <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:10}}>Recent Vendor Activity</div>
+            {(()=>{const recent=exs.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);return recent.length>0?recent.map(e=>(
+              <div key={e.id} style={{display:'flex',alignItems:'center',gap:8,padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.07)'}}>
+                <div style={{width:32,height:32,borderRadius:8,background:'rgba(110,106,40,0.1)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                  <svg viewBox="0 0 20 20" fill="none" stroke="#6E6A28" strokeWidth="1.5" style={{width:14,height:14}}><rect x="3" y="7" width="14" height="10" rx="1"/><circle cx="10" cy="11" r="2"/><path d="M3 7V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2"/></svg>
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:11,fontWeight:600,color:'#3C3625'}}>{e.vendor}</div>
+                  <div style={{fontSize:9,color:'#8A8670'}}>AED {num(e.amount)} · {e.cat}</div>
                 </div>
               </div>
-            );
-          })}
+            )):<div style={{fontSize:11,color:'#8A8670',textAlign:'center',padding:12}}>No recent activity</div>;})()}
+          </div>
         </div>
       </div>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))',gap:10}}>
-        {[{l:'Avg Completion Time',v:st2.avg+' days',ic:'',c:'#005172'},{l:'Total Invoiced',v:'AED '+num(st2.ti),ic:'',c:'#4B471A'},{l:'Total Tasks',v:st2.tm,ic:'',c:'#A85622'},{l:'Vendors',v:vns.length,ic:'',c:'#0D9488'}].map(k=>(<div key={k.l} style={{background:k.c+'10',borderRadius:10,padding:12,textAlign:'center',border:'1px solid '+k.c+'20'}}><div style={{fontSize:18}}>{k.ic}</div><div style={{fontSize:18,fontWeight:800,color:k.c}}>{k.v}</div><div style={{fontSize:9,color:'var(--text-sub)',textTransform:'uppercase'}}>{k.l}</div></div>))}
-      </div>
-    </div>)}
+    </>)}
 
     {/* === DESTINATIONS === */}
     {tab==='destinations'&&(<div>
@@ -753,6 +866,7 @@ export default function DARO(){
           <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(!f.title||!f.person)return;setFines(prev=>[{...f,id:'FINE-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,fine:false}))}}>Save</button>
         </div>
       </div></div>)})()}
-
+      </div>
+    </div>
   </div>)
 }

@@ -102,61 +102,146 @@ export default function Photographers() {
       </ModuleHeader>
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setTab(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
-                background: tab === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: tab === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: tab === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left',
-              }}>
-                <span></span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Photographers</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item${tab === v.id ? ' active' : ''}`} onClick={() => setTab(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'assignments' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 11l2 2 4-4" /></>}
+                {v.id === 'team' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
+                {v.id === 'media' && <><rect x="3" y="3" width="14" height="14" rx="2" /><circle cx="8" cy="8" r="2" /><path d="M3 15l4-4 3 3 3-4 4 5" /></>}
+                {v.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
           {tab === 'dashboard' && (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
-                <StatCard label="Total Assignments" value={assignments.length} color="#0D9488" onClick={() => setTab('assignments')} />
-                <StatCard label="Scheduled" value={scheduled.length} color="#005172" />
-                <StatCard label="Active" value={active.length} color="#A85622" />
-                <StatCard label="Completed" value={completed.length} color="#1A6B4A" />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 24 }}>
-                <StatCard label="Team Members" value={totalTeam} color="#6366F1" onClick={() => setTab('team')} />
-                <StatCard label="Media Files" value={num(totalMedia)} color="#4B471A" />
-                <StatCard label="Avg Rating" value={team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : '0'} color="#EA580C" />
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:16}}>
+                <div onClick={() => setTab('assignments')} style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0,cursor:'pointer'}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Total Assignments</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#DFEEF3',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#005172" strokeWidth="1.5" style={{width:15,height:15}}><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{assignments.length}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>All time</div>
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Scheduled</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#F3E3DC',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#A85622" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2" strokeLinecap="round"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{scheduled.length}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Upcoming</div>
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Active</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#E4F2EA',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#0D9488" strokeWidth="1.5" style={{width:15,height:15}}><path d="M12 5v14M5 12h14" strokeLinecap="round"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{active.length}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>In progress</div>
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Completed</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#E4F2EA',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#1A6B4A" strokeWidth="1.5" style={{width:15,height:15}}><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{completed.length}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Finished</div>
+                </div>
+                <div onClick={() => setTab('team')} style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0,cursor:'pointer'}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Team Members</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#E4EEF0',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{totalTeam}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{team.filter(t => t.status === 'Active').length} active</div>
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Media Files</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#F7EFDD',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#6E6A28" strokeWidth="1.5" style={{width:15,height:15}}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{num(totalMedia)}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Total files</div>
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Avg Rating</div>
+                    <div style={{width:28,height:28,borderRadius:7,background:'#F3E3DC',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="#A85622" strokeWidth="1.5" style={{width:15,height:15}}><path d="M4 20V10M11 20V4M18 20v-7" strokeLinecap="round"/></svg>
+                    </div>
+                  </div>
+                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : '0'}</div>
+                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Team score</div>
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div className="card">
-                  <div className="card-title">Coverage Type Breakdown</div>
-                  {COVERAGE_TYPES.map(ct => {
-                    const count = assignments.filter(a => a.coverageType === ct).length;
-                    return (
-                      <div key={ct} style={{ marginBottom: 6 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>{ct}</span><span>{count}</span></div>
-                        <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: assignments.length > 0 ? (count / assignments.length) * 100 + '%' : '0%', height: '100%', background: '#0D9488', borderRadius: 4 }} />
+              <div style={{marginBottom:12}}>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Coverage Type Breakdown</div>
+                <div style={{fontSize:10,color:'#8A8670',marginTop:1,fontFamily:"'Poppins',sans-serif"}}>By coverage type</div>
+              </div>
+
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:16}}>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',padding:16}}>
+                  <div>
+                    <div style={{fontSize:12,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Coverage Distribution</div>
+                    <div style={{fontSize:10,color:'#8A8670',marginTop:1,marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Coverage type breakdown</div>
+                  </div>
+                  <div>
+                    {COVERAGE_TYPES.map(ct => {
+                      const count = assignments.filter(a => a.coverageType === ct).length;
+                      return (
+                        <div key={ct} style={{ marginBottom: 6 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>{ct}</span><span>{count}</span></div>
+                          <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
+                            <div style={{ width: assignments.length > 0 ? (count / assignments.length) * 100 + '%' : '0%', height: '100%', background: '#0D9488', borderRadius: 4 }} />
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="card">
-                  <div className="card-title">Upcoming Assignments</div>
-                  {assignments.filter(a => a.status === 'Scheduled').slice(0, 5).map(a => (
-                    <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
-                      <div><span style={{ fontWeight: 600 }}>{a.eventName}</span><span style={{ color: 'var(--muted)', marginLeft: 6 }}>{a.coverageType}</span></div>
-                      <span style={{ color: 'var(--muted)' }}>{a.dateTime.slice(0, 10)}</span>
-                    </div>
-                  ))}
-                  {assignments.filter(a => a.status === 'Scheduled').length === 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>No upcoming</span>}
+
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',padding:16}}>
+                  <div>
+                    <div style={{fontSize:12,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Upcoming Assignments</div>
+                    <div style={{fontSize:10,color:'#8A8670',marginTop:1,marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Scheduled assignments</div>
+                  </div>
+                  <div>
+                    {assignments.filter(a => a.status === 'Scheduled').length === 0 ? (
+                      <div className="empty-state">
+                        <div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" width="36" height="36"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M3 9h18" stroke="currentColor" strokeWidth="1.5"/></svg></div>
+                        <div className="empty-title">No upcoming assignments</div>
+                        <div className="empty-desc">Create new assignments to get started</div>
+                      </div>
+                    ) : (
+                      assignments.filter(a => a.status === 'Scheduled').slice(0, 5).map(a => (
+                        <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                          <div><span style={{ fontWeight: 600 }}>{a.eventName}</span><span style={{ color: 'var(--muted)', marginLeft: 6 }}>{a.coverageType}</span></div>
+                          <span style={{ color: 'var(--muted)' }}>{a.dateTime.slice(0, 10)}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

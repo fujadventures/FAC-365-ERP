@@ -9,15 +9,14 @@ import { AIModal } from '@/components/modals/AIModal';
 import { EmployeeModal } from '@/components/modals/EmployeeModal';
 import { ProfileModal } from '@/components/modals/ProfileModal';
 import RequestFormModal from '@/components/modals/RequestFormModal';
-import { getAllowedModules } from '@/data/constants';
-import ExecutiveDashboard from '@/components/modules/ExecutiveDashboard';
+import { getAllowedModules, findNavItem } from '@/data/constants';
+import ManagerDashboard from '@/components/modules/ManagerDashboard';
 import Finance from '@/components/modules/Finance';
 import HR from '@/components/modules/HR';
 import Marketing from '@/components/modules/Marketing';
 import Training from '@/components/modules/Training';
 import Assets from '@/components/modules/Assets';
 import Projects from '@/components/modules/Projects';
-import Documents from '@/components/modules/Documents';
 import Administration from '@/components/modules/Administration';
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 import PlannerView from '@/components/modules/Planner';
@@ -27,13 +26,12 @@ import KPIModule from '@/components/modules/KPIModule';
 import Exploration from '@/components/modules/Exploration';
 import Destination from '@/components/modules/Destination';
 import IT from '@/components/modules/IT';
-import Oracle from '@/components/modules/Oracle';
 import Requests from '@/components/modules/Requests';
-
 import Services from '@/components/modules/Services';
 import AdminPanel from '@/components/modules/AdminPanel';
 import EmployeeStrategy from '@/components/modules/EmployeeStrategy';
 import WorkReport from '@/components/modules/WorkReport';
+import EmployeeDashboard from '@/components/modules/EmployeeDashboard';
 
 function LoginOverlay() {
   const { login, loggedIn } = useERP();
@@ -97,23 +95,23 @@ function ModuleContent() {
   const { activeModule, loggedIn, currentUser } = useERP();
   if (!loggedIn) return null;
   const allowedIds = currentUser ? getAllowedModules(currentUser.dept, currentUser.role) : [];
-  if (!allowedIds.includes(activeModule)) return <ExecutiveDashboard />;
+  const isMgr = currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin';
+  const mgrDash = isMgr ? <ManagerDashboard /> : <EmployeeDashboard />;
+  if (!allowedIds.includes(activeModule)) return mgrDash;
   switch (activeModule) {
-    case 'dashboard': return <ExecutiveDashboard />;
+    case 'dashboard': return mgrDash;
     case 'finance': return <Finance />;
     case 'hr': return <HR />;
     case 'marketing': return <Marketing />;
     case 'training': return <Training />;
     case 'assets': return <Assets />;
     case 'projects': return <Projects />;
-    case 'documents': return <Documents />;
     case 'administration': return <Administration />;
     case 'strategy': return <StrategyPlatform />;
     case 'planner': return <PlannerView />;
     case 'exploration': return <Exploration />;
     case 'destination': return <Destination />;
     case 'it': return <IT />;
-    case 'oracle': return <Oracle />;
     case 'requests': return <Requests />;
     case 'adventure': return <Assets />;
     case 'services': return <Services />;
@@ -123,7 +121,7 @@ function ModuleContent() {
     case 'photographers': return <Photographers />;
     case 'kpi': return <KPIModule />;
     case 'work-report': return <WorkReport />;
-    default: return <ExecutiveDashboard />;
+    default: return mgrDash;
   }
 }
 
@@ -131,7 +129,7 @@ export default function ClientApp() {
   const { loggedIn } = useERP();
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
-  if (!mounted) return null;
+  if (!mounted) return <div className="app-loading"><div className="app-loading-spinner"><div className="spinner-ring"></div><div className="app-loading-text">Loading...</div></div></div>;
   return (
     <>
       <LoginOverlay />

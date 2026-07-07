@@ -21,6 +21,7 @@ import type {
   Employee, Permit, Project, ProjectTask, Asset, InventoryTransaction,
   Course, LPO, BudgetItem, Campaign, SocialPost, HRRequest, Fine,
   ModuleId, PettyCashEntry, SystemUser, ERPRequest, Notification, AuditLog, RequestComment, SharedFile,
+  FinanceBudget, BudgetHistoryEntry,
 } from '@/types';
 import { USERS } from '@/data/users';
 import { EMPLOYEES } from '@/data/employees';
@@ -76,6 +77,8 @@ interface ERPState {
   profileModalOpen: boolean;
   sharedFiles: SharedFile[];
   crossModuleData: Record<string, any>;
+  deptBudgets: FinanceBudget[];
+  budgetHistory: BudgetHistoryEntry[];
 }
 
 interface ERPActions {
@@ -150,6 +153,8 @@ interface ERPActions {
   deleteSharedFile: (id: string) => void;
   setCrossModuleData: (key: string, data: any) => void;
   getCrossModuleData: (key: string) => any;
+  syncDeptBudgets: (budgets: FinanceBudget[]) => void;
+  syncBudgetHistory: (history: BudgetHistoryEntry[]) => void;
 }
 
 const ERPContext = createContext<(ERPState & ERPActions) | null>(null);
@@ -199,6 +204,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     profileModalOpen: false,
     sharedFiles: [],
     crossModuleData: {},
+    deptBudgets: (() => { try { const s = localStorage.getItem('fin_budgets_v2'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    budgetHistory: (() => { try { const s = localStorage.getItem('fin_history_v2'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
   });
 
   // Auto-login from localStorage
@@ -732,6 +739,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return state.crossModuleData[key];
   }, [state.crossModuleData]);
 
+  const syncDeptBudgets = useCallback((budgets: FinanceBudget[]) => {
+    setState(s => ({ ...s, deptBudgets: budgets }));
+  }, []);
+
+  const syncBudgetHistory = useCallback((history: BudgetHistoryEntry[]) => {
+    setState(s => ({ ...s, budgetHistory: history }));
+  }, []);
+
   // Load shared files from localStorage on mount
   useEffect(() => {
     try {
@@ -764,6 +779,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       openProfileModal, closeProfileModal,
       updateCurrentUser,
       uploadFile, deleteSharedFile, setCrossModuleData, getCrossModuleData,
+      syncDeptBudgets, syncBudgetHistory,
     }}>
       {children}
     </ERPContext.Provider>

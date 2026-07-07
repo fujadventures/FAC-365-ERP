@@ -157,90 +157,187 @@ export default function PlannerView() {
 
     {/* === DASHBOARD === */}
     {tab === 'dashboard' && <div>
-      {/* Summary cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {[
-          { l: "Today's Tasks", v: todayTasks.length, c: BRAND.teal, ic: '📅' },
-          { l: 'Upcoming', v: upcoming.length, c: BRAND.indigo, ic: '⏰' },
-          { l: 'Overdue', v: overdue.length, c: BRAND.crimson, ic: '⚠️' },
-          { l: 'Completed', v: completed.length, c: BRAND.green, ic: '✅' },
-          { l: 'Productivity', v: prodPct + '%', c: prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson, ic: '📊' },
-          { l: "Today's Meetings", v: todayMeetings.length, c: BRAND.burnt, ic: '🤝' },
-        ].map(s => (
-          <div key={s.l} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${s.c}`, background: `linear-gradient(135deg, ${s.c}06, transparent)` }}>
-            <div style={{ fontSize: 20, fontWeight: 900, color: s.c }}>{s.v}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{s.ic} {s.l}</div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:16}}>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Today's Tasks</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#DFEEF3',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#005172" strokeWidth="1.5" style={{width:15,height:15}}><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>
+            </div>
           </div>
-        ))}
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{todayTasks.length}</div>
+          <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Due today</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Upcoming</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#F3E3DC',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#A85622" strokeWidth="1.5" style={{width:15,height:15}}><path d="M12 21s7-5.2 7-11a7 7 0 00-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{upcoming.length}</div>
+          <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Future tasks</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Overdue</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#FCE8E8',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#C53030" strokeWidth="1.5" style={{width:15,height:15}}><path d="M12 21s7-5.2 7-11a7 7 0 00-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{overdue.length}</div>
+          <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Overdue</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Completed</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#0F4A31,#1A6B4A)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#1A6B4A" strokeWidth="1.5" style={{width:15,height:15}}><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{completed.length}</div>
+          <div style={{fontSize:10,color:'#8A8670',marginTop:4,fontFamily:"'Poppins',sans-serif"}}>Completed</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Productivity</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#4E4B20,#6E6A28)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#6E6A28" strokeWidth="1.5" style={{width:15,height:15}}><path d="M4 20V10M11 20V4M18 20v-7" strokeLinecap="round"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{prodPct}%</div>
+          <div style={{fontSize:10,color:'#8A8670',marginTop:4,fontFamily:"'Poppins',sans-serif"}}>{completed.length}/{tasks.length}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Today's Meetings</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#3B3DB8,#6366F1)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{todayMeetings.length}</div>
+          <div style={{fontSize:10,color:'#8A8670',marginTop:4,fontFamily:"'Poppins',sans-serif"}}>Scheduled</div>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 14, marginBottom: 14 }}>
-        {/* Today's Tasks + Overdue */}
         <div>
-          <div className="section-label" style={{ marginBottom: 8, fontSize: 12 }}>Today's Tasks ({todayTasks.length})</div>
-          {todayTasks.length === 0 ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>No tasks for today. Enjoy your day! 🌟</div> :
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {todayTasks.map(t => {
-                const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#6E6A28' : '#6B7280';
-                return <div key={t.id} className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${pColor}` }}>
-                  <input type="checkbox" checked={t.status === 'Completed'} onChange={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: x.status === 'Completed' ? 'Not Started' : 'Completed' } : x))} style={{ cursor: 'pointer' }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, textDecoration: t.status === 'Completed' ? 'line-through' : 'none', color: t.status === 'Completed' ? 'var(--text-sub)' : 'var(--text-main)' }}>{t.title}</div>
-                    <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
-                  </div>
-                  <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
-                  <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#B83030', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
-                </div>;
-              })}
-            </div>
-          }
-          {overdue.length > 0 && <div style={{ marginTop: 12 }}>
-            <div className="section-label" style={{ marginBottom: 6, fontSize: 12, color: BRAND.crimson }}>⚠ Overdue ({overdue.length})</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {overdue.slice(0, 5).map(t => (
-                <div key={t.id} style={{ fontSize: 11, padding: '6px 10px', background: BRAND.crimson + '08', borderRadius: 6, borderLeft: `2px solid ${BRAND.crimson}`, display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontWeight: 600 }}>{t.title}</span>
-                  <span style={{ color: 'var(--text-sub)' }}>{t.dueDate}</span>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+            <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Today's Tasks ({todayTasks.length})</div>
+            <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Tasks due today</div>
+          </div>
+
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Today</div>
+                <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>{todayTasks.length} tasks due today</div>
+              </div>
+            <div>
+              {todayTasks.length === 0 ? (
+                <div style={{textAlign:'center',padding:20,fontSize:11,color:'#8A8670'}}>
+                  <div style={{marginBottom:8}}><svg viewBox="0 0 24 24" fill="none" width="36" height="36"><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z" stroke="currentColor" strokeWidth="1.5"/><path d="M9.5 11l1.8 1.8L15 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
+                  <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:4}}>No tasks for today</div>
+                  <div style={{fontSize:10,color:'#8A8670'}}>Enjoy your day!</div>
                 </div>
-              ))}
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {todayTasks.map(t => {
+                    const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#6E6A28' : '#6B7280';
+                    return <div key={t.id} style={{background:'rgba(255,255,255,0.78)', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${pColor}`, borderRadius:14}}>
+                      <input type="checkbox" checked={t.status === 'Completed'} onChange={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: x.status === 'Completed' ? 'Not Started' : 'Completed' } : x))} style={{ cursor: 'pointer' }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, textDecoration: t.status === 'Completed' ? 'line-through' : 'none', color: t.status === 'Completed' ? 'var(--text-sub)' : 'var(--text-main)' }}>{t.title}</div>
+                        <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
+                      </div>
+                      <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
+                      <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#B83030', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
+                    </div>;
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {overdue.length > 0 && <div style={{ marginTop: 12 }}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+              <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Overdue ({overdue.length})</div>
+              <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Tasks past due date</div>
+            </div>
+            <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Overdue Tasks</div>
+                <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>{overdue.length} tasks overdue</div>
+              </div>
+              <div>
+                {overdue.slice(0, 5).map(t => (
+                  <div key={t.id} style={{ fontSize: 11, padding: '6px 10px', background: BRAND.crimson + '08', borderRadius: 6, borderLeft: `2px solid ${BRAND.crimson}`, display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ fontWeight: 600 }}>{t.title}</span>
+                    <span style={{ color: 'var(--text-sub)' }}>{t.dueDate}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>}
         </div>
 
-        {/* Today's Meetings + Productivity */}
         <div>
-          <div className="section-label" style={{ marginBottom: 8, fontSize: 12 }}>Today's Meetings ({todayMeetings.length})</div>
-          {todayMeetings.length === 0 ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>No meetings today.</div> :
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {todayMeetings.map(m => (
-                <div key={m.id} className="card" style={{ padding: '10px 12px', borderLeft: `3px solid ${BRAND.burnt}`, fontSize: 11 }}>
-                  <div style={{ fontWeight: 700 }}>{m.title}</div>
-                  <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
-                  <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                    <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                    <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: '#B83030', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          }
-          {/* Category chart */}
-          <div className="card" style={{ padding: 14, marginTop: 12 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 8 }}>Tasks by Category</div>
-            {catData.map(c => c.v > 0 && <div key={c.l} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-              <span style={{ fontSize: 10, width: 70, fontWeight: 500, color: 'var(--text-sub)' }}>{c.l}</span>
-              <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'var(--border)', overflow: 'hidden' }}>
-                <div style={{ width: (c.v / catMax * 100) + '%', height: '100%', background: c.c, borderRadius: 3 }} />
-              </div>
-              <span style={{ fontSize: 10, fontWeight: 700, minWidth: 20, textAlign: 'right' }}>{c.v}</span>
-            </div>)}
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+            <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Today's Meetings ({todayMeetings.length})</div>
+            <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Meetings scheduled today</div>
           </div>
-          {/* Productivity circle */}
-          <div className="card" style={{ padding: 14, marginTop: 12, display: 'flex', alignItems: 'center', gap: 14 }}>
-            <PctCircle pct={prodPct} color={prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson} size={48} strokeW={3} />
+
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Today</div>
+                <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>{todayMeetings.length} meetings today</div>
+              </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800, color: BRAND.navy }}>Overall Productivity</div>
-              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{completed.length} of {tasks.length} tasks completed</div>
+              {todayMeetings.length === 0 ? (
+                <div style={{textAlign:'center',padding:20,fontSize:11,color:'#8A8670'}}>
+                  <div style={{marginBottom:8}}><svg viewBox="0 0 24 24" fill="none" width="36" height="36"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5"/><path d="M3 9h18" stroke="currentColor" strokeWidth="1.5"/></svg></div>
+                  <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:4}}>No meetings today</div>
+                  <div style={{fontSize:10,color:'#8A8670'}}>Schedule a meeting to get started</div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {todayMeetings.map(m => (
+                    <div key={m.id} style={{background:'rgba(255,255,255,0.78)', padding: '10px 12px', borderLeft: `3px solid ${BRAND.burnt}`, fontSize: 11, borderRadius:14}}>
+                      <div style={{ fontWeight: 700 }}>{m.title}</div>
+                      <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
+                      <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                        <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
+                        <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: '#B83030', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',marginTop:12}}>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Tasks by Category</div>
+                <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>Category distribution</div>
+              </div>
+            <div>
+              {catData.map(c => c.v > 0 && <div key={c.l} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                <span style={{ fontSize: 10, width: 70, fontWeight: 500, color: 'var(--text-sub)' }}>{c.l}</span>
+                <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'var(--border)', overflow: 'hidden' }}>
+                  <div style={{ width: (c.v / catMax * 100) + '%', height: '100%', background: c.c, borderRadius: 3 }} />
+                </div>
+                <span style={{ fontSize: 10, fontWeight: 700, minWidth: 20, textAlign: 'right' }}>{c.v}</span>
+              </div>)}
+            </div>
+          </div>
+
+          <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',marginTop:12}}>
+              <div>
+                <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Overall Productivity</div>
+                <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>{completed.length} of {tasks.length} tasks completed</div>
+              </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 14px 14px' }}>
+              <PctCircle pct={prodPct} color={prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson} size={64} strokeW={4} />
             </div>
           </div>
         </div>

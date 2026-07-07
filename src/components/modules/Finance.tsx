@@ -5,7 +5,7 @@ import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
-import DeptEmployees from '@/components/ui/DeptEmployees';
+
 import type { CalEventType } from '@/components/ui/CalendarView';
 import {
   INITIAL_LPO_DATA, INITIAL_BUDGET_DATA, INITIAL_FINANCE_BUDGETS,
@@ -23,13 +23,13 @@ type View = 'dashboard' | 'budget' | 'lpos' | 'purchases' | 'pettycash' | 'calen
 type LPOView = 'all' | 'pending' | 'approved' | 'paid';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '' },
-  { id: 'budget', label: 'Budget', icon: '' },
-  { id: 'lpos', label: 'LPO System', icon: '' },
-  { id: 'purchases', label: 'Purchase Requests', icon: '' },
-  { id: 'pettycash', label: 'Petty Cash', icon: '' },
-  { id: 'calendar', label: 'Calendar', icon: '' },
-  { id: 'activity', label: 'Activity Log', icon: '' },
+  { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>' },
+  { id: 'budget', label: 'Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2.5 5.5A1.5 1.5 0 014 4h4.59a1.5 1.5 0 011.06.44l1.35 1.35a1.5 1.5 0 001.06.44H16a1.5 1.5 0 011.5 1.5v8.27A1.5 1.5 0 0116 17.5H4A1.5 1.5 0 012.5 16V5.5z"/></svg>' },
+  { id: 'lpos', label: 'LPO System', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4.5 3A1.5 1.5 0 016 1.5h5.59a1.5 1.5 0 011.06.44l3.41 3.41a1.5 1.5 0 01.44 1.06V17A1.5 1.5 0 0115 18.5H6A1.5 1.5 0 014.5 17V3z"/><path d="M6.5 8.5h7M6.5 11.5h7M6.5 14.5h4"/></svg>' },
+  { id: 'purchases', label: 'Purchase Requests', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M6 15l-4-4 4-4M14 15l4-4-4-4M2 11h16"/></svg>' },
+  { id: 'pettycash', label: 'Petty Cash', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 17h16M6 13V7M10 13V4M14 13V9M18 13V5"/></svg>' },
+  { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2.5" y="4.5" width="15" height="13" rx="2"/><path d="M2.5 8.5h15M6 2v4M14 2v4"/></svg>' },
+  { id: 'activity', label: 'Activity Log', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5V10l3 2"/></svg>' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -67,7 +67,7 @@ const defaultBudget = (dept: string): FinanceBudget => ({
 });
 
 export default function Finance() {
-  const { currentUser } = useERP();
+  const { currentUser, syncDeptBudgets, syncBudgetHistory } = useERP();
   const [view, setView] = useState<View>('dashboard');
   const [lpoFilter, setLpoFilter] = useState<LPOView>('all');
   const [budgets, setBudgets] = useState<FinanceBudget[]>(() => loadPersisted(LS.BUDGETS, INITIAL_FINANCE_BUDGETS));
@@ -85,6 +85,7 @@ export default function Finance() {
 
   const [showForm, setShowForm] = useState<'budget' | 'lpo' | 'purchase' | 'petty-topup' | 'petty-expense' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [budgetFormDept, setBudgetFormDept] = useState<string | null>(null);
   const [calMonth, setCalMonth] = useState(new Date().getMonth());
   const [calYear, setCalYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -93,9 +94,9 @@ export default function Finance() {
   const [budgetDeptFilter, setBudgetDeptFilter] = useState<string | null>(null);
   const [purchaseFilter, setPurchaseFilter] = useState('');
 
-  useEffect(() => { savePersisted(LS.BUDGETS, budgets); }, [budgets]);
+  useEffect(() => { savePersisted(LS.BUDGETS, budgets); syncDeptBudgets(budgets); }, [budgets, syncDeptBudgets]);
   useEffect(() => { savePersisted(LS.LPOS, lpos); }, [lpos]);
-  useEffect(() => { savePersisted(LS.HISTORY, budgetHistory); }, [budgetHistory]);
+  useEffect(() => { savePersisted(LS.HISTORY, budgetHistory); syncBudgetHistory(budgetHistory); }, [budgetHistory, syncBudgetHistory]);
   useEffect(() => { savePersisted(LS.ACTIVITIES, activities); }, [activities]);
   useEffect(() => { savePersisted(LS.CALENDAR, calendarEvents); }, [calendarEvents]);
   useEffect(() => { savePersisted(LS.PURCHASES, purchaseReqs); }, [purchaseReqs]);
@@ -198,119 +199,253 @@ export default function Finance() {
       <ModuleHeader moduleId="finance" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px',
-                border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-                background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
-                textAlign: 'left', transition: 'all .1s',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Finance</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>
+              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
+              <span style={{flex:1}}>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
           {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
             <>
-              <DeptEmployees dept="Finance" />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
+              {/* ── Quick Action Bar ── */}
+              <div className="filter-bar" style={{marginBottom:14}}>
+                {isFinanceAdmin && <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('budget'); }}> Create Budget</button>}
+                <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('lpo'); }}> New LPO</button>
+                <button className="btn-outline btn-sm" onClick={() => { setView('lpos'); setLpoFilter('pending'); }}> Pending LPOs ({pendingLPOs.length})</button>
+                <button className="btn-outline btn-sm" onClick={() => { setView('budget'); }}> Budget Overview</button>
+                <button className="btn-sm btn-ghost" onClick={() => { setView('activity'); }}> Activity Log</button>
+              </div>
+
+              {/* ── KPI Cards ── */}
+              <div className="kpi-grid">
                 {[
-                  { icon: '', value: formatCurrency(totalBudget), label: 'Total Budget', color: '#005172' },
-                  { icon: '', value: formatCurrency(totalUsed), label: 'Total Expenses', color: '#B83030' },
-                  { icon: '', value: pendingLPOs.length, label: 'Pending Approvals', color: '#EA580C' },
-                  { icon: '', value: activeLPOs.length, label: 'Active LPOs', color: '#1A6B4A' },
-                  { icon: '', value: formatCurrency(totalRemaining), label: 'Remaining Budget', color: '#4B471A' },
-                ].map(s => (
-                  <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{typeof s.value === 'number' ? s.value : s.value}</div>
-                    <div className="stat-lbl">{s.label}</div>
-                  </div>
+                  {cl:'k1', icon:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/>', label:'Total Budget', val:formatCurrency(totalBudget), sub:`${budgets.length} depts`, tag:`${totalBudget > 0 ? Math.round((totalUsed/totalBudget)*100) : 0}% used`, bar:totalBudget > 0 ? Math.min((totalUsed/totalBudget)*100,100) : 0, barColor:'var(--success)'},
+                  {cl:'k2', icon:'<path d="M4 20V10M11 20V4M18 20v-7"/>', label:'Total Expenses', val:formatCurrency(totalUsed), sub:`of ${formatCurrency(totalBudget)} budget`, tag:`${totalBudget > 0 ? Math.round((totalUsed/totalBudget)*100) : 0}%`, bar:totalBudget > 0 ? Math.min((totalUsed/totalBudget)*100,100) : 0, barColor:'var(--rust)'},
+                  {cl:'k3', icon:'<path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9"/>', label:'Remaining Budget', val:formatCurrency(totalRemaining), sub:`${formatCurrency(totalPending)} pending`, tag:`${totalBudget > 0 ? Math.round((totalRemaining/totalBudget)*100) : 0}% left`, bar:totalBudget > 0 ? Math.min((totalRemaining/totalBudget)*100,100) : 0, barColor:'var(--teal)'},
+                  {cl:'k4', icon:'<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M8 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2M8 5a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2"/><path d="M9 14l2 2 4-4"/>', label:'Pending Approvals', val:String(pendingLPOs.length), sub:`${lpos.length - pendingLPOs.length} processed`, tag:`${pendingLPOs.filter(l=>l.status==='Manager Approval').length} urgent`, tagCl:'tag-overdue'},
+                  {cl:'k5', icon:'<path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5"/>', label:'Active Purchase Orders', val:String(activeLPOs.length), sub:`${paidLPOs.length} paid`, tag:formatCurrency(activeLPOs.reduce((s,l)=>s+l.amount,0)), tagCl:'tag-approved'},
+                  {cl:'k6', icon:'<path d="M4 16.5A2.5 2.5 0 0 1 6.5 14H17c.8 0 1.5.7 1.5 1.5v5A2.5 2.5 0 0 1 16 23H8a2.5 2.5 0 0 1-2.5-2.5v-4z"/><path d="M8 14V8c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v6"/><path d="M12 14v5"/><path d="M10 18h4"/>', label:'Vendor Payments', val:formatCurrency(lpos.filter(l=>l.status==='Approved').reduce((s,l)=>s+l.amount,0)), sub:`${lpos.filter(l=>l.status==='Approved').length} approved`, tag:`${lpos.filter(l=>l.status==='Approved').length} due`, tagCl:'tag-overdue'},
+                  ].map(k => (
+                    <div className={`kpi-card ${k.cl}`} key={k.label}>
+                      <div className="kpi-top">
+                        <div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18" dangerouslySetInnerHTML={{__html:k.icon}} /></div>
+                        {k.tag && <span className={`status-tag ${k.tagCl||'tag-pending'}`} style={{fontSize:9}}>{k.tag}</span>}
+                      </div>
+                      <div className="kpi-label">{k.label}</div>
+                      <div className="kpi-value">{k.val}</div>
+                      <div className="kpi-trend trend-up">{k.sub}</div>
+                      {k.bar !== undefined && <div className="bar-track" style={{marginTop:6}}><div className="bar-fill" style={{width:`${k.bar}%`, background:k.barColor}} /></div>}
+                    </div>
                 ))}
               </div>
 
-              <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-                {isFinanceAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('budget'); }}> Create Budget</button>}
-                <button className="btn-primary" style={{ background: 'linear-gradient(135deg,#005172,#006B97)' }} onClick={() => { setEditId(null); setShowForm('lpo'); }}> New LPO</button>
-                <button className="btn-sm" onClick={() => { setView('lpos'); setLpoFilter('pending'); }}> Pending LPOs ({pendingLPOs.length})</button>
-                <button className="btn-sm" onClick={() => { setView('budget'); }}> Budget Overview</button>
+              {/* ── Section: Charts + Budget Utilization ── */}
+              <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+                <div className="section-title">Budgets &amp; Spending</div>
+                <div className="section-sub">Department allocation and expense tracking</div>
+              </div>
+              <div className="panel-row">
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Budget vs Expense</div><div className="panel-sub">Department allocation vs actual spend</div></div></div>
+                  <div className="bar-chart" style={{height:130, gap:5, padding:'8px 0'}}>
+                    {budgets.slice(0,8).map(b => { const maxA = Math.max(b.totalAllocated, ...budgets.map(x=>x.totalAllocated), 1); const aH = (b.totalAllocated/maxA)*100; const uH = (b.usedAmount/maxA)*100; return (
+                      <div key={b.department} className="bar-group">
+                        <div className="bar-pair"><div className="bar" style={{height:Math.max(4,aH),background:'var(--teal)',opacity:0.45,borderRadius:'3px 3px 0 0',flex:1}} /><div className="bar" style={{height:Math.max(4,uH),background:'var(--rust)',borderRadius:'3px 3px 0 0',flex:1}} /></div>
+                        <div className="bar-label" style={{fontSize:7.5,transform:'rotate(-35deg)',whiteSpace:'nowrap',marginTop:2}}>{b.department.length>7?b.department.slice(0,7)+'…':b.department}</div>
+                      </div>
+                    );})}
+                  </div>
+                  <div className="chart-legend"><span className="legend-dot" style={{background:'var(--teal)',opacity:0.45}} /><span className="legend-text">Allocated</span><span className="legend-dot" style={{background:'var(--rust)'}} /><span className="legend-text">Actual Spend</span></div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Monthly Expense Trend</div><div className="panel-sub">Paid LPOs (last 6 months)</div></div></div>
+                  <div className="bar-chart" style={{height:130, gap:3, padding:'8px 0', alignItems:'flex-end'}}>
+                    {(() => { const months=[]; const n=new Date(); for(let i=5;i>=0;i--){const d=new Date(n.getFullYear(),n.getMonth()-i,1);const total=lpos.filter(l=>{const ld=new Date(l.date);return ld.getMonth()===d.getMonth()&&ld.getFullYear()===d.getFullYear()&&l.status==='Paid'}).reduce((s,l)=>s+l.amount,0);months.push({month:monthNames[d.getMonth()].slice(0,3),total})} const maxM=Math.max(1,...months.map(m=>m.total)); return months.map((m,i)=>(
+                      <div key={i} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2,height:'100%',justifyContent:'flex-end'}}>
+                        <div style={{width:'100%',background:'linear-gradient(180deg,var(--teal),var(--teal-light))',borderRadius:'3px 3px 0 0',height:`${Math.max(6,(m.total/maxM)*110)}px`,transition:'height 0.3s',minHeight:4}} title={formatCurrency(m.total)} />
+                        <div style={{fontSize:8.5,color:'var(--text-muted)',whiteSpace:'nowrap'}}>{m.month}</div>
+                      </div>
+                    ));})()}
+                  </div>
+                  <div className="chart-legend"><span className="legend-dot" style={{background:'var(--teal)'}} /><span className="legend-text">Paid LPOs</span></div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Dept Budget Utilization</div><div className="panel-sub">Usage by department</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('budget')}>View All</button></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:6}}>
+                    {budgets.slice(0,7).map(b => { const pct = b.totalAllocated>0 ? Math.min((b.usedAmount/b.totalAllocated)*100,100) : 0; const bc = pct>90 ? 'var(--danger)' : pct>70 ? 'var(--warning)' : 'var(--success)'; return (
+                      <div key={b.department} style={{padding:'5px 0'}}>
+                        <div className="flex-between" style={{marginBottom:3}}><span style={{fontSize:10.5,fontWeight:600,color:'var(--text-dark)'}}>{b.department}</span><span style={{fontSize:10.5,fontWeight:700,color:bc}}>{pct.toFixed(0)}%</span></div>
+                        <div className="bar-track" style={{height:4}}><div className="bar-fill" style={{width:`${pct}%`,background:bc}} /></div>
+                        <div className="flex-between" style={{fontSize:9,color:'var(--text-soft)',marginTop:2}}><span>{formatCurrency(b.usedAmount)} / {formatCurrency(b.totalAllocated)}</span><span>{formatCurrency(b.remainingAmount)} left</span></div>
+                      </div>
+                    );})}
+                  </div>
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                {/* Department Budget Utilization */}
-                <div className="card">
-                  <div className="card-title"> Department Budget Utilization</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {budgets.slice(0, 7).map(b => {
-                      const pct = b.totalAllocated > 0 ? Math.min((b.usedAmount / b.totalAllocated) * 100, 100) : 0;
-                      const pctPending = b.totalAllocated > 0 ? (b.pendingAmount / b.totalAllocated) * 100 : 0;
-                      return (
-                        <div key={b.department}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{b.department}</span>
-                            <span style={{ color: 'var(--text-sub)' }}>{formatCurrency(b.usedAmount)} / {formatCurrency(b.totalAllocated)}</span>
-                          </div>
-                          <div style={{ height: 10, background: 'var(--border)', borderRadius: 6, overflow: 'hidden', position: 'relative' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#B83030' : pct > 70 ? '#EA580C' : '#1A6B4A', borderRadius: 6, transition: 'width .3s' }} />
-                            {pctPending > 0 && <div style={{ position: 'absolute', top: 0, left: `${pct}%`, height: '100%', width: `${pctPending}%`, background: '#FCD34D', opacity: 0.6, borderRadius: 6 }} title={`Pending: ${formatCurrency(b.pendingAmount)}`} />}
-                          </div>
-                          <div style={{ display: 'flex', gap: 8, fontSize: 9, color: 'var(--muted)', marginTop: 2 }}>
-                            <span>{pct.toFixed(0)}% used</span>
-                            {b.pendingAmount > 0 && <span>+{pctPending.toFixed(0)}% pending</span>}
-                            <span style={{ marginLeft: 'auto' }}>{formatCurrency(b.remainingAmount)} left</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <button className="btn-sm" style={{ marginTop: 10 }} onClick={() => setView('budget')}>View All Departments →</button>
+              {/* ── Section: Transactions + Categories + Payments ── */}
+              <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+                <div className="section-title">Transactions &amp; Categories</div>
+                <div className="section-sub">Recent activity and expense breakdown</div>
+              </div>
+              <div className="bottom-row">
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Recent Transactions</div><div className="panel-sub">Latest LPO activity</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('lpos')}>View All</button></div>
+                  {lpos.length > 0 ? lpos.slice(0,5).map(l => (
+                    <div key={l.id} className="list-item" style={{cursor:'pointer',padding:'7px 0'}} onClick={()=>setView('lpos')}>
+                      <div className="list-icon" style={{background:'var(--sand-soft)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5"/></svg></div>
+                      <div style={{flex:1,minWidth:0}}><div className="list-title" style={{fontSize:11.5}}>{l.supplier} — {l.description.slice(0,30)}</div><div className="list-meta" style={{fontSize:10}}>{l.id} · {l.date}</div></div>
+                      <div style={{textAlign:'right'}}><div style={{fontSize:11,fontWeight:700}}>{formatCurrency(l.amount)}</div>{statusBadge(l.status)}</div>
+                    </div>
+                  )) : <div className="empty-state" style={{padding:'20px 12px'}}><div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="22" height="22"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5"/></svg></div><div className="empty-title">No transactions yet</div><div className="empty-desc">Create your first LPO to get started</div></div>}
                 </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Expense Categories</div><div className="panel-sub">Spending breakdown</div></div></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:5}}>
+                    {(() => { const cats = ['Projects','HR','IT','Marketing','Operations','Administration']; const cts = cats.map(c => ({name:c,total:budgets.filter(b=>b.department===c).reduce((s,b)=>s+b.usedAmount,0)})); const gt = cts.reduce((s,c)=>s+c.total,0) || 1; const cc = ['#005172','#A85622','#4B471A','#C98A1B','#2E8B57','#B4432E']; return cts.map((c,i) => (
+                      <div key={c.name} className="legend-row" style={{padding:'5px 0'}}>
+                        <div className="legend-left" style={{fontSize:11.5}}><span className="legend-dot" style={{width:7,height:7,background:cc[i]}} /><span>{c.name}</span></div>
+                        <div className="flex" style={{gap:6,alignItems:'center'}}><div className="bar-track" style={{width:80,height:4}}><div className="bar-fill" style={{width:`${(c.total/gt)*100}%`,background:cc[i]}} /></div><span style={{fontSize:10.5,fontWeight:700,color:'var(--text-mid)',minWidth:35,textAlign:'right'}}>{((c.total/gt)*100).toFixed(0)}%</span><span style={{fontSize:10.5,fontWeight:600,color:'var(--text-dark)',minWidth:70,textAlign:'right'}}>{formatCurrency(c.total)}</span></div>
+                      </div>
+                    ));})()}
+                  </div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Upcoming Payments</div><div className="panel-sub">Approved LPOs awaiting payment</div></div></div>
+                  {lpos.filter(l=>l.status==='Approved').length > 0 ? lpos.filter(l=>l.status==='Approved').slice(0,5).map(l => (
+                    <div key={l.id} className="list-item" style={{padding:'7px 0'}}>
+                      <div className="list-icon" style={{background:'#F3E3DC',color:'var(--danger)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M4 16.5A2.5 2.5 0 0 1 6.5 14H17c.8 0 1.5.7 1.5 1.5v5A2.5 2.5 0 0 1 16 23H8a2.5 2.5 0 0 1-2.5-2.5v-4z"/><path d="M8 14V8c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v6"/></svg></div>
+                      <div style={{flex:1,minWidth:0}}><div className="list-title" style={{fontSize:11.5}}>{l.supplier}</div><div className="list-meta" style={{fontSize:10}}>{l.id} · {l.dept}</div></div>
+                      <div style={{textAlign:'right'}}><div style={{fontSize:11,fontWeight:700,color:'var(--danger)'}}>{formatCurrency(l.amount)}</div><span className="status-tag tag-overdue" style={{fontSize:9}}>Due Soon</span></div>
+                    </div>
+                  )) : <div className="empty-state" style={{padding:'20px 12px'}}><div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="22" height="22"><path d="M4 16.5A2.5 2.5 0 0 1 6.5 14H17c.8 0 1.5.7 1.5 1.5v5A2.5 2.5 0 0 1 16 23H8a2.5 2.5 0 0 1-2.5-2.5v-4z"/><path d="M8 14V8c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v6"/></svg></div><div className="empty-title">No pending payments</div><div className="empty-desc">All approved LPOs have been paid</div></div>}
+                </div>
+              </div>
 
-                {/* Recent LPO Activity */}
-                <div className="card">
-                  <div className="card-title"> Recent LPO Activity</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {lpos.slice(0, 5).map(l => (
-                      <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
-                        onClick={() => setView('lpos')}>
-                        <span style={{ fontSize: 20, color: l.status === 'Paid' ? '#1A6B4A' : l.status === 'Rejected' ? '#B83030' : '#005172' }}></span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.supplier} — {l.description.slice(0, 40)}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.id} · {l.date} · {formatCurrency(l.amount)}</div>
+              {/* ── Section: Workflow + Cash Flow + Health + Alerts ── */}
+              <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+                <div className="section-title">Pipeline &amp; Performance</div>
+                <div className="section-sub">Approval workflow, cash position and health metrics</div>
+              </div>
+              <div className="bottom-row">
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Approval Workflow</div><div className="panel-sub">LPO approval pipeline</div></div></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:4}}>
+                    {[
+                      {step:'Purchase Request', cnt:lpos.filter(l=>l.status==='Manager Approval'||l.status==='Draft').length, c:'var(--teal)'},
+                      {step:'Department Approval', cnt:lpos.filter(l=>l.status==='Manager Approval').length, c:'var(--rust)'},
+                      {step:'Finance Review', cnt:lpos.filter(l=>l.status==='Finance Approval').length, c:'var(--warning)'},
+                      {step:'Director Approval', cnt:lpos.filter(l=>l.status==='Approved').length, c:'var(--success)'},
+                      {step:'Completed', cnt:paidLPOs.length, c:'var(--success)'},
+                    ].map((s,i,arr) => (
+                      <div key={s.step}>
+                        <div className="flex-between" style={{gap:8}}>
+                          <div className="flex" style={{gap:8,alignItems:'center',flex:1}}>
+                            <div style={{width:18,height:18,borderRadius:'50%',background:s.c,display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:8,fontWeight:700,flexShrink:0}}>{i+1}</div>
+                            <span style={{fontSize:10.5,fontWeight:600,color:'var(--text-dark)'}}>{s.step}</span>
+                          </div>
+                          <span className="status-tag tag-pending" style={{fontSize:9,background:s.c+'20',color:s.c,marginLeft:0}}>{s.cnt}</span>
                         </div>
-                        {statusBadge(l.status)}
+                        {i < arr.length-1 && <div style={{width:1,height:8,background:'var(--border)',marginLeft:9}} />}
                       </div>
                     ))}
                   </div>
                 </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Cash Flow Summary</div><div className="panel-sub">Monthly overview</div></div></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:6}}>
+                    {[
+                      {label:'Cash In', val:formatCurrency(totalBudget), c:'var(--success)'},
+                      {label:'Cash Out', val:formatCurrency(totalUsed), c:'var(--danger)'},
+                      {label:'Net Cash Flow', val:formatCurrency(totalBudget-totalUsed), c:totalBudget>=totalUsed?'var(--success)':'var(--danger)'},
+                    ].map(cf => (
+                      <div key={cf.label} className="flex-between" style={{padding:'6px 0',borderBottom:'1px solid var(--border)'}}>
+                        <span style={{fontSize:11.5,fontWeight:600,color:'var(--text-dark)'}}>{cf.label}</span>
+                        <span style={{fontSize:13,fontWeight:800,color:cf.c}}>{cf.val}</span>
+                      </div>
+                    ))}
+                    <div className="flex-between" style={{marginTop:2}}>
+                      <span style={{fontSize:10,color:'var(--text-soft)'}}>Petty Cash</span>
+                      <span style={{fontSize:12,fontWeight:700}}>{formatCurrency(pettyCashBalance)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Financial Health</div><div className="panel-sub">Overall score &amp; alerts</div></div></div>
+                  <div className="flex" style={{gap:14,alignItems:'center',padding:'2px 0'}}>
+                    <div style={{position:'relative',width:72,height:72,flexShrink:0}}>
+                      <svg viewBox="0 0 36 36" style={{width:72,height:72}}><path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="var(--border)" strokeWidth="3"/><path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke={totalBudget>0&&totalUsed/totalBudget>0.8?'var(--warning)':'var(--success)'} strokeWidth="3" strokeDasharray={`${totalBudget>0?Math.min((1-totalUsed/totalBudget)*100,100):100},100`} strokeLinecap="round"/></svg>
+                      <div style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,fontWeight:900,color:totalBudget>0&&totalUsed/totalBudget>0.8?'var(--warning)':'var(--success)'}}>{totalBudget>0?Math.round((1-totalUsed/totalBudget)*100):100}%</div>
+                    </div>
+                    <div style={{flex:1}}>
+                      <div className="flex-between" style={{fontSize:9.5,marginBottom:3}}><span style={{color:'var(--text-soft)'}}>Budget Utilized</span><span className="fw-700">{totalBudget>0?Math.round((totalUsed/totalBudget)*100):0}%</span></div>
+                      <div className="bar-track" style={{height:3}}><div className="bar-fill" style={{width:`${totalBudget>0?Math.min((totalUsed/totalBudget)*100,100):0}%`,background:totalBudget>0&&totalUsed/totalBudget>0.8?'var(--warning)':'var(--success)'}} /></div>
+                      <div className="flex-between" style={{fontSize:9.5,marginTop:6,marginBottom:3}}><span style={{color:'var(--text-soft)'}}>Payment Completion</span><span className="fw-700">{lpos.length>0?Math.round((paidLPOs.length/lpos.length)*100):0}%</span></div>
+                      <div className="bar-track" style={{height:3}}><div className="bar-fill" style={{width:`${lpos.length>0?(paidLPOs.length/lpos.length)*100:0}%`,background:'var(--teal)'}} /></div>
+                      {budgets.filter(b=>b.totalAllocated>0&&(b.usedAmount/b.totalAllocated)>0.9).slice(0,1).map(b => (
+                        <div key={b.department} style={{fontSize:9.5,color:'var(--danger)',marginTop:6,display:'flex',alignItems:'center',gap:4}}><span>⚠</span> {b.department} at {((b.usedAmount/b.totalAllocated)*100).toFixed(0)}%</div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              {/* Activity Feed */}
-              <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title"> Recent Activity</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {activities.slice(0, 6).map(a => (
-                    <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <span style={{ fontSize: 14 }}>{a.type === 'Budget' ? '' : a.type === 'LPO' ? '' : a.type === 'Payment' ? '' : ''}</span>
-                        <div>
-                          <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{a.description}</span>
-                          <span style={{ color: 'var(--text-sub)', marginLeft: 6 }}>— {a.department}</span>
+              {/* ── Section: Insights + Activity ── */}
+              <div className="section-header" style={{marginTop:4,marginBottom:12}}>
+                <div className="section-title">Insights &amp; Activity</div>
+                <div className="section-sub">AI analysis and recent actions</div>
+              </div>
+              <div className="bottom-row">
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Finance Insights</div><div className="panel-sub">Key observations</div></div></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:5}}>
+                    {[
+                      totalBudget>0 && `Total budget ${formatCurrency(totalBudget)} across ${budgets.length} departments`,
+                      totalUsed>0 && `${formatCurrency(totalUsed)} spent (${totalBudget>0?Math.round((totalUsed/totalBudget)*100):0}% utilization)`,
+                      pendingLPOs.length>0 && `${pendingLPOs.length} LPO${pendingLPOs.length>1?'s':''} awaiting approval`,
+                      lpos.filter(l=>l.status==='Approved').length>0 && `${formatCurrency(lpos.filter(l=>l.status==='Approved').reduce((s,l)=>s+l.amount,0))} in approved payments due`,
+                      `Petty cash balance ${formatCurrency(pettyCashBalance)}`,
+                    ].filter(Boolean).map((ins,i) => (
+                      <div key={i} className="alert-item" style={{padding:'6px 10px'}}>
+                        <div style={{width:4,height:4,borderRadius:'50%',background:'var(--teal)',marginTop:4,flexShrink:0}} />
+                        <div style={{fontSize:10.5,color:'var(--text-main)',lineHeight:1.4}}>{ins}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Budget Alerts</div><div className="panel-sub">Departments near limits</div></div></div>
+                  <div style={{display:'flex',flexDirection:'column',gap:5}}>
+                    {budgets.filter(b=>b.totalAllocated>0&&(b.usedAmount/b.totalAllocated)>0.7).slice(0,4).map(b=>{const pct=(b.usedAmount/b.totalAllocated)*100;const over=pct>100;return (
+                      <div key={b.department} className="alert-item" style={over?{background:'#FDECEA',border:'1px solid #FECACA',padding:'6px 10px'}:{padding:'6px 10px'}}>
+                        <div style={{flex:1}}>
+                          <div className="flex-between"><span style={{fontSize:11,fontWeight:600}}>{b.department}</span><span className="status-tag" style={{background:over||pct>90?'#FDECEA':'#F7EFDD',color:over||pct>90?'var(--danger)':'var(--warning)',fontSize:8.5}}>{over?'Exceeded':`${pct.toFixed(0)}%`}</span></div>
+                          <div style={{fontSize:9.5,color:'var(--text-soft)',marginTop:1}}>{formatCurrency(b.usedAmount)} / {formatCurrency(b.totalAllocated)}</div>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <span style={{ color: 'var(--text-sub)', fontWeight: 600 }}>{formatCurrency(a.amount)}</span>
-                        <span style={{ color: 'var(--muted)', fontSize: 10 }}>{a.date}</span>
+                    )})}
+                    {budgets.filter(b=>b.totalAllocated>0&&(b.usedAmount/b.totalAllocated)>0.7).length===0 && <div className="empty-state" style={{padding:'16px 12px'}}><div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="20" height="20"><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9"/></svg></div><div className="empty-title" style={{fontSize:13}}>All budgets on track</div></div>}
+                  </div>
+                </div>
+                <div className="panel">
+                  <div className="panel-head"><div><div className="panel-title">Recent Activity</div><div className="panel-sub">Latest finance actions</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('activity')}>View All</button></div>
+                  <div className="activity-feed">
+                    {activities.length>0 ? activities.slice(0,6).map(a => (
+                      <div key={a.id} className="activity-item" style={{padding:'7px 0'}}>
+                        <div className="activity-dot" style={{width:6,height:6,background:a.type==='Budget'?'var(--teal)':a.type==='LPO'?'var(--rust)':a.type==='Payment'?'var(--success)':'var(--warning)',marginTop:4}} />
+                        <div className="activity-line">
+                          <div className="activity-text" style={{fontSize:11}}>{a.description}</div>
+                          <div className="activity-time" style={{fontSize:9.5}}>{a.date} · {a.user} · {formatCurrency(a.amount)}</div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )) : <div className="empty-state" style={{padding:'16px 12px'}}><div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" width="20" height="20"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5V10l3 2"/></svg></div><div className="empty-title" style={{fontSize:13}}>No recent activity</div><div className="empty-desc" style={{fontSize:11}}>Actions will appear as you use the module</div></div>}
+                  </div>
                 </div>
               </div>
             </>
@@ -373,15 +508,10 @@ export default function Finance() {
                         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                           {b ? statusBadge(b.status) : <span className="badge badge-gray" style={{ fontSize: 8 }}>No Budget</span>}
                           {isFinanceAdmin && (
-                            <button className="btn-sm" style={{ fontSize: 8, padding: '2px 6px' }}
-                              onClick={() => {
-                                if (b) { setEditId(b.id); setShowForm('budget'); }
-                                else {
-                                  const newB = { id: '', department: dept, fiscalYear: new Date().getFullYear(), fiscalMonth: 1, totalAllocated: 0, usedAmount: 0, remainingAmount: 0, pendingAmount: 0, status: 'Active' as const, description: '', attachmentName: '', attachmentData: '', createdBy: currentUser?.name || '', createdAt: today(), approvedBy: '', approvedAt: '' };
-                                  setBudgets(prev => [{ ...newB, id: `BGT-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
-                                  addActivity('Budget', `Budget created for ${dept}`, dept, 0, `New budget by ${currentUser?.name}`);
-                                }
-                              }}></button>
+                            <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', cursor: 'pointer' }}
+                              onClick={(e) => { e.stopPropagation(); setEditId(b?.id || null); setBudgetFormDept(b ? '' : dept); setShowForm('budget'); }}>
+                              {b ? 'Edit' : 'Create'}
+                            </button>
                           )}
                         </div>
                       </div>
@@ -848,15 +978,15 @@ export default function Finance() {
 
       {/* ─── FORMS ─── */}
       {showForm === 'budget' && (
-        <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} onSave={(b) => {
+        <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept} onSave={(b) => {
           if (editId) {
             setBudgets(prev => prev.map(x => x.id === editId ? b : x));
             setEditId(null);
           } else {
             setBudgets(prev => [{ ...b, id: `BGT-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
           }
-          setShowForm(null);
-        }} onClose={() => { setShowForm(null); setEditId(null); }} />
+          setShowForm(null); setBudgetFormDept(null);
+        }} onClose={() => { setShowForm(null); setEditId(null); setBudgetFormDept(null); }} />
       )}
 
       {showForm === 'lpo' && (
@@ -937,8 +1067,8 @@ export default function Finance() {
 }
 
 /* ── Budget Form ── */
-function BudgetForm({ editBudget, onSave, onClose }: { editBudget?: FinanceBudget | null; onSave: (b: FinanceBudget) => void; onClose: () => void }) {
-  const [department, setDepartment] = useState(editBudget?.department || '');
+function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: FinanceBudget | null; presetDept?: string | null; onSave: (b: FinanceBudget) => void; onClose: () => void }) {
+  const [department, setDepartment] = useState(editBudget?.department || presetDept || '');
   const [totalAllocated, setTotalAllocated] = useState(editBudget?.totalAllocated || 0);
   const [description, setDescription] = useState(editBudget?.description || '');
   const [fiscalYear, setFiscalYear] = useState(editBudget?.fiscalYear || new Date().getFullYear());

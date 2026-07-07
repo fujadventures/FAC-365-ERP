@@ -399,7 +399,8 @@ export type ModuleId =
   | 'photographers'
   | 'kpi'
   | 'work-report'
-  | 'planner';
+  | 'planner'
+  | 'reports';
 
 export interface NavItem {
   id: ModuleId;

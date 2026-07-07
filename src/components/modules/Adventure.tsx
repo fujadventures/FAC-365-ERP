@@ -156,21 +156,25 @@ export default function Adventure() {
       <ModuleHeader moduleId="adventure" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 165, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 7, width: '100%', padding: '8px 12px',
-                background: view === v.id ? 'rgba(26,107,74,0.12)' : 'transparent',
-                color: view === v.id ? '#1A6B4A' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 10.5, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Adventure</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => setView(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'climbing' && <><path d="M2 17l6-10 4 6 3-4 5 8" /></>}
+                {v.id === 'trekking' && <><path d="M6 17V9a4 4 0 0 1 4-4h0a4 4 0 0 1 4 4v8" /><path d="M6 17h8M6 13h8" /></>}
+                {v.id === 'safety' && <><path d="M10 2l6 3v4c0 4-3 8-6 9-3-1-6-5-6-9V5l6-3z" /></>}
+                {v.id === 'comms' && <><path d="M7 2v16M13 2v16M3 7h14M2 12h16" /><circle cx="10" cy="5" r="1" /></>}
+                {v.id === 'support' && <><path d="M16 5l-7 7" /><path d="M5 11l4 4" /><circle cx="16" cy="5" r="3" /><circle cx="5" cy="11" r="3" /></>}
+                {v.id === 'requests' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5" /></>}
+                {v.id === 'inspections' && <><rect x="5" y="3" width="10" height="14" rx="1" /><path d="M8 3V2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1" /><path d="M7 9l2 2 4-4" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
 
@@ -179,100 +183,120 @@ export default function Adventure() {
             <>
               <DeptEmployees dept="Adventure" />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Adventure Equipment Dashboard</div>
+                <div className="section-header" style={{ margin: 0 }}>
+                  <div className="section-title">Adventure Equipment Dashboard</div>
+                  <div className="section-sub">Overview of all adventure equipment and inventory</div>
+                </div>
                 <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('item'); }}>+ Add Equipment</button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 6 }}>
+              <div className="kpi-grid" style={{ marginBottom: 6 }}>
                 {[
                   { icon: '', val: itemsByCat('Climbing').reduce((s, a) => s + a.qty, 0), lbl: 'Climbing Equipment', color: '#1A6B4A' },
                   { icon: '', val: itemsByCat('Trekking & Outdoor').reduce((s, a) => s + a.qty, 0), lbl: 'Trekking & Outdoor Gear', color: '#EA580C' },
                   { icon: '', val: itemsByCat('Safety').reduce((s, a) => s + a.qty, 0), lbl: 'Safety Equipment', color: '#005172' },
                   { icon: '', val: itemsByCat('Communication & Tracking').reduce((s, a) => s + a.qty, 0), lbl: 'Communication & Tracking', color: '#6366F1' },
                   { icon: '', val: itemsByCat('Support').reduce((s, a) => s + a.qty, 0), lbl: 'Support Equipment', color: '#7A3B15' },
-                ].map(s => (
-                  <div key={s.lbl} className="stat-tile" style={{ borderTop: `3px solid ${s.color}`, cursor: 'pointer' }}
+                ].map((s, idx) => (
+                  <div key={s.lbl} className={`kpi-card k${idx + 1}`} style={{ cursor: 'pointer' }}
                     onClick={() => {
                       const v = s.lbl === 'Climbing Equipment' ? 'climbing' : s.lbl === 'Trekking & Outdoor Gear' ? 'trekking' : s.lbl === 'Safety Equipment' ? 'safety' : s.lbl === 'Communication & Tracking' ? 'comms' : 'support';
                       setView(v as View);
                     }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.val}</div>
-                    <div className="stat-lbl">{s.lbl}</div>
+                    <div className="kpi-top">
+                      <div className="kpi-icon" style={{ color: s.color }}>{s.icon}</div>
+                    </div>
+                    <div className="kpi-label">{s.lbl}</div>
+                    <div className="kpi-value" style={{ color: s.color }}>{s.val}</div>
                   </div>
                 ))}
               </div>
 
               {/* Quick actions */}
-              <div className="card" style={{ marginBottom: 16 }}>
-                <div className="card-title"> Quick Actions</div>
+              <div className="panel" style={{ marginBottom: 16 }}>
+                <div className="panel-head">
+                  <div>
+                    <div className="panel-title">Quick Actions</div>
+                    <div className="panel-sub">Common equipment management tasks</div>
+                  </div>
+                </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn-sm" onClick={() => { setEditId(null); setShowForm('item'); }}> Add Equipment</button>
-                  <button className="btn-sm" onClick={() => { setEditId(null); setShowForm('request'); }}> New Request</button>
-                  <button className="btn-sm" onClick={() => { setEditId(null); setShowForm('inspection'); }}> New Inspection</button>
+                  <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('item'); }}> Add Equipment</button>
+                  <button className="btn-secondary" onClick={() => { setEditId(null); setShowForm('request'); }}> New Request</button>
+                  <button className="btn-secondary" onClick={() => { setEditId(null); setShowForm('inspection'); }}> New Inspection</button>
                 </div>
               </div>
 
               {/* All Equipment — Excel Table View */}
-              <div className="card" style={{ padding: 0, marginBottom: 16 }}>
-                <div className="card-title" style={{ padding: '8px 12px', margin: 0, borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span> All Equipment ({items.length})</span>
+              <div className="panel" style={{ marginBottom: 16 }}>
+                <div className="panel-head">
+                  <div>
+                    <div className="panel-title">All Equipment ({items.length})</div>
+                    <div className="panel-sub">Equipment inventory with search</div>
+                  </div>
+                </div>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
                     <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} placeholder="Search equipment..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                   </div>
-                </div>
-                <div style={{ overflow: 'auto' }}>
-                  <div style={{ minWidth: 1400 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '65px 1.3fr 100px 110px 120px 45px 65px 65px 85px 100px 100px 100px 85px 80px', gap: 6, padding: '7px 10px', background: 'var(--row-hover)', fontSize: 8, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', borderBottom: '1px solid var(--border)' }}>
-                      <div>ID</div>
-                      <div>Name</div>
-                      <div>Category</div>
-                      <div>Subcategory</div>
-                      <div>Location</div>
-                      <div>Qty</div>
-                      <div>Condition</div>
-                      <div>Status</div>
-                      <div>Purch Date</div>
-                      <div>Purch Cost</div>
-                      <div>Curr Value</div>
-                      <div>Supplier</div>
-                      <div>Warranty</div>
-                      <div>Safety Cert</div>
-                    </div>
-                    {filteredItems.map(a => (
-                      <div key={a.id} onClick={() => setDetailItem(detailItem?.id === a.id ? null : a)}
-                        style={{ display: 'grid', gridTemplateColumns: '65px 1.3fr 100px 110px 120px 45px 65px 65px 85px 100px 100px 100px 85px 80px', gap: 6, padding: '7px 10px', borderBottom: '1px solid var(--border)', fontSize: 9, cursor: 'pointer', alignItems: 'center', transition: 'background .1s', background: detailItem?.id === a.id ? 'var(--row-hover)' : '' }}
-                        onMouseEnter={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = 'var(--row-hover)'; }}
-                        onMouseLeave={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = ''; }}>
-                        <div style={{ color: 'var(--muted)', fontSize: 8 }}>{a.id}</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
-                        <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.cat}</div>
-                        <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.subcat}</div>
-                        <div style={{ fontSize: 8 }}>{a.location}</div>
-                        <div style={{ fontWeight: 600 }}>{a.qty}</div>
-                        <div>{statusBadge(a.condition)}</div>
-                        <div>{statusBadge(a.status)}</div>
-                        <div style={{ color: 'var(--text-sub)', fontSize: 8 }}>{a.purchaseDate || '—'}</div>
-                        <div style={{ color: 'var(--text-sub)' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</div>
-                        <div style={{ fontWeight: 600 }}>{a.value ? formatCurrency(a.value) : '—'}</div>
-                        <div style={{ fontSize: 8 }}>{a.supplier || '—'}</div>
-                        <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.warranty || '—'}</div>
-                        <div style={{ fontSize: 8, color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry || '—'}</div>
+                  <div style={{ overflow: 'auto' }}>
+                    <div style={{ minWidth: 1400 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '65px 1.3fr 100px 110px 120px 45px 65px 65px 85px 100px 100px 100px 85px 80px', gap: 6, padding: '7px 10px', background: 'var(--row-hover)', fontSize: 8, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', borderBottom: '1px solid var(--border)' }}>
+                        <div>ID</div>
+                        <div>Name</div>
+                        <div>Category</div>
+                        <div>Subcategory</div>
+                        <div>Location</div>
+                        <div>Qty</div>
+                        <div>Condition</div>
+                        <div>Status</div>
+                        <div>Purch Date</div>
+                        <div>Purch Cost</div>
+                        <div>Curr Value</div>
+                        <div>Supplier</div>
+                        <div>Warranty</div>
+                        <div>Safety Cert</div>
                       </div>
-                    ))}
+                      {filteredItems.map(a => (
+                        <div key={a.id} onClick={() => setDetailItem(detailItem?.id === a.id ? null : a)}
+                          style={{ display: 'grid', gridTemplateColumns: '65px 1.3fr 100px 110px 120px 45px 65px 65px 85px 100px 100px 100px 85px 80px', gap: 6, padding: '7px 10px', borderBottom: '1px solid var(--border)', fontSize: 9, cursor: 'pointer', alignItems: 'center', transition: 'background .1s', background: detailItem?.id === a.id ? 'var(--row-hover)' : '' }}
+                          onMouseEnter={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = 'var(--row-hover)'; }}
+                          onMouseLeave={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = ''; }}>
+                          <div style={{ color: 'var(--muted)', fontSize: 8 }}>{a.id}</div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.cat}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.subcat}</div>
+                          <div style={{ fontSize: 8 }}>{a.location}</div>
+                          <div style={{ fontWeight: 600 }}>{a.qty}</div>
+                          <div>{statusBadge(a.condition)}</div>
+                          <div>{statusBadge(a.status)}</div>
+                          <div style={{ color: 'var(--text-sub)', fontSize: 8 }}>{a.purchaseDate || '—'}</div>
+                          <div style={{ color: 'var(--text-sub)' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</div>
+                          <div style={{ fontWeight: 600 }}>{a.value ? formatCurrency(a.value) : '—'}</div>
+                          <div style={{ fontSize: 8 }}>{a.supplier || '—'}</div>
+                          <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>{a.warranty || '—'}</div>
+                          <div style={{ fontSize: 8, color: a.safetyExpiry && a.safetyExpiry < today() ? '#DC2626' : '#1A6B4A' }}>{a.safetyExpiry || '—'}</div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                  {filteredItems.length === 0 && <div className="empty-state">
+                    <div className="empty-title">No equipment found</div>
+                    <div className="empty-desc">Try adjusting your search or add new equipment</div>
+                  </div>}
                 </div>
-                {filteredItems.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)', fontSize: 12 }}>No equipment found</div>}
               </div>
 
               {/* Selected Item Detail */}
               {detailItem && (
-                <div className="card" style={{ marginBottom: 16, border: '1px solid var(--border)', borderLeft: `4px solid ${detailItem.condition === 'New' || detailItem.condition === 'Good' ? '#1A6B4A' : detailItem.condition === 'Worn' ? '#EA580C' : '#DC2626'}` }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{detailItem.name} — Details</div>
+                <div className="panel" style={{ marginBottom: 16, borderLeft: `4px solid ${detailItem.condition === 'New' || detailItem.condition === 'Good' ? '#1A6B4A' : detailItem.condition === 'Worn' ? '#EA580C' : '#DC2626'}` }}>
+                  <div className="panel-head">
+                    <div>
+                      <div className="panel-title">{detailItem.name} — Details</div>
+                    </div>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(detailItem.id); setShowForm('item'); }}> Edit</button>
-                      <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(detailItem.id); }}> Inspect</button>
-                      <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => setDetailItem(null)}> Close</button>
+                      <button className="btn-sm" onClick={() => { setEditId(detailItem.id); setShowForm('item'); }}> Edit</button>
+                      <button className="btn-sm" onClick={() => { setShowForm('inspection'); setEditId(detailItem.id); }}> Inspect</button>
+                      <button className="btn-sm" onClick={() => setDetailItem(null)}> Close</button>
                     </div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, fontSize: 11 }}>
@@ -303,22 +327,31 @@ export default function Adventure() {
                   {detailItem.files && detailItem.files.length > 0 && (
                     <div style={{ marginTop: 8 }}>
                       <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 4 }}>Attachments</div>
-                      {detailItem.files.map((f, i) => <div key={i} style={{ fontSize: 10 }}>📎 {f.name}</div>)}
+                      {detailItem.files.map((f, i) => <div key={i} style={{ fontSize: 10 }}>{f.name}</div>)}
                     </div>
                   )}
                 </div>
               )}
 
               {/* Recent Activity */}
-              <div className="card">
-                <div className="card-title"> Recent Activity</div>
-                {history.slice(0, 5).map(h => (
-                  <div key={h.id} style={{ display: 'flex', gap: 8, padding: '4px 8px', borderRadius: 6, background: 'var(--row-hover)', marginBottom: 3, fontSize: 10 }}>
-                    <span>{h.action === 'Purchased' ? '' : h.action === 'Assigned' ? '' : h.action === 'Inspected' ? '' : h.action === 'Used in Trip' ? '' : h.action === 'Returned' ? '' : ''}</span>
-                    <div><span style={{ fontWeight: 500 }}>{h.action}: {h.assetName}</span> <span style={{ color: 'var(--muted)' }}>· {h.date} · {h.user}</span></div>
+              <div className="panel">
+                <div className="panel-head">
+                  <div>
+                    <div className="panel-title">Recent Activity</div>
+                    <div className="panel-sub">Latest equipment activity and history</div>
                   </div>
-                ))}
-                {history.length === 0 && <div style={{ fontSize: 11, color: 'var(--muted)', textAlign: 'center', padding: 12 }}>No activity yet</div>}
+                </div>
+                <div>
+                  {history.slice(0, 5).length > 0 ? history.slice(0, 5).map(h => (
+                    <div key={h.id} style={{ display: 'flex', gap: 8, padding: '4px 8px', borderRadius: 6, background: 'var(--row-hover)', marginBottom: 3, fontSize: 10 }}>
+                      <span>{h.action === 'Purchased' ? '' : h.action === 'Assigned' ? '' : h.action === 'Inspected' ? '' : h.action === 'Used in Trip' ? '' : h.action === 'Returned' ? '' : ''}</span>
+                      <div><span style={{ fontWeight: 500 }}>{h.action}: {h.assetName}</span> <span style={{ color: 'var(--muted)' }}>· {h.date} · {h.user}</span></div>
+                    </div>
+                  )) : <div className="empty-state">
+                    <div className="empty-title">No activity yet</div>
+                    <div className="empty-desc">Equipment activity will appear here</div>
+                  </div>}
+                </div>
               </div>
             </>
           )}

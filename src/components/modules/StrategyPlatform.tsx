@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { Target, Activity, Building2, BarChart3, TrendingUp, Award, ShieldAlert, CheckCircle, Clock, AlertCircle, Plus, Lightbulb, Gauge, Users } from 'lucide-react';
 import {
   STRATEGY_GOALS, STRATEGY_INITIATIVES, STRATEGY_KPIS,
   STRATEGY_NOTIFICATIONS, STRATEGY_AUDIT_LOGS,
@@ -10,6 +11,8 @@ import {
 import type { StrategyGoal, StrategyInitiative, StrategyKPI, StrategyNotification, AuditLogEntry, GoalStatus } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import KPIReport from '@/components/ui/KPIReport';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import { OPS_FRAMEWORK_SEED } from '@/data/ops_framework';
 
 type MenuId = 'dashboard' | 'strategic' | 'goals' | 'initiatives' | 'kpis' | 'organization' | 'operations' | 'processes' | 'improvement' | 'excellence' | 'risks' | 'digital' | 'innovation' | 'maturity' | 'compliance' | 'reports' | 'calendar' | 'evidence';
@@ -103,46 +106,53 @@ function FormModal({ title, onClose, onSave, children }: { title: string; onClos
 
 
 function Sidebar({ menu, setMenu, userName }: { menu: MenuId; setMenu: (m: MenuId) => void; userName: string }) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const icon = (id: MenuId) => {
+    switch (id) {
+      case 'dashboard': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>;
+      case 'strategic': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="10 2 3 7 10 12 17 7 10 2"/><polyline points="3 14 10 19 17 14"/><polyline points="3 10 10 15 17 10"/></svg>;
+      case 'goals': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="10" r="8"/><circle cx="10" cy="10" r="5"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg>;
+      case 'initiatives': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="4 2 18 10 4 18 4 2"/></svg>;
+      case 'kpis': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><line x1="3" y1="16" x2="3" y2="8"/><line x1="10" y1="16" x2="10" y2="4"/><line x1="17" y1="16" x2="17" y2="11"/></svg>;
+      case 'evidence': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 6h4l1-2h5a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/></svg>;
+      case 'organization': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="6" rx="1"/><rect x="12" y="12" width="5" height="6" rx="1"/></svg>;
+      case 'operations': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="10" cy="10" r="3"/><path d="M10 4V2M10 18v-2M4 10H2M18 10h-2M5.3 5.3L4 4M15.7 15.7l-1.3-1.3M5.3 14.7L4 16M15.7 4.3l-1.3 1.3"/></svg>;
+      case 'processes': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M2 5h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2"/><path d="M6 10v3a1 1 0 0 0 1 1h3"/><polyline points="14 12 17 15 14 18"/></svg>;
+      case 'improvement': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="18 4 11 11 8 8 2 14"/><polyline points="13 4 18 4 18 9"/></svg>;
+      case 'excellence': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><polygon points="10 2 12.5 7.5 18 8.5 14 12.5 15 18 10 15.5 5 18 6 12.5 2 8.5 7.5 7.5 10 2"/></svg>;
+      case 'risks': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 2l7 4v5c0 4-3 7-7 8-4-1-7-4-7-8V6l7-4z"/><circle cx="10" cy="12" r="1" fill="currentColor"/><line x1="10" y1="8" x2="10" y2="10"/></svg>;
+      case 'digital': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="4" y="3" width="12" height="10" rx="1.5"/><path d="M7 17h6M10 15v2"/></svg>;
+      case 'innovation': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 2v2M10 14v2M4 8H2M18 8h-2M5.3 5.3l-1-1M15.7 15.7l-1-1M15.7 5.3l-1 1M5.3 14.7l-1 1"/><circle cx="10" cy="9" r="4"/></svg>;
+      case 'maturity': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="5" y="3" width="10" height="14" rx="1"/><path d="M7 9l2 2 4-4"/></svg>;
+      case 'compliance': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M10 18s5-3 5-7V6l-5-2-5 2v5c0 4 5 7 5 7z"/><path d="M7.5 10l2 2 3-3"/></svg>;
+      case 'reports': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 3h6l4 4v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><polyline points="11 3 11 7 15 7"/></svg>;
+      case 'calendar': return <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="2" y="3" width="16" height="15" rx="1.5"/><line x1="2" y1="8" x2="18" y2="8"/><path d="M6 1v3M14 1v3"/></svg>;
+      default: return null;
+    }
+  };
   return (
-    <div style={{ width: 210, flexShrink: 0 }}>
-      <div style={{ background: `linear-gradient(135deg, ${BRAND.teal}, #003D55)`, borderRadius: 12, padding: 16, marginBottom: 8, color: '#fff', position: 'relative', overflow: 'hidden' }}>
-        <svg style={{ position: 'absolute', right: -10, bottom: -10, opacity: 0.08, width: 120, height: 80 }} viewBox="0 0 120 80">
-          <path d="M0 60 Q20 10 40 35 Q55 15 70 30 Q85 5 100 25 Q110 15 120 20 L120 80 L0 80 Z" fill="#fff" />
+    <nav className="module-nav">
+      <div style={{ background: `linear-gradient(135deg, ${BRAND.teal}, #003D55)`, borderRadius: 10, padding: 14, marginBottom: 8, color: '#fff', position: 'relative', overflow: 'hidden' }}>
+        <svg style={{ position: 'absolute', right: -10, bottom: -10, opacity: 0.08, width: 100, height: 60 }} viewBox="0 0 100 60">
+          <path d="M0 40 Q20 5 40 25 Q55 10 70 20 Q85 0 100 15 L100 60 L0 60 Z" fill="#fff" />
         </svg>
-        <div style={{ fontSize: 15, fontWeight: 900, letterSpacing: 0.5 }}>Fujairah Adventure</div>
-        <div style={{ fontSize: 9, opacity: 0.75, marginTop: 2 }}>Strategy & Performance Management</div>
-        <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-          <span className="badge" style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: 8, border: 'none' }}>2026</span>
-          <span className="badge" style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: 8, border: 'none' }}>{userName}</span>
-        </div>
+        <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: 0.3, position: 'relative' }}>Fujairah Adventure</div>
+        <div style={{ fontSize: 9, opacity: 0.75, marginTop: 1, position: 'relative' }}>Strategy & Performance Management</div>
       </div>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-        {Object.entries(GROUP_LABELS).map(([gid, glabel]) => {
-          const items = MENU.filter(m => m.group === gid);
-          const isOpen = !collapsed[gid];
-          return (
-            <div key={gid}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 14px 4px', cursor: 'pointer', userSelect: 'none' }}
-                onClick={() => setCollapsed(prev => ({ ...prev, [gid]: !prev[gid] }))}>
-                <span style={{ fontSize: 8, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1.5 }}>{glabel}</span>
-                <span style={{ fontSize: 13, fontWeight: 900, color: BRAND.burnt, transition: 'transform .15s', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}>{isOpen ? '−' : '+'}</span>
+      {Object.entries(GROUP_LABELS).map(([gid, glabel]) => {
+        const items = MENU.filter(m => m.group === gid);
+        return (
+          <div key={gid}>
+            <div className="mn-label">{glabel}</div>
+            {items.map(m => (
+              <div key={m.id} className={`mn-item${menu === m.id ? ' active' : ''}`} onClick={() => setMenu(m.id)}>
+                {icon(m.id)}
+                <span>{m.l}</span>
               </div>
-              {isOpen && items.map(m => (
-                <button key={m.id} onClick={() => setMenu(m.id)} style={{
-                  width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px',
-                  border: 'none', borderLeft: menu === m.id ? `3px solid ${BRAND.burnt}` : '3px solid transparent', cursor: 'pointer',
-                  background: menu === m.id ? `rgba(168,86,34,0.08)` : 'transparent',
-                  color: menu === m.id ? BRAND.burnt : 'var(--text-sub)',
-                  fontWeight: menu === m.id ? 700 : 500, fontSize: 11, fontFamily: FONT,
-                  textAlign: 'left', transition: 'all .12s',
-                }}><span style={{ fontSize: 13, width: 18, textAlign: 'center' }}>{m.icon}</span><span>{m.l}</span></button>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            ))}
+          </div>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -478,10 +488,15 @@ export default function StrategyPlatform() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, marginBottom: 16 }}>
         {orgUnits.map(u => (
-          <div key={u.name} className="card" style={{ padding: 14, borderTop: `3px solid ${u.color}`, position: 'relative', overflow: 'hidden' }}>
+          <div key={u.name} className="card" style={{ padding: 14, borderTop: `3px solid ${u.color}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <div style={{ fontSize: 12, fontWeight: 700 }}>{u.name}</div>
-              <span style={{ fontSize: 18 }}>{u.icon}</span>
+              <div style={{ width: 28, height: 28, borderRadius: 8, background: u.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', color: u.color }}>
+                {u.name === 'Strategy & Innovation' && <Target size={16} />}
+                {u.name === 'Operations' && <Activity size={16} />}
+                {u.name === 'Infrastructure Development' && <Building2 size={16} />}
+                {u.name === 'Support Services' && <Users size={16} />}
+              </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <PctCircle pct={u.score} color={u.color} size={40} />
@@ -514,7 +529,7 @@ export default function StrategyPlatform() {
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div className="section-label" style={{ margin: 0 }}>Due KPI Readings</div>
-            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '3px 8px' }} onClick={() => setReadingDrawer(true)}>+ Add Reading</button>
+            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff' }} onClick={() => setReadingDrawer(true)}><Plus size={12} /> Add Reading</button>
           </div>
           <div style={{ fontSize: 9, color: 'var(--muted)', marginBottom: 6 }}>Overdue: {overdueCount} · {dueReadings.length} upcoming</div>
           <div style={{ maxHeight: 180, overflow: 'auto' }}>
@@ -541,29 +556,25 @@ export default function StrategyPlatform() {
           }).slice(0, 6).map(d => {
             const dKpis = kpis.filter(k => k.ownerDept === d.id);
             const avg = dKpis.length ? Math.round(dKpis.reduce((s, k) => s + k.achievementPct, 0) / dKpis.length) : 0;
-            return <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ width: 24, height: 24, borderRadius: 6, background: d.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: d.color }}>{d.name[0]}</div>
-              <div style={{ flex: 1, fontSize: 11, fontWeight: 600 }}>{d.name}</div>
-              <div style={{ width: 60, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                <div style={{ height: '100%', width: avg + '%', background: avg >= 75 ? BRAND.green : avg >= 50 ? BRAND.amber : BRAND.crimson, borderRadius: 2 }} />
-              </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: avg >= 75 ? BRAND.green : avg >= 50 ? BRAND.amber : BRAND.crimson, width: 35, textAlign: 'right' }}>{avg}%</span>
-            </div>;
+            return <div key={d.id} className="project-row">
+                <div className="project-top"><span className="project-name">{d.name}</span><span className="project-pct">{avg}%</span></div>
+                <div className="bar-track"><div className="bar-fill" style={{width:avg+'%',background:avg>=75?'#1A6B4A':avg>=50?'#EA580C':'#B83030'}}></div></div>
+              </div>;
           })}
         </div>
         <div className="card" style={{ padding: 16 }}>
           <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Alerts & Risks</div>
           {alerts.length === 0 ? <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-sub)', fontSize: 12 }}>No critical alerts</div> :
-            alerts.map((a, i) => <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 6, borderRadius: 8,
-              background: a.s === 'Critical' ? `rgba(184,48,48,0.08)` : `rgba(234,88,12,0.08)`,
-              border: `1px solid ${a.s === 'Critical' ? 'rgba(184,48,48,0.2)' : 'rgba(234,88,12,0.2)'}`,
-            }}>
-              <div style={{ flex: 1, fontSize: 11 }}><strong>{a.l}</strong><div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{a.v}</div></div>
-              {sb(a.s)}
+            alerts.map((a, i) => <div key={i} className="list-item" style={{ padding: '8px 10px', marginBottom: 6, borderRadius: 8, border: `1px solid ${a.s === 'Critical' ? 'rgba(184,48,48,0.2)' : 'rgba(234,88,12,0.2)'}`, background: 'transparent' }}>
+              <div className="list-icon" style={{background:a.s==='Critical'?'#FCEAEA':'#FFF3E0',color:a.s==='Critical'?'#B83030':'#EA580C'}}>
+                {a.s==='Critical'?<ShieldAlert size={16} />:<AlertCircle size={16} />}
+              </div>
+              <div style={{ flex: 1, fontSize: 11 }}><div className="list-title">{a.l}</div><div className="list-meta">{a.v}</div></div>
+              <span className={`status-tag ${a.s === 'Critical' ? 'tag-rejected' : 'tag-pending'}`}>{a.s}</span>
             </div>)}
-          <div style={{ marginTop: 8, padding: '8px 12px', background: `rgba(0,81,114,0.06)`, borderRadius: 8, fontSize: 10, color: 'var(--text-sub)' }}>
-            <strong>AI Insights:</strong> {goals.filter(g => g.status === 'On Hold').length} goals on hold, {risks.filter(r => r.level === 'Critical').length} critical risks, {kpis.filter(k => k.achievementPct < 50).length} KPIs below target
+          <div className="list-item" style={{ padding: '8px 12px', borderRadius: 8, background: `rgba(0,81,114,0.06)`, border: 'none', marginTop: 4 }}>
+            <div className="list-icon" style={{background:'#DFEEF3',color:'#005172'}}><Lightbulb size={16} /></div>
+            <div style={{ flex: 1, fontSize: 10, color: 'var(--text-sub)' }}><div className="list-title">AI Insights</div><div className="list-meta">{goals.filter(g => g.status === 'On Hold').length} goals on hold, {risks.filter(r => r.level === 'Critical').length} critical risks, {kpis.filter(k => k.achievementPct < 50).length} KPIs below target</div></div>
           </div>
         </div>
       </div>
@@ -1142,6 +1153,7 @@ export default function StrategyPlatform() {
             <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 3, fontWeight: 500 }}>{card.ic} {card.l}</div>
           </div>
         ))}
+      <BudgetSummaryCard dept="Strategy" />
       </div>
 
       {/* Operations Framework Section Header */}

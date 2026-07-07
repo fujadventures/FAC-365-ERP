@@ -237,101 +237,164 @@ export default function EmployeeStrategy() {
     return <div>
       <DeptEmployees dept="Strategy" />
       {/* Toggle Header */}
-      <div className="card" style={{ padding: '12px 16px', marginBottom: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }} onClick={() => setAlignOpen(!alignOpen)}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #005172, #6366F1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#fff' }}></div>
-          <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>Organization Strategy Alignment</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>See how your work connects to organizational success — اضغط لعرض الاستراتيجية</div>
+      <div className="panel" style={{ marginBottom: 12 }}>
+        <div className="panel-head" style={{ cursor: 'pointer' }} onClick={() => setAlignOpen(!alignOpen)}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg, #005172, #6366F1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#fff' }}></div>
+            <div>
+              <div className="panel-title">Organization Strategy Alignment</div>
+              <div className="panel-sub">See how your work connects to organizational success — اضغط لعرض الاستراتيجية</div>
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: '4px 10px', borderRadius: 6, fontWeight: 600 }}>{alignOpen ? ' Enabled' : ' Disabled'}</span>
-          <span style={{ fontSize: 18, color: 'var(--text-sub)', transition: 'transform .2s', transform: alignOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+          <div className="panel-select" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: '4px 10px', borderRadius: 6, fontWeight: 600 }}>{alignOpen ? ' Enabled' : ' Disabled'}</span>
+            <span style={{ fontSize: 18, color: 'var(--text-sub)', transition: 'transform .2s', transform: alignOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+          </div>
         </div>
       </div>
 
       {alignOpen && <>
         {/* Cascading Alignment Flow */}
-        <div className="card" style={{ padding: '20px 24px', marginBottom: 16, background: 'linear-gradient(180deg, var(--card) 0%, rgba(99,102,241,0.03) 100%)', border: '1px solid var(--card-border)', borderRadius: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, position: 'relative' }}>
+        <div className="panel" style={{ marginBottom: 16 }}>
+          <div className="panel-head">
+            <div>
+              <div className="panel-title">Strategy Cascading</div>
+              <div className="panel-sub">Vision → Strategic Goals → Department Goals → Employee Objectives → Daily Tasks</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, position: 'relative', padding: '8px 0' }}>
             {cascade.map((item, i) => <div key={i} style={{ flex: 1, textAlign: 'center', position: 'relative' }}>
               <div style={{ width: 48, height: 48, borderRadius: 14, background: item.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', fontSize: 22, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', position: 'relative', zIndex: 2 }}>{item.icon}</div>
               <div style={{ fontSize: 10, fontWeight: 800, color: item.color, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{item.label}</div>
               <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.4, padding: '0 4px' }}>{item.val}</div>
-              {i < 4 && <div style={{ position: 'absolute', right: -12, top: 20, fontSize: 20, color: '#CBD5E1', zIndex: 1 }}></div>}
             </div>)}
-          </div>
-          <div style={{ marginTop: 14, padding: '10px 14px', background: 'rgba(99,102,241,0.06)', borderRadius: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-sub)' }}>
-             <strong>Strategy Cascading:</strong> Vision  Strategic Goals  Department Goals  Employee Objectives  Daily Tasks
           </div>
         </div>
 
         {/* Vision, Mission, Values Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
-          <div className="card" style={{ padding: 16, borderTop: '3px solid #005172' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#00517218', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#005172' }}>Vision — الرؤية</div>
+        <div className="panel-row" style={{ marginBottom: 16 }}>
+          <div className="panel" style={{ borderTop: '3px solid #005172' }}>
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Vision — الرؤية</div>
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.vision}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.visionEn}</div>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.vision}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.visionEn}</div>
+            </div>
           </div>
-          <div className="card" style={{ padding: 16, borderTop: '3px solid #1A6B4A' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#1A6B4A18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#1A6B4A' }}>Mission — الرسالة</div>
+          <div className="panel" style={{ borderTop: '3px solid #1A6B4A' }}>
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Mission — الرسالة</div>
+              </div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.mission}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.missionEn}</div>
+            <div>
+              <div style={{ fontSize: 11, color: 'var(--text-main)', lineHeight: 1.5, marginBottom: 4 }}>{org.mission}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.missionEn}</div>
+            </div>
           </div>
-          <div className="card" style={{ padding: 16, borderTop: '3px solid #A85622' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: '#A8562218', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}></div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#A85622' }}>Core Values — القيم</div>
+          <div className="panel" style={{ borderTop: '3px solid #A85622' }}>
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Core Values — القيم</div>
+              </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {org.values.map(v => <span key={v.en} className="badge" style={{ background: v.color + '15', color: v.color, fontSize: 9, padding: '4px 8px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span>{v.icon}</span><span>{v.en} | {v.ar}</span>
-              </span>)}
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {org.values.map(v => <span key={v.en} className="badge" style={{ background: v.color + '15', color: v.color, fontSize: 9, padding: '4px 8px', borderRadius: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <span>{v.icon}</span><span>{v.en} | {v.ar}</span>
+                </span>)}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Pillars & Objectives */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-          <div className="card" style={{ padding: 16 }}>
-            <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Strategic Pillars — الأعمدة الاستراتيجية</div>
-            {org.pillars.map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ width: 26, height: 26, borderRadius: 8, background: p.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{p.icon}</div>
-              <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{p.en}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{p.ar}</div></div>
-            </div>)}
+        <div className="panel-row" style={{ marginBottom: 16 }}>
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Strategic Pillars</div>
+                <div className="panel-sub">الأعمدة الاستراتيجية</div>
+              </div>
+            </div>
+            <div>
+              {org.pillars.map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ width: 26, height: 26, borderRadius: 8, background: p.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{p.icon}</div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{p.en}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{p.ar}</div></div>
+              </div>)}
+            </div>
           </div>
-          <div className="card" style={{ padding: 16 }}>
-            <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Strategic Objectives — الأهداف الاستراتيجية</div>
-            {org.objectives.map((o, i) => <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ fontSize: 16, flexShrink: 0 }}>{['', '', '', '', ''][i]}</span>
-              <span style={{ fontSize: 11 }}>{o}</span>
-            </div>)}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Strategic Objectives</div>
+                <div className="panel-sub">الأهداف الاستراتيجية</div>
+              </div>
+            </div>
+            <div>
+              {org.objectives.map((o, i) => <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: 16, flexShrink: 0 }}>{['', '', '', '', ''][i]}</span>
+                <span style={{ fontSize: 11 }}>{o}</span>
+              </div>)}
+            </div>
           </div>
         </div>
       </>}
 
       {/* Stats */}
-      <div className="card" style={{ padding: 16, marginBottom: 16 }}>
-        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> My Strategic Contribution — مساهمتي الاستراتيجية</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
-          <div className="stat-tile"><div className="stat-icon" style={{ background: '#6366F118', color: '#6366F1' }}></div><div className="stat-val">{oStats.total}</div><div className="stat-lbl">Objectives</div></div>
-          <div className="stat-tile"><div className="stat-icon" style={{ background: '#00517218', color: '#005172' }}></div><div className="stat-val">{kStats.total}</div><div className="stat-lbl">KPIs</div></div>
-          <div className="stat-tile"><div className="stat-icon" style={{ background: '#0D948818', color: '#0D9488' }}></div><div className="stat-val">{taskStats.total}</div><div className="stat-lbl">Tasks</div></div>
-          <div className="stat-tile"><div className="stat-icon" style={{ background: '#1A6B4A18', color: '#1A6B4A' }}></div><div className="stat-val">{perfScore}%</div><div className="stat-lbl">Perf Score</div></div>
-          <div className="stat-tile"><div className="stat-icon" style={{ background: '#A8562218', color: '#A85622' }}></div><div className="stat-val">{recogs.length}</div><div className="stat-lbl">Awards</div></div>
+      <div className="section-header">
+        <div className="section-title">My Strategic Contribution</div>
+        <div className="section-sub">مساهمتي الاستراتيجية</div>
+      </div>
+      <div className="kpi-grid">
+        <div className="kpi-card k1">
+          <div className="kpi-top">
+            <div className="kpi-icon" style={{ color: '#6366F1' }}></div>
+          </div>
+          <div className="kpi-label">Objectives</div>
+          <div className="kpi-value">{oStats.total}</div>
+        </div>
+        <div className="kpi-card k2">
+          <div className="kpi-top">
+            <div className="kpi-icon" style={{ color: '#005172' }}></div>
+          </div>
+          <div className="kpi-label">KPIs</div>
+          <div className="kpi-value">{kStats.total}</div>
+        </div>
+        <div className="kpi-card k3">
+          <div className="kpi-top">
+            <div className="kpi-icon" style={{ color: '#0D9488' }}></div>
+          </div>
+          <div className="kpi-label">Tasks</div>
+          <div className="kpi-value">{taskStats.total}</div>
+        </div>
+        <div className="kpi-card k4">
+          <div className="kpi-top">
+            <div className="kpi-icon" style={{ color: '#1A6B4A' }}></div>
+          </div>
+          <div className="kpi-label">Perf Score</div>
+          <div className="kpi-value">{perfScore}%</div>
+        </div>
+        <div className="kpi-card k5">
+          <div className="kpi-top">
+            <div className="kpi-icon" style={{ color: '#A85622' }}></div>
+          </div>
+          <div className="kpi-label">Awards</div>
+          <div className="kpi-value">{recogs.length}</div>
         </div>
       </div>
 
       {/* Annual Priorities */}
-      <div className="card" style={{ padding: 16 }}>
-        <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Annual Priorities 2026 — الأولويات السنوية</div>
+      <div className="panel">
+        <div className="panel-head">
+          <div>
+            <div className="panel-title">Annual Priorities 2026</div>
+            <div className="panel-sub">الأولويات السنوية</div>
+          </div>
+        </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
           {['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'].map((q, i) => (
             <div key={q} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>

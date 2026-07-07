@@ -136,20 +136,32 @@ export default function KPIModule() {
   };
 
   function Sidebar() {
-    return <div style={{ width: 160, flexShrink: 0 }}>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-        {MENU.map(m => (
-          <button key={m.id} onClick={() => setMenu(m.id)} style={{
-            width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px',
-            border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer',
-            background: menu === m.id ? 'rgba(99,102,241,0.1)' : 'transparent',
-            color: menu === m.id ? '#6366F1' : 'var(--text-sub)',
-            fontWeight: menu === m.id ? 700 : 500, fontSize: 11, fontFamily: 'inherit',
-            textAlign: 'left', transition: 'all .15s',
-          }}><span>{m.l}</span></button>
-        ))}
-      </div>
-    </div>;
+    const icon = (id: string) => {
+      switch (id) {
+        case 'dashboard': return <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>;
+        case 'library': return <><path d="M4 3h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M10 7v6M7 9l3-2 3 2" /></>;
+        case 'assignments': return <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5" /></>;
+        case 'my-kpis': return <><circle cx="10" cy="10" r="7" /><path d="M10 6v4l3 2" /></>;
+        case 'review': return <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></>;
+        case 'evaluation': return <><path d="M10 2l8 5H2l8-5z" /><rect x="4" y="7" width="12" height="10" rx="1" /></>;
+        case 'manager-dashboard': return <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>;
+        case 'hr-dashboard': return <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>;
+        case 'reports': return <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>;
+        case 'calendar': return <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>;
+        default: return null;
+      }
+    };
+    return <nav className="module-nav">
+      <div className="mn-label">KPI Module</div>
+      {MENU.map(m => (
+        <div key={m.id} className={`mn-item${menu === m.id ? ' active' : ''}`} onClick={() => setMenu(m.id)}>
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+            {icon(m.id)}
+          </svg>
+          <span>{m.l}</span>
+        </div>
+      ))}
+    </nav>;
   }
 
   function FormModal({ title, onClose, onSave, children }: { title: string; onClose: () => void; onSave: () => void; children: React.ReactNode }) {
@@ -225,9 +237,9 @@ export default function KPIModule() {
                       <div style={{ fontSize: 11, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
                       <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{f.date || ''}</div>
                     </div>
-                    {f.type?.startsWith('image/') && <img src={f.data} alt="" style={{ width: 32, height: 32, borderRadius: 4, objectFit: 'cover' }} />}
+                    {f.type?.startsWith('image/') && f.data && <img src={f.data} alt="" style={{ width: 32, height: 32, borderRadius: 4, objectFit: 'cover' }} />}
                     <div style={{ display: 'flex', gap: 4 }}>
-                      {(f.type?.startsWith('image/') || f.name?.endsWith('.pdf')) && (
+                      {(f.type?.startsWith('image/') || f.name?.endsWith('.pdf')) && f.data && (
                         <button className="btn-sm" style={{ fontSize: 8, padding: '2px 6px', background: '#dbeafe', color: '#1e40af' }} onClick={() => window.open(f.data, '_blank')}></button>
                       )}
                     </div>
@@ -252,44 +264,99 @@ export default function KPIModule() {
     const rating = getRating(avgScore);
 
     return <div>
-      {pageTitle('KPI & Performance Dashboard')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {[
-          { l: 'Active KPIs', v: activeKpis + '/' + totalKpis, c: '#6366F1' },
-          { l: 'Assignments', v: totalAssignments, c: '#005172' },
-          { l: 'Completed', v: completed, c: '#1A6B4A' },
-          { l: 'Pending Review', v: pendingReview, c: '#C8960A' },
-          { l: 'Overdue', v: overdue, c: '#DC2626' },
-          { l: 'Avg Score', v: avgScore, c: rating.color },
-        ].map(k => <div key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div className="stat-val" style={{ color: k.c }}>{k.v}</div><div className="stat-lbl">{k.l}</div></div>)}
+      <div style={{marginBottom:16}}>
+        <div style={{fontSize:16,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>KPI & Performance Dashboard</div>
+        <div style={{fontSize:10,color:'#8A8670',marginTop:2,fontFamily:"'Poppins',sans-serif"}}>Strategic alignment and performance tracking</div>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:16}}>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Active KPIs</div>
+            <div style={{width:28,height:28,borderRadius:7,background:'#E4EEF0',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><rect x="3" y="3" width="14" height="14" rx="2.5"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{activeKpis}/{totalKpis}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Assignments</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#0D9488,#14B8A6)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#0D9488" strokeWidth="1.5" style={{width:15,height:15}}><rect x="2" y="5" width="16" height="12" rx="2"/><path d="M2 10h16"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{totalAssignments}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Completed</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#1A6B4A,#22C55E)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#1A6B4A" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 17c3.5-2.5 6.5-5.5 6.5-9.5a6.5 6.5 0 10-13 0c0 4 3 7 6.5 9.5z"/><path d="M7.5 9l1.5 1.5L13 7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{completed}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Pending Review</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#C8960A,#EAB308)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#C8960A" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="10" cy="10" r="7.5"/><path d="M10 5v5l3 2" strokeLinecap="round"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{pendingReview}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Overdue</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#DC2626,#EF4444)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#DC2626" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 17s5.5-4 5.5-9a5.5 5.5 0 10-11 0c0 5 5.5 9 5.5 9z"/><circle cx="10" cy="8" r="2"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{overdue}</div>
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Avg Score</div>
+            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#6366F1,#818CF8)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><path d="M3 17V8M10 17V3M17 17v-6" strokeLinecap="round"/></svg>
+            </div>
+          </div>
+          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{avgScore}</div>
+        </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="section-label" style={{ margin: '0 0 10px' }}> KPI Completion Status</div>
-          {['Not Started', 'In Progress', 'Submitted', 'Approved', 'Completed', 'Overdue'].map(s => {
-            const cnt = assignments.filter(a => a.status === s).length;
-            const pct = assignments.length ? Math.round(cnt / assignments.length * 100) : 0;
-            return <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ flex: 1, fontSize: 11 }}>{sb(s)}</div>
-              <div style={{ width: 80, height: 4, background: 'var(--input-bg)', borderRadius: 2 }}><div style={{ height: '100%', width: pct + '%', background: hc(s), borderRadius: 2 }} /></div>
-              <span style={{ fontSize: 11, fontWeight: 700, width: 30, textAlign: 'right', color: hc(s) }}>{cnt}</span>
-            </div>;
-          })}
-        </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="section-label" style={{ margin: '0 0 10px' }}> Performance Rating</div>
-          <div style={{ textAlign: 'center', padding: '20px 0' }}>
-            <div style={{ fontSize: 42, fontWeight: 800, color: rating.color }}>{avgScore}</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: rating.color }}>{rating.label}</div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>KPI Completion Status</div>
+          <div style={{fontSize:10,color:'#8A8670',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Status distribution</div>
+          <div>
+            {['Not Started', 'In Progress', 'Submitted', 'Approved', 'Completed', 'Overdue'].map(s => {
+              const cnt = assignments.filter(a => a.status === s).length;
+              const pct = assignments.length ? Math.round(cnt / assignments.length * 100) : 0;
+              return <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ flex: 1, fontSize: 11 }}>{sb(s)}</div>
+                <div style={{ width: 80, height: 4, background: 'var(--input-bg)', borderRadius: 2 }}><div style={{ height: '100%', width: pct + '%', background: hc(s), borderRadius: 2 }} /></div>
+                <span style={{ fontSize: 11, fontWeight: 700, width: 30, textAlign: 'right', color: hc(s) }}>{cnt}</span>
+              </div>;
+            })}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {RATING_SCALE.map(r => (
-              <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
-                <div style={{ width: 10, height: 10, borderRadius: 3, background: r.color }} />
-                <span style={{ flex: 1, color: 'var(--text-sub)' }}>{r.min}-{r.max}%</span>
-                <span style={{ fontWeight: 600, color: r.color }}>{r.label}</span>
-              </div>
-            ))}
+        </div>
+        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+          <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Performance Rating</div>
+          <div style={{fontSize:10,color:'#8A8670',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Overall score rating</div>
+          <div>
+            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              <div style={{ fontSize: 42, fontWeight: 800, color: rating.color }}>{avgScore}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: rating.color }}>{rating.label}</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {RATING_SCALE.map(r => (
+                <div key={r.label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
+                  <div style={{ width: 10, height: 10, borderRadius: 3, background: r.color }} />
+                  <span style={{ flex: 1, color: 'var(--text-sub)' }}>{r.min}-{r.max}%</span>
+                  <span style={{ fontWeight: 600, color: r.color }}>{r.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>

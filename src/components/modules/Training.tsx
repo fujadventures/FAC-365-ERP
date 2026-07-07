@@ -6,6 +6,8 @@ import { ProgressBar } from '@/components/ui/Progress';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import {
   Trainer, Student, TrainingProgram, AttendanceRecord, Assessment, AssessmentResult,
@@ -235,82 +237,221 @@ export default function Training() {
       </ModuleHeader>
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setTab(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
-                background: tab === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: tab === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: tab === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left',
-              }}>
-                <span style={{ width: 16 }}></span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">Training</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item${tab === v.id ? ' active' : ''}`} onClick={() => setTab(v.id)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
+                {v.id === 'programs' && <><path d="M4 3h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M10 7v6M7 9l3-2 3 2" /></>}
+                {v.id === 'trainers' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
+                {v.id === 'students' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
+                {v.id === 'attendance' && <><rect x="5" y="3" width="10" height="14" rx="1" /><path d="M8 3V2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1" /><path d="M7 8h6M7 11h6M7 14h6" /></>}
+                {v.id === 'assessments' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5" /><path d="M7 11l2 2 4-4" /></>}
+                {v.id === 'certificates' && <><circle cx="10" cy="8" r="5" /><path d="M7 12l-2 5 5-2 5 2-2-5" /></>}
+                {v.id === 'materials' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
+                {v.id === 'revenue' && <><rect x="3" y="7" width="14" height="10" rx="1" /><circle cx="10" cy="11" r="2" /><path d="M3 7V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2" /></>}
+                {v.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
+                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+              </svg>
+              <span>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
 
           {/* ═══ DASHBOARD ═══ */}
           {tab === 'dashboard' && (
             <div>
-              <DeptEmployees dept="Training" />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
-                <StatCard label="Total Programs" value={programs.length} color="#005172" onClick={() => setTab('programs')} />
-                <StatCard label="Active Programs" value={activePrograms.length} color="#1A6B4A" />
-                <StatCard label="Total Students" value={totalStudents} color="#A85622" onClick={() => setTab('students')} />
-                <StatCard label="Total Revenue" value={'AED ' + num(totalRevenue)} color="#4B471A" onClick={() => setTab('revenue')} />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 24 }}>
-                <StatCard label="Total Trainers" value={totalTrainers} color="#6366F1" onClick={() => setTab('trainers')} />
-                <StatCard label="Certificates Issued" value={totalCerts} color="#0D9488" onClick={() => setTab('certificates')} />
-                <StatCard label="Attendance Rate" value={attendanceRate + '%'} color="#EA580C" />
-                <StatCard label="Success Rate" value={successRate + '%'} color="#1A6B4A" />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
-                <div className="card">
-                  <div className="card-title">Programs by Status</div>
-                  {[{ l: 'Draft', v: programs.filter(p => p.status === 'Draft').length, c: '#64748B' },
-                    { l: 'Active', v: programs.filter(p => p.status === 'Active').length, c: '#0D9488' },
-                    { l: 'Completed', v: programs.filter(p => p.status === 'Completed').length, c: '#005172' },
-                    { l: 'Archived', v: programs.filter(p => p.status === 'Archived').length, c: '#64748B' },
-                  ].map(s => (
-                    <div key={s.l} style={{ marginBottom: 8 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                        <span>{s.l}</span><span>{s.v}</span>
-                      </div>
-                      <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ width: programs.length > 0 ? (s.v / programs.length) * 100 + '%' : '0%', height: '100%', background: s.c, borderRadius: 4 }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="card">
-                  <div className="card-title">Upcoming Schedule</div>
-                  {upcomingPrograms.slice(0, 5).map(p => (
-                    <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
-                      <span style={{ fontWeight: 600 }}>{p.name}</span>
-                      <span style={{ color: 'var(--muted)' }}>{p.startDate}</span>
-                    </div>
-                  ))}
-                  {upcomingPrograms.length === 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>No upcoming programs</span>}
+              {/* Warm header */}
+              <div style={{background:'linear-gradient(135deg,#0D3B4A,#1A6B4A,#0D9488)',borderRadius:16,padding:'20px 24px',color:'#fff',position:'relative',overflow:'hidden',marginBottom:20}}>
+                <div style={{position:'absolute',top:0,right:0,width:200,height:200,background:'rgba(255,255,255,0.05)',borderRadius:'50%',transform:'translate(40%,-40%)'}} />
+                <div style={{position:'absolute',bottom:0,left:0,width:150,height:150,background:'rgba(255,255,255,0.04)',borderRadius:'50%',transform:'translate(-30%,30%)'}} />
+                <div style={{fontSize:22,fontWeight:800,fontFamily:'Poppins,sans-serif',marginBottom:4}}>Training Dashboard</div>
+                <div style={{fontSize:12,opacity:0.85,marginBottom:12}}>{today()} · {activePrograms.length} active programs · {totalStudents} students · {totalTrainers} trainers</div>
+                <div style={{display:'flex',gap:8}}>
+                  <button onClick={()=>setTab('programs')} style={{background:'rgba(255,255,255,0.22)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>+ New Program</button>
+                  <button onClick={()=>setTab('students')} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>Register Student</button>
+                  <button onClick={()=>setTab('attendance')} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>Mark Attendance</button>
+                  <button onClick={()=>setTab('certificates')} style={{background:'rgba(255,255,255,0.12)',border:'1px solid rgba(255,255,255,0.25)',borderRadius:20,padding:'6px 16px',color:'#fff',fontSize:11,fontWeight:600,cursor:'pointer',backdropFilter:'blur(4px)',WebkitBackdropFilter:'blur(4px)'}}>Issue Certificate</button>
                 </div>
               </div>
 
-              {expiringCerts.length > 0 && (
-                <div className="card" style={{ borderLeft: '4px solid #C53030', marginBottom: 20 }}>
-                  <div className="card-title">Expiring Certificates ({expiringCerts.length})</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
-                    {expiringCerts.map(c => {
-                      const st = students.find(s => s.id === c.studentId);
-                      return <div key={c.id}>{st?.name || 'Unknown'} — {c.number} — Expires: {c.expiryDate}</div>;
-                    })}
+              {/* Glass KPI cards */}
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))',gap:12,marginBottom:20}}>
+                {[
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>,bg:'#DFEEF3',clr:'#005172',val:programs.length,lbl:'Total Programs',trend:`${activePrograms.length} active`,on:()=>setTab('programs')},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>,bg:'#E4F2EA',clr:'#0D9488',val:activePrograms.length,lbl:'Active Programs',trend:`${completedPrograms.length} completed`},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg>,bg:'#F3E3DC',clr:'#A85622',val:totalStudents,lbl:'Total Students',trend:'registered',on:()=>setTab('students')},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/><path d="M14 16h4"/></svg>,bg:'#F7EFDD',clr:'#4B471A',val:'AED '+num(totalRevenue),lbl:'Total Revenue',trend:`${invoices.filter(i=>i.status==='Paid').length} paid`,on:()=>setTab('revenue')},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="7" r="3"/><path d="M5 17c0-3 2-6 5-6s5 3 5 6"/></svg>,bg:'#E4EEF0',clr:'#6366F1',val:totalTrainers,lbl:'Total Trainers',trend:`${trainers.filter(t=>t.status==='Active').length} active`,on:()=>setTab('trainers')},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="8" r="5"/><path d="M7 12l-2 5 5-2 5 2-2-5"/></svg>,bg:'#E4F2EA',clr:'#1A6B4A',val:totalCerts,lbl:'Certificates Issued',trend:`${activeCerts.length} active`,on:()=>setTab('certificates')},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 4v16M4 12h16"/></svg>,bg:'#F7EFDD',clr:'#EA580C',val:attendanceRate+'%',lbl:'Attendance Rate',trend:`${presentCount}/${totalAttendance} present`},
+                  {icon:<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5"/><path d="M7 11l2 2 4-4"/></svg>,bg:'#E4F2EA',clr:'#1A6B4A',val:successRate+'%',lbl:'Success Rate',trend:`${completedPrograms.length} completed`},
+                ].map((k,i)=>(
+                  <div key={i} onClick={k.on} style={{cursor:k.on?'pointer':'default',background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+                    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+                      <div style={{width:28,height:28,borderRadius:7,background:k.bg,display:'flex',alignItems:'center',justifyContent:'center',color:k.clr}}>{k.icon}</div>
+                      <span style={{fontSize:10.5,fontWeight:600,color:k.clr}}>{k.trend}</span>
+                    </div>
+                    <div style={{fontSize:20,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.2,letterSpacing:'-0.4px'}}>{k.val}</div>
+                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{k.lbl}</div>
+                  </div>
+                ))}
+              <BudgetSummaryCard dept="Training" />
+              </div>
+
+              {/* ── Programs & Attendance ── */}
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:4,marginBottom:12}}>
+                <div>
+                  <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Programs &amp; Attendance</div>
+                  <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Program status distribution, upcoming schedule and attendance stats</div>
+                </div>
+              </div>
+              <div className="panel-row" style={{marginBottom:18}}>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div style={{marginBottom:12}}>
+                    <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Programs by Status</div>
+                    <div style={{fontSize:9,color:'#8A8670'}}>Distribution of training programs</div>
+                  </div>
+                  <div style={{display:'flex',flexDirection:'column',gap:5}}>
+                    {[
+                      {l:'Draft',v:programs.filter(p=>p.status==='Draft').length,c:'#64748B'},
+                      {l:'Active',v:programs.filter(p=>p.status==='Active').length,c:'#0D9488'},
+                      {l:'Completed',v:programs.filter(p=>p.status==='Completed').length,c:'#005172'},
+                      {l:'Archived',v:programs.filter(p=>p.status==='Archived').length,c:'#64748B'},
+                    ].map(s=>(
+                      <div key={s.l} style={{display:'flex',alignItems:'center',gap:8}}>
+                        <span style={{fontSize:10,fontWeight:600,color:'#5A5640',minWidth:60}}>{s.l}</span>
+                        <div className="bar-track" style={{flex:1,height:4,background:'rgba(161,92,47,0.08)',borderRadius:2,overflow:'hidden'}}>
+                          <div className="bar-fill" style={{width:programs.length>0?(s.v/programs.length)*100+'%':'0%',height:'100%',background:s.c,borderRadius:2}} />
+                        </div>
+                        <span style={{fontSize:11,fontWeight:700,color:'#3C3625',minWidth:18,textAlign:'right'}}>{s.v}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              )}
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div style={{marginBottom:10}}>
+                    <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Upcoming Schedule</div>
+                    <div style={{fontSize:9,color:'#8A8670'}}>Scheduled and approved programs</div>
+                  </div>
+                  {upcomingPrograms.length>0 ? upcomingPrograms.slice(0,5).map(p=>(
+                    <div key={p.id} className="list-item" style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.08)',fontSize:11}}>
+                      <span style={{fontWeight:600,color:'#3C3625'}}>{p.name}</span>
+                      <span style={{color:'#8A8670',fontSize:10}}>{p.startDate}</span>
+                    </div>
+                  )) : (
+                    <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:10}}>No upcoming programs</div>
+                  )}
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div style={{marginBottom:10}}>
+                    <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Attendance Rate</div>
+                    <div style={{fontSize:9,color:'#8A8670'}}>Current attendance statistics</div>
+                  </div>
+                  <div style={{display:'flex',gap:5,marginBottom:10}}>
+                    {[
+                      {label:'Present',count:presentCount,color:'#1A6B4A'},
+                      {label:'Absent',count:totalAttendance-presentCount,color:'#C53030'},
+                      {label:'Late',count:attendance.filter(a=>a.status==='Late').length,color:'#EA580C'},
+                      {label:'Excused',count:attendance.filter(a=>a.status==='Excused').length,color:'#6E6A28'},
+                    ].map(s=>(
+                      <div key={s.label} style={{flex:1,textAlign:'center',padding:'7px 2px',borderRadius:8,background:s.color+'0D'}}>
+                        <div style={{fontSize:15,fontWeight:700,color:s.color,fontFamily:"'Poppins',sans-serif"}}>{s.count}</div>
+                        <div style={{fontSize:7,color:'#8A8670',marginTop:1}}>{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{display:'flex',height:3,borderRadius:2,overflow:'hidden',gap:1}}>
+                    <div style={{flex:presentCount||0.01,background:'#1A6B4A'}} />
+                    <div style={{flex:totalAttendance-presentCount||0.01,background:'#C53030'}} />
+                    <div style={{flex:attendance.filter(a=>a.status==='Late').length||0.01,background:'#EA580C'}} />
+                    <div style={{flex:attendance.filter(a=>a.status==='Excused').length||0.01,background:'#6E6A28'}} />
+                  </div>
+                  <div style={{fontSize:9,color:'#8A8670',marginTop:6,textAlign:'center'}}>{totalAttendance} total records · {attendanceRate}% attendance rate</div>
+                </div>
+              </div>
+
+              {/* ── Certificates & Finance ── */}
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginTop:0,marginBottom:12}}>
+                <div>
+                  <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Certificates &amp; Finance</div>
+                  <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Active certifications, expirations and revenue overview</div>
+                </div>
+              </div>
+              <div className="panel-row" style={{marginBottom:0}}>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div className="panel-head" style={{padding:0,marginBottom:10}}>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Active Certificates</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Currently valid certifications</div>
+                    </div>
+                  </div>
+                  {activeCerts.length>0 ? activeCerts.slice(0,5).map(c=>{
+                    const st = students.find(s=>s.id===c.studentId);
+                    return (
+                      <div key={c.id} className="list-item" style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.08)',fontSize:11}}>
+                        <div>
+                          <div style={{fontWeight:600,color:'#3C3625'}}>{st?.name||'Unknown'}</div>
+                          <div style={{fontSize:9,color:'#8A8670'}}>{c.number} · {c.type}</div>
+                        </div>
+                        <span className="badge" style={{background:'#1A6B4A18',color:'#1A6B4A',border:'1px solid #1A6B4A30',fontWeight:600,fontSize:9}}>Active</span>
+                      </div>
+                    );
+                  }) : (
+                    <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:10}}>No active certificates</div>
+                  )}
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div className="panel-head" style={{padding:0,marginBottom:10}}>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Expiring Soon</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Certificates nearing expiration</div>
+                    </div>
+                  </div>
+                  {expiringCerts.length>0 ? expiringCerts.slice(0,5).map(c=>{
+                    const st = students.find(s=>s.id===c.studentId);
+                    return (
+                      <div key={c.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 10px',marginBottom:4,borderRadius:8,background:'rgba(197,48,48,0.06)',border:'1px solid rgba(197,48,48,0.15)',fontSize:11}}>
+                        <div>
+                          <div style={{fontWeight:600,color:'#3C3625'}}>{st?.name||'Unknown'}</div>
+                          <div style={{fontSize:9,color:'#C53030'}}>Expires: {c.expiryDate}</div>
+                        </div>
+                        <span style={{fontSize:9,fontWeight:700,color:'#C53030'}}>{c.number}</span>
+                      </div>
+                    );
+                  }) : (
+                    <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:10}}>No certificates expiring soon</div>
+                  )}
+                </div>
+                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
+                  <div className="panel-head" style={{padding:0,marginBottom:10}}>
+                    <div>
+                      <div style={{fontSize:12,fontWeight:600,color:'#3C3625',marginBottom:2}}>Revenue Overview</div>
+                      <div style={{fontSize:9,color:'#8A8670'}}>Recent invoices and payments</div>
+                    </div>
+                  </div>
+                  {invoices.length>0 ? invoices.slice(0,5).map(inv=>{
+                    const st = students.find(s=>s.id===inv.studentId);
+                    return (
+                      <div key={inv.id} className="list-item" style={{display:'flex',justifyContent:'space-between',alignItems:'center',padding:'6px 0',borderBottom:'1px solid rgba(161,92,47,0.08)',fontSize:11}}>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontWeight:600,color:'#3C3625',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{st?.name||'Unknown'}</div>
+                          <div style={{fontSize:9,color:'#8A8670'}}>{inv.id} · {inv.issueDate}</div>
+                        </div>
+                        <div style={{textAlign:'right'}}>
+                          <div style={{fontSize:11,fontWeight:700,color:'#3C3625'}}>AED {num(inv.amount)}</div>
+                          <span className="badge" style={{background:(inv.status==='Paid'?'#1A6B4A':inv.status==='Partial'?'#A85622':inv.status==='Unpaid'?'#C53030':'#64748B')+'18',color:inv.status==='Paid'?'#1A6B4A':inv.status==='Partial'?'#A85622':inv.status==='Unpaid'?'#C53030':'#64748B',border:'1px solid '+(inv.status==='Paid'?'#1A6B4A':inv.status==='Partial'?'#A85622':inv.status==='Unpaid'?'#C53030':'#64748B')+'30',fontWeight:600,fontSize:9}}>{inv.status}</span>
+                        </div>
+                      </div>
+                    );
+                  }) : (
+                    <div style={{fontSize:10,color:'#8A8670',textAlign:'center',padding:10}}>No invoices yet</div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 

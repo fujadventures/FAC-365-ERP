@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
+
+import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
@@ -22,15 +24,15 @@ import type {
 type View = 'dashboard' | 'employees' | 'attendance' | 'leave' | 'requests' | 'recruitment' | 'payroll' | 'performance' | 'calendar';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard',   label: 'Dashboard',           icon: '' },
-  { id: 'employees',   label: 'Employees',            icon: '' },
-  { id: 'attendance',  label: 'Attendance',           icon: '' },
-  { id: 'leave',       label: 'Leave Management',     icon: '' },
-  { id: 'requests',    label: 'HR Requests',          icon: '' },
-  { id: 'recruitment', label: 'Recruitment',          icon: '' },
-  { id: 'payroll',     label: 'Payroll',              icon: '' },
-  { id: 'performance', label: 'Performance',          icon: '' },
-  { id: 'calendar',    label: 'Calendar',             icon: '' },
+  { id: 'dashboard',   label: 'Dashboard',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
+  { id: 'employees',   label: 'Employees',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7.5" cy="6.5" r="2.5"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="13" cy="6.5" r="2"/><path d="M11 17c0-2.5 2-4 4.5-4S20 14.5 20 17"/></svg>' },
+  { id: 'attendance',  label: 'Attendance',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m7 13 2 2 4-4"/></svg>' },
+  { id: 'leave',       label: 'Leave Management',     icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m8 11 4 4"/><path d="m12 11-4 4"/></svg>' },
+  { id: 'requests',    label: 'HR Requests',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/><path d="M6 9h8"/><path d="M6 12h6"/><path d="M6 15h4"/></svg>' },
+  { id: 'recruitment', label: 'Recruitment',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M10 6v8"/><path d="M6 10h8"/></svg>' },
+  { id: 'payroll',     label: 'Payroll',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M1 8h18"/><rect x="12" y="10" width="6" height="3" rx="1"/></svg>' },
+  { id: 'performance', label: 'Performance',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 18 8 8l4 4 6-8"/><path d="M16 4h4v4"/></svg>' },
+  { id: 'calendar',    label: 'Calendar',             icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/></svg>' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -176,113 +178,508 @@ export default function HR() {
       <ModuleHeader moduleId="hr" />
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <div style={{ width: 160, flexShrink: 0 }}>
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 14px',
-                background: view === v.id ? 'var(--burnt-lt)' : 'transparent',
-                color: view === v.id ? 'var(--burnt)' : 'var(--text-sub)',
-                fontWeight: view === v.id ? 700 : 500, fontSize: 11, border: 'none', cursor: 'pointer',
-                borderBottom: '1px solid var(--card-border)', textAlign: 'left', transition: 'all .15s',
-              }}>
-                <span>{v.icon}</span><span>{v.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <nav className="module-nav">
+          <div className="mn-label">HR Module</div>
+          {VIEWS.map(v => (
+            <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>
+              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
+              <span style={{flex:1}}>{v.label}</span>
+            </div>
+          ))}
+        </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
           {view === 'dashboard' && (
             <>
-              {/* Quick Actions */}
-              <div className="card" style={{ marginBottom: 16 }}>
-                <div className="card-title"> Quick Actions</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="btn-sm" onClick={() => setShowForm('leave')}> New Leave Request</button>
-                  <button className="btn-sm" onClick={() => setShowForm('service')}> New HR Request</button>
-                  <button className="btn-sm" onClick={() => setView('employees')}> Manage Employees</button>
-                  <button className="btn-sm" onClick={() => setView('attendance')}> Record Attendance</button>
+              <div style={{
+                marginBottom: 20,
+                padding: '18px 22px',
+                borderRadius: 14,
+                background: 'linear-gradient(135deg, #F7F3EE 0%, #F0E8E0 100%)',
+                border: '1px solid rgba(161,92,47,0.12)',
+                boxShadow: '0 1px 4px rgba(161,92,47,0.06)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", letterSpacing: '-0.3px' }}>HR Dashboard</div>
+                    <div style={{ fontSize: 11, color: '#8A8670', marginTop: 2 }}>Overview of HR operations</div>
+                  </div>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 18 }}>
-                {hrStats.map(s => (
-                  <div key={s.lbl} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.val}</div>
-                    <div className="stat-lbl">{s.lbl}</div>
-                  </div>
-                ))}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+                <button className="btn-primary btn-sm" onClick={() => setShowForm('leave')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, background: 'linear-gradient(135deg,#A15C2F,#C47A4A)', border: 'none', color: '#fff', cursor: 'pointer', boxShadow: '0 2px 8px rgba(161,92,47,0.2)' }}> New Leave Request</button>
+                <button className="btn-primary btn-sm" onClick={() => setShowForm('service')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, background: 'linear-gradient(135deg,#A15C2F,#C47A4A)', border: 'none', color: '#fff', cursor: 'pointer', boxShadow: '0 2px 8px rgba(161,92,47,0.2)' }}> New HR Request</button>
+                <button className="btn-outline btn-sm" onClick={() => setView('employees')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, border: '1px solid rgba(161,92,47,0.25)', color: '#A15C2F', background: 'rgba(161,92,47,0.06)', cursor: 'pointer' }}> Manage Employees</button>
+                <button className="btn-outline btn-sm" onClick={() => setView('attendance')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, border: '1px solid rgba(161,92,47,0.25)', color: '#A15C2F', background: 'rgba(161,92,47,0.06)', cursor: 'pointer' }}> Record Attendance</button>
               </div>
 
-              {/* Calendar + Activity Log Row */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                {/* Calendar */}
-                <div className="card">
-                  <div className="card-title"> HR Calendar</div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: 12, alignItems: 'center', marginBottom: 8 }}>
-                    <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }}></button>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>{monthNames[calMonth]} {calYear}</span>
-                    <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }}></button>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: 12, marginBottom: 20 }}>
+                {[{
+                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /></svg>,
+                  bg: '#DFEEF3', color: '#005172',
+                  val: hrEmployees.length, lbl: 'Total Employees',
+                  trend: `${activeCount} active`,
+                }, {
+                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5c1.7.4 3 2 3 3.9 0 1.9-1.3 3.5-3 3.9" /></svg>,
+                  bg: '#E4F2EA', color: '#2E8B57',
+                  val: activeCount, lbl: 'Active Employees',
+                  trend: `${hrEmployees.length - activeCount} inactive`,
+                }, {
+                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg>,
+                  bg: '#F7EFDD', color: '#C98A1B',
+                  val: pendingLeaveCount, lbl: 'Pending Leave',
+                  trend: `${leaveRequests.length - pendingLeaveCount} processed`,
+                }, {
+                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><path d="M9 14l2 2 4-4" /></svg>,
+                  bg: '#F3E3DC', color: '#A85622',
+                  val: pendingServiceCount, lbl: 'HR Requests Pending',
+                  trend: `${serviceRequests.length - pendingServiceCount} resolved`,
+                }, {
+                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>,
+                  bg: '#E4EEF0', color: '#005172',
+                  val: todayAttendees.length, lbl: 'Today Present',
+                  trend: `of ${hrEmployees.length}`,
+                }].map((k, i) => (
+                  <div key={i} style={{
+                    background: 'rgba(255,255,255,0.78)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    borderRadius: 14,
+                    padding: '14px 16px',
+                    border: '1px solid rgba(161,92,47,0.07)',
+                    boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: k.color }}>{k.icon}</div>
+                      <span style={{ fontSize: 10.5, fontWeight: 600, color: k.color }}>{k.trend}</span>
+                    </div>
+                    <div style={{ fontSize: 20, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", lineHeight: 1.2, letterSpacing: '-0.4px' }}>{k.val}</div>
+                    <div style={{ fontSize: 11, fontWeight: 500, color: '#8A8670', marginTop: 4 }}>{k.lbl}</div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', fontSize: 9, fontWeight: 700, color: 'var(--text-sub)', textAlign: 'center', marginBottom: 2 }}>
-                    {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
+                ))}
+              <BudgetSummaryCard dept="HR" />
+              </div>
+
+              {/* ── People & Attendance ── */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>People &amp; Attendance</div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Workforce distribution and daily attendance</div>
+                </div>
+              </div>
+              <div className="panel-row" style={{ marginBottom: 18 }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 12 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Department Headcount</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Employee distribution across departments</div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {(() => {
+                      const deptCounts = DEPARTMENTS.map(d => ({ dept: d, count: hrEmployees.filter(e => e.dept === d).length })).filter(d => d.count > 0).sort((a, b) => b.count - a.count);
+                      const maxCount = Math.max(1, ...deptCounts.map(d => d.count));
+                      const deptColors = ['#005172', '#A85622', '#4B471A', '#C98A1B', '#2E8B57', '#6366F1', '#B83030'];
+                      return deptCounts.slice(0, 7).map((d, i) => (
+                        <div key={d.dept} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontSize: 10, fontWeight: 600, color: '#5A5640', minWidth: 75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.dept}</span>
+                          <div className="bar-track" style={{ flex: 1, height: 4, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+                            <div className="bar-fill" style={{ width: `${(d.count / maxCount) * 100}%`, height: '100%', background: deptColors[i % deptColors.length], borderRadius: 2 }} />
+                          </div>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', minWidth: 18, textAlign: 'right' }}>{d.count}</span>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Attendance Overview</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Today's status breakdown</div>
                   </div>
                   {(() => {
-                    const first = new Date(calYear, calMonth, 1).getDay();
-                    const days = new Date(calYear, calMonth + 1, 0).getDate();
-                    const rows: React.ReactNode[] = [];
-                    let cells: React.ReactNode[] = [];
-                    for (let i = 0; i < first; i++) cells.push(<div key={`e${i}`} />);
-                    for (let d = 1; d <= days; d++) {
-                      const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                      const dayEvents = calendarEvents.filter(e => e.date === dateStr);
-                      const isToday = dateStr === today();
-                      const isSelected = dateStr === selectedDate;
-                      cells.push(
-                        <div key={d} onClick={() => setSelectedDate(isSelected ? null : dateStr)}
-                          style={{ textAlign: 'center', padding: '3px 0', fontSize: 10, cursor: 'pointer',
-                            borderRadius: 4, background: isSelected ? 'var(--burnt-lt)' : isToday ? '#005172' : 'transparent',
-                            color: isToday && !isSelected ? '#fff' : 'var(--text-main)', fontWeight: isToday ? 700 : 400,
-                          }}>
-                          {d}
-                          {dayEvents.length > 0 && <div style={{ display: 'flex', justifyContent: 'center', gap: 1 }}>{dayEvents.slice(0, 2).map(e => (
-                            <span key={e.id} style={{ fontSize: 6, color: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622' }}>●</span>
-                          ))}</div>}
+                    const todayRecs = attendance.filter(a => a.date === today());
+                    const pres = todayRecs.filter(a => a.status === 'Present').length;
+                    const late = todayRecs.filter(a => a.status === 'Late').length;
+                    const abs = todayRecs.filter(a => a.status === 'Absent').length;
+                    const half = todayRecs.filter(a => a.status === 'Half Day').length;
+                    const total = todayRecs.length || 1;
+                    return (
+                      <>
+                        <div style={{ display: 'flex', gap: 5, marginBottom: 10 }}>
+                          {[
+                            { label: 'Present', count: pres, color: '#2E8B57' },
+                            { label: 'Late', count: late, color: '#C98A1B' },
+                            { label: 'Absent', count: abs, color: '#B83030' },
+                            { label: 'Half Day', count: half, color: '#6366F1' },
+                          ].map(s => (
+                            <div key={s.label} style={{ flex: 1, textAlign: 'center', padding: '7px 2px', borderRadius: 8, background: s.color + '0D' }}>
+                              <div style={{ fontSize: 15, fontWeight: 700, color: s.color, fontFamily: "'Poppins',sans-serif" }}>{s.count}</div>
+                              <div style={{ fontSize: 7, color: '#8A8670', marginTop: 1 }}>{s.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', height: 3, borderRadius: 2, overflow: 'hidden', gap: 1 }}>
+                          <div style={{ flex: pres || 0.01, background: '#2E8B57' }} />
+                          <div style={{ flex: late || 0.01, background: '#C98A1B' }} />
+                          <div style={{ flex: abs || 0.01, background: '#B83030' }} />
+                          <div style={{ flex: half || 0.01, background: '#6366F1' }} />
+                        </div>
+                        <div style={{ fontSize: 9, color: '#8A8670', marginTop: 6, textAlign: 'center' }}>{todayRecs.length} of {hrEmployees.length} employees recorded</div>
+                      </>
+                    );
+                  })()}
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Leave Balances</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Annual leave remaining</div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {hrEmployees.filter(emp => leaveBalances[emp.id]).slice(0, 5).map(emp => {
+                      const b = leaveBalances[emp.id];
+                      const remaining = b.annual.total - b.annual.used;
+                      const pct = b.annual.total > 0 ? (remaining / b.annual.total) * 100 : 0;
+                      return (
+                        <div key={emp.id} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <div style={{ width: 18, height: 18, borderRadius: 5, background: emp.color || '#005172', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 6, fontWeight: 700, flexShrink: 0 }}>
+                            {emp.name.split(' ').map(w => w[0]).join('').slice(0, 2)}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 9, fontWeight: 600, color: '#3C3625', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{emp.name}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <div className="bar-track" style={{ flex: 1, height: 3, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+                                <div className="bar-fill" style={{ width: `${pct}%`, height: '100%', background: remaining > 10 ? '#2E8B57' : remaining > 5 ? '#C98A1B' : '#B83030', borderRadius: 2 }} />
+                              </div>
+                              <span style={{ fontSize: 8, fontWeight: 700, color: '#3C3625', minWidth: 26, textAlign: 'right' }}>{remaining}/{b.annual.total}</span>
+                            </div>
+                          </div>
                         </div>
                       );
-                      if (cells.length === 7) { rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)' }}>{cells}</div>); cells = []; }
-                    }
-                    if (cells.length) rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)' }}>{cells}</div>);
-                    return rows;
-                  })()}
-                  {selectedDate && (
-                    <div style={{ marginTop: 8, padding: 8, background: 'var(--row-hover)', borderRadius: 6 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>{selectedDate}</div>
-                      {calendarEvents.filter(e => e.date === selectedDate).map(e => (
-                        <div key={e.id} style={{ fontSize: 10, padding: '3px 0', display: 'flex', gap: 6 }}>
-                          <span>{e.type === 'Leave' ? '' : e.type === 'Birthday' ? '' : e.type === 'Contract Renewal' ? '' : e.type === 'Interview' ? '' : ''}</span>
-                          <span>{e.title}</span>
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Recruitment & Performance ── */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 0, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Recruitment &amp; Performance</div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Hiring pipeline, reviews and payroll summary</div>
+                </div>
+              </div>
+              <div className="panel-row" style={{ marginBottom: 18 }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Recruitment Pipeline</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Candidates by stage</div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {[
+                      { step: 'New', cnt: candidates.filter(c => c.interviewStatus === 'New').length, c: '#6366F1' },
+                      { step: 'Shortlisted', cnt: candidates.filter(c => c.interviewStatus === 'Shortlisted').length, c: '#005172' },
+                      { step: 'Interviewed', cnt: candidates.filter(c => c.interviewStatus === 'Interviewed').length, c: '#C98A1B' },
+                      { step: 'Offer Made', cnt: candidates.filter(c => c.interviewStatus === 'Offer Made').length, c: '#A85622' },
+                      { step: 'Hired', cnt: candidates.filter(c => c.interviewStatus === 'Hired').length, c: '#2E8B57' },
+                    ].map((s, i, arr) => (
+                      <div key={s.step}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <div style={{ width: 16, height: 16, borderRadius: '50%', background: s.c, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 7, fontWeight: 700, flexShrink: 0 }}>{i + 1}</div>
+                          <span style={{ fontSize: 10, fontWeight: 600, color: '#3C3625', flex: 1 }}>{s.step}</span>
+                          <span style={{ fontSize: 9, fontWeight: 700, color: s.c, background: s.c + '15', padding: '1px 7px', borderRadius: 6 }}>{s.cnt}</span>
                         </div>
-                      ))}
-                      {calendarEvents.filter(e => e.date === selectedDate).length === 0 && <span style={{ fontSize: 10, color: 'var(--muted)' }}>No events</span>}
+                        {i < arr.length - 1 && <div style={{ width: 1, height: 5, background: 'rgba(161,92,47,0.1)', marginLeft: 8 }} />}
+                      </div>
+                    ))}
+                  </div>
+                  {candidates.length === 0 && <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 10 }}>No candidates yet</div>}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#8A8670', marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(161,92,47,0.06)' }}>
+                    <span>{jobs.filter(j => j.status === 'Open').length} open positions</span>
+                    <span>{candidates.length} total candidates</span>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Performance Summary</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Recent review scores</div>
+                  </div>
+                  {performances.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {performances.slice(0, 5).map(p => {
+                        const pct = p.kpiScore;
+                        const bc = pct >= 80 ? '#2E8B57' : pct >= 60 ? '#C98A1B' : '#B83030';
+                        return (
+                          <div key={p.id} style={{ padding: '5px 0', borderBottom: '1px solid rgba(161,92,47,0.04)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                              <span style={{ fontSize: 9, fontWeight: 600, color: '#3C3625' }}>{p.empName}</span>
+                              <span style={{ fontSize: 9, fontWeight: 700, color: bc }}>{p.kpiScore}%</span>
+                            </div>
+                            <div className="bar-track" style={{ height: 3, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+                              <div className="bar-fill" style={{ width: `${pct}%`, height: '100%', background: bc, borderRadius: 2 }} />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: '#8A8670', marginTop: 1 }}>
+                              <span>{p.rating}</span>
+                              <span>{p.targetsAchieved}/{p.targetsTotal} targets</span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
+                  ) : (
+                    <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 14 }}>No reviews recorded yet</div>
                   )}
                 </div>
 
-                {/* Activity Log */}
-                <div className="card">
-                  <div className="card-title"> Recent Activity</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {activities.slice(0, 8).map(a => (
-                      <div key={a.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 8px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 10 }}>
-                        <span style={{ fontSize: 12, flexShrink: 0 }}>
-                          {a.type === 'Employee' ? '' : a.type === 'Leave' ? '' : a.type === 'Payroll' ? '' : a.type === 'Document' ? '' : a.type === 'Request' ? '' : a.type === 'Recruitment' ? '' : ''}
-                        </span>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{a.description}</div>
-                          <div style={{ color: 'var(--muted)' }}>{a.date} · {a.user}</div>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Payroll Snapshot</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Current month overview</div>
+                  </div>
+                  {(() => {
+                    const currentMonth = new Date().getMonth();
+                    const currentYear = new Date().getFullYear();
+                    const monthPay = payrolls.filter(p => p.month === currentMonth && p.year === currentYear);
+                    const totalPay = monthPay.reduce((s, p) => s + p.netPay, 0);
+                    const paidC = monthPay.filter(p => p.status === 'Paid').length;
+                    const procC = monthPay.filter(p => p.status === 'Processed').length;
+                    const draftC = monthPay.filter(p => p.status === 'Draft').length;
+                    return (
+                      <>
+                        <div style={{ textAlign: 'center', padding: '8px 0' }}>
+                          <div style={{ fontSize: 20, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>AED {totalPay.toLocaleString('en-AE')}</div>
+                          <div style={{ fontSize: 9, color: '#8A8670', marginTop: 1 }}>Total · {monthNames[currentMonth]} {currentYear}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          {[
+                            { label: 'Paid', count: paidC, color: '#2E8B57' },
+                            { label: 'Processed', count: procC, color: '#005172' },
+                            { label: 'Draft', count: draftC, color: '#C98A1B' },
+                          ].map(s => (
+                            <div key={s.label} style={{ flex: 1, textAlign: 'center', padding: '5px 2px', borderRadius: 6, background: s.color + '0D' }}>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: s.color }}>{s.count}</div>
+                              <div style={{ fontSize: 7, color: '#8A8670', marginTop: 1 }}>{s.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                        {monthPay.length === 0 && <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 6 }}>No payroll entries for this month</div>}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* ── Calendar & Activity ── */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 0, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Calendar &amp; Activity</div>
+                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Scheduled events and recent HR actions</div>
+                </div>
+              </div>
+              <div className="panel-row" style={{ marginBottom: 0 }}>
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>HR Calendar</div>
+                      <div style={{ fontSize: 9, color: '#8A8670' }}>Schedule and events</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                      <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }}
+                        style={{ width: 22, height: 22, borderRadius: 5, border: '1px solid rgba(161,92,47,0.15)', background: 'rgba(255,255,255,0.6)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#A15C2F', lineHeight: 1, padding: 0 }}>
+                        &#8249;
+                      </button>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#A15C2F', fontFamily: "'Poppins',sans-serif", minWidth: 90, textAlign: 'center' }}>{monthNames[calMonth]} {calYear}</span>
+                      <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }}
+                        style={{ width: 22, height: 22, borderRadius: 5, border: '1px solid rgba(161,92,47,0.15)', background: 'rgba(255,255,255,0.6)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#A15C2F', lineHeight: 1, padding: 0 }}>
+                        &#8250;
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', fontSize: 8, fontWeight: 600, color: '#8A8670', textAlign: 'center', marginBottom: 3 }}>
+                      {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
+                    </div>
+                    {(() => {
+                      const first = new Date(calYear, calMonth, 1).getDay();
+                      const days = new Date(calYear, calMonth + 1, 0).getDate();
+                      const rows: React.ReactNode[] = [];
+                      let cells: React.ReactNode[] = [];
+                      for (let i = 0; i < first; i++) cells.push(<div key={`e${i}`} />);
+                      for (let d = 1; d <= days; d++) {
+                        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        const dayEvents = calendarEvents.filter(e => e.date === dateStr);
+                        const isToday = dateStr === today();
+                        const isSelected = dateStr === selectedDate;
+                        cells.push(
+                          <div key={d} onClick={() => setSelectedDate(isSelected ? null : dateStr)}
+                            style={{ textAlign: 'center', padding: '3px 0', fontSize: 9, cursor: 'pointer',
+                              borderRadius: 6, background: isSelected ? 'rgba(161,92,47,0.12)' : isToday ? 'linear-gradient(135deg,#A15C2F,#C47A4A)' : 'transparent',
+                              color: isToday ? '#fff' : isSelected ? '#A15C2F' : '#3C3625', fontWeight: isToday || isSelected ? 700 : 400,
+                              transition: 'all 0.12s ease',
+                            }}>
+                            {d}
+                            {dayEvents.length > 0 && <div style={{ display: 'flex', justifyContent: 'center', gap: 1, marginTop: 1 }}>{dayEvents.slice(0, 2).map(e => (
+                              <span key={e.id} style={{ fontSize: 4, color: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622' }}>&#9679;</span>
+                            ))}</div>}
+                          </div>
+                        );
+                        if (cells.length === 7) { rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>{cells}</div>); cells = []; }
+                      }
+                      if (cells.length) rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>{cells}</div>);
+                      return rows;
+                    })()}
+                    {selectedDate && (
+                      <div style={{ marginTop: 8, padding: '8px 10px', background: 'rgba(161,92,47,0.06)', borderRadius: 8, border: '1px solid rgba(161,92,47,0.1)' }}>
+                        <div style={{ fontSize: 10, fontWeight: 600, color: '#A15C2F', marginBottom: 3 }}>{selectedDate}</div>
+                        {calendarEvents.filter(e => e.date === selectedDate).map(e => (
+                          <div key={e.id} style={{ fontSize: 9, padding: '3px 0', display: 'flex', gap: 6, alignItems: 'center', color: '#3C3625' }}>
+                            <span style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0, background: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622' }} />
+                            <span>{e.title}</span>
+                          </div>
+                        ))}
+                        {calendarEvents.filter(e => e.date === selectedDate).length === 0 && <span style={{ fontSize: 9, color: '#8A8670' }}>No events</span>}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Upcoming Events</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>This month's calendar events</div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {(() => {
+                      const monthStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+                      const monthEvents = calendarEvents.filter(e => e.date.startsWith(monthStr)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
+                      return monthEvents.length > 0 ? monthEvents.map(e => (
+                        <div key={e.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 8px', borderRadius: 6, background: 'rgba(161,92,47,0.04)' }}>
+                          <div style={{
+                            width: 28, height: 28, borderRadius: 6, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                            background: e.type === 'Birthday' ? 'rgba(234,88,12,0.1)' : e.type === 'Leave' ? 'rgba(99,102,241,0.1)' : e.type === 'Contract Renewal' ? 'rgba(184,48,48,0.1)' : e.type === 'Interview' ? 'rgba(26,107,74,0.1)' : 'rgba(168,86,34,0.1)',
+                            color: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622',
+                          }}>
+                            <span style={{ fontSize: 9, fontWeight: 700, lineHeight: 1 }}>{new Date(e.date).getDate()}</span>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 9.5, fontWeight: 600, color: '#3C3625', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
+                            <div style={{ fontSize: 8, color: '#8A8670', marginTop: 1 }}>{e.type} · {e.empName}</div>
+                          </div>
+                        </div>
+                      )) : <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 14 }}>No events this month</div>;
+                    })()}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: 'rgba(255,255,255,0.78)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  borderRadius: 14,
+                  padding: 16,
+                  border: '1px solid rgba(161,92,47,0.07)',
+                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+                  flex: 1,
+                }}>
+                  <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Recent Activity</div>
+                    <div style={{ fontSize: 9, color: '#8A8670' }}>Latest HR actions</div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+                    {activities.slice(0, 6).map((a, idx) => (
+                      <div key={a.id} style={{
+                        display: 'flex', gap: 8, alignItems: 'flex-start', padding: '7px 0',
+                        borderBottom: idx < Math.min(activities.slice(0, 6).length, 6) - 1 ? '1px solid rgba(161,92,47,0.05)' : 'none',
+                        fontSize: 9,
+                      }}>
+                        <div style={{
+                          width: 20, height: 20, borderRadius: 6, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: a.type === 'Employee' ? 'rgba(0,81,114,0.1)' : a.type === 'Leave' ? 'rgba(201,138,27,0.1)' : a.type === 'Payroll' ? 'rgba(46,139,87,0.1)' : a.type === 'Document' ? 'rgba(168,86,34,0.1)' : a.type === 'Request' ? 'rgba(99,102,241,0.1)' : 'rgba(168,86,34,0.1)',
+                          color: a.type === 'Employee' ? '#005172' : a.type === 'Leave' ? '#C98A1B' : a.type === 'Payroll' ? '#2E8B57' : a.type === 'Document' ? '#A85622' : a.type === 'Request' ? '#6366F1' : '#A85622',
+                        }}>
+                          {a.type === 'Employee' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /></svg> :
+                           a.type === 'Leave' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg> :
+                           a.type === 'Payroll' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="4" width="18" height="12" rx="2" /><path d="M1 8h18" /><rect x="12" y="10" width="6" height="3" rx="1" /></svg> :
+                           a.type === 'Document' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" /><path d="M12 2v4h4" /></svg> :
+                           a.type === 'Request' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><path d="M9 14l2 2 4-4" /></svg> :
+                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="8" /><path d="M10 6v8M6 10h8" /></svg>}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ color: '#3C3625', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.description}</div>
+                          <div style={{ color: '#8A8670', marginTop: 1 }}>{a.date} &middot; {a.user}</div>
                         </div>
                       </div>
                     ))}
