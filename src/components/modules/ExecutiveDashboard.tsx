@@ -110,9 +110,9 @@ export default function ExecutiveDashboard() {
     rejected: requests.filter(r => r.status === 'Rejected').length,
   }), [requests, pendingDeptHead, pendingGM]);
 
-  const totalBudget = (() => { try { const d = localStorage.getItem('fin_budgets_v2'); if (d) { const arr = JSON.parse(d) as any[]; return arr.reduce((s, b) => s + (b.totalAllocated || 0), 0); } } catch {} return 0; })();
-  const totalSpent = (() => { try { const d = localStorage.getItem('fin_budgets_v2'); if (d) { const arr = JSON.parse(d) as any[]; return arr.reduce((s, b) => s + (b.usedAmount || 0), 0); } } catch {} return 0; })();
-  const budgetUtil = pct(totalSpent, totalBudget);
+  const totalBudget = 0;
+  const totalSpent = 0;
+  const budgetUtil = 0;
 
   const deptData = useMemo(() => deptConfigs.map(d => {
     const deptProjs = projects.filter(p => p.dept === d.id);

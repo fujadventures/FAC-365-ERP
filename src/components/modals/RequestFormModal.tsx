@@ -4,6 +4,7 @@ import { useState, useRef, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS, REQ_CATEGORIES, getManager } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
+import { SUPPLIERS } from '@/data/finance';
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 
@@ -31,11 +32,7 @@ export default function RequestFormModal() {
     addRequest, addNotification, addAuditLog,
   } = useERP();
   const fileRef = useRef<HTMLInputElement>(null);
-  const fileRefB = useRef<HTMLInputElement>(null);
-  const fileRefC = useRef<HTMLInputElement>(null);
   const [attachments, setAttachments] = useState<{ name: string; data: string; type: string }[]>([]);
-  const [attachmentsB, setAttachmentsB] = useState<{ name: string; data: string; type: string }[]>([]);
-  const [attachmentsC, setAttachmentsC] = useState<{ name: string; data: string; type: string }[]>([]);
 
   const [form, setForm] = useState({
     title: '',
@@ -77,19 +74,13 @@ export default function RequestFormModal() {
   };
 
   const handleFileChange = makeFileHandler(setAttachments);
-  const handleFileChangeB = makeFileHandler(setAttachmentsB);
-  const handleFileChangeC = makeFileHandler(setAttachmentsC);
 
   const resetForm = () => {
     setForm({ title: '', description: '', targetDept: 'finance', category: '', priority: 'Medium', dueDate: '' });
     setAttachments([]);
-    setAttachmentsB([]);
-    setAttachmentsC([]);
     setSelectedOfficer('');
     setSubmitError('');
     if (fileRef.current) fileRef.current.value = '';
-    if (fileRefB.current) fileRefB.current.value = '';
-    if (fileRefC.current) fileRefC.current.value = '';
   };
 
   useEffect(() => {
@@ -99,7 +90,8 @@ export default function RequestFormModal() {
   }, [reqModalOpen]);
 
   const handleSubmit = async () => {
-    if (!currentUser || !form.title || !form.category) return;
+    try {
+    if (!currentUser || !form.title || !form.category || !selectedOfficer) return;
     const deptManager = getDeptManager(form.targetDept);
     const officerUser = selectedOfficer ? USERS.find(u => u.username === selectedOfficer) : null;
     setSubmitError('');
@@ -127,7 +119,7 @@ export default function RequestFormModal() {
       resolvedDate: null,
       notes: '',
       type: 'request',
-      attachments: [...attachments, ...attachmentsB, ...attachmentsC].length ? [...attachments, ...attachmentsB, ...attachmentsC] : undefined,
+      attachments: attachments.length ? attachments : undefined,
       attachmentName: attachments[0]?.name || undefined,
       attachmentData: attachments[0]?.data || undefined,
       attachmentType: attachments[0]?.type || undefined,
@@ -181,9 +173,9 @@ export default function RequestFormModal() {
     addAuditLog({ user: currentUser.username, action: 'Submit Request', module: 'Requests', ip: '127.0.0.1' });
     resetForm();
     closeReqModal();
+    } catch (e: any) { setSubmitError(e?.message || 'Submission failed'); }
   };
 
-  const [minimized, setMinimized] = useState(false);
   const handleClose = () => { resetForm(); closeReqModal(); };
   if (!reqModalOpen) return null;
 
@@ -192,12 +184,8 @@ export default function RequestFormModal() {
       <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(640px,94vw)', maxHeight: '92vh' }}>
         <div className="form-head">
           <div className="form-title">📨 New Request</div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={handleClose}></button>
-          </div>
+          <button className="form-close" onClick={handleClose}>✕</button>
         </div>
-        {!minimized && (
         <div className="form-body">
           <div className="form-group">
             <label className="form-label">Subject *</label>
@@ -236,42 +224,36 @@ export default function RequestFormModal() {
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--primary)', marginBottom: 6 }}>Attachments</div>
             <div className="form-group">
-              <label className="form-label">Attachment 1</label>
+              <label className="form-label">Attachments</label>
               <input ref={fileRef} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChange} />
-              {attachments.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachments.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
-            </div>
-            <div className="form-group">
-              <label className="form-label">Attachment 2</label>
-              <input ref={fileRefB} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChangeB} />
-              {attachmentsB.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachmentsB.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
-            </div>
-            <div className="form-group">
-              <label className="form-label">Attachment 3</label>
-              <input ref={fileRefC} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChangeC} />
-              {attachmentsC.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{attachmentsC.map((a, i) => <div key={i}>📎 {a.name}</div>)}</div>}
+              {attachments.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                {attachments.map((a, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>📎 {a.name}</span>
+                  <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: 12, padding: 0 }}>✕</button>
+                </div>)}
+              </div>}
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label">Assign To (optional)</label>
-            <select className="form-select" value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)}>
-              <option value="">— Let manager assign —</option>
-              {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name} ({u.role})</option>)}
-            </select>
+              <label className="form-label">Assign To *</label>
+              <select className="form-select" value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)}>
+                <option value="">— Select employee —</option>
+                {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name} ({u.role})</option>)}
+              </select>
           </div>
           <div className="form-group">
             <label className="form-label">Detailed Description *</label>
             <textarea className="form-input" rows={4} placeholder="Describe your request in detail..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           </div>
           <div style={{ background: 'var(--row-hover)', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: 'var(--text-sub)' }}>
-            <strong>Note:</strong> Your request will be sent to the department manager for initial approval.
+            <strong>Note:</strong> Your request will be assigned directly to the selected employee.
           </div>
           {submitError && <div style={{ background: '#fee2e2', color: '#C53030', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>{submitError}</div>}
           <div className="form-actions">
             <button className="btn-cancel" onClick={handleClose}>Cancel</button>
-            <button className="btn-submit" onClick={handleSubmit} disabled={!form.title || !form.category || !form.description}>Submit</button>
+            <button className="btn-submit" onClick={handleSubmit} disabled={!form.title || !form.category || !form.description || !selectedOfficer}>Submit</button>
           </div>
         </div>
-        )}
       </div>
     </div>
   );

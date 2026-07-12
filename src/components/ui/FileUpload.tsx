@@ -1,16 +1,26 @@
 'use client';
 
-export interface Attachment { name: string; size: number; type: string; }
+export interface Attachment { name: string; size: number; type: string; data?: string; }
 
 const fmtSize = (b: number) => b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
 
 export default function FileUpload({ files, setFiles, color = '#005172' }: { files: Attachment[]; setFiles: (f: Attachment[] | ((prev: Attachment[]) => Attachment[])) => void; color?: string }) {
   return (
     <div className="form-group">
-      <label className="form-label">Attachments</label>
+      <label className="form-label">Attachments ({files.length}/10)</label>
       <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 11 }} onChange={e => {
-        const picked = Array.from(e.target.files || []).map(f => ({ name: f.name, size: f.size, type: f.type }));
-        setFiles(prev => [...prev, ...picked]);
+        const picked = Array.from(e.target.files || []);
+        e.target.value = '';
+        const MAX_SIZE = 1024 * 1024;
+        const oversized = picked.filter(f => f.size > MAX_SIZE);
+        if (oversized.length) { alert(`File too large: ${oversized.map(f => f.name).join(', ')}. Max size: 1 MB`); return; }
+        if (files.length + picked.length > 10) { alert('Maximum 10 files allowed.'); return; }
+        Promise.all(picked.map(f => new Promise<Attachment>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve({ name: f.name, size: f.size, type: f.type, data: reader.result as string });
+          reader.onerror = reject;
+          reader.readAsDataURL(f);
+        }))).then(results => setFiles(prev => [...prev, ...results])).catch(() => {});
       }} />
       {files.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>

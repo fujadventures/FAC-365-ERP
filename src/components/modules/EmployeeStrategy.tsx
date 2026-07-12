@@ -227,11 +227,11 @@ export default function EmployeeStrategy() {
     const empTask = tasks.length > 0 ? tasks[0].title : 'Implement process improvement initiative';
 
     const cascade = [
-      { label: 'Vision', val: org.visionEn.slice(0, 35) + '...', color: '#005172', icon: '', bg: 'linear-gradient(135deg, #005172, #006B97)' },
-      { label: 'Strategic Goal', val: sampleGoals[0]?.title?.slice(0, 35) + '...' || 'Digitize operations', color: '#6366F1', icon: '', bg: 'linear-gradient(135deg, #6366F1, #818CF8)' },
-      { label: 'Dept Goal', val: deptGoal.slice(0, 35) + '...', color: '#0D9488', icon: '', bg: 'linear-gradient(135deg, #0D9488, #14B8A6)' },
-      { label: 'My Objective', val: empObj.slice(0, 35) + '...', color: '#A85622', icon: '', bg: 'linear-gradient(135deg, #A85622, #C46A35)' },
-      { label: 'My Task', val: empTask.slice(0, 35) + '...', color: '#1A6B4A', icon: '', bg: 'linear-gradient(135deg, #1A6B4A, #22C55E)' },
+      { label: 'Vision', val: org.visionEn.slice(0, 35) + '...', color: '#005172', icon: <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>, iconBg: '#DFEEF3' },
+      { label: 'Strategic Goal', val: sampleGoals[0]?.title?.slice(0, 35) + '...' || 'Digitize operations', color: '#6366F1', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="5" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>, iconBg: '#E8E8FD' },
+      { label: 'Dept Goal', val: deptGoal.slice(0, 35) + '...', color: '#0D9488', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h8v7H8z" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#E4F2EA' },
+      { label: 'My Objective', val: empObj.slice(0, 35) + '...', color: '#A85622', icon: <svg viewBox="0 0 24 24" fill="none"><path d="M5 21V4h12l-1 5 1 5H5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M17 10h3v5h-3" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#F3E3DC' },
+      { label: 'My Task', val: empTask.slice(0, 35) + '...', color: '#1A6B4A', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>, iconBg: '#E4F2EA' },
     ];
 
     return <div>
@@ -262,11 +262,11 @@ export default function EmployeeStrategy() {
               <div className="panel-sub">Vision → Strategic Goals → Department Goals → Employee Objectives → Daily Tasks</div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, position: 'relative', padding: '8px 0' }}>
-            {cascade.map((item, i) => <div key={i} style={{ flex: 1, textAlign: 'center', position: 'relative' }}>
-              <div style={{ width: 48, height: 48, borderRadius: 14, background: item.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', fontSize: 22, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', position: 'relative', zIndex: 2 }}>{item.icon}</div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: item.color, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{item.label}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.4, padding: '0 4px' }}>{item.val}</div>
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
+            {cascade.map((item, i) => <div key={i} className="kpi-card" style={{ borderTop: `3px solid ${item.color}` }}>
+              <div className="kpi-top"><div className="kpi-icon" style={{ background: item.iconBg, color: item.color }}>{item.icon}</div></div>
+              <div className="kpi-label">{item.label}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-sub)', lineHeight: 1.4, marginTop: 2 }}>{item.val}</div>
             </div>)}
           </div>
         </div>

@@ -6,6 +6,12 @@ import type { Asset } from '@/types';
 import Link from 'next/link';
 import QRCodeImage from '@/components/ui/QRCodeImage';
 import { getAssetQRUrl, generateQRDataURL } from '@/lib/qr';
+import { sanitizeHtml } from '@/lib/crypto';
+
+function isAuthenticated(): boolean {
+  if (typeof window === 'undefined') return false;
+  return !!localStorage.getItem('erp_token') || !!localStorage.getItem('erpUser');
+}
 
 const STATUSES = ['Active', 'In Use', 'Available', 'In Maintenance', 'Damaged', 'Lost', 'Retired'];
 
@@ -198,7 +204,7 @@ export default function AssetQRView() {
               const qrDataUrl = await generateQRDataURL(getAssetQRUrl(asset.id), 200);
               const w = window.open('', '_blank');
               if (!w) return;
-              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:11px;color:#999}</style></head><body><div class="label"><img src="${qrDataUrl}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="dept">${asset.cat}</div></div></body></html>`);
+              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${sanitizeHtml(asset.name)}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:11px;color:#999}</style></head><body><div class="label"><img src="${qrDataUrl}" alt="QR"/><h2>${sanitizeHtml(asset.name)}</h2><div class="id">${sanitizeHtml(asset.id)}</div><div class="dept">${sanitizeHtml(asset.dept || '')}</div><div class="dept">${sanitizeHtml(asset.cat)}</div></div></body></html>`);
               w.document.close(); w.print();
             }} style={{ marginTop: 8, padding: '6px 16px', background: '#005172', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}> Print Label</button>
           </div>
@@ -206,6 +212,9 @@ export default function AssetQRView() {
           {/* Quick Actions */}
           <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', padding: 20 }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, margin: '0 0 12px 0', color: '#111827' }}>Asset Actions</h2>
+            {!isAuthenticated() ? (
+              <div style={{ fontSize: 12, color: '#9CA3AF', padding: '8px 0', fontStyle: 'italic' }}>Sign in to ERP to modify asset status</div>
+            ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {[
                 { label: 'Mark Active', action: 'Active', color: '#1A6B4A' },
@@ -219,12 +228,9 @@ export default function AssetQRView() {
                   {btn.label}
                 </button>
               ))}
-              <button onClick={() => setShowNote(!showNote)}
-                style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid #005172', background: '#fff', color: '#005172', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>
-                + Add Note
-              </button>
             </div>
-            {showNote && (
+            )}
+            {isAuthenticated() && showNote && (
               <div style={{ marginTop: 10, display: 'flex', gap: 6 }}>
                 <input value={noteText} onChange={e => setNoteText(e.target.value)} placeholder="Write a note..."
                   style={{ flex: 1, padding: '6px 10px', borderRadius: 6, border: '1px solid #d1d5db', fontSize: 12 }} />
@@ -238,8 +244,8 @@ export default function AssetQRView() {
       {/* Status Quick Select */}
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', padding: 16, marginTop: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>Update Status:</span>
-          {STATUSES.map(s => (
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>Current Status: {asset.status || 'Active'}</span>
+          {isAuthenticated() && STATUSES.map(s => (
             <button key={s} onClick={() => doAction(s)}
               style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #d1d5db', background: asset.status === s ? '#005172' : '#fff', color: asset.status === s ? '#fff' : '#111827', cursor: 'pointer', fontSize: 11, fontWeight: 500 }}>
               {s}

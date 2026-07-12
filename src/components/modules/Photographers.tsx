@@ -424,7 +424,7 @@ export default function Photographers() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{assignEdit ? 'Edit Assignment' : '+ New Assignment'}</span>
-              <button className="form-close" onClick={() => setAssignModal(false)}></button>
+              <button className="form-close" onClick={() => setAssignModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitAssign}>
               <div className="form-group">
@@ -494,7 +494,7 @@ export default function Photographers() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{teamEdit ? 'Edit Member' : '+ Add Team Member'}</span>
-              <button className="form-close" onClick={() => setTeamModal(false)}></button>
+              <button className="form-close" onClick={() => setTeamModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitTeam}>
               <div className="form-group">

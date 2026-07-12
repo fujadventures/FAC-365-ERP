@@ -289,6 +289,8 @@ export interface SystemUser {
   lastLogin: string | null;
   avatar: string;
   managerUsername?: string;
+  mfaSecret?: string;
+  mfaEnabled?: boolean;
 }
 
 export interface RequestComment {
@@ -400,7 +402,11 @@ export type ModuleId =
   | 'kpi'
   | 'work-report'
   | 'planner'
-  | 'reports';
+  | 'reports'
+  | 'procurement'
+  | 'accounting'
+  | 'finance-requests'
+  | 'lpo-system';
 
 export interface NavItem {
   id: ModuleId;
@@ -700,7 +706,7 @@ export interface AdminLetter {
   recipient: string;
   description: string;
   priority: 'Low' | 'Medium' | 'High' | 'Urgent';
-  status: 'Draft' | 'Pending Manager Approval' | 'Approved' | 'Sent' | 'Archived' | 'Rejected' | 'Returned for Correction' | 'Resubmitted';
+  status: 'Draft' | 'Pending Manager Approval' | 'Approved' | 'Sent' | 'Archived' | 'Rejected' | 'Returned for Correction' | 'Resubmitted' | 'New' | 'Completed';
   createdBy: string;
   createdByName: string;
   attachments: AdminAttachment[];
@@ -758,6 +764,17 @@ export interface AdvancedLetter extends AdminLetter {
   tags: string[];
   cc: string[];
   bcc: string[];
+  closing?: string;
+  signatoryName?: string;
+  signatoryPosition?: string;
+  arRef?: string;
+  arDate?: string;
+  submittedAt?: string;
+  rejectionReason?: string;
+  revisionComment?: string;
+  requestedBy?: string;
+  managerAssignedTo?: string;
+  internalName?: string;
 }
 
 export interface AdminMeeting {
@@ -1073,4 +1090,62 @@ export interface AssetHistoryEntry {
   user: string;
   date: string;
   details: string;
+}
+
+export type HRReqType =
+  | 'Visa Renewal' | 'Visa Cancellation' | 'Emirates ID Renewal' | 'Emirates ID Replacement'
+  | 'Passport Update' | 'Passport Renewal' | 'Labour Card Renewal' | 'Medical Test Request'
+  | 'Medical Insurance Request' | 'Salary Certificate' | 'No Objection Certificate (NOC)'
+  | 'Employment Certificate' | 'Leave Balance Letter' | 'Bank Letter' | 'Experience Certificate'
+  | 'Family Visa Request' | 'Dependent Visa Request' | 'Change Personal Information'
+  | 'Change Bank Account' | 'Update Emergency Contact' | 'Uniform Request'
+  | 'Business Card Request' | 'HR General Request' | 'Other Request';
+
+export type HRReqPriority = 'Low' | 'Normal' | 'High' | 'Urgent';
+export type HRReqStatus = 'Draft' | 'Submitted' | 'HR Review' | 'Manager Approval' | 'Approved' | 'In Progress' | 'Completed' | 'Closed' | 'Rejected';
+
+export interface HRDocRequest {
+  id: string;
+  reqNo: string;
+  empId: string;
+  empName: string;
+  dept: string;
+  designation: string;
+  type: HRReqType;
+  subject: string;
+  description: string;
+  priority: HRReqPriority;
+  requiredDate: string;
+  attachments: { name: string; size: number; type: string; data: string }[];
+  remarks: string;
+  status: HRReqStatus;
+  rejectionReason: string;
+  hrReview: { by: string; date: string; comment: string } | null;
+  managerApproval: { by: string; date: string; comment: string } | null;
+  submittedBy: string;
+  submittedDate: string;
+  completedDate: string;
+  comments: { by: string; date: string; text: string }[];
+}
+
+export type DocCategory =
+  | 'Identity Documents' | 'Employment Documents' | 'HR Documents'
+  | 'Education' | 'Personal Documents' | 'Other Documents';
+
+export interface EmployeeDocument {
+  id: string;
+  empId: string;
+  name: string;
+  category: DocCategory;
+  type: string;
+  docNumber: string;
+  issueDate: string;
+  expiryDate: string;
+  uploadedBy: string;
+  uploadDate: string;
+  fileSize: number;
+  version: number;
+  status: 'Active' | 'Expired' | 'Expiring Soon';
+  notes: string;
+  data: string;
 }

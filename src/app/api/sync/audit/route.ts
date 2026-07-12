@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auditLogs as store } from '../store';
+import { authenticate, authenticateCsrf } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await authenticate(req);
+  if (auth instanceof NextResponse) return auth;
   return NextResponse.json(store);
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await authenticateCsrf(req);
+  if (auth instanceof NextResponse) return auth;
   try {
     const body = await req.json();
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ ok: false, error: 'Invalid body' }, { status: 400 });
+    }
     store.push(body);
     return NextResponse.json({ ok: true });
   } catch {

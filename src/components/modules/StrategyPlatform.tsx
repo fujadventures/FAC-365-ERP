@@ -663,21 +663,20 @@ export default function StrategyPlatform() {
       </div>
       {alignOpen && <>
         <div className="card" style={{ padding: '20px 24px', marginBottom: 16, background: 'linear-gradient(180deg, var(--card) 0%, rgba(99,102,241,0.03) 100%)', border: '1px solid var(--card-border)', borderRadius: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 6, position: 'relative' }}>
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(5,1fr)', gap: 8 }}>
             {[
-              { label: 'Vision', val: 'To be a global destination for sustainable adventure tourism.', color: BRAND.teal, icon: '\u25C6', bg: `linear-gradient(135deg, ${BRAND.teal}, #006B97)` },
-              { label: 'Strategic Goal', val: (STRATEGY_GOALS[0]?.title || '').slice(0, 40) + '...', color: BRAND.indigo, icon: '\uD83C\uDFAF', bg: `linear-gradient(135deg, ${BRAND.indigo}, #818CF8)` },
-              { label: 'Dept Goal', val: 'Deliver 20% increase in departmental efficiency', color: '#0D9488', icon: '\uD83C\uDFDB', bg: 'linear-gradient(135deg, #0D9488, #14B8A6)' },
-              { label: 'My Objective', val: 'Complete Q2 strategic milestones', color: BRAND.burnt, icon: '\u26A1', bg: `linear-gradient(135deg, ${BRAND.burnt}, #C46A35)` },
-              { label: 'My Task', val: 'Implement process improvement initiative', color: BRAND.green, icon: '\u2705', bg: 'linear-gradient(135deg, #1A6B4A, #22C55E)' },
-            ].map((item, i) => <div key={i} style={{ flex: 1, textAlign: 'center', position: 'relative' }}>
-              <div style={{ width: 48, height: 48, borderRadius: 14, background: item.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 8px', fontSize: 22, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', position: 'relative', zIndex: 2 }}>{item.icon}</div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: item.color, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.5 }}>{item.label}</div>
-              <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.4, padding: '0 4px' }}>{item.val}</div>
-              {i < 4 && <div style={{ position: 'absolute', right: -12, top: 20, fontSize: 20, color: '#CBD5E1', zIndex: 1 }}>\u2192</div>}
+              { label: 'Vision', val: 'To be a global destination for sustainable adventure tourism.', color: BRAND.teal, icon: <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>, iconBg: '#DFEEF3' },
+              { label: 'Strategic Goal', val: (STRATEGY_GOALS[0]?.title || '').slice(0, 40) + '...', color: BRAND.indigo, icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="5" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>, iconBg: '#E8E8FD' },
+              { label: 'Dept Goal', val: 'Deliver 20% increase in departmental efficiency', color: '#0D9488', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h8v7H8z" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#E4F2EA' },
+              { label: 'My Objective', val: 'Complete Q2 strategic milestones', color: BRAND.burnt, icon: <svg viewBox="0 0 24 24" fill="none"><path d="M5 21V4h12l-1 5 1 5H5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M17 10h3v5h-3" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#F3E3DC' },
+              { label: 'My Task', val: 'Implement process improvement initiative', color: BRAND.green, icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>, iconBg: '#E4F2EA' },
+            ].map((item, i) => <div key={i} className="kpi-card" style={{ borderTop: `3px solid ${item.color}` }}>
+              <div className="kpi-top"><div className="kpi-icon" style={{ background: item.iconBg, color: item.color }}>{item.icon}</div></div>
+              <div className="kpi-label">{item.label}</div>
+              <div style={{ fontSize: 10, color: 'var(--text-sub)', lineHeight: 1.4, marginTop: 2 }}>{item.val}</div>
             </div>)}
           </div>
-          <div style={{ marginTop: 14, padding: '10px 14px', background: 'rgba(99,102,241,0.06)', borderRadius: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-sub)' }}>
+          <div style={{ marginTop: 10, padding: '10px 14px', background: 'rgba(99,102,241,0.06)', borderRadius: 8, textAlign: 'center', fontSize: 10, color: 'var(--text-sub)' }}>
             <strong>Strategy Cascading:</strong> Vision \u2192 Strategic Goals \u2192 Department Goals \u2192 Employee Objectives \u2192 Daily Tasks
           </div>
         </div>

@@ -5,6 +5,7 @@ import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import type { DailyWorkEntry, WorkProjectUpdate, WorkReport, WorkReportReview } from '@/types';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 type WRTab = 'dashboard' | 'daily' | 'projects' | 'reports' | 'approvals' | 'admin';
 
@@ -608,7 +609,7 @@ export default function WorkReport() {
   const printContent = (title: string, html: string) => {
     const w = window.open('', '_blank');
     if (!w) return;
-    w.document.write(`<html><head><title>${title}</title></head><body>${html}</body></html>`);
+    w.document.write(`<html><head><title>${title}</title></head><body>${sanitizeRichHtml(html)}</body></html>`);
     w.document.close();
     w.print();
   };
@@ -1003,7 +1004,7 @@ export default function WorkReport() {
           <div className="form-window" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> New Work Entry</div>
-              <button className="form-close" onClick={() => setShowForm(null)}></button>
+              <button className="form-close" onClick={() => setShowForm(null)}>✕</button>
             </div>
             <form className="form-body" onSubmit={e => { e.preventDefault(); submitEntry(); }}>
               <div className="form-row">
@@ -1044,7 +1045,7 @@ export default function WorkReport() {
           <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> New Project Update</div>
-              <button className="form-close" onClick={() => setShowForm(null)}></button>
+              <button className="form-close" onClick={() => setShowForm(null)}>✕</button>
             </div>
             <form className="form-body" onSubmit={e => { e.preventDefault(); submitUpdate(); }}>
               <div className="form-row">
@@ -1071,7 +1072,7 @@ export default function WorkReport() {
                 <button className="btn-sm" onClick={() => printReport(viewReport)}>Print</button>
                 <button className="btn-sm" onClick={() => exportExcel(viewReport)}>CSV</button>
                 {viewReport.status === 'Draft' && <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => submitReport(viewReport.id)}>Submit</button>}
-                <button className="form-close" onClick={() => setViewReport(null)}></button>
+                <button className="form-close" onClick={() => setViewReport(null)}>✕</button>
               </div>
             </div>
             <div className="form-body">
@@ -1155,7 +1156,7 @@ export default function WorkReport() {
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => printProfReport(profReport)}>PDF / Print</button>
-                <button className="form-close" onClick={() => setProfReport(null)}></button>
+                <button className="form-close" onClick={() => setProfReport(null)}>✕</button>
               </div>
             </div>
             <div className="form-body" style={{ padding: 0 }}>

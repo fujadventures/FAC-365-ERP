@@ -1,19 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requests as store } from '../store';
+import { getAllRequests, saveRequest } from '../store';
+import { authenticate, authenticateCsrf } from '@/lib/auth';
 
-export async function GET() {
-  return NextResponse.json(store);
+export async function GET(req: NextRequest) {
+  const auth = await authenticate(req);
+  if (auth instanceof NextResponse) return auth;
+  const data = await getAllRequests();
+  return NextResponse.json(data);
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await authenticateCsrf(req);
+  if (auth instanceof NextResponse) return auth;
   try {
     const body = await req.json();
-    const existing = store.findIndex((r: any) => r.id === body.id);
-    if (existing !== -1) {
-      store[existing] = { ...store[existing], ...body };
-    } else {
-      store.push(body);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ ok: false, error: 'Invalid body' }, { status: 400 });
     }
+    const id = body.id as string;
+    if (!id) {
+      return NextResponse.json({ ok: false, error: 'Missing id' }, { status: 400 });
+    }
+    await saveRequest(id, body);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });

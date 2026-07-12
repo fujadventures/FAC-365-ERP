@@ -20,6 +20,7 @@ import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import QRCodeImage from '@/components/ui/QRCodeImage';
 import { getAssetQRUrl, generateQRDataURL } from '@/lib/qr';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 type View = 'dashboard' | 'assets' | 'requests' | 'adventure' | 'adv-equip' | 'inspections' | 'history' | 'calendar' | 'advanced';
 
@@ -94,7 +95,7 @@ const printContent = (title: string, bodyHtml: string) => {
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
-    ${bodyHtml}
+    ${sanitizeRichHtml(bodyHtml)}
     <script>window.print()</script></body></html>`);
   w.document.close();
 };
@@ -1797,7 +1798,7 @@ function AssetForm({ editAsset, employees, onSave, onClose }: {
         <div className="form-head"><div className="form-title">{editAsset ? ' Edit Asset' : ' Add Asset'}</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}></button>
+            <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
         {!minimized && (
@@ -1947,7 +1948,7 @@ function RequestForm({ employees, onSave, onClose }: {
           <div className="form-title"> New Asset Request</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}></button>
+            <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
         {!minimized && (
@@ -2044,7 +2045,7 @@ function InspectionForm({ assets, editAssetId, onSave, onClose }: {
         <div className="form-head"><div className="form-title"> New Inspection</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}></button>
+            <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
         {!minimized && (
@@ -2113,7 +2114,7 @@ function MovementForm({ assets, editAssetId, onSave, onClose }: {
         <div className="form-head"><div className="form-title"> Record Movement</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}></button>
+            <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
         {!minimized && (

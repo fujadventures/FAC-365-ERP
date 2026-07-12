@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
+import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
+import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
 
 import type { CalEventType } from '@/components/ui/CalendarView';
 import {
@@ -18,18 +20,21 @@ import type {
   FinanceActivity, FinanceCalendarEvent, PurchaseRequest,
   PettyCashEntry,
 } from '@/types';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
-type View = 'dashboard' | 'budget' | 'lpos' | 'purchases' | 'pettycash' | 'calendar' | 'activity';
+type View = 'dashboard' | 'budget' | 'lpos' | 'lpo-mgmt' | 'purchases' | 'pettycash' | 'calendar' | 'activity' | 'finreq';
 type LPOView = 'all' | 'pending' | 'approved' | 'paid';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>' },
   { id: 'budget', label: 'Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2.5 5.5A1.5 1.5 0 014 4h4.59a1.5 1.5 0 011.06.44l1.35 1.35a1.5 1.5 0 001.06.44H16a1.5 1.5 0 011.5 1.5v8.27A1.5 1.5 0 0116 17.5H4A1.5 1.5 0 012.5 16V5.5z"/></svg>' },
   { id: 'lpos', label: 'LPO System', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4.5 3A1.5 1.5 0 016 1.5h5.59a1.5 1.5 0 011.06.44l3.41 3.41a1.5 1.5 0 01.44 1.06V17A1.5 1.5 0 0115 18.5H6A1.5 1.5 0 014.5 17V3z"/><path d="M6.5 8.5h7M6.5 11.5h7M6.5 14.5h4"/></svg>' },
+  { id: 'lpo-mgmt', label: 'LPO Management', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 4h14M3 10h14M3 16h14"/><path d="M7 4v12M13 4v12"/></svg>' },
   { id: 'purchases', label: 'Purchase Requests', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M6 15l-4-4 4-4M14 15l4-4-4-4M2 11h16"/></svg>' },
   { id: 'pettycash', label: 'Petty Cash', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 17h16M6 13V7M10 13V4M14 13V9M18 13V5"/></svg>' },
   { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2.5" y="4.5" width="15" height="13" rx="2"/><path d="M2.5 8.5h15M6 2v4M14 2v4"/></svg>' },
   { id: 'activity', label: 'Activity Log', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5V10l3 2"/></svg>' },
+  { id: 'finreq', label: 'Finance Requests', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/><path d="M14 2v6h6"/></svg>' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -42,6 +47,9 @@ const savePersisted = (key: string, data: unknown) => {
 };
 
 const LS = { BUDGETS: 'fin_budgets_v2', LPOS: 'fin_lpos_v2', HISTORY: 'fin_history_v2', ACTIVITIES: 'fin_activities_v2', CALENDAR: 'fin_calendar_v2', PURCHASES: 'fin_purchases_v2', PETTY: 'fin_petty_v3' };
+
+// One-time cleanup of old seeded budget data
+try { if (typeof window !== 'undefined' && !localStorage.getItem('fin_cleaned')) { localStorage.removeItem(LS.BUDGETS); localStorage.setItem('fin_cleaned', '1'); } } catch {};
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
@@ -73,7 +81,10 @@ export default function Finance() {
   const [budgets, setBudgets] = useState<FinanceBudget[]>(() => loadPersisted(LS.BUDGETS, INITIAL_FINANCE_BUDGETS));
   const [lpos, setLpos] = useState<LPO[]>(() => loadPersisted(LS.LPOS, INITIAL_LPO_DATA));
   const [budgetHistory, setBudgetHistory] = useState<BudgetHistoryEntry[]>(() => loadPersisted(LS.HISTORY, INITIAL_BUDGET_HISTORY));
-  const [activities, setActivities] = useState<FinanceActivity[]>(() => loadPersisted(LS.ACTIVITIES, INITIAL_FINANCE_ACTIVITIES));
+  const [activities, setActivities] = useState<FinanceActivity[]>(() => {
+    const loaded = loadPersisted<FinanceActivity[]>(LS.ACTIVITIES, INITIAL_FINANCE_ACTIVITIES);
+    const seen = new Set<string>(); return loaded.filter(a => { if (seen.has(a.id)) return false; seen.add(a.id); return true; });
+  });
   const [calendarEvents, setCalendarEvents] = useState<FinanceCalendarEvent[]>(() => loadPersisted(LS.CALENDAR, INITIAL_FINANCE_CALENDAR_EVENTS));
   const [purchaseReqs, setPurchaseReqs] = useState<PurchaseRequest[]>(() => loadPersisted(LS.PURCHASES, INITIAL_PURCHASE_REQUESTS));
   const [pettyCashBalance, setPettyCashBalance] = useState(() => {
@@ -105,8 +116,10 @@ export default function Finance() {
   const isFinanceAdmin = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
   const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
 
+  const actCounterRef = useRef(0);
   const addActivity = useCallback((type: FinanceActivity['type'], desc: string, dept: string, amount: number, details: string) => {
-    setActivities(prev => [{ id: `FA-${Date.now()}`, date: today(), type, description: desc, department: dept, amount, user: currentUser?.name || '', details }, ...prev]);
+    actCounterRef.current += 1;
+    setActivities(prev => [{ id: `FA-${Date.now()}-${actCounterRef.current}`, date: today(), type, description: desc, department: dept, amount, user: currentUser?.name || '', details }, ...prev]);
   }, [currentUser]);
 
   const deductBudget = useCallback((dept: string, amount: number, requestId: string, desc: string, approvedBy: string) => {
@@ -124,19 +137,61 @@ export default function Finance() {
   const totalUsed = budgets.reduce((s, b) => s + b.usedAmount, 0);
   const totalPending = budgets.reduce((s, b) => s + b.pendingAmount, 0);
   const totalRemaining = budgets.reduce((s, b) => s + b.remainingAmount, 0);
-  const pendingLPOs = lpos.filter(l => l.status === 'Manager Approval' || l.status === 'Finance Approval');
-  const activeLPOs = lpos.filter(l => l.status !== 'Paid' && l.status !== 'Rejected');
-  const paidLPOs = lpos.filter(l => l.status === 'Paid');
+
+  const procLPOs: LPO[] = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('procurement_v1');
+      if (!raw) return [];
+      const prs = JSON.parse(raw);
+      return prs.filter((p: any) => p.lpoNumber).map((p: any) => ({
+        id: p.lpoNumber || p.id, supplier: p.selectedVendor || p.quotations?.find((q: any) => q.selected)?.vendor || '',
+        description: p.justification?.slice(0, 100) || p.items?.map((i: any) => i.name).join(', ') || '',
+        amount: p.lpoTotal || p.totalEstimated || 0, status: p.status === 'Paid' || p.status === 'Closed' ? 'Paid' : p.status === 'LPO Generated' || p.status === 'Goods Received' ? 'Approved' : p.status === 'Invoice Submitted' || p.status === 'Invoice Verified' ? 'Approved' : 'Manager Approval',
+        date: p.lpoDate || p.date, dept: p.dept, category: 'Procurement', priority: p.priority || 'Medium',
+        invoiceNo: p.invoiceNumber || '', createdBy: p.requesterName, attachments: [],
+        approvedByManager: p.mgrApprovedBy || '', approvedByFinance: p.finApprovedBy || '',
+        managerApproval: p.mgrApproval === 'Approved' ? 'Approved' : 'Pending',
+        financeApproval: p.finApproval === 'Approved' ? 'Approved' : 'Pending',
+        paymentStatus: p.status === 'Paid' ? 'Paid' : 'Pending', closedDate: p.closedDate || '',
+      })) as LPO[];
+    } catch { return []; }
+  }, []);
+
+  const procPRs = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('procurement_v1');
+      if (!raw) return [];
+      const prs = JSON.parse(raw);
+      return prs.map((p: any) => ({
+        id: p.id, itemName: p.items?.[0]?.name || 'Multiple Items', description: p.justification || '',
+        quantity: p.items?.reduce((s: number, i: any) => s + i.qty, 0) || 0,
+        estimatedCost: p.totalEstimated || 0, totalCost: p.totalEstimated || 0,
+        department: p.dept, priority: p.priority || 'Medium',
+        status: p.status === 'Draft' ? 'Draft' : p.status === 'Quotations Pending' ? 'Pending Manager Approval' : p.status === 'Manager Approval' ? 'Pending Manager Approval' : p.status === 'Finance Review' ? 'Pending Manager Approval' : p.status === 'LPO Generated' ? 'Approved' : p.status === 'Goods Received' ? 'Received' : p.status === 'Paid' || p.status === 'Closed' ? 'Received' : p.status === 'Rejected' ? 'Rejected' : 'Draft',
+        requestedBy: p.requesterName || '', requestedDate: p.date || '',
+        approvedBy: p.finApprovedBy || p.mgrApprovedBy || '', approvedDate: '',
+        attachments: [], notes: p.justification || '', files: [],
+      }));
+    } catch { return []; }
+  }, []);
+
+  const allPurchaseReqs = [...procPRs, ...purchaseReqs];
+
+  const allLpos = [...procLPOs, ...lpos];
+  const pendingProcLPOs = procLPOs.filter((l: any) => l.status === 'Manager Approval' || l.status === 'Finance Approval');
+  const pendingLPOs = [...lpos.filter(l => l.status === 'Manager Approval' || l.status === 'Finance Approval'), ...pendingProcLPOs];
+  const activeLPOs = [...allLpos.filter((l: any) => l.status !== 'Paid' && l.status !== 'Rejected')];
+  const paidLPOs = allLpos.filter((l: any) => l.status === 'Paid');
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
   const filteredLpos = useMemo(() => {
-    let items = lpos;
-    if (lpoFilter === 'pending') items = items.filter(l => l.status === 'Manager Approval' || l.status === 'Finance Approval');
-    else if (lpoFilter === 'approved') items = items.filter(l => l.status === 'Approved');
-    else if (lpoFilter === 'paid') items = items.filter(l => l.status === 'Paid');
+    let items = allLpos;
+    if (lpoFilter === 'pending') items = items.filter((l: any) => l.status === 'Manager Approval' || l.status === 'Finance Approval');
+    else if (lpoFilter === 'approved') items = items.filter((l: any) => l.status === 'Approved');
+    else if (lpoFilter === 'paid') items = items.filter((l: any) => l.status === 'Paid');
     return items;
-  }, [lpos, lpoFilter]);
+  }, [allLpos, lpoFilter]);
 
   const calEvents = useMemo(() => {
     return calendarEvents.filter(e => {
@@ -189,7 +244,7 @@ export default function Finance() {
       @media print{body{padding:20px}}
       </style></head><body>
       <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · Generated ${now()}</div></div>
-      ${bodyHtml}<div class="footer">Finance Module · Fujairah Adventures Centre ERP</div>
+      ${sanitizeRichHtml(bodyHtml)}<div class="footer">Finance Module · Fujairah Adventures Centre ERP</div>
       <script>window.print()</script></body></html>`);
     w.document.close();
   };
@@ -213,14 +268,7 @@ export default function Finance() {
           {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
             <>
-              {/* ── Quick Action Bar ── */}
-              <div className="filter-bar" style={{marginBottom:14}}>
-                {isFinanceAdmin && <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('budget'); }}> Create Budget</button>}
-                <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('lpo'); }}> New LPO</button>
-                <button className="btn-outline btn-sm" onClick={() => { setView('lpos'); setLpoFilter('pending'); }}> Pending LPOs ({pendingLPOs.length})</button>
-                <button className="btn-outline btn-sm" onClick={() => { setView('budget'); }}> Budget Overview</button>
-                <button className="btn-sm btn-ghost" onClick={() => { setView('activity'); }}> Activity Log</button>
-              </div>
+
 
               {/* ── KPI Cards ── */}
               <div className="kpi-grid">
@@ -513,6 +561,12 @@ export default function Finance() {
                               {b ? 'Edit' : 'Create'}
                             </button>
                           )}
+                          {isFinanceAdmin && b && (
+                            <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', cursor: 'pointer', color: '#B83030' }}
+                              onClick={(e) => { e.stopPropagation(); if (confirm('Delete this budget?')) { setBudgets(prev => { const next = prev.filter(x => x.id !== b.id); savePersisted(LS.BUDGETS, next); return next; }); setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: b.id, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Deduction', description: 'Budget deleted', approvedBy: currentUser?.name || '' }, ...prev]); } }}>
+                              Delete
+                            </button>
+                          )}
                         </div>
                       </div>
                       {b && (
@@ -677,13 +731,13 @@ export default function Finance() {
           {view === 'purchases' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Purchase Requests ({purchaseReqs.length})</div>
+                <div className="section-label" style={{ margin: 0 }}> Purchase Requests ({allPurchaseReqs.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn-sm" onClick={() => {
-                    if (!purchaseReqs.length) return;
+                    if (!allPurchaseReqs.length) return;
                     printContent('Purchase Requests',
                       `<table><thead><tr><th>ID</th><th>Item</th><th>Dept</th><th>Qty</th><th>Total Cost</th><th>Priority</th><th>Status</th></tr></thead>
-                      <tbody>${purchaseReqs.map(p => `<tr><td>${p.id}</td><td>${p.itemName}</td><td>${p.department}</td><td>${p.quantity}</td><td>${formatCurrency(p.totalCost)}</td><td>${p.priority}</td><td><span class="badge badge-${p.status === 'Approved'||p.status==='Received' ? 'green' : p.status==='Rejected' ? 'red' : p.status==='Pending Manager Approval' ? 'gold' : 'gray'}">${p.status}</span></td></tr>`).join('')}</tbody></table>`);
+                      <tbody>${allPurchaseReqs.map((p: any) => `<tr><td>${p.id}</td><td>${p.itemName}</td><td>${p.department}</td><td>${p.quantity}</td><td>${formatCurrency(p.totalCost)}</td><td>${p.priority}</td><td><span class="badge badge-${p.status === 'Approved'||p.status==='Received' ? 'green' : p.status==='Rejected' ? 'red' : p.status==='Pending Manager Approval' ? 'gold' : 'gray'}">${p.status}</span></td></tr>`).join('')}</tbody></table>`);
                   }}></button>
                   <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('purchase'); }}>+ New Request</button>
                 </div>
@@ -953,8 +1007,8 @@ export default function Finance() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {activities.length === 0 ? <div className="placeholder"><div className="ph-title">No activity recorded yet</div></div>
-                : activities.map(a => (
-                    <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: 'var(--row-hover)', border: '1px solid var(--border)', fontSize: 11 }}>
+                : activities.map((a, i) => (
+                    <div key={`${a.id}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: 'var(--row-hover)', border: '1px solid var(--border)', fontSize: 11 }}>
                       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1 }}>
                         <span style={{ fontSize: 18 }}>{a.type === 'Budget' ? '' : a.type === 'LPO' ? '' : a.type === 'Payment' ? '' : a.type === 'Invoice' ? '' : a.type === 'Subscription' ? '' : ''}</span>
                         <div>
@@ -973,6 +1027,8 @@ export default function Finance() {
               </div>
             </>
           )}
+          {view === 'finreq' && <FinanceRequestWorkflow />}
+          {view === 'lpo-mgmt' && <LPOManagementSystem />}
         </div>
       </div>
 
@@ -981,11 +1037,13 @@ export default function Finance() {
         <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept} onSave={(b) => {
           if (editId) {
             setBudgets(prev => prev.map(x => x.id === editId ? b : x));
-            setEditId(null);
+            setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: editId, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Adjustment', description: 'Budget updated', approvedBy: currentUser?.name || '' }, ...prev]);
           } else {
-            setBudgets(prev => [{ ...b, id: `BGT-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
+            const id = `BGT-${Date.now()}`;
+            setBudgets(prev => [{ ...b, id }, ...prev]);
+            setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: id, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Allocation', description: 'Budget created', approvedBy: currentUser?.name || '' }, ...prev]);
           }
-          setShowForm(null); setBudgetFormDept(null);
+          setEditId(null); setShowForm(null); setBudgetFormDept(null);
         }} onClose={() => { setShowForm(null); setEditId(null); setBudgetFormDept(null); }} />
       )}
 
@@ -1042,7 +1100,7 @@ export default function Finance() {
           <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> Petty Cash Entry Details</div>
-              <button className="form-close" onClick={() => setPettyDetail(null)}></button>
+              <button className="form-close" onClick={() => setPettyDetail(null)}>✕</button>
             </div>
             <div className="form-body">
               <DetailRow label="Date" value={pettyDetail.date} />
@@ -1069,21 +1127,22 @@ export default function Finance() {
 /* ── Budget Form ── */
 function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: FinanceBudget | null; presetDept?: string | null; onSave: (b: FinanceBudget) => void; onClose: () => void }) {
   const [department, setDepartment] = useState(editBudget?.department || presetDept || '');
-  const [totalAllocated, setTotalAllocated] = useState(editBudget?.totalAllocated || 0);
+  const [totalAllocated, setTotalAllocated] = useState(String(editBudget?.totalAllocated ?? ''));
   const [description, setDescription] = useState(editBudget?.description || '');
   const [fiscalYear, setFiscalYear] = useState(editBudget?.fiscalYear || new Date().getFullYear());
-  const [fiscalMonth, setFiscalMonth] = useState(editBudget?.fiscalMonth || new Date().getMonth() + 1);
+  const fiscalMonth = new Date().getMonth() + 1;
   const [files, setFiles] = useState<Attachment[]>([]);
   const [filesB, setFilesB] = useState<Attachment[]>([]);
   const [filesC, setFilesC] = useState<Attachment[]>([]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!department || !totalAllocated) return;
+    if (!department || totalAllocated === '' || Number(totalAllocated) < 0) return;
+    const amount = Number(totalAllocated);
     onSave({
       id: editBudget?.id || '', department, fiscalYear, fiscalMonth,
-      totalAllocated, usedAmount: editBudget?.usedAmount || 0,
-      remainingAmount: totalAllocated - (editBudget?.usedAmount || 0) - (editBudget?.pendingAmount || 0),
+      totalAllocated: amount, usedAmount: editBudget?.usedAmount || 0,
+      remainingAmount: amount - (editBudget?.usedAmount || 0) - (editBudget?.pendingAmount || 0),
       pendingAmount: editBudget?.pendingAmount || 0,
       status: 'Active', description, attachmentName: '', attachmentData: '',
       createdBy: editBudget?.createdBy || '', createdAt: editBudget?.createdAt || today(),
@@ -1095,7 +1154,7 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editBudget ? ' Edit Budget' : ' Create Budget'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editBudget ? ' Edit Budget' : ' Create Budget'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Department *</label>
@@ -1105,19 +1164,12 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
               </select>
             </div>
             <div className="form-group"><label className="form-label">Total Allocated (AED) *</label>
-              <input className="form-input" type="number" min={0} step={1000} value={totalAllocated || ''} onChange={e => setTotalAllocated(Number(e.target.value))} required />
+              <input className="form-input" type="number" min={0} step={1000} value={totalAllocated} onChange={e => setTotalAllocated(e.target.value)} />
             </div>
           </div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Fiscal Year</label>
               <input className="form-input" type="number" value={fiscalYear} onChange={e => setFiscalYear(Number(e.target.value))} />
-            </div>
-            <div className="form-group"><label className="form-label">Fiscal Month</label>
-              <select className="form-select" value={fiscalMonth} onChange={e => setFiscalMonth(Number(e.target.value))}>
-                {['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => (
-                  <option key={i} value={i + 1}>{m}</option>
-                ))}
-              </select>
             </div>
           </div>
           <div className="form-group"><label className="form-label">Description</label>
@@ -1170,7 +1222,7 @@ function LPOForm({ editLPO, onSave, onClose }: { editLPO?: LPO | null; onSave: (
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 540 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editLPO ? ' Edit LPO' : ' New LPO'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editLPO ? ' Edit LPO' : ' New LPO'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Supplier *</label>
@@ -1274,7 +1326,7 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editPurchase ? ' Edit Purchase Request' : ' New Purchase Request'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editPurchase ? ' Edit Purchase Request' : ' New Purchase Request'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Item Name *</label><input className="form-input" value={itemName} onChange={e => setItemName(e.target.value)} required /></div>
@@ -1337,7 +1389,7 @@ function PettyCashForm({ mode, onSave, onClose }: { mode: 'topup' | 'expense'; o
         <div className="form-head"><div className="form-title">{mode === 'topup' ? ' Petty Cash Top Up' : ' Record Expense'}</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}></button>
+            <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
         {!minimized && (

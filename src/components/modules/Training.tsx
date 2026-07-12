@@ -966,7 +966,7 @@ export default function Training() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{editId ? 'Edit Course' : '+ Add Course'}</span>
-              <button className="form-close" onClick={() => setModalOpen(false)}></button>
+              <button className="form-close" onClick={() => setModalOpen(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleSubmit}>
               <div className="form-group">
@@ -1039,7 +1039,7 @@ export default function Training() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{progEdit ? 'Edit Program' : '+ New Training Program'}</span>
-              <button className="form-close" onClick={() => setProgModal(false)}></button>
+              <button className="form-close" onClick={() => setProgModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitProgram}>
               <div className="form-group">
@@ -1126,7 +1126,7 @@ export default function Training() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{trEdit ? 'Edit Trainer' : '+ Add Trainer'}</span>
-              <button className="form-close" onClick={() => setTrModal(false)}></button>
+              <button className="form-close" onClick={() => setTrModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitTrainer}>
               <div className="form-group">
@@ -1192,7 +1192,7 @@ export default function Training() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{stEdit ? 'Edit Student' : '+ Register Student'}</span>
-              <button className="form-close" onClick={() => setStModal(false)}></button>
+              <button className="form-close" onClick={() => setStModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitStudent}>
               <div className="form-group">
@@ -1253,7 +1253,7 @@ export default function Training() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{asEdit ? 'Edit Assessment' : '+ New Assessment'}</span>
-              <button className="form-close" onClick={() => setAsModal(false)}></button>
+              <button className="form-close" onClick={() => setAsModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitAssessment}>
               <div className="form-group">

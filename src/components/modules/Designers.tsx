@@ -446,7 +446,7 @@ export default function Designers() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{reqEdit ? 'Edit Request' : '+ New Design Request'}</span>
-              <button className="form-close" onClick={() => setReqModal(false)}></button>
+              <button className="form-close" onClick={() => setReqModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitRequest}>
               <div className="form-group">
@@ -516,7 +516,7 @@ export default function Designers() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{teamEdit ? 'Edit Member' : '+ Add Team Member'}</span>
-              <button className="form-close" onClick={() => setTeamModal(false)}></button>
+              <button className="form-close" onClick={() => setTeamModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitTeam}>
               <div className="form-group">

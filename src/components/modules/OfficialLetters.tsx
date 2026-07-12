@@ -3,6 +3,8 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { INITIAL_LETTERS, generateLetterNo, ORG_DEPARTMENTS } from '@/data/administration';
 import type { AdvancedLetter, LetterTemplate, DigitalSignature, LetterAuditEntry, AdminAttachment } from '@/types';
+import { USERS } from '@/data/users';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 const LS = { LETTERS: 'adv_letters', TEMPLATES: 'adv_templates', SEQ: 'adv_letter_seq', SIGS: 'adv_sigs' };
 const load = <T,>(k: string, fb: T): T => { if (typeof window === 'undefined') return fb; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : fb; } catch { return fb; } };
@@ -11,36 +13,32 @@ const today = () => new Date().toISOString().slice(0, 10);
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 const pColor = (p: string) => ({ Low: '#6B7280', Medium: '#6E6A28', High: '#EA580C', Urgent: '#B83030' }[p] || '#888');
-const sBadge = (s: string) => ({ Draft: 'badge-gray', 'Pending Manager Approval': 'badge-gold', Approved: 'badge-green', Sent: 'badge-blue', Archived: 'badge-gray', Rejected: 'badge-red', 'Returned for Correction': 'badge-gold', Resubmitted: 'badge-blue' }[s] || 'badge-gray');
+const sBadge = (s: string) => ({ Draft: 'badge-gray', 'Pending Manager Approval': 'badge-gold', Approved: 'badge-green', Sent: 'badge-blue', Archived: 'badge-gray', Rejected: 'badge-red', 'Returned for Correction': 'badge-gold', Resubmitted: 'badge-blue', New: 'badge-blue', Completed: 'badge-green' }[s] || 'badge-gray');
 
-type SubView = 'compose' | 'outgoing' | 'incoming' | 'templates' | 'archive' | 'search';
+type SubView = 'compose' | 'outgoing' | 'incoming' | 'templates' | 'archive' | 'search' | 'dashboard' | 'manager' | 'history' | 'register' | 'approved' | 'fac';
 
 const SUB_VIEWS: { id: SubView; label: string; icon: string }[] = [
   { id: 'compose', label: 'Compose', icon: '' },
+  { id: 'fac', label: 'FAC Official Letter', icon: '' },
+  { id: 'approved', label: 'Approved', icon: '' },
   { id: 'outgoing', label: 'Outgoing', icon: '' },
   { id: 'incoming', label: 'Incoming', icon: '' },
+  { id: 'manager', label: 'Manager', icon: '' },
+  { id: 'dashboard', label: 'Dashboard', icon: '' },
+  { id: 'register', label: 'Register', icon: '' },
+  { id: 'history', label: 'History', icon: '' },
   { id: 'templates', label: 'Templates', icon: '' },
   { id: 'archive', label: 'Archive', icon: '' },
   { id: 'search', label: 'Search', icon: '' },
 ];
 
-const LETTERHEAD = {
-  orgEn: 'FUJAIRAH ADVENTURES CENTRE',
-  orgAr: 'مركز الفجيرة للمغامرات',
-  dept: 'Administration Department',
-  address: 'P.O. Box 4567, Fujairah, UAE',
-  phone: '+971 9 222 1234',
-  email: 'admin@fujairahadventures.ae',
-  logo: '',
-};
-
 export default function OfficialLetters() {
   const ctx = useERP();
-  const { currentUser, uploadFile, sharedFiles } = ctx;
-  const [sub, setSub] = useState<SubView>('compose');
+  const { currentUser, uploadFile, sharedFiles, addNotification, focusRequestId, setFocusRequestId, updateRequest } = ctx;
+  const [sub, setSub] = useState<SubView>(() => { try { const t = localStorage.getItem('adv_tab'); if (t) { localStorage.removeItem('adv_tab'); return t as SubView; } } catch {} return 'compose'; });
   const [letters, setLetters] = useState<AdvancedLetter[]>(() => load(LS.LETTERS, INITIAL_LETTERS.map(l => ({ ...l, body: '', signatures: [], qrData: '', auditTrail: [], tags: [], cc: [], bcc: [] }))));
   const [templates, setTemplates] = useState<LetterTemplate[]>(() => load(LS.TEMPLATES, [
-    { id: 'TMPL-00', name: ' Official Letter (Default)', category: 'General', subject: 'Official Letter — {{subjectLine}}', body: `<p><strong>Ref:</strong> {{letterNo}}</p><p><strong>Date:</strong> {{date}}</p><p>Dear {{recipient}},</p><p>{{bodyText}}</p><p>Sincerely,</p><p>{{authorName}}<br/>{{authorTitle}}</p>`, variables: ['subjectLine', 'letterNo', 'date', 'recipient', 'bodyText', 'authorName', 'authorTitle'], createdBy: 'System', createdAt: '2026-06-01' },
+    { id: 'TMPL-00', name: ' Official Letter (Default)', category: 'General', subject: '{{subjectLine}}', body: `<p><strong>Ref:</strong> {{letterNo}}</p><p><strong>Date:</strong> {{date}}</p><p>Dear {{recipient}},</p><p>{{bodyText}}</p><p>Sincerely,</p><p>{{authorName}}<br/>{{authorTitle}}</p>`, variables: ['subjectLine', 'letterNo', 'date', 'recipient', 'bodyText', 'authorName', 'authorTitle'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-01', name: 'Leave Approval Request', category: 'HR', subject: 'Annual Leave Approval Request', body: '<p>Dear {{recipient}},</p><p>I am writing to request annual leave approval for the period {{startDate}} to {{endDate}}.</p><p>Thank you for your consideration.</p>', variables: ['recipient', 'startDate', 'endDate'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-02', name: 'Procurement Request', category: 'Finance', subject: 'Office Equipment Procurement Request', body: '<p>Dear {{recipient}},</p><p>We request approval for procurement of the following items:</p><ul><li>{{item1}}</li><li>{{item2}}</li></ul><p>Total estimated cost: {{amount}} AED.</p>', variables: ['recipient', 'item1', 'item2', 'amount'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-03', name: 'Partnership Letter', category: 'External', subject: 'Partnership Agreement — {{partner}}', body: '<p>Dear {{recipient}},</p><p>We are pleased to propose a partnership agreement for {{purpose}}.</p><p>We look forward to your positive response.</p>', variables: ['recipient', 'partner', 'purpose'], createdBy: 'System', createdAt: '2026-06-01' },
@@ -49,19 +47,60 @@ export default function OfficialLetters() {
   const [seq, setSeq] = useState(() => load(LS.SEQ, 100));
   const [editId, setEditId] = useState<string | null>(null);
   const [viewLetter, setViewLetter] = useState<AdvancedLetter | null>(null);
-  const [filter, setFilter] = useState({ status: '', priority: '', q: '', dateFrom: '', dateTo: '' });
-  const [letterheadLogo, setLetterheadLogo] = useState<string>(() => { try { localStorage.removeItem('adv_letterhead_logo'); return ''; } catch { return ''; } });
+  const [filter, setFilter] = useState({ status: '', priority: '', q: '', dateFrom: '', dateTo: '', recipient: '', fac: '' });
+  const [printDest, setPrintDest] = useState<'fac' | 'general'>('general');
+  const [printPreviewLetter, setPrintPreviewLetter] = useState<AdvancedLetter | null>(null);
+  const [defaultFolder, setDefaultFolder] = useState<'fac' | 'general'>('general');
+  const [letterheadLogo, setLetterheadLogo] = useState<string>(() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } });
+  const [letterheadOffset, setLetterheadOffset] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_offset')) || 180; } catch { return 180; } });
+  const [lhScale, setLhScale] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_scale')) || 1; } catch { return 1; } });
+  const defaultFieldPos: Record<string, { top: number; left?: number; right?: number; width?: number; height?: number }> = {
+    enRef: { top: 155, left: 30, width: 200 },
+    enDate: { top: 180, left: 30, width: 140 },
+    arRef: { top: 155, right: 30, width: 200 },
+    arDate: { top: 180, right: 30, width: 200 },
+    body: { top: 260, left: 30, right: 30, width: 500, height: 300 },
+  };
+  const [fieldPos, setFieldPos] = useState<Record<string, any>>(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('adv_field_pos') || 'null');
+      if (stored) { for (const k of Object.keys(defaultFieldPos)) { if (!(k in stored)) stored[k] = defaultFieldPos[k]; } return stored; }
+      return defaultFieldPos;
+    } catch { return defaultFieldPos; }
+  });
   const editorRef = useRef<HTMLDivElement>(null);
+  const [isArabic, setIsArabic] = useState(false);
+  const [showLetterhead, setShowLetterhead] = useState(true);
+
+  const fmtDate = (d: string) => { try { const x = new Date(d); return `${String(x.getDate()).padStart(2,'0')}-${String(x.getMonth()+1).padStart(2,'0')}-${x.getFullYear()}`; } catch { return d; } };
+  const fmtDateAr = (d: string) => { try { return new Date(d).toLocaleDateString('ar-AE', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return d; } };
 
   const handleLogoUpload = () => {
     const input = document.createElement('input');
-    input.type = 'file'; input.accept = 'image/*';
-    input.onchange = (e: any) => {
+    input.type = 'file'; input.accept = 'image/*,.pdf';
+    input.onchange = async (e: any) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => { const d = reader.result as string; setLetterheadLogo(d); try { localStorage.setItem('adv_letterhead_logo', d); } catch {} };
-      reader.readAsDataURL(file);
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d')!;
+        const renderCtx = { canvasContext: ctx, viewport, canvas };
+        await page.render(renderCtx).promise;
+        const d = canvas.toDataURL('image/png');
+        setLetterheadLogo(d); try { localStorage.setItem('adv_letterhead_logo', d); } catch {}
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => { const d = reader.result as string; setLetterheadLogo(d); try { localStorage.setItem('adv_letterhead_logo', d); } catch {} };
+        reader.readAsDataURL(file);
+      }
     };
     input.click();
   };
@@ -69,12 +108,60 @@ export default function OfficialLetters() {
   useEffect(() => { save(LS.LETTERS, letters); }, [letters]);
   useEffect(() => { save(LS.TEMPLATES, templates); }, [templates]);
   useEffect(() => { save(LS.SEQ, seq); }, [seq]);
+  useEffect(() => { try { localStorage.setItem('adv_letterhead_offset', String(letterheadOffset)); } catch {} }, [letterheadOffset]);
+  useEffect(() => { try { localStorage.setItem('adv_letterhead_scale', String(lhScale)); } catch {} }, [lhScale]);
+  useEffect(() => { try { localStorage.setItem('adv_field_pos', JSON.stringify(fieldPos)); } catch {} }, [fieldPos]);
 
-  const advLetters = letters.filter(l => l.direction === 'Outgoing' && !l.archivedAt);
+  useEffect(() => {
+    if (!letterheadLogo) {
+      (async () => {
+        try {
+          const pdfjsLib = await import('pdfjs-dist');
+          pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+          const res = await fetch('/letterhead.pdf');
+          if (!res.ok) return;
+          const arrayBuffer = await res.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          const page = await pdf.getPage(1);
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext('2d')!;
+          await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+          const d = canvas.toDataURL('image/png');
+          setLetterheadLogo(d);
+          try { localStorage.setItem('adv_letterhead_logo', d); } catch {}
+        } catch {}
+      })();
+    }
+  }, []);
+
+  const advLetters = letters.filter(l => l.direction === 'Outgoing');
   const incLetters = letters.filter(l => l.direction === 'Incoming' && !l.archivedAt);
   const archLetters = letters.filter(l => l.archivedAt);
+  const approvedLetters = letters.filter(l => l.status === 'Approved' && !l.archivedAt);
   const pendingApprovals = letters.filter(l => l.status === 'Pending Manager Approval');
   const isMgr = currentUser?.role === 'manager' || currentUser?.role === 'admin' || currentUser?.role === 'Super Admin';
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.role === 'Super Admin';
+
+  const [rejectLetter, setRejectLetter] = useState<AdvancedLetter | null>(null);
+  const [rejectComment, setRejectComment] = useState('');
+  const [reviseLetter, setReviseLetter] = useState<AdvancedLetter | null>(null);
+  const [reviseComment, setReviseComment] = useState('');
+  const [regIncLetter, setRegIncLetter] = useState(false);
+  const [incForm, setIncForm] = useState({ sender: '', subject: '', dept: '', desc: '', priority: 'Medium' as string, assignTo: '', dueDate: '' });
+
+  // Navigate to letter when notification clicked
+  useEffect(() => {
+    if (!focusRequestId) return;
+    const found = letters.find(l => l.id === focusRequestId);
+    if (found) {
+      setViewLetter(found);
+      setSub(found.direction === 'Incoming' ? 'incoming' : 'outgoing');
+      setFocusRequestId('');
+    }
+  }, [focusRequestId, letters, setFocusRequestId]);
 
   const nextSeq = () => { const n = seq + 1; setSeq(n); return n; };
 
@@ -97,13 +184,60 @@ export default function OfficialLetters() {
   const execCmd = (cmd: string, val?: string) => { document.execCommand(cmd, false, val); editorRef.current?.focus(); };
   const insertHR = () => { execCmd('insertHorizontalRule'); };
   const insertTable = () => {
-    const rows = prompt('Rows:', '3'); const cols = prompt('Columns:', '3');
-    if (!rows || !cols) return;
-    let t = '<table border="1" cellpadding="4" style="width:100%;border-collapse:collapse">';
-    for (let r = 0; r < +rows; r++) { t += '<tr>'; for (let c = 0; c < +cols; c++) t += `<td style="border:1px solid #ccc;padding:4px">&nbsp;</td>`; t += '</tr>'; }
-    t += '</table><br>';
-    document.execCommand('insertHTML', false, t);
+    const rows = prompt('Rows?', '3'); if (!rows) return;
+    const cols = prompt('Columns?', '3'); if (!cols) return;
+    let html = '<table border="1" cellpadding="4" cellspacing="0" style="width:100%;border-collapse:collapse;margin:8px 0">';
+    for (let r = 0; r < +rows; r++) { html += '<tr>'; for (let c = 0; c < +cols; c++) html += '<td style="border:1px solid #999;padding:6px;min-width:40px">&nbsp;</td>'; html += '</tr>'; }
+    html += '</table>';
+    execCmd('insertHTML', html);
   };
+  const insertImage = () => {
+    const url = prompt('Image URL:', 'https://'); if (!url) return;
+    execCmd('insertImage', url);
+  };
+  const insertLink = () => {
+    const url = prompt('URL:', 'https://'); if (!url) return;
+    const text = prompt('Display text:', url) || url;
+    execCmd('insertHTML', `<a href="${url}" target="_blank">${text}</a>`);
+  };
+  const toggleDir = () => {
+    if (!editorRef.current) return;
+    const cur = editorRef.current.style.direction || 'ltr';
+    editorRef.current.style.direction = cur === 'ltr' ? 'rtl' : 'ltr';
+    editorRef.current.focus();
+  };
+  const findReplace = () => {
+    const find = prompt('Find:'); if (!find) return;
+    const replace = prompt('Replace with:') || '';
+    if (!editorRef.current) return;
+    const html = editorRef.current.innerHTML;
+    const idx = html.indexOf(find);
+    if (idx === -1) { alert('Not found'); return; }
+    editorRef.current.innerHTML = html.split(find).join(replace);
+  };
+  const clearFmt = () => { execCmd('removeFormat'); };
+  const setLineHeight = (val: string) => {
+    if (!editorRef.current) return;
+    document.execCommand('insertHTML', false, `<span style="line-height:${val}">${window.getSelection()?.toString() || '&nbsp;'}</span>`);
+  };
+  const fonts = [
+    { label: 'Arial', value: 'Arial,sans-serif' },
+    { label: 'Calibri', value: 'Calibri,sans-serif' },
+    { label: 'Times New Roman', value: "'Times New Roman',serif" },
+    { label: 'Verdana', value: 'Verdana,sans-serif' },
+    { label: 'Tahoma', value: 'Tahoma,sans-serif' },
+    { label: 'Georgia', value: 'Georgia,serif' },
+    { label: 'Helvetica', value: 'Helvetica,sans-serif' },
+    { label: 'Courier New', value: "'Courier New',monospace" },
+    { label: 'Traditional Arabic', value: "'Traditional Arabic',serif" },
+    { label: 'Simplified Arabic', value: "'Simplified Arabic',sans-serif" },
+    { label: 'Arabic Typesetting', value: "'Arabic Typesetting',serif" },
+    { label: 'Noto Naskh Arabic', value: "'Noto Naskh Arabic',serif" },
+    { label: 'Noto Kufi Arabic', value: "'Noto Kufi Arabic',sans-serif" },
+    { label: 'Amiri', value: 'Amiri,serif' },
+    { label: 'Cairo', value: 'Cairo,sans-serif' },
+    { label: 'Tajawal', value: 'Tajawal,sans-serif' },
+  ];
 
   // ─── QR Code generation ───
   const generateQR = (letter: AdvancedLetter): string => {
@@ -127,39 +261,59 @@ export default function OfficialLetters() {
   };
 
   // ─── Print / PDF export ───
-  const printLetter = (l: AdvancedLetter) => {
+  const printLetter = (l: AdvancedLetter, simple?: boolean) => {
     const qrDataUrl = generateQR(l);
     const sigHtml = l.signatures?.filter(s => s.dataUrl).map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto" alt="Sig"/><div style="font-size:11px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
     const win = window.open('', '_blank');
     if (!win) return;
-    const lhHtml = letterheadLogo
-      ? `<div style="text-align:center"><img src="${letterheadLogo}" style="width:100%;display:block"/></div>`
-      : `<div class="lh" style="text-align:center;border-bottom:2px solid #005172;padding-bottom:16px;margin-bottom:8px"><div style="font-size:42px;margin-bottom:8px"></div><h1 style="font-size:20pt;color:#005172;margin:0;letter-spacing:2px">${LETTERHEAD.orgEn}</h1><h2 style="font-size:14pt;color:#A85622;margin:4px 0;font-weight:400">${LETTERHEAD.orgAr}</h2><div style="font-size:11pt;color:#4B471A;margin-top:6px">${LETTERHEAD.dept}</div><div style="font-size:9pt;color:#888;margin-top:6px">${LETTERHEAD.address} · ${LETTERHEAD.phone} · ${LETTERHEAD.email}</div></div>`;
-    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
+    const px2mm = (px: number) => (px / 794) * 210;
+    const fp = (field: string, sub?: string) => fieldPos[field] ? fieldPos[field][sub || 'top'] || 0 : 0;
+    const enRef = l.letterNo;
+    const enDate = l.date;
+    const arRefText = l.arRef || l.letterNo;
+    const arDateText = l.arDate || l.date;
+    const letterBody = l.body || l.description || '';
+    const lhHtml = showLetterhead && letterheadLogo
+      ? `<img src="${letterheadLogo}" style="width:100%;display:block"/>`
+      : '';
+    const printHtml = simple ? `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
     <style>
-      @page { size: A4; margin: 20mm 15mm; }
-      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 40px; }
-      .refdate { font-size: 11pt; font-weight: 700; color: #333; font-family: monospace; text-align: right; margin-bottom: 16px; }
-      .qr-section { text-align: right; margin-bottom: 10px; }
-      .qr-section img { width: 80px; height: 80px; }
-      .subject-line { font-size: 13pt; font-weight: 700; margin-bottom: 15px; color: #005172; }
-      .body-text { margin-bottom: 20px; }
-      .body-text table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-      .body-text td, .body-text th { border: 1px solid #ccc; padding: 6px; font-size: 11pt; }
-      .sig-section { margin-top: 30px; padding-top: 15px; border-top: 1px solid #ddd; }
-      .footer { margin-top: 30px; font-size: 9pt; color: #aaa; text-align: center; border-top: 1px solid #ddd; padding-top: 12px; }
-    </style></head><body>
+      @page { size: A4; margin: 10mm 15mm; }
+      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
+      .ref-line { font-size: 11pt; color: #333; margin-bottom: 4mm; font-weight: 600; }
+      .content { margin-top: 6mm; }
+    </style></head><body dir="${isArabic ? 'rtl' : 'ltr'}">
+    <div class="ref-line">${isArabic ? `${arRefText} — ${fmtDateAr(arDateText)}` : `${enRef} — ${fmtDate(enDate)}`}</div>
+    <div class="content">${letterBody}</div>
+    </body></html>`
+    : `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
+    <style>
+      @page { size: A4; margin: 0; }
+      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
+      .page { width: 210mm; min-height: 297mm; position: relative; margin: 0 auto; overflow: hidden; page-break-after: always; }
+      .field { position: absolute; font-family: 'Times New Roman', serif; }
+      .field-en { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; }
+      .field-ar { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; direction: rtl; }
+      .field-body { font-size: 12pt; line-height: 1.6; color: #222; }
+      .qr-section { text-align: right; margin-bottom: 3mm; }
+      .qr-section img { width: 20mm; height: 20mm; }
+    </style></head><body dir="${isArabic ? 'rtl' : 'ltr'}">
+    <div class="page" dir="${isArabic ? 'rtl' : 'ltr'}">
     ${lhHtml}
-    <div class="refdate"><div>Date: ${l.date}</div><div style="margin-top:2px">Ref: ${l.letterNo}</div></div>
-    <div class="qr-section"><img src="${qrDataUrl}" alt="QR"/></div>
-    <div style="margin-bottom:8px"><strong>To:</strong> ${l.recipient}</div>
-    <div class="subject-line">Subject: ${l.subject}</div>
-    <div class="body-text">${l.body || l.description || ''}</div>
-    ${l.cc?.length ? `<div style="margin:10px 0;font-size:10pt;color:#888"><strong>CC:</strong> ${l.cc.join(', ')}</div>` : ''}
-    ${sigHtml ? `<div class="sig-section"><strong>Signatures:</strong><div style="margin-top:8px">${sigHtml}</div></div>` : ''}
-    <div class="footer">${LETTERHEAD.orgEn} · Official Letter · ${l.letterNo} · Page 1 of 1</div>
-    </body></html>`);
-    win.document.close();
+    ${isArabic ? `
+    <div class="field field-ar" style="top:${px2mm(fp('arRef','top'))}mm;right:${px2mm(fp('arRef','right'))}mm">${arRefText}</div>
+    <div class="field field-ar" style="top:${px2mm(fp('arDate','top'))}mm;right:${px2mm(fp('arDate','right'))}mm">${fmtDateAr(arDateText)}</div>
+    ` : `
+    <div class="field field-en" style="top:${px2mm(fp('enRef','top'))}mm;left:${px2mm(fp('enRef','left'))}mm">${enRef}</div>
+    <div class="field field-en" style="top:${px2mm(fp('enDate','top'))}mm;left:${px2mm(fp('enDate','left'))}mm"><strong>${fmtDate(enDate)}</strong></div>
+    `}
+    <!-- Body -->
+    <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${px2mm(fp('body','top'))}mm;left:${px2mm(fp('body','left'))}mm;${fp('body','width') ? `width:${px2mm(fp('body','width'))}mm;` : `right:${px2mm(fp('body','right') || 30)}mm;`}${fp('body','height') ? `height:${px2mm(fp('body','height'))}mm;` : 'bottom:18mm;'}overflow:auto;text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif"}">
+    ${letterBody}
+    ${sigHtml ? `<div style="margin-top:4mm">${sigHtml}</div>` : ''}
+    </div>
+    </div></body></html>`;
+    win.document.write(printHtml);
     setTimeout(() => { win.print(); }, 500);
   };
 
@@ -180,7 +334,19 @@ export default function OfficialLetters() {
     cx.font = '8px sans-serif'; cx.fillStyle = '#888';
     cx.fillText(currentUser?.role || '', 10, 10);
     const sig: DigitalSignature = { id: uid(), userId: currentUser?.username || '', userName: currentUser?.name || '', userRole: currentUser?.role || '', dataUrl: c.toDataURL(), signedAt: now() };
-    setLetters(prev => prev.map(l => l.id === letterId ? { ...l, signatures: [...(l.signatures || []), sig], status: l.status === 'Pending Manager Approval' ? 'Approved' : l.status } : l));
+    setLetters(prev => prev.map(l => {
+      if (l.id !== letterId) return l;
+      const updated = { ...l, signatures: [...(l.signatures || []), sig], status: l.status === 'Pending Manager Approval' ? 'Approved' : l.status, approvedBy: l.status === 'Pending Manager Approval' ? currentUser?.name : l.approvedBy, approvalDate: l.status === 'Pending Manager Approval' ? now() : l.approvalDate } as AdvancedLetter;
+      if (updated.status === 'Approved') {
+        addNotification({ message: `Letter "${updated.subject || 'Untitled'}" (${updated.letterNo}) has been approved by ${currentUser?.name}`, user: updated.createdBy, read: false, date: now(), requestId: updated.id, type: 'letters' });
+        const adminUsers = USERS.filter(u => ['admin', 'Super Admin'].includes(u.role));
+        adminUsers.forEach(au => addNotification({ message: `Letter "${updated.subject || 'Untitled'}" (${updated.letterNo}) approved — ready for processing`, user: au.username, read: false, date: now(), requestId: updated.id, type: 'letters' }));
+        // Update linked request status
+        const linkedReq = ctx.requests?.find((r: any) => r.notes === `LINKED_LETTER:${updated.id}`);
+        if (linkedReq) updateRequest(linkedReq.id, { status: 'Approved', managerApproval: 'Approved', deptHeadApproval: 'Approved' } as any);
+      }
+      return updated;
+    }));
     addAudit(letterId, 'Signed', `${currentUser?.name} signed the letter`);
   };
 
@@ -212,10 +378,7 @@ export default function OfficialLetters() {
   function ComposeView() {
     const [subject, setSubject] = useState('');
     const [recipient, setRecipient] = useState('');
-    const [type, setType] = useState<'Internal' | 'External'>('Internal');
-    const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
     const [desc, setDesc] = useState('');
-    const [cc, setCc] = useState('');
     const [attachments, setAttachments] = useState<AdminAttachment[]>([]);
     const [selTemplate, setSelTemplate] = useState('');
     const [templateName, setTemplateName] = useState('');
@@ -223,25 +386,27 @@ export default function OfficialLetters() {
     const [previewLetter, setPreviewLetter] = useState<AdvancedLetter | null>(null);
     const [letterDate, setLetterDate] = useState(today());
     const [letterNo, setLetterNo] = useState(`FAC/LTR/${new Date().getFullYear()}/${String(seq + 1).padStart(3, '0')}`);
+    const [selectedField, setSelectedField] = useState<string | null>(null);
+    const dragFieldRef = useRef<string | null>(null);
+    const [closing, setClosing] = useState('');
+    const [signatoryName, setSignatoryName] = useState('');
+    const [signatoryPosition, setSignatoryPosition] = useState('');
+    const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+    const managers = USERS.filter(u => u.role === 'Manager' || u.role === 'admin' || u.role === 'Super Admin');
+    const [selectedManager, setSelectedManager] = useState(currentUser?.managerUsername || (managers.length > 0 ? managers[0].username : ''));
+    const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+      setToast({ message, type });
+      setTimeout(() => setToast(null), 3000);
+    };
+    const designContainerRef = useRef<HTMLDivElement>(null);
 
-    // Auto-load first template on mount
+    // Auto-load first template subject on mount only (body stays empty)
     const initLoaded = useRef(false);
     useEffect(() => {
       if (initLoaded.current || templates.length === 0) return;
       initLoaded.current = true;
       const first = templates[0];
       setSubject(first.subject);
-      if (editorRef.current) {
-        let body = first.body;
-        body = body.replace(/\{\{letterNo\}\}/g, letterNo);
-        body = body.replace(/\{\{date\}\}/g, letterDate);
-        body = body.replace(/\{\{recipient\}\}/g, '');
-        body = body.replace(/\{\{bodyText\}\}/g, '');
-        body = body.replace(/\{\{subjectLine\}\}/g, first.subject);
-        body = body.replace(/\{\{authorName\}\}/g, currentUser?.name || '');
-        body = body.replace(/\{\{authorTitle\}\}/g, currentUser?.role || '');
-        editorRef.current.innerHTML = body;
-      }
     }, []);
 
     useEffect(() => {
@@ -250,6 +415,110 @@ export default function OfficialLetters() {
         if (t) { setSubject(t.subject); if (editorRef.current) editorRef.current.innerHTML = t.body; }
       }
     }, [selTemplate]);
+
+    // ─── Drag to position fields ───
+    const handlePointerDown = (field: string, e: React.PointerEvent) => {
+      const pos = fieldPos[field];
+      if (!pos) return;
+      if (field !== 'body') e.preventDefault();
+      setSelectedField(field);
+      dragFieldRef.current = field;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startTop = pos.top;
+      const startLeft = pos.left || 0;
+      const startRight = pos.right || 30;
+
+      const onMove = (ev: PointerEvent) => {
+        const f = dragFieldRef.current;
+        if (!f) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        setFieldPos((prev: Record<string, any>) => {
+          const fp = prev[f];
+          if (!fp) return prev;
+          const upd: any = { ...fp, top: Math.max(0, startTop + dy) };
+          if (fp.left !== undefined) upd.left = Math.max(0, startLeft + dx);
+          if (fp.right !== undefined) upd.right = Math.max(0, startRight - dx);
+          return { ...prev, [f]: upd };
+        });
+      };
+
+      const onUp = () => {
+        const f = dragFieldRef.current;
+        if (f) setSelectedField(f);
+        dragFieldRef.current = null;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+      };
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    };
+
+    const resizeFieldRef = useRef<string | null>(null);
+
+    const handleResizePointerDown = (field: string, e: React.PointerEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const pos = fieldPos[field];
+      if (!pos) return;
+      setSelectedField(field);
+      resizeFieldRef.current = field;
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = pos.width || 200;
+      const startH = pos.height || 30;
+
+      const onMove = (ev: PointerEvent) => {
+        const f = resizeFieldRef.current;
+        if (!f) return;
+        const dw = ev.clientX - startX;
+        const dh = ev.clientY - startY;
+        setFieldPos((prev: Record<string, any>) => {
+          const fp = prev[f];
+          if (!fp) return prev;
+          return { ...prev, [f]: { ...fp, width: Math.max(40, startW + dw), height: Math.max(20, startH + dh) } };
+        });
+      };
+
+      const onUp = () => {
+        resizeFieldRef.current = null;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+      };
+
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    };
+
+    // ─── Arrow key nudge when a field is selected ───
+    useEffect(() => {
+      if (!selectedField) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 5 : 1;
+        setFieldPos((prev: Record<string, any>) => {
+          const f = prev[selectedField];
+          if (!f) return prev;
+          const upd: any = { ...f };
+          if (e.key === 'ArrowUp') upd.top = Math.max(0, (f.top || 0) - step);
+          if (e.key === 'ArrowDown') upd.top = (f.top || 0) + step;
+          if (e.key === 'ArrowLeft') {
+            if (f.left !== undefined) upd.left = Math.max(0, (f.left || 0) - step);
+            if (f.right !== undefined) upd.right = Math.max(0, (f.right || 0) + step);
+          }
+          if (e.key === 'ArrowRight') {
+            if (f.left !== undefined) upd.left = (f.left || 0) + step;
+            if (f.right !== undefined) upd.right = Math.max(0, (f.right || 0) - step);
+          }
+          return { ...prev, [selectedField]: upd };
+        });
+      };
+      document.addEventListener('keydown', onKeyDown);
+      return () => document.removeEventListener('keydown', onKeyDown);
+    }, [selectedField]);
 
     const handleSaveTemplate = () => {
       if (!templateName.trim()) return;
@@ -262,32 +531,129 @@ export default function OfficialLetters() {
     };
 
     const handleSave = (status: string) => {
-      if (!subject.trim() || !recipient.trim()) return;
       const finalNo = letterNo || `FAC/LTR/${new Date().getFullYear()}/${String(seq + 1).padStart(3, '0')}`;
       const l: AdvancedLetter = {
-        id: uid(), letterNo: finalNo, date: letterDate, subject, type, recipient, description: desc || subject,
-        priority, status: status as any, createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
+        id: uid(), letterNo: finalNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
+        priority: 'Medium', status: status as any, createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
         attachments, comments: [], direction: 'Outgoing', body: editorRef.current?.innerHTML || desc || '',
-        signatures: [], qrData: '', auditTrail: [], tags: [], cc: cc ? cc.split(',').map(s => s.trim()) : [], bcc: [],
+        signatures: [], qrData: '', auditTrail: [], tags: defaultFolder === 'fac' ? ['FAC'] : [], cc: [], bcc: [],
+        closing, signatoryName, signatoryPosition, submittedAt: status === 'Pending Manager Approval' ? now() : undefined,
+        managerAssignedTo: status === 'Pending Manager Approval' ? selectedManager : undefined,
       };
       const qr = generateQR(l);
       l.qrData = qr;
       const n = nextSeq();
-      setLetters(prev => [{ ...l, id: `ADV-${uid()}` }, ...prev]);
-      addAudit(l.id, status === 'Draft' ? 'Draft Saved' : 'Submitted', `Letter "${subject}" ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}`);
-      setSubject(''); setRecipient(''); setDesc(''); setCc(''); setAttachments([]); setSelTemplate('');
+      const finalId = `ADV-${uid()}`;
+      setLetters(prev => [{ ...l, id: finalId }, ...prev]);
+      addAudit(l.id, status === 'Draft' ? 'Draft Saved' : 'Submitted', `Letter "${subject || 'Untitled'}" ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}`);
+      if (status === 'Pending Manager Approval') {
+        addNotification({ message: `Letter "${subject || 'Untitled'}" (${finalNo}) submitted for approval by ${currentUser?.name}`, user: selectedManager, read: false, date: now(), requestId: finalId, type: 'letters' });
+        // Create linked request in Request Management
+        try {
+          const { addRequest } = ctx;
+          const reqDept = currentUser?.dept || 'Administration';
+          const managerUser = USERS.find(u => u.username === selectedManager);
+          addRequest({
+            title: `Letter Approval: ${subject || 'Untitled'}`,
+            description: `Official letter "${subject || 'Untitled'}" (Ref: ${finalNo}) requires your approval.\n\nLetter ID: ${finalId}`,
+            category: 'Letter Approval',
+            targetDept: 'administration',
+            priority: 'Medium',
+            status: 'Pending Department Approval',
+            submittedBy: currentUser?.username || '',
+            submittedName: currentUser?.name || '',
+            submittedDept: reqDept,
+            submittedId: currentUser?.id || '',
+            managerName: managerUser?.name || selectedManager,
+            managerApproval: 'Pending',
+            assignedTo: null,
+            assignedName: '',
+            assignedOfficer: null,
+            officerName: '',
+            deptHeadApproval: 'Pending',
+            date: now(),
+            resolvedDate: null,
+            notes: `LINKED_LETTER:${finalId}`,
+            type: 'request',
+            comments: [],
+            history: [{ action: 'Created', user: currentUser?.username || '', userName: currentUser?.name || '', date: now(), details: 'Letter approval request created' }],
+            slaDeadline: null,
+            attachments: [],
+          });
+        } catch (e) { console.warn('Could not create linked request', e); }
+      }
+      setSubject(''); setRecipient(''); setDesc(''); setAttachments([]); setSelTemplate('');
       setLetterDate(today());
       setLetterNo(`FAC/LTR/${new Date().getFullYear()}/${String(n + 1).padStart(3, '0')}`);
       initLoaded.current = false;
       if (editorRef.current) editorRef.current.innerHTML = '';
+      if (defaultFolder === 'fac') setSub('fac');
     };
 
-    const getBodyHtml = () => editorRef.current?.innerHTML || '';
     const handleEmail = () => {
+      if (!recipient) { showToast('Please enter a recipient email address', 'error'); return; }
       const subj = encodeURIComponent(subject);
       const txt = (getBodyHtml() || '').replace(/<[^>]*>/g, '');
       window.open(`mailto:${recipient}?subject=${subj}&body=${encodeURIComponent(txt)}`, '_blank');
+      showToast('Email client opened', 'info');
     };
+    const getBodyHtml = () => editorRef.current?.innerHTML || '';
+
+    const renderFieldOverlay = (key: string, label: string, value: string, onChange: (v: string) => void, isBody: boolean, isAr: boolean) => {
+      const pos = fieldPos[key];
+      if (!pos) return null;
+      const isSelected = selectedField === key;
+      const baseStyle: React.CSSProperties = {
+        position: 'absolute',
+        top: pos.top,
+        ...(pos.left !== undefined ? { left: pos.left } : {}),
+        ...(pos.right !== undefined ? { right: pos.right } : {}),
+        ...(pos.width !== undefined ? { width: pos.width } : {}),
+        ...(pos.height !== undefined ? { height: pos.height } : {}),
+        minWidth: 40,
+        minHeight: 20,
+        fontSize: isBody ? 12 : (key === 'enRef' || key === 'enDate' || key === 'arRef' || key === 'arDate') ? 13 : 10,
+        fontWeight: isBody ? 400 : 700,
+        textAlign: key === 'subject' ? 'center' : undefined,
+        color: '#333',
+        fontFamily: isBody ? "'Times New Roman',serif" : 'monospace',
+        lineHeight: isBody ? 1.8 : 1.4,
+        background: isBody ? 'rgba(0,0,0,0.02)' : isSelected ? 'rgba(0,81,114,0.08)' : 'transparent',
+        border: isBody ? '1px dashed #ddd' : isSelected ? '1px dashed #005172' : 'none',
+        padding: isSelected ? '2px 4px' : 0,
+        borderRadius: 2,
+        cursor: 'move',
+        userSelect: 'none',
+        outline: 'none',
+        overflow: isBody || pos.height ? 'auto' : undefined,
+        bottom: isBody && !pos.height ? 28 : undefined,
+      };
+      if (isBody) {
+        const isEmpty = !editorRef.current?.innerText?.trim();
+        return <div key={key} style={baseStyle} tabIndex={0}
+          onPointerDown={(e) => handlePointerDown(key, e)}>
+          {isEmpty && <div style={{ position: 'absolute', top: 8, left: 8, fontSize: 12, color: '#bbb', pointerEvents: 'none', fontFamily: "'Times New Roman',serif" }}>Click here to write letter content...</div>}
+          <div ref={editorRef} contentEditable suppressContentEditableWarning dir={isArabic ? 'rtl' : 'ltr'}
+            style={{ minHeight: 200, fontSize: 12, lineHeight: 1.8, color: '#222', outline: 'none', fontFamily: isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif", background: 'transparent', padding: 4, textAlign: isArabic ? 'right' : 'left' }}
+            onInput={() => setDesc(editorRef.current?.innerText || '')} />
+          <div style={{ position: 'absolute', bottom: 0, right: 0, width: 12, height: 12, cursor: 'nwse-resize', background: 'rgba(0,81,114,0.3)', clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+            onPointerDown={(e) => handleResizePointerDown(key, e)} />
+        </div>;
+      }
+      const showTypedValue = false;
+      return <div key={key} style={baseStyle} tabIndex={0}
+        onPointerDown={(e) => handlePointerDown(key, e)}>
+        <span>
+          {key === 'enRef' && <>{letterNo}</>}
+          {key === 'enDate' && <strong>{fmtDate(letterDate)}</strong>}
+          {key === 'arRef' && <>{letterNo}</>}
+          {key === 'arDate' && <>{fmtDateAr(letterDate)}</>}
+        </span>
+        <div style={{ position: 'absolute', bottom: 0, right: 0, width: 10, height: 10, cursor: 'nwse-resize', background: 'rgba(0,81,114,0.3)', clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
+          onPointerDown={(e) => handleResizePointerDown(key, e)} />
+      </div>;
+    };
+
     const handleSign = () => {
       const c = document.createElement('canvas');
       c.width = 200; c.height = 60;
@@ -311,143 +677,174 @@ export default function OfficialLetters() {
       // Add signature to a temporary letter for preview
       const currentBody = getBodyHtml();
       const l: AdvancedLetter = {
-        id: uid(), letterNo, date: letterDate, subject, type, recipient, description: desc || subject,
-        priority, status: 'Pending Manager Approval', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
+        id: uid(), letterNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
+        priority: 'Medium', status: 'Pending Manager Approval', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
         attachments, comments: [], direction: 'Outgoing', body: currentBody || desc || '',
-        signatures: [sig], qrData: '', auditTrail: [], tags: [], cc: cc ? cc.split(',').map(s => s.trim()) : [], bcc: [],
+        signatures: [sig], qrData: '', auditTrail: [], tags: [], cc: [], bcc: [],
+        closing, signatoryName, signatoryPosition,
       };
       setPreviewLetter(l);
     };
     return <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-      {/* ─── Meta fields card ─── */}
-      <div className="card" style={{ padding: 16, marginBottom: 14 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: '#005172' }}> Official Letter Editor</span>
-          <select className="form-select" style={{ width: 180, padding: '4px 8px', fontSize: 10 }} value={selTemplate} onChange={e => setSelTemplate(e.target.value)}>
-            <option value="">Load Template...</option>
-            {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          <button className="btn-sm" onClick={() => setShowSaveTmpl(true)}> Save Template</button>
-          <button className="btn-sm" style={{ marginLeft: 'auto' }} onClick={handleMailMerge}>📊 Mail Merge</button>
-        </div>
-        <div className="form-row">
-          <div className="form-group" style={{ flex: 1 }}><label className="form-label"> Letter No.</label><input className="form-input" value={letterNo} onChange={e => setLetterNo(e.target.value)} style={{ fontSize: 12, fontFamily: 'monospace' }} /></div>
-          <div className="form-group" style={{ flex: 1 }}><label className="form-label"> Date</label><input type="date" className="form-input" value={letterDate} onChange={e => setLetterDate(e.target.value)} style={{ fontSize: 12 }} /></div>
-        </div>
-        <div className="form-row">
-          <div className="form-group" style={{ flex: 2 }}><label className="form-label">Subject *</label><input className="form-input" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Letter subject" style={{ fontSize: 12 }} /></div>
-          <div className="form-group" style={{ flex: 1 }}><label className="form-label">Recipient *</label><input className="form-input" value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="To" style={{ fontSize: 12 }} /></div>
-        </div>
-        <div className="form-row">
-          <div className="form-group"><label className="form-label">Type</label><select className="form-select" value={type} onChange={e => setType(e.target.value as any)} style={{ fontSize: 12 }}><option value="Internal">Internal</option><option value="External">External</option></select></div>
-          <div className="form-group"><label className="form-label">Priority</label><select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)} style={{ fontSize: 12 }}><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div>
-          <div className="form-group"><label className="form-label">CC</label><input className="form-input" value={cc} onChange={e => setCc(e.target.value)} placeholder="Comma separated" style={{ fontSize: 12 }} /></div>
-        </div>
-      </div>
-
-      {/* ─── Formatting toolbar ─── */}
-      <div className="card" style={{ padding: '6px 12px', marginBottom: 0, display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => execCmd('bold')} title="Bold"><strong>B</strong></button>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => execCmd('italic')} title="Italic"><em>I</em></button>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => execCmd('underline')} title="Underline"><u>U</u></button>
+      {/* ─── Full Rich Text Toolbar ─── */}
+      <div className="card" style={{ padding: '4px 8px', marginBottom: 0, display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('undo')} title="Undo">↩</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('redo')} title="Redo">↪</button>
         <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('justifyLeft')} title="Align Left">≡◁</button>
-        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('justifyCenter')} title="Center">≡≡</button>
-        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('justifyRight')} title="Align Right">▷≡</button>
-        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => execCmd('insertOrderedList')}>1.</button>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={() => execCmd('insertUnorderedList')}>•</button>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={insertTable}>⊞</button>
-        <button className="btn-sm" style={{ fontSize: 11 }} onClick={insertHR}>—</button>
-        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
-        <select className="form-select" style={{ width: 90, padding: '2px 4px', fontSize: 10 }} onChange={e => execCmd('fontSize', e.target.value)}>
-          <option value="">Size</option>
-          <option value="3">Normal</option><option value="4">Large</option><option value="5">X-Large</option><option value="1">Small</option>
+        <select className="form-select" style={{ width: 130, padding: '1px 3px', fontSize: 9 }} onChange={e => execCmd('fontName', e.target.value)} title="Font">
+          <option value="">Font</option>
+          {fonts.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
         </select>
-        <input type="color" style={{ width: 24, height: 22, padding: 0, border: 'none', cursor: 'pointer' }} onChange={e => execCmd('foreColor', e.target.value)} title="Text color" />
+        <select className="form-select" style={{ width: 58, padding: '1px 3px', fontSize: 9 }} onChange={e => execCmd('fontSize', e.target.value)} title="Size">
+          <option value="">Sz</option>
+          {[8,9,10,11,12,13,14,15,16,18,20,22,24,28,32,36,42,48].map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <button className="btn-sm" style={{ fontSize: 11, fontWeight: 700 }} onClick={() => execCmd('bold')} title="Bold">B</button>
+        <button className="btn-sm" style={{ fontSize: 11, fontStyle: 'italic' }} onClick={() => execCmd('italic')} title="Italic">I</button>
+        <button className="btn-sm" style={{ fontSize: 11, textDecoration: 'underline' }} onClick={() => execCmd('underline')} title="Underline">U</button>
+        <button className="btn-sm" style={{ fontSize: 11, textDecoration: 'line-through' }} onClick={() => execCmd('strikeThrough')} title="Strikethrough">S</button>
+        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        <input type="color" style={{ width: 20, height: 20, padding: 0, border: 'none', cursor: 'pointer', verticalAlign: 'middle' }} onChange={e => execCmd('foreColor', e.target.value)} title="Text color" />
+        <input type="color" style={{ width: 20, height: 20, padding: 0, border: 'none', cursor: 'pointer', verticalAlign: 'middle' }} onChange={e => execCmd('hiliteColor', e.target.value)} title="Highlight" />
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('superscript')} title="Superscript">x²</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('subscript')} title="Subscript">x₂</button>
+        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('justifyLeft')} title="Align Left">≡◁</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('justifyCenter')} title="Center">≡≡</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('justifyRight')} title="Align Right">▷≡</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('justifyFull')} title="Justify">≡↔</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('insertUnorderedList')} title="Bulleted">•</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => execCmd('insertOrderedList')} title="Numbered">1.</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('outdent')} title="Decrease Indent">⇤</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => execCmd('indent')} title="Increase Indent">⇥</button>
+        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        <button className="btn-sm" style={{ fontSize: 10, fontWeight: isArabic ? 700 : 400 }} onClick={() => { setIsArabic(true); if (editorRef.current) editorRef.current.style.direction = 'rtl'; }} title="Arabic RTL">ع</button>
+        <button className="btn-sm" style={{ fontSize: 10, fontWeight: !isArabic ? 700 : 400 }} onClick={() => { setIsArabic(false); if (editorRef.current) editorRef.current.style.direction = 'ltr'; }} title="English LTR">EN</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={toggleDir} title="Toggle Direction">↔</button>
+        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={insertTable} title="Table">⊞</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={insertImage} title="Image">🖼</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={insertLink} title="Link">🔗</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={insertHR} title="Horizontal Rule">—</button>
+        <span style={{ width: 1, height: 16, background: 'var(--border)' }} />
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={findReplace} title="Find & Replace">🔍</button>
+        <button className="btn-sm" style={{ fontSize: 9 }} onClick={clearFmt} title="Clear Formatting">✕</button>
         <span style={{ flex: 1 }} />
-        <span style={{ fontSize: 9, color: 'var(--text-sub)' }}> A4 · WYSIWYG · Letterhead background</span>
+        {letterheadLogo && <>
+          <span style={{ fontSize: 8, color: 'var(--text-sub)', marginRight: 2 }}>O:</span>
+          <input type="range" min={80} max={350} value={letterheadOffset}
+            onChange={e => setLetterheadOffset(Number(e.target.value))}
+            style={{ width: 50, verticalAlign: 'middle', cursor: 'pointer' }} title="Adjust letterhead offset" />
+          <span style={{ fontSize: 8, color: 'var(--text-sub)', minWidth: 24 }}>{letterheadOffset}</span>
+          <span style={{ fontSize: 8, color: 'var(--text-sub)', marginRight: 2 }}>S:</span>
+          <input type="range" min={50} max={150} value={Math.round(lhScale * 100)}
+            onChange={e => setLhScale(Number(e.target.value) / 100)}
+            style={{ width: 50, verticalAlign: 'middle', cursor: 'pointer' }} title="Adjust letterhead scale %" />
+          <span style={{ fontSize: 8, color: 'var(--text-sub)', minWidth: 24 }}>{Math.round(lhScale * 100)}%</span>
+        </>}
       </div>
 
-      {/* ─── A4 Paper — letterhead as fixed background, content overlaid ─── */}
-      <div style={{
-        background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', marginBottom: 14,
-        width: '100%', maxWidth: 794, margin: '0 auto 14px',
+      {/* ─── Letter Name (internal, does not print) ─── */}
+      <div className="card" style={{ padding: '8px 14px', marginBottom: 6, display: 'flex', gap: 8, alignItems: 'center', fontSize: 11 }}>
+        <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{isArabic ? 'اسم الرسالة' : 'Letter Name'}</span>
+        <input className="form-input" style={{ flex: 1, fontSize: 11, padding: '3px 6px' }} value={subject} onChange={e => setSubject(e.target.value)} placeholder="Internal name — shown in tables & notifications only" dir={isArabic ? 'rtl' : 'ltr'} />
+        <span style={{ fontSize: 9, color: 'var(--muted)', fontStyle: 'italic' }}>for internal use</span>
+      </div>
+
+      {/* ─── Ref No & Date (auto-generated) ─── */}
+      <div className="card" style={{ padding: '8px 14px', marginBottom: 10, display: 'flex', gap: 12, alignItems: 'center', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, fontSize: 11 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ fontWeight: 600 }}>{isArabic ? 'المرجع' : 'Ref No:'}</span>
+          <input className="form-input" style={{ width: 220, fontSize: 11, padding: '3px 6px' }} value={letterNo} onChange={e => setLetterNo(e.target.value)} dir={isArabic ? 'rtl' : 'ltr'} />
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ fontWeight: 600 }}>{isArabic ? 'التاريخ' : 'Date:'}</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: '#333' }}>{letterDate}</span>
+        </label>
+        <span style={{ flex: 1 }} />
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => setShowLetterhead(!showLetterhead)} title={showLetterhead ? 'Hide letterhead' : 'Show letterhead'}>{showLetterhead ? '👁' : '👁‍🗨'}</button>
+      </div>
+
+      {/* ─── A4 Paper — letterhead with field-positioned overlays ─── */}
+      <div ref={designContainerRef} style={{
+        background: showLetterhead ? '#fff' : '#f9f9f9', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', marginBottom: 14,
+        width: '100%', maxWidth: 794, margin: '0 auto 14px', touchAction: 'none', aspectRatio: '210 / 297',
       }}>
         {letterheadLogo ? (
-          /* Letterhead image as full-width background cover */
-          <div style={{
-            backgroundImage: `url(${letterheadLogo})`,
-            backgroundSize: '100% auto',
-            backgroundRepeat: 'no-repeat',
-            backgroundPosition: 'top center',
-            backgroundOrigin: 'content-box',
-            position: 'relative',
-          }}>
-            {/* Ref/Date bar — bold 11px, date then ref below */}
-            <div style={{ position: 'absolute', top: 140, left: 40, fontSize: 11, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>
-              <div>Date: {letterDate}</div>
-              <div style={{ marginTop: 2 }}>Ref: {letterNo}</div>
-            </div>
-            {/* Editable body on the letterhead paper */}
-            <div ref={editorRef} contentEditable suppressContentEditableWarning
-              style={{ minHeight: 500, padding: '190px 40px 28px', fontSize: 12, lineHeight: 1.8, color: '#222', outline: 'none', fontFamily: "'Times New Roman',serif", background: 'transparent' }}
-              onInput={() => setDesc(editorRef.current?.innerText || '')} />
+        <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+            {showLetterhead && <img src={letterheadLogo} alt="Letterhead"
+              style={{ width: `${Math.round(lhScale * 100)}%`, display: 'block', margin: '0 auto', pointerEvents: 'none' }} />}
+              {isArabic ? (
+                renderFieldOverlay('arRef', 'المرجع', letterNo, (v) => setLetterNo(v), false, true)
+              ) : (
+                renderFieldOverlay('enRef', 'Ref', letterNo, (v) => setLetterNo(v), false, false)
+              )}
+              {isArabic ? (
+                renderFieldOverlay('arDate', 'التاريخ', letterDate, (v) => setLetterDate(v), false, true)
+              ) : (
+                renderFieldOverlay('enDate', 'Date', letterDate, (v) => setLetterDate(v), false, false)
+              )}
+              {renderFieldOverlay('body', 'Body', '', () => {}, true, false)}
           </div>
-        ) : (
-          /* Fallback text-based letterhead */
-          <div>
-            <div style={{ padding: '36px 40px 16px', textAlign: 'center', borderBottom: '2px solid #005172' }}>
-              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 70 }}>
-                <span style={{ fontSize: 42 }}></span>
-              </div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: '#005172', letterSpacing: 1.5 }}>{LETTERHEAD.orgEn}</div>
-              <div style={{ fontSize: 15, color: '#A85622', fontWeight: 600, marginTop: 2 }}>{LETTERHEAD.orgAr}</div>
-              <div style={{ fontSize: 12, color: '#4B471A', marginTop: 6 }}>{LETTERHEAD.dept}</div>
-              <div style={{ fontSize: 9, color: '#888', marginTop: 6 }}>{LETTERHEAD.address} · {LETTERHEAD.phone} · {LETTERHEAD.email}</div>
-            </div>
-            <div style={{ padding: '8px 40px 4px', fontSize: 11, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>
-              <div>Date: {letterDate}</div>
-              <div style={{ marginTop: 2 }}>Ref: {letterNo}</div>
-            </div>
-            <div ref={editorRef} contentEditable suppressContentEditableWarning
-              style={{ minHeight: 400, padding: '16px 40px 28px', fontSize: 12, lineHeight: 1.8, color: '#222', outline: 'none', fontFamily: "'Times New Roman',serif", background: '#fff' }}
-              onInput={() => setDesc(editorRef.current?.innerText || '')} />
+        ) : null}
+      </div>
+
+      {/* ─── Workflow Pipeline ─── */}
+      <div className="card" style={{ padding: '10px 16px', marginBottom: 0, display: 'flex', gap: 12, alignItems: 'center', fontSize: 10, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
+        <span style={{ fontWeight: 700, color: '#005172', whiteSpace: 'nowrap' }}>📋 Workflow:</span>
+        {['Draft', 'Pending Manager Approval', 'Approved', 'Archived'].map((step, i) => (
+          <div key={step} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ padding: '2px 8px', borderRadius: 10, background: i === 0 ? '#005172' : '#eee', color: i === 0 ? '#fff' : '#666', fontWeight: i === 0 ? 700 : 400, fontSize: 9 }}>{step.replace(/([A-Z])/g, ' $1').trim()}</span>
+            {i < 3 && <span style={{ color: '#ccc', fontSize: 8 }}>→</span>}
           </div>
-        )}
+        ))}
+        <span style={{ flex: 1 }} />
+        <span style={{ color: '#888', fontSize: 9 }}>{letters.filter(l => l.status === 'Draft').length} Drafts · {letters.filter(l => l.status === 'Pending Manager Approval').length} Pending</span>
       </div>
 
       {/* ─── Actions bar ─── */}
       <div className="card" style={{ padding: '10px 16px', display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', borderTopLeftRadius: 0, borderTopRightRadius: 0 }}>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-cancel" onClick={() => { setSubject(''); setRecipient(''); setDesc(''); setCc(''); setAttachments([]); if (editorRef.current) editorRef.current.innerHTML = ''; }}> Clear</button>
+          <button className="btn-cancel" onClick={() => { setSubject(''); setRecipient(''); setDesc(''); setAttachments([]); if (editorRef.current) editorRef.current.innerHTML = ''; }}> Clear</button>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
             const currentBody = getBodyHtml();
             const l: AdvancedLetter = {
-              id: uid(), letterNo, date: letterDate, subject, type, recipient, description: desc || subject,
-              priority, status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
+              id: uid(), letterNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
+              priority: 'Medium', status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
               attachments, comments: [], direction: 'Outgoing', body: currentBody || desc || '',
-              signatures: [], qrData: '', auditTrail: [], tags: [], cc: cc ? cc.split(',').map(s => s.trim()) : [], bcc: [],
+              signatures: [], qrData: '', auditTrail: [], tags: [], cc: [], bcc: [],
+              closing, signatoryName, signatoryPosition,
             };
             setPreviewLetter(l);
+            showToast('Print preview ready', 'info');
           }}> Print Preview</button>
           <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
             const currentBody = getBodyHtml();
             const l: AdvancedLetter = {
-              id: uid(), letterNo, date: letterDate, subject, type, recipient, description: desc || subject,
-              priority, status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
+              id: uid(), letterNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
+              priority: 'Medium', status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
               attachments, comments: [], direction: 'Outgoing', body: currentBody || desc || '',
-              signatures: [], qrData: '', auditTrail: [], tags: [], cc: cc ? cc.split(',').map(s => s.trim()) : [], bcc: [],
+              signatures: [], qrData: '', auditTrail: [], tags: [], cc: [], bcc: [],
+              closing, signatoryName, signatoryPosition,
             };
             printLetter(l);
+            showToast('Print / PDF sent to printer', 'info');
           }}> Print / PDF</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={handleSign}> Sign</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={handleEmail}> Email</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => handleSave('Draft')}> Save Draft</button>
-          <button className="btn-sm" style={{ borderColor: '#005172', color: '#005172' }} onClick={() => handleSave('Archived')}> Archive</button>
-          <button className="btn-primary" onClick={() => handleSave('Pending Manager Approval')}> Submit for Approval</button>
+          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+            handleSign();
+            showToast('Digital signature generated', 'success');
+          }}> Sign</button>
+          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+            handleEmail();
+          }}> Email</button>
+          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => { handleSave('Draft'); }}> Save Draft</button>
+          <button className="btn-sm" style={{ borderColor: '#005172', color: '#005172' }} onClick={() => { handleSave('Archived'); }}> Archive</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <select className="form-select" style={{ fontSize: 10, padding: '3px 6px', width: 140 }} value={selectedManager} onChange={e => setSelectedManager(e.target.value)} title="Select manager to approve">
+              {managers.map(m => <option key={m.username} value={m.username}>{m.name} ({m.role})</option>)}
+            </select>
+            <button className="btn-primary" onClick={() => { handleSave('Pending Manager Approval'); }}> Submit for Approval</button>
+          </div>
         </div>
       </div>
 
@@ -480,7 +877,7 @@ export default function OfficialLetters() {
         </div>
       </div>}
 
-      {/* Print Preview Modal (exact WYSIWYG match) */}
+      {/* Print Preview Modal (matches letterhead field layout) */}
       {previewLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setPreviewLetter(null)}>
         <div style={{ width: 820, maxHeight: '92vh', overflow: 'auto', background: '#fff', borderRadius: 12, boxShadow: '0 8px 40px rgba(0,0,0,0.2)' }} onClick={e => e.stopPropagation()}>
           <div style={{ position: 'sticky', top: 0, background: '#fff', padding: '12px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
@@ -492,54 +889,64 @@ export default function OfficialLetters() {
             </div>
           </div>
           <div style={{ padding: '40px 48px', fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6, color: '#222' }}>
-            {/* Letterhead image (full width) */}
             {letterheadLogo ? (
-              <div style={{ textAlign: 'center', borderBottom: '2px solid #005172', marginBottom: 16 }}>
-                <img src={letterheadLogo} style={{ width: '100%', display: 'block' }} alt="Letterhead" />
+            <div style={{ position: 'relative', minHeight: showLetterhead ? 'auto' : '900px' }}>
+                {showLetterhead && <img src={letterheadLogo} style={{ width: `${Math.round(lhScale * 100)}%`, display: 'block', margin: '0 auto', pointerEvents: 'none' }} alt="Letterhead" />}
+                {isArabic ? (
+                  <>
+                    <div style={{ position: 'absolute', top: fieldPos.arRef.top, right: fieldPos.arRef.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{previewLetter.arRef || previewLetter.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fieldPos.arDate.top, right: fieldPos.arDate.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(previewLetter.arDate || previewLetter.date)}</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ position: 'absolute', top: fieldPos.enRef.top, left: fieldPos.enRef.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{previewLetter.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fieldPos.enDate.top, left: fieldPos.enDate.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(previewLetter.date)}</strong></div>
+                  </>
+                )}
+                <div style={{ position: 'absolute', top: fieldPos.body.top, left: fieldPos.body.left, width: fieldPos.body.width || undefined, right: !fieldPos.body.width ? (fieldPos.body.right || 30) : undefined, height: fieldPos.body.height || undefined, bottom: !fieldPos.body.height ? 28 : undefined, overflow: 'auto', fontSize: 12, lineHeight: 1.6, direction: isArabic ? 'rtl' : 'ltr', textAlign: isArabic ? 'right' : 'left', fontFamily: isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif" }}>
+                  <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(previewLetter.body) }} />
+                  {previewLetter.cc?.length > 0 && <div style={{ marginTop: 16, fontSize: 10, color: '#888' }}><strong>CC:</strong> {previewLetter.cc.join(', ')}</div>}
+                </div>
               </div>
             ) : (
-              <div style={{ textAlign: 'center', borderBottom: '2px solid #005172', paddingBottom: 16, marginBottom: 16 }}>
-                <div style={{ marginBottom: 8 }}><span style={{ fontSize: 42 }}></span></div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: '#005172' }}>{LETTERHEAD.orgEn}</div>
-                <div style={{ fontSize: 14, color: '#A85622', fontWeight: 600 }}>{LETTERHEAD.orgAr}</div>
-                <div style={{ fontSize: 11, color: '#4B471A', marginTop: 4 }}>{LETTERHEAD.dept}</div>
-                <div style={{ fontSize: 9, color: '#888', marginTop: 6 }}>{LETTERHEAD.address} · {LETTERHEAD.phone} · {LETTERHEAD.email}</div>
+              <div style={{ padding: 60, textAlign: 'center', color: '#aaa', fontSize: 11 }}>
+                Letterhead template not uploaded
               </div>
             )}
-            {/* Ref/Date */}
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#333', fontFamily: 'monospace', textAlign: 'right', marginBottom: 16 }}>
-              <div>Date: {previewLetter.date}</div>
-              <div style={{ marginTop: 2 }}>Ref: {previewLetter.letterNo}</div>
-            </div>
-            {/* Body */}
-            <div style={{ marginBottom: 8 }}><strong>To:</strong> {previewLetter.recipient}</div>
-            {previewLetter.subject && <div style={{ fontSize: 13, fontWeight: 700, color: '#005172', marginBottom: 14 }}>{previewLetter.subject}</div>}
-            <div dangerouslySetInnerHTML={{ __html: previewLetter.body }} />
-            {previewLetter.cc?.length > 0 && <div style={{ marginTop: 16, fontSize: 10, color: '#888' }}><strong>CC:</strong> {previewLetter.cc.join(', ')}</div>}
-            {/* Footer */}
-            <div style={{ marginTop: 30, fontSize: 9, color: '#aaa', textAlign: 'center', borderTop: '1px solid #ddd', paddingTop: 12 }}>
-              {LETTERHEAD.orgEn} · Official Letter · {previewLetter.letterNo} · Page 1 of 1
-            </div>
           </div>
         </div>
       </div>}
+      {toast && <div style={{ position: 'fixed', bottom: 24, right: 24, padding: '12px 20px', borderRadius: 10, color: '#fff', fontSize: 15, fontWeight: 600, zIndex: 99999, boxShadow: '0 4px 20px rgba(0,0,0,.2)', background: toast.type === 'success' ? '#10B981' : toast.type === 'error' ? '#EF4444' : '#3B82F6' }}>{toast.message}</div>}
     </div>;
   }
 
   // ─── Letter List ───
   function LetterListView({ items, isIncoming }: { items: AdvancedLetter[]; isIncoming?: boolean }) {
-    const filtered = items.filter(l => {
+    const facFiltered = filter.fac === 'fac' ? items.filter(l => (l.tags || []).includes('FAC')) : filter.fac === 'general' ? items.filter(l => !(l.tags || []).includes('FAC')) : items;
+    const filtered = facFiltered.filter(l => {
       if (filter.status && l.status !== filter.status) return false;
       if (filter.priority && l.priority !== filter.priority) return false;
       if (filter.q) { const q = filter.q.toLowerCase(); if (!l.subject.toLowerCase().includes(q) && !l.letterNo.toLowerCase().includes(q) && !l.recipient.toLowerCase().includes(q)) return false; }
+      if (filter.recipient) { const r = filter.recipient.toLowerCase(); if (!l.recipient.toLowerCase().includes(r) && !(l.assignTo || '').toLowerCase().includes(r) && !(l.senderName || '').toLowerCase().includes(r)) return false; }
       if (filter.dateFrom && l.date < filter.dateFrom) return false;
       if (filter.dateTo && l.date > filter.dateTo) return false;
       return true;
     });
-    return <div>
+      return <div>
+      {/* FAC / Outgoing tabs */}
+      {!isIncoming && <div style={{ display: 'flex', gap: 4, marginBottom: 8, alignItems: 'center' }}>
+        <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-sub)', marginRight: 4 }}>📁 Filter:</span>
+        {[{ id: 'general', label: `Outgoing (${items.filter(l => !(l.tags || []).includes('FAC')).length})` }, { id: '', label: `All (${items.length})` }].map(t => (
+          <button key={t.id} onClick={() => setFilter(p => ({ ...p, fac: t.id }))} style={{ padding: '4px 10px', border: 'none', borderRadius: 4, cursor: 'pointer', fontSize: 10, fontFamily: 'inherit', fontWeight: filter.fac === t.id ? 700 : 500, background: filter.fac === t.id ? '#005172' : 'var(--hover-bg)', color: filter.fac === t.id ? '#fff' : 'var(--text-sub)' }}>{t.label}</button>
+        ))}
+        <span style={{ flex: 1 }} />
+        <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{sub === 'archive' ? '📦 Archived' : ''}</span>
+      </div>}
       {/* Filters */}
       <div className="card" style={{ padding: '10px 14px', marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {!isIncoming && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontWeight: 700, whiteSpace: 'nowrap' }} onClick={() => { setDefaultFolder('general'); setSub('compose'); }}>+ Create Official Letter</button>}
         <input className="form-input" style={{ width: 200, fontSize: 11, padding: '6px 10px' }} placeholder=" Search subject, ref, recipient..." value={filter.q} onChange={e => setFilter(p => ({ ...p, q: e.target.value }))} />
+        <input className="form-input" style={{ width: 140, fontSize: 11, padding: '6px 10px' }} placeholder=" Filter by recipient/assignee..." value={filter.recipient} onChange={e => setFilter(p => ({ ...p, recipient: e.target.value }))} />
         <select className="form-select" style={{ width: 120, fontSize: 11 }} value={filter.status} onChange={e => setFilter(p => ({ ...p, status: e.target.value }))}>
           <option value="">All Status</option>
           <option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option>
@@ -550,7 +957,7 @@ export default function OfficialLetters() {
         </select>
         <input className="form-input" type="date" style={{ width: 130, fontSize: 11 }} value={filter.dateFrom} onChange={e => setFilter(p => ({ ...p, dateFrom: e.target.value }))} placeholder="From" />
         <input className="form-input" type="date" style={{ width: 130, fontSize: 11 }} value={filter.dateTo} onChange={e => setFilter(p => ({ ...p, dateTo: e.target.value }))} placeholder="To" />
-        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => setFilter({ status: '', priority: '', q: '', dateFrom: '', dateTo: '' })}>Clear</button>
+        <button className="btn-sm" style={{ fontSize: 10 }} onClick={() => setFilter({ status: '', priority: '', q: '', dateFrom: '', dateTo: '', recipient: '', fac: '' })}>Clear</button>
         <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 'auto' }}>{filtered.length} letter{filtered.length !== 1 ? 's' : ''}</span>
       </div>
 
@@ -569,17 +976,20 @@ export default function OfficialLetters() {
                     {isIncoming ? `From: ${l.senderName || 'Unknown'}` : `By: ${l.createdByName}`} → To: {l.recipient}
                   </div>
                   {l.tags?.length > 0 && <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>{l.tags.map(t => <span key={t} className="badge" style={{ background: '#6366F115', color: '#6366F1', fontSize: 8 }}>{t}</span>)}</div>}
+                  {(l.tags || []).includes('FAC') && <span className="badge" style={{ background: '#D9770615', color: '#D97706', fontSize: 8, marginLeft: 4 }}>FAC</span>}
+                  {!(l.tags || []).includes('FAC') && l.archivedAt && <span className="badge" style={{ background: '#00517215', color: '#005172', fontSize: 8, marginLeft: 4 }}>Outgoing</span>}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', marginLeft: 10 }}>
                   <span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span>
                   <span className="badge" style={{ background: pColor(l.priority), color: '#fff', fontSize: 8 }}>{l.priority}</span>
+                  {l.status === 'Approved' && !isIncoming && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 8px', whiteSpace: 'nowrap' }} onClick={e => { e.stopPropagation(); setPrintPreviewLetter(l); }}>🖨 Print</button>}
                 </div>
               </div>
 
               {/* Expanded details */}
               {viewLetter?.id === l.id && <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-                  <div style={{ fontSize: 10 }}><strong>Body:</strong><div style={{ marginTop: 4, padding: 8, background: 'var(--input-bg)', borderRadius: 6, maxHeight: 150, overflow: 'auto', fontSize: 11, lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: l.body || l.description || '' }} /></div>
+                  <div style={{ fontSize: 10 }}><strong>Body:</strong><div style={{ marginTop: 4, padding: 8, background: 'var(--input-bg)', borderRadius: 6, maxHeight: 150, overflow: 'auto', fontSize: 11, lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(l.body || l.description || '') }} /></div>
                   <div>
                     {l.qrData && <div style={{ textAlign: 'center', marginBottom: 8 }}><img src={l.qrData} alt="QR" style={{ width: 80, height: 80 }} /><div style={{ fontSize: 8, color: 'var(--text-sub)' }}>Scan to verify</div></div>}
                     {l.attachments?.length > 0 && <div><div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}> Attachments</div>{l.attachments.map((a, i) => <div key={i} style={{ fontSize: 9, padding: '2px 0' }}> {a.name}</div>)}</div>}
@@ -607,17 +1017,28 @@ export default function OfficialLetters() {
 
                 {/* Actions */}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => printLetter(l)}> Print / PDF</button>
+                  {!isIncoming && l.status === 'Approved' ? (
+                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setPrintPreviewLetter(l)}> 🖨 Preview & Print</button>
+                  ) : (
+                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => printLetter(l)}> Print / PDF</button>
+                  )}
                   {!isIncoming && l.status === 'Pending Manager Approval' && isMgr && <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => signLetter(l.id)}> Sign & Approve</button>}
-                  {!isIncoming && l.status === 'Approved' && <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => { setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: 'Sent', sentDate: today() } : x)); addAudit(l.id, 'Marked Sent', 'Letter marked as sent'); }}> Mark Sent</button>}
-                  {isMgr && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => { setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: 'Rejected' } : x)); addAudit(l.id, 'Rejected', 'Letter rejected'); }}> Reject</button>}
+                  {!isIncoming && l.status === 'Approved' && <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <select className="form-select" style={{ width: 100, fontSize: 10, padding: '4px 6px' }} value={printDest} onChange={e => setPrintDest(e.target.value as any)}>
+                      <option value="general">Outgoing</option>
+                      <option value="fac">FAC Official Letter</option>
+                    </select>
+                    <button className="btn-sm" style={{ background: '#006B97', color: '#fff', whiteSpace: 'nowrap' }} onClick={() => { printLetter(l); setTimeout(() => { setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: 'Sent', sentDate: today(), archivedAt: now(), tags: printDest === 'fac' ? [...(x.tags || []).filter(t => t !== 'FAC'), 'FAC'] : (x.tags || []).filter(t => t !== 'FAC') } : x)); addAudit(l.id, 'Printed & Archived', `Letter printed, sent to ${printDest === 'fac' ? 'FAC Official Letter' : 'Outgoing'}, and archived`); addNotification({ message: `Letter "${l.subject || 'Untitled'}" (${l.letterNo}) printed and archived`, user: l.createdBy, read: false, date: now(), requestId: l.id, type: 'letters' }); }, 300); }}> Send & Archive</button>
+                  </div>}
+                  {isMgr && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => { setRejectLetter(l); setRejectComment(''); }}> Reject</button>}
+                  {isMgr && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#8B5CF6', color: '#fff' }} onClick={() => { setReviseLetter(l); setReviseComment(''); }}> Request Changes</button>}
                   <button className="btn-sm" onClick={() => { setLetters(prev => prev.map(x => x.id === l.id ? { ...x, archivedAt: now() } : x)); addAudit(l.id, 'Archived', 'Letter archived'); }}> Archive</button>
                   <button className="btn-sm" onClick={() => { setEditId(l.id); setSub('compose'); }}> Edit</button>
                 </div>
               </div>}
             </div>
           ))}
-        </div>}
+      </div>}
     </div>;
   }
 
@@ -687,6 +1108,259 @@ export default function OfficialLetters() {
     </div>;
   }
 
+  // ─── Manager Dashboard ───
+  function ManagerDashboard() {
+    const pending = letters.filter(l => l.status === 'Pending Manager Approval' && (!l.managerAssignedTo || l.managerAssignedTo === currentUser?.username));
+    const recent = pending.slice(0, 50);
+    return <div>
+      <div className="card" style={{ padding: '16px 20px', marginBottom: 16, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FEF3C7', borderRadius: 8 }}><div style={{ fontSize: 28, fontWeight: 700, color: '#92400E' }}>{pending.length}</div><div style={{ fontSize: 10, color: '#92400E' }}>Pending Approvals</div></div>
+        <div style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#D1FAE5', borderRadius: 8 }}><div style={{ fontSize: 28, fontWeight: 700, color: '#065F46' }}>{letters.filter(l => l.status === 'Approved' && l.approvalDate?.startsWith(today().slice(0, 10))).length}</div><div style={{ fontSize: 10, color: '#065F46' }}>Approved Today</div></div>
+        <div style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FEE2E2', borderRadius: 8 }}><div style={{ fontSize: 28, fontWeight: 700, color: '#991B1B' }}>{letters.filter(l => l.status === 'Rejected' && l.auditTrail.some(a => a.action === 'Rejected' && a.date.startsWith(today().slice(0, 10)))).length}</div><div style={{ fontSize: 10, color: '#991B1B' }}>Rejected Today</div></div>
+      </div>
+      {pending.length === 0 ? <div className="placeholder"><div className="ph-title">No pending approvals</div><div className="ph-desc">All caught up!</div></div> : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {recent.map(l => <div key={l.id} className="card-sm" onClick={() => setViewLetter(viewLetter?.id === l.id ? null : l)} style={{ cursor: 'pointer', borderLeft: `4px solid ${pColor(l.priority)}` }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+              <span style={{ fontWeight: 700, fontSize: 13 }}>{l.subject || 'Untitled'}</span>
+              <span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span>
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <span>Ref: {l.letterNo}</span>
+              <span>Date: {l.date}</span>
+              <span>From: {l.createdByName || l.createdBy}</span>
+              <span>Dept: {l.senderDept || '-'}</span>
+              <span>Submitted: {l.submittedAt || l.date}</span>
+            </div>
+            {l.attachments?.length > 0 && <div style={{ fontSize: 9, color: '#005172', marginTop: 4 }}>📎 {l.attachments.length} file(s)</div>}
+            {viewLetter?.id === l.id && <div style={{ marginTop: 8, fontSize: 10, maxHeight: 100, overflow: 'auto', padding: 8, background: '#F9FAFB', borderRadius: 6 }}>
+              <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(l.body || '') }} />
+              {l.attachments?.map((a, i) => <div key={i} style={{ padding: '2px 0', fontSize: 9 }}>📎 {a.name}</div>)}
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => { signLetter(l.id); setViewLetter(null); }}>✓ Approve</button>
+                <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => { setRejectLetter(l); setViewLetter(null); }}>✕ Reject</button>
+                <button className="btn-sm" style={{ background: '#8B5CF6', color: '#fff' }} onClick={() => { setReviseLetter(l); setViewLetter(null); }}>↩ Request Changes</button>
+                <button className="btn-sm" onClick={() => printLetter(l)}>🖨 Print</button>
+              </div>
+            </div>}
+          </div>)}
+        </div>
+      )}
+    </div>;
+  }
+
+  // ─── Admin Dashboard ───
+  function Dashboard() {
+    const all = letters.filter(l => l.direction === 'Outgoing');
+    const incoming = letters.filter(l => l.direction === 'Incoming');
+    const todayLetters = letters.filter(l => l.date === today());
+    const draft = all.filter(l => l.status === 'Draft');
+    const pending = all.filter(l => l.status === 'Pending Manager Approval');
+    const approved = all.filter(l => l.status === 'Approved');
+    const rejected = all.filter(l => l.status === 'Rejected');
+    const revised = all.filter(l => l.status === 'Returned for Correction');
+    const thisMonth = letters.filter(l => l.date >= new Date().toISOString().slice(0, 7) + '-01');
+    const myPending = letters.filter(l => l.status === 'Pending Manager Approval' && (!l.managerAssignedTo || l.managerAssignedTo === currentUser?.username));
+    return <div>
+      <div className="card" style={{ padding: '16px 20px', marginBottom: 16 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>📊 Administration Dashboard</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
+          {[
+            { label: 'Draft Letters', count: draft.length, color: '#6B7280', bg: '#F3F4F6' },
+            { label: 'Pending Approval', count: pending.length, color: '#92400E', bg: '#FEF3C7' },
+            { label: 'Approved', count: approved.length, color: '#065F46', bg: '#D1FAE5' },
+            { label: 'Rejected', count: rejected.length, color: '#991B1B', bg: '#FEE2E2' },
+            { label: 'Revision Required', count: revised.length, color: '#7C3AED', bg: '#EDE9FE' },
+            { label: 'Incoming', count: incoming.length, color: '#1E40AF', bg: '#DBEAFE' },
+            { label: 'Outgoing', count: all.length, color: '#005172', bg: '#E0F2FE' },
+            { label: "Today's Letters", count: todayLetters.length, color: '#166534', bg: '#DCFCE7' },
+            { label: 'This Month', count: thisMonth.length, color: '#9D174D', bg: '#FCE7F3' },
+            { label: 'Total Letters', count: letters.length, color: '#1F2937', bg: '#E5E7EB' },
+          ].map(s => <div key={s.label} style={{ textAlign: 'center', padding: '16px 8px', background: s.bg, borderRadius: 8 }}>
+            <div style={{ fontSize: 28, fontWeight: 700, color: s.color }}>{s.count}</div>
+            <div style={{ fontSize: 10, color: s.color, marginTop: 4 }}>{s.label}</div>
+          </div>)}
+        </div>
+      </div>
+      {myPending.length > 0 && <div className="card" style={{ padding: '14px 18px', marginBottom: 12 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: '#92400E' }}>⏳ Pending Approvals ({myPending.length})</div>
+        {myPending.map(l => <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 600 }}>{l.subject || 'Untitled'}</div>
+            <div style={{ color: 'var(--text-sub)', marginTop: 2 }}>{l.letterNo} · {l.createdByName} · Submitted: {l.submittedAt || l.date}</div>
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => signLetter(l.id)}>✓ Approve</button>
+            <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => { setRejectLetter(l); }}>✕ Reject</button>
+            <button className="btn-sm" style={{ background: '#8B5CF6', color: '#fff' }} onClick={() => { setReviseLetter(l); }}>↩ Request Changes</button>
+          </div>
+        </div>)}
+      </div>}
+      <div className="card" style={{ padding: '14px 18px' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>📈 Monthly Statistics</div>
+        <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Total letters this month: {thisMonth.length} · Outgoing: {thisMonth.filter(l => l.direction === 'Outgoing').length} · Incoming: {thisMonth.filter(l => l.direction === 'Incoming').length}</div>
+      </div>
+      <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+        <button className="btn-cancel" style={{ fontSize: 10, color: '#C53030', borderColor: '#C53030' }} onClick={() => { if (confirm('Clear ALL letters? This cannot be undone.')) { setLetters([]); localStorage.removeItem('adv_letters'); } }}>🗑 Clear All Letters</button>
+      </div>
+    </div>;
+  }
+
+  // ─── Letter History ───
+  function LetterHistory() {
+    const [hFilter, setHFilter] = useState({ q: '', status: '', dateFrom: '', dateTo: '' });
+    const allLetters = [...letters].sort((a, b) => (b.submittedAt || b.date)?.localeCompare(a.submittedAt || a.date) || 0);
+    const filtered = allLetters.filter(l => {
+      if (hFilter.q && !l.subject.toLowerCase().includes(hFilter.q.toLowerCase()) && !l.letterNo.toLowerCase().includes(hFilter.q.toLowerCase()) && !l.createdByName?.toLowerCase().includes(hFilter.q.toLowerCase())) return false;
+      if (hFilter.status && l.status !== hFilter.status) return false;
+      if (hFilter.dateFrom && l.date < hFilter.dateFrom) return false;
+      if (hFilter.dateTo && l.date > hFilter.dateTo) return false;
+      return true;
+    });
+    return <div>
+      <div className="card" style={{ padding: '12px 16px', marginBottom: 14, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
+        <input className="form-input" style={{ flex: 1, minWidth: 160, fontSize: 11, padding: '4px 8px' }} placeholder="Search ref, subject, author..." value={hFilter.q} onChange={e => setHFilter(p => ({ ...p, q: e.target.value }))} />
+        <select className="form-select" style={{ fontSize: 11, padding: '4px 8px' }} value={hFilter.status} onChange={e => setHFilter(p => ({ ...p, status: e.target.value }))}>
+          <option value="">All Statuses</option>
+          <option value="Draft">Draft</option>
+          <option value="Pending Manager Approval">Pending Approval</option>
+          <option value="Approved">Approved</option>
+          <option value="Sent">Sent</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Returned for Correction">Revision Required</option>
+          <option value="Archived">Archived</option>
+        </select>
+        <input type="date" className="form-input" style={{ fontSize: 11, padding: '4px 8px' }} value={hFilter.dateFrom} onChange={e => setHFilter(p => ({ ...p, dateFrom: e.target.value }))} title="From date" />
+        <input type="date" className="form-input" style={{ fontSize: 11, padding: '4px 8px' }} value={hFilter.dateTo} onChange={e => setHFilter(p => ({ ...p, dateTo: e.target.value }))} title="To date" />
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">No letters found</div></div> : filtered.map(l => <div key={l.id} className="card-sm" onClick={() => setViewLetter(viewLetter?.id === l.id ? null : l)} style={{ cursor: 'pointer' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
+            <div><span style={{ fontWeight: 700, fontSize: 12 }}>{l.subject || 'Untitled'}</span> <span style={{ color: 'var(--text-sub)' }}>· {l.letterNo} · {l.date}</span></div>
+            <span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span>
+          </div>
+          <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 2, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <span>Created by: {l.createdByName || l.createdBy}</span>
+            {l.approvedBy && <span>Approved by: {l.approvedBy}</span>}
+            {l.approvalDate && <span>Approved at: {l.approvalDate}</span>}
+            <span>Recipient: {l.recipient}</span>
+          </div>
+          {viewLetter?.id === l.id && <div style={{ marginTop: 8 }}>
+            <div style={{ fontSize: 10, maxHeight: 80, overflow: 'auto', padding: 8, background: '#F9FAFB', borderRadius: 6, marginBottom: 8 }}>
+              <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(l.body || '') }} />
+            </div>
+            <div style={{ fontSize: 9, fontWeight: 600, marginBottom: 4 }}>⏱ Approval Timeline</div>
+            <div style={{ maxHeight: 100, overflow: 'auto', fontSize: 9 }}>
+              {(l.auditTrail || []).slice().reverse().map((a, i) => <div key={a.id || i} style={{ display: 'flex', gap: 8, padding: '2px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ color: '#005172', fontWeight: 600, minWidth: 80 }}>{a.action}</span>
+                <span style={{ color: 'var(--text-sub)' }}>{a.userName}</span>
+                <span style={{ color: 'var(--muted)' }}>{a.date}</span>
+                <span style={{ color: '#666' }}>{a.details}</span>
+              </div>)}
+            </div>
+          </div>}
+        </div>)}
+      </div>
+    </div>;
+  }
+
+  // ─── Incoming Letter Registration ───
+  function IncomingRegistration() {
+    const [form, setForm] = useState({ sender: '', subject: '', dept: '', desc: '', priority: 'Medium' as string, assignTo: '', dueDate: '' });
+    const [incList, setIncList] = useState<AdvancedLetter[]>(() => load('adv_incoming', []));
+    useEffect(() => { save('adv_incoming', incList); }, [incList]);
+    return <div>
+      <div className="card" style={{ padding: '16px 20px', marginBottom: 14 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>📨 Register Incoming Letter</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 11 }}>
+          <div className="form-group"><label className="form-label">Sender / Organization</label><input className="form-input" value={form.sender} onChange={e => setForm(p => ({ ...p, sender: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">Subject</label><input className="form-input" value={form.subject} onChange={e => setForm(p => ({ ...p, subject: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">Department</label><select className="form-select" value={form.dept} onChange={e => setForm(p => ({ ...p, dept: e.target.value }))}><option value="">Select</option>{ORG_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}</select></div>
+          <div className="form-group"><label className="form-label">Priority</label><select className="form-select" value={form.priority} onChange={e => setForm(p => ({ ...p, priority: e.target.value }))}><option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option></select></div>
+          <div className="form-group"><label className="form-label">Assign To (username)</label><input className="form-input" value={form.assignTo} onChange={e => setForm(p => ({ ...p, assignTo: e.target.value }))} /></div>
+          <div className="form-group"><label className="form-label">Due Date</label><input type="date" className="form-input" value={form.dueDate} onChange={e => setForm(p => ({ ...p, dueDate: e.target.value }))} /></div>
+        </div>
+        <div className="form-group" style={{ marginTop: 8 }}><label className="form-label">Description</label><textarea className="form-input" rows={2} value={form.desc} onChange={e => setForm(p => ({ ...p, desc: e.target.value }))} /></div>
+        <button className="btn-primary" style={{ marginTop: 10, fontSize: 11 }} onClick={() => {
+          if (!form.sender || !form.subject) return;
+          const l: AdvancedLetter = {
+            id: `INC-${uid()}`, letterNo: `INC-${new Date().getFullYear()}-${String(incList.length + 1).padStart(4, '0')}`, date: today(), subject: form.subject,
+            type: 'External', recipient: '', description: form.desc, priority: form.priority as any, status: 'New',
+            createdBy: currentUser?.username || '', createdByName: currentUser?.name || '', attachments: [], comments: [],
+            direction: 'Incoming', senderName: form.sender, senderDept: form.dept, assignTo: form.assignTo, dueDate: form.dueDate,
+            body: form.desc, signatures: [], qrData: '', auditTrail: [{ id: uid(), letterId: '', action: 'Registered', user: currentUser?.username || '', userName: currentUser?.name || '', date: now(), details: `Incoming letter registered from ${form.sender}` }], tags: [], cc: [], bcc: [],
+          };
+          setLetters(prev => [l, ...prev]);
+          if (form.assignTo) addNotification({ message: `Incoming letter "${form.subject}" assigned to you`, user: form.assignTo, read: false, date: now(), requestId: l.id, type: 'letters' });
+          setForm({ sender: '', subject: '', dept: '', desc: '', priority: 'Medium', assignTo: '', dueDate: '' });
+        }}>Register Incoming Letter</button>
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Registered Incoming Letters</div>
+      {letters.filter(l => l.direction === 'Incoming').map(l => <div key={l.id} className="card-sm" style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px' }}>
+        <div><span style={{ fontWeight: 600 }}>{l.subject}</span><span style={{ color: 'var(--text-sub)', marginLeft: 8 }}>{l.letterNo} · {l.senderName} · {l.date}</span></div>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status || 'New'}</span>
+          {l.assignTo && <span style={{ fontSize: 9, color: '#005172' }}>→ {l.assignTo}</span>}
+        </div>
+      </div>)}
+    </div>;
+  }
+
+  // ─── FAC Official Letter View ───
+  function FACView() {
+    const facLetters = letters.filter(l => (l.tags || []).includes('FAC'));
+    const [facFilter, setFacFilter] = useState({ q: '', status: '' });
+    const filtered = facLetters.filter(l => {
+      if (facFilter.status && l.status !== facFilter.status) return false;
+      if (facFilter.q && !l.subject.toLowerCase().includes(facFilter.q.toLowerCase()) && !l.letterNo.toLowerCase().includes(facFilter.q.toLowerCase())) return false;
+      return true;
+    });
+    return <div>
+      <div className="card" style={{ padding: '12px 16px', marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 700, fontSize: 13 }}>📁 FAC Official Letters</span>
+        <span style={{ flex: 1 }} />
+        <button className="btn-sm" style={{ background: '#D97706', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('fac'); setSub('compose'); }}>+ Create FAC Letter</button>
+        <input className="form-input" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} placeholder=" Search FAC letters..." value={facFilter.q} onChange={e => setFacFilter(p => ({ ...p, q: e.target.value }))} />
+        <select className="form-select" style={{ width: 100, fontSize: 11, padding: '4px 8px' }} value={facFilter.status} onChange={e => setFacFilter(p => ({ ...p, status: e.target.value }))}>
+          <option value="">All</option><option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option><option value="Completed">Completed</option>
+        </select>
+        <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{filtered.length} letters</span>
+      </div>
+      {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">No FAC letters yet</div><div className="ph-sub">Click "+ Create FAC Letter" to create one</div></div> :
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+          <thead>
+            <tr style={{ background: 'var(--bg2, #f5f5f5)', textAlign: 'center' }}>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 30 }}>#</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center' }}>الموضوع</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 60 }}>مرفق</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center' }}>الجهة</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 90 }}>رقم المرجع</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>التاريخ</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 70 }}>الأولوية</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>الحالة</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((l, i) => <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)' }}>{i + 1}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center', fontWeight: 500 }}>{l.subject || 'Untitled'}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>{l.attachments?.length ? <span style={{ color: '#005172' }}>📎</span> : '—'}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>{l.recipient || '—'}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)', fontSize: 10 }}>{l.letterNo}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)', fontSize: 10 }}>{l.date}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${l.priority === 'Urgent' ? 'badge-red' : l.priority === 'High' ? 'badge-gold' : 'badge-blue'}`} style={{ fontSize: 9 }}>{l.priority}</span></td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span></td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>
+                {(l.status === 'Approved' || l.status === 'Completed') && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>}
+                {l.status !== 'Approved' && l.status !== 'Completed' && <span style={{ color: 'var(--text-sub)', fontSize: 9 }}>—</span>}
+              </td>
+            </tr>)}
+          </tbody>
+        </table>}
+    </div>;
+  }
+
   return <div>
     {/* Sub-navigation */}
     <div className="card" style={{ padding: '8px 14px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
@@ -695,7 +1369,10 @@ export default function OfficialLetters() {
           padding: '6px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: sub === v.id ? 700 : 500, fontFamily: 'inherit',
           background: sub === v.id ? 'var(--burnt-lt)' : 'transparent', color: sub === v.id ? 'var(--burnt)' : 'var(--text-sub)',
           display: 'flex', alignItems: 'center', gap: 5, transition: 'all .15s',
-        }}><span>{v.icon}</span><span>{v.label}</span></button>
+        }}>
+          <span>{v.icon}</span><span>{v.label}</span>
+          {v.id === 'manager' && pendingApprovals.length > 0 && <span className="badge" style={{ background: '#EA580C', color: '#fff', fontSize: 8, padding: '1px 5px' }}>{pendingApprovals.length}</span>}
+        </button>
       ))}
       {pendingApprovals.length > 0 && <span className="badge" style={{ background: '#EA580C', color: '#fff', fontSize: 9, marginLeft: 8 }}>{pendingApprovals.length} pending</span>}
       <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-sub)' }}> {letters.length} total · {advLetters.length} outgoing · {incLetters.length} incoming</span>
@@ -703,10 +1380,118 @@ export default function OfficialLetters() {
 
     {/* Content */}
     {sub === 'compose' && <ComposeView />}
+    {sub === 'fac' && <FACView />}
+    {sub === 'approved' && <LetterListView items={approvedLetters} />}
     {sub === 'outgoing' && <LetterListView items={advLetters} />}
     {sub === 'incoming' && <LetterListView items={incLetters} isIncoming />}
+    {sub === 'manager' && <ManagerDashboard />}
+    {sub === 'dashboard' && <Dashboard />}
+    {sub === 'history' && <LetterHistory />}
+    {sub === 'register' && <IncomingRegistration />}
     {sub === 'templates' && <TemplatesView />}
     {sub === 'archive' && <LetterListView items={archLetters} />}
     {sub === 'search' && <SearchView />}
+
+    {/* Print Preview Modal (for approved letters) */}
+    {printPreviewLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setPrintPreviewLetter(null)}>
+      <div style={{ width: 820, maxHeight: '92vh', overflow: 'auto', background: '#fff', borderRadius: 12, boxShadow: '0 8px 40px rgba(0,0,0,0.2)' }} onClick={e => e.stopPropagation()}>
+        <div style={{ position: 'sticky', top: 0, background: '#fff', padding: '12px 24px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10 }}>
+          <span style={{ fontWeight: 700, fontSize: 12 }}> Print Preview — {printPreviewLetter.letterNo}</span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <label style={{ fontSize: 10, display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', userSelect: 'none' }}>
+              <input type="checkbox" checked={!showLetterhead} onChange={() => setShowLetterhead(p => !p)} style={{ margin: 0 }} />
+              Hide Letterhead
+            </label>
+            <select className="form-select" style={{ width: 110, fontSize: 10, padding: '4px 6px' }} value={printDest} onChange={e => setPrintDest(e.target.value as any)}>
+              <option value="general">Outgoing</option>
+              <option value="fac">FAC Official Letter</option>
+            </select>
+            <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => {
+              const l = printPreviewLetter;
+              printLetter(l, !showLetterhead);
+              setTimeout(() => {
+                setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: printDest === 'fac' ? 'Completed' : 'Sent', sentDate: today(), archivedAt: now(), tags: printDest === 'fac' ? [...(x.tags || []).filter(t => t !== 'FAC'), 'FAC'] : (x.tags || []).filter(t => t !== 'FAC') } : x));
+                addAudit(l.id, 'Printed & Archived', `Letter printed, sent to ${printDest === 'fac' ? 'FAC Official Letter' : 'Outgoing'}, and archived`);
+                addNotification({ message: `Letter "${l.subject || 'Untitled'}" (${l.letterNo}) printed and archived`, user: l.createdBy, read: false, date: now(), requestId: l.id, type: 'letters' });
+                setPrintPreviewLetter(null);
+              }, 300);
+            }}> Print & Archive</button>
+            <button className="btn-cancel" onClick={() => setPrintPreviewLetter(null)}>✕</button>
+          </div>
+        </div>
+        <div style={{ padding: '40px 48px', fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6, color: '#222' }}>
+          {letterheadLogo ? (
+            <div style={{ position: 'relative', minHeight: showLetterhead ? 'auto' : '900px' }}>
+              {showLetterhead && <img src={letterheadLogo} style={{ width: `${Math.round(lhScale * 100)}%`, display: 'block', margin: '0 auto', pointerEvents: 'none' }} alt="Letterhead" />}
+              {(() => {
+                const ll = printPreviewLetter;
+                const isAr = !!ll.arRef || !!ll.arDate;
+                const fp2 = fieldPos;
+                return isAr ? (
+                  <>
+                    <div style={{ position: 'absolute', top: fp2.arRef.top, right: fp2.arRef.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{ll.arRef || ll.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fp2.arDate.top, right: fp2.arDate.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(ll.arDate || ll.date)}</div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ position: 'absolute', top: fp2.enRef.top, left: fp2.enRef.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{ll.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fp2.enDate.top, left: fp2.enDate.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(ll.date)}</strong></div>
+                  </>
+                );
+              })()}
+              <div style={{ position: 'absolute', top: fieldPos.body.top, left: fieldPos.body.left, width: fieldPos.body.width || undefined, right: !fieldPos.body.width ? (fieldPos.body.right || 30) : undefined, height: fieldPos.body.height || undefined, bottom: !fieldPos.body.height ? 28 : undefined, overflow: 'auto', fontSize: 12, lineHeight: 1.6, direction: 'ltr', textAlign: 'left', fontFamily: "'Times New Roman',serif" }}>
+                <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(printPreviewLetter.body) }} />
+                {printPreviewLetter.signatures?.length > 0 && <div style={{ marginTop: 16 }}>{printPreviewLetter.signatures.filter(s => s.dataUrl).map(s => <div key={s.id} style={{ display: 'inline-block', textAlign: 'center', marginRight: 20 }}><img src={s.dataUrl} style={{ height: 40 }} alt="" /><div style={{ fontSize: 9, color: '#888' }}>{s.userName}<br/>{s.userRole}</div></div>)}</div>}
+              </div>
+            </div>
+          ) : (
+            <div style={{ padding: 60, textAlign: 'center', color: '#aaa', fontSize: 11 }}>Letterhead template not loaded</div>
+          )}
+        </div>
+      </div>
+    </div>}
+
+    {/* Reject Modal */}
+    {rejectLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setRejectLetter(null)}>
+      <div className="card" style={{ padding: 20, width: 400 }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: '#C53030' }}>✕ Reject Letter</div>
+        <div style={{ fontSize: 11, marginBottom: 8 }}>Letter: <strong>{rejectLetter.subject || 'Untitled'}</strong> ({rejectLetter.letterNo})</div>
+        <div className="form-group"><label className="form-label">Rejection Reason <span style={{ color: '#C53030' }}>*</span></label>
+          <textarea className="form-input" rows={3} value={rejectComment} onChange={e => setRejectComment(e.target.value)} placeholder="Mandatory: explain why this letter is rejected..." style={{ fontSize: 11 }} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn-cancel" onClick={() => setRejectLetter(null)}>Cancel</button>
+          <button className="btn-primary" style={{ background: '#C53030', borderColor: '#C53030' }} disabled={!rejectComment.trim()} onClick={() => {
+            setLetters(prev => prev.map(x => x.id === rejectLetter.id ? { ...x, status: 'Rejected', rejectionReason: rejectComment.trim() } : x));
+            addAudit(rejectLetter.id, 'Rejected', `Letter rejected by ${currentUser?.name}. Reason: ${rejectComment.trim()}`);
+            addNotification({ message: `Letter "${rejectLetter.subject || 'Untitled'}" (${rejectLetter.letterNo}) was rejected. Reason: ${rejectComment.trim()}`, user: rejectLetter.createdBy, read: false, date: now(), requestId: rejectLetter.id, type: 'letters' });
+            // Update linked request
+            const linkedReq = ctx.requests?.find((r: any) => r.notes === `LINKED_LETTER:${rejectLetter.id}`);
+            if (linkedReq) updateRequest(linkedReq.id, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now() } as any);
+            setRejectLetter(null); setRejectComment('');
+          }}>Confirm Reject</button>
+        </div>
+      </div>
+    </div>}
+
+    {/* Revision Request Modal */}
+    {reviseLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setReviseLetter(null)}>
+      <div className="card" style={{ padding: 20, width: 400 }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: '#7C3AED' }}>↩ Request Changes</div>
+        <div style={{ fontSize: 11, marginBottom: 8 }}>Letter: <strong>{reviseLetter.subject || 'Untitled'}</strong> ({reviseLetter.letterNo})</div>
+        <div className="form-group"><label className="form-label">Revision Comments <span style={{ color: '#C53030' }}>*</span></label>
+          <textarea className="form-input" rows={3} value={reviseComment} onChange={e => setReviseComment(e.target.value)} placeholder="Describe what changes are needed..." style={{ fontSize: 11 }} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button className="btn-cancel" onClick={() => setReviseLetter(null)}>Cancel</button>
+          <button className="btn-primary" style={{ background: '#7C3AED', borderColor: '#7C3AED' }} disabled={!reviseComment.trim()} onClick={() => {
+            setLetters(prev => prev.map(x => x.id === reviseLetter.id ? { ...x, status: 'Returned for Correction', revisionComment: reviseComment.trim(), requestedBy: currentUser?.name } : x));
+            addAudit(reviseLetter.id, 'Returned for Correction', `Changes requested by ${currentUser?.name}: ${reviseComment.trim()}`);
+            addNotification({ message: `Letter "${reviseLetter.subject || 'Untitled'}" (${reviseLetter.letterNo}) needs changes. Comment: ${reviseComment.trim()}`, user: reviseLetter.createdBy, read: false, date: now(), requestId: reviseLetter.id, type: 'letters' });
+            setReviseLetter(null); setReviseComment('');
+          }}>Send Request</button>
+        </div>
+      </div>
+    </div>}
   </div>;
 }

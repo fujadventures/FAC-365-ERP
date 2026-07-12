@@ -2,13 +2,24 @@ import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import fs from 'fs';
 import path from 'path';
 
-const DB_PATH = path.join(process.cwd(), 'data', 'erp.db');
+const DB_DIR = path.join(process.cwd(), 'data');
+const DB_PATH = path.join(DB_DIR, 'erp.db');
 
 let _db: SqlJsDatabase | null = null;
 
+function ensureDir() {
+  if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+}
+
 export async function getDb(): Promise<SqlJsDatabase> {
   if (_db) return _db;
-  const sqlJsPath = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist');
+  ensureDir();
+  let sqlJsPath: string;
+  try {
+    sqlJsPath = path.dirname(require.resolve('sql.js'));
+  } catch {
+    sqlJsPath = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist');
+  }
   const SQL = await initSqlJs({
     locateFile: (file: string) => path.join(sqlJsPath, file),
   });
@@ -16,15 +27,16 @@ export async function getDb(): Promise<SqlJsDatabase> {
     if (fs.existsSync(DB_PATH)) {
       const buf = fs.readFileSync(DB_PATH);
       _db = new SQL.Database(buf);
+      // Ensure new tables from recent migrations exist
+      try { _db.run(`CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, data TEXT)`); } catch {}
+      saveDb();
     } else {
       _db = new SQL.Database();
       runMigrations(_db);
-      fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
     }
   } catch {
     _db = new SQL.Database();
     runMigrations(_db);
-    fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   }
   return _db;
 }
@@ -286,6 +298,11 @@ function runMigrations(db: SqlJsDatabase) {
     id TEXT PRIMARY KEY, refKey TEXT, name TEXT, type TEXT, data TEXT, date TEXT
   );`);
 
+  // Generic requests storage (id + JSON data for flexible schema)
+  db.run(`CREATE TABLE IF NOT EXISTS requests (
+    id TEXT PRIMARY KEY, data TEXT
+  );`);
+
   saveDb();
 }
 
@@ -304,11 +321,14 @@ export function queryAll(db: SqlJsDatabase, table: string): Record<string, unkno
 
 export function queryById(db: SqlJsDatabase, table: string, id: string): Record<string, unknown> | null {
   try {
-    const stmt = db.exec(`SELECT * FROM "${table}" WHERE id = '${id.replace(/'/g, "''")}'`);
-    if (!stmt.length || !stmt[0].values.length) return null;
-    const { columns, values } = stmt[0];
+    const stmt = db.prepare(`SELECT * FROM "${table}" WHERE id = ?`);
+    stmt.bind([id]);
+    if (!stmt.step()) { stmt.free(); return null; }
+    const cols = stmt.getColumnNames();
+    const vals = stmt.get();
+    stmt.free();
     const obj: Record<string, unknown> = {};
-    columns.forEach((col, i) => { obj[col] = values[0][i]; });
+    cols.forEach((col, i) => { obj[col] = vals[i]; });
     return obj;
   } catch { return null; }
 }
@@ -328,7 +348,7 @@ export function upsert(db: SqlJsDatabase, table: string, data: Record<string, un
 
 export function remove(db: SqlJsDatabase, table: string, id: string): boolean {
   try {
-    db.run(`DELETE FROM "${table}" WHERE id = '${id.replace(/'/g, "''")}'`);
+    db.run(`DELETE FROM "${table}" WHERE id = ?`, [id]);
     return true;
   } catch { return false; }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 
 const AVATAR_OPTIONS = [
@@ -193,6 +193,12 @@ export function ProfileModal() {
               <div style={{ marginTop: 6, opacity: 0.8, fontSize: 11 }}>Click the  AI Assistant button in the header to start.</div>
             </div>
           </div>
+
+          {/* Security - MFA */}
+          <div className="emp-modal-section">
+            <div className="emp-modal-section-title">Security — Two-Factor Authentication</div>
+            <MfaSection user={currentUser} onUpdate={updateCurrentUser} />
+          </div>
         </div>
 
         {/* Footer */}
@@ -209,6 +215,70 @@ export function ProfileModal() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecret?: string; username: string; name: string }; onUpdate: (u: Partial<{ mfaEnabled: boolean; mfaSecret: string }>) => void }) {
+  const [step, setStep] = useState<'idle' | 'setup' | 'verify'>('idle');
+  const [secret, setSecret] = useState('');
+  const [uri, setUri] = useState('');
+  const [otp, setOtp] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const handleSetup = async () => {
+    const { generateSecret, getOtpAuthURI } = await import('@/lib/mfa');
+    const sec = generateSecret();
+    setSecret(sec);
+    setUri(getOtpAuthURI(sec, user.username, 'Fujairah ERP'));
+    setStep('setup');
+  };
+
+  const handleVerify = async () => {
+    const { verifyTOTP } = await import('@/lib/mfa');
+    if (!otp || otp.length !== 6) { setErr('Enter a 6-digit code'); return; }
+    if (!await verifyTOTP(secret, otp)) { setErr('Invalid code. Try again.'); return; }
+    onUpdate({ mfaSecret: secret, mfaEnabled: true });
+    setMsg('Two-factor authentication enabled successfully!');
+    setErr('');
+    setStep('idle');
+  };
+
+  const handleDisable = () => {
+    onUpdate({ mfaSecret: '', mfaEnabled: false });
+    setMsg('Two-factor authentication disabled.');
+    setStep('idle');
+  };
+
+  return (
+    <div style={{ padding: '8px 0' }}>
+      {user.mfaEnabled ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#166534' }}> Enabled</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>Authenticator app is configured</div>
+          </div>
+          <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12 }}>Disable</button>
+        </div>
+      ) : step === 'idle' ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>Add an extra layer of security to your account</div>
+          <button className="btn-primary" onClick={handleSetup} style={{ fontSize: 12, padding: '6px 14px' }}>Enable 2FA</button>
+        </div>
+      ) : step === 'setup' ? (
+        <div>
+          <p style={{ fontSize: 12, marginBottom: 10, color: 'var(--text)' }}>Scan the code below with your authenticator app (Google Authenticator, Microsoft Authenticator, etc.), then enter the 6-digit code to verify.</p>
+          <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 10, fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all', color: '#333' }}>{uri}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+            <input type="text" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ width: 120, fontSize: 18, letterSpacing: 6, textAlign: 'center', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'monospace' }} />
+            <button className="btn-submit" onClick={handleVerify} style={{ fontSize: 12, padding: '8px 16px' }}>Verify & Enable</button>
+            <button className="btn-cancel" onClick={() => setStep('idle')} style={{ fontSize: 12 }}>Cancel</button>
+          </div>
+          {err && <div style={{ fontSize: 11, color: '#b83030' }}>{err}</div>}
+          {msg && <div style={{ fontSize: 11, color: '#166534' }}>{msg}</div>}
+        </div>
+      ) : null}
     </div>
   );
 }

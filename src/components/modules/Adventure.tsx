@@ -8,6 +8,7 @@ import type { Asset, AssetRequest, AssetInspection, AssetHistoryEntry } from '@/
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 type View = 'dashboard' | 'climbing' | 'trekking' | 'safety' | 'comms' | 'support' | 'requests' | 'inspections' | 'calendar';
 
@@ -96,7 +97,7 @@ const printContent = (title: string, bodyHtml: string) => {
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
-    ${bodyHtml}
+    ${sanitizeRichHtml(bodyHtml)}
     <script>window.print()</script></body></html>`);
   w.document.close();
 };

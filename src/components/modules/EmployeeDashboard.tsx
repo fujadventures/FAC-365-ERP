@@ -23,12 +23,14 @@ export default function EmployeeDashboard() {
   const deptId = DEPT_TO_MODULE[deptName] || '';
   const myRequests = requests.filter(r => r.submittedBy === currentUser?.username).slice(0, 5);
 
-  const totalDepts = DEPARTMENTS.length;
   const totalEmps = employees.length;
   const pendingReqs = requests.filter(r => r.status === 'Pending').length;
-  const activeProjectsCount = projects.filter(p => p.status !== 'Completed' && p.status !== 'Cancelled').length;
-  const approvedCount = requests.filter(r => r.status === 'Approved' || r.status === 'Completed').length;
-  const reqTotal = requests.length || 1;
+  const myPendingReqs = requests.filter(r => r.submittedBy === currentUser?.username && r.status === 'Pending').length;
+  const myActiveCount = myRequests.length;
+  const myApproved = requests.filter(r => r.submittedBy === currentUser?.username && (r.status === 'Approved' || r.status === 'Completed')).length;
+  const myReqTotal = requests.filter(r => r.submittedBy === currentUser?.username).length || 1;
+
+  const myDeptBudget = deptBudgets.find(b => b.department === deptName);
 
   return (
     <div className="mdash" style={{ animation: 'fadeIn .35s ease' }}>
@@ -38,10 +40,6 @@ export default function EmployeeDashboard() {
           <div className="welcome-sub">Here&apos;s your department overview for today.</div>
           <div className="date-chip">{today}</div>
         </div>
-        <button className="btn-primary" onClick={openReqModal}>
-          <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>
-          New Request
-        </button>
       </div>
 
       <div className="quick-grid">
@@ -74,60 +72,46 @@ export default function EmployeeDashboard() {
       </div>
 
       <div className="kpi-grid">
-        <div className="kpi-card k1" style={{cursor:'pointer'}} onClick={() => go('administration')}>
-          <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="14" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.8"/></svg></div></div>
-          <div className="kpi-label">Total Departments</div>
-          <div className="kpi-value">{totalDepts}</div>
-          <div className="kpi-trend trend-up">View Departments →</div>
-        </div>
-        <div className="kpi-card k2" style={{cursor:'pointer'}} onClick={() => go('hr')}>
+        <div className="kpi-card k2" style={{cursor:'pointer'}} onClick={() => { if (deptId) go(deptId); }}>
           <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.8"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" strokeWidth="1.8"/></svg></div></div>
-          <div className="kpi-label">Total Employees</div>
-          <div className="kpi-value">{totalEmps}</div>
-          <div className="kpi-trend trend-up">View Directory →</div>
+          <div className="kpi-label">My Dept</div>
+          <div className="kpi-value" style={{fontSize:18}}>{deptName}</div>
+          <div className="kpi-trend trend-up">{totalEmps} Employees →</div>
         </div>
         <div className="kpi-card k3" style={{cursor:'pointer'}} onClick={() => go('requests')}>
           <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></div></div>
-          <div className="kpi-label">Pending Requests</div>
-          <div className="kpi-value">{pendingReqs}</div>
-          <div className="kpi-trend">{pendingReqs > 0 ? <span className="trend-down">Awaiting action →</span> : <span className="trend-up">All clear</span>}</div>
+          <div className="kpi-label">My Pending</div>
+          <div className="kpi-value">{myPendingReqs}</div>
+          <div className="kpi-trend">{myPendingReqs > 0 ? <span className="trend-down">Awaiting action →</span> : <span className="trend-up">All clear</span>}</div>
         </div>
-        <div className="kpi-card k4" style={{cursor:'pointer'}} onClick={() => go('projects')}>
+        <div className="kpi-card k4" style={{cursor:'pointer'}} onClick={() => go('requests')}>
           <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2.5" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12h8M8 8h8M8 16h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg></div></div>
-          <div className="kpi-label">Active Projects</div>
-          <div className="kpi-value">{activeProjectsCount}</div>
-          <div className="kpi-trend trend-up">View Projects →</div>
+          <div className="kpi-label">My Requests</div>
+          <div className="kpi-value">{myActiveCount}</div>
+          <div className="kpi-trend trend-up">Total submitted</div>
         </div>
-        <div className="kpi-card k5" style={{cursor:'pointer'}} onClick={() => go('finance')}>
+        <div className="kpi-card k5" style={{cursor:'pointer'}} onClick={() => go('requests')}>
           <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M3 12h18" stroke="currentColor" strokeWidth="1.8"/></svg></div></div>
-          <div className="kpi-label">Approved Requests</div>
-          <div className="kpi-value">{approvedCount}</div>
-          <div className="kpi-trend trend-up">{Math.round((approvedCount / reqTotal) * 100)}% rate</div>
+          <div className="kpi-label">Approved</div>
+          <div className="kpi-value">{myApproved}</div>
+          <div className="kpi-trend trend-up">{Math.round((myApproved / myReqTotal) * 100)}% rate</div>
         </div>
-        {DEPARTMENTS.map(d => {
-          const b = deptBudgets.find(b => b.department === d.label);
-          if (!b || !b.totalAllocated) return null;
-          const used = b?.usedAmount || 0;
-          const remain = b?.remainingAmount || 0;
-          const pct = Math.min((used / b.totalAllocated) * 100, 100);
-          const barColor = pct > 90 ? '#B83030' : pct > 70 ? '#EA580C' : '#1A6B4A';
-          return (
-            <div key={d.id} className="kpi-card" style={{cursor:'pointer', borderTop: `3px solid ${barColor}`}} onClick={() => { if (d.id) go(d.id); }}>
-              <div className="kpi-top">
-                <div className="kpi-label" style={{fontWeight:700}}>{d.label}</div>
-                <span style={{fontSize:9,fontWeight:600,color:'#8C9A9E'}}>{pct.toFixed(0)}% used</span>
-              </div>
-              <div className="kpi-value" style={{fontSize:16}}>{fmt(b.totalAllocated)}</div>
-              <div style={{height:6,background:'#f0ede7',borderRadius:4,overflow:'hidden',marginTop:4}}>
-                <div style={{height:'100%',width:`${pct}%`,background:barColor,borderRadius:4}} />
-              </div>
-              <div className="kpi-trend" style={{fontSize:10,marginTop:6,display:'flex',justifyContent:'space-between'}}>
-                <span style={{color:barColor}}>{fmt(used)} used</span>
-                <span style={{color:'#1A6B4A'}}>{fmt(Math.max(0,remain))} left</span>
-              </div>
+        {myDeptBudget && (
+          <div className="kpi-card" style={{borderTop: `3px solid #1A6B4A`}}>
+            <div className="kpi-top">
+              <div className="kpi-label" style={{fontWeight:700}}>{deptName} Budget</div>
+              <span style={{fontSize:9,fontWeight:600,color:'#8C9A9E'}}>{Math.min((myDeptBudget.usedAmount / myDeptBudget.totalAllocated) * 100, 100).toFixed(0)}% used</span>
             </div>
-          );
-        })}
+            <div className="kpi-value" style={{fontSize:16}}>{fmt(myDeptBudget.totalAllocated)}</div>
+            <div style={{height:6,background:'#f0ede7',borderRadius:4,overflow:'hidden',marginTop:4}}>
+              <div style={{height:'100%',width:`${Math.min((myDeptBudget.usedAmount / myDeptBudget.totalAllocated) * 100, 100)}%`,background:'#1A6B4A',borderRadius:4}} />
+            </div>
+            <div className="kpi-trend" style={{fontSize:10,marginTop:6,display:'flex',justifyContent:'space-between'}}>
+              <span style={{color:'#1A6B4A'}}>{fmt(myDeptBudget.usedAmount)} used</span>
+              <span style={{color:'#1A6B4A'}}>{fmt(Math.max(0, myDeptBudget.remainingAmount))} left</span>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="panel">

@@ -41,7 +41,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: S.projects, color: '#006B97', group: 'main' },
   { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#0D9488', group: 'main' },
   { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: S.requests, color: '#0D9488', group: 'system' },
-  { id: 'reports', label: 'Reports', labelAr: 'التقارير', icon: S.report, color: '#6366F1', group: 'system' },
   { id: 'admin', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#B83030', group: 'system' },
   { id: 'employee-strategy', label: 'My Strategy', labelAr: 'استراتيجيتي', icon: S.emp, color: '#6366F1', group: 'system' },
   { id: 'designers', label: 'Design Studio', labelAr: 'استوديو التصميم', icon: S.design, color: '#6366F1', group: 'system' },
@@ -49,6 +48,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#6B46C1', group: 'system' },
   { id: 'work-report', label: 'Work Reports', labelAr: 'تقارير العمل', icon: S.report, color: '#0D9488', group: 'system' },
   { id: 'planner', label: 'My To-Do & Planner', labelAr: 'مخططي', icon: S.planner, color: '#005172', group: 'system' },
+  { id: 'procurement', label: 'Procurement', labelAr: 'المشتريات', icon: S.finance, color: '#A85622', group: 'system' },
+  { id: 'accounting', label: 'Accounting', labelAr: 'المحاسبة', icon: S.finance, color: '#1A6B4A', group: 'system' },
+  { id: 'lpo-system', label: 'LPO System', labelAr: 'نظام أمر الشراء', icon: S.finance, color: '#A85622', group: 'system' },
 ];
 
 export const DEPT_COLORS: Record<string, string> = {
@@ -65,6 +67,11 @@ export const DEPT_COLORS: Record<string, string> = {
   Support: '#64748B',
   Administration: '#5A5640',
   Exploration: '#C46A35',
+  Designers: '#8B5CF6',
+  Photographers: '#F59E0B',
+  Services: '#14B8A6',
+  Destination: '#2B6CB0',
+  HR: '#2E8B57',
 };
 
 export const ACCESS_LVLS: Record<string, string> = {
@@ -97,16 +104,20 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   Services: 'services',
   Support: 'support',
   'Adventure Equipment': 'adventure',
+  Permits: 'services',
+  Rangers: 'destination',
   Management: 'admin',
   HR: 'hr',
   'Human Resources': 'hr',
+  Designers: 'designers',
+  Photographers: 'photographers',
   KPI: 'kpi',
 };
 
 export function getAllowedModules(dept: string, role: string): string[] {
   const allIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
   if (role === 'Super Admin' || role === 'admin' || role === 'Manager') return allIds;
-  const modules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'planner', 'reports'];
+  const modules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'planner', 'reports', 'procurement', 'accounting', 'lpo-system'];
   const deptModule = DEPT_TO_MODULE[dept];
   if (deptModule) modules.push(deptModule);
   return modules;
@@ -143,6 +154,9 @@ export const MODULE_LABELS: Record<string, string> = {
   planner: 'My To-Do & Planner',
   'work-report': 'Work Reports',
   reports: 'Reports',
+  procurement: 'Procurement',
+  accounting: 'Accounting',
+  'lpo-system': 'LPO System',
 };
 
 export const ASSET_CATS = [

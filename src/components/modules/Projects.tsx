@@ -1370,7 +1370,7 @@ export default function Projects() {
           <div className="form-window" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
             <div className="form-head">
               <span className="form-title">{editProjId ? ' Edit Project' : ' New Project'}</span>
-              <button className="form-close" onClick={() => setShowProjForm(false)}></button>
+              <button className="form-close" onClick={() => setShowProjForm(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleProjectSubmit}>
               <div className="form-group">
@@ -1479,7 +1479,7 @@ export default function Projects() {
           <div className="form-window" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
             <div className="form-head">
               <span className="form-title">{editTaskId ? ' Edit Task' : ' New Task'}</span>
-              <button className="form-close" onClick={() => setShowTaskForm(false)}></button>
+              <button className="form-close" onClick={() => setShowTaskForm(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleTaskSubmit}>
               <div className="form-group">
@@ -1535,7 +1535,7 @@ export default function Projects() {
           <div className="form-window" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
             <div className="form-head">
               <span className="form-title">{editMsId ? ' Edit Milestone' : ' New Milestone'}</span>
-              <button className="form-close" onClick={() => setShowMsForm(false)}></button>
+              <button className="form-close" onClick={() => setShowMsForm(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleMsSubmit}>
               <div className="form-group">

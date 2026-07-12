@@ -1,7 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDb, saveDb } from '@/lib/db';
+import { authenticateCsrf } from '@/lib/auth';
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  const auth = await authenticateCsrf(req, ['Super Admin']);
+  if (auth instanceof NextResponse) return auth;
   try {
     const db = await getDb();
 
@@ -59,6 +62,6 @@ export async function POST() {
     return NextResponse.json({ success: true, message: 'Database seeded' });
   } catch (err) {
     console.error('Seed error:', err);
-    return NextResponse.json({ success: false, message: 'Seed failed', error: String(err) }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Seed failed' }, { status: 500 });
   }
 }

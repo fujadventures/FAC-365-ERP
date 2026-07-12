@@ -153,7 +153,7 @@ export default function KPIModule() {
     };
     return <nav className="module-nav">
       <div className="mn-label">KPI Module</div>
-      {MENU.map(m => (
+      {MENU.filter(m => m.id !== 'manager-dashboard' || currentUser?.username === 'omar.zain').map(m => (
         <div key={m.id} className={`mn-item${menu === m.id ? ' active' : ''}`} onClick={() => setMenu(m.id)}>
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
             {icon(m.id)}

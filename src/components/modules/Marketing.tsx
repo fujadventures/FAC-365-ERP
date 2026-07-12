@@ -830,7 +830,7 @@ export default function Marketing() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{editIdx !== null ? 'Edit Event' : '+ Add Event'}</span>
-              <button className="form-close" onClick={() => setModalOpen(false)}></button>
+              <button className="form-close" onClick={() => setModalOpen(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleSubmit}>
               <div className="form-group">
@@ -885,7 +885,7 @@ export default function Marketing() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">+ New Post</span>
-              <button className="form-close" onClick={() => setPostModal(false)}></button>
+              <button className="form-close" onClick={() => setPostModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitPost}>
               <div className="form-row">
@@ -941,7 +941,7 @@ export default function Marketing() {
           <div className="form-window">
             <div className="form-head">
               <span className="form-title">{eventEditId ? 'Edit Event' : '+ New Event'}</span>
-              <button className="form-close" onClick={() => setEventModal(false)}></button>
+              <button className="form-close" onClick={() => setEventModal(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={submitEvent}>
               <div className="form-group">

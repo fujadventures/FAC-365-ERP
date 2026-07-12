@@ -1,9 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 
 export function Header() {
-  const { darkMode, lang, currentUser, loggedIn, toggleDark, toggleLang, openReqModal, logout } = useERP();
+  const { darkMode, lang, currentUser, loggedIn, notifications, markNotifRead, toggleDark, toggleLang, openReqModal, logout, setActiveModule, setFocusRequestId } = useERP();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const unreadCount = notifications.filter(n => n.user === currentUser?.username && !n.read).length;
+  const myNotifs = notifications.filter(n => n.user === currentUser?.username).slice(0, 10);
 
   return (
     <header className="topbar">
@@ -20,10 +24,33 @@ export function Header() {
         {lang === 'en' ? 'English' : 'عربي'}
         <svg viewBox="0 0 24 24" fill="none" width="11" height="11"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2"/></svg>
       </div>
-      <button className="icon-btn" title="Notifications">
-        <svg viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
-        <span className="notif-dot">3</span>
-      </button>
+      <div style={{ position: 'relative' }}>
+        <button className="icon-btn" title="Notifications" onClick={() => setNotifOpen(p => !p)}>
+          <svg viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M13.7 21a2 2 0 01-3.4 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+          {unreadCount > 0 && <span className="notif-dot">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+        </button>
+        {notifOpen && (
+          <>
+            <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setNotifOpen(false)} />
+            <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, width: 360, maxHeight: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.15)', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: 100 }}>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 700, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Notifications</span>
+                {unreadCount > 0 && <span style={{ fontSize: 10, color: 'var(--text-sub)', cursor: 'pointer' }} onClick={() => { notifications.filter(n => n.user === currentUser?.username && !n.read).forEach(n => markNotifRead(n.id)); setNotifOpen(false); }}>Mark all read</span>}
+              </div>
+              <div style={{ overflow: 'auto', flex: 1 }}>
+                {myNotifs.length === 0 ? (
+                  <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>No notifications yet</div>
+                ) : myNotifs.map(n => (
+                  <div key={n.id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: n.read ? 'transparent' : 'var(--row-hover)', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }} onClick={() => { markNotifRead(n.id); if (n.requestId) { if (n.type === 'letters') { setActiveModule('requests' as any); } else { setActiveModule('requests' as any); } setFocusRequestId(n.requestId); } setNotifOpen(false); }}>
+                    <div style={{ width: 6, height: 6, borderRadius: '50%', background: n.read ? 'transparent' : 'var(--rust)', flexShrink: 0, marginTop: 5 }} />
+                    <div style={{ flex: 1, fontSize: 11, lineHeight: 1.4, color: n.read ? 'var(--text-sub)' : 'var(--text-main)' }}>{n.message}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
       {loggedIn && (
         <button className="btn-primary" onClick={openReqModal}>
           <svg viewBox="0 0 24 24" fill="none" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>

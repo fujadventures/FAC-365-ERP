@@ -16,7 +16,7 @@ export default function AdminPanel() {
   const [tab, setTab] = useState<'overview' | 'users' | 'audit' | 'calendar'>('overview');
   const [userModal, setUserModal] = useState(false);
   const [editUser, setEditUser] = useState<SystemUser | null>(null);
-  const [userForm, setUserForm] = useState({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '', files: [] as Attachment[] });
+  const [userForm, setUserForm] = useState({ username: '', password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', name: '', role: 'Employee', dept: '', email: '', files: [] as Attachment[] });
 
   const isAdmin = currentUser?.role === 'Super Admin';
 
@@ -27,7 +27,7 @@ export default function AdminPanel() {
   const total = requests.length;
 
   const resetUserForm = () => {
-    setUserForm({ username: '', password: '123456', name: '', role: 'Employee', dept: '', email: '', files: [] });
+    setUserForm({ username: '', password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', name: '', role: 'Employee', dept: '', email: '', files: [] });
     setEditUser(null);
   };
 
@@ -405,8 +405,8 @@ export default function AdminPanel() {
                 <input className="form-input" value={userForm.username} onChange={e => setUserForm(f => ({ ...f, username: e.target.value }))} disabled={!!editUser} />
               </div>
               <div className="form-group">
-                <label className="form-label">Password</label>
-                <input className="form-input" type="password" value={userForm.password} onChange={e => setUserForm(f => ({ ...f, password: e.target.value }))} />
+                <label className="form-label">Password Hash</label>
+                <input className="form-input" type="text" value={userForm.password} onChange={e => setUserForm(f => ({ ...f, password: e.target.value }))} />
               </div>
               <div className="form-group">
                 <label className="form-label">Role</label>

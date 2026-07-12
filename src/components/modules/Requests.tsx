@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS, getManager, getDeptHead } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
+import { SUPPLIERS } from '@/data/finance';
 import type { ERPRequest } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import { ApprovalChainWidget } from '@/components/approval/ApprovalChain';
+import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
 
 const EQUIP_CATS: { icon: string; label: string; items: string[] }[] = [
   { icon: '', label: 'Climbing Equipment', items: ['Helmets', 'Harnesses', 'Ropes (Static / Dynamic)', 'Carabiners', 'Belay Devices', 'Quickdraws', 'Climbing Shoes', 'Chalk Bags'] },
@@ -37,7 +39,7 @@ const DEPT_MAP: Record<string, string> = {
 
 const STATUS_FLOW = [
   'Pending Department Approval', 'Pending GM Approval', 'Assigned', 'In Progress',
-  'Pending Final Approval', 'Completed', 'Closed',
+  'Pending Final Approval', 'Completed', 'Invoice Approved', 'Closed',
   'Rejected', 'On Hold', 'Under Review', 'Reopened',
 ];
 
@@ -46,25 +48,26 @@ const priorityColor = (p: string) => {
   return m[p] || '#888';
 };
 
-const statusBadge = (s: string) => {
-  const m: Record<string, string> = {
-    'Pending Department Approval': 'tag-pending', 'Pending GM Approval': 'tag-pending',
-    Assigned: 'tag-progress',
-    'In Progress': 'tag-progress', 'Pending Final Approval': 'tag-pending',
-    Completed: 'tag-completed', Closed: 'tag-draft', Rejected: 'tag-rejected',
-    'On Hold': 'tag-draft', 'Under Review': 'tag-pending', Reopened: 'tag-pending',
+  const statusBadge = (s: string) => {
+    const m: Record<string, string> = {
+      'Pending Department Approval': 'tag-pending', 'Pending GM Approval': 'tag-pending',
+      Assigned: 'tag-progress',
+      'In Progress': 'tag-progress', 'Pending Final Approval': 'tag-pending',
+      Completed: 'tag-completed', 'Invoice Approved': 'tag-completed', Closed: 'tag-draft', Rejected: 'tag-rejected',
+      'On Hold': 'tag-draft', 'Under Review': 'tag-pending', Reopened: 'tag-pending',
+      'Payment Completed': 'tag-completed',
+    };
+    return <span className={`status-tag ${m[s] || 'tag-draft'}`}>{s}</span>;
   };
-  return <span className={`status-tag ${m[s] || 'tag-draft'}`}>{s}</span>;
-};
 
 export default function Requests() {
   const {
     currentUser, requests, notifications, openReqModal,
     updateRequest, addComment, addNotification, addAuditLog,
-    markNotifRead, markAllNotifRead, lang,
+    markNotifRead, markAllNotifRead, lang, focusRequestId, setFocusRequestId, setActiveModule,
   } = useERP();
 
-  const [tab, setTab] = useState<'mine' | 'assigned' | 'approvals' | 'dept' | 'progress' | 'onhold' | 'completed' | 'closed' | 'reports' | 'calendar'>('mine');
+  const [tab, setTab] = useState<'mine' | 'assigned' | 'approvals' | 'dept' | 'progress' | 'onhold' | 'completed' | 'closed' | 'finance' | 'reports' | 'calendar'>('mine');
 
   const canViewRequest = (req: ERPRequest) => {
     if (!currentUser) return false;
@@ -86,11 +89,94 @@ export default function Requests() {
   const [filterPriority, setFilterPriority] = useState('');
   const [filterDept, setFilterDept] = useState('');
   const [commentText, setCommentText] = useState('');
+  const [linkedLetter, setLinkedLetter] = useState<any | null>(null);
+  const [letterheadLogo, setLetterheadLogo] = useState('');
+  const [actionComment, setActionComment] = useState('');
+  const [letterRejectReason, setLetterRejectReason] = useState('');
+  const [letterChangeComment, setLetterChangeComment] = useState('');
+
+  // Load linked letter for Letter Approval requests
+  useEffect(() => {
+    if (viewReq?.category === 'Letter Approval') {
+      const letterId = viewReq.notes?.replace('LINKED_LETTER:', '');
+      if (letterId) {
+        try {
+          const letters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
+          const found = letters.find((l: any) => l.id === letterId);
+          setLinkedLetter(found || null);
+        } catch { setLinkedLetter(null); }
+      } else setLinkedLetter(null);
+    } else setLinkedLetter(null);
+  }, [viewReq]);
+  useEffect(() => {
+    const cached = (() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } })();
+    if (cached) { setLetterheadLogo(cached); return; }
+    (async () => {
+      try {
+        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+        const res = await fetch('/letterhead.pdf');
+        if (!res.ok) return;
+        const arrayBuffer = await res.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d')!;
+        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+        const d = canvas.toDataURL('image/png');
+        setLetterheadLogo(d);
+        try { localStorage.setItem('adv_letterhead_logo', d); } catch {}
+      } catch {}
+    })();
+  }, []);
   const [editMode, setEditMode] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [actionNote, setActionNote] = useState('');
   const [actionFile, setActionFile] = useState('');
+  const [lpoFile, setLpoFile] = useState<{ name: string; data: string } | null>(null);
+
+  // Open request from notification
+  useEffect(() => {
+    if (focusRequestId) {
+      let req = requests.find(r => r.id === focusRequestId);
+      // If not found by direct ID, check if it's a linked letter ID
+      if (!req) req = requests.find(r => r.notes === `LINKED_LETTER:${focusRequestId}`);
+      if (req) { setTab('mine'); setViewReq(req); }
+      setFocusRequestId('');
+    }
+  }, [focusRequestId]);
+
+  // ─── LPO Workflow state ───
+  const [showLpoForm, setShowLpoForm] = useState(false);
+  const [lpoSupplier, setLpoSupplier] = useState('');
+  const [lpoDate, setLpoDate] = useState('');
+  const [lpoItems, setLpoItems] = useState<{ description: string; qty: number; unitPrice: number }[]>([{ description: '', qty: 1, unitPrice: 0 }]);
+  const [lpoSignedDoc, setLpoSignedDoc] = useState<{ name: string; data: string } | null>(null);
+  const [lpoSupportDocs, setLpoSupportDocs] = useState<{ name: string; data: string }[]>([]);
+  // Generic finance document form state (for non-LPO types)
+  const [showFinDocForm, setShowFinDocForm] = useState(false);
+  const [finDocFormSupplier, setFinDocFormSupplier] = useState('');
+  const [finDocFormAmount, setFinDocFormAmount] = useState(0);
+  const [finDocFormItems, setFinDocFormItems] = useState<{ description: string; qty: number; unitPrice: number }[]>([{ description: '', qty: 1, unitPrice: 0 }]);
+  const [finDocFormReceipt, setFinDocFormReceipt] = useState<{ name: string; data: string } | null>(null);
+  const [finDocFormJustification, setFinDocFormJustification] = useState('');
+  const [finDocFormCategory, setFinDocFormCategory] = useState('');
+  // Invoice form state
+  const [showInvoiceForm, setShowInvoiceForm] = useState(false);
+  const [invNumber, setInvNumber] = useState('');
+  const [invDate, setInvDate] = useState('');
+  const [invSupplier, setInvSupplier] = useState('');
+  const [invAmount, setInvAmount] = useState(0);
+  const [invDoc, setInvDoc] = useState<{ name: string; data: string } | null>(null);
+  // Finance invoice review state
+  const [showInvReview, setShowInvReview] = useState(false);
+  const [invReviewComment, setInvReviewComment] = useState('');
+  const [previewDoc, setPreviewDoc] = useState<{ src: string; name: string } | null>(null);
+  const [paymentRef, setPaymentRef] = useState('');
 
   // Equipment Categories state
   const [showEquipCats, setShowEquipCats] = useState(false);
@@ -166,7 +252,7 @@ export default function Requests() {
   };
 
   const myRequests = requests.filter(r => r.submittedBy === currentUser?.username);
-  const assignedToMe = requests.filter(r => r.assignedOfficer === currentUser?.username && r.submittedBy !== currentUser?.username);
+  const assignedToMe = requests.filter(r => r.assignedOfficer === currentUser?.username && r.submittedBy !== currentUser?.username && !['Completed', 'Closed', 'Rejected'].includes(r.status));
   const pendingApprovals = requests.filter(r => {
     if (!currentUser) return false;
     const isDeptApproval = r.status === 'Pending Department Approval';
@@ -218,6 +304,14 @@ export default function Requests() {
 
   const myNotifs = notifications.filter(n => n.user === currentUser?.username && !n.read);
   const userList = USERS.filter(u => u.username !== currentUser?.username);
+  const finSummary = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('fin_summary_v1') || '{}'); } catch { return {}; }
+  }, [tab]);
+  const finLpos = useMemo(() => {
+    const fromReqs = requests.filter(r => r.targetDept === 'finance' && ((r as any).lpoNumber || (r as any).finDocType));
+    const fromLegacy = (() => { try { return JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]'); } catch { return []; } })();
+    return { fromReqs, fromLegacy };
+  }, [tab, requests]);
 
   const [assignOfficer, setAssignOfficer] = useState('');
   const [finalApprover, setFinalApprover] = useState('');
@@ -241,6 +335,57 @@ export default function Requests() {
     }
     setRejectTarget(null);
     setViewReq(null);
+  };
+
+  // ─── Letter Approval handlers ───
+  const approveLinkedLetter = (req: ERPRequest) => {
+    const letterId = req.notes?.replace('LINKED_LETTER:', '');
+    if (!letterId) return;
+    try {
+      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
+      const idx = allLetters.findIndex((l: any) => l.id === letterId);
+      if (idx === -1) return;
+      allLetters[idx] = { ...allLetters[idx], status: 'Approved', approvedBy: currentUser?.name, approvalDate: now() };
+      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
+      updateRequest(req.id, { status: 'Approved', managerApproval: 'Approved', deptHeadApproval: 'Approved', resolvedDate: now() } as any);
+      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) approved by ${currentUser?.name}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
+      const adminUsers = USERS.filter(u => ['admin', 'Super Admin'].includes(u.role));
+      adminUsers.forEach(au => addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) approved — ready for processing`, user: au.username, read: false, date: now(), requestId: letterId, type: 'letters' }));
+      setLinkedLetter(allLetters[idx]);
+      setViewReq(null);
+    } catch (e) { console.warn('Failed to approve letter', e); }
+  };
+
+  const rejectLinkedLetter = (req: ERPRequest, reason: string) => {
+    const letterId = req.notes?.replace('LINKED_LETTER:', '');
+    if (!letterId || !reason.trim()) return;
+    try {
+      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
+      const idx = allLetters.findIndex((l: any) => l.id === letterId);
+      if (idx === -1) return;
+      allLetters[idx] = { ...allLetters[idx], status: 'Rejected', rejectionReason: reason.trim() };
+      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
+      updateRequest(req.id, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now() } as any);
+      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) was rejected. Reason: ${reason.trim()}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
+      setLinkedLetter(null);
+      setViewReq(null);
+    } catch (e) { console.warn('Failed to reject letter', e); }
+  };
+
+  const requestLetterChanges = (req: ERPRequest, comment: string) => {
+    const letterId = req.notes?.replace('LINKED_LETTER:', '');
+    if (!letterId || !comment.trim()) return;
+    try {
+      const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
+      const idx = allLetters.findIndex((l: any) => l.id === letterId);
+      if (idx === -1) return;
+      allLetters[idx] = { ...allLetters[idx], status: 'Returned for Correction', revisionComment: comment.trim(), requestedBy: currentUser?.name };
+      localStorage.setItem('adv_letters', JSON.stringify(allLetters));
+      updateRequest(req.id, { status: 'Returned for Correction' } as any);
+      addNotification({ message: `Letter "${allLetters[idx].subject || 'Untitled'}" (${allLetters[idx].letterNo}) needs changes. Comment: ${comment.trim()}`, user: allLetters[idx].createdBy, read: false, date: now(), requestId: letterId, type: 'letters' });
+      setLinkedLetter(null);
+      setViewReq(null);
+    } catch (e) { console.warn('Failed to request changes', e); }
   };
 
   const handleDeptApprove = (req: ERPRequest) => {
@@ -405,6 +550,7 @@ export default function Requests() {
     addNotification({ message: `Your request "${req.title}" has been approved and completed`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
     addAuditLog({ user: currentUser!.username, action: 'Final Approval', module: 'Requests', ip: '127.0.0.1' });
     if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
+    routeFinanceRequest(req);
     clearAction();
   };
 
@@ -417,6 +563,402 @@ export default function Requests() {
     if (remarks) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: `Rejection remarks: ${remarks}`, date: now() });
     if (actionNote) addComment(req.id, { requestId: req.id, user: currentUser!.username, userName: currentUser!.name, message: actionNote, date: now() });
     clearAction();
+  };
+
+  const routeFinanceRequest = (req: ERPRequest) => {
+    if (req.targetDept !== 'finance') return;
+    try {
+      const cat = req.category;
+      if (cat === 'LPO Request') {
+        const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+        lpos.unshift({ id: `LPO-${Date.now()}`, supplier: '', description: req.title, amount: 0, status: 'Manager Approval', date: now().slice(0,10), dept: req.submittedDept || '', category: 'Procurement', invoiceNo: '', priority: 'Medium', attachments: [], createdBy: req.submittedName, approvedByManager: '', approvedByFinance: '', managerApproval: 'Pending', financeApproval: 'Pending', paymentStatus: 'Pending', closedDate: '', files: [] });
+        localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+      } else if (cat === 'Purchase Requisition' || cat === 'Service Purchase Request' || cat === 'Asset Purchase Request') {
+        const prs = JSON.parse(localStorage.getItem('procurement_v1') || '[]');
+        prs.unshift({ id: `PR-${Date.now()}`, dept: req.submittedDept, requester: req.submittedBy, requesterName: req.submittedName, date: now().slice(0,10), items: [{ name: req.title, description: req.description || '', qty: 1, unitPrice: 0 }], totalEstimated: 0, requiredDate: '', priority: 'Medium', justification: req.description || '', status: 'Quotations Pending', quotations: [], singleSourceJustification: '', singleSourceApproved: false, mgrApproval: 'Pending', mgrApprovedBy: '', mgrComment: '', selectedVendor: '', finApproval: 'Pending', finApprovedBy: '', finComment: '', lpoNumber: '', lpoDate: '', lpoTotal: 0, deliveryNote: '', grnRef: '', goodsStatus: '', invoiceNumber: '', invoiceDate: '', invoiceAmount: 0, invoiceVat: 0, invoiceFile: '', invoiceVerified: false, paymentVoucher: '', paymentDate: '', paymentMethod: '', paymentRef: '', paidAmount: 0, closedDate: '', attachments: [] });
+        localStorage.setItem('procurement_v1', JSON.stringify(prs));
+      } else if (cat === 'Payment Request' || cat === 'Expense Reimbursement' || cat === 'Advance Payment Request') {
+        const pc = JSON.parse(localStorage.getItem('fin_petty_v3') || '[]');
+        pc.unshift({ type: 'expense', amount: 0, description: req.title, date: now().slice(0,10), category: 'Other', receiptNo: '', department: req.submittedDept, files: [] });
+        localStorage.setItem('fin_petty_v3', JSON.stringify(pc));
+      } else if (cat === 'Budget Request' || cat === 'Budget Transfer' || cat === 'Budget Approval') {
+        const budgets = JSON.parse(localStorage.getItem('fin_budgets_v2') || '[]');
+        const existing = budgets.find((b: any) => b.department === req.submittedDept);
+        if (!existing) { budgets.unshift({ id: `BGT-${Date.now()}`, department: req.submittedDept, fiscalYear: new Date().getFullYear(), fiscalMonth: new Date().getMonth() + 1, totalAllocated: 0, usedAmount: 0, remainingAmount: 0, pendingAmount: 0, status: 'Active', description: req.title, attachmentName: '', attachmentData: '', createdBy: req.submittedName, createdAt: now().slice(0,10), approvedBy: '', approvedAt: '', files: [] }); }
+        localStorage.setItem('fin_budgets_v2', JSON.stringify(budgets));
+      } else if (cat === 'Supplier Invoice') {
+        const invs = JSON.parse(localStorage.getItem('fin_invoices_v1') || '[]');
+        invs.unshift({ id: `INV-${Date.now()}`, supplier: '', invoiceNo: `INV-${Date.now()}`, date: now().slice(0,10), amount: 0, vat: 0, lpoRef: '', status: 'Pending Verification', dept: req.submittedDept, submittedBy: req.submittedName, attachment: '' });
+        localStorage.setItem('fin_invoices_v1', JSON.stringify(invs));
+      } else if (cat === 'Petty Cash Request') {
+        const pc = JSON.parse(localStorage.getItem('fin_petty_v3') || '[]');
+        pc.unshift({ type: 'topup', amount: 0, description: req.title, date: now().slice(0,10), category: 'Top Up', receiptNo: '', department: req.submittedDept, files: [] });
+        localStorage.setItem('fin_petty_v3', JSON.stringify(pc));
+      }
+    } catch (e) { console.error('Finance routing failed:', e); }
+  };
+
+  // ─── Finance Workflow Handlers ───
+  const isFinance = currentUser?.dept === 'Finance' || currentUser?.role === 'Super Admin';
+  const finDocType = useMemo(() => {
+    const cat = viewReq?.category || '';
+    if (cat === 'LPO Request') return 'LPO';
+    if (['Purchase Requisition', 'Service Purchase Request', 'Asset Purchase Request'].includes(cat)) return 'Purchase';
+    if (['Payment Request', 'Expense Reimbursement', 'Advance Payment Request'].includes(cat)) return 'Payment';
+    if (['Budget Request', 'Budget Transfer', 'Budget Approval'].includes(cat)) return 'Budget';
+    if (cat === 'Supplier Invoice') return 'Invoice';
+    if (cat === 'Petty Cash Request') return 'Petty Cash';
+    return 'Document';
+  }, [viewReq?.category]);
+  const finDocLabels: Record<string, string> = { LPO: 'LPO', Purchase: 'Purchase Request', Payment: 'Payment Voucher', Budget: 'Budget Entry', Invoice: 'Supplier Invoice', 'Petty Cash': 'Petty Cash Voucher', Document: 'Finance Document' };
+  const finDocLabel = finDocLabels[finDocType] || 'Finance Document';
+  const lpoInfo = (req: ERPRequest) => (req as any);
+  const addLpoHistory = (req: ERPRequest, action: string, details: string) => {
+    const h = (req as any).lpoHistory || [];
+    return [...h, { action, user: currentUser!.username, userName: currentUser!.name, date: now(), details }];
+  };
+
+  const handleSaveLpo = (req: ERPRequest) => {
+    if (!currentUser || !lpoSupplier || !lpoItems.some(i => i.description)) return;
+    const items = lpoItems.filter(i => i.description).map(i => ({ ...i, total: i.qty * i.unitPrice }));
+    const total = items.reduce((s, i) => s + i.total, 0);
+    const lpoDt = new Date().toLocaleString();
+    // Find existing fin_lpos_v2 entry (created by routeFinanceRequest) and reuse its ID
+    let existingLpoId = '';
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const existing = lpos.find((l: any) => l.description === req.title);
+      if (existing) existingLpoId = existing.id;
+    } catch {}
+    const lpoNum = existingLpoId || `LPO-${Date.now()}`;
+    const history = addLpoHistory(req, 'LPO Created', `LPO ${lpoNum} created for ${lpoSupplier}, total AED ${total}`);
+    const lpoHistory = [...(req.history || []), ...history];
+    const updates: any = {
+      lpoNumber: lpoNum, lpoSupplier, lpoDate: lpoDt, lpoItems: items, lpoTotal: total,
+      lpoSignedDoc: lpoSignedDoc?.data || '', lpoSignedDocName: lpoSignedDoc?.name || '',
+      lpoSupportingDocs: lpoSupportDocs || [],
+      lpoStatus: 'Created', lpoCreatedBy: currentUser.name, lpoCreatedDate: now(),
+      lpoHistory: history, lpoDownloadedBy: '', lpoDownloadedDate: '',
+      invStatus: 'None',
+      history: lpoHistory,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history: lpoHistory } as any);
+    // Sync to fin_lpos_v2 for LPO Management visibility — update existing entry or create new
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const existingIdx = lpos.findIndex((l: any) => l.description === req.title);
+      const lpoEntry: any = {
+        id: lpoNum, supplier: lpoSupplier, description: req.title, amount: total,
+        status: 'LPO Created', date: now().slice(0, 10), dept: req.submittedDept || '',
+        category: req.category || 'Procurement', invoiceNo: '', priority: req.priority || 'Medium',
+        attachments: lpoSupportDocs.map(d => ({ name: d.name, size: 0, category: 'Supporting', dataUrl: d.data })),
+        createdBy: currentUser.name, approvedByManager: '', approvedByFinance: '',
+        managerApproval: 'Pending', financeApproval: 'Pending', paymentStatus: 'Pending',
+        closedDate: '', files: [{ name: lpoSignedDoc?.name || '', size: 0, type: 'pdf' }],
+        invDoc: '', invDocName: '', invoiceStatus: '', invoiceApprovedBy: '', invoiceApprovedDate: '',
+        finDocType: 'LPO',
+      };
+      if (existingIdx >= 0) {
+        lpos[existingIdx] = { ...lpos[existingIdx], ...lpoEntry };
+      } else {
+        lpos.unshift(lpoEntry);
+      }
+      localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+    } catch {}
+    addNotification({ message: `LPO ${lpoNum} created for "${req.title}"`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Create LPO', module: 'Requests', ip: '127.0.0.1' });
+    recalcFinSummary();
+    setShowLpoForm(false); setLpoSupplier(''); setLpoDate(''); setLpoItems([{ description: '', qty: 1, unitPrice: 0 }]); setLpoSignedDoc(null); setLpoSupportDocs([]);
+  };
+
+  const handleSaveFinDoc = (req: ERPRequest) => {
+    if (!currentUser) return;
+    const items = finDocFormItems.filter(i => i.description).map(i => ({ ...i, total: i.qty * i.unitPrice }));
+    const total = finDocFormAmount || items.reduce((s, i) => s + i.total, 0);
+    const docNum = `${finDocType}-${Date.now()}`;
+    let existingId = '';
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const existing = lpos.find((l: any) => l.description === req.title);
+      if (existing) existingId = existing.id;
+    } catch {}
+    const finalDocNum = existingId || docNum;
+    const history = addLpoHistory(req, `${finDocLabel} Created`, `${finDocLabel} ${finalDocNum} created, total AED ${total}`);
+    const lpoHistory = [...(req.history || []), ...history];
+    const updates: any = {
+      lpoNumber: finalDocNum, lpoSupplier: finDocFormSupplier, lpoDate: new Date().toLocaleString(),
+      lpoItems: items, lpoTotal: total,
+      lpoSignedDoc: finDocFormReceipt?.data || '', lpoSignedDocName: finDocFormReceipt?.name || '',
+      lpoSupportingDocs: [],
+      lpoStatus: 'Created', lpoCreatedBy: currentUser.name, lpoCreatedDate: now(),
+      lpoHistory: history, lpoDownloadedBy: '', lpoDownloadedDate: '',
+      invStatus: 'None', finDocType, finDocJustification: finDocFormJustification, finDocCategory: finDocFormCategory,
+      history: lpoHistory,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history: lpoHistory } as any);
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const existingIdx = lpos.findIndex((l: any) => l.description === req.title);
+      const entry: any = {
+        id: finalDocNum, supplier: finDocFormSupplier, description: req.title, amount: total,
+        status: 'Document Created', date: now().slice(0, 10), dept: req.submittedDept || '',
+        category: finDocType, invoiceNo: '', priority: req.priority || 'Medium',
+        attachments: [], createdBy: currentUser.name, approvedByManager: '', approvedByFinance: '',
+        managerApproval: 'Pending', financeApproval: 'Pending', paymentStatus: 'Pending',
+        closedDate: '', files: [{ name: finDocFormReceipt?.name || '', size: 0, type: 'pdf' }],
+        invDoc: '', invDocName: '', invoiceStatus: '', invoiceApprovedBy: '', invoiceApprovedDate: '',
+        finDocType, finDocJustification: finDocFormJustification, finDocCategory: finDocFormCategory,
+      };
+      if (existingIdx >= 0) {
+        lpos[existingIdx] = { ...lpos[existingIdx], ...entry };
+      } else {
+        lpos.unshift(entry);
+      }
+      localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+    } catch {}
+    addNotification({ message: `${finDocLabel} ${finalDocNum} created for "${req.title}"`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: `Create ${finDocLabel}`, module: 'Requests', ip: '127.0.0.1' });
+    recalcFinSummary();
+    setShowFinDocForm(false); setFinDocFormSupplier(''); setFinDocFormItems([{ description: '', qty: 1, unitPrice: 0 }]); setFinDocFormAmount(0); setFinDocFormReceipt(null); setFinDocFormJustification(''); setFinDocFormCategory('');
+  };
+
+  const handleUploadSignedLpo = (req: ERPRequest) => {
+    if (!currentUser || !lpoFile) return;
+    const history = addLpoHistory(req, 'LPO Uploaded', `Signed LPO "${lpoFile.name}" uploaded`);
+    const lpoHistory = [...(req.history || []), ...history];
+    const updates: any = {
+      lpoSignedDoc: lpoFile.data, lpoSignedDocName: lpoFile.name,
+      lpoStatus: 'Uploaded', lpoUploadedBy: currentUser.name, lpoUploadedDate: now(),
+      lpoHistory: history, history: lpoHistory,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history: lpoHistory } as any);
+    // Sync status to fin_lpos_v2
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const idx = lpos.findIndex((l: any) => l.id === lpoInfo(req).lpoNumber);
+      if (idx >= 0) { lpos[idx].status = 'LPO Uploaded'; lpos[idx].files = [{ name: lpoInfo(req).lpoSignedDocName || '', size: 0, type: 'pdf' }]; localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos)); }
+    } catch {}
+    setLpoFile(null);
+    addNotification({ message: `Signed LPO for "${req.title}" uploaded`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Upload Signed LPO', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  const handleSubmitLpo = (req: ERPRequest) => {
+    if (!currentUser) return;
+    const history = addLpoHistory(req, 'LPO Submitted', `LPO submitted by ${currentUser.name}`);
+    const lpoHistory = [...(req.history || []), ...history];
+    const updates: any = {
+      lpoStatus: 'Submitted', lpoSubmittedBy: currentUser.name, lpoSubmittedDate: now(),
+      lpoHistory: history, history: lpoHistory,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history: lpoHistory } as any);
+    // Sync status to fin_lpos_v2
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const idx = lpos.findIndex((l: any) => l.id === lpoInfo(req).lpoNumber);
+      if (idx >= 0) { lpos[idx].status = 'LPO Available for Download'; localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos)); }
+    } catch {}
+    addNotification({ message: `LPO for "${req.title}" has been submitted and is ready for download`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Submit LPO', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  const handleDownloadLpo = (req: ERPRequest) => {
+    if (!currentUser || lpoInfo(req).lpoDownloadedBy) return;
+    const history = addLpoHistory(req, 'LPO Downloaded', `LPO downloaded by ${currentUser.name}`);
+    const lpoHistory = [...(req.history || []), ...history];
+    const updates: any = {
+      lpoDownloadedBy: currentUser.name, lpoDownloadedDate: now(),
+      lpoHistory: history, history: lpoHistory,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history: lpoHistory } as any);
+    addAuditLog({ user: currentUser.username, action: 'Download LPO', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  // ─── Finance Summary Helpers ───
+  const getFinSummary = () => {
+    try { return JSON.parse(localStorage.getItem('fin_summary_v1') || '{}'); } catch { return {}; }
+  };
+  const updateFinSummary = (updates: Record<string, any>) => {
+    try {
+      const cur = getFinSummary();
+      const next = { ...cur, ...updates, lastUpdated: now() };
+      localStorage.setItem('fin_summary_v1', JSON.stringify(next));
+    } catch {}
+  };
+  const recalcFinSummary = () => {
+    try {
+      const finReqs = requests.filter(r => r.targetDept === 'finance');
+      let totalLpos = 0, totalLpoValue = 0, approvedInvoices = 0, rejectedInvoices = 0, pendingInvoices = 0;
+      let invoiceValue = 0, paidCount = 0, pendingPayCount = 0, paidAmount = 0, outstandingAmount = 0;
+      let totalFinReqs = finReqs.length, pendingFinDocs = 0;
+      finReqs.forEach(r => {
+        const info = lpoInfo(r);
+        if (info.lpoNumber) { totalLpos++; totalLpoValue += Number(info.lpoTotal) || 0; }
+        if (!info.lpoNumber && r.status === 'Completed') { pendingFinDocs++; }
+        if (info.invNumber) {
+          invoiceValue += Number(info.invAmount) || 0;
+          if (info.invStatus === 'Approved' || info.invStatus === 'Payment Completed') approvedInvoices++;
+          else if (info.invStatus === 'Rejected') rejectedInvoices++;
+          else if (info.invStatus === 'Submitted' || info.invStatus === 'Under Review') pendingInvoices++;
+        }
+        if (r.status === 'Completed' && info.paymentRef) { paidCount++; paidAmount += Number(info.invAmount) || 0; }
+        if (r.status === 'Invoice Approved') { pendingPayCount++; outstandingAmount += Number(info.invAmount) || 0; }
+      });
+      updateFinSummary({
+        totalLpos, totalLpoValue, totalApprovedInvoices: approvedInvoices,
+        totalRejectedInvoices: rejectedInvoices, pendingInvoiceApprovals: pendingInvoices,
+        totalInvoiceValue: invoiceValue, pendingPayments: pendingPayCount,
+        completedPayments: paidCount, totalAmountPaid: paidAmount,
+        outstandingPaymentAmount: outstandingAmount,
+        totalFinanceRequests: totalFinReqs,
+      });
+    } catch {}
+  };
+
+  // ─── Invoice Handlers ───
+  const autoInvNumber = () => `INV-${new Date().toISOString().slice(0,19).replace(/[T:-]/g, '')}`;
+  const autoInvDate = () => new Date().toISOString().slice(0, 10);
+
+  const handleUploadInvoice = (req: ERPRequest) => {
+    if (!currentUser || !invAmount || !invDoc) return;
+    const num = invNumber || autoInvNumber();
+    const dt = invDate || autoInvDate();
+    const history = [...(req.history || []), { action: 'Invoice Uploaded', user: currentUser.username, userName: currentUser.name, date: now(), details: `Invoice ${num} uploaded` }];
+    const invHistory = [{ action: 'Invoice Uploaded', user: currentUser.username, userName: currentUser.name, date: now(), details: `Invoice ${num} uploaded` }];
+    const updates: any = {
+      invNumber: num, invDate: dt, invAmount, invDoc: invDoc.data, invDocName: invDoc.name,
+      invStatus: 'Not Submitted', invSubmittedBy: currentUser.name, invSubmittedDate: now(),
+      invHistory, history,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    addNotification({ message: `Invoice ${num} uploaded for "${req.title}"`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Upload Invoice', module: 'Requests', ip: '127.0.0.1' });
+    setShowInvoiceForm(false); setInvNumber(''); setInvDate(''); setInvAmount(0); setInvDoc(null);
+  };
+
+  const handleSubmitInvoice = (req: ERPRequest) => {
+    if (!currentUser) return;
+    const history = [...(req.history || []), { action: 'Invoice Submitted', user: currentUser.username, userName: currentUser.name, date: now(), details: `Invoice ${lpoInfo(req).invNumber} submitted to Finance` }];
+    const invHistory = [...(lpoInfo(req).invHistory || []), { action: 'Submitted', user: currentUser.username, userName: currentUser.name, date: now(), details: 'Submitted for Finance verification' }];
+    const updates: any = { invStatus: 'Submitted', invHistory, history };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    // Notify all finance users
+    USERS.filter(u => u.dept === 'Finance' || u.role === 'Super Admin').forEach(u =>
+      addNotification({ message: `Invoice ${lpoInfo(req).invNumber} needs verification for "${req.title}"`, user: u.username, read: false, date: now(), requestId: req.id })
+    );
+    addAuditLog({ user: currentUser.username, action: 'Submit Invoice', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  const handleStartInvoiceReview = (req: ERPRequest) => {
+    if (!currentUser) return;
+    const history = [...(req.history || []), { action: 'Invoice Under Review', user: currentUser.username, userName: currentUser.name, date: now(), details: 'Invoice review started by Finance' }];
+    const invHistory = [...(lpoInfo(req).invHistory || []), { action: 'Under Review', user: currentUser.username, userName: currentUser.name, date: now(), details: 'Finance review started' }];
+    const updates: any = { invStatus: 'Under Review', invReviewedBy: currentUser.name, invReviewDate: now(), invReviewComment: '', invHistory, history };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    addAuditLog({ user: currentUser.username, action: 'Start Invoice Review', module: 'Requests', ip: '127.0.0.1' });
+  };
+
+  const handleApproveInvoice = (req: ERPRequest) => {
+    if (!currentUser) return;
+    const history = [...(req.history || []), { action: 'Invoice Approved', user: currentUser.username, userName: currentUser.name, date: now(), details: `Invoice approved by ${currentUser.name}. Comment: ${invReviewComment || '—'}.` }];
+    const invHistory = [...(lpoInfo(req).invHistory || []), { action: 'Approved', user: currentUser.username, userName: currentUser.name, date: now(), details: invReviewComment || 'Approved' }];
+    const updates: any = { status: 'Invoice Approved', resolvedDate: now(), invStatus: 'Approved', invApprovedBy: currentUser.name, invApprovedDate: now(), invReviewComment, invHistory, history };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    // Update LPO record in localStorage (fin_lpos_v2)
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const lpoIdx = lpos.findIndex((l: any) => l.id === lpoInfo(req).lpoNumber || l.description === req.title);
+      if (lpoIdx >= 0) {
+        lpos[lpoIdx] = { ...lpos[lpoIdx], invoiceNo: lpoInfo(req).invNumber, invoiceDate: lpoInfo(req).invDate, invoiceAmount: lpoInfo(req).invAmount, invoiceStatus: 'Approved', invoiceApprovedBy: currentUser.name, invoiceApprovedDate: now(), invDoc: lpoInfo(req).invDoc, invDocName: lpoInfo(req).invDocName };
+        localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+      } else {
+        lpos.unshift({ id: `LPO-${Date.now()}`, supplier: lpoInfo(req).lpoSupplier, description: req.title, amount: lpoInfo(req).lpoTotal, status: 'Invoice Approved', date: now().slice(0,10), dept: req.submittedDept, category: 'Procurement', invoiceNo: lpoInfo(req).invNumber, invoiceDate: lpoInfo(req).invDate, invoiceAmount: lpoInfo(req).invAmount, invoiceStatus: 'Approved', invoiceApprovedBy: currentUser.name, invoiceApprovedDate: now(), invDoc: lpoInfo(req).invDoc, invDocName: lpoInfo(req).invDocName, priority: 'Medium', attachments: [], createdBy: lpoInfo(req).lpoCreatedBy, approvedByManager: '', approvedByFinance: currentUser.name, managerApproval: 'Approved', financeApproval: 'Approved', paymentStatus: 'Pending', closedDate: '', files: [] });
+        localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+      }
+    } catch {}
+    recalcFinSummary();
+    addNotification({ message: `Invoice ${lpoInfo(req).invNumber} approved for "${req.title}"`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Invoice Approved', module: 'Requests', ip: '127.0.0.1' });
+    setShowInvReview(false); setInvReviewComment('');
+  };
+
+  const handleRejectInvoice = (req: ERPRequest) => {
+    if (!currentUser || !invReviewComment.trim()) return;
+    const history = [...(req.history || []), { action: 'Invoice Rejected', user: currentUser.username, userName: currentUser.name, date: now(), details: `Invoice rejected by ${currentUser.name}. Reason: ${invReviewComment}` }];
+    const invHistory = [...(lpoInfo(req).invHistory || []), { action: 'Rejected', user: currentUser.username, userName: currentUser.name, date: now(), details: invReviewComment }];
+    const updates: any = { invStatus: 'Rejected', invRejectedBy: currentUser.name, invRejectedDate: now(), invRejectReason: invReviewComment, invHistory, history };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    recalcFinSummary();
+    addNotification({ message: `Invoice ${lpoInfo(req).invNumber} rejected for "${req.title}". Reason: ${invReviewComment}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Invoice Rejected', module: 'Requests', ip: '127.0.0.1' });
+    setShowInvReview(false); setInvReviewComment('');
+  };
+
+  const handleMarkPaymentTransferred = (req: ERPRequest) => {
+    if (!currentUser || !paymentRef.trim()) return;
+    const ref = paymentRef.trim();
+    const history = [...(req.history || []), { action: 'Payment Transferred', user: currentUser.username, userName: currentUser.name, date: now(), details: `Payment transferred. Ref: ${ref}` }, { action: 'Completed', user: currentUser.username, userName: currentUser.name, date: now(), details: 'Request completed after payment' }];
+    const invHistory = [...(lpoInfo(req).invHistory || []), { action: 'Payment Transferred', user: currentUser.username, userName: currentUser.name, date: now(), details: `Payment ref: ${ref}` }];
+    const updates: any = {
+      status: 'Completed', paymentRef: ref, paymentDate: now(), paymentBy: currentUser.name, resolvedDate: now(),
+      invStatus: 'Payment Completed', invHistory, history,
+    };
+    updateRequest(req.id, updates);
+    setViewReq({ ...req, ...updates, history } as any);
+    // Sync to fin_lpos_v2
+    try {
+      const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
+      const idx = lpos.findIndex((l: any) => l.id === lpoInfo(req).lpoNumber || l.description === req.title);
+      if (idx >= 0) {
+        lpos[idx].paymentStatus = 'Paid';
+        lpos[idx].status = 'Payment Completed';
+        lpos[idx].paymentRef = ref;
+        lpos[idx].paymentDate = now();
+        lpos[idx].paidBy = currentUser.name;
+      } else {
+        lpos.unshift({
+          id: lpoInfo(req).lpoNumber || `LPO-${Date.now()}`,
+          supplier: lpoInfo(req).lpoSupplier || '',
+          description: req.title,
+          amount: lpoInfo(req).lpoTotal || 0,
+          status: 'Payment Completed',
+          date: now().slice(0, 10),
+          dept: req.submittedDept || '',
+          category: 'Procurement',
+          invoiceNo: lpoInfo(req).invNumber || '',
+          priority: 'Medium',
+          attachments: [],
+          createdBy: lpoInfo(req).lpoCreatedBy || currentUser.name,
+          approvedByManager: '',
+          approvedByFinance: currentUser.name,
+          managerApproval: 'Approved',
+          financeApproval: 'Approved',
+          paymentStatus: 'Paid',
+          paymentRef: ref,
+          paymentDate: now(),
+          paidBy: currentUser.name,
+          closedDate: '',
+          files: [],
+          invDoc: lpoInfo(req).invDoc || '',
+          invDocName: lpoInfo(req).invDocName || '',
+        });
+      }
+      localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
+    } catch {}
+    recalcFinSummary();
+    addNotification({ message: `Payment transferred for "${req.title}". Ref: ${ref}`, user: req.submittedBy, read: false, date: now(), requestId: req.id });
+    addAuditLog({ user: currentUser.username, action: 'Payment Transferred', module: 'Requests', ip: '127.0.0.1' });
+    setPaymentRef('');
   };
 
   const handleCloseReq = (req: ERPRequest) => {
@@ -516,6 +1058,7 @@ export default function Requests() {
             {id:'onhold',l:'On Hold',c:onHoldReqs.length},
             {id:'completed',l:'Completed',c:completedReqs.length},
             {id:'closed',l:'Closed',c:closedReqs.length},
+            {id:'finance',l:'Finance'},
             {id:'reports',l:'Reports'},
             {id:'calendar',l:'Calendar'},
           ] as const).map(t => (
@@ -529,6 +1072,7 @@ export default function Requests() {
                 {t.id === 'onhold' && <><circle cx="10" cy="10" r="7" /><rect x="7" y="8" width="6" height="4" rx="1" /></>}
                 {t.id === 'completed' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 10l2 2 4-4" /></>}
                 {t.id === 'closed' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
+                {t.id === 'finance' && <><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></>}
                 {t.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
                 {t.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
               </svg>
@@ -668,7 +1212,105 @@ export default function Requests() {
                                     onChange={e => updateItemNotes(item, e.target.value)}
                                     style={{ width: '100%', padding: '2px 6px', fontSize: 9, borderRadius: 4, border: '1px solid var(--border)', background: 'var(--card)' }} />
                                 </div>
-                              )}
+      )}
+      {/* ─── Generic Finance Document Creation Modal ─── */}
+      {showFinDocForm && viewReq && (
+        <div className="modal-overlay" onClick={() => setShowFinDocForm(false)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(600px,94vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="form-head">
+              <div className="form-title">📋 Create {finDocLabel}</div>
+              <button className="form-close" onClick={() => setShowFinDocForm(false)}>✕</button>
+            </div>
+            <div className="form-body">
+              {finDocType === 'Purchase' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Supplier / Vendor *</label>
+                    <input className="form-input" placeholder="Type supplier name..." value={finDocFormSupplier} onChange={e => setFinDocFormSupplier(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Items / Services *</label>
+                    {finDocFormItems.map((item, i) => (
+                      <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
+                        <input className="form-input" placeholder="Description" value={item.description} onChange={e => { const n = [...finDocFormItems]; n[i] = { ...n[i], description: e.target.value }; setFinDocFormItems(n); }} style={{ flex: 2, fontSize: 11, padding: '4px 8px' }} />
+                        <input className="form-input" type="number" placeholder="Qty" min={1} value={item.qty} onChange={e => { const n = [...finDocFormItems]; n[i] = { ...n[i], qty: Math.max(1, Number(e.target.value)) }; setFinDocFormItems(n); }} style={{ flex: 0.5, fontSize: 11, padding: '4px 8px', width: 50 }} />
+                        <input className="form-input" type="number" placeholder="Unit Price" min={0} step={0.01} value={item.unitPrice || ''} onChange={e => { const n = [...finDocFormItems]; n[i] = { ...n[i], unitPrice: Number(e.target.value) || 0 }; setFinDocFormItems(n); }} style={{ flex: 0.8, fontSize: 11, padding: '4px 8px' }} />
+                        <span style={{ fontSize: 11, fontWeight: 600, minWidth: 50, textAlign: 'right' }}>AED {(item.qty * item.unitPrice).toFixed(2)}</span>
+                        {finDocFormItems.length > 1 && <button className="btn-sm" style={{ background: '#fee2e2', color: '#b83030', padding: '2px 6px' }} onClick={() => setFinDocFormItems(finDocFormItems.filter((_, idx) => idx !== i))}>✕</button>}
+                      </div>
+                    ))}
+                    <button className="btn-sm" style={{ fontSize: 10, padding: '2px 8px' }} onClick={() => setFinDocFormItems([...finDocFormItems, { description: '', qty: 1, unitPrice: 0 }])}>+ Add Item</button>
+                    <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 13 }}>Total: AED {finDocFormItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
+                  </div>
+                </>
+              )}
+              {(finDocType === 'Payment' || finDocType === 'Petty Cash') && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Payee / Supplier</label>
+                    <input className="form-input" placeholder="Payee name..." value={finDocFormSupplier} onChange={e => setFinDocFormSupplier(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Justification / Description *</label>
+                    <textarea className="form-input" rows={3} placeholder="Purpose or justification..." value={finDocFormJustification} onChange={e => setFinDocFormJustification(e.target.value)} style={{ fontSize: 11 }} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Receipt / Supporting Document</label>
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              {finDocType === 'Budget' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Justification / Description *</label>
+                    <textarea className="form-input" rows={3} placeholder="Budget justification..." value={finDocFormJustification} onChange={e => setFinDocFormJustification(e.target.value)} style={{ fontSize: 11 }} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Supporting Document</label>
+                    <input type="file" accept=".pdf,.xlsx,.xls,.doc,.docx" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              {finDocType === 'Invoice' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Supplier *</label>
+                    <input className="form-input" placeholder="Supplier name..." value={finDocFormSupplier} onChange={e => setFinDocFormSupplier(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Invoice Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Invoice Document *</label>
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setShowFinDocForm(false)}>Cancel</button>
+                <button className="btn-submit" onClick={() => handleSaveFinDoc(viewReq)} disabled={
+                  (finDocType === 'Purchase' && !finDocFormItems.some(i => i.description)) ||
+                  (finDocType === 'Invoice' && !finDocFormSupplier) ||
+                  ((finDocType === 'Payment' || finDocType === 'Petty Cash' || finDocType === 'Budget') && !finDocFormAmount)
+                } style={{ background: '#005172' }}>💾 Save {finDocLabel}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
                             </div>
                           </div>
                         );
@@ -754,6 +1396,12 @@ export default function Requests() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
                   <button className="btn-sm" style={{ background: '#f0f0f0', color: 'var(--text-main)' }} onClick={() => openViewReq(req)}>👁 View</button>
+                  {req.category === 'Letter Approval' && (req.status === 'Pending Department Approval' || req.status === 'Pending Final Approval') && (
+                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => {
+                      const letterId = req.notes?.replace('LINKED_LETTER:', '');
+                      if (letterId) { setActiveModule('administration' as any); setFocusRequestId(letterId); }
+                    }}>📄 Open Letter</button>
+                  )}
                   {req.status === 'Pending Department Approval' && (
                     (() => {
                       const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
@@ -767,6 +1415,7 @@ export default function Requests() {
                           {req.deptHeadApproval !== 'Approved' && (
                             <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A' }} onClick={() => { handleDeptHeadApprove(req); setViewReq(null); }}>Dept Head Approve</button>
                           )}
+                          <span style={{ fontSize: 11, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>Assign To *</span>
                           <select className="form-input" style={{ padding: '4px 6px', fontSize: 11, width: 130 }}
                             value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)}>
                             <option value="">Select officer…</option>
@@ -919,6 +1568,211 @@ export default function Requests() {
                 <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--text-main)' }}>📎 {viewReq.attachmentName}</div>
               ) : null}
 
+              {/* ─── Finance Document Workflow Section (finance requests only) ─── */}
+              {viewReq.targetDept === 'finance' && (
+                <div style={{ marginBottom: 12, padding: 10, background: 'var(--input-bg)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>{finDocLabel} Workflow</span>
+                    {lpoInfo(viewReq).lpoStatus && lpoInfo(viewReq).lpoStatus !== 'None' && (
+                      <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#dcfce7' : '#fef3c7', color: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#166534' : '#92400e', fontWeight: 600 }}>{(lpoInfo(viewReq) as any).lpoStatus}</span>
+                    )}
+                  </div>
+
+                  {/* LPO Details Display (hidden after invoice workflow starts) */}
+                  {(!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoNumber ? (
+                    <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div><strong>LPO Number:</strong> {lpoInfo(viewReq).lpoNumber}</div>
+                      <div><strong>Supplier:</strong> {lpoInfo(viewReq).lpoSupplier}</div>
+                      <div><strong>LPO Date:</strong> {lpoInfo(viewReq).lpoDate}</div>
+                      <div><strong>Total Amount:</strong> AED {(lpoInfo(viewReq).lpoTotal || 0).toFixed(2)}</div>
+                      <div><strong>Created By:</strong> {lpoInfo(viewReq).lpoCreatedBy} on {lpoInfo(viewReq).lpoCreatedDate}</div>
+                      {lpoInfo(viewReq).lpoSubmittedBy && <div><strong>Submitted By:</strong> {lpoInfo(viewReq).lpoSubmittedBy} on {lpoInfo(viewReq).lpoSubmittedDate}</div>}
+                      {lpoInfo(viewReq).lpoDownloadedBy && <div><strong>Downloaded By:</strong> {lpoInfo(viewReq).lpoDownloadedBy} on {lpoInfo(viewReq).lpoDownloadedDate}</div>}
+                    </div>
+                  ) : null}
+
+                  {/* LPO Items Table (hidden after invoice workflow starts) */}
+                  {(!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoItems && lpoInfo(viewReq).lpoItems.length > 0 && (
+                    <div style={{ marginTop: 6, fontSize: 10 }}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead><tr style={{ background: 'var(--row-hover)', fontWeight: 600 }}><td style={{ padding: '3px 6px' }}>Item</td><td style={{ padding: '3px 6px', textAlign: 'center' }}>Qty</td><td style={{ padding: '3px 6px', textAlign: 'right' }}>Unit Price</td><td style={{ padding: '3px 6px', textAlign: 'right' }}>Total</td></tr></thead>
+                        <tbody>{lpoInfo(viewReq).lpoItems.map((item: any, i: number) => (
+                          <tr key={i}><td style={{ padding: '2px 6px' }}>{item.description}</td><td style={{ padding: '2px 6px', textAlign: 'center' }}>{item.qty}</td><td style={{ padding: '2px 6px', textAlign: 'right' }}>AED {(item.unitPrice || 0).toFixed(2)}</td><td style={{ padding: '2px 6px', textAlign: 'right' }}>AED {(item.total || 0).toFixed(2)}</td></tr>
+                        ))}</tbody>
+                        <tfoot><tr style={{ fontWeight: 700, borderTop: '1px solid var(--border)' }}><td colSpan={3} style={{ padding: '3px 6px', textAlign: 'right' }}>Total:</td><td style={{ padding: '3px 6px', textAlign: 'right' }}>AED {(lpoInfo(viewReq).lpoTotal || 0).toFixed(2)}</td></tr></tfoot>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Signed LPO Display/Download (hidden after invoice workflow starts) */}
+                  {(!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoSignedDoc && (
+                    <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>Signed LPO:</span>
+                      <a href={lpoInfo(viewReq).lpoSignedDoc} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: '#0D9488', textDecoration: 'underline' }}>📄 {lpoInfo(viewReq).lpoSignedDocName || 'Signed LPO'}</a>
+                      <a href={lpoInfo(viewReq).lpoSignedDoc} download={lpoInfo(viewReq).lpoSignedDocName || 'signed_lpo.pdf'} style={{ fontSize: 11, color: 'var(--muted)', cursor: 'pointer' }}>⬇ Download</a>
+                    </div>
+                  )}
+
+                  {/* LPO History */}
+                  {lpoInfo(viewReq).lpoHistory && lpoInfo(viewReq).lpoHistory.length > 0 && (
+                    <div style={{ marginTop: 6, maxHeight: 80, overflowY: 'auto', fontSize: 10 }}>
+                      {lpoInfo(viewReq).lpoHistory.map((h: any, i: number) => (
+                        <div key={i} style={{ padding: '2px 0', display: 'flex', gap: 4 }}>
+                          <span style={{ color: 'var(--muted)', flexShrink: 0 }}>•</span>
+                          <span style={{ color: 'var(--text-sub)' }}><strong>{h.action}</strong> — {h.details}</span>
+                          <span style={{ color: 'var(--muted)', marginLeft: 'auto', flexShrink: 0 }}>{h.userName} · {h.date}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* ─── Action Buttons ─── */}
+                  {/* 1. Create Document (Finance only, after manager approval) */}
+                  {isFinance && !lpoInfo(viewReq).lpoNumber && viewReq.managerApproval === 'Approved' && (
+                    <div style={{ marginTop: 8 }}>
+                      {finDocType === 'LPO' ? (
+                        <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setShowLpoForm(true)}>📋 Create {finDocLabel}</button>
+                      ) : (
+                        <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setShowFinDocForm(true)}>📋 Create {finDocLabel}</button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Upload signed LPO document (Finance, after LPO created, before invoice workflow) */}
+                  {isFinance && (!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoNumber && lpoInfo(viewReq).lpoStatus !== 'Uploaded' && lpoInfo(viewReq).lpoStatus !== 'Submitted' && (
+                    <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" style={{ fontSize: 11, flex: 1, minWidth: 120 }}
+                        onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setLpoFile({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} />
+                      <button className="btn-sm" disabled={!lpoFile} onClick={() => handleUploadSignedLpo(viewReq)} style={{ background: '#0D9488', color: '#fff' }}>📤 Upload Signed {finDocLabel}</button>
+                    </div>
+                  )}
+
+                  {/* 3. Submit LPO (Finance, after upload, before invoice workflow) */}
+                  {isFinance && (!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoStatus === 'Uploaded' && (
+                    <div style={{ marginTop: 8 }}>
+                      <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => handleSubmitLpo(viewReq)}>📨 Submit {finDocLabel}</button>
+                    </div>
+                  )}
+
+                  {/* 4. Download + Confirm (Requester, after submitted) */}
+                  {currentUser && currentUser.username === viewReq.submittedBy && lpoInfo(viewReq).lpoStatus === 'Submitted' && (
+                    <div style={{ marginTop: 8 }}>
+                      {!lpoInfo(viewReq).lpoDownloadedBy ? (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          <a href={lpoInfo(viewReq).lpoSignedDoc} download={lpoInfo(viewReq).lpoSignedDocName || 'document.pdf'} style={{ fontSize: 12, color: '#0D9488', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download {finDocLabel} Document</a>
+                          <button className="btn-sm" style={{ background: '#0D9488', color: '#fff' }} onClick={() => handleDownloadLpo(viewReq)}> Confirm Download</button>
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: 10, color: 'var(--muted)' }}>LPO downloaded on {lpoInfo(viewReq).lpoDownloadedDate}</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ─── Invoice Section (LPO exists or invoice data present) ─── */}
+              {viewReq.targetDept === 'finance' && (lpoInfo(viewReq).lpoNumber || lpoInfo(viewReq).invStatus) && (
+                <div style={{ marginBottom: 12, padding: 10, background: 'var(--input-bg)', borderRadius: 8, border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Supplier Invoice</span>
+                    {lpoInfo(viewReq).invStatus && lpoInfo(viewReq).invStatus !== 'None' && (
+                      <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).invStatus === 'Approved' ? '#dcfce7' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#fee2e2' : '#fef3c7', color: lpoInfo(viewReq).invStatus === 'Approved' ? '#166534' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#b83030' : '#92400e', fontWeight: 600 }}>{lpoInfo(viewReq).invStatus}</span>
+                    )}
+                  </div>
+
+                  {/* Display invoice data if uploaded */}
+                  {lpoInfo(viewReq).invNumber && (
+                    <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div><strong>Invoice #:</strong> {lpoInfo(viewReq).invNumber}</div>
+                      <div><strong>Date:</strong> {lpoInfo(viewReq).invDate}</div>
+                      <div><strong>Supplier:</strong> {lpoInfo(viewReq).invSupplier}</div>
+                      <div><strong>Amount:</strong> AED {(lpoInfo(viewReq).invAmount || 0).toFixed(2)}</div>
+                      {lpoInfo(viewReq).invDoc && (
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2, flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: 12, color: '#0D9488', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => setPreviewDoc({ src: lpoInfo(viewReq).invDoc, name: lpoInfo(viewReq).invDocName || 'Invoice' })}>📄 {lpoInfo(viewReq).invDocName || 'Invoice Document'}</span>
+                          <button className="btn-sm" style={{ fontSize: 10, padding: '2px 8px' }} onClick={() => setPreviewDoc({ src: lpoInfo(viewReq).invDoc, name: lpoInfo(viewReq).invDocName || 'Invoice' })}>🔍 Preview</button>
+                          <a href={lpoInfo(viewReq).invDoc} download={lpoInfo(viewReq).invDocName || 'invoice.pdf'} style={{ fontSize: 11, color: 'var(--muted)', cursor: 'pointer' }}>⬇ Download</a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Invoice History */}
+                  {lpoInfo(viewReq).invHistory && lpoInfo(viewReq).invHistory.length > 0 && (
+                    <div style={{ marginTop: 6, maxHeight: 60, overflowY: 'auto', fontSize: 10 }}>
+                      {lpoInfo(viewReq).invHistory.map((h: any, i: number) => (
+                        <div key={i} style={{ padding: '1px 0', display: 'flex', gap: 4 }}>
+                          <span style={{ color: 'var(--muted)' }}>•</span>
+                          <span style={{ color: 'var(--text-sub)' }}><strong>{h.action}</strong> — {h.details}</span>
+                          <span style={{ color: 'var(--muted)', marginLeft: 'auto', flexShrink: 0 }}>{h.userName}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Rejection reason */}
+                  {lpoInfo(viewReq).invStatus === 'Rejected' && lpoInfo(viewReq).invRejectReason && (
+                    <div style={{ marginTop: 4, fontSize: 11, color: '#b83030', background: '#fee2e2', padding: '4px 8px', borderRadius: 4 }}>
+                      Rejected: {lpoInfo(viewReq).invRejectReason} {lpoInfo(viewReq).invRejectedBy && `by ${lpoInfo(viewReq).invRejectedBy}`}
+                    </div>
+                  )}
+
+                  {/* 1. Upload Invoice form (Requester, after LPO submitted) */}
+                  {currentUser && currentUser.username === viewReq.submittedBy && (!lpoInfo(viewReq).invNumber || lpoInfo(viewReq).invStatus === 'Rejected') && (
+                    <div style={{ marginTop: 8 }}>
+                      {!showInvoiceForm ? (
+                        <button className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={() => setShowInvoiceForm(true)}>📄 Upload Supplier Invoice</button>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
+                          <div style={{ fontSize: 11, color: 'var(--text-sub)', display: 'flex', gap: 4, alignItems: 'center' }}><span>Invoice #:</span><strong>{autoInvNumber()}</strong></div>
+                          <div style={{ fontSize: 11, color: 'var(--text-sub)', display: 'flex', gap: 4, alignItems: 'center' }}><span>Date:</span><strong>{autoInvDate()}</strong></div>
+                          <input className="form-input" type="number" placeholder="Invoice Amount *" value={invAmount || ''} onChange={e => setInvAmount(Number(e.target.value))} style={{ padding: '4px 8px', fontSize: 11 }} />
+                          <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setInvDoc({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                            <button className="btn-sm" style={{ background: '#0D9488', color: '#fff' }} onClick={() => handleUploadInvoice(viewReq)} disabled={!invAmount || !invDoc}>💾 Save Invoice</button>
+                            <button className="btn-sm" onClick={() => setShowInvoiceForm(false)}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Submit Invoice (Requester, after invoice uploaded) */}
+                  {currentUser && currentUser.username === viewReq.submittedBy && lpoInfo(viewReq).invNumber && lpoInfo(viewReq).invStatus === 'Not Submitted' && (
+                    <div style={{ marginTop: 8 }}>
+                      <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => handleSubmitInvoice(viewReq)}>📨 Submit Invoice to Finance</button>
+                    </div>
+                  )}
+
+                  {/* 3. Finance Invoice Review */}
+                  {isFinance && lpoInfo(viewReq).invStatus === 'Submitted' && !showInvReview && (
+                    <div style={{ marginTop: 8 }}>
+                      <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setShowInvReview(true)}>🔍 Review Invoice</button>
+                    </div>
+                  )}
+                  {isFinance && showInvReview && (
+                    <div style={{ marginTop: 8, fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <textarea className="form-input" rows={2} placeholder="Review comment (required for rejection)…" value={invReviewComment} onChange={e => setInvReviewComment(e.target.value)} style={{ fontSize: 11, padding: '4px 8px' }} />
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => handleApproveInvoice(viewReq)}> Approve Invoice</button>
+                        <button className="btn-sm" style={{ background: '#b83030', color: '#fff' }} onClick={() => handleRejectInvoice(viewReq)} disabled={!invReviewComment.trim()}>❌ Reject Invoice</button>
+                        <button className="btn-sm" onClick={() => setShowInvReview(false)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  {/* Payment Transfer (Finance, visible after invoice is Approved) */}
+                  {isFinance && lpoInfo(viewReq).invStatus === 'Approved' && (
+                    <div style={{ marginTop: 10, padding: '8px 10px', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bbf7d0' }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#166534', marginBottom: 6 }}> Next: Mark Payment as Transferred</div>
+                      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <input className="form-input" placeholder="Enter Payment Reference *" value={paymentRef} onChange={e => setPaymentRef(e.target.value)} style={{ flex: 1, padding: '6px 8px', fontSize: 11 }} />
+                        <button className="btn-sm" style={{ background: '#005172', color: '#fff', whiteSpace: 'nowrap' }} onClick={() => handleMarkPaymentTransferred(viewReq)} disabled={!paymentRef.trim()}>💰 Transfer Payment</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* History Timeline */}
               {viewReq.history && viewReq.history.length > 0 && (
                 <div style={{ marginBottom: 14 }}>
@@ -994,9 +1848,142 @@ export default function Requests() {
                 </div>
               )}
 
+              {/* ─── Letter Preview (Letter Approval requests) ─── */}
+              {viewReq.category === 'Letter Approval' && (() => {
+                const letterId = viewReq.notes?.replace('LINKED_LETTER:', '');
+                let ll: any = null;
+                if (letterId) { try { const all = JSON.parse(localStorage.getItem('adv_letters') || '[]'); ll = all.find((a: any) => a.id === letterId); } catch {} }
+                if (!ll) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {letterId})</div>;
+                const dp = { enRef: { top: 155, left: 30, width: 200 }, enDate: { top: 180, left: 30, width: 140 }, arRef: { top: 155, right: 30, width: 200 }, arDate: { top: 180, right: 30, width: 200 }, body: { top: 260, left: 30, right: 30, width: 500, height: 300 } };
+                const fp: Record<string, any> = (() => { try { const s = JSON.parse(localStorage.getItem('adv_field_pos') || 'null'); if (s) { for (const k of Object.keys(dp)) { if (!(k in s)) s[k] = dp[k as keyof typeof dp]; } return s; } return dp; } catch { return dp; } })();
+                const isArabic = !!ll.arRef || !!ll.arDate;
+                const scale = 0.65;
+                const s = (v: number) => Math.round(v * scale);
+                const openFullLetter = () => {
+                  try {
+                    const lhHtml = letterheadLogo ? `<img src="${letterheadLogo}" style="width:100%;display:block"/>` : '';
+                    const win = window.open('', '_blank');
+                    if (!win) return;
+                    const px2mm = (px: number) => (px / 794) * 210;
+                    win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${ll.letterNo}</title>
+                    <style>
+                      @page { size: A4; margin: 0; }
+                      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
+                      .page { width: 210mm; min-height: 297mm; position: relative; margin: 0 auto; overflow: hidden; }
+                      .field { position: absolute; font-family: 'Times New Roman', serif; }
+                      .field-en { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; }
+                      .field-ar { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; direction: rtl; }
+                      .field-body { font-size: 12pt; line-height: 1.6; color: #222; }
+                    </style></head><body>
+                    <div class="page" dir="${isArabic ? 'rtl' : 'ltr'}">
+                    ${lhHtml}
+                    ${isArabic ? `
+                    <div class="field field-ar" style="top:${px2mm(fp.arRef.top)}mm;right:${px2mm(fp.arRef.right)}mm">${ll.arRef || ll.letterNo}</div>
+                    <div class="field field-ar" style="top:${px2mm(fp.arDate.top)}mm;right:${px2mm(fp.arDate.right)}mm">${ll.arDate || ll.date}</div>
+                    ` : `
+                    <div class="field field-en" style="top:${px2mm(fp.enRef.top)}mm;left:${px2mm(fp.enRef.left)}mm">${ll.letterNo}</div>
+                    <div class="field field-en" style="top:${px2mm(fp.enDate.top)}mm;left:${px2mm(fp.enDate.left)}mm"><strong>${ll.date}</strong></div>
+                    `}
+                    <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${px2mm(fp.body.top)}mm;left:${px2mm(fp.body.left)}mm;${fp.body.width ? `width:${px2mm(fp.body.width)}mm` : `right:${px2mm(fp.body.right || 30)}mm`};text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif'"}">
+                    ${ll.body || ll.description || ''}
+                    </div>
+                    </div></body></html>`);
+                    win.document.close();
+                  } catch (e) { console.warn(e); }
+                };
+                const downloadLetter = () => {
+                  try {
+                    const lhHtml = letterheadLogo ? `<img src="${letterheadLogo}" style="width:100%;display:block"/>` : '';
+                    const px2mm = (px: number) => (px / 794) * 210;
+                    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${ll.letterNo}</title>
+                    <style>
+                      @page { size: A4; margin: 0; }
+                      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
+                      .page { width: 210mm; min-height: 297mm; position: relative; margin: 0 auto; overflow: hidden; }
+                      .field { position: absolute; }
+                      .field-en { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; }
+                      .field-ar { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; direction: rtl; }
+                      .field-body { font-size: 12pt; line-height: 1.6; color: #222; }
+                    </style></head><body>
+                    <div class="page" dir="${isArabic ? 'rtl' : 'ltr'}">
+                    ${lhHtml}
+                    ${isArabic ? `
+                    <div class="field field-ar" style="top:${px2mm(fp.arRef.top)}mm;right:${px2mm(fp.arRef.right)}mm">${ll.arRef || ll.letterNo}</div>
+                    <div class="field field-ar" style="top:${px2mm(fp.arDate.top)}mm;right:${px2mm(fp.arDate.right)}mm">${ll.arDate || ll.date}</div>
+                    ` : `
+                    <div class="field field-en" style="top:${px2mm(fp.enRef.top)}mm;left:${px2mm(fp.enRef.left)}mm">${ll.letterNo}</div>
+                    <div class="field field-en" style="top:${px2mm(fp.enDate.top)}mm;left:${px2mm(fp.enDate.left)}mm"><strong>${ll.date}</strong></div>
+                    `}
+                    <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${px2mm(fp.body.top)}mm;left:${px2mm(fp.body.left)}mm;${fp.body.width ? `width:${px2mm(fp.body.width)}mm` : `right:${px2mm(fp.body.right || 30)}mm`};text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif'"};overflow:hidden">
+                    ${ll.body || ll.description || ''}
+                    ${ll.signatures?.length ? `<div style="margin-top:4mm">${ll.signatures.filter((s: any) => s.dataUrl).map((s: any) => `<div style="display:inline-block;text-align:center;margin:5px 10px"><img src="${s.dataUrl}" style="height:40px;display:block;margin:0 auto"/><div style="font-size:9px;color:#888">${s.userName}<br/>${s.userRole}</div></div>`).join('')}</div>` : ''}
+                    </div>
+                    </div></body></html>`;
+                    const blob = new Blob([html], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `${ll.letterNo || 'letter'}.html`;
+                    a.click(); URL.revokeObjectURL(url);
+                  } catch (e) { console.warn(e); }
+                };
+                const isManager = !!currentUser && currentUser.username === (ll.managerAssignedTo || USERS.find((u: any) => u.name === viewReq.managerName)?.username);
+                return (
+                <div style={{ marginBottom: 14, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--hover-bg)', borderBottom: '1px solid var(--border)' }}>
+                    <span>📄 Official Letter — {ll.letterNo || 'Untitled'}</span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={openFullLetter}>🖨 Print Preview</button>
+                      <button className="btn-sm" style={{ background: '#374151', color: '#fff' }} onClick={downloadLetter}>📥 Download</button>
+                    </div>
+                  </div>
+                  <div style={{ padding: '16px 24px', fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6, color: '#222', overflow: 'auto' }}>
+                    {letterheadLogo ? (
+                      <div style={{ position: 'relative', maxWidth: Math.round(794 * scale), margin: '0 auto' }}>
+                        <img src={letterheadLogo} style={{ width: '100%', display: 'block', pointerEvents: 'none' }} alt="Letterhead" />
+                        {isArabic ? (
+                          <>
+                            <div style={{ position: 'absolute', top: s(fp.arRef.top), right: s(fp.arRef.right), fontSize: Math.round(13 * scale), fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{ll.arRef || ll.letterNo}</div>
+                            <div style={{ position: 'absolute', top: s(fp.arDate.top), right: s(fp.arDate.right), fontSize: Math.round(13 * scale), fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{ll.arDate || ll.date}</div>
+                          </>
+                        ) : (
+                          <>
+                            <div style={{ position: 'absolute', top: s(fp.enRef.top), left: s(fp.enRef.left), fontSize: Math.round(13 * scale), fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{ll.letterNo}</div>
+                            <div style={{ position: 'absolute', top: s(fp.enDate.top), left: s(fp.enDate.left), fontSize: Math.round(13 * scale), fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{ll.date}</strong></div>
+                          </>
+                        )}
+                        <div style={{ position: 'absolute', top: s(fp.body.top), left: s(fp.body.left), width: s(fp.body.width), overflow: 'auto', fontSize: Math.round(12 * scale), lineHeight: 1.6, direction: isArabic ? 'rtl' : 'ltr', textAlign: isArabic ? 'right' : 'left', fontFamily: isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif'" }}>
+                          <div dangerouslySetInnerHTML={{ __html: ll.body || ll.description || '' }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ padding: 60, textAlign: 'center', color: '#aaa', fontSize: 11 }}>
+                        Letterhead template not loaded — <button className="btn-sm" onClick={openFullLetter}>view in new window</button>
+                      </div>
+                    )}
+                    {ll.attachments?.length > 0 && (
+                      <div style={{ marginTop: 12, fontSize: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>{ll.attachments.map((a: any, i: number) => <div key={i}>📎 {a.name}</div>)}</div>
+                    )}
+                    {ll.status === 'Pending Manager Approval' && isManager && (
+                      <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
+                        <button className="btn-submit" style={{ background: '#1A6B4A', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) approveLinkedLetter(viewReq); }}>✓ Approve</button>
+                        <button className="btn-danger" style={{ padding: '8px 24px' }} onClick={() => { const r = window.prompt('Reason for rejection (required):'); if (r) rejectLinkedLetter(viewReq, r); }}>✕ Reject</button>
+                        <button className="btn-submit" style={{ background: '#8B5CF6', padding: '8px 24px' }} onClick={() => { const c = window.prompt('Comments for changes (required):'); if (c) requestLetterChanges(viewReq, c); }}>↩ Request Changes</button>
+                      </div>
+                    )}
+                    {ll.status === 'Pending Manager Approval' && !isManager && (
+                      <div style={{ marginTop: 14, fontSize: 11, color: 'var(--muted)', fontStyle: 'italic', textAlign: 'center' }}>⏳ Awaiting manager's review</div>
+                    )}
+                    {ll.status !== 'Pending Manager Approval' && (
+                      <div style={{ marginTop: 14, fontSize: 11, color: '#666', textAlign: 'center' }}>Status: <strong>{ll.status}</strong></div>
+                    )}
+                  </div>
+                </div>
+                );
+              })()}
+
               {/* Action buttons */}
               <div className="form-actions">
-                {viewReq.status === 'Pending Department Approval' && (
+                {viewReq.category !== 'Letter Approval' && viewReq.status === 'Pending Department Approval' && (
                   (() => {
                     const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
                       (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === viewReq.targetDept);
@@ -1009,6 +1996,7 @@ export default function Requests() {
                         {viewReq.deptHeadApproval !== 'Approved' && (
                           <button className="btn-submit" style={{ background: '#0D9488' }} onClick={() => { handleDeptHeadApprove(viewReq); setViewReq(null); }}> Dept Head Approve</button>
                         )}
+                        <span style={{ fontSize: 11, color: 'var(--text-sub)', fontWeight: 600 }}>Assign To *</span>
                         <select className="form-input" value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
                           <option value="">Select officer…</option>
                           {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
@@ -1077,6 +2065,13 @@ export default function Requests() {
                     <button className="btn-danger" onClick={() => { openRejectModal(viewReq, 'final'); }}>❌ Reject</button>
                   </>
                 )}
+                {/* Payment Transfer (Finance, after Invoice Approved) */}
+                {viewReq.status === 'Invoice Approved' && isFinance && (
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', width: '100%', marginBottom: 8 }}>
+                    <input className="form-input" placeholder="Payment Reference *" value={paymentRef} onChange={e => setPaymentRef(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }} />
+                    <button className="btn-submit" style={{ background: '#005172', color: '#fff', whiteSpace: 'nowrap' }} onClick={() => handleMarkPaymentTransferred(viewReq)} disabled={!paymentRef.trim()}>💰 Mark Payment Transferred</button>
+                  </div>
+                )}
                 {viewReq.status === 'Completed' && viewReq.submittedBy === currentUser?.username && (
                   <>
                     <button className="btn-submit" style={{ background: '#C8960A' }} onClick={() => { handleCloseReq(viewReq); setViewReq(null); }}>🔒 Close Request</button>
@@ -1110,6 +2105,112 @@ export default function Requests() {
                 )}
                 <button className="btn-cancel" onClick={() => { setEditMode(false); setViewReq(null); }}>Close</button>
               </div>
+            </div>
+            {/* Debug: raw viewReq data */}
+            <details style={{ marginTop: 8, fontSize: 9, color: 'var(--muted)' }}>
+              <summary>Debug viewReq data</summary>
+              <pre style={{ fontSize: 9, maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{JSON.stringify({ status: viewReq.status, targetDept: viewReq.targetDept, lpoNumber: lpoInfo(viewReq).lpoNumber, lpoStatus: lpoInfo(viewReq).lpoStatus, invStatus: lpoInfo(viewReq).invStatus, invNumber: lpoInfo(viewReq).invNumber, managerApproval: viewReq.managerApproval, isFinance }, null, 2)}</pre>
+            </details>
+          </div>
+        </div>
+      )}
+
+      {/* Finance Dashboard */}
+      {tab === 'finance' && (
+        <div>
+          {/* Summary Cards */}
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', marginBottom: 14 }}>
+            {[
+              { label: 'Total LPOs', value: (finSummary as any).totalLpos ?? finLpos.fromReqs.length + finLpos.fromLegacy.length, icon: '📋', color: '#0D9488' },
+              { label: 'Total LPO Value', value: `AED ${((finSummary as any).totalLpoValue || 0).toFixed(2)}`, icon: '💰', color: '#005172' },
+              { label: 'Approved Invoices', value: (finSummary as any).totalApprovedInvoices || 0, icon: '✅', color: '#1A6B4A' },
+              { label: 'Rejected Invoices', value: (finSummary as any).totalRejectedInvoices || 0, icon: '❌', color: '#b83030' },
+              { label: 'Pending Approvals', value: (finSummary as any).pendingInvoiceApprovals || 0, icon: '⏳', color: '#C8960A' },
+              { label: 'Total Invoice Value', value: `AED ${((finSummary as any).totalInvoiceValue || 0).toFixed(2)}`, icon: '📄', color: '#7A3B15' },
+              { label: 'Pending Payments', value: (finSummary as any).pendingPayments || 0, icon: '⏳', color: '#DC2626' },
+              { label: 'Amount Paid', value: `AED ${((finSummary as any).totalAmountPaid || 0).toFixed(2)}`, icon: '✅', color: '#1A6B4A' },
+              { label: 'Outstanding', value: `AED ${((finSummary as any).outstandingPaymentAmount || 0).toFixed(2)}`, icon: '🔴', color: '#b83030' },
+              { label: 'Completed Payments', value: (finSummary as any).completedPayments || 0, icon: '🏁', color: '#6366F1' },
+            ].map((stat, idx) => (
+              <div key={stat.label} className={`kpi-card k${idx + 1}`} style={{ borderTop: `3px solid ${stat.color}` }}>
+                <div className="kpi-top"><div className="kpi-icon">{stat.icon}</div></div>
+                <div className="kpi-label">{stat.label}</div>
+                <div className="kpi-value" style={{ fontSize: stat.label.includes('Value') || stat.label === 'Outstanding' ? 14 : 22 }}>{stat.value}</div>
+              </div>
+            ))}
+          </div>
+          {/* Finance Records Table */}
+          <div className="panel" style={{ marginBottom: 14 }}>
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Finance Records</div>
+                <div className="panel-sub">{finLpos.fromReqs.length + finLpos.fromLegacy.length} total records</div>
+              </div>
+            </div>
+            <div style={{ overflowX: 'auto', fontSize: 11 }}>
+              <table className="dash-table" style={{ width: '100%', minWidth: 1000 }}>
+                <thead><tr>
+                  {['Doc No', 'Type', 'Request ID', 'Title', 'Vendor', 'Dept', 'Requester', 'Date', 'Amount (AED)', 'Invoice', 'Payment', 'Status'].map(h => <th key={h} style={{ padding: '6px 8px', textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}
+                </tr></thead>
+                <tbody>
+                  {finLpos.fromReqs.map(r => {
+                    const info = lpoInfo(r);
+                    const payStatus = info.paymentRef ? `Paid (${info.paymentRef})` : info.status === 'Completed' ? 'Paid' : info.status === 'Invoice Approved' ? 'Pending' : '—';
+                    const docType = info.finDocType || 'LPO';
+                    return (
+                      <tr key={r.id} style={{ cursor: 'pointer' }} onClick={() => { setTab('mine'); setViewReq(r); }}>
+                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>{info.lpoNumber || '—'}</td>
+                        <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 8, fontWeight: 600, background: docType === 'LPO' ? '#e0f2fe' : docType === 'Purchase' ? '#fef3c7' : docType === 'Payment' ? '#dcfce7' : docType === 'Budget' ? '#f3e8ff' : docType === 'Invoice' ? '#fee2e2' : '#f0f0f0', color: docType === 'LPO' ? '#0369a1' : docType === 'Purchase' ? '#92400e' : docType === 'Payment' ? '#166534' : docType === 'Budget' ? '#7c3aed' : docType === 'Invoice' ? '#b83030' : '#666' }}>{docType}</span></td>
+                        <td style={{ padding: '6px 8px', fontSize: 10, color: 'var(--muted)' }}>{r.id}</td>
+                        <td style={{ padding: '6px 8px', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</td>
+                        <td style={{ padding: '6px 8px' }}>{info.lpoSupplier || '—'}</td>
+                        <td style={{ padding: '6px 8px' }}>{r.submittedDept || '—'}</td>
+                        <td style={{ padding: '6px 8px' }}>{r.submittedName}</td>
+                        <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{info.lpoDate ? info.lpoDate.slice(0, 10) : r.date}</td>
+                        <td style={{ padding: '6px 8px', fontWeight: 600 }}>{(info.lpoTotal || 0).toFixed(2)}</td>
+                        <td style={{ padding: '6px 8px' }}>
+                          {info.invNumber ? <span><div style={{ fontWeight: 600 }}>{info.invNumber}</div><div style={{ fontSize: 10, color: 'var(--muted)' }}>AED {(info.invAmount || 0).toFixed(2)}</div></span> : '—'}
+                        </td>
+                        <td style={{ padding: '6px 8px' }}>
+                          <span style={{ color: payStatus === 'Paid' ? '#166534' : payStatus === 'Pending' ? '#C8960A' : 'var(--muted)', fontWeight: payStatus === 'Paid' ? 600 : 400 }}>{payStatus}</span>
+                        </td>
+                        <td style={{ padding: '6px 8px' }}>{statusBadge(r.status)}</td>
+                      </tr>
+                    );
+                  })}
+                  {finLpos.fromLegacy.map((l: any) => (
+                    <tr key={l.id} style={{ color: 'var(--text-sub)', fontStyle: 'italic' }}>
+                      <td style={{ padding: '6px 8px' }}>{l.id}</td>
+                      <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 8, background: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}>{l.category || 'LPO'}</span></td>
+                      <td style={{ padding: '6px 8px', fontSize: 10 }}>—</td>
+                      <td style={{ padding: '6px 8px', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.description}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.supplier}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.dept || '—'}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.createdBy || '—'}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.date}</td>
+                      <td style={{ padding: '6px 8px' }}>{(l.amount || 0).toFixed(2)}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.invoiceNo || '—'}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.paymentStatus || l.status}</td>
+                      <td style={{ padding: '6px 8px' }}>{l.status}</td>
+                    </tr>
+                  ))}
+                  {finLpos.fromReqs.length === 0 && finLpos.fromLegacy.length === 0 && (
+                    <tr><td colSpan={12} style={{ padding: '20px', textAlign: 'center', color: 'var(--muted)' }}>No finance records found</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          {/* Finance Requests Workflow (legacy) */}
+          <div className="panel">
+            <div className="panel-head">
+              <div>
+                <div className="panel-title">Finance Requests Workflow</div>
+                <div className="panel-sub">Legacy finance request system</div>
+              </div>
+            </div>
+            <div style={{ padding: '12px 14px' }}>
+              <FinanceRequestWorkflow />
             </div>
           </div>
         </div>
@@ -1206,6 +2307,154 @@ export default function Requests() {
                   onClick={confirmReject}
                   disabled={!rejectRemarks.trim()}
                 >Reject</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Document Preview Modal ─── */}
+      {previewDoc && (
+        <div className="modal-overlay" onClick={() => setPreviewDoc(null)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(800px,94vw)', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
+            <div className="form-head">
+              <div className="form-title">📄 {previewDoc.name}</div>
+              <button className="form-close" onClick={() => setPreviewDoc(null)}>✕</button>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', padding: 12, display: 'flex', justifyContent: 'center', background: '#f5f5f5' }}>
+              {previewDoc.src.startsWith('data:image/') ? (
+                <img src={previewDoc.src} alt={previewDoc.name} style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: 4 }} />
+              ) : (
+                <iframe src={previewDoc.src} style={{ width: '100%', height: '80vh', border: 'none', borderRadius: 4 }} title={previewDoc.name} />
+              )}
+            </div>
+            <div style={{ padding: '8px 12px', display: 'flex', gap: 6, justifyContent: 'flex-end', borderTop: '1px solid var(--border)' }}>
+              <a href={previewDoc.src} download={previewDoc.name} style={{ fontSize: 12, color: '#0D9488', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download</a>
+              <button className="btn-sm" onClick={() => setPreviewDoc(null)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── LPO Creation Modal ─── */}
+      {showLpoForm && viewReq && (
+        <div className="modal-overlay" onClick={() => setShowLpoForm(false)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(600px,94vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="form-head">
+              <div className="form-title">📋 Create LPO</div>
+              <button className="form-close" onClick={() => setShowLpoForm(false)}>✕</button>
+            </div>
+            <div className="form-body">
+              <div className="form-group">
+                <label className="form-label">Supplier *</label>
+                <input className="form-input" placeholder="Type supplier name..." value={lpoSupplier} onChange={e => setLpoSupplier(e.target.value)} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">LPO Date</label>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', padding: '6px 0' }}>{new Date().toLocaleString()}</div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Items / Services *</label>
+                <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 4 }}>Add at least one item</div>
+                {lpoItems.map((item, i) => (
+                  <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 4, alignItems: 'center' }}>
+                    <input className="form-input" placeholder="Description" value={item.description} onChange={e => { const n = [...lpoItems]; n[i] = { ...n[i], description: e.target.value }; setLpoItems(n); }} style={{ flex: 2, fontSize: 11, padding: '4px 8px' }} />
+                    <input className="form-input" type="number" placeholder="Qty" min={1} value={item.qty} onChange={e => { const n = [...lpoItems]; n[i] = { ...n[i], qty: Math.max(1, Number(e.target.value)) }; setLpoItems(n); }} style={{ flex: 0.5, fontSize: 11, padding: '4px 8px', width: 50 }} />
+                    <input className="form-input" type="number" placeholder="Unit Price" min={0} step={0.01} value={item.unitPrice || ''} onChange={e => { const n = [...lpoItems]; n[i] = { ...n[i], unitPrice: Number(e.target.value) || 0 }; setLpoItems(n); }} style={{ flex: 0.8, fontSize: 11, padding: '4px 8px' }} />
+                    <span style={{ fontSize: 11, fontWeight: 600, minWidth: 50, textAlign: 'right' }}>AED {(item.qty * item.unitPrice).toFixed(2)}</span>
+                    {lpoItems.length > 1 && <button className="btn-sm" style={{ background: '#fee2e2', color: '#b83030', padding: '2px 6px' }} onClick={() => setLpoItems(lpoItems.filter((_, idx) => idx !== i))}>✕</button>}
+                  </div>
+                ))}
+                <button className="btn-sm" style={{ fontSize: 10, padding: '2px 8px' }} onClick={() => setLpoItems([...lpoItems, { description: '', qty: 1, unitPrice: 0 }])}>+ Add Item</button>
+                <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 13 }}>Total: AED {lpoItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Signed LPO Document (PDF/Word)</label>
+                <input type="file" accept=".pdf,.doc,.docx" onChange={e => {
+                  const f = e.target.files?.[0];
+                  if (f) { const reader = new FileReader(); reader.onload = () => setLpoSignedDoc({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); }
+                }} style={{ fontSize: 11 }} />
+                {lpoSignedDoc && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {lpoSignedDoc.name}</span>}
+              </div>
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setShowLpoForm(false)}>Cancel</button>
+                <button className="btn-submit" onClick={() => handleSaveLpo(viewReq)} disabled={!lpoSupplier || !lpoItems.some(i => i.description)} style={{ background: '#005172' }}>💾 Save LPO</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Generic Finance Document Creation Modal ─── */}
+      {showFinDocForm && viewReq && (
+        <div className="modal-overlay" onClick={() => setShowFinDocForm(false)}>
+          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 'min(600px,94vw)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="form-head">
+              <div className="form-title">📋 Create {finDocLabel}</div>
+              <button className="form-close" onClick={() => setShowFinDocForm(false)}>✕</button>
+            </div>
+            <div className="form-body">
+              {(finDocType === 'Payment' || finDocType === 'Petty Cash') && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Payee / Supplier</label>
+                    <input className="form-input" placeholder="Payee name..." value={finDocFormSupplier} onChange={e => setFinDocFormSupplier(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Justification / Description *</label>
+                    <textarea className="form-input" rows={3} placeholder="Purpose or justification..." value={finDocFormJustification} onChange={e => setFinDocFormJustification(e.target.value)} style={{ fontSize: 11 }} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Receipt / Supporting Document</label>
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              {finDocType === 'Budget' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Justification / Description *</label>
+                    <textarea className="form-input" rows={3} placeholder="Budget justification..." value={finDocFormJustification} onChange={e => setFinDocFormJustification(e.target.value)} style={{ fontSize: 11 }} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Supporting Document</label>
+                    <input type="file" accept=".pdf,.xlsx,.xls,.doc,.docx" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              {finDocType === 'Invoice' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Supplier *</label>
+                    <input className="form-input" placeholder="Supplier name..." value={finDocFormSupplier} onChange={e => setFinDocFormSupplier(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Invoice Amount (AED) *</label>
+                    <input className="form-input" type="number" min={0} step={0.01} placeholder="0.00" value={finDocFormAmount || ''} onChange={e => setFinDocFormAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Invoice Document *</label>
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setFinDocFormReceipt({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 11 }} />
+                    {finDocFormReceipt && <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>✓ {finDocFormReceipt.name}</span>}
+                  </div>
+                </>
+              )}
+              <div className="form-actions">
+                <button className="btn-cancel" onClick={() => setShowFinDocForm(false)}>Cancel</button>
+                <button className="btn-submit" onClick={() => handleSaveFinDoc(viewReq)} disabled={
+                  (finDocType === 'Payment' || finDocType === 'Petty Cash' || finDocType === 'Budget') && !finDocFormAmount
+                } style={{ background: '#005172' }}>💾 Save {finDocLabel}</button>
               </div>
             </div>
           </div>

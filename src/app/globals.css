@@ -266,9 +266,11 @@ body.dark::after{background:radial-gradient(circle,rgba(0,81,114,0.08) 0%,transp
 #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 #content{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px;position:relative}
 #content::before{content:'';position:fixed;inset:0;opacity:0.04;background:url('/login-pattern.png') center/cover no-repeat;pointer-events:none;z-index:0}
-#content::-webkit-scrollbar{width:6px}
-#content::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.12);border-radius:4px}
-body.dark #content::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12)}
+#content::-webkit-scrollbar{width:12px}
+#content::-webkit-scrollbar-track{background:#e8e4db;border-radius:6px}
+#content::-webkit-scrollbar-thumb{background:#A85622;border-radius:6px;min-height:40px}
+#content::-webkit-scrollbar-thumb:hover{background:#c96f34}
+body.dark #content::-webkit-scrollbar-track{background:#2d2d2d}
 
 /* ── DEPT HERO ── */
 .dept-hero{border-radius:var(--card-radius);padding:26px 32px;color:#fff;position:relative;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.12);background:linear-gradient(135deg,var(--ocean-dk),var(--ocean-blue))}
@@ -501,14 +503,26 @@ tr:hover td{background:var(--row-hover)}
 .access-view{background:rgba(0,0,0,0.06);color:var(--text-sub)}
 .access-none{background:var(--row-hover);color:var(--muted)}
 
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#e8e4db;border-radius:6px}
+::-webkit-scrollbar-thumb{background:#A85622;border-radius:6px;min-height:40px}
+::-webkit-scrollbar-thumb:hover{background:#c96f34}
+
 /* ── FORMS ── */
 .form-window{width:min(420px,94vw);max-height:82vh;background:var(--card-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--card-border);border-radius:14px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.modal-dialog{max-width:1100px;width:90vw;margin:5vh auto}
+.modal-dialog .modal-content{border-radius:12px;background:var(--card-bg);border:1px solid var(--card-border);box-shadow:0 24px 64px rgba(0,0,0,.35)}
+.modal-dialog .modal-body{padding:24px;overflow:visible}
+.modal-dialog .modal-footer{display:flex;justify-content:flex-end;gap:12px;padding:16px 24px;border-top:1px solid var(--border)}
+@media(max-width:768px){.modal-dialog{width:96vw;margin:2vh auto}.modal-dialog .modal-body>div{grid-template-columns:1fr!important}}
 .form-head{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:var(--row-hover)}
 .form-title{font-size:16px;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:8px}
 .form-close{background:var(--input-bg);border:none;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:16px;color:var(--text-sub);font-family:inherit}
 .form-body{padding:14px 18px 18px;overflow-y:auto;flex:1}
-.form-body::-webkit-scrollbar{width:3px}
-.form-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.form-body::-webkit-scrollbar{width:8px}
+.form-body::-webkit-scrollbar-track{background:#e8e4db;border-radius:4px}
+.form-body::-webkit-scrollbar-thumb{background:#A85622;border-radius:4px;min-height:30px}
+.form-body::-webkit-scrollbar-thumb:hover{background:#c96f34}
 .form-group{margin-bottom:12px}
 .form-label{font-size:12px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;display:block}
 .form-input{width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--card-border);background:var(--input-bg);color:var(--text-main);font-size:14px;outline:none;font-family:inherit;transition:border-color .15s;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}

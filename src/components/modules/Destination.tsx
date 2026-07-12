@@ -25,10 +25,6 @@ interface Dest2 {
 interface Ranger2 {
   id:string; name:string; empId:string; contact:string; area:string; trails:string; status:RangerStatus;
 }
-interface RLog {
-  id:string; rid:string; trail:string; advType:string; visitors:number;
-  incidents:string; safetyObs:string; wildlifeObs:string; maintReqs:string; notes:string; date:string;
-}
 interface Maint2 {
   id:string; did:string; title:string; desc:string; rangerId:string;
   pri:MaintP; status:MaintS; compDate:string; photos:string; cost:number; created:string; loc:string;
@@ -54,6 +50,34 @@ interface WarningEntry {
 }
 interface FineEntry {
   id:string; title:string; person:string; date:string; amount:number; reason:string; issuedBy:string; file:string; fileName:string;
+}
+interface RLog {
+  id:string; rid:string; trail:string; advType:string; visitors:number;
+  incidents:string; safetyObs:string; wildlifeObs:string; maintReqs:string; notes:string; date:string;
+  status?:'Pending'|'Approved'|'Rejected'; submittedBy?:string; approvedBy?:string; rejectionReason?:string;
+}
+interface TaskAssignment {
+  id:string; rangerId:string; trail:string; date:string; timeSlot:string;
+  status:'Assigned'|'In Progress'|'Completed'|'Missed'; assignedBy:string; notes:string;
+}
+interface VisitorRecord {
+  id:string; rangerId:string; rangerName:string; trail:string; date:string;
+  hikerName:string; nationality:string; contact:string; hikers:number;
+  checkIn:string; checkOut:string; gps:string; photos:string;
+}
+interface IncidentReport {
+  id:string; rangerId:string; rangerName:string; trail:string; date:string; time:string;
+  type:string; severity:'Low'|'Medium'|'High'|'Critical';
+  description:string; location:string; actionsTaken:string; status:'Open'|'In Progress'|'Resolved';
+  reportedBy:string; photos:string;
+}
+interface ImportedLog {
+  id:string; originalFile:string; importDate:string; status:'Imported'|'Validated'|'Approved'|'Rejected';
+  rangerName:string; rangerId:string; teamLeader:string; dept:string; assignedLocation:string;
+  trailName:string; location:string; date:string; startTime:string; endTime:string; duration:number;
+  hikers:number; visitorName:string; nationality:string; checkIn:string; checkOut:string;
+  incidentReport:string; sosRequest:boolean; notes:string; rangerRemarks:string; attachments:string;
+  validatedBy:string; validationNotes:string;
 }
 
 const today = () => new Date().toISOString().slice(0,10);
@@ -88,8 +112,35 @@ const SR:Ranger2[]=[
 ];
 
 const SRlogs:RLog[]=[
-  {id:'RLOG-001',rid:'RNG-001',trail:'Wadi Al Wurayah',advType:'Hiking',visitors:45,incidents:'None',safetyObs:'All visitors had proper gear',wildlifeObs:'Spotted Arabian gazelle',maintReqs:'Signage repair needed at km 3',notes:'Good day, all trails clear',date:'2026-06-15'},
-  {id:'RLOG-002',rid:'RNG-002',trail:'Jebel Hafeet',advType:'Climbing',visitors:12,incidents:'Minor scrape treated on site',safetyObs:'Some loose rocks on south face',wildlifeObs:'Mountain foxes active',maintReqs:'Anchor points inspection needed',notes:'Completed safety check of all routes',date:'2026-06-15'},
+  {id:'RLOG-001',rid:'RNG-001',trail:'Wadi Al Wurayah',advType:'Hiking',visitors:45,incidents:'None',safetyObs:'All visitors had proper gear',wildlifeObs:'Spotted Arabian gazelle',maintReqs:'Signage repair needed at km 3',notes:'Good day, all trails clear',date:'2026-06-15',status:'Approved',submittedBy:'Mateen Ahmed Mohammed'},
+  {id:'RLOG-002',rid:'RNG-002',trail:'Jebel Hafeet',advType:'Climbing',visitors:12,incidents:'Minor scrape treated on site',safetyObs:'Some loose rocks on south face',wildlifeObs:'Mountain foxes active',maintReqs:'Anchor points inspection needed',notes:'Completed safety check of all routes',date:'2026-06-15',status:'Pending',submittedBy:'Salem Hassan'},
+  {id:'RLOG-003',rid:'RNG-004',trail:'Al Qudra MTB Track',advType:'MTB',visitors:28,incidents:'None',safetyObs:'All clear',wildlifeObs:'None',maintReqs:'None',notes:'Quiet day',date:'2026-06-16',status:'Pending',submittedBy:'Mark Anthony Rivera'},
+];
+
+const STasks:TaskAssignment[]=[
+  {id:'TASK-001',rangerId:'RNG-001',trail:'Wadi Al Wurayah',date:'2026-07-08',timeSlot:'07:00-10:00',status:'Assigned',assignedBy:'Mustafa Ahmed Bakhsh',notes:'Morning shift'},
+  {id:'TASK-002',rangerId:'RNG-002',trail:'Jebel Hafeet',date:'2026-07-08',timeSlot:'08:00-11:00',status:'Assigned',assignedBy:'Mustafa Ahmed Bakhsh',notes:'South face inspection'},
+  {id:'TASK-003',rangerId:'RNG-004',trail:'Al Qudra MTB Track',date:'2026-07-08',timeSlot:'06:00-09:00',status:'Assigned',assignedBy:'Mustafa Ahmed Bakhsh',notes:'MTB track patrol'},
+  {id:'TASK-004',rangerId:'RNG-003',trail:'Fujairah Beach Camp',date:'2026-07-08',timeSlot:'07:00-10:00',status:'Assigned',assignedBy:'Mustafa Ahmed Bakhsh',notes:'Beach patrol'},
+];
+
+const SVisitors:VisitorRecord[]=[
+  {id:'VIS-001',rangerId:'RNG-001',rangerName:'Ahmed Al Mazroui',trail:'Wadi Al Wurayah',date:'2026-07-08',hikerName:'John Smith',nationality:'UK',contact:'+44 7700 123456',hikers:4,checkIn:'07:30',checkOut:'10:15',gps:'25.395,56.355',photos:''},
+  {id:'VIS-002',rangerId:'RNG-001',rangerName:'Ahmed Al Mazroui',trail:'Wadi Al Wurayah',date:'2026-07-08',hikerName:'Fatima Al Ketbi',nationality:'UAE',contact:'+971 50 123 4567',hikers:2,checkIn:'08:00',checkOut:'09:45',gps:'25.395,56.355',photos:''},
+  {id:'VIS-003',rangerId:'RNG-002',rangerName:'Khalid Al Shehhi',trail:'Jebel Hafeet',date:'2026-07-08',hikerName:'Pierre Dubois',nationality:'France',contact:'+33 6 12 34 56 78',hikers:3,checkIn:'08:15',checkOut:'10:30',gps:'24.058,55.78',photos:''},
+];
+
+const SIncidents:IncidentReport[]=[
+  {id:'INC-001',rangerId:'RNG-001',rangerName:'Ahmed Al Mazroui',trail:'Wadi Al Wurayah',date:'2026-07-07',time:'09:30',type:'Minor Injury',severity:'Low',description:'Visitor slipped on wet rock near pool area. First aid administered on site.',location:'Wadi Al Wurayah km 2',actionsTaken:'Cleaned and bandaged scrape. Visitor declined further medical attention.',status:'Resolved',reportedBy:'Ahmed Al Mazroui',photos:''},
+  {id:'INC-002',rangerId:'RNG-002',rangerName:'Khalid Al Shehhi',trail:'Jebel Hafeet',date:'2026-07-08',time:'07:45',type:'Trail Hazard',severity:'Medium',description:'Loose rocks on south face near anchor point 3. Potential danger for climbers.',location:'Jebel Hafeet south face',actionsTaken:'Section cordoned off. Warning signs posted. Maintenance requested.',status:'In Progress',reportedBy:'Khalid Al Shehhi',photos:''},
+];
+
+const SImportedLogs: ImportedLog[] = [
+  {id:'IMPLOG-001',originalFile:'ranger_logs_july_2026.xlsx',importDate:'2026-07-08',status:'Validated',rangerName:'Ahmed Al Mazroui',rangerId:'RNG-001',teamLeader:'Mustafa Ahmed Bakhsh',dept:'Rangers',assignedLocation:'Wadi Region',trailName:'Wadi Al Wurayah',location:'Khor Fakkan',date:'2026-07-08',startTime:'07:00',endTime:'10:15',duration:195,hikers:45,visitorName:'—',nationality:'Mixed',checkIn:'07:15',checkOut:'10:00',incidentReport:'None',sosRequest:false,notes:'All clear. Trail in good condition.',rangerRemarks:'Good weather, all hikers had proper gear',attachments:'trail_report_01.pdf',validatedBy:'Mustafa Ahmed Bakhsh',validationNotes:'Data verified'},
+  {id:'IMPLOG-002',originalFile:'ranger_logs_july_2026.xlsx',importDate:'2026-07-08',status:'Imported',rangerName:'Khalid Al Shehhi',rangerId:'RNG-002',teamLeader:'Mustafa Ahmed Bakhsh',dept:'Rangers',assignedLocation:'Mountain Region',trailName:'Jebel Hafeet',location:'Al Ain',date:'2026-07-08',startTime:'08:00',endTime:'11:30',duration:210,hikers:12,visitorName:'Pierre Dubois',nationality:'France',checkIn:'08:15',checkOut:'11:00',incidentReport:'Loose rocks on south face',sosRequest:false,notes:'Anchor points need inspection',rangerRemarks:'Completed safety check',attachments:'',validatedBy:'',validationNotes:''},
+  {id:'IMPLOG-003',originalFile:'ranger_logs_portal_q2.xlsx',importDate:'2026-07-07',status:'Approved',rangerName:'Saeed Al Mansoori',rangerId:'RNG-003',teamLeader:'Mustafa Ahmed Bakhsh',dept:'Rangers',assignedLocation:'Coastal Region',trailName:'Fujairah Beach Camp',location:'Fujairah',date:'2026-07-07',startTime:'06:30',endTime:'09:00',duration:150,hikers:28,visitorName:'Anna Schmidt',nationality:'Germany',checkIn:'07:00',checkOut:'08:45',incidentReport:'None',sosRequest:false,notes:'Busy morning, all facilities clean',rangerRemarks:'Beach area well maintained',attachments:'beach_log.pdf',validatedBy:'Mustafa Ahmed Bakhsh',validationNotes:'Approved'},
+  {id:'IMPLOG-004',originalFile:'ranger_logs_july_2026.xlsx',importDate:'2026-07-08',status:'Imported',rangerName:'Rashid Al Balushi',rangerId:'RNG-004',teamLeader:'Mustafa Ahmed Bakhsh',dept:'Rangers',assignedLocation:'Desert Region',trailName:'Al Qudra MTB Track',location:'Dubai',date:'2026-07-08',startTime:'06:00',endTime:'09:00',duration:180,hikers:32,visitorName:'—',nationality:'Mixed',checkIn:'06:30',checkOut:'08:30',incidentReport:'None',sosRequest:false,notes:'MTB track in good condition',rangerRemarks:'All clear',attachments:'',validatedBy:'',validationNotes:''},
+  {id:'IMPLOG-005',originalFile:'ranger_logs_june_2026.xlsx',importDate:'2026-07-01',status:'Approved',rangerName:'Ahmed Al Mazroui',rangerId:'RNG-001',teamLeader:'Mustafa Ahmed Bakhsh',dept:'Rangers',assignedLocation:'Wadi Region',trailName:'Hatta Mountain Trail',location:'Hatta',date:'2026-06-28',startTime:'05:00',endTime:'09:30',duration:270,hikers:18,visitorName:'James Wilson',nationality:'UK',checkIn:'05:30',checkOut:'09:00',incidentReport:'Minor scrape - first aid given',sosRequest:false,notes:'Challenging trail, all hikers completed',rangerRemarks:'Group was well prepared',attachments:'incident_report.pdf',validatedBy:'Mustafa Ahmed Bakhsh',validationNotes:'Verified with photo evidence'},
 ];
 
 const SM:Maint2[]=[
@@ -124,7 +175,7 @@ const SCE:CalEv2[]=[
 
 const SDOCS:Doc2[]=[];
 
-const LS = {D:'dest_dests',R:'dest_rangers',RL:'dest_rlogs',M:'dest_maint',I:'dest_invoices',E:'dest_expenses',V:'dest_vendors',CE:'dest_events',DOC:'dest_docs'};
+const LS = {D:'dest_dests',R:'dest_rangers',RL:'dest_rlogs',M:'dest_maint',I:'dest_invoices',E:'dest_expenses',V:'dest_vendors',CE:'dest_events',DOC:'dest_docs',T:'dest_tasks',VIS:'dest_visitors',INC:'dest_incidents'};
 function ld<T>(k:string,fb:T):T{try{const d=localStorage.getItem(k);return d?JSON.parse(d):fb}catch{return fb}}
 function sv(k:string,d:any){try{localStorage.setItem(k,JSON.stringify(d))}catch{}}
 
@@ -155,11 +206,41 @@ export default function DARO(){
   const [f1,setF1]=useState('');const [f2,setF2]=useState('');const [fq,setFq]=useState('');
   const [cv,setCv]=useState<'daily'|'weekly'|'monthly'>('monthly');
   const [cd,setCd]=useState(today());
+  const [rSub, setRSub] = useState<'dashboard'|'rangers'|'tasks'|'reports'|'visitors'|'incidents'|'approvals'|'rlogs'>('dashboard');
+  const [areaFilter, setAreaFilter] = useState('');
+  const [tasks, setTasks] = useState<TaskAssignment[]>(()=>ld(LS.T,STasks));
+  const [visitors, setVisitors] = useState<VisitorRecord[]>(()=>ld(LS.VIS,SVisitors));
+  const [incidents, setIncidents] = useState<IncidentReport[]>(()=>ld(LS.INC,SIncidents));
+  const [importedLogs, setImportedLogs] = useState<ImportedLog[]>(()=>ld('dest_imported_logs',SImportedLogs));
+  const [selectedRLog, setSelectedRLog] = useState<ImportedLog|null>(null);
+  const [fDest, setFDest] = useState({name:'',cat:'Hiking'as DestCat,diff:'Medium'as Difficulty,gpsLat:0,gpsLng:0,image:'',safety:'',hours:'06:00-18:00',status:'Active'as DestStatus,desc:'',loc:'',contact:'',files:[]as Attachment[]});
+  const [fRanger, setFRanger] = useState({name:'',empId:'',contact:'',area:'',trails:'',status:'Available'as RangerStatus,description:'',files:[]as Attachment[]});
+  const [fRlog, setFRlog] = useState({rid:'',trail:'',advType:'Hiking',visitors:0,incidents:'',safetyObs:'',wildlifeObs:'',maintReqs:'',notes:'',description:'',date:today(),files:[]as Attachment[]});
+  const [fMaint, setFMaint] = useState({did:'',title:'',desc:'',rangerId:'',pri:'Medium'as MaintP,status:'Open'as MaintS,compDate:'',photos:'',cost:0,loc:'',created:today(),files:[]as Attachment[]});
+  const [fInv, setFInv] = useState({vendor:'',amount:0,date:today(),cat:'Signage',desc:'',status:'Pending'as'Paid'|'Pending'|'Overdue',did:'',files:[]as Attachment[]});
+  const [fExp, setFExp] = useState({vendor:'',amount:0,date:today(),cat:'',desc:'',did:'',iid:'',files:[]as Attachment[]});
+  const [fVnd, setFVnd] = useState({name:'',contact:'',email:'',phone:'',cat:'',description:'',files:[]as Attachment[]});
+  const [fEvent, setFEvent] = useState({title:'',date:today(),desc:'',type:'Ranger Schedule',allDay:false,files:[]as Attachment[]});
+  const [fDoc, setFDoc] = useState({name:'',dest2:'',cat:'',notes:'',file:null as File|null,files:[]as Attachment[]});
+  const [fWarn, setFWarn] = useState({title:'',person:'',date:today(),reason:'',file:'',fileName:''});
+  const [fFine, setFFine] = useState({title:'',person:'',date:today(),amount:0,reason:'',file:'',fileName:''});
+  const [fTask, setFTask] = useState({rangerId:'',trail:'',date:today(),timeSlot:'',notes:''});
+  const [fVisitor, setFVisitor] = useState({rangerId:'',rangerName:'',trail:'',date:today(),hikerName:'',nationality:'',contact:'',hikers:1,checkIn:'',checkOut:'',gps:''});
+  const [fIncident, setFIncident] = useState({rangerId:'',rangerName:'',trail:'',date:today(),time:'',type:'',severity:'Low'as'Low'|'Medium'|'High'|'Critical',description:'',location:'',actionsTaken:'',reportedBy:un});
+  const [rlTab, setRlTab] = useState<'dashboard'|'list'|'profile'>('dashboard');
+  const [rlRanger, setRlRanger] = useState('');
+  const [rlDateFrom, setRlDateFrom] = useState('');
+  const [rlDateTo, setRlDateTo] = useState('');
+  const [rlStatus, setRlStatus] = useState('');
+  const [rlNationality, setRlNationality] = useState('');
+  const [rlTeamLeader, setRlTeamLeader] = useState('');
+  const [profileRanger, setProfileRanger] = useState<string|null>(null);
 
   useEffect(()=>{sv(LS.D,ds)},[ds]);useEffect(()=>{sv(LS.R,rs)},[rs]);useEffect(()=>{sv(LS.RL,rls)},[rls]);
   useEffect(()=>{sv(LS.M,ms)},[ms]);useEffect(()=>{sv(LS.I,ivs)},[ivs]);useEffect(()=>{sv(LS.E,exs)},[exs]);
   useEffect(()=>{sv(LS.V,vns)},[vns]);useEffect(()=>{sv(LS.CE,evs)},[evs]);useEffect(()=>{sv(LS.DOC,dcs)},[dcs]);
   useEffect(()=>{sv('dest_warnings',warns)},[warns]);useEffect(()=>{sv('dest_fines',fines)},[fines]);
+  useEffect(()=>{sv(LS.T,tasks)},[tasks]);useEffect(()=>{sv(LS.VIS,visitors)},[visitors]);useEffect(()=>{sv(LS.INC,incidents)},[incidents]);useEffect(()=>{sv('dest_imported_logs',importedLogs)},[importedLogs]);
   useEffect(()=>{setF1('');setF2('');setFq('');setSD(null);setSM(null)},[tab]);
 
   const st2=useMemo(()=>{
@@ -416,47 +497,397 @@ export default function DARO(){
         </div></div>)})()}</div>)}
 
     {/* === RANGERS === */}
-    {tab==='rangers'&&(<div>
-      <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap'}}>
-        <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f1} onChange={e=>setF1(e.target.value)}><option value=''>All Rangers</option>{RSTAT.map(s=><option key={s}>{s}</option>)}</select>
-        <button className='btn-primary' onClick={()=>setSf(p=>({...p,ranger:true}))}>+ Add Ranger</button>
-        <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>setSf(p=>({...p,rlog:true}))}>+ Add Log Entry</button>
-      </div>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(220px,1fr))',gap:12,marginBottom:16}}>
-        {rs.filter(r=>!f1||r.status===f1).map(r=>(<div key={r.id} className='card' style={{borderLeft:'3px solid '+stC(r.status)}}>
-          <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:8}}>
-            <div style={{width:40,height:40,borderRadius:'50%',background:'#4B471A',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:14}}>{r.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</div>
-            <div><div style={{fontWeight:600,fontSize:13}}>{r.name}</div><div style={{fontSize:10,color:'var(--text-sub)'}}>{r.empId}</div></div>
+    {tab==='rangers'&&(()=>{
+      const allAreas = [...new Set(rs.map(r => r.area).filter(Boolean))];
+      const onDuty = rs.filter(r => r.status === 'On Duty').length;
+      const available = rs.filter(r => r.status === 'Available').length;
+      const offDuty = rs.filter(r => r.status === 'Off Duty').length;
+      const isAdmin = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager' || un === 'Mustafa Ahmed Bakhsh';
+      const pendingApprovals = rls.filter(l => l.status === 'Pending').length;
+      const todayTasks = tasks.filter(t => t.date === today()).length;
+      const todayIncidents = incidents.filter(i => i.date === today()).length;
+      const todayVisitors = visitors.filter(v => v.date === today()).reduce((s,v)=>s+v.hikers,0);
+      return (<div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg,#4B471A,#6E6A28)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(75,71,26,0.25)' }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="22" height="22"><path d="M12 3l7 4v5c0 5-7 9-7 9s-7-4-7-9V7l7-4z"/></svg></div>
+            <div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: '#3C3625' }}>Ranger Operations</div>
+              <div style={{ fontSize: 10, color: '#8C9A9E', marginTop: 1 }}>Trail monitoring & patrol management</div>
+            </div>
           </div>
-          <div style={{fontSize:10,marginBottom:4}}><strong>Area:</strong> {r.area}</div>
-          <div style={{fontSize:10,marginBottom:4}}><strong>Trails:</strong> {r.trails}</div>
-          <div style={{fontSize:10,marginBottom:4}}><strong>Contact:</strong> {r.contact}</div>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:6}}>
-            {bg(r.status)}
-            <select className='form-select' style={{padding:'2px 4px',fontSize:10}} value={r.status} onChange={e=>setRs(prev=>prev.map(x=>x.id===r.id?{...x,status:e.target.value as RangerStatus}:x))}>{RSTAT.map(s=><option key={s}>{s}</option>)}</select>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            {(['dashboard','rangers','tasks','reports','visitors','incidents','approvals','rlogs'] as const).map(t => (
+              <button key={t} className={`btn-sm`} style={{ background: rSub === t ? '#4B471A' : 'var(--input-bg)', color: rSub === t ? '#fff' : 'var(--text-main)', fontSize: 10, padding: '4px 8px' }} onClick={() => setRSub(t)}>{t.charAt(0).toUpperCase()+t.slice(1)}{t==='approvals'&&pendingApprovals>0?` (${pendingApprovals})`:''}</button>
+            ))}
           </div>
-        </div>))}
-      </div>
-      <div className='section-label' style={{marginBottom:8}}>Ranger Logs</div>
-      <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
-        <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
-          <th style={th}>Date</th><th style={th}>Trail</th><th style={th}>Type</th><th style={{...th,textAlign:'center'}}>Visitors</th><th style={th}>Incidents</th><th style={th}>Observations</th><th style={th}>Notes</th>
-        </tr></thead>
-        <tbody>{rls.map(l=>{
-          const r=rs.find(x=>x.id===l.rid);
-          return (
-            <tr key={l.id} style={{borderBottom:'1px solid var(--border)'}}>
-              <td style={{...td,fontSize:10}}>{l.date}</td>
-              <td style={td}>{l.trail}<div style={{fontSize:9,color:'var(--text-sub)'}}>{r?.name||''}</div></td>
-              <td style={td}>{bg(l.advType,catC(l.advType))}</td>
-              <td style={{...td,textAlign:'center'}}>{l.visitors}</td>
-              <td style={{...td,fontSize:10}}>{l.incidents}</td>
-              <td style={{...td,fontSize:10}}>{l.safetyObs||l.wildlifeObs}</td>
-              <td style={{...td,fontSize:10,color:'var(--text-sub)'}}>{l.notes}</td>
-            </tr>
-          );
-        })}</tbody></table></div>
-    </div>)}
+        </div>
+
+        {rSub === 'dashboard' ? (<>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+            <div className="kpi-card k1"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></div></div><div className="kpi-label">Total Rangers</div><div className="kpi-value">{rs.length}</div></div>
+            <div className="kpi-card k2"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l7 4v5c0 5-7 9-7 9s-7-4-7-9V7l7-4z"/></svg></div></div><div className="kpi-label">On Duty</div><div className="kpi-value">{onDuty}</div></div>
+            <div className="kpi-card k3"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 12l2.5 2.5L15 9"/><circle cx="12" cy="12" r="9"/></svg></div></div><div className="kpi-label">Available</div><div className="kpi-value">{available}</div></div>
+            <div className="kpi-card k4"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3v1m0 16v1M3 12h1m16 0h1M5.6 5.6l.7.7m12.1-.7l-.7.7"/><circle cx="12" cy="12" r="3"/></svg></div></div><div className="kpi-label">Off Duty</div><div className="kpi-value">{offDuty}</div></div>
+            <div className="kpi-card k5"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div></div><div className="kpi-label">Today's Tasks</div><div className="kpi-value">{todayTasks}</div></div>
+            <div className="kpi-card k6"><div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 21s7-5.2 7-11a7 7 0 00-14 0c0 5.8 7 11 7 11z"/><circle cx="12" cy="10" r="2"/></svg></div></div><div className="kpi-label">Areas Covered</div><div className="kpi-value">{allAreas.length}</div></div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 12, marginBottom: 16 }}>
+            <div className="kpi-card k1" style={{borderTop:'3px solid var(--teal)'}}><div className="kpi-top"><div className="kpi-icon" style={{background:'#DFEEF3',color:'var(--teal)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div></div><div className="kpi-label">Reports Pending</div><div className="kpi-value">{pendingApprovals}</div></div>
+            <div className="kpi-card k3" style={{borderTop:'3px solid var(--success)'}}><div className="kpi-top"><div className="kpi-icon" style={{background:'#E4F2EA',color:'var(--success)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div></div><div className="kpi-label">Today's Visitors</div><div className="kpi-value">{todayVisitors}</div></div>
+            <div className="kpi-card k5" style={{borderTop:'3px solid var(--rust)'}}><div className="kpi-top"><div className="kpi-icon" style={{background:'#F3E3DC',color:'var(--rust)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86l-8.1 14c-.6 1.04.15 2.14 1.21 2.14h16.2c1.06 0 1.81-1.1 1.21-2.14l-8.1-14c-.6-1.04-1.82-1.04-2.42 0z"/></svg></div></div><div className="kpi-label">Incidents Today</div><div className="kpi-value">{todayIncidents}</div></div>
+            <div className="kpi-card k6" style={{borderTop:'3px solid var(--teal-light)'}}><div className="kpi-top"><div className="kpi-icon" style={{background:'#E4EEF0',color:'var(--teal-light)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 2v4"/><path d="M16 2v4"/><path d="M2 10h20"/></svg></div></div><div className="kpi-label">Completed Tasks</div><div className="kpi-value">{tasks.filter(t=>t.status==='Completed').length}</div></div>
+          </div>
+          <div className='section-label' style={{ marginBottom: 8 }}>Recent Activity</div>
+          <div className='table-wrap'><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
+              <th style={th}>Date</th><th style={th}>Ranger</th><th style={th}>Trail</th><th style={th}>Visitors</th><th style={th}>Status</th><th style={th}>Notes</th>
+            </tr></thead>
+            <tbody>{rls.slice(0, 10).map(l => {
+              const r = rs.find(x => x.id === l.rid);
+              return (
+                <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                  <td style={{...td,fontSize:10}}>{l.date}</td>
+                  <td style={td}><span style={{fontSize:10}}>{r?.name||'—'}</span></td>
+                  <td style={td}>{l.trail}</td>
+                  <td style={{...td,textAlign:'center'}}>{l.visitors}</td>
+                  <td style={td}>{l.status==='Approved'?<span className='badge badge-green' style={{fontSize:9}}>Approved</span>:l.status==='Rejected'?<span className='badge badge-red' style={{fontSize:9}}>Rejected</span>:<span className='badge badge-gold' style={{fontSize:9}}>Pending</span>}</td>
+                  <td style={{...td,fontSize:10,color:'var(--text-sub)'}}>{l.safetyObs||'—'}</td>
+                </tr>
+              );
+            })}</tbody></table></div>
+        </>) : rSub === 'rangers' ? (<>
+          <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap',alignItems:'center'}}>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f1} onChange={e=>setF1(e.target.value)}><option value=''>All Status</option>{RSTAT.map(s=><option key={s}>{s}</option>)}</select>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={areaFilter} onChange={e=>setAreaFilter(e.target.value)}><option value=''>All Areas</option>{allAreas.map(a=><option key={a}>{a}</option>)}</select>
+            {isAdmin && <button className='btn-primary' onClick={()=>setSf(p=>({...p,ranger:true}))}>+ Add Ranger</button>}
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))',gap:12,marginBottom:16}}>
+            {rs.filter(r=>(!f1||r.status===f1)&&(!areaFilter||r.area===areaFilter)).map(r=>{
+              const logs=rls.filter(l=>l.rid===r.id);
+              const totalVisitors=logs.reduce((s,l)=>s+l.visitors,0);
+              return(<div key={r.id} className='card' style={{borderLeft:'3px solid '+stC(r.status),padding:14}}>
+                <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
+                  <div style={{width:40,height:40,borderRadius:'50%',background:'linear-gradient(135deg,#4B471A,#6E6A28)',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:14}}>{r.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</div>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:700,fontSize:13}}>{r.name}</div>
+                    <div style={{fontSize:10,color:'#8C9A9E'}}>{r.empId} · {r.contact}</div>
+                  </div>
+                  <select className='form-select' style={{padding:'2px 4px',fontSize:10,width:95}} value={r.status} onChange={e=>setRs(prev=>prev.map(x=>x.id===r.id?{...x,status:e.target.value as RangerStatus}:x))}>{RSTAT.map(s=><option key={s}>{s}</option>)}</select>
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:4,fontSize:11,marginBottom:6}}>
+                  <div><strong>Area:</strong> {r.area}</div>
+                  <div><strong>Trails:</strong> {r.trails}</div>
+                  <div><strong>Logs:</strong> {logs.length}</div>
+                  <div><strong>Visitors:</strong> {totalVisitors}</div>
+                </div>
+                <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>{bg(r.status)}{logs.length>0&&<span style={{fontSize:9,color:'#8C9A9E',padding:'2px 6px'}}>Last: {logs[0].date}</span>}</div>
+              </div>);
+            })}
+          </div>
+        </>) : rSub === 'tasks' ? (<>
+          {isAdmin && <div style={{marginBottom:16}}>
+            <div className='section-label' style={{marginBottom:8}}>Assign New Task</div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'}}>
+              <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={fTask.rangerId} onChange={e=>setFTask(p=>({...p,rangerId:e.target.value}))}><option value=''>Select Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+              <input className='form-input' style={{width:140,fontSize:11,padding:'4px 8px'}} value={fTask.trail} onChange={e=>setFTask(p=>({...p,trail:e.target.value}))} placeholder='Trail name'/>
+              <input className='form-input' type='date' style={{width:130,fontSize:11,padding:'4px 8px'}} value={fTask.date} onChange={e=>setFTask(p=>({...p,date:e.target.value}))}/>
+              <input className='form-input' style={{width:100,fontSize:11,padding:'4px 8px'}} value={fTask.timeSlot} onChange={e=>setFTask(p=>({...p,timeSlot:e.target.value}))} placeholder='07:00-10:00'/>
+              <input className='form-input' style={{width:140,fontSize:11,padding:'4px 8px'}} value={fTask.notes} onChange={e=>setFTask(p=>({...p,notes:e.target.value}))} placeholder='Notes'/>
+              <button className='btn-primary' onClick={()=>{if(!fTask.rangerId||!fTask.trail)return;setTasks(prev=>[{id:'TASK-'+uid(),...fTask,status:'Assigned',assignedBy:un},...prev]);setFTask({rangerId:'',trail:'',date:today(),timeSlot:'',notes:''})}}>Assign</button>
+            </div>
+          </div>}
+          <div className='section-label' style={{marginBottom:8}}>Today's Assignments</div>
+          <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+            <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+              <th style={th}>Ranger</th><th style={th}>Trail</th><th style={th}>Date</th><th style={th}>Time</th><th style={{...th,textAlign:'center'}}>Status</th><th style={th}>Assigned By</th><th style={th}>Notes</th>
+            </tr></thead>
+            <tbody>{tasks.map(t=>{const r=rs.find(x=>x.id===t.rangerId);return(<tr key={t.id} style={{borderBottom:'1px solid var(--border)'}}>
+              <td style={td}><span style={{fontSize:10}}>{r?.name||'—'}</span></td>
+              <td style={td}>{t.trail}</td>
+              <td style={{...td,fontSize:10}}>{t.date}</td>
+              <td style={{...td,fontSize:10}}>{t.timeSlot}</td>
+              <td style={{...td,textAlign:'center'}}>{t.status==='Completed'?<span className='badge badge-green' style={{fontSize:9}}>Completed</span>:t.status==='Missed'?<span className='badge badge-red' style={{fontSize:9}}>Missed</span>:t.status==='In Progress'?<span className='badge badge-blue' style={{fontSize:9}}>In Progress</span>:<span className='badge badge-gold' style={{fontSize:9}}>Assigned</span>}</td>
+              <td style={{...td,fontSize:10}}>{t.assignedBy}</td>
+              <td style={{...td,fontSize:10,color:'var(--text-sub)'}}>{t.notes||'—'}</td>
+            </tr>);})}</tbody></table></div>
+          {isAdmin&&<div style={{marginTop:8,display:'flex',gap:6,flexWrap:'wrap'}}>
+            <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>setTasks(prev=>prev.map(t=>t.date===today()?{...t,status:'Assigned'}:t))}>Auto-Assign Today</button>
+          </div>}
+        </>) : rSub === 'reports' ? (<>
+          <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap'}}>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f1} onChange={e=>setF1(e.target.value)}><option value=''>All</option><option value='Pending'>Pending</option><option value='Approved'>Approved</option><option value='Rejected'>Rejected</option></select>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={areaFilter} onChange={e=>setAreaFilter(e.target.value)}><option value=''>All Areas</option>{allAreas.map(a=><option key={a}>{a}</option>)}</select>
+            <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>setSf(p=>({...p,rlog:true}))}>+ Submit Report</button>
+          </div>
+          <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+            <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+              <th style={th}>Date</th><th style={th}>Ranger</th><th style={th}>Trail</th><th style={th}>Type</th><th style={{...th,textAlign:'center'}}>Visitors</th><th style={{...th,textAlign:'center'}}>Status</th><th style={th}>Incidents</th><th style={th}>Observations</th>
+            </tr></thead>
+            <tbody>{rls.filter(l=>!f1||l.status===f1||(f1==='Pending'&&(!l.status||l.status==='Pending'))).filter(l=>!areaFilter||rs.find(r=>r.id===l.rid)?.area===areaFilter).map(l=>{
+              const r=rs.find(x=>x.id===l.rid);
+              return(<tr key={l.id} style={{borderBottom:'1px solid var(--border)'}}>
+                <td style={{...td,fontSize:10}}>{l.date}</td>
+                <td style={td}>{l.submittedBy||r?.name||'—'}</td>
+                <td style={td}>{l.trail}</td>
+                <td style={td}>{bg(l.advType,catC(l.advType))}</td>
+                <td style={{...td,textAlign:'center'}}>{l.visitors}</td>
+                <td style={{...td,textAlign:'center'}}>{l.status==='Approved'?<span className='badge badge-green' style={{fontSize:9}}>Approved</span>:l.status==='Rejected'?<span className='badge badge-red' style={{fontSize:9}}>Rejected</span>:<span className='badge badge-gold' style={{fontSize:9}}>Pending</span>}</td>
+                <td style={{...td,fontSize:10,color:l.incidents&&l.incidents!=='None'?'#DC2626':'inherit'}}>{l.incidents||'—'}</td>
+                <td style={{...td,fontSize:10,color:'var(--text-sub)'}}>{l.safetyObs||l.wildlifeObs||'—'}</td>
+              </tr>);
+            })}</tbody></table></div>
+        </>) : rSub === 'visitors' ? (<>
+          <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap'}}>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f1} onChange={e=>setF1(e.target.value)}><option value=''>All Rangers</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+            <input className='form-input' type='date' style={{width:130,fontSize:11,padding:'4px 8px'}} value={f2} onChange={e=>setF2(e.target.value)}/>
+            {isAdmin&&<button className='btn-sm' style={{background:'#1A6B4A',color:'#fff'}} onClick={()=>setSf(p=>({...p,visitor:true}))}>+ Add Visitor Record</button>}
+          </div>
+          <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+            <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+              <th style={th}>Date</th><th style={th}>Hiker</th><th style={th}>Nationality</th><th style={{...th,textAlign:'center'}}>Hikers</th><th style={th}>Trail</th><th style={th}>Ranger</th><th style={th}>Check In</th><th style={th}>Check Out</th>
+            </tr></thead>
+            <tbody>{visitors.filter(v=>!f1||v.rangerId===f1).filter(v=>!f2||v.date===f2).map(v=>(
+              <tr key={v.id} style={{borderBottom:'1px solid var(--border)'}}>
+                <td style={{...td,fontSize:10}}>{v.date}</td>
+                <td style={td}>{v.hikerName}</td>
+                <td style={td}>{v.nationality}</td>
+                <td style={{...td,textAlign:'center',fontWeight:700}}>{v.hikers}</td>
+                <td style={td}>{v.trail}</td>
+                <td style={td}>{v.rangerName}</td>
+                <td style={{...td,fontSize:10}}>{v.checkIn}</td>
+                <td style={{...td,fontSize:10}}>{v.checkOut}</td>
+              </tr>
+            ))}</tbody></table></div>
+        </>) : rSub === 'incidents' ? (<>
+          <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap'}}>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f1} onChange={e=>setF1(e.target.value)}><option value=''>All Severity</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+            <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={f2} onChange={e=>setF2(e.target.value)}><option value=''>All Status</option><option>Open</option><option>In Progress</option><option>Resolved</option></select>
+            <button className='btn-sm' style={{background:'#DC2626',color:'#fff'}} onClick={()=>setSf(p=>({...p,incident:true}))}>+ Report Incident</button>
+          </div>
+          <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+            <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+              <th style={th}>Date</th><th style={th}>Ranger</th><th style={th}>Trail</th><th style={th}>Type</th><th style={{...th,textAlign:'center'}}>Severity</th><th style={th}>Description</th><th style={{...th,textAlign:'center'}}>Status</th><th style={th}>Actions</th>
+            </tr></thead>
+            <tbody>{incidents.filter(i=>!f1||i.severity===f1).filter(i=>!f2||i.status===f2).map(inc=>(
+              <tr key={inc.id} style={{borderBottom:'1px solid var(--border)'}}>
+                <td style={{...td,fontSize:10}}>{inc.date}</td>
+                <td style={td}>{inc.rangerName}</td>
+                <td style={td}>{inc.trail}</td>
+                <td style={td}>{inc.type}</td>
+                <td style={{...td,textAlign:'center'}}><span className={`badge ${inc.severity==='Critical'||inc.severity==='High'?'badge-red':inc.severity==='Medium'?'badge-gold':'badge-green'}`} style={{fontSize:9}}>{inc.severity}</span></td>
+                <td style={{...td,fontSize:10,maxWidth:200,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{inc.description}</td>
+                <td style={{...td,textAlign:'center'}}>{inc.status==='Resolved'?<span className='badge badge-green' style={{fontSize:9}}>Resolved</span>:inc.status==='In Progress'?<span className='badge badge-blue' style={{fontSize:9}}>In Progress</span>:<span className='badge badge-gold' style={{fontSize:9}}>Open</span>}</td>
+                <td style={{...td,textAlign:'center'}}>{isAdmin&&inc.status!=='Resolved'?<button className='btn-sm' style={{background:'#1A6B4A',color:'#fff',fontSize:9,padding:'2px 6px'}} onClick={()=>setIncidents(prev=>prev.map(x=>x.id===inc.id?{...x,status:'Resolved' as const}:x))}>Resolve</button>:'—'}</td>
+              </tr>
+            ))}</tbody></table></div>
+        </>) : rSub === 'approvals' ? (<>
+          {isAdmin ? (<>
+            <div className='section-label' style={{marginBottom:8}}>Pending Approvals ({pendingApprovals})</div>
+            <div style={{display:'grid',gap:10}}>
+              {rls.filter(l=>l.status==='Pending'||!l.status).map(l=>{const r=rs.find(x=>x.id===l.rid);return(
+                <div key={l.id} className='card' style={{padding:14,display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:8}}>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:700,fontSize:13}}>{l.trail}</div>
+                    <div style={{fontSize:10,color:'var(--text-sub)'}}>By {l.submittedBy||r?.name||'—'} on {l.date} · {l.visitors} visitors</div>
+                    <div style={{fontSize:10,marginTop:4}}><strong>Observations:</strong> {l.safetyObs||l.wildlifeObs||'None'}</div>
+                    {l.incidents&&l.incidents!=='None'&&<div style={{fontSize:10,color:'#DC2626'}}><strong>Incidents:</strong> {l.incidents}</div>}
+                  </div>
+                  <div style={{display:'flex',gap:6}}>
+                    <button className='btn-sm' style={{background:'#1A6B4A',color:'#fff'}} onClick={()=>setRls(prev=>prev.map(x=>x.id===l.id?{...x,status:'Approved',approvedBy:un}:x))}>✓ Approve</button>
+                    <button className='btn-sm' style={{background:'#DC2626',color:'#fff'}} onClick={()=>{const r=prompt('Rejection reason:');if(r)setRls(prev=>prev.map(x=>x.id===l.id?{...x,status:'Rejected',approvedBy:un,rejectionReason:r}:x))}}>✕ Reject</button>
+                  </div>
+                </div>
+              )})}
+              {rls.filter(l=>l.status==='Pending'||!l.status).length===0&&<div style={{textAlign:'center',padding:24,color:'#8C9A9E',fontSize:12}}>No pending approvals</div>}
+            </div>
+          </>) : <div style={{textAlign:'center',padding:24,color:'#8C9A9E',fontSize:12}}>You do not have approval permissions</div>}
+        </>) : rSub === 'rlogs' ? (()=>{
+          const teamLeaders = [...new Set(importedLogs.map(l=>l.teamLeader).filter(Boolean))];
+          const nationalities = [...new Set(importedLogs.filter(l=>l.nationality!=='Mixed'&&l.nationality!=='—').map(l=>l.nationality))];
+          const filtered = importedLogs.filter(l=>(!rlRanger||l.rangerName===rlRanger)&&(!rlDateFrom||l.date>=rlDateFrom)&&(!rlDateTo||l.date<=rlDateTo)&&(!rlStatus||l.status===rlStatus)&&(!rlNationality||l.nationality===rlNationality)&&(!rlTeamLeader||l.teamLeader===rlTeamLeader));
+          const totalHikers = importedLogs.reduce((s,l)=>s+l.hikers,0);
+          const monthlyData = Array.from({length:12},(_,i)=>{const m=(i+1).toString().padStart(2,'0');return{month:m,count:importedLogs.filter(l=>l.date.slice(5,7)===m).length,hikers:importedLogs.filter(l=>l.date.slice(5,7)===m).reduce((s,l)=>s+l.hikers,0)}});
+          const trailStats = [...new Set(importedLogs.map(l=>l.trailName))].map(t=>({trail:t,count:importedLogs.filter(l=>l.trailName===t).length,hikers:importedLogs.filter(l=>l.trailName===t).reduce((s,l)=>s+l.hikers,0)})).sort((a,b)=>b.count-a.count);
+          const nations = [...new Set(importedLogs.map(l=>l.nationality))].filter(n=>n!=='Mixed'&&n!=='—').map(n=>({nation:n,count:importedLogs.filter(l=>l.nationality===n).reduce((s,l)=>s+l.hikers,0)})).sort((a,b)=>b.count-a.count);
+          return (<div>
+            <div style={{display:'flex',gap:4,flexWrap:'wrap',marginBottom:12}}>
+              <button className='btn-sm' style={{background:rlTab==='dashboard'?'#4B471A':'var(--input-bg)',color:rlTab==='dashboard'?'#fff':'var(--text-main)',fontSize:10}} onClick={()=>setRlTab('dashboard')}>Dashboard</button>
+              <button className='btn-sm' style={{background:rlTab==='list'?'#4B471A':'var(--input-bg)',color:rlTab==='list'?'#fff':'var(--text-main)',fontSize:10}} onClick={()=>setRlTab('list')}>Log List</button>
+              <button className='btn-sm' style={{background:rlTab==='profile'?'#4B471A':'var(--input-bg)',color:rlTab==='profile'?'#fff':'var(--text-main)',fontSize:10}} onClick={()=>setRlTab('profile')}>Ranger Profile</button>
+            </div>
+
+            {rlTab==='dashboard'&&(<>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(165px, 1fr))',gap:10,marginBottom:14}}>
+                <div className='kpi-card k1'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div></div><div className='kpi-label'>Total Activities</div><div className='kpi-value'>{importedLogs.length}</div></div>
+                <div className='kpi-card k2'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div></div><div className='kpi-label'>Today's Activities</div><div className='kpi-value'>{importedLogs.filter(l=>l.date===today()).length}</div></div>
+                <div className='kpi-card k3'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/></svg></div></div><div className='kpi-label'>Active Rangers</div><div className='kpi-value'>{new Set(importedLogs.filter(l=>l.date===today()).map(l=>l.rangerId)).size}</div></div>
+                <div className='kpi-card k4'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div></div><div className='kpi-label'>Completed Trails</div><div className='kpi-value'>{new Set(importedLogs.map(l=>l.trailName)).size}</div></div>
+                <div className='kpi-card k5'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg></div></div><div className='kpi-label'>Total Hikers</div><div className='kpi-value'>{totalHikers}</div></div>
+                <div className='kpi-card k6'><div className='kpi-top'><div className='kpi-icon'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86l-8.1 14c-.6 1.04.15 2.14 1.21 2.14h16.2c1.06 0 1.81-1.1 1.21-2.14l-8.1-14c-.6-1.04-1.82-1.04-2.42 0z"/></svg></div></div><div className='kpi-label'>Incidents</div><div className='kpi-value'>{importedLogs.filter(l=>l.incidentReport&&l.incidentReport!=='None').length}</div></div>
+              </div>
+
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginBottom:14}}>
+                <div className='card' style={{padding:12}}>
+                  <div style={{fontSize:11,fontWeight:700,color:'#4B471A',marginBottom:8,textTransform:'uppercase',letterSpacing:'.04em'}}>Monthly Activity</div>
+                  <div style={{display:'flex',alignItems:'flex-end',gap:4,height:80,padding:'4px 0'}}>
+                    {monthlyData.map((m,i)=>(<div key={m.month} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:2}}>
+                      <div style={{width:'100%',background:'linear-gradient(to top, #4B471A, #6E6A28)',height:Math.max(4,(m.count/ Math.max(1,...monthlyData.map(x=>x.count)))*70),borderRadius:'4px 4px 0 0',minHeight:4,transition:'height .3s'}}/>
+                      <span style={{fontSize:7,color:'#8C9A9E',writingMode:'vertical-lr',textOrientation:'mixed'}}>{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i]}</span>
+                    </div>))}
+                  </div>
+                </div>
+                <div className='card' style={{padding:12}}>
+                  <div style={{fontSize:11,fontWeight:700,color:'#4B471A',marginBottom:8,textTransform:'uppercase',letterSpacing:'.04em'}}>Top Trails</div>
+                  {trailStats.slice(0,5).map((t,i)=>(<div key={t.trail} style={{display:'flex',alignItems:'center',gap:6,marginBottom:4}}>
+                    <span style={{width:14,height:14,borderRadius:'50%',background:['#4B471A','#A85622','#005172','#1A6B4A','#6366F1'][i],display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:7,fontWeight:700}}>{i+1}</span>
+                    <span style={{fontSize:10,flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{t.trail}</span>
+                    <span style={{fontSize:10,fontWeight:700,color:'#4B471A'}}>{t.hikers}</span>
+                  </div>))}
+                </div>
+              </div>
+
+              <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                <div className='card' style={{padding:12}}>
+                  <div style={{fontSize:11,fontWeight:700,color:'#4B471A',marginBottom:8,textTransform:'uppercase',letterSpacing:'.04em'}}>Nationality Analysis</div>
+                  {nations.slice(0,6).map(n=>(<div key={n.nation} style={{display:'flex',alignItems:'center',gap:6,marginBottom:3}}>
+                    <span style={{fontSize:10,minWidth:60}}>{n.nation}</span>
+                    <div style={{flex:1,height:12,background:'#DAD7CB',borderRadius:6,overflow:'hidden'}}>
+                      <div style={{height:'100%',background:'#005172',borderRadius:6,width:`${Math.min(100,(n.count/Math.max(1,...nations.map(x=>x.count)))*100)}%`,transition:'width .3s'}}/>
+                    </div>
+                    <span style={{fontSize:9,fontWeight:700,color:'#4B471A',minWidth:24,textAlign:'right'}}>{n.count}</span>
+                  </div>))}
+                </div>
+                <div className='card' style={{padding:12}}>
+                  <div style={{fontSize:11,fontWeight:700,color:'#4B471A',marginBottom:8,textTransform:'uppercase',letterSpacing:'.04em'}}>Quick Actions</div>
+                  <div style={{display:'flex',flexDirection:'column',gap:6}}>
+                    <button className='btn-sm' style={{background:'#005172',color:'#fff',fontSize:10}} onClick={()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.csv,.pdf';inp.onchange=(e)=>{const f=(e.target as HTMLInputElement).files?.[0];if(f){setImportedLogs(prev=>[{id:'IMPLOG-'+uid(),originalFile:f.name,importDate:today(),status:'Imported',rangerName:'New Import',rangerId:'',teamLeader:un,dept:'Rangers',assignedLocation:'',trailName:'',location:'',date:today(),startTime:'',endTime:'',duration:0,hikers:0,visitorName:'',nationality:'',checkIn:'',checkOut:'',incidentReport:'',sosRequest:false,notes:'Imported from '+f.name,rangerRemarks:'',attachments:'',validatedBy:'',validationNotes:''},...prev])}};inp.click()}}>📤 Upload Report from Portal</button>
+                    <button className='btn-sm' style={{background:'#A85622',color:'#fff',fontSize:10}} onClick={()=>{const rows=importedLogs.map(l=>[l.date,l.rangerName,l.trailName,l.location,l.hikers,l.nationality,l.status].join(',')).join('\n');const b=new Blob(['Date,Ranger,Trail,Location,Hikers,Nationality,Status\n'+rows],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ranger_logs_export.csv';a.click()}}>⬇ Export CSV</button>
+                    <button className='btn-sm' style={{background:'#1A6B4A',color:'#fff',fontSize:10}} onClick={()=>{const c=confirm('Generate daily report for '+today()+'?');if(c){const dayLogs=importedLogs.filter(l=>l.date===today());alert('Daily Report: '+dayLogs.length+' activities, '+dayLogs.reduce((s,l)=>s+l.hikers,0)+' hikers')}}}>📄 Generate Daily Report</button>
+                    <button className='btn-sm' style={{background:'#4B471A',color:'#fff',fontSize:10}} onClick={()=>{const cm=importedLogs.filter(l=>l.date.slice(0,7)===today().slice(0,7));alert('Monthly Report - '+today().slice(0,7)+': '+cm.length+' activities, '+cm.reduce((s,l)=>s+l.hikers,0)+' hikers, '+new Set(cm.map(l=>l.rangerName)).size+' rangers')}}>📊 Generate Monthly Report</button>
+                    <button className='btn-sm' style={{background:'#6366F1',color:'#fff',fontSize:10}} onClick={()=>{const cy=importedLogs.filter(l=>l.date.slice(0,4)===today().slice(0,4));alert('Yearly Report - '+today().slice(0,4)+': '+cy.length+' activities, '+cy.reduce((s,l)=>s+l.hikers,0)+' hikers total')}}>📈 Generate Yearly Report</button>
+                  </div>
+                </div>
+              </div>
+            </>)}
+
+            {rlTab==='list'&&(<>
+              <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap',alignItems:'center'}}>
+                <input className='form-input' type='date' style={{width:130,fontSize:11,padding:'4px 6px'}} value={rlDateFrom} onChange={e=>setRlDateFrom(e.target.value)} placeholder='From'/>
+                <input className='form-input' type='date' style={{width:130,fontSize:11,padding:'4px 6px'}} value={rlDateTo} onChange={e=>setRlDateTo(e.target.value)} placeholder='To'/>
+                <select className='form-select' style={{width:'auto',padding:'4px 6px',fontSize:11}} value={rlRanger} onChange={e=>setRlRanger(e.target.value)}><option value=''>All Rangers</option>{[...new Set(importedLogs.map(l=>l.rangerName))].map(r=><option key={r}>{r}</option>)}</select>
+                <select className='form-select' style={{width:'auto',padding:'4px 6px',fontSize:11}} value={rlTeamLeader} onChange={e=>setRlTeamLeader(e.target.value)}><option value=''>All Team Leaders</option>{teamLeaders.map(t=><option key={t}>{t}</option>)}</select>
+                <select className='form-select' style={{width:'auto',padding:'4px 6px',fontSize:11}} value={rlStatus} onChange={e=>setRlStatus(e.target.value)}><option value=''>All Status</option><option>Imported</option><option>Validated</option><option>Approved</option><option>Rejected</option></select>
+                <select className='form-select' style={{width:'auto',padding:'4px 6px',fontSize:11}} value={rlNationality} onChange={e=>setRlNationality(e.target.value)}><option value=''>All Nationalities</option>{nationalities.map(n=><option key={n}>{n}</option>)}</select>
+                <span style={{fontSize:10,color:'#8C9A9E'}}>{filtered.length} records</span>
+              </div>
+              <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+                <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+                  <th style={th}>Date</th><th style={th}>Ranger</th><th style={th}>Team Leader</th><th style={th}>Trail</th><th style={th}>Location</th><th style={{...th,textAlign:'center'}}>Hikers</th><th style={{...th,textAlign:'center'}}>Check In</th><th style={{...th,textAlign:'center'}}>Check Out</th><th style={{...th,textAlign:'center'}}>Status</th><th style={{...th,textAlign:'center'}}>Actions</th>
+                </tr></thead>
+                <tbody>{filtered.map(l=>(
+                  <tr key={l.id} style={{borderBottom:'1px solid var(--border)',cursor:'pointer'}} onClick={()=>setSelectedRLog(selectedRLog?.id===l.id?null:l)}>
+                    <td style={{...td,fontSize:10}}>{l.date}</td>
+                    <td style={td}><span style={{fontSize:10,fontWeight:600}}>{l.rangerName}</span></td>
+                    <td style={{...td,fontSize:10}}>{l.teamLeader}</td>
+                    <td style={td}>{l.trailName}</td>
+                    <td style={{...td,fontSize:10}}>{l.location}</td>
+                    <td style={{...td,textAlign:'center',fontWeight:700}}>{l.hikers}</td>
+                    <td style={{...td,textAlign:'center',fontSize:10}}>{l.checkIn}</td>
+                    <td style={{...td,textAlign:'center',fontSize:10}}>{l.checkOut}</td>
+                    <td style={{...td,textAlign:'center'}}>{l.status==='Approved'?<span className='badge badge-green' style={{fontSize:9}}>Approved</span>:l.status==='Rejected'?<span className='badge badge-red' style={{fontSize:9}}>Rejected</span>:l.status==='Validated'?<span className='badge badge-blue' style={{fontSize:9}}>Validated</span>:<span className='badge badge-gold' style={{fontSize:9}}>Imported</span>}</td>
+                    <td style={{...td,textAlign:'center'}}>
+                      <button className='btn-sm' style={{background:'#005172',color:'#fff',fontSize:9,padding:'2px 6px'}} onClick={e=>{e.stopPropagation();setSelectedRLog(selectedRLog?.id===l.id?null:l)}}>👁</button>
+                      {isAdmin&&l.status!=='Approved'&&<button className='btn-sm' style={{background:'#1A6B4A',color:'#fff',fontSize:9,padding:'2px 6px',marginLeft:4}} onClick={e=>{e.stopPropagation();setImportedLogs(prev=>prev.map(x=>x.id===l.id?{...x,status:'Validated',validatedBy:un,validationNotes:'Manually validated'}:x))}}>✓</button>}
+                    </td>
+                  </tr>
+                ))}</tbody></table></div>
+              {filtered.length===0&&<div style={{textAlign:'center',padding:24,color:'#8C9A9E',fontSize:12}}>No records match the selected filters</div>}
+
+              {selectedRLog&&(()=>{const l=selectedRLog;const dt=l.date?new Date(l.date.slice(0,10)+'T'+(l.startTime&&l.startTime.length>=5?l.startTime+':00':'00:00:00')):new Date();return(
+                <div className='modal-overlay' onClick={()=>setSelectedRLog(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:520,background:'var(--card)',borderRadius:12,padding:0,maxHeight:'80vh',overflow:'auto'}}>
+                  <div style={{background:'#2C3E50',color:'#fff',padding:'14px 18px',borderRadius:'12px 12px 0 0',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                    <div style={{fontWeight:700,fontSize:15}}>Ranger Report Details</div>
+                    <button onClick={()=>setSelectedRLog(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:16,color:'#fff',opacity:.8}}>✕ Close</button>
+                  </div>
+                  <div style={{padding:'14px 18px'}}>
+                    <div style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'4px 12px',fontSize:12,marginBottom:16}}>
+                      <span style={{color:'#8C9A9E'}}>Trail:</span><span style={{fontWeight:600}}>{l.trailName}</span>
+                      <span style={{color:'#8C9A9E'}}>Location:</span><span>{l.location}</span>
+                      <span style={{color:'#8C9A9E'}}>Inspection Date:</span><span>{dt.toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true})}</span>
+                      <span style={{color:'#8C9A9E'}}>Activity:</span><span>Hiker</span>
+                      <span style={{color:'#8C9A9E'}}>Inspection Type:</span><span>Adventurer</span>
+                    </div>
+                    <div style={{fontWeight:700,fontSize:13,color:'#2C3E50',marginBottom:10,borderBottom:'2px solid #2C3E50',paddingBottom:4}}>Adventurer Details</div>
+                    <div style={{display:'grid',gridTemplateColumns:'auto 1fr',gap:'5px 16px',fontSize:12,marginBottom:16}}>
+                      <span style={{color:'#555'}}>Adventurer Name</span><span style={{fontWeight:600}}>{l.visitorName||'Not provided'}</span>
+                      <span style={{color:'#555'}}>Leader Name</span><span>{l.teamLeader||'Not provided'}</span>
+                      <span style={{color:'#555'}}>Number of Leaders</span><span>Not provided</span>
+                      <span style={{color:'#555'}}>Company Name</span><span>Not provided</span>
+                      <span style={{color:'#555'}}>Permit ID</span><span>{l.id||'Not provided'}</span>
+                      <span style={{color:'#555'}}>Nationality</span><span>{l.nationality||'Not provided'}</span>
+                      <span style={{color:'#555'}}>Mobile Number</span><span>Not provided</span>
+                      <span style={{color:'#555'}}>Email</span><span>Not provided</span>
+                      <span style={{color:'#555'}}>Count</span><span style={{fontWeight:700}}>{l.hikers}</span>
+                      <span style={{color:'#555',alignSelf:'start'}}>Notes</span><span>{l.notes||'Not provided'}</span>
+                    </div>
+                  </div>
+                </div></div>)})()}
+            </>)}
+
+            {rlTab==='profile'&&(<>
+              <div style={{display:'flex',gap:6,marginBottom:12,flexWrap:'wrap'}}>
+                <select className='form-select' style={{width:'auto',padding:'4px 8px',fontSize:11}} value={profileRanger||''} onChange={e=>setProfileRanger(e.target.value||null)}><option value=''>Select Ranger</option>{[...new Set(importedLogs.map(l=>l.rangerName))].map(r=><option key={r}>{r}</option>)}</select>
+              </div>
+              {profileRanger&&(()=>{
+                const rl=importedLogs.filter(l=>l.rangerName===profileRanger);
+                const totalActs=rl.length;
+                const totalHikers=rl.reduce((s,l)=>s+l.hikers,0);
+                const trails=new Set(rl.map(l=>l.trailName)).size;
+                const incidents=rl.filter(l=>l.incidentReport&&l.incidentReport!=='None').length;
+                const first=rl[0];
+                return(<div>
+                  <div className='card' style={{padding:16,marginBottom:12}}>
+                    <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:12}}>
+                      <div style={{width:50,height:50,borderRadius:'50%',background:'linear-gradient(135deg,#4B471A,#6E6A28)',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:18}}>{profileRanger.split(' ').slice(0,2).map(w=>w[0]).join('')}</div>
+                      <div>
+                        <div style={{fontWeight:700,fontSize:15}}>{profileRanger}</div>
+                        <div style={{fontSize:10,color:'var(--text-sub)'}}>{first?.rangerId} · {first?.dept} · Team Leader: {first?.teamLeader}</div>
+                        <div style={{fontSize:10,color:'var(--text-sub)'}}>Location: {first?.assignedLocation}</div>
+                      </div>
+                    </div>
+                    <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8}}>
+                      <div style={{textAlign:'center',padding:8,background:'#E4F2EA',borderRadius:8}}><div style={{fontSize:18,fontWeight:800,color:'#1A6B4A'}}>{totalActs}</div><div style={{fontSize:9,color:'#8C9A9E'}}>Activities</div></div>
+                      <div style={{textAlign:'center',padding:8,background:'#DFEEF3',borderRadius:8}}><div style={{fontSize:18,fontWeight:800,color:'#005172'}}>{totalHikers}</div><div style={{fontSize:9,color:'#8C9A9E'}}>Hikers</div></div>
+                      <div style={{textAlign:'center',padding:8,background:'#F7EFDD',borderRadius:8}}><div style={{fontSize:18,fontWeight:800,color:'#A85622'}}>{trails}</div><div style={{fontSize:9,color:'#8C9A9E'}}>Trails</div></div>
+                      <div style={{textAlign:'center',padding:8,background:'#F3E3DC',borderRadius:8}}><div style={{fontSize:18,fontWeight:800,color:'#DC2626'}}>{incidents}</div><div style={{fontSize:9,color:'#8C9A9E'}}>Incidents</div></div>
+                    </div>
+                  </div>
+                  <div className='section-label' style={{marginBottom:8}}>Activity History</div>
+                  <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
+                    <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
+                      <th style={th}>Date</th><th style={th}>Trail</th><th style={th}>Hikers</th><th style={th}>Duration</th><th style={th}>Nationality</th><th style={th}>Incidents</th><th style={{...th,textAlign:'center'}}>Status</th>
+                    </tr></thead>
+                    <tbody>{rl.map(l=>(<tr key={l.id} style={{borderBottom:'1px solid var(--border)'}}>
+                      <td style={{...td,fontSize:10}}>{l.date}</td>
+                      <td style={td}>{l.trailName}</td>
+                      <td style={{...td,textAlign:'center',fontWeight:700}}>{l.hikers}</td>
+                      <td style={{...td,fontSize:10}}>{l.duration}min</td>
+                      <td style={{...td,fontSize:10}}>{l.nationality}</td>
+                      <td style={{...td,fontSize:10,color:l.incidentReport&&l.incidentReport!=='None'?'#DC2626':'inherit'}}>{l.incidentReport&&l.incidentReport!=='None'?'⚠ Yes':'None'}</td>
+                      <td style={{...td,textAlign:'center'}}><span className={`badge ${l.status==='Approved'?'badge-green':l.status==='Rejected'?'badge-red':l.status==='Validated'?'badge-blue':'badge-gold'}`} style={{fontSize:9}}>{l.status}</span></td>
+                    </tr>))}</tbody></table></div>
+                  <div style={{display:'flex',gap:6,marginTop:12}}>
+                    <button className='btn-sm' style={{background:'#4B471A',color:'#fff',fontSize:10}} onClick={()=>{const rows=rl.map(l=>[l.date,l.trailName,l.hikers,l.nationality,l.status].join(',')).join('\n');const b=new Blob(['Date,Trail,Hikers,Nationality,Status\n'+rows],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=profileRanger.replace(/\s/g,'_')+'_performance.csv';a.click()}}>⬇ Export Performance</button>
+                  </div>
+                </div>)
+              })()}
+              {!profileRanger&&<div style={{textAlign:'center',padding:32,color:'#8C9A9E',fontSize:12}}>Select a ranger to view their profile</div>}
+            </>)}
+          </div>);
+        })() : null}
+      </div>);
+    })()}
 
     {/* === MAINTENANCE === */}
     {tab==='maintenance'&&(<div>
@@ -637,233 +1068,275 @@ export default function DARO(){
 
     {/* === MODAL FORMS === */}
     {sf.dest&&(()=>{
-      const [f,setF]=useState({name:'',cat:'Hiking'as DestCat,diff:'Medium'as Difficulty,gpsLat:0,gpsLng:0,image:'',safety:'',hours:'06:00-18:00',status:'Active'as DestStatus,desc:'',loc:'',contact:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,dest:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Destination</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} placeholder='Name'/>
-          <select className='form-select' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value as DestCat}))}>{CATS.map(c=><option key={c}>{c}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fDest.name} onChange={e=>setFDest(p=>({...p,name:e.target.value}))} placeholder='Name'/>
+          <select className='form-select' style={{fontSize:12}} value={fDest.cat} onChange={e=>setFDest(p=>({...p,cat:e.target.value as DestCat}))}>{CATS.map(c=><option key={c}>{c}</option>)}</select>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.diff} onChange={e=>setF(p=>({...p,diff:e.target.value as Difficulty}))}>{DIFFS.map(d=><option key={d}>{d}</option>)}</select>
-          <select className='form-select' style={{fontSize:12}} value={f.status} onChange={e=>setF(p=>({...p,status:e.target.value as DestStatus}))}><option>Active</option><option>Inactive</option></select>
+          <select className='form-select' style={{fontSize:12}} value={fDest.diff} onChange={e=>setFDest(p=>({...p,diff:e.target.value as Difficulty}))}>{DIFFS.map(d=><option key={d}>{d}</option>)}</select>
+          <select className='form-select' style={{fontSize:12}} value={fDest.status} onChange={e=>setFDest(p=>({...p,status:e.target.value as DestStatus}))}><option>Active</option><option>Inactive</option></select>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' type='number' step='0.001' style={{fontSize:12}} value={f.gpsLat||''} onChange={e=>setF(p=>({...p,gpsLat:Number(e.target.value)}))} placeholder='Latitude'/>
-          <input className='form-input' type='number' step='0.001' style={{fontSize:12}} value={f.gpsLng||''} onChange={e=>setF(p=>({...p,gpsLng:Number(e.target.value)}))} placeholder='Longitude'/>
+          <input className='form-input' type='number' step='0.001' style={{fontSize:12}} value={fDest.gpsLat||''} onChange={e=>setFDest(p=>({...p,gpsLat:Number(e.target.value)}))} placeholder='Latitude'/>
+          <input className='form-input' type='number' step='0.001' style={{fontSize:12}} value={fDest.gpsLng||''} onChange={e=>setFDest(p=>({...p,gpsLng:Number(e.target.value)}))} placeholder='Longitude'/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.loc} onChange={e=>setF(p=>({...p,loc:e.target.value}))} placeholder='Location'/>
-          <input className='form-input' style={{fontSize:12}} value={f.hours} onChange={e=>setF(p=>({...p,hours:e.target.value}))} placeholder='Hours'/>
+          <input className='form-input' style={{fontSize:12}} value={fDest.loc} onChange={e=>setFDest(p=>({...p,loc:e.target.value}))} placeholder='Location'/>
+          <input className='form-input' style={{fontSize:12}} value={fDest.hours} onChange={e=>setFDest(p=>({...p,hours:e.target.value}))} placeholder='Hours'/>
         </div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.safety} onChange={e=>setF(p=>({...p,safety:e.target.value}))} placeholder='Safety Info'/>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fDest.contact} onChange={e=>setFDest(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={fDest.desc} onChange={e=>setFDest(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={fDest.safety} onChange={e=>setFDest(p=>({...p,safety:e.target.value}))} placeholder='Safety Info'/>
+        <FileUpload files={fDest.files} setFiles={(fn)=>setFDest(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,dest:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='DEST-'+String(ds.length+1).padStart(3,'0');setDs(prev=>[{id,...f,created:today()}as Dest2,...prev]);setSf(p=>({...p,dest:false}))}}>Create</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fDest.name)return;const id='DEST-'+String(ds.length+1).padStart(3,'0');setDs(prev=>[{id,...fDest,created:today()}as Dest2,...prev]);setSf(p=>({...p,dest:false}))}}>Create</button>
         </div>
       </div></div>)})()}
 
     {sf.ranger&&(()=>{
-      const [f,setF]=useState({name:'',empId:'',contact:'',area:'',trails:'',status:'Available'as RangerStatus,description:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,ranger:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Ranger</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} placeholder='Name'/>
-          <input className='form-input' style={{fontSize:12}} value={f.empId} onChange={e=>setF(p=>({...p,empId:e.target.value}))} placeholder='Employee ID'/>
+          <input className='form-input' style={{fontSize:12}} value={fRanger.name} onChange={e=>setFRanger(p=>({...p,name:e.target.value}))} placeholder='Name'/>
+          <input className='form-input' style={{fontSize:12}} value={fRanger.empId} onChange={e=>setFRanger(p=>({...p,empId:e.target.value}))} placeholder='Employee ID'/>
         </div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.area} onChange={e=>setF(p=>({...p,area:e.target.value}))} placeholder='Assigned Area'/>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.trails} onChange={e=>setF(p=>({...p,trails:e.target.value}))} placeholder='Assigned Trails'/>
-        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fRanger.contact} onChange={e=>setFRanger(p=>({...p,contact:e.target.value}))} placeholder='Contact'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fRanger.area} onChange={e=>setFRanger(p=>({...p,area:e.target.value}))} placeholder='Assigned Area'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fRanger.trails} onChange={e=>setFRanger(p=>({...p,trails:e.target.value}))} placeholder='Assigned Trails'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fRanger.description} onChange={e=>setFRanger(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={fRanger.files} setFiles={(fn)=>setFRanger(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,ranger:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='RNG-'+String(rs.length+1).padStart(3,'0');setRs(prev=>[{id,...f}as Ranger2,...prev]);setSf(p=>({...p,ranger:false}))}}>Add</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fRanger.name)return;const id='RNG-'+String(rs.length+1).padStart(3,'0');setRs(prev=>[{id,...fRanger}as Ranger2,...prev]);setSf(p=>({...p,ranger:false}))}}>Add</button>
         </div>
       </div></div>)})()}
 
     {sf.rlog&&(()=>{
-      const [f,setF]=useState({rid:'',trail:'',advType:'Hiking',visitors:0,incidents:'',safetyObs:'',wildlifeObs:'',maintReqs:'',notes:'',description:'',date:today(),files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,rlog:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Ranger Log</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.rid} onChange={e=>setF(p=>({...p,rid:e.target.value}))}><option value=''>Select Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
-          <input className='form-input' style={{fontSize:12}} value={f.trail} onChange={e=>setF(p=>({...p,trail:e.target.value}))} placeholder='Trail Name'/>
+          <select className='form-select' style={{fontSize:12}} value={fRlog.rid} onChange={e=>setFRlog(p=>({...p,rid:e.target.value}))}><option value=''>Select Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fRlog.trail} onChange={e=>setFRlog(p=>({...p,trail:e.target.value}))} placeholder='Trail Name'/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.advType} onChange={e=>setF(p=>({...p,advType:e.target.value}))}>{CATS.map(c=><option key={c}>{c}</option>)}</select>
-          <input className='form-input' type='number' style={{fontSize:12}} value={f.visitors||''} onChange={e=>setF(p=>({...p,visitors:Number(e.target.value)}))} placeholder='Visitor Count'/>
+          <select className='form-select' style={{fontSize:12}} value={fRlog.advType} onChange={e=>setFRlog(p=>({...p,advType:e.target.value}))}>{CATS.map(c=><option key={c}>{c}</option>)}</select>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fRlog.visitors||''} onChange={e=>setFRlog(p=>({...p,visitors:Number(e.target.value)}))} placeholder='Visitor Count'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.incidents} onChange={e=>setF(p=>({...p,incidents:e.target.value}))} placeholder='Incident Reports'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.safetyObs} onChange={e=>setF(p=>({...p,safetyObs:e.target.value}))} placeholder='Safety Observations'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.wildlifeObs} onChange={e=>setF(p=>({...p,wildlifeObs:e.target.value}))} placeholder='Wildlife Observations'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={f.maintReqs} onChange={e=>setF(p=>({...p,maintReqs:e.target.value}))} placeholder='Maintenance Requests'/>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:50}} value={f.notes} onChange={e=>setF(p=>({...p,notes:e.target.value}))} placeholder='Daily Notes'/>
-        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={fRlog.incidents} onChange={e=>setFRlog(p=>({...p,incidents:e.target.value}))} placeholder='Incident Reports'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={fRlog.safetyObs} onChange={e=>setFRlog(p=>({...p,safetyObs:e.target.value}))} placeholder='Safety Observations'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={fRlog.wildlifeObs} onChange={e=>setFRlog(p=>({...p,wildlifeObs:e.target.value}))} placeholder='Wildlife Observations'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:40}} value={fRlog.maintReqs} onChange={e=>setFRlog(p=>({...p,maintReqs:e.target.value}))} placeholder='Maintenance Requests'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:50}} value={fRlog.notes} onChange={e=>setFRlog(p=>({...p,notes:e.target.value}))} placeholder='Daily Notes'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fRlog.description} onChange={e=>setFRlog(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={fRlog.files} setFiles={(fn)=>setFRlog(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,rlog:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.rid||!f.trail)return;const id='RLOG-'+String(rls.length+1).padStart(3,'0');setRls(prev=>[{id,...f,date:today()}as RLog,...prev]);setSf(p=>({...p,rlog:false}))}}>Save</button>
+          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!fRlog.rid||!fRlog.trail)return;const id='RLOG-'+String(rls.length+1).padStart(3,'0');setRls(prev=>[{id,...fRlog,date:today()}as RLog,...prev]);setSf(p=>({...p,rlog:false}))}}>Save</button>
         </div>
       </div></div>)})()}
 
     {sf.maint&&(()=>{
-      const [f,setF]=useState({did:'',title:'',desc:'',rangerId:'',pri:'Medium'as MaintP,status:'Open'as MaintS,compDate:'',photos:'',cost:0,loc:'',created:today(),files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,maint:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Maintenance Request</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.did} onChange={e=>setF(p=>({...p,did:e.target.value}))}><option value=''>Select Destination</option>{ds.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
-          <input className='form-input' style={{fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Title'/>
+          <select className='form-select' style={{fontSize:12}} value={fMaint.did} onChange={e=>setFMaint(p=>({...p,did:e.target.value}))}><option value=''>Select Destination</option>{ds.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fMaint.title} onChange={e=>setFMaint(p=>({...p,title:e.target.value}))} placeholder='Title'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:6,fontSize:12,minHeight:50}} value={fMaint.desc} onChange={e=>setFMaint(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.rangerId} onChange={e=>setF(p=>({...p,rangerId:e.target.value}))}><option value=''>Assign Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
-          <select className='form-select' style={{fontSize:12}} value={f.pri} onChange={e=>setF(p=>({...p,pri:e.target.value as MaintP}))}>{MPRI.map(p=><option key={p}>{p}</option>)}</select>
+          <select className='form-select' style={{fontSize:12}} value={fMaint.rangerId} onChange={e=>setFMaint(p=>({...p,rangerId:e.target.value}))}><option value=''>Assign Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <select className='form-select' style={{fontSize:12}} value={fMaint.pri} onChange={e=>setFMaint(p=>({...p,pri:e.target.value as MaintP}))}>{MPRI.map(p=><option key={p}>{p}</option>)}</select>
         </div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.loc} onChange={e=>setF(p=>({...p,loc:e.target.value}))} placeholder='Location'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fMaint.loc} onChange={e=>setFMaint(p=>({...p,loc:e.target.value}))} placeholder='Location'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}>
-          <input className='form-input' type='number' style={{fontSize:12}} value={f.cost||''} onChange={e=>setF(p=>({...p,cost:Number(e.target.value)}))} placeholder='Cost (AED)'/>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fMaint.cost||''} onChange={e=>setFMaint(p=>({...p,cost:Number(e.target.value)}))} placeholder='Cost (AED)'/>
         </div>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <FileUpload files={fMaint.files} setFiles={(fn)=>setFMaint(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,maint:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.did||!f.title)return;const id='MAINT-'+String(ms.length+1).padStart(3,'0');setMs(prev=>[{id,...f}as Maint2,...prev]);setSf(p=>({...p,maint:false}))}}>Create</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fMaint.did||!fMaint.title)return;const id='MAINT-'+String(ms.length+1).padStart(3,'0');setMs(prev=>[{id,...fMaint}as Maint2,...prev]);setSf(p=>({...p,maint:false}))}}>Create</button>
         </div>
       </div></div>)})()}
 
     {sf.inv&&(()=>{
-      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'Signage',desc:'',status:'Pending'as'Paid'|'Pending'|'Overdue',did:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,inv:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Invoice</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.vendor} onChange={e=>setF(p=>({...p,vendor:e.target.value}))} placeholder='Vendor Name'/>
-          <input className='form-input' type='number' style={{fontSize:12}} value={f.amount||''} onChange={e=>setF(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount'/>
+          <input className='form-input' style={{fontSize:12}} value={fInv.vendor} onChange={e=>setFInv(p=>({...p,vendor:e.target.value}))} placeholder='Vendor Name'/>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fInv.amount||''} onChange={e=>setFInv(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount'/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' type='date' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
-          <input className='form-input' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+          <input className='form-input' type='date' style={{fontSize:12}} value={fInv.date} onChange={e=>setFInv(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fInv.cat} onChange={e=>setFInv(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={fInv.desc} onChange={e=>setFInv(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={fInv.files} setFiles={(fn)=>setFInv(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,inv:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.vendor)return;const id='INV-'+String(ivs.length+1).padStart(3,'0');setIvs(prev=>[{id,...f}as Invoice2,...prev]);setSf(p=>({...p,inv:false}))}}>Create</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fInv.vendor)return;const id='INV-'+String(ivs.length+1).padStart(3,'0');setIvs(prev=>[{id,...fInv}as Invoice2,...prev]);setSf(p=>({...p,inv:false}))}}>Create</button>
         </div>
       </div></div>)})()}
 
     {sf.exp&&(()=>{
-      const [f,setF]=useState({vendor:'',amount:0,date:today(),cat:'',desc:'',did:'',iid:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,exp:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Expense</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.vendor} onChange={e=>setF(p=>({...p,vendor:e.target.value}))} placeholder='Vendor'/>
-          <input className='form-input' type='number' style={{fontSize:12}} value={f.amount||''} onChange={e=>setF(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount'/>
+          <input className='form-input' style={{fontSize:12}} value={fExp.vendor} onChange={e=>setFExp(p=>({...p,vendor:e.target.value}))} placeholder='Vendor'/>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fExp.amount||''} onChange={e=>setFExp(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount'/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' type='date' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
-          <input className='form-input' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+          <input className='form-input' type='date' style={{fontSize:12}} value={fExp.date} onChange={e=>setFExp(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fExp.cat} onChange={e=>setFExp(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={fExp.desc} onChange={e=>setFExp(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={fExp.files} setFiles={(fn)=>setFExp(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#A85622" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,exp:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.vendor)return;const id='EXP-'+String(exs.length+1).padStart(3,'0');setExs(prev=>[{id,...f}as Expense2,...prev]);setSf(p=>({...p,exp:false}))}}>Add</button>
+          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!fExp.vendor)return;const id='EXP-'+String(exs.length+1).padStart(3,'0');setExs(prev=>[{id,...fExp}as Expense2,...prev]);setSf(p=>({...p,exp:false}))}}>Add</button>
         </div>
       </div></div>)})()}
 
     {sf.vnd&&(()=>{
-      const [f,setF]=useState({name:'',contact:'',email:'',phone:'',cat:'',description:'',files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,vnd:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Vendor</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} placeholder='Company Name'/>
-          <input className='form-input' style={{fontSize:12}} value={f.contact} onChange={e=>setF(p=>({...p,contact:e.target.value}))} placeholder='Contact Person'/>
+          <input className='form-input' style={{fontSize:12}} value={fVnd.name} onChange={e=>setFVnd(p=>({...p,name:e.target.value}))} placeholder='Company Name'/>
+          <input className='form-input' style={{fontSize:12}} value={fVnd.contact} onChange={e=>setFVnd(p=>({...p,contact:e.target.value}))} placeholder='Contact Person'/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}>
-          <input className='form-input' style={{fontSize:12}} value={f.email} onChange={e=>setF(p=>({...p,email:e.target.value}))} placeholder='Email'/>
-          <input className='form-input' style={{fontSize:12}} value={f.phone} onChange={e=>setF(p=>({...p,phone:e.target.value}))} placeholder='Phone'/>
+          <input className='form-input' style={{fontSize:12}} value={fVnd.email} onChange={e=>setFVnd(p=>({...p,email:e.target.value}))} placeholder='Email'/>
+          <input className='form-input' style={{fontSize:12}} value={fVnd.phone} onChange={e=>setFVnd(p=>({...p,phone:e.target.value}))} placeholder='Phone'/>
         </div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
-        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={f.description} onChange={e=>setF(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#005172" />
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fVnd.cat} onChange={e=>setFVnd(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+        <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fVnd.description} onChange={e=>setFVnd(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
+        <FileUpload files={fVnd.files} setFiles={(fn)=>setFVnd(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#005172" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,vnd:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>{if(!f.name)return;const id='VND-'+String(vns.length+1).padStart(3,'0');setVns(prev=>[{id,...f}as Vendor2,...prev]);setSf(p=>({...p,vnd:false}))}}>Add</button>
+          <button className='btn-sm' style={{background:'#005172',color:'#fff'}} onClick={()=>{if(!fVnd.name)return;const id='VND-'+String(vns.length+1).padStart(3,'0');setVns(prev=>[{id,...fVnd}as Vendor2,...prev]);setSf(p=>({...p,vnd:false}))}}>Add</button>
         </div>
       </div></div>)})()}
 
     {sf.event&&(()=>{
-      const [f,setF]=useState({title:'',date:today(),desc:'',type:'Ranger Schedule',allDay:false,files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,event:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Event</div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Event Title'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fEvent.title} onChange={e=>setFEvent(p=>({...p,title:e.target.value}))} placeholder='Event Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' type='date' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
-          <select className='form-select' style={{fontSize:12}} value={f.type} onChange={e=>setF(p=>({...p,type:e.target.value}))}><option>Ranger Schedule</option><option>Maintenance</option><option>Adventure Event</option><option>Inspection</option><option>Deadline</option><option>Reminder</option></select>
+          <input className='form-input' type='date' style={{fontSize:12}} value={fEvent.date} onChange={e=>setFEvent(p=>({...p,date:e.target.value}))}/>
+          <select className='form-select' style={{fontSize:12}} value={fEvent.type} onChange={e=>setFEvent(p=>({...p,type:e.target.value}))}><option>Ranger Schedule</option><option>Maintenance</option><option>Adventure Event</option><option>Inspection</option><option>Deadline</option><option>Reminder</option></select>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.desc} onChange={e=>setF(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={fEvent.desc} onChange={e=>setFEvent(p=>({...p,desc:e.target.value}))} placeholder='Description'/>
+        <FileUpload files={fEvent.files} setFiles={(fn)=>setFEvent(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,event:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.title)return;const id='CEVT-'+String(evs.length+1).padStart(3,'0');setEvs(prev=>[{id,...f}as CalEv2,...prev]);setSf(p=>({...p,event:false}))}}>Add</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fEvent.title)return;const id='CEVT-'+String(evs.length+1).padStart(3,'0');setEvs(prev=>[{id,...fEvent}as CalEv2,...prev]);setSf(p=>({...p,event:false}))}}>Add</button>
         </div>
       </div></div>)})()}
 
     {sf.doc&&(()=>{
-      const [f,setF]=useState({name:'',dest2:'',cat:'',notes:'',file:null as File|null,files:[]as Attachment[]});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,doc:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>Upload Document</div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.name} onChange={e=>setF(p=>({...p,name:e.target.value}))} placeholder='File Name'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fDoc.name} onChange={e=>setFDoc(p=>({...p,name:e.target.value}))} placeholder='File Name'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <select className='form-select' style={{fontSize:12}} value={f.dest2} onChange={e=>setF(p=>({...p,dest2:e.target.value}))}><option value=''>All Destinations</option>{ds.map(d=><option key={d.id} value={d.name}>{d.name}</option>)}</select>
-          <input className='form-input' style={{fontSize:12}} value={f.cat} onChange={e=>setF(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
+          <select className='form-select' style={{fontSize:12}} value={fDoc.dest2} onChange={e=>setFDoc(p=>({...p,dest2:e.target.value}))}><option value=''>All Destinations</option>{ds.map(d=><option key={d.id} value={d.name}>{d.name}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fDoc.cat} onChange={e=>setFDoc(p=>({...p,cat:e.target.value}))} placeholder='Category'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={f.notes} onChange={e=>setF(p=>({...p,notes:e.target.value}))} placeholder='Notes'/>
-        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} onChange={e=>{const file=e.target.files?.[0];if(file){setF(p=>({...p,file,name:p.name||file.name}))}}} accept='.pdf,.xls,.xlsx,.doc,.docx'/>
-        <FileUpload files={f.files} setFiles={(fn)=>setF(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
+        <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:50}} value={fDoc.notes} onChange={e=>setFDoc(p=>({...p,notes:e.target.value}))} placeholder='Notes'/>
+        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} onChange={e=>{const file=e.target.files?.[0];if(file){setFDoc(p=>({...p,file,name:p.name||file.name}))}}} accept='.pdf,.xls,.xlsx,.doc,.docx'/>
+        <FileUpload files={fDoc.files} setFiles={(fn)=>setFDoc(p=>({...p,files:typeof fn==='function'?fn(p.files):fn}))} color="#4B471A" />
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,doc:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!f.file||!f.name)return;const reader=new FileReader();reader.onload=()=>{const id='DOC-'+String(dcs.length+1).padStart(3,'0');setDcs(prev=>[{id,name:f.name,size:f.file!.size,type:f.file!.name.split('.').pop()||'',upAt:today(),upBy:un,dest2:f.dest2,cat:f.cat,notes:f.notes,ver:1,dataUrl:reader.result as string},...prev]);setF({name:'',dest2:'',cat:'',notes:'',file:null,files:[]})};reader.readAsDataURL(f.file);setSf(p=>({...p,doc:false}))}}>Upload</button>
+          <button className='btn-sm' style={{background:'#4B471A',color:'#fff'}} onClick={()=>{if(!fDoc.file||!fDoc.name)return;const reader=new FileReader();reader.onload=()=>{const id='DOC-'+String(dcs.length+1).padStart(3,'0');setDcs(prev=>[{id,name:fDoc.name,size:fDoc.file!.size,type:fDoc.file!.name.split('.').pop()||'',upAt:today(),upBy:un,dest2:fDoc.dest2,cat:fDoc.cat,notes:fDoc.notes,ver:1,dataUrl:reader.result as string},...prev]);setFDoc({name:'',dest2:'',cat:'',notes:'',file:null,files:[]})};reader.readAsDataURL(fDoc.file);setSf(p=>({...p,doc:false}))}}>Upload</button>
         </div>
       </div></div>)})()}
 
     {sf.warn&&(()=>{
-      const [f,setF]=useState({title:'',person:'',date:today(),reason:'',file:'',fileName:''});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,warn:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14,color:'#A85622'}}>⚠ New Warning</div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Warning Title'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fWarn.title} onChange={e=>setFWarn(p=>({...p,title:e.target.value}))} placeholder='Warning Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
-          <input type='date' className='form-input' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fWarn.person} onChange={e=>setFWarn(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
+          <input type='date' className='form-input' style={{fontSize:12}} value={fWarn.date} onChange={e=>setFWarn(p=>({...p,date:e.target.value}))}/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.reason} onChange={e=>setF(p=>({...p,reason:e.target.value}))} placeholder='Reason for warning'/>
-        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setF(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={fWarn.reason} onChange={e=>setFWarn(p=>({...p,reason:e.target.value}))} placeholder='Reason for warning'/>
+        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setFWarn(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,warn:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!f.title||!f.person)return;setWarns(prev=>[{...f,id:'WARN-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,warn:false}))}}>Save</button>
+          <button className='btn-sm' style={{background:'#A85622',color:'#fff'}} onClick={()=>{if(!fWarn.title||!fWarn.person)return;setWarns(prev=>[{...fWarn,id:'WARN-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,warn:false}))}}>Save</button>
         </div>
       </div></div>)})()}
 
     {sf.fine&&(()=>{
-      const [f,setF]=useState({title:'',person:'',date:today(),amount:0,reason:'',file:'',fileName:''});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,fine:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:16,padding:20}}>
         <div style={{fontSize:16,fontWeight:700,marginBottom:14,color:'#C53030'}}>💰 New Fine</div>
-        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Fine Title'/>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fFine.title} onChange={e=>setFFine(p=>({...p,title:e.target.value}))} placeholder='Fine Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
-          <input type='date' className='form-input' style={{fontSize:12}} value={f.date} onChange={e=>setF(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fFine.person} onChange={e=>setFFine(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
+          <input type='date' className='form-input' style={{fontSize:12}} value={fFine.date} onChange={e=>setFFine(p=>({...p,date:e.target.value}))}/>
         </div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
-          <input className='form-input' type='number' style={{fontSize:12}} value={f.amount||''} onChange={e=>setF(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount (AED)'/>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fFine.amount||''} onChange={e=>setFFine(p=>({...p,amount:Number(e.target.value)}))} placeholder='Amount (AED)'/>
         </div>
-        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={f.reason} onChange={e=>setF(p=>({...p,reason:e.target.value}))} placeholder='Reason for fine'/>
-        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setF(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:60}} value={fFine.reason} onChange={e=>setFFine(p=>({...p,reason:e.target.value}))} placeholder='Reason for fine'/>
+        <input type='file' className='form-input' style={{width:'100%',marginBottom:12,fontSize:12}} accept='.pdf,.xls,.xlsx,.csv' onChange={e=>{const fl=e.target.files?.[0];if(fl){const reader=new FileReader();reader.onload=()=>setFFine(p=>({...p,file:reader.result as string,fileName:fl.name}));reader.readAsDataURL(fl)}}}/>
         <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
           <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,fine:false}))}>Cancel</button>
-          <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(!f.title||!f.person)return;setFines(prev=>[{...f,id:'FINE-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,fine:false}))}}>Save</button>
+          <button className='btn-sm' style={{background:'#C53030',color:'#fff'}} onClick={()=>{if(!fFine.title||!fFine.person)return;setFines(prev=>[{...fFine,id:'FINE-'+uid(),issuedBy:un},...prev]);setSf(p=>({...p,fine:false}))}}>Save</button>
+        </div>
+      </div></div>)})()}
+
+    {sf.visitor&&(()=>{
+      return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,visitor:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14}}>New Visitor Record</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.hikerName} onChange={e=>setFVisitor(p=>({...p,hikerName:e.target.value}))} placeholder='Hiker Name'/>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.nationality} onChange={e=>setFVisitor(p=>({...p,nationality:e.target.value}))} placeholder='Nationality'/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.contact} onChange={e=>setFVisitor(p=>({...p,contact:e.target.value}))} placeholder='Contact Number'/>
+          <input className='form-input' type='number' style={{fontSize:12}} value={fVisitor.hikers||''} onChange={e=>setFVisitor(p=>({...p,hikers:Number(e.target.value)}))} placeholder='No. of Hikers'/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <select className='form-select' style={{fontSize:12}} value={fVisitor.rangerId} onChange={e=>{const r=rs.find(x=>x.id===e.target.value);setFVisitor(p=>({...p,rangerId:e.target.value,rangerName:r?.name||''}))}}><option value=''>Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.trail} onChange={e=>setFVisitor(p=>({...p,trail:e.target.value}))} placeholder='Trail Name'/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' type='date' style={{fontSize:12}} value={fVisitor.date} onChange={e=>setFVisitor(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.gps} onChange={e=>setFVisitor(p=>({...p,gps:e.target.value}))} placeholder='GPS Coordinates'/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.checkIn} onChange={e=>setFVisitor(p=>({...p,checkIn:e.target.value}))} placeholder='Check-in (HH:MM)'/>
+          <input className='form-input' style={{fontSize:12}} value={fVisitor.checkOut} onChange={e=>setFVisitor(p=>({...p,checkOut:e.target.value}))} placeholder='Check-out (HH:MM)'/>
+        </div>
+        <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
+          <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,visitor:false}))}>Cancel</button>
+          <button className='btn-sm' style={{background:'#1A6B4A',color:'#fff'}} onClick={()=>{if(!fVisitor.hikerName||!fVisitor.rangerId)return;setVisitors(prev=>[{id:'VIS-'+uid(),...fVisitor,photos:''},...prev]);setSf(p=>({...p,visitor:false}))}}>Save</button>
+        </div>
+      </div></div>)})()}
+
+    {sf.incident&&(()=>{
+      return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,incident:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:16,padding:20}}>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color:'#DC2626'}}>Report Incident</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <select className='form-select' style={{fontSize:12}} value={fIncident.rangerId} onChange={e=>{const r=rs.find(x=>x.id===e.target.value);setFIncident(p=>({...p,rangerId:e.target.value,rangerName:r?.name||''}))}}><option value=''>Ranger</option>{rs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+          <input className='form-input' style={{fontSize:12}} value={fIncident.trail} onChange={e=>setFIncident(p=>({...p,trail:e.target.value}))} placeholder='Trail Name'/>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' style={{fontSize:12}} value={fIncident.type} onChange={e=>setFIncident(p=>({...p,type:e.target.value}))} placeholder='Incident Type'/>
+          <select className='form-select' style={{fontSize:12}} value={fIncident.severity} onChange={e=>setFIncident(p=>({...p,severity:e.target.value as any}))}><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+          <input className='form-input' type='date' style={{fontSize:12}} value={fIncident.date} onChange={e=>setFIncident(p=>({...p,date:e.target.value}))}/>
+          <input className='form-input' style={{fontSize:12}} value={fIncident.time} onChange={e=>setFIncident(p=>({...p,time:e.target.value}))} placeholder='Time'/>
+        </div>
+        <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={fIncident.location} onChange={e=>setFIncident(p=>({...p,location:e.target.value}))} placeholder='Location'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:8,fontSize:12,minHeight:60}} value={fIncident.description} onChange={e=>setFIncident(p=>({...p,description:e.target.value}))} placeholder='Incident Description'/>
+        <textarea className='form-input' style={{width:'100%',marginBottom:12,fontSize:12,minHeight:50}} value={fIncident.actionsTaken} onChange={e=>setFIncident(p=>({...p,actionsTaken:e.target.value}))} placeholder='Actions Taken'/>
+        <div style={{display:'flex',gap:8,justifyContent:'flex-end'}}>
+          <button className='btn-sm' style={{background:'#6B7280',color:'#fff'}} onClick={()=>setSf(p=>({...p,incident:false}))}>Cancel</button>
+          <button className='btn-sm' style={{background:'#DC2626',color:'#fff'}} onClick={()=>{if(!fIncident.description||!fIncident.rangerId)return;setIncidents(prev=>[{id:'INC-'+uid(),...fIncident,status:'Open',reportedBy:un,photos:''},...prev]);setSf(p=>({...p,incident:false}))}}>Submit</button>
         </div>
       </div></div>)})()}
       </div>

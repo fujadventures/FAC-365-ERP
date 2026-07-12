@@ -1,0 +1,742 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useERP } from '@/context/ERPContext';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import { SUPPLIERS, ORG_DEPARTMENTS_FINANCE } from '@/data/finance';
+
+interface Quotation {
+  id: string;
+  vendor: string;
+  price: number;
+  deliveryDays: number;
+  warranty: string;
+  attachmentName: string;
+  attachmentData: string;
+  selected: boolean;
+}
+
+interface LineItem {
+  name: string;
+  description: string;
+  qty: number;
+  unitPrice: number;
+}
+
+interface PR {
+  id: string;
+  dept: string;
+  requester: string;
+  requesterName: string;
+  date: string;
+  items: LineItem[];
+  totalEstimated: number;
+  requiredDate: string;
+  priority: 'Low' | 'Medium' | 'High' | 'Urgent';
+  justification: string;
+  status: string;
+  quotations: Quotation[];
+  singleSourceJustification: string;
+  singleSourceApproved: boolean;
+  mgrApproval: string;
+  mgrApprovedBy: string;
+  mgrComment: string;
+  selectedVendor: string;
+  finApproval: string;
+  finApprovedBy: string;
+  finComment: string;
+  lpoNumber: string;
+  lpoDate: string;
+  lpoTotal: number;
+  deliveryNote: string;
+  grnRef: string;
+  goodsStatus: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  invoiceAmount: number;
+  invoiceVat: number;
+  invoiceFile: string;
+  invoiceVerified: boolean;
+  paymentVoucher: string;
+  paymentDate: string;
+  paymentMethod: string;
+  paymentRef: string;
+  paidAmount: number;
+  closedDate: string;
+  attachments: Attachment[];
+}
+
+const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
+const today = () => new Date().toISOString().slice(0, 10);
+
+const LS_KEY = 'procurement_v1';
+
+const load = (): PR[] => {
+  if (typeof window === 'undefined') return [];
+  try { const d = localStorage.getItem(LS_KEY); return d ? JSON.parse(d) : []; } catch { return []; }
+};
+const save = (d: PR[]) => {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) { console.error('Procurement save failed:', e); alert('Storage full. Remove old attachments or limit file sizes.'); }
+};
+
+const fc = (n: number) => 'AED ' + n.toLocaleString('en-AE');
+
+const statusBadge = (s: string) => {
+  const m: Record<string, string> = {
+    Draft: 'badge-gray', 'Quotations Pending': 'badge-blue', 'Manager Approval': 'badge-gold',
+    'Finance Review': 'badge-gold', 'LPO Generated': 'badge-green', 'Goods Received': 'badge-blue',
+    'Invoice Submitted': 'badge-blue', 'Invoice Verified': 'badge-green', 'Payment Approved': 'badge-gold',
+    Paid: 'badge-green', Closed: 'badge-gray', Rejected: 'badge-red',
+  };
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
+};
+
+const priorityColor = (p: string) => p === 'Urgent' ? '#DC2626' : p === 'High' ? '#EA580C' : p === 'Medium' ? '#F59E0B' : '#6B7280';
+
+const LPO_CATEGORIES = ['IT Equipment', 'Safety & Medical', 'Hiking & Climbing', 'Office Supplies', 'Maintenance', 'Services', 'Other'];
+
+export default function Procurement() {
+  const { currentUser } = useERP();
+  const isFinance = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
+  const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
+  const [data, setData] = useState<PR[]>(load);
+  const [tab, setTab] = useState('dashboard');
+  const [showForm, setShowForm] = useState<'' | 'new' | 'quotations' | 'lpo' | 'invoice'>('');
+  const [editId, setEditId] = useState<string | null>(null);
+  const [viewId, setViewId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState('info');
+
+  const persist = (d: PR[]) => { setData(d); save(d); };
+
+  const updatePR = (id: string, upd: Partial<PR>) => persist(data.map(p => p.id === id ? { ...p, ...upd } : p));
+
+  const myReqs = useMemo(() => data.filter(p => p.requester === currentUser?.username), [data, currentUser]);
+  const pendingMgr = useMemo(() => data.filter(p => p.status === 'Manager Approval' && p.mgrApproval === 'Pending'), [data]);
+  const pendingFin = useMemo(() => data.filter(p => p.status === 'Finance Review' && p.finApproval === 'Pending'), [data]);
+  const pendingLpo = useMemo(() => data.filter(p => p.status === 'LPO Generated'), [data]);
+  const pendingInvoice = useMemo(() => data.filter(p => p.status === 'Invoice Submitted' && !p.invoiceVerified), [data]);
+  const pendingPayment = useMemo(() => data.filter(p => p.status === 'Invoice Verified'), [data]);
+
+  const tabs = [
+    { id: 'dashboard', label: 'Dashboard', icon: '' },
+    { id: 'myreqs', label: `My Requests (${myReqs.length})`, icon: '' },
+    ...(isManager ? [{ id: 'approvals', label: `Manager Approvals (${pendingMgr.length})`, icon: '' }] : []),
+    ...(isFinance ? [
+      { id: 'finreview', label: `Finance Review (${pendingFin.length})`, icon: '' },
+      { id: 'lpos', label: `LPOs (${pendingLpo.length})`, icon: '' },
+      { id: 'invoices', label: `Invoices (${pendingInvoice.length})`, icon: '' },
+      { id: 'payments', label: `Payments (${pendingPayment.length})`, icon: '' },
+    ] : []),
+  ];
+
+  const viewReq = data.find(p => p.id === viewId);
+
+  return (
+    <div className="module-content">
+      <ModuleHeader moduleId="procurement" />
+      <nav className="module-nav">
+        {tabs.map(t => (
+          <button key={t.id} className={`module-nav-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      <div id="module-body">
+
+        {/* ─── DASHBOARD ─── */}
+        {tab === 'dashboard' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="section-label"> Procurement Dashboard</div>
+            <div className="card-grid cols-4">
+              <div className="card-sm"><div className="metric-value">{data.length}</div><div className="metric-label">Total Requests</div></div>
+              <div className="card-sm"><div className="metric-value" style={{ color: '#EA580C' }}>{pendingMgr.length}</div><div className="metric-label">Pending Manager Approval</div></div>
+              <div className="card-sm"><div className="metric-value" style={{ color: '#EA580C' }}>{pendingFin.length}</div><div className="metric-label">Pending Finance Review</div></div>
+              <div className="card-sm"><div className="metric-value" style={{ color: '#005172' }}>{data.filter(p => p.status === 'Paid').length}</div><div className="metric-label">Completed (Paid)</div></div>
+            </div>
+            <button className="btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => { setEditId(null); setShowForm('new'); }}> + New Purchase Requisition</button>
+            {data.length === 0 && <div className="empty-state"><div className="empty-title">No procurement requests yet</div><div className="empty-desc">Create a new purchase requisition to start the procurement workflow</div></div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {data.slice(0, 10).map(p => (
+                <div key={p.id} className="card-sm" style={{ cursor: 'pointer', fontSize: 12 }} onClick={() => setViewId(p.id)}>
+                  <div className="flex-between">
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <strong>{p.id}</strong>
+                      <span style={{ color: priorityColor(p.priority), fontWeight: 700, fontSize: 10 }}>{p.priority}</span>
+                      {statusBadge(p.status)}
+                    </div>
+                    <div style={{ display: 'flex', gap: 12, color: 'var(--text-sub)', fontSize: 11 }}>
+                      <span>{p.dept}</span>
+                      <span>{p.requesterName}</span>
+                      <span>{fc(p.totalEstimated)}</span>
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 4, color: 'var(--muted)', fontSize: 11 }}>
+                    Items: {p.items.map(i => i.name).join(', ')} · Required: {p.requiredDate}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ─── MY REQUESTS ─── */}
+        {tab === 'myreqs' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="flex-between">
+              <div className="section-label"> My Purchase Requisitions</div>
+              <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('new'); }}> + New</button>
+            </div>
+            {myReqs.length === 0 && <div className="empty-state"><div className="empty-title">No requests yet</div></div>}
+            {myReqs.map(p => (
+              <div key={p.id} className="card-sm" style={{ cursor: 'pointer', fontSize: 12 }} onClick={() => setViewId(p.id)}>
+                <div className="flex-between">
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <strong>{p.id}</strong>
+                    {statusBadge(p.status)}
+                  </div>
+                  <span style={{ color: 'var(--text-sub)', fontSize: 11 }}>{fc(p.totalEstimated)} · {p.date}</span>
+                </div>
+                <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.items.map(i => `${i.name} x${i.qty}`).join(', ')}</div>
+                {(p.status === 'Draft' || p.status === 'Quotations Pending') && (
+                  <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
+                    <button className="btn-sm" onClick={(e) => { e.stopPropagation(); setEditId(p.id); setShowForm('new'); }}>Edit</button>
+                    {p.status === 'Draft' && <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={(e) => { e.stopPropagation(); updatePR(p.id, { status: 'Quotations Pending' }); }}>Submit for Quotations</button>}
+                    {p.status === 'Quotations Pending' && <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={(e) => { e.stopPropagation(); setEditId(p.id); setShowForm('quotations'); }}>{p.quotations.length}/3 Quotations</button>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ─── MANAGER APPROVALS ─── */}
+        {tab === 'approvals' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="section-label"> Pending Manager Approval</div>
+            {pendingMgr.length === 0 && <div className="empty-state"><div className="empty-title">No pending approvals</div></div>}
+            {pendingMgr.map(p => (
+              <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
+                <div className="flex-between">
+                  <div><strong>{p.id}</strong> · {p.dept} · {p.requesterName} · {fc(p.totalEstimated)}</div>
+                  {statusBadge(p.status)}
+                </div>
+                <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.justification.slice(0, 120)}</div>
+                <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {p.quotations.filter(q => q.vendor).map(q => (
+                    <div key={q.id} style={{ fontSize: 10, padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 4, border: q.selected ? '2px solid #1A6B4A' : '1px solid var(--border)' }}>
+                      {q.vendor}: {fc(q.price)} · {q.deliveryDays}d · {q.warranty}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex-between" style={{ marginTop: 8 }}>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => { const sel = p.quotations.find(q => q.selected); if (!sel) { alert('Select a preferred quotation'); return; } updatePR(p.id, { status: 'Finance Review', mgrApproval: 'Approved', mgrApprovedBy: currentUser?.name || '', mgrComment: '' }); }}>Approve</button>
+                    <button className="btn-sm" style={{ background: '#DC2626', color: '#fff' }} onClick={() => { const c = prompt('Rejection reason:'); if (c !== null) updatePR(p.id, { status: 'Rejected', mgrApproval: 'Rejected', mgrComment: c || '' }); }}>Reject</button>
+                  </div>
+                  <select className="form-select" style={{ fontSize: 10, padding: '2px 6px' }} value={p.quotations.find(q => q.selected)?.id || ''} onChange={e => { const qid = e.target.value; updatePR(p.id, { quotations: p.quotations.map(q => ({ ...q, selected: q.id === qid })), selectedVendor: p.quotations.find(q => q.id === qid)?.vendor || '' }); }}>
+                    <option value="">Select vendor...</option>
+                    {p.quotations.filter(q => q.vendor).map(q => <option key={q.id} value={q.id}>{q.vendor} - {fc(q.price)}</option>)}
+                  </select>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ─── FINANCE REVIEW ─── */}
+        {tab === 'finreview' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="section-label"> Finance Review</div>
+            {pendingFin.length === 0 && <div className="empty-state"><div className="empty-title">No items pending finance review</div></div>}
+            {pendingFin.map(p => (
+              <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
+                <div className="flex-between">
+                  <div><strong>{p.id}</strong> · {p.dept} · {p.requesterName} · Selected: {p.selectedVendor || '—'} · {fc(p.totalEstimated)}</div>
+                  {statusBadge(p.status)}
+                </div>
+                <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.justification.slice(0, 120)}</div>
+                <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+                  <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('lpo'); }}>Generate LPO</button>
+                  <button className="btn-sm" style={{ background: '#DC2626', color: '#fff' }} onClick={() => { const c = prompt('Reason:'); if (c !== null) updatePR(p.id, { status: 'Rejected', finApproval: 'Rejected', finComment: c || '' }); }}>Reject</button>
+                  <button className="btn-sm" onClick={() => { const c = prompt('Request more info:'); if (c !== null) updatePR(p.id, { status: 'Manager Approval', finComment: c || '' }); }}>Request Revision</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ─── LPO MANAGEMENT ─── */}
+        {tab === 'lpos' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="section-label"> LPO Management</div>
+            {data.filter(p => p.lpoNumber).length === 0 && <div className="empty-state"><div className="empty-title">No LPOs generated yet</div></div>}
+            {data.filter(p => p.lpoNumber).map(p => (
+              <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
+                <div className="flex-between">
+                  <div><strong>{p.lpoNumber}</strong> · {p.dept} · {p.selectedVendor} · {fc(p.lpoTotal)}</div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {statusBadge(p.status)}
+                    <span style={{ color: 'var(--muted)', fontSize: 10 }}>{p.lpoDate}</span>
+                  </div>
+                </div>
+                {p.status === 'LPO Generated' && (
+                  <div className="flex-between" style={{ marginTop: 8 }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Awaiting goods receipt</span>
+                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => { const dn = prompt('Delivery Note/GRN ref:'); if (dn) updatePR(p.id, { status: 'Goods Received', deliveryNote: dn, grnRef: dn }); }}>Confirm Goods Received</button>
+                  </div>
+                )}
+                {p.status === 'Goods Received' && (
+                  <div className="flex-between" style={{ marginTop: 8 }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Goods received · GRN: {p.grnRef}</span>
+                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('invoice'); }}>Submit Invoice</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ─── INVOICES ─── */}
+        {tab === 'invoices' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="section-label"> Invoice Verification</div>
+            {data.filter(p => p.status === 'Invoice Submitted' || p.status === 'Invoice Verified').length === 0 && <div className="empty-state"><div className="empty-title">No invoices to verify</div></div>}
+            {data.filter(p => p.status === 'Invoice Submitted' || p.status === 'Invoice Verified').map(p => (
+              <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
+                <div className="flex-between">
+                  <div><strong>{p.lpoNumber}</strong> · {p.selectedVendor} · Invoice: {p.invoiceNumber} · {fc(p.invoiceAmount + p.invoiceVat)}</div>
+                  {statusBadge(p.status)}
+                </div>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-sub)' }}>
+                  3-Way Match: PR {p.id} ↔ LPO {p.lpoNumber} ({fc(p.lpoTotal)}) ↔ Invoice {p.invoiceNumber} ({fc(p.invoiceAmount + p.invoiceVat)})
+                </div>
+                {p.status === 'Invoice Submitted' && (
+                  <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => updatePR(p.id, { status: 'Invoice Verified', invoiceVerified: true })}>Verify & Approve Payment</button>
+                    <button className="btn-sm" style={{ background: '#DC2626', color: '#fff' }} onClick={() => { const c = prompt('Reason:'); if (c !== null) updatePR(p.id, { status: 'Goods Received', finComment: c || '' }); }}>Reject Invoice</button>
+                  </div>
+                )}
+                {p.status === 'Invoice Verified' && (
+                  <div className="flex-between" style={{ marginTop: 8 }}>
+                    <span style={{ fontSize: 11, color: '#1A6B4A' }}>Invoice verified — ready for payment</span>
+                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => {
+                      const pv = prompt('Payment Voucher:'); if (!pv) return;
+                      const pm = prompt('Payment Method (Bank Transfer/Cheque/Cash):') || 'Bank Transfer';
+                      const ref = prompt('Transaction Reference:') || '—';
+                      updatePR(p.id, { status: 'Paid', paymentVoucher: pv, paymentDate: today(), paymentMethod: pm, paymentRef: ref, paidAmount: p.invoiceAmount + p.invoiceVat, closedDate: today() });
+                    }}>Record Payment</button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ─── PAYMENTS ─── */}
+        {tab === 'payments' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="section-label"> Payment History</div>
+            {data.filter(p => p.status === 'Paid' || p.status === 'Closed').length === 0 && <div className="empty-state"><div className="empty-title">No payments recorded</div></div>}
+            {data.filter(p => p.status === 'Paid' || p.status === 'Closed').map(p => (
+              <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
+                <div className="flex-between">
+                  <div><strong>{p.lpoNumber}</strong> · {p.selectedVendor} · Voucher: {p.paymentVoucher}</div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    {statusBadge(p.status)}
+                    <span style={{ fontWeight: 700, color: '#1A6B4A' }}>{fc(p.paidAmount)}</span>
+                  </div>
+                </div>
+                <div style={{ marginTop: 4, fontSize: 10, color: 'var(--text-sub)' }}>
+                  Paid: {p.paymentDate} · Method: {p.paymentMethod} · Ref: {p.paymentRef}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+      </div>
+
+      {/* ─── DETAIL MODAL ─── */}
+      {viewId && viewReq && (
+        <div className="modal-overlay" onClick={() => setViewId(null)}>
+          <div className="form-window" style={{ width: 700, maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
+            <div className="form-head">
+              <div className="form-title"> {viewReq.id} — {viewReq.dept}</div>
+              <button className="form-close" onClick={() => setViewId(null)}>✕</button>
+            </div>
+            <div className="form-body">
+              <nav className="module-nav" style={{ marginBottom: 12 }}>
+                {['info', 'quotations', 'lpo', 'tracking'].map(t => (
+                  <button key={t} className={`module-nav-btn${detailTab === t ? ' active' : ''}`} style={{ fontSize: 11 }} onClick={() => setDetailTab(t)}>{t}</button>
+                ))}
+              </nav>
+              {detailTab === 'info' && (
+                <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div className="flex-between"><strong>Requester:</strong> <span>{viewReq.requesterName}</span></div>
+                  <div className="flex-between"><strong>Department:</strong> <span>{viewReq.dept}</span></div>
+                  <div className="flex-between"><strong>Priority:</strong> <span style={{ color: priorityColor(viewReq.priority) }}>{viewReq.priority}</span></div>
+                  <div className="flex-between"><strong>Status:</strong> {statusBadge(viewReq.status)}</div>
+                  <div className="flex-between"><strong>Total Estimated:</strong> <span>{fc(viewReq.totalEstimated)}</span></div>
+                  <div className="flex-between"><strong>Required Date:</strong> <span>{viewReq.requiredDate}</span></div>
+                  <div><strong>Items:</strong></div>
+                  {viewReq.items.map((it, i) => (
+                    <div key={i} style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 4, fontSize: 11 }}>
+                      {it.name} x{it.qty} @ {fc(it.unitPrice)} = {fc(it.qty * it.unitPrice)}
+                      {it.description && <div style={{ color: 'var(--muted)' }}>{it.description}</div>}
+                    </div>
+                  ))}
+                  <div><strong>Justification:</strong> <div style={{ color: 'var(--text-sub)', marginTop: 4 }}>{viewReq.justification}</div></div>
+                </div>
+              )}
+              {detailTab === 'quotations' && (
+                <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {viewReq.quotations.filter(q => q.vendor).length === 0 && <div className="empty-title">No quotations uploaded</div>}
+                  {viewReq.quotations.filter(q => q.vendor).map(q => (
+                    <div key={q.id} style={{ padding: 8, background: 'var(--row-hover)', borderRadius: 6, border: q.selected ? '2px solid #1A6B4A' : '1px solid var(--border)' }}>
+                      <div className="flex-between">
+                        <strong>{q.vendor}</strong>
+                        {q.selected && <span style={{ color: '#1A6B4A', fontWeight: 700 }}>Selected</span>}
+                      </div>
+                      <div>Price: {fc(q.price)} · Delivery: {q.deliveryDays}d · Warranty: {q.warranty}</div>
+                    </div>
+                  ))}
+                  {viewReq.singleSourceJustification && <div><strong>Single Source Justification:</strong> {viewReq.singleSourceJustification}</div>}
+                </div>
+              )}
+              {detailTab === 'lpo' && (
+                <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {viewReq.lpoNumber ? <>
+                    <div className="flex-between"><strong>LPO Number:</strong> <span>{viewReq.lpoNumber}</span></div>
+                    <div className="flex-between"><strong>LPO Date:</strong> <span>{viewReq.lpoDate}</span></div>
+                    <div className="flex-between"><strong>Vendor:</strong> <span>{viewReq.selectedVendor}</span></div>
+                    <div className="flex-between"><strong>Total:</strong> <span style={{ fontWeight: 700 }}>{fc(viewReq.lpoTotal)}</span></div>
+                    <div className="flex-between"><strong>Delivery Note:</strong> <span>{viewReq.deliveryNote || '—'}</span></div>
+                    <div className="flex-between"><strong>GRN Ref:</strong> <span>{viewReq.grnRef || '—'}</span></div>
+                  </> : <div className="empty-title">LPO not yet generated</div>}
+                </div>
+              )}
+              {detailTab === 'tracking' && (
+                <div style={{ fontSize: 12 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {[
+                      { status: 'Draft', label: 'Draft', done: true },
+                      { status: 'Quotations Pending', label: 'Quotations Uploaded', done: viewReq.status !== 'Draft' },
+                      { status: 'Manager Approval', label: 'Manager Approved', done: viewReq.mgrApproval === 'Approved' },
+                      { status: 'Finance Review', label: 'Finance Approved', done: viewReq.finApproval === 'Approved' },
+                      { status: 'LPO Generated', label: 'LPO Generated', done: !!viewReq.lpoNumber },
+                      { status: 'Goods Received', label: 'Goods Received', done: viewReq.status === 'Goods Received' || viewReq.status === 'Invoice Submitted' || viewReq.status === 'Invoice Verified' || viewReq.status === 'Paid' || viewReq.status === 'Closed' },
+                      { status: 'Invoice Submitted', label: 'Invoice Verified', done: viewReq.invoiceVerified },
+                      { status: 'Paid', label: 'Payment Completed', done: viewReq.status === 'Paid' || viewReq.status === 'Closed' },
+                    ].map((s, i) => (
+                      <div key={s.status} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', opacity: s.done ? 1 : 0.4 }}>
+                        <div style={{ width: 18, height: 18, borderRadius: '50%', background: s.done ? '#1A6B4A' : 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10 }}>
+                          {s.done ? '✓' : i + 1}
+                        </div>
+                        <span>{s.label}</span>
+                        {!s.done && viewReq.status === 'Rejected' && i <= ['Draft','Quotations Pending','Manager Approval','Finance Review','LPO Generated','Goods Received','Invoice Submitted','Paid'].indexOf(viewReq.status || '') && (
+                          <span style={{ color: '#DC2626', fontSize: 10 }}>— Rejected</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── NEW REQUISITION FORM ─── */}
+      {showForm === 'new' && <NewRequisitionForm editPR={editId ? data.find(p => p.id === editId) : null} onSave={(pr) => {
+        if (editId) { persist(data.map(p => p.id === editId ? pr : p)); }
+        else { persist([{ ...pr, id: `PR-${Date.now()}`, status: 'Draft', quotations: [], singleSourceJustification: '', singleSourceApproved: false, mgrApproval: 'Pending', mgrApprovedBy: '', mgrComment: '', selectedVendor: '', finApproval: 'Pending', finApprovedBy: '', finComment: '', lpoNumber: '', lpoDate: '', lpoTotal: 0, deliveryNote: '', grnRef: '', goodsStatus: '', invoiceNumber: '', invoiceDate: '', invoiceAmount: 0, invoiceVat: 0, invoiceFile: '', invoiceVerified: false, paymentVoucher: '', paymentDate: '', paymentMethod: '', paymentRef: '', paidAmount: 0, closedDate: '', attachments: [] }, ...data]); }
+        setShowForm(''); setEditId(null);
+      }} onClose={() => { setShowForm(''); setEditId(null); }} />}
+
+      {/* ─── QUOTATIONS FORM ─── */}
+      {showForm === 'quotations' && editId && <QuotationsForm pr={data.find(p => p.id === editId)!} onSave={(quotations, singleSrcJ) => {
+        updatePR(editId, { quotations, singleSourceJustification: singleSrcJ, status: quotations.length >= 3 ? 'Manager Approval' : 'Quotations Pending' });
+        setShowForm(''); setEditId(null);
+      }} onClose={() => { setShowForm(''); setEditId(null); }} />}
+
+      {/* ─── LPO GENERATION FORM ─── */}
+      {showForm === 'lpo' && editId && <LPOGenerateForm pr={data.find(p => p.id === editId)!} onSave={(lpoNum, total) => {
+        updatePR(editId, { status: 'LPO Generated', lpoNumber: lpoNum, lpoDate: today(), lpoTotal: total, finApproval: 'Approved', finApprovedBy: currentUser?.name || '' });
+        setShowForm(''); setEditId(null);
+      }} onClose={() => { setShowForm(''); setEditId(null); }} />}
+
+      {/* ─── INVOICE FORM ─── */}
+      {showForm === 'invoice' && editId && <InvoiceForm pr={data.find(p => p.id === editId)!} onSave={(invNo, invAmt, vat) => {
+        updatePR(editId, { status: 'Invoice Submitted', invoiceNumber: invNo, invoiceDate: today(), invoiceAmount: invAmt, invoiceVat: vat });
+        setShowForm(''); setEditId(null);
+      }} onClose={() => { setShowForm(''); setEditId(null); }} />}
+    </div>
+  );
+}
+
+/* ─── NEW REQUISITION FORM ─── */
+function NewRequisitionForm({ editPR, onSave, onClose }: { editPR?: PR | null; onSave: (pr: PR) => void; onClose: () => void }) {
+  const { currentUser } = useERP();
+  const [dept, setDept] = useState(editPR?.dept || currentUser?.dept || '');
+  const [items, setItems] = useState<LineItem[]>(editPR?.items || [{ name: '', description: '', qty: 1, unitPrice: 0 }]);
+  const [requiredDate, setRequiredDate] = useState(editPR?.requiredDate || '');
+  const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>(editPR?.priority || 'Medium');
+  const [justification, setJustification] = useState(editPR?.justification || '');
+  const [attachments, setAttachments] = useState<Attachment[]>(editPR?.attachments || []);
+
+  const totalEst = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dept || !requiredDate || !justification || items.some(i => !i.name)) return;
+    const nowStr = now();
+    onSave({
+      id: editPR?.id || '', dept, requester: currentUser?.username || '', requesterName: currentUser?.name || '',
+      date: nowStr, items, totalEstimated: totalEst, requiredDate, priority, justification,
+      status: editPR?.status || 'Draft', quotations: editPR?.quotations || [],
+      singleSourceJustification: editPR?.singleSourceJustification || '',
+      singleSourceApproved: editPR?.singleSourceApproved || false,
+      mgrApproval: editPR?.mgrApproval || 'Pending', mgrApprovedBy: editPR?.mgrApprovedBy || '',
+      mgrComment: editPR?.mgrComment || '', selectedVendor: editPR?.selectedVendor || '',
+      finApproval: editPR?.finApproval || 'Pending', finApprovedBy: editPR?.finApprovedBy || '',
+      finComment: editPR?.finComment || '', lpoNumber: editPR?.lpoNumber || '',
+      lpoDate: editPR?.lpoDate || '', lpoTotal: editPR?.lpoTotal || 0,
+      deliveryNote: editPR?.deliveryNote || '', grnRef: editPR?.grnRef || '',
+      goodsStatus: editPR?.goodsStatus || '', invoiceNumber: editPR?.invoiceNumber || '',
+      invoiceDate: editPR?.invoiceDate || '', invoiceAmount: editPR?.invoiceAmount || 0,
+      invoiceVat: editPR?.invoiceVat || 0, invoiceFile: editPR?.invoiceFile || '',
+      invoiceVerified: editPR?.invoiceVerified || false,
+      paymentVoucher: editPR?.paymentVoucher || '', paymentDate: editPR?.paymentDate || '',
+      paymentMethod: editPR?.paymentMethod || '', paymentRef: editPR?.paymentRef || '',
+      paidAmount: editPR?.paidAmount || 0, closedDate: editPR?.closedDate || '',
+      attachments,
+    });
+  };
+
+  const updateItem = (i: number, f: Partial<LineItem>) => {
+    setItems(prev => prev.map((x, j) => j === i ? { ...x, ...f } : x));
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="form-window" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head">
+          <div className="form-title">{editPR ? ' Edit Requisition' : ' New Purchase Requisition'}</div>
+          <button className="form-close" onClick={onClose}>✕</button>
+        </div>
+        <form className="form-body" onSubmit={handleSubmit}>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Department *</label>
+              <select className="form-select" value={dept} onChange={e => setDept(e.target.value)} required>
+                <option value="">Select</option>
+                {ORG_DEPARTMENTS_FINANCE.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Required Date *</label>
+              <input type="date" className="form-input" value={requiredDate} onChange={e => setRequiredDate(e.target.value)} required />
+            </div>
+          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Priority</label>
+              <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+                <option value="Urgent">Urgent</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Total Estimated</label>
+              <div style={{ padding: '6px 10px', fontWeight: 700, color: '#1A6B4A', fontSize: 15 }}>{fc(totalEst)}</div>
+            </div>
+          </div>
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginBottom: 8 }}>
+            <div className="flex-between" style={{ marginBottom: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>Line Items</span>
+              <button type="button" className="btn-sm" onClick={() => setItems(prev => [...prev, { name: '', description: '', qty: 1, unitPrice: 0 }])}>+ Add Item</button>
+            </div>
+            {items.map((it, i) => (
+              <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <input className="form-input" style={{ width: 140, fontSize: 11 }} placeholder="Item name" value={it.name} onChange={e => updateItem(i, { name: e.target.value })} required />
+                <input className="form-input" style={{ width: 120, fontSize: 11 }} placeholder="Description" value={it.description} onChange={e => updateItem(i, { description: e.target.value })} />
+                <input type="number" min={1} className="form-input" style={{ width: 60, fontSize: 11 }} placeholder="Qty" value={it.qty || ''} onChange={e => updateItem(i, { qty: Number(e.target.value) || 0 })} />
+                <input type="number" min={0} step={10} className="form-input" style={{ width: 100, fontSize: 11 }} placeholder="Unit price" value={it.unitPrice || ''} onChange={e => updateItem(i, { unitPrice: Number(e.target.value) || 0 })} />
+                <span style={{ fontSize: 11, fontWeight: 600 }}>{fc(it.qty * it.unitPrice)}</span>
+                {items.length > 1 && <button type="button" style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer', fontSize: 14 }} onClick={() => setItems(prev => prev.filter((_, j) => j !== i))}>✕</button>}
+              </div>
+            ))}
+          </div>
+          <div className="form-group">
+            <label className="form-label">Business Justification *</label>
+            <textarea className="form-input" rows={3} placeholder="Why is this purchase needed?" value={justification} onChange={e => setJustification(e.target.value)} required />
+          </div>
+          <FileUpload files={attachments} setFiles={setAttachments} color="#005172" />
+          <div className="form-actions">
+            <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
+            <button type="submit" className="btn-submit">{editPR ? 'Update' : 'Submit'} Requisition</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ─── QUOTATIONS FORM ─── */
+function QuotationsForm({ pr, onSave, onClose }: { pr: PR; onSave: (q: Quotation[], sJ: string) => void; onClose: () => void }) {
+  const [quotations, setQuotations] = useState<Quotation[]>(
+    pr.quotations.length ? pr.quotations : Array.from({ length: 3 }, (_, i) => ({ id: `Q-${Date.now()}-${i}`, vendor: '', price: 0, deliveryDays: 0, warranty: '', attachmentName: '', attachmentData: '', selected: false }))
+  );
+  const [singleSrcJ, setSingleSrcJ] = useState(pr.singleSourceJustification || '');
+  const [files, setFiles] = useState<Attachment[]>([]);
+
+  const updateQ = (i: number, f: Partial<Quotation>) => setQuotations(prev => prev.map((q, j) => j === i ? { ...q, ...f } : q));
+
+  const filled = quotations.filter(q => q.vendor).length;
+  const canSubmit = filled >= 3 || (filled >= 1 && singleSrcJ);
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="form-window" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title"> Upload Quotations — {pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-body">
+          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 12 }}>Upload at least 3 supplier quotations. Requirement: {filled}/3</div>
+          {quotations.map((q, i) => (
+            <div key={i} style={{ border: '1px solid var(--border)', borderRadius: 6, padding: 10, marginBottom: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 6 }}>Quotation {i + 1}</div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Vendor Name</label>
+                  <select className="form-select" value={q.vendor} onChange={e => updateQ(i, { vendor: e.target.value })}>
+                    <option value="">Select</option>
+                    {SUPPLIERS.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div className="form-group"><label className="form-label">Price (AED)</label>
+                  <input type="number" min={0} className="form-input" value={q.price || ''} onChange={e => updateQ(i, { price: Number(e.target.value) || 0 })} />
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Delivery Time (days)</label>
+                  <input type="number" min={0} className="form-input" value={q.deliveryDays || ''} onChange={e => updateQ(i, { deliveryDays: Number(e.target.value) || 0 })} />
+                </div>
+                <div className="form-group"><label className="form-label">Warranty</label>
+                  <input className="form-input" placeholder="e.g. 1 year" value={q.warranty} onChange={e => updateQ(i, { warranty: e.target.value })} />
+                </div>
+              </div>
+              <div className="form-group"><label className="form-label">Quotation PDF</label>
+                <input type="file" accept=".pdf" className="form-input" onChange={e => {
+                  const f = e.target.files?.[0]; if (!f) return;
+                  if (f.size > 200 * 1024) { alert('File too large. Max 200 KB.'); return; }
+                  const r = new FileReader(); r.onload = () => updateQ(i, { attachmentName: f.name, attachmentData: r.result as string }); r.readAsDataURL(f);
+                }} />
+                {q.attachmentName && <div style={{ fontSize: 10, color: '#1A6B4A', marginTop: 4 }}>{q.attachmentName}</div>}
+              </div>
+            </div>
+          ))}
+          {filled < 3 && (
+            <div style={{ background: '#FEF3C7', borderRadius: 6, padding: 10, marginBottom: 8 }}>
+              <label className="form-label">Single Source Justification (if less than 3 quotations)</label>
+              <textarea className="form-input" rows={2} placeholder="Explain why only one supplier is available..." value={singleSrcJ} onChange={e => setSingleSrcJ(e.target.value)} />
+            </div>
+          )}
+          <FileUpload files={files} setFiles={setFiles} color="#005172" />
+          <div className="form-actions">
+            <button className="btn-cancel" onClick={onClose}>Cancel</button>
+            <button className="btn-submit" disabled={!canSubmit} onClick={() => onSave(quotations, singleSrcJ)}>
+              {filled >= 3 ? 'Submit for Manager Approval' : 'Save Quotations'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── LPO GENERATION FORM ─── */
+function LPOGenerateForm({ pr, onSave, onClose }: { pr: PR; onSave: (lpoNum: string, total: number) => void; onClose: () => void }) {
+  const [lpoNum, setLpoNum] = useState(`LPO-${Date.now()}`);
+  const total = pr.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  const vat = total * 0.05;
+  const grandTotal = total + vat;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="form-window" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title"> Generate LPO — {pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-body">
+          <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="flex-between"><strong>LPO Number</strong> <input className="form-input" style={{ width: 200 }} value={lpoNum} onChange={e => setLpoNum(e.target.value)} /></div>
+            <div className="flex-between"><strong>Supplier</strong> <span>{pr.selectedVendor || pr.quotations.find(q => q.selected)?.vendor || '—'}</span></div>
+            <div className="flex-between"><strong>Department</strong> <span>{pr.dept}</span></div>
+            <div className="flex-between"><strong>Requester</strong> <span>{pr.requesterName}</span></div>
+          </div>
+          <div style={{ borderTop: '1px solid var(--border)', margin: '12px 0', paddingTop: 12 }}>
+            <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse' }}>
+              <thead><tr style={{ background: 'var(--row-hover)' }}><th style={{ padding: 6, textAlign: 'left' }}>Item</th><th style={{ padding: 6, textAlign: 'right' }}>Qty</th><th style={{ padding: 6, textAlign: 'right' }}>Unit Price</th><th style={{ padding: 6, textAlign: 'right' }}>Total</th></tr></thead>
+              <tbody>
+                {pr.items.map((it, i) => (
+                  <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: 6 }}>{it.name}</td>
+                    <td style={{ padding: 6, textAlign: 'right' }}>{it.qty}</td>
+                    <td style={{ padding: 6, textAlign: 'right' }}>{fc(it.unitPrice)}</td>
+                    <td style={{ padding: 6, textAlign: 'right' }}>{fc(it.qty * it.unitPrice)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+            <div className="flex-between"><span>Subtotal</span><span>{fc(total)}</span></div>
+            <div className="flex-between"><span>VAT (5%)</span><span>{fc(vat)}</span></div>
+            <div className="flex-between" style={{ fontWeight: 700, fontSize: 14, borderTop: '2px solid var(--border)', paddingTop: 4 }}><span>Grand Total</span><span style={{ color: '#1A6B4A' }}>{fc(grandTotal)}</span></div>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-sub)', background: 'var(--row-hover)', padding: 10, borderRadius: 6, marginBottom: 12 }}>
+            <div>Delivery Terms: FOB · Payment Terms: Net 30</div>
+            <div>Authorized Signature: ________________________</div>
+          </div>
+          <div className="form-actions">
+            <button className="btn-cancel" onClick={onClose}>Cancel</button>
+            <button className="btn-submit" onClick={() => onSave(lpoNum, grandTotal)}> Generate LPO & Send to Supplier</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── INVOICE FORM ─── */
+function InvoiceForm({ pr, onSave, onClose }: { pr: PR; onSave: (invNo: string, amount: number, vat: number) => void; onClose: () => void }) {
+  const [invNo, setInvNo] = useState('');
+  const [amount, setAmount] = useState(pr.lpoTotal || 0);
+  const [vat, setVat] = useState(0);
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title"> Submit Invoice — {pr.lpoNumber || pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-body">
+          <div className="form-group"><label className="form-label">LPO Reference</label><div style={{ padding: '6px 0', fontWeight: 600 }}>{pr.lpoNumber || '—'}</div></div>
+          <div className="form-group"><label className="form-label">Supplier</label><div style={{ padding: '6px 0' }}>{pr.selectedVendor}</div></div>
+          <div className="form-group"><label className="form-label">Invoice Number *</label><input className="form-input" value={invNo} onChange={e => setInvNo(e.target.value)} required /></div>
+          <div className="form-row">
+            <div className="form-group"><label className="form-label">Invoice Amount (AED) *</label><input type="number" min={0} className="form-input" value={amount || ''} onChange={e => setAmount(Number(e.target.value) || 0)} /></div>
+            <div className="form-group"><label className="form-label">VAT (AED)</label><input type="number" min={0} className="form-input" value={vat || ''} onChange={e => setVat(Number(e.target.value) || 0)} /></div>
+          </div>
+          <div style={{ background: '#FEF3C7', borderRadius: 6, padding: 10, fontSize: 11, marginBottom: 12 }}>
+            <strong>3-Way Match Check:</strong><br />
+            PR Total: {fc(pr.totalEstimated)}<br />
+            LPO Total: {fc(pr.lpoTotal)}<br />
+            Invoice Total: {fc(amount + vat)}
+          </div>
+          <div className="form-actions">
+            <button className="btn-cancel" onClick={onClose}>Cancel</button>
+            <button className="btn-submit" disabled={!invNo} onClick={() => onSave(invNo, amount, vat)}>Submit Invoice</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

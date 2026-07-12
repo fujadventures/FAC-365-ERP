@@ -117,7 +117,7 @@ export default function BudgetOverview({ dept }: { dept: string }) {
           <div className="form-window" style={{ width: 440 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title">{budget ? 'Edit Budget' : 'Create Budget'} — {dept}</div>
-              <button className="form-close" onClick={() => setShowForm(false)}></button>
+              <button className="form-close" onClick={() => setShowForm(false)}>✕</button>
             </div>
             <div className="form-body">
               <div className="form-group">

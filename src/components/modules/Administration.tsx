@@ -18,18 +18,18 @@ import type {
 import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import OfficialLetters from './OfficialLetters';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 type View = 'dashboard' | 'letters' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'official';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '' },
-  { id: 'official', label: 'Official Letters', icon: '' },
   { id: 'letters', label: 'Outgoing Letters', icon: '' },
   { id: 'incoming', label: 'Incoming Letters', icon: '' },
   { id: 'approvals', label: 'Pending Approvals', icon: '' },
   { id: 'meetings', label: 'Meetings', icon: '' },
   { id: 'documents', label: 'Documents', icon: '' },
-  { id: 'facfiles', label: 'FAC Files', icon: '' },
+  { id: 'facfiles', label: 'FAC Official Letter', icon: '' },
   { id: 'reports', label: 'Search & Reports', icon: '' },
   { id: 'calendar', label: 'Calendar', icon: '' },
 ];
@@ -96,7 +96,7 @@ const printContent = (title: string, bodyHtml: string) => {
       @media print { body { padding: 20px; } .no-print { display: none !important; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="sub">${title}</div></div>
-    ${bodyHtml}
+    ${sanitizeRichHtml(bodyHtml)}
     <div class="footer">Generated on ${now()} · Fujairah Adventures Centre ERP System</div>
     <script>window.print();</script>
     </body></html>`);
@@ -104,8 +104,14 @@ const printContent = (title: string, bodyHtml: string) => {
 };
 
 export default function Administration() {
-  const { currentUser } = useERP();
+  const { currentUser, focusRequestId, setFocusRequestId } = useERP();
   const [view, setView] = useState<View>('dashboard');
+
+  useEffect(() => {
+    if (focusRequestId && (focusRequestId.startsWith('ADV-') || focusRequestId.startsWith('INC-'))) {
+      setView('official');
+    }
+  }, [focusRequestId]);
   const [letters, setLetters] = useState<AdminLetter[]>(() => loadPersisted(LS.LETTERS, INITIAL_LETTERS));
   const [meetings, setMeetings] = useState<AdminMeeting[]>(() => loadPersisted(LS.MEETINGS, INITIAL_MEETINGS));
   const [docs, setDocs] = useState<AdminDocument[]>(() => loadPersisted(LS.DOCS, INITIAL_DOCUMENTS));
@@ -284,7 +290,7 @@ export default function Administration() {
         <nav className="module-nav">
           <div className="mn-label">Administration</div>
           {VIEWS.map(v => (
-            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => setView(v.id)}>
+            <div key={v.id} className={`mn-item${view === v.id || (v.id === 'facfiles' && view === 'official') ? ' active' : ''}`} onClick={() => { if (v.id === 'facfiles') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); } else { setView(v.id); } }}>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
                 {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
                 {v.id === 'official' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" /></>}
@@ -317,6 +323,7 @@ export default function Administration() {
               </div>
               <div className="kpi-grid">
                 {[
+                  { label: 'Official Letters', value: (() => { try { return JSON.parse(localStorage.getItem('adv_letters') || '[]').length; } catch { return 0; } })(), view: 'official', icon: <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" strokeWidth="1.5" /></> },
                   { label: 'Outgoing Letters', value: stats.totalOutgoing, view: 'letters', icon: <><path d="M3 17l14-7L3 3l3 7-3 7z" /><path d="M6 10h8" strokeWidth="1.5" /></> },
                   { label: 'Incoming Letters', value: stats.totalIncoming, view: 'incoming', icon: <><path d="M3 13h4l1 2h4l1-2h4" /><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9" /><path d="M10 3v7M7 7l3 3 3-3" /></> },
                   { label: 'Pending Approvals', value: stats.pendingApprovals, view: 'approvals', icon: <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></> },
@@ -336,11 +343,26 @@ export default function Administration() {
               </div>
 
               <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-                <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}> Create Letter</button>
+                <button className="btn-primary" onClick={() => setView('official')}> Create Letter</button>
                 <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
                 <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
                 <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
                 {isManager && <button className="btn-primary" onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
+              </div>
+
+              {/* Official Letters Sub-Navigation */}
+              <div className="card" style={{ padding: '12px 16px', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>📝 Official Letters</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{(() => { try { const a: any[] = JSON.parse(localStorage.getItem('adv_letters') || '[]'); return a.length + ' total \u00B7 ' + a.filter((l: any) => l.direction === 'Outgoing').length + ' outgoing \u00B7 ' + a.filter((l: any) => l.direction === 'Incoming').length + ' incoming'; } catch { return ''; } })()}</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {['Compose','Outgoing','Incoming','Manager','Dashboard','Register','History','Templates','Archive','Search'].map((t: string) => (
+                    <button key={t} onClick={() => { try { localStorage.setItem('adv_tab', t.toLowerCase()); } catch {} setView('official'); }} style={{padding:'5px 12px',border:'1px solid var(--border)',borderRadius:6,background:'transparent',cursor:'pointer',fontSize:10,fontWeight:500,color:'var(--text-main)',fontFamily:'inherit'}}>
+                      {t === 'Compose' ? '✏ ' : t === 'Outgoing' ? '📤 ' : t === 'Incoming' ? '📥 ' : t === 'Manager' ? '👤 ' : t === 'Dashboard' ? '📊 ' : t === 'Register' ? '📋 ' : t === 'History' ? '🕐 ' : t === 'Templates' ? '📄 ' : t === 'Archive' ? '🗄 ' : '🔍 '}{t}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="panel-row">
@@ -489,10 +511,10 @@ export default function Administration() {
                       <div class="section"><h3>Summary</h3><p style="font-size:13px">Total outgoing: ${out.length} · Sent: ${out.filter(l => l.status === 'Sent').length} · Pending: ${out.filter(l => l.status === 'Pending Manager Approval').length} · Draft: ${out.filter(l => l.status === 'Draft').length}</p></div>
                     `);
                   }}></button>
-                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('letter'); }}>+ New Letter</button>
+                  <button className="btn-primary" onClick={() => setView('official')}>+ New Letter</button>
                 </div>
               </div>
-              <LetterList letters={filteredLetters.filter(l => l.direction === 'Outgoing')} isManager={isManager} onApprove={handleApprove} onReject={handleReject} onReturn={handleReturnForCorrection} onMarkSent={handleMarkSent} onEdit={(id) => { setEditingId(id); setShowForm('letter'); }} />
+              <LetterList letters={filteredLetters.filter(l => l.direction === 'Outgoing')} isManager={isManager} onApprove={handleApprove} onReject={handleReject} onReturn={handleReturnForCorrection} onMarkSent={handleMarkSent} onEdit={(id) => setView('official')} />
             </>
           )}
 
@@ -700,63 +722,6 @@ export default function Administration() {
             </>
           )}
 
-          {/* FAC FILES */}
-          {view === 'facfiles' && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> FAC Files ({docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length})</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    const fac = docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC'));
-                    if (!fac.length) return;
-                    printContent('FAC Files', `<table><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Category</th><th>Uploaded By</th><th>Date</th></tr></thead>
-                      <tbody>${fac.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${(d.size / 1024).toFixed(0)} KB</td><td>${d.category}</td><td>${d.uploadedBy}</td><td>${d.uploadDate}</td></tr>`).join('')}</tbody></table>`);
-                  }}></button>
-                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('document'); }}>+ Upload FAC File</button>
-                </div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
-                {(docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).concat(
-                  docs.length === 0 ? [] : docs.slice(0, 2).map(d => ({ ...d, id: `FAC-${d.id}`, category: 'FAC', name: `FAC_${d.name}` }))
-                )).filter((d, i, a) => a.findIndex(x => x.id === d.id) === i).map(d => (
-                  <div key={d.id} className="card-sm" style={{ cursor: 'pointer', borderTop: '3px solid #8B4513' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <span style={{ fontSize: 28 }}></span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{d.type} · {(d.size / 1024).toFixed(0)} KB</div>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}> {d.category} · By {d.uploadedBy} · {d.uploadDate}</div>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-                      {d.tags.map(t => <span key={t} className="badge badge-gray" style={{ fontSize: 8, padding: '1px 6px' }}>{t}</span>)}
-                    </div>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      {statusBadge(d.status)}
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }}
-                        onClick={() => printContent(`FAC File: ${d.name}`, `
-                          <div class="section"><h3>FAC File Details</h3>
-                          <table><tr><td style="width:140px;font-weight:600">Name</td><td>${d.name}</td></tr>
-                          <tr><td style="font-weight:600">Type</td><td>${d.type}</td></tr>
-                          <tr><td style="font-weight:600">Size</td><td>${(d.size / 1024).toFixed(0)} KB</td></tr>
-                          <tr><td style="font-weight:600">Category</td><td>${d.category}</td></tr>
-                          <tr><td style="font-weight:600">Uploaded By</td><td>${d.uploadedBy}</td></tr>
-                          <tr><td style="font-weight:600">Date</td><td>${d.uploadDate}</td></tr>
-                          <tr><td style="font-weight:600">Status</td><td><span class="badge badge-${d.status === 'Approved' ? 'green' : 'gray'}">${d.status}</span></td></tr></table></div>
-                        `)}></button>
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', marginLeft: 4 }}></button>
-                    </div>
-                  </div>
-                ))}
-                {docs.filter(d => d.category === 'FAC' || d.name.startsWith('FAC')).length === 0 && (
-                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 40, fontSize: 13, color: 'var(--muted)' }}>
-                     No FAC files yet. Upload the first one!
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
           {/* SEARCH & REPORTS */}
           {view === 'reports' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
@@ -895,7 +860,7 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
           <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()} dir="rtl">
             <div className="form-head">
               <div className="form-title">تفاصيل الخطاب — {detailLetter.letterNo}</div>
-              <button className="form-close" onClick={() => setDetailLetter(null)}></button>
+              <button className="form-close" onClick={() => setDetailLetter(null)}>✕</button>
                 <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 13 }}>{detailLetter.letterNo}</span></div>
                 <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 13 }}>{detailLetter.date}</span></div>
                 <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 13 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
@@ -983,7 +948,7 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editLetter ? ' Edit Letter' : ' New Outgoing Letter'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editLetter ? ' Edit Letter' : ' New Outgoing Letter'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Subject *</label><input className="form-input" value={subject} onChange={e => setSubject(e.target.value)} required /></div>
           <div className="form-row">
@@ -1036,7 +1001,7 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editLetter ? ' Edit' : ' Receive Incoming Letter'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editLetter ? ' Edit' : ' Receive Incoming Letter'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Subject *</label><input className="form-input" value={subject} onChange={e => setSubject(e.target.value)} required /></div>
@@ -1107,7 +1072,7 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editMeeting ? ' Edit Meeting' : ' Schedule Meeting'}</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title">{editMeeting ? ' Edit Meeting' : ' Schedule Meeting'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">Title *</label><input className="form-input" value={title} onChange={e => setTitle(e.target.value)} required /></div>
           <div className="form-row">
@@ -1201,7 +1166,7 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 440 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title"> Upload Document</div><button className="form-close" onClick={onClose}></button></div>
+        <div className="form-head"><div className="form-title"> Upload Document</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-group"><label className="form-label">File Name *</label><input className="form-input" value={name} onChange={e => setName(e.target.value)} required placeholder="e.g. Report_2026.pdf" /></div>
           <div className="form-group"><label className="form-label">Category</label><select className="form-select" value={category} onChange={e => setCategory(e.target.value)}><option value="Policies">Policies</option><option value="Quality">Quality</option><option value="Finance">Finance</option><option value="Legal">Legal</option><option value="Templates">Templates</option><option value="Administration">Administration</option></select></div>
@@ -1373,7 +1338,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
           <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> Meeting Details</div>
-              <button className="form-close" onClick={() => setDetailMeeting(null)}></button>
+              <button className="form-close" onClick={() => setDetailMeeting(null)}>✕</button>
             </div>
             <div className="form-body">
               <table style={{ width:'100%', borderCollapse:'collapse' }}>
@@ -1454,7 +1419,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
           <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> Meeting Minutes — {minutesEdit.title}</div>
-              <button className="form-close" onClick={() => setMinutesEdit(null)}></button>
+              <button className="form-close" onClick={() => setMinutesEdit(null)}>✕</button>
             </div>
             <div className="form-body">
               <table style={{ width:'100%', borderCollapse:'collapse' }}>
@@ -1566,7 +1531,7 @@ function MeetingHistory({ meetings }: { meetings: AdminMeeting[] }) {
       {viewDetail && (
         <div className="modal-overlay" onClick={() => setViewDetail(null)}>
           <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">{viewDetail.title}</div><button className="form-close" onClick={() => setViewDetail(null)}></button></div>
+            <div className="form-head"><div className="form-title">{viewDetail.title}</div><button className="form-close" onClick={() => setViewDetail(null)}>✕</button></div>
             <div className="form-body">
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <tbody>
@@ -1738,7 +1703,7 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
           <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">{editId ? 'Edit Action Item' : 'New Action Item'}</div><button className="form-close" onClick={() => setShowForm(false)}></button></div>
+            <div className="form-head"><div className="form-title">{editId ? 'Edit Action Item' : 'New Action Item'}</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
             <form className="form-body" onSubmit={handleSave}>
               <div className="form-group"><label className="form-label">Description *</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} required rows={2} /></div>
               <div className="form-row">

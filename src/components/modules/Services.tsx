@@ -544,8 +544,8 @@ export default function Services() {
 
   /* ─── Render Views ─── */
   function renderDashboard() {
-    const glass = { background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)', borderRadius: 10, padding: '12px 14px', border: '1px solid rgba(255,255,255,0.8)' };
     const kpiColors = ['#005172', '#EA580C', '#1A6B4A', '#DC2626', '#0D9488', '#2563EB', '#7A3B15', '#B83030'];
+    const kpiIconBg = ['#DFEEF3', '#F3E3DC', '#E4F2EA', '#FEE2E2', '#E4F2EA', '#DFEEF3', '#F7EFDD', '#FEE2E2'];
     const statusLabels = ['Draft', 'Submitted', 'Docs Verified', 'Issued', 'Expired', 'Rejected'];
     const statusValues = statusLabels.map(s => permits.filter(p => p.status === s).length);
     const maxVal = Math.max(...statusValues, 1);
@@ -563,7 +563,16 @@ export default function Services() {
       { label: 'Pending Events', value: metrics.pendingEvents },
       { label: 'Open Complaints', value: metrics.complaintsOpen },
     ];
-    const kpiIcons = ['📋', '⏳', '✅', '⏰', '🧑‍🤝‍🧑', '🏢', '📅', '📢'];
+    const kpiIcons = [
+      <svg key="1" viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
+      <svg key="2" viewBox="0 0 24 24" fill="none"><path d="M6 4h12v3c0 2-3 5-3 5s3 3 3 5v3H6v-3c0-2 3-5 3-5s-3-3-3-5V4z" stroke="currentColor" strokeWidth="1.8"/></svg>,
+      <svg key="3" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>,
+      <svg key="4" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
+      <svg key="5" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.8"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" strokeWidth="1.8"/><circle cx="16" cy="8" r="3" stroke="currentColor" strokeWidth="1.8"/><path d="M15 20c0-2.5 1.5-4.5 3.5-5.5" stroke="currentColor" strokeWidth="1.8"/></svg>,
+      <svg key="6" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h8v7H8z" stroke="currentColor" strokeWidth="1.8"/></svg>,
+      <svg key="7" viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 4v4M16 4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M8 12h8M8 16h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
+      <svg key="8" viewBox="0 0 24 24" fill="none"><path d="M18 8c0 0 3 1.5 3 4s-3 4-3 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M4 14a2 2 0 01-2-2v0a2 2 0 012-2h2l6-4v12l-6-4H4z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M15 12h3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
+    ];
     const barColors = ['#6B7280', '#EA580C', '#2563EB', '#1A6B4A', '#DC2626', '#B83030'];
     const notifications: { msg: string; color: string }[] = [];
     permits.filter(p => p.status === 'Payment Pending').slice(0, 2).forEach(p => notifications.push({ msg: `💳 Payment pending: ${p.company} (${p.id})`, color: '#EA580C' }));
@@ -587,10 +596,10 @@ export default function Services() {
         </div>
         <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
           {kpis.map((k, idx) => (
-            <div key={k.label} style={{ ...glass, textAlign: 'center', padding: '14px 10px', borderTop: `3px solid ${kpiColors[idx]}` }}>
-              <div style={{ fontSize: 18, marginBottom: 2 }}>{kpiIcons[idx]}</div>
-              <div style={{ fontSize: 22, fontWeight: 700, color: kpiColors[idx] }}>{k.value}</div>
-              <div style={{ fontSize: 10, color: '#5A5640', fontWeight: 600, marginTop: 1 }}>{k.label}</div>
+            <div key={k.label} className="kpi-card" style={{ borderTop: `3px solid ${kpiColors[idx]}`, cursor: 'default' }}>
+              <div className="kpi-top"><div className="kpi-icon" style={{ background: kpiIconBg[idx], color: kpiColors[idx] }}>{kpiIcons[idx]}</div></div>
+              <div className="kpi-label">{k.label}</div>
+              <div className="kpi-value" style={{ color: kpiColors[idx] }}>{k.value}</div>
             </div>
           ))}
         </div>
@@ -822,19 +831,19 @@ export default function Services() {
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {/* Stats grid */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
+                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
                   {[
-                    { label: 'Total Permits', value: permits.length, icon: '', color: '#0D9488' },
-                    { label: 'Issued', value: issued.length, icon: '', color: '#1A6B4A' },
-                    { label: 'Pending Review', value: pending.length, icon: '⏳', color: '#EA580C' },
-                    { label: 'Expired', value: expired.length, icon: '', color: '#DC2626' },
-                    { label: 'One Year Permits', value: oneYear.length, icon: '', color: '#2563EB' },
-                    { label: 'One Day Permits', value: oneDay.length, icon: '', color: '#7A3B15' },
-                  ].map(m => (
-                    <div key={m.label} className="card-sm" style={{ textAlign: 'center', borderTop: `3px solid ${m.color}` }}>
-                      <div style={{ fontSize: 20 }}>{m.icon}</div>
-                      <div style={{ fontSize: 20, fontWeight: 700, color: m.color }}>{m.value}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.label}</div>
+                    { label: 'Total Permits', value: permits.length, color: '#0D9488', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'Issued', value: issued.length, color: '#1A6B4A', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg> },
+                    { label: 'Pending Review', value: pending.length, color: '#EA580C', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'Expired', value: expired.length, color: '#DC2626', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16 6l2 2M18 6l-2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'One Year Permits', value: oneYear.length, color: '#2563EB', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 4v4M16 4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M8 12h8M8 16h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'One Day Permits', value: oneDay.length, color: '#7A3B15', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                  ].map((m, idx) => (
+                    <div key={m.label} className="kpi-card" style={{ borderTop: `3px solid ${m.color}` }}>
+                      <div className="kpi-top"><div className="kpi-icon" style={{ background: `${m.color}18`, color: m.color }}>{m.icon}</div></div>
+                      <div className="kpi-label">{m.label}</div>
+                      <div className="kpi-value" style={{ color: m.color }}>{m.value}</div>
                     </div>
                   ))}
                 </div>
