@@ -487,7 +487,7 @@ export default function Administration() {
           )}
 
           {/* OUTGOING LETTERS */}
-          {view === 'official' && <OfficialLetters />}
+          {view === 'official' && <OfficialLetters key={getAdvTab()} />}
 
           {view === 'letters' && (
             <>
