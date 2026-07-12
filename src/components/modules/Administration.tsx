@@ -122,6 +122,7 @@ export default function Administration() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState('');
   const [meetingSubView, setMeetingSubView] = useState<'calendar' | 'history' | 'actions'>('calendar');
+  const getAdvTab = () => { try { return localStorage.getItem('adv_tab') || 'fac'; } catch { return 'fac'; } };
 
   useEffect(() => { try { const v = localStorage.getItem('admin_meetings_v'); if (v !== '9') { localStorage.removeItem('admin_meetings'); 
   localStorage.removeItem('admin_letters'); localStorage.removeItem('admin_docs'); 
@@ -290,7 +291,7 @@ export default function Administration() {
         <nav className="module-nav">
           <div className="mn-label">Administration</div>
           {VIEWS.map(v => (
-            <div key={v.id} className={`mn-item${view === v.id || (v.id === 'facfiles' && view === 'official') ? ' active' : ''}`} onClick={() => { if (v.id === 'facfiles') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); } else { setView(v.id); } }}>
+            <div key={v.id} className={`mn-item${view === v.id || (view === 'official' && (v.id === 'facfiles' || v.id === 'letters')) ? ' active' : ''}`} onClick={() => { if (v.id === 'facfiles') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official');     } else if (v.id === 'letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {}; setView('official'); } else { setView(v.id); } }}>
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
                 {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
                 {v.id === 'official' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" /></>}
@@ -330,7 +331,7 @@ export default function Administration() {
                   { label: 'Upcoming Meetings', value: upcomMeetings.length, view: 'meetings', icon: <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></> },
                   { label: 'Documents', value: stats.totalDocs, view: 'documents', icon: <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 9h6M7 12h4" /></> },
                 ].map((k, idx) => (
-                  <div key={k.label} className={`kpi-card k${idx + 1}`} onClick={() => setView(k.view as View)} style={{ cursor: 'pointer' }}>
+                  <div key={k.label} className={`kpi-card k${idx + 1}`} onClick={() => { if (k.view === 'letters') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); } else { setView(k.view as View); } }} style={{ cursor: 'pointer' }}>
                     <div className="kpi-top">
                       <div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18">{k.icon}</svg></div>
                     </div>
@@ -381,7 +382,7 @@ export default function Administration() {
                       </div>
                     ) : letters.slice(0, 5).map(l => (
                       <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
-                        onClick={() => { setView('letters'); }}>
+                        onClick={() => { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
                           <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>

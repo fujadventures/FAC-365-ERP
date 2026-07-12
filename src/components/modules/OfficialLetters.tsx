@@ -5,6 +5,8 @@ import { INITIAL_LETTERS, generateLetterNo, ORG_DEPARTMENTS } from '@/data/admin
 import type { AdvancedLetter, LetterTemplate, DigitalSignature, LetterAuditEntry, AdminAttachment } from '@/types';
 import { USERS } from '@/data/users';
 import { sanitizeRichHtml } from '@/lib/crypto';
+import { jsPDF } from 'jspdf';
+import { getM365Config, saveM365Config, signInToMicrosoft365, getSavedAccount, createDraftWithAttachment, isM365Configured } from '@/lib/microsoft365';
 
 const LS = { LETTERS: 'adv_letters', TEMPLATES: 'adv_templates', SEQ: 'adv_letter_seq', SIGS: 'adv_sigs' };
 const load = <T,>(k: string, fb: T): T => { if (typeof window === 'undefined') return fb; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : fb; } catch { return fb; } };
@@ -21,7 +23,7 @@ const SUB_VIEWS: { id: SubView; label: string; icon: string }[] = [
   { id: 'compose', label: 'Compose', icon: '' },
   { id: 'fac', label: 'FAC Official Letter', icon: '' },
   { id: 'approved', label: 'Approved', icon: '' },
-  { id: 'outgoing', label: 'Outgoing', icon: '' },
+  { id: 'outgoing', label: 'Outgoing Letters', icon: '' },
   { id: 'incoming', label: 'Incoming', icon: '' },
   { id: 'manager', label: 'Manager', icon: '' },
   { id: 'dashboard', label: 'Dashboard', icon: '' },
@@ -36,7 +38,11 @@ export default function OfficialLetters() {
   const ctx = useERP();
   const { currentUser, uploadFile, sharedFiles, addNotification, focusRequestId, setFocusRequestId, updateRequest } = ctx;
   const [sub, setSub] = useState<SubView>(() => { try { const t = localStorage.getItem('adv_tab'); if (t) { localStorage.removeItem('adv_tab'); return t as SubView; } } catch {} return 'compose'; });
-  const [letters, setLetters] = useState<AdvancedLetter[]>(() => load(LS.LETTERS, INITIAL_LETTERS.map(l => ({ ...l, body: '', signatures: [], qrData: '', auditTrail: [], tags: [], cc: [], bcc: [] }))));
+  const [letters, setLetters] = useState<AdvancedLetter[]>(() => {
+    const v = localStorage.getItem('adv_letters_v');
+    if (v !== '1') { localStorage.removeItem(LS.LETTERS); localStorage.setItem('adv_letters_v', '1'); }
+    return load(LS.LETTERS, INITIAL_LETTERS.map(l => ({ ...l, body: '', signatures: [], qrData: '', auditTrail: [], tags: l.direction === 'Outgoing' ? ['FAC', 'OUTGOING'] : ['FAC'], cc: [], bcc: [] })));
+  });
   const [templates, setTemplates] = useState<LetterTemplate[]>(() => load(LS.TEMPLATES, [
     { id: 'TMPL-00', name: ' Official Letter (Default)', category: 'General', subject: '{{subjectLine}}', body: `<p><strong>Ref:</strong> {{letterNo}}</p><p><strong>Date:</strong> {{date}}</p><p>Dear {{recipient}},</p><p>{{bodyText}}</p><p>Sincerely,</p><p>{{authorName}}<br/>{{authorTitle}}</p>`, variables: ['subjectLine', 'letterNo', 'date', 'recipient', 'bodyText', 'authorName', 'authorTitle'], createdBy: 'System', createdAt: '2026-06-01' },
     { id: 'TMPL-01', name: 'Leave Approval Request', category: 'HR', subject: 'Annual Leave Approval Request', body: '<p>Dear {{recipient}},</p><p>I am writing to request annual leave approval for the period {{startDate}} to {{endDate}}.</p><p>Thank you for your consideration.</p>', variables: ['recipient', 'startDate', 'endDate'], createdBy: 'System', createdAt: '2026-06-01' },
@@ -50,7 +56,7 @@ export default function OfficialLetters() {
   const [filter, setFilter] = useState({ status: '', priority: '', q: '', dateFrom: '', dateTo: '', recipient: '', fac: '' });
   const [printDest, setPrintDest] = useState<'fac' | 'general'>('general');
   const [printPreviewLetter, setPrintPreviewLetter] = useState<AdvancedLetter | null>(null);
-  const [defaultFolder, setDefaultFolder] = useState<'fac' | 'general'>('general');
+  const [defaultFolder, setDefaultFolder] = useState<'fac' | 'general' | 'outgoing_view'>('general');
   const [letterheadLogo, setLetterheadLogo] = useState<string>(() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } });
   const [letterheadOffset, setLetterheadOffset] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_offset')) || 180; } catch { return 180; } });
   const [lhScale, setLhScale] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_scale')) || 1; } catch { return 1; } });
@@ -71,6 +77,7 @@ export default function OfficialLetters() {
   const editorRef = useRef<HTMLDivElement>(null);
   const [isArabic, setIsArabic] = useState(false);
   const [showLetterhead, setShowLetterhead] = useState(true);
+  const [m365Setup, setM365Setup] = useState(false);
 
   const fmtDate = (d: string) => { try { const x = new Date(d); return `${String(x.getDate()).padStart(2,'0')}-${String(x.getMonth()+1).padStart(2,'0')}-${x.getFullYear()}`; } catch { return d; } };
   const fmtDateAr = (d: string) => { try { return new Date(d).toLocaleDateString('ar-AE', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return d; } };
@@ -261,7 +268,7 @@ export default function OfficialLetters() {
   };
 
   // ─── Print / PDF export ───
-  const printLetter = (l: AdvancedLetter, simple?: boolean) => {
+  const printLetter = (l: AdvancedLetter) => {
     const qrDataUrl = generateQR(l);
     const sigHtml = l.signatures?.filter(s => s.dataUrl).map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto" alt="Sig"/><div style="font-size:11px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
     const win = window.open('', '_blank');
@@ -276,17 +283,7 @@ export default function OfficialLetters() {
     const lhHtml = showLetterhead && letterheadLogo
       ? `<img src="${letterheadLogo}" style="width:100%;display:block"/>`
       : '';
-    const printHtml = simple ? `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
-    <style>
-      @page { size: A4; margin: 10mm 15mm; }
-      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
-      .ref-line { font-size: 11pt; color: #333; margin-bottom: 4mm; font-weight: 600; }
-      .content { margin-top: 6mm; }
-    </style></head><body dir="${isArabic ? 'rtl' : 'ltr'}">
-    <div class="ref-line">${isArabic ? `${arRefText} — ${fmtDateAr(arDateText)}` : `${enRef} — ${fmtDate(enDate)}`}</div>
-    <div class="content">${letterBody}</div>
-    </body></html>`
-    : `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
+    const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
     <style>
       @page { size: A4; margin: 0; }
       body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
@@ -536,7 +533,7 @@ export default function OfficialLetters() {
         id: uid(), letterNo: finalNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
         priority: 'Medium', status: status as any, createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
         attachments, comments: [], direction: 'Outgoing', body: editorRef.current?.innerHTML || desc || '',
-        signatures: [], qrData: '', auditTrail: [], tags: defaultFolder === 'fac' ? ['FAC'] : [], cc: [], bcc: [],
+        signatures: [], qrData: '', auditTrail: [],         tags: defaultFolder === 'fac' ? ['FAC'] : defaultFolder === 'outgoing_view' ? ['OUTGOING'] : [], cc: [], bcc: [],
         closing, signatoryName, signatoryPosition, submittedAt: status === 'Pending Manager Approval' ? now() : undefined,
         managerAssignedTo: status === 'Pending Manager Approval' ? selectedManager : undefined,
       };
@@ -588,6 +585,7 @@ export default function OfficialLetters() {
       initLoaded.current = false;
       if (editorRef.current) editorRef.current.innerHTML = '';
       if (defaultFolder === 'fac') setSub('fac');
+      if (defaultFolder === 'outgoing_view') setSub('outgoing');
     };
 
     const handleEmail = () => {
@@ -1306,13 +1304,107 @@ export default function OfficialLetters() {
     </div>;
   }
 
+  function downloadEml(l: AdvancedLetter, toAddr: string, ccAddr: string, bccAddr: string, pdfBase64: string, subject: string, txtBody: string) {
+    const boundary = '---boundary_' + Date.now() + '---';
+    const emlParts = [
+      `From: ${l.createdByName || ''}`,
+      `To: ${toAddr || l.recipient || ''}`,
+      ccAddr ? `Cc: ${ccAddr}` : '',
+      bccAddr ? `Bcc: ${bccAddr}` : '',
+      subject ? `Subject: ${subject}` : '',
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: application/pdf; name="letter.pdf"',
+      'Content-Transfer-Encoding: base64',
+      'Content-Disposition: attachment; filename="letter.pdf"',
+      '',
+      pdfBase64.match(/.{1,76}/g)?.join('\n') || pdfBase64,
+      '',
+      `--${boundary}--`
+    ];
+    const emlContent = emlParts.filter(Boolean).join('\n');
+    const blob = new Blob([emlContent], { type: 'message/rfc822' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `${l.letterNo}.eml`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function generatePdfBase64(l: AdvancedLetter, callback: (pdfBase64: string, subject: string, txtBody: string) => void) {
+    try {
+      const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+      const px2mm = (px: number) => (px / 794) * 210;
+      const gfp = (field: string, sub?: string) => { const p = fieldPos[field]; return p ? (p[sub || 'top'] || 0) : 0; };
+      const stripHtml = (h: string) => h.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+      const finish = (d: any) => {
+        const bodyText = stripHtml(l.body || l.description || '');
+        const lines = d.splitTextToSize(bodyText, 170);
+        d.setFont('Times', 'Roman'); d.setFontSize(10);
+        d.text(l.letterNo, px2mm(gfp('enRef','left')), px2mm(gfp('enRef','top')), { baseline: 'top' });
+        d.text(fmtDate(l.date), px2mm(gfp('enDate','left')), px2mm(gfp('enDate','top')), { baseline: 'top' });
+        d.setFontSize(11);
+        d.text(lines, px2mm(gfp('body','left')), px2mm(gfp('body','top')), { baseline: 'top', maxWidth: 170 });
+        if (l.signatures?.length) { l.signatures.forEach((s: any, i: number) => { d.text(`${s.userName} — ${s.userRole}`, px2mm(gfp('body','left')), d.internal.pageSize.height - 30 - i * 6); }); }
+        const pdfBase64 = d.output('datauristring').split(',')[1];
+        callback(pdfBase64, '', '');
+      };
+      if (letterheadLogo) {
+        const img = new Image();
+        img.onload = () => { try { doc.addImage(img, 'PNG', 0, 0, 210, 297); } catch {} finish(doc); };
+        img.onerror = () => finish(doc);
+        img.src = letterheadLogo;
+      } else { finish(doc); }
+    } catch {}
+  }
+
+  function sendLetterByEmail(l: AdvancedLetter) {
+    const to = l.recipient || '';
+    const win = window.open('', '_blank');
+    if (!win) { alert('Please allow popups for this site to open Outlook.'); return; }
+    const cfg = getM365Config();
+    if (cfg.enabled && cfg.clientId) {
+      const acct = getSavedAccount();
+      if (acct) {
+        win.document.write('<div style="font-family:sans-serif;padding:40px;text-align:center"><h2>Generating PDF & creating Outlook draft...</h2><p style="color:#666">Please wait a moment.</p></div>');
+        generatePdfBase64(l, (pdfBase64, subject, txtBody) => {
+          createDraftWithAttachment(to, '', '', subject, txtBody, pdfBase64, `${l.letterNo}.pdf`).then(draftId => {
+            win.location.href = draftId
+              ? `https://outlook.cloud.microsoft/mail/deeplink/compose/draft/${draftId}`
+              : `https://outlook.cloud.microsoft/mail/deeplink/compose?to=${encodeURIComponent(to)}`;
+          });
+        });
+      } else {
+        signInToMicrosoft365().then(acct => {
+          if (acct) {
+            generatePdfBase64(l, (pdfBase64, subject, txtBody) => {
+              createDraftWithAttachment(to, '', '', subject, txtBody, pdfBase64, `${l.letterNo}.pdf`).then(draftId => {
+                win.location.href = draftId
+                  ? `https://outlook.cloud.microsoft/mail/deeplink/compose/draft/${draftId}`
+                  : `https://outlook.cloud.microsoft/mail/deeplink/compose?to=${encodeURIComponent(to)}`;
+              });
+            });
+          } else {
+            win.location.href = `https://outlook.cloud.microsoft/mail/deeplink/compose?to=${encodeURIComponent(to)}`;
+          }
+        });
+      }
+    } else {
+      setM365Setup(true);
+    }
+  }
+
   // ─── FAC Official Letter View ───
   function FACView() {
     const facLetters = letters.filter(l => (l.tags || []).includes('FAC'));
     const [facFilter, setFacFilter] = useState({ q: '', status: '' });
+    const [showCal, setShowCal] = useState(false);
+    const [calDate, setCalDate] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; });
+    const [selDate, setSelDate] = useState('');
     const filtered = facLetters.filter(l => {
       if (facFilter.status && l.status !== facFilter.status) return false;
       if (facFilter.q && !l.subject.toLowerCase().includes(facFilter.q.toLowerCase()) && !l.letterNo.toLowerCase().includes(facFilter.q.toLowerCase())) return false;
+      if (selDate) { try { const d = new Date(l.date); const sd = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; if (sd !== selDate) return false; } catch {} }
       return true;
     });
     return <div>
@@ -1325,8 +1417,120 @@ export default function OfficialLetters() {
           <option value="">All</option><option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option><option value="Completed">Completed</option>
         </select>
         <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{filtered.length} letters</span>
+        <div style={{ position: 'relative' }}>
+          <button className="btn-sm" style={{ background: selDate ? '#005172' : 'var(--bg2,#eee)', color: selDate ? '#fff' : 'var(--text-main)', fontSize: 11, padding: '2px 8px', cursor: 'pointer', border: 'none', borderRadius: 4 }} onClick={() => setShowCal(p => !p)}>📅 {selDate ? new Date(selDate).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date'}</button>
+          {showCal && <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #ddd', borderRadius: 8, boxShadow: '0 4px 20px rgba(0,0,0,0.15)', zIndex: 100, padding: 10, width: 240 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <button className="btn-sm" style={{ fontSize: 11, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
+              <span style={{ fontSize: 11, fontWeight: 700, flex: 1, textAlign: 'center' }}>{new Date(calDate + '-01').toLocaleDateString('en', { month: 'long', year: 'numeric' })}</span>
+              <button className="btn-sm" style={{ fontSize: 11, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1, fontSize: 10, textAlign: 'center' }}>
+              {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d} style={{ fontWeight: 700, padding: '2px 0', color: '#999', fontSize: 9 }}>{d}</div>)}
+              {(() => {
+                const [cy, cm] = calDate.split('-').map(Number);
+                const first = new Date(cy, cm-1, 1).getDay();
+                const daysInMonth = new Date(cy, cm, 0).getDate();
+                const cells = [];
+                for (let i = 0; i < first; i++) cells.push(<div key={`b${i}`} />);
+                for (let d = 1; d <= daysInMonth; d++) {
+                  const ds = `${cy}-${String(cm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                  const isSel = selDate === ds;
+                  cells.push(<div key={d} style={{ padding: '3px 0', borderRadius: 4, cursor: 'pointer', background: isSel ? '#005172' : 'transparent', color: isSel ? '#fff' : '#333', fontWeight: isSel ? 700 : 400 }} onClick={() => { setSelDate(isSel ? '' : ds); setShowCal(false); }}>{d}</div>);
+                }
+                return cells;
+              })()}
+            </div>
+            {selDate && <div style={{ textAlign: 'center', marginTop: 4 }}><button className="btn-sm" style={{ fontSize: 9, padding: '1px 6px', background: 'none', border: '1px solid #ccc', borderRadius: 3, cursor: 'pointer' }} onClick={() => { setSelDate(''); setShowCal(false); }}>Clear</button></div>}
+          </div>}
+        </div>
       </div>
       {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">No FAC letters yet</div><div className="ph-sub">Click "+ Create FAC Letter" to create one</div></div> :
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+          <thead>
+            <tr style={{ background: 'var(--bg2, #f5f5f5)', textAlign: 'center' }}>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 30 }}>#</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 60 }}>مرفق</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center' }}>الجهة</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 90 }}>رقم المرجع</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>التاريخ</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 70 }}>الأولوية</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>الحالة</th>
+              <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 80 }}>الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((l, i) => <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)' }}>{i + 1}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>{l.attachments?.length ? <span style={{ color: '#005172' }}>📎</span> : '—'}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>{l.recipient || '—'}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)', fontSize: 10 }}>{l.letterNo}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center', color: 'var(--text-sub)', fontSize: 10 }}>{l.date}</td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${l.priority === 'Urgent' ? 'badge-red' : l.priority === 'High' ? 'badge-gold' : 'badge-blue'}`} style={{ fontSize: 9 }}>{l.priority}</span></td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span></td>
+              <td style={{ padding: '7px 6px', textAlign: 'center' }}>
+                <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
+                  <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>
+                  <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
+                </div>
+              </td>
+            </tr>)}
+          </tbody>
+        </table>}
+    </div>;
+  }
+
+  function OutgoingView() {
+    const outLetters = letters.filter(l => !(l.tags || []).includes('FAC'));
+    const [outFilter, setOutFilter] = useState({ q: '', status: '' });
+    const [showCal, setShowCal] = useState(false);
+    const [calDate, setCalDate] = useState(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; });
+    const [selDate, setSelDate] = useState('');
+    const filtered = outLetters.filter(l => {
+      if (outFilter.status && l.status !== outFilter.status) return false;
+      if (outFilter.q && !l.subject.toLowerCase().includes(outFilter.q.toLowerCase()) && !l.letterNo.toLowerCase().includes(outFilter.q.toLowerCase())) return false;
+      if (selDate) { try { const d = new Date(l.date); const sd = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; if (sd !== selDate) return false; } catch {} }
+      return true;
+    });
+    return <div>
+      <div className="card" style={{ padding: '12px 16px', marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 700, fontSize: 13 }}>📨 Outgoing Letters</span>
+        <span style={{ flex: 1 }} />
+        <button className="btn-sm" style={{ background: '#D97706', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('outgoing_view'); setSub('compose'); }}>+ Create Outgoing Letter</button>
+        <input className="form-input" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} placeholder=" Search outgoing letters..." value={outFilter.q} onChange={e => setOutFilter(p => ({ ...p, q: e.target.value }))} />
+        <select className="form-select" style={{ width: 100, fontSize: 11, padding: '4px 8px' }} value={outFilter.status} onChange={e => setOutFilter(p => ({ ...p, status: e.target.value }))}>
+          <option value="">All</option><option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option><option value="Completed">Completed</option>
+        </select>
+        <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{filtered.length} letters</span>
+        <div style={{ position: 'relative' }}>
+          <button className="btn-sm" style={{ background: selDate ? '#005172' : 'var(--bg2,#eee)', color: selDate ? '#fff' : 'var(--text-main)', fontSize: 11, padding: '2px 8px', cursor: 'pointer', border: 'none', borderRadius: 4 }} onClick={() => setShowCal(p => !p)}>📅 {selDate ? new Date(selDate).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date'}</button>
+          {showCal && <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #ddd', borderRadius: 8, boxShadow: '0 4px 20px rgba(0,0,0,0.15)', zIndex: 100, padding: 10, width: 240 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <button className="btn-sm" style={{ fontSize: 11, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
+              <span style={{ fontSize: 11, fontWeight: 700, flex: 1, textAlign: 'center' }}>{new Date(calDate + '-01').toLocaleDateString('en', { month: 'long', year: 'numeric' })}</span>
+              <button className="btn-sm" style={{ fontSize: 11, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1, fontSize: 10, textAlign: 'center' }}>
+              {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d} style={{ fontWeight: 700, padding: '2px 0', color: '#999', fontSize: 9 }}>{d}</div>)}
+              {(() => {
+                const [cy, cm] = calDate.split('-').map(Number);
+                const first = new Date(cy, cm-1, 1).getDay();
+                const daysInMonth = new Date(cy, cm, 0).getDate();
+                const cells = [];
+                for (let i = 0; i < first; i++) cells.push(<div key={`b${i}`} />);
+                for (let d = 1; d <= daysInMonth; d++) {
+                  const ds = `${cy}-${String(cm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                  const isSel = selDate === ds;
+                  cells.push(<div key={d} style={{ padding: '3px 0', borderRadius: 4, cursor: 'pointer', background: isSel ? '#005172' : 'transparent', color: isSel ? '#fff' : '#333', fontWeight: isSel ? 700 : 400 }} onClick={() => { setSelDate(isSel ? '' : ds); setShowCal(false); }}>{d}</div>);
+                }
+                return cells;
+              })()}
+            </div>
+            {selDate && <div style={{ textAlign: 'center', marginTop: 4 }}><button className="btn-sm" style={{ fontSize: 9, padding: '1px 6px', background: 'none', border: '1px solid #ccc', borderRadius: 3, cursor: 'pointer' }} onClick={() => { setSelDate(''); setShowCal(false); }}>Clear</button></div>}
+          </div>}
+        </div>
+      </div>
+      {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">لا توجد خطابات صادرة بعد</div><div className="ph-sub">انقر على "+ إنشاء خطاب صادر" لإنشاء واحد</div></div> :
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
           <thead>
             <tr style={{ background: 'var(--bg2, #f5f5f5)', textAlign: 'center' }}>
@@ -1352,8 +1556,10 @@ export default function OfficialLetters() {
               <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${l.priority === 'Urgent' ? 'badge-red' : l.priority === 'High' ? 'badge-gold' : 'badge-blue'}`} style={{ fontSize: 9 }}>{l.priority}</span></td>
               <td style={{ padding: '7px 6px', textAlign: 'center' }}><span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 9 }}>{l.status}</span></td>
               <td style={{ padding: '7px 6px', textAlign: 'center' }}>
-                {(l.status === 'Approved' || l.status === 'Completed') && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>}
-                {l.status !== 'Approved' && l.status !== 'Completed' && <span style={{ color: 'var(--text-sub)', fontSize: 9 }}>—</span>}
+                <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
+                  <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>
+                  <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
+                </div>
               </td>
             </tr>)}
           </tbody>
@@ -1382,7 +1588,7 @@ export default function OfficialLetters() {
     {sub === 'compose' && <ComposeView />}
     {sub === 'fac' && <FACView />}
     {sub === 'approved' && <LetterListView items={approvedLetters} />}
-    {sub === 'outgoing' && <LetterListView items={advLetters} />}
+    {sub === 'outgoing' && <OutgoingView />}
     {sub === 'incoming' && <LetterListView items={incLetters} isIncoming />}
     {sub === 'manager' && <ManagerDashboard />}
     {sub === 'dashboard' && <Dashboard />}
@@ -1406,11 +1612,33 @@ export default function OfficialLetters() {
               <option value="general">Outgoing</option>
               <option value="fac">FAC Official Letter</option>
             </select>
+            <button className="btn-sm" style={{ background: '#0D9488', color: '#fff' }} onClick={() => { const l = printPreviewLetter; if (l) sendLetterByEmail(l); }}>📧 Email</button>
+            <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => {
+              const l = printPreviewLetter;
+              try {
+                const doc = new jsPDF({ format: 'a4', unit: 'mm' });
+                const px2mm = (px: number) => (px / 794) * 210;
+                const gfp = (field: string, sub?: string) => { const p = fieldPos[field]; return p ? (p[sub || 'top'] || 0) : 0; };
+                const afterAdd = () => {
+                  const stripHtml = (h: string) => h.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+                  const bodyText = stripHtml(l.body || l.description || '');
+                  const lines = doc.splitTextToSize(bodyText, 170);
+                  doc.setFont('Times', 'Roman'); doc.setFontSize(10);
+                  doc.text(l.letterNo, px2mm(gfp('enRef','left')), px2mm(gfp('enRef','top')), { baseline: 'top' });
+                  doc.text(fmtDate(l.date), px2mm(gfp('enDate','left')), px2mm(gfp('enDate','top')), { baseline: 'top' });
+                  doc.setFontSize(11);
+                  doc.text(lines, px2mm(gfp('body','left')), px2mm(gfp('body','top')), { baseline: 'top', maxWidth: 170 });
+                  if (l.signatures?.length) { l.signatures.forEach((s: any, i: number) => { doc.text(`${s.userName} — ${s.userRole}`, px2mm(gfp('body','left')), doc.internal.pageSize.height - 30 - i * 6); }); }
+                  doc.save(`${l.letterNo}.pdf`);
+                };
+                if (letterheadLogo) { const img = new Image(); img.onload = () => { try { doc.addImage(img, 'PNG', 0, 0, 210, 297); } catch {} afterAdd(); }; img.onerror = afterAdd; img.src = letterheadLogo; } else { afterAdd(); }
+              } catch {}
+            }}>⬇ Download PDF</button>
             <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => {
               const l = printPreviewLetter;
-              printLetter(l, !showLetterhead);
+              printLetter(l);
               setTimeout(() => {
-                setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: printDest === 'fac' ? 'Completed' : 'Sent', sentDate: today(), archivedAt: now(), tags: printDest === 'fac' ? [...(x.tags || []).filter(t => t !== 'FAC'), 'FAC'] : (x.tags || []).filter(t => t !== 'FAC') } : x));
+                setLetters(prev => prev.map(x => x.id === l.id ? { ...x, status: printDest === 'fac' ? 'Completed' : 'Sent', sentDate: today(), archivedAt: now(), tags: (x.tags || []).includes('FAC') ? x.tags : [...(x.tags || []), 'FAC'] } : x));
                 addAudit(l.id, 'Printed & Archived', `Letter printed, sent to ${printDest === 'fac' ? 'FAC Official Letter' : 'Outgoing'}, and archived`);
                 addNotification({ message: `Letter "${l.subject || 'Untitled'}" (${l.letterNo}) printed and archived`, user: l.createdBy, read: false, date: now(), requestId: l.id, type: 'letters' });
                 setPrintPreviewLetter(null);
@@ -1493,5 +1721,47 @@ export default function OfficialLetters() {
         </div>
       </div>
     </div>}
+    {m365Setup && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000 }} onClick={() => setM365Setup(false)}>
+      <div className="card" style={{ padding: 24, maxWidth: 520, width: '90%' }} onClick={e => e.stopPropagation()}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Microsoft 365 Setup</h3>
+        <p style={{ fontSize: 11, color: '#666', margin: '0 0 16px', lineHeight: 1.4 }}>
+          To attach the PDF letterhead automatically in Outlook Web, enter your Azure AD app details below.
+          <br/>Need help? Go to <strong>Azure Portal → App Registrations → New Registration</strong> — use <code style={{ background: '#f0f0f0', padding: '1px 4px', borderRadius: 3 }}>http://localhost:3000</code> as Redirect URI, grant <strong>Mail.ReadWrite</strong> (delegated), then copy the Client ID.
+        </p>
+        <SetupM365Form onDone={() => { setM365Setup(false); }} />
+      </div>
+    </div>}
+  </div>;
+}
+
+function SetupM365Form({ onDone }: { onDone: () => void }) {
+  const [cfg, setCfg] = useState(() => getM365Config());
+  const [signing, setSigning] = useState(false);
+  const [err, setErr] = useState('');
+  return <div>
+    <div style={{ marginBottom: 12 }}>
+      <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Client ID</label>
+      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13, fontFamily: 'monospace' }} value={cfg.clientId} onChange={e => setCfg(p => ({ ...p, clientId: e.target.value }))} placeholder="00000000-0000-0000-0000-000000000000" />
+    </div>
+    <div style={{ marginBottom: 12 }}>
+      <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Tenant ID <span style={{ fontWeight: 400, color: '#999' }}>(or 'common')</span></label>
+      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13, fontFamily: 'monospace' }} value={cfg.tenantId} onChange={e => setCfg(p => ({ ...p, tenantId: e.target.value }))} placeholder="common" />
+    </div>
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+        <input type="checkbox" checked={cfg.enabled} onChange={e => setCfg(p => ({ ...p, enabled: e.target.checked }))} />
+        Enable Microsoft 365 Integration
+      </label>
+    </div>
+    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+      {cfg.enabled && cfg.clientId && !getSavedAccount() && (
+        <button style={{ fontSize: 12, color: '#0D9488', border: '1px solid #0D9488', background: 'none', padding: '6px 14px', borderRadius: 6, cursor: 'pointer' }} onClick={async () => { setSigning(true); setErr(''); const a = await signInToMicrosoft365(); if (!a) setErr('Sign in failed. Check your Client ID and try again.'); setSigning(false); }}>
+          {signing ? 'Signing in...' : 'Sign in with Microsoft'}
+        </button>
+      )}
+      <button className="btn-cancel" onClick={onDone}>Cancel</button>
+      <button className="btn-primary" style={{ background: '#0D9488', borderColor: '#0D9488' }} onClick={() => { saveM365Config({ ...cfg, enabled: true }); onDone(); }}>Save & Continue</button>
+    </div>
+    {err && <div style={{ marginTop: 12, fontSize: 11, color: '#DC2626' }}>{err}</div>}
   </div>;
 }
