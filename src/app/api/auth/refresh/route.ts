@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateToken, generateRefreshToken, setAuthCookies, getRefreshTokenFromRequest, verifyToken } from '@/lib/auth';
+import { generateToken, generateRefreshToken, setAuthCookies, getRefreshTokenFromRequest, verifyToken, ACCESS_TOKEN_MS } from '@/lib/auth';
 import { generateCsrfToken } from '@/lib/csrf';
-import { USERS } from '@/data/users';
+import { isUserActive, resolveUser } from '@/lib/user-auth';
 import { checkRateLimit } from '@/lib/rate-limiter';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
-    if (!checkRateLimit(`refresh:${ip}`, 20, 60000)) {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || req.headers.get('x-real-ip')
+      || 'unknown';
+    if (!checkRateLimit(`refresh:${ip}`, 30, 60000)) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
@@ -21,22 +23,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid or expired refresh token' }, { status: 401 });
     }
 
-    const user = USERS.find(u => u.username === username && u.status === 'Active');
-    if (!user) {
+    // Directory first, legacy profiles second — the same source as login.
+    const user = await resolveUser(username);
+    if (!user || !isUserActive(user)) {
       return NextResponse.json({ error: 'User not found or inactive' }, { status: 401 });
     }
 
     const accessToken = generateToken(username);
     const newRefreshToken = generateRefreshToken(username);
-    const csrfToken = generateCsrfToken();
+    const csrfToken = generateCsrfToken(username);
 
     const res = NextResponse.json({
       ok: true,
       csrfToken,
-      sessionExpiresIn: 900000,
+      sessionExpiresIn: ACCESS_TOKEN_MS,
     });
 
-    setAuthCookies(res, accessToken, newRefreshToken, csrfToken);
+    setAuthCookies(res, accessToken, newRefreshToken, csrfToken, req);
     return res;
   } catch {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });

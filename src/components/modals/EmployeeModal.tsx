@@ -167,10 +167,10 @@ export function EmployeeModal() {
   if (!empModalOpen || !emp) return null;
 
   const col = DEPT_COLORS[emp.dept] || '#A85622';
-  const perfColor = emp.perf >= 90 ? '#4B471A' : emp.perf >= 80 ? '#6E6A28' : emp.perf >= 70 ? '#A85622' : '#C53030';
+  const perfColor = emp.perf >= 90 ? '#13262D' : emp.perf >= 80 ? '#7A3B15' : emp.perf >= 70 ? '#A85622' : '#C53030';
 
   const docStatusBadge = (s: string) => {
-    const m: Record<string, string> = { Active: '#166534', Expired: '#B83030', 'Expiring Soon': '#92400e' };
+    const m: Record<string, string> = { Active: '#166534', Expired: '#A32A22', 'Expiring Soon': '#92400e' };
     const b: Record<string, string> = { Active: '#dcfce7', Expired: '#fee2e2', 'Expiring Soon': '#fef3c7' };
     return <span style={{ background: b[s] || '#f1f5f9', color: m[s] || '#475569', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 600 }}>{s}</span>;
   };
@@ -271,7 +271,7 @@ export function EmployeeModal() {
                           <td style={{ padding: '8px 6px' }}>{doc.category}</td>
                           <td style={{ padding: '8px 6px', fontFamily: 'monospace' }}>{doc.docNumber || '—'}</td>
                           <td style={{ padding: '8px 6px' }}>{doc.issueDate || '—'}</td>
-                          <td style={{ padding: '8px 6px', color: doc.status === 'Expired' || doc.status === 'Expiring Soon' ? '#B83030' : 'inherit', fontWeight: doc.status === 'Expiring Soon' ? 600 : 400 }}>{doc.expiryDate || '—'}</td>
+                          <td style={{ padding: '8px 6px', color: doc.status === 'Expired' || doc.status === 'Expiring Soon' ? '#A32A22' : 'inherit', fontWeight: doc.status === 'Expiring Soon' ? 600 : 400 }}>{doc.expiryDate || '—'}</td>
                           <td style={{ padding: '8px 6px' }}>{docStatusBadge(doc.status)}</td>
                           <td style={{ padding: '8px 6px' }}>v{doc.version || 1}</td>
                         </tr>

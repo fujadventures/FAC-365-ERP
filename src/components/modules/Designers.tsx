@@ -1,5 +1,6 @@
 'use client';
 
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
@@ -7,6 +8,8 @@ import { ProgressBar } from '@/components/ui/Progress';
 import { loadData, saveData, uid, today, num } from '@/data/marketing-data';
 import CalendarView from '@/components/ui/CalendarView';
 import type { CalEventType } from '@/components/ui/CalendarView';
+import { DashboardMetric, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtSize = (b: number) => b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
 
@@ -18,6 +21,15 @@ const VIEWS: { id: Tab; label: string }[] = [
   { id: 'reports', label: 'Reports' },
   { id: 'calendar', label: 'Calendar' },
 ];
+
+/* Views grouped under one sidebar entry become tabs above the content. */
+const SUB_TABS: Partial<Record<Tab, { id: Tab; label: string }[]>> = {
+  reports: [
+    { id: 'reports', label: 'Reports' },
+    { id: 'calendar', label: 'Calendar' },
+  ],
+};
+const VIEW_PARENT: Partial<Record<Tab, Tab>> = { calendar: 'reports' };
 
 interface Attachment { name: string; size: number; type: string; }
 
@@ -36,16 +48,16 @@ interface DesignerTeam {
 
 const DESIGN_TYPES = ['Social Media Post', 'Banner', 'Flyer', 'Brochure', 'Certificate', 'Website Graphic', 'Advertisement', 'Event Branding', 'Rollup Banner', 'Other'];
 const STATUSES = ['Pending', 'Assigned', 'In Progress', 'Under Review', 'Approved', 'Rejected', 'Completed'];
-const STATUS_C = (s: string) => ({ Pending: '#64748B', Assigned: '#005172', 'In Progress': '#A85622', 'Under Review': '#6E6A28', Approved: '#1A6B4A', Rejected: '#C53030', Completed: '#0D9488' }[s] || '#64748B');
-const PRIORITY_C = (p: string) => ({ Low: '#1A6B4A', Medium: '#A85622', High: '#EA580C', Urgent: '#C53030' }[p] || '#64748B');
+const STATUS_C = (s: string) => ({ Pending: '#4D5F64', Assigned: '#005172', 'In Progress': '#A85622', 'Under Review': '#7A3B15', Approved: '#2E6B4F', Rejected: '#C53030', Completed: '#006B97' }[s] || '#4D5F64');
+const PRIORITY_C = (p: string) => ({ Low: '#2E6B4F', Medium: '#A85622', High: '#C46A35', Urgent: '#C53030' }[p] || '#4D5F64');
 
 function StatCard({ label, value, color, onClick }: { label: string; value: string | number; color: string; onClick?: () => void }) {
   return (
-    <div className="stat-tile" onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default', borderTop: `3px solid ${color}` }}>
+    <DashboardMetric className="stat-tile" onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default', borderTop: `3px solid ${color}` }}>
       <div className="stat-icon"></div>
-      <div className="stat-val" style={{ color }}>{value}</div>
-      <div className="stat-lbl">{label}</div>
-    </div>
+      <div data-metric-value className="stat-val" style={{ color }}>{value}</div>
+      <div data-metric-label className="stat-lbl">{label}</div>
+    </DashboardMetric>
   );
 }
 
@@ -100,13 +112,12 @@ export default function Designers() {
 
   const teamRating = team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : '0';
   const totalTasks = team.reduce((s, t) => s + t.tasksCompleted, 0);
+  const navView: Tab = VIEW_PARENT[tab] ?? tab;
+  const groupTabs = SUB_TABS[navView] ?? [];
 
   return (
     <div>
-      <ModuleHeader moduleId="designers">
-        {pendingReqs.length > 0 && <span className="badge badge-gold">{pendingReqs.length} Pending</span>}
-        {activeReqs.length > 0 && <span className="badge badge-blue">{activeReqs.length} Active</span>}
-      </ModuleHeader>
+      <ModuleHeader moduleId="designers" />
 
       <div style={{ display: 'flex', gap: 20 }}>
         <nav className="module-nav">
@@ -119,7 +130,6 @@ export default function Designers() {
                 {v.id === 'team' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
                 {v.id === 'archive' && <><path d="M3 7h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" /><path d="M7 3h6l1 4H6l1-4z" /></>}
                 {v.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
-                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
               </svg>
               <span>{v.label}</span>
             </div>
@@ -127,128 +137,43 @@ export default function Designers() {
         </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
+          
           {tab === 'dashboard' && (
-            <div>
-              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:16}}>
-                <div onClick={() => setTab('requests')} style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0,cursor:'pointer'}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Total Requests</div>
-                    <div style={{width:28,height:28,borderRadius:7,background:'#F3E3DC',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#A85622" strokeWidth="1.5" style={{width:15,height:15}}><rect x="3" y="3" width="14" height="14" rx="2.5"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{requests.length}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>All requests</div>
-                </div>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Pending</div>
-                    <div style={{width:28,height:28,borderRadius:7,background:'#F7EFDD',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#EA580C" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="10" cy="10" r="7.5"/><path d="M10 6v5l3 2" strokeLinecap="round"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{pendingReqs.length}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Needs action</div>
-                </div>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Active</div>
-                    <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#00517222,#00517244)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#005172" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 4v12M4 10h12" strokeLinecap="round"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{activeReqs.length}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>In progress</div>
-                </div>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Completed</div>
-                    <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#1A6B4A22,#1A6B4A44)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#1A6B4A" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 18c3.5-2.5 6.5-5.5 6.5-9.5a6.5 6.5 0 10-13 0c0 4 3 7 6.5 9.5z"/><path d="M8 10l1.5 1.5L13 8.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{completedReqs.length}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Finished</div>
-                </div>
-                <div onClick={() => setTab('team')} style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0,cursor:'pointer'}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Team Members</div>
-                    <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#6366F122,#6366F144)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="8" cy="7" r="3"/><path d="M3 17c0-3 2.5-5.5 5-5.5s5 2.5 5 5.5"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{totalTeam}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>{activeTeam} active</div>
-                </div>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Overdue Tasks</div>
-                    <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#C5303022,#C5303044)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#C53030" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 17s6-4.5 6-9.5a6 6 0 10-12 0c0 5 6 9.5 6 9.5z"/><circle cx="10" cy="8.5" r="2"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{overdueReqs.length}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Needs attention</div>
-                </div>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-                    <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Avg Rating</div>
-                    <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#6E6A2822,#6E6A2844)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="#6E6A28" strokeWidth="1.5" style={{width:15,height:15}}><path d="M4 17V9M10 17V4M16 17v-6" strokeLinecap="round"/></svg>
-                    </div>
-                  </div>
-                  <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{teamRating}</div>
-                  <div style={{fontSize:11,fontWeight:500,color:'#8A8670',marginTop:4}}>Team score</div>
-                </div>
-              </div>
+            <DashboardSurface><div>
+              <DepartmentKpiDeck department="Design" sources={{requests}}/>
 
-              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
-                <div style={{fontSize:14,fontWeight:700,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>Requests by Status</div>
-                <div style={{fontSize:10,color:'#8A8670',marginTop:1}}>Current status distribution</div>
-              </div>
-
-              <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:16}}>
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
-                  <div>
-                    <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Status Breakdown</div>
-                    <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>Request status distribution</div>
-                  </div>
-                  <div>
-                    {[{ l: 'Pending', v: pendingReqs.length, c: '#EA580C' }, { l: 'In Progress', v: requests.filter(r => r.status === 'In Progress').length, c: '#A85622' }, { l: 'Approved', v: requests.filter(r => r.status === 'Approved').length, c: '#1A6B4A' }, { l: 'Completed', v: completedReqs.length, c: '#0D9488' }].map(s => (
-                      <div key={s.l} style={{ marginBottom: 6 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>{s.l}</span><span>{s.v}</span></div>
-                        <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ width: requests.length > 0 ? (s.v / requests.length) * 100 + '%' : '0%', height: '100%', background: s.c, borderRadius: 4 }} />
-                        </div>
+              {(overdueReqs.length > 0 || pendingReqs.length > 0 || team.length > 0) && <MoreAnalysis>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 12 }}>
+                  {overdueReqs.length > 0 && <div className="card" style={{ padding: 14 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Overdue requests ({overdueReqs.length})</div>
+                    {overdueReqs.slice(0, 6).map(r => (
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                        <span>{r.title}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{r.department}</span></span>
+                        <span style={{ color: '#C53030', fontWeight: 600, whiteSpace: 'nowrap' }}>{r.requiredDate}</span>
                       </div>
                     ))}
-                  </div>
-                </div>
-
-                <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1}}>
-                  <div>
-                    <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Design Team</div>
-                    <div style={{fontSize:10,color:'#8A8670',marginBottom:8}}>Team members overview</div>
-                  </div>
-                  <div>
-                    {team.length === 0 ? (
-                      <div className="empty-state">
-                        <div className="empty-icon"><svg viewBox="0 0 24 24" fill="none" width="36" height="36"><circle cx="9" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" strokeWidth="1.5"/></svg></div>
-                        <div className="empty-title">No team members</div>
-                        <div className="empty-desc">Add team members to see them here</div>
+                  </div>}
+                  {pendingReqs.length > 0 && <div className="card" style={{ padding: 14 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Awaiting assignment ({pendingReqs.length})</div>
+                    {pendingReqs.slice(0, 6).map(r => (
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                        <span>{r.title}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{r.designType}</span></span>
+                        <span style={{ color: PRIORITY_C(r.priority), fontWeight: 600 }}>{r.priority}</span>
                       </div>
-                    ) : (
-                      team.slice(0, 5).map(t => (
-                        <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
-                          <div><span style={{ fontWeight: 600 }}>{t.name}</span><span style={{ color: 'var(--muted)', marginLeft: 6 }}>{t.role}</span></div>
-                          <span>{t.tasksCompleted} tasks</span>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                    ))}
+                  </div>}
+                  {team.length > 0 && <div className="card" style={{ padding: 14 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Design team ({team.filter(t => t.status === 'Active').length} active)</div>
+                    {team.slice(0, 6).map(t => (
+                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                        <span><span style={{ fontWeight: 600 }}>{t.name}</span><span style={{ color: 'var(--muted)', marginLeft: 6 }}>{t.role}</span></span>
+                        <span>{t.tasksCompleted} tasks</span>
+                      </div>
+                    ))}
+                  </div>}
                 </div>
-              </div>
-            </div>
+              </MoreAnalysis>}
+            </div></DashboardSurface>
           )}
 
           {tab === 'requests' && (
@@ -346,7 +271,7 @@ export default function Designers() {
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.role}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.speciality}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                            <span className="badge" style={{ background: (t.status === 'Active' ? '#1A6B4A' : '#64748B') + '18', color: t.status === 'Active' ? '#1A6B4A' : '#64748B', border: `1px solid ${t.status === 'Active' ? '#1A6B4A' : '#64748B'}30`, fontWeight: 600, fontSize: 10 }}>{t.status}</span>
+                            <span className="badge" style={{ background: (t.status === 'Active' ? '#2E6B4F' : '#4D5F64') + '18', color: t.status === 'Active' ? '#2E6B4F' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#2E6B4F' : '#4D5F64'}30`, fontWeight: 600, fontSize: 10 }}>{t.status}</span>
                           </td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.tasksCompleted}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{'★'.repeat(Math.round(t.rating))} ({t.rating})</td>
@@ -370,7 +295,7 @@ export default function Designers() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
                   {completedReqs.map(r => (
-                    <div key={r.id} className="card" style={{ borderLeft: '3px solid #1A6B4A' }}>
+                    <div key={r.id} className="card" style={{ borderLeft: '3px solid #2E6B4F' }}>
                       <div className="card-title" style={{ marginBottom: 2 }}>{r.title}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{r.designType} · {r.department} · v{r.version}</div>
                       <div style={{ fontSize: 11, color: 'var(--muted)' }}>Completed: {r.completedDate}</div>
@@ -387,7 +312,7 @@ export default function Designers() {
               lsKey="design_calendar"
               eventTypes={[
                 { type: 'Design Due', color: '#A85622', icon: '' },
-                { type: 'Review', color: '#6366F1', icon: '' },
+                { type: 'Review', color: '#0A3E56', icon: '' },
                 { type: 'Meeting', color: '#005172', icon: '' },
                 { type: 'Deadline', color: '#C53030', icon: '' },
               ]}
@@ -405,7 +330,7 @@ export default function Designers() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
                         <span>{t.name}</span><span>{t.tasksCompleted} tasks</span>
                       </div>
-                      <ProgressBar label="" value={Math.min(100, t.tasksCompleted > 0 ? (t.tasksCompleted / Math.max(...team.map(x => x.tasksCompleted), 1)) * 100 : 0)} color="#6366F1" />
+                      <ProgressBar label="" value={Math.min(100, t.tasksCompleted > 0 ? (t.tasksCompleted / Math.max(...team.map(x => x.tasksCompleted), 1)) * 100 : 0)} color="#0A3E56" />
                     </div>
                   ))}
                   {team.length === 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>No data</span>}
@@ -419,7 +344,7 @@ export default function Designers() {
                       const max = Math.max(1, ...Object.values(monthCounts));
                       return (
                         <div key={m} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#6366F1,#6366F1cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
+                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#0A3E56,#0A3E56cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
                           <div style={{ fontSize: 8, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
                         </div>
                       );
@@ -430,7 +355,7 @@ export default function Designers() {
               <div className="card">
                 <div className="card-title">Quick Summary</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, fontSize: 12 }}>
-                  <div><div style={{ fontWeight: 700, color: '#6366F1', marginBottom: 4 }}>Requests</div><div>Total: {requests.length}</div><div>Pending: {pendingReqs.length}</div><div>Completed: {completedReqs.length}</div><div>Overdue: {overdueReqs.length}</div></div>
+                  <div><div style={{ fontWeight: 700, color: '#0A3E56', marginBottom: 4 }}>Requests</div><div>Total: {requests.length}</div><div>Pending: {pendingReqs.length}</div><div>Completed: {completedReqs.length}</div><div>Overdue: {overdueReqs.length}</div></div>
                   <div><div style={{ fontWeight: 700, color: '#005172', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {activeTeam}</div><div>Total Tasks: {totalTasks}</div><div>Avg Rating: {teamRating}</div></div>
                   <div><div style={{ fontWeight: 700, color: '#A85622', marginBottom: 4 }}>Workload</div><div>Design Types: {new Set(requests.map(r => r.designType)).size}</div><div>Departments: {new Set(requests.map(r => r.department)).size}</div><div>Avg Turnaround: {completedReqs.length > 0 ? Math.round(completedReqs.reduce((s, r) => { const d1 = new Date(r.date); const d2 = new Date(r.completedDate); return s + Math.max(0, (d2.getTime() - d1.getTime()) / 86400000); }, 0) / completedReqs.length) : 0} days</div></div>
                 </div>

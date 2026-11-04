@@ -14,11 +14,7 @@ export default function QRCodeImage({ assetId, size = 80, style }: Props) {
   useEffect(() => {
     generateQRDataURL(getAssetQRUrl(assetId), size).then(setSrc);
   }, [assetId, size]);
-  return (
-    <img
-      src={src}
-      alt="QR"
-      style={{ width: size, height: size, ...style }}
-    />
-  );
+  return src
+    ? <img src={src} alt="QR" style={{ width: size, height: size, ...style }} />
+    : <span aria-hidden style={{ display: 'inline-block', width: size, height: size, ...style }} />;
 }

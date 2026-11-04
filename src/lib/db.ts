@@ -5,47 +5,531 @@ import path from 'path';
 const DB_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DB_DIR, 'erp.db');
 
-let _db: SqlJsDatabase | null = null;
+/*
+ * One database instance per Node process, shared by every route bundle.
+ *
+ * Next bundles each route separately, so module-level state used to be
+ * duplicated: each bundle loaded its own copy of erp.db and the last writer
+ * won. Hanging the state off globalThis gives all routes one instance.
+ */
+interface DbState {
+  db: SqlJsDatabase | null;
+  promise: Promise<SqlJsDatabase> | null;
+  SQL: import('sql.js').SqlJsStatic | null;
+  mtime: number;
+  lastBackup: number;
+}
+
+const _global = globalThis as unknown as { __erpDbState?: DbState };
+const _state: DbState = (_global.__erpDbState ??= {
+  db: null,
+  promise: null,
+  SQL: null,
+  mtime: 0,
+  lastBackup: 0,
+});
+
+const dbFileMtime = (): number => {
+  try { return fs.statSync(DB_PATH).mtimeMs; } catch { return 0; }
+};
 
 function ensureDir() {
   if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
 }
 
-export async function getDb(): Promise<SqlJsDatabase> {
-  if (_db) return _db;
-  ensureDir();
-  let sqlJsPath: string;
-  try {
-    sqlJsPath = path.dirname(require.resolve('sql.js'));
-  } catch {
-    sqlJsPath = path.join(process.cwd(), 'node_modules', 'sql.js', 'dist');
+function resolveSqlJsDist(): string {
+  // Resolve the sql.js dist directory using real filesystem paths only.
+  // Avoid require.resolve('sql.js'), which Turbopack may rewrite to a
+  // virtual '[project]/...' path that does not exist on disk at runtime.
+  const candidates = [
+    path.join(process.cwd(), 'node_modules', 'sql.js', 'dist'),
+    path.join(process.cwd(), '..', 'node_modules', 'sql.js', 'dist'),
+    path.resolve(__dirname, '..', '..', 'node_modules', 'sql.js', 'dist'),
+  ];
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(path.join(c, 'sql-wasm.wasm'))) return c;
+    } catch {}
   }
-  const SQL = await initSqlJs({
-    locateFile: (file: string) => path.join(sqlJsPath, file),
-  });
+  // Last resort: let sql.js try to require itself.
   try {
-    if (fs.existsSync(DB_PATH)) {
-      const buf = fs.readFileSync(DB_PATH);
-      _db = new SQL.Database(buf);
-      // Ensure new tables from recent migrations exist
-      try { _db.run(`CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, data TEXT)`); } catch {}
-      saveDb();
-    } else {
-      _db = new SQL.Database();
-      runMigrations(_db);
-    }
+    return path.dirname(require.resolve('sql.js'));
   } catch {
-    _db = new SQL.Database();
-    runMigrations(_db);
+    return candidates[0];
   }
-  return _db;
 }
 
+export function getDb(): Promise<SqlJsDatabase> {
+  if (_state.db) {
+    // Next bundles each route separately, so a module-level sql.js instance is
+    // cached per route. Without this check a GET route would keep serving the
+    // database snapshot it first loaded and never see writes made by another
+    // route (e.g. a reply saved through the requests route).
+    const mtime = dbFileMtime();
+    if (mtime > _state.mtime && _state.SQL) {
+      try {
+        _state.db = new _state.SQL.Database(fs.readFileSync(DB_PATH));
+        _state.mtime = mtime;
+      } catch { /* keep the current instance if the file is mid-write */ }
+    }
+    return Promise.resolve(_state.db);
+  }
+  if (!_state.promise) {
+    // Memoize the init promise so concurrent callers share ONE database
+    // instance instead of each constructing a separate in-memory sql.js DB
+    // (the previous pattern corrupted the first request after a restart).
+    _state.promise = (async (): Promise<SqlJsDatabase> => {
+      try {
+        ensureDir();
+        const sqlJsPath = resolveSqlJsDist();
+        const SQL = await initSqlJs({
+          locateFile: (file: string) => path.join(sqlJsPath, file),
+        });
+        _state.SQL = SQL;
+        try {
+          if (fs.existsSync(DB_PATH)) {
+            const buf = fs.readFileSync(DB_PATH);
+            _state.db = new SQL.Database(buf);
+            // Legacy core tables (employees, users, projects, assets, leave_requests,
+            // attendance, payroll, ...) are only ever created by runMigrations(),
+            // which historically ran on fresh Databases ONLY — databases created
+            // before those tables existed ended up without them (server-side
+            // persistence silently failing; the app fell back to localStorage).
+            // runMigrations() is pure idempotent DDL (CREATE IF NOT EXISTS +
+            // guarded ALTERs, no DML), so it is safe to run on every open.
+            try { runMigrations(_state.db); } catch (e) { console.error('[db] core migrations failed', e); }
+            try { _state.db.run(`CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, data TEXT)`); } catch {}
+            try { ensureAdminSchema(_state.db); } catch (e) { console.error('[db] admin schema migration failed', e); }
+            try { ensureProjectSchema(_state.db); } catch (e) { console.error('[db] project schema migration failed', e); }
+            try { ensureAccountingSchema(_state.db); } catch (e) { console.error('[db] accounting schema migration failed', e); }
+            try { ensureVATSchema(_state.db); } catch (e) { console.error('[db] VAT schema migration failed', e); }
+            try { ensurePayrollSchema(_state.db); } catch (e) { console.error('[db] payroll schema migration failed', e); }
+            try { ensureCRMSchema(_state.db); } catch (e) { console.error('[db] CRM schema migration failed', e); }
+            try { ensureWorkReportsSchema(_state.db); } catch (e) { console.error('[db] work-reports schema migration failed', e); }
+            try { ensureARBankFASchema(_state.db); } catch (e) { console.error('[db] AR/Bank/FA schema migration failed', e); }
+            try { ensureFinancePhase2Schema(_state.db); } catch (e) { console.error('[db] finance phase-2 schema migration failed', e); }
+            try { ensureAssetWorkflowSchema(_state.db); } catch (e) { console.error('[db] asset workflow schema migration failed', e); }
+            try { ensureMarketingSchema(_state.db); } catch (e) { console.error('[db] marketing schema migration failed', e); }
+            try { ensureHRSchema(_state.db); } catch (e) { console.error('[db] HR schema migration failed', e); }
+            try { ensureITSchema(_state.db); } catch (e) { console.error('[db] IT schema migration failed', e); }
+            try { ensureEventsSchema(_state.db); } catch (e) { console.error("[db] Events schema migration failed", e); }
+            try { ensureDestinationSchema(_state.db); } catch (e) { console.error("[db] Destination schema migration failed", e); }
+            try { ensureTrainingSchema(_state.db); } catch (e) { console.error("[db] Training schema migration failed", e); }
+            saveDb();
+          } else {
+            _state.db = new SQL.Database();
+            runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
+            ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
+            ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
+            ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
+            ensureITSchema(_state.db);
+            ensureITSchema(_state.db);
+            ensureITSchema(_state.db);
+            ensureEventsSchema(_state.db);
+            ensureDestinationSchema(_state.db);
+            ensureTrainingSchema(_state.db);
+          }
+        } catch {
+          _state.db = new SQL.Database();
+          runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
+          ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
+          ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
+          ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
+            ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db); ensureEventsSchema(_state.db);
+            ensureDestinationSchema(_state.db);
+            ensureTrainingSchema(_state.db);
+        }
+        _state.mtime = dbFileMtime();
+        return _state.db;
+      } catch (err) {
+        // Allow the next caller to retry initialization.
+        _state.promise = null;
+        throw err;
+      }
+    })();
+  }
+  return _state.promise;
+}
+
+/**
+ * Persist the in-memory database atomically.
+ *
+ * A direct write to erp.db can leave a truncated file if the process dies
+ * mid-write. Write a sibling temp file, fsync it, keep a recent generation as
+ * `.bak`, then rename over the live file (atomic on NTFS/POSIX). Any reader
+ * therefore sees either the old complete database or the new complete one.
+ */
 export function saveDb() {
-  if (!_db) return;
-  const data = _db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(DB_PATH, buffer);
+  const db = _state.db;
+  if (!db) return;
+  ensureDir();
+  const buffer = Buffer.from(db.export());
+  const tmp = `${DB_PATH}.${process.pid}.tmp`;
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, buffer);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  // Keep one rolling backup, at most every 10 minutes, so a bad migration can
+  // be rolled back without copying on every single write.
+  try {
+    if (fs.existsSync(DB_PATH) && Date.now() - _state.lastBackup > 10 * 60 * 1000) {
+      fs.copyFileSync(DB_PATH, `${DB_PATH}.bak`);
+      _state.lastBackup = Date.now();
+    }
+  } catch { /* backup is best-effort; never block the write */ }
+  fs.renameSync(tmp, DB_PATH);
+  _state.mtime = dbFileMtime();
+}
+
+/*
+ * Centralized Admin Panel schema. Idempotent and additive: safe to run on
+ * every startup and against existing databases. It never drops or rewrites
+ * business data. This is the ONLY place admin schema is defined.
+ */
+function ensureAdminSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS erp_settings (
+      key TEXT PRIMARY KEY, value TEXT, updatedAt TEXT, updatedBy TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS erp_roles (
+      id TEXT PRIMARY KEY, name TEXT UNIQUE, description TEXT,
+      permissions TEXT, isSystem INTEGER DEFAULT 0, updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS module_registry (
+      id TEXT PRIMARY KEY, label TEXT, labelAr TEXT, icon TEXT, color TEXT,
+      groupName TEXT, orderIdx INTEGER, enabled INTEGER DEFAULT 1,
+      accessRoles TEXT, accessDepts TEXT, componentKey TEXT, isCore INTEGER DEFAULT 0,
+      updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id TEXT PRIMARY KEY, action TEXT, actor TEXT, module TEXT, target TEXT,
+      details TEXT, ip TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_admin_audit_date ON admin_audit_logs(date);`,
+    `CREATE INDEX IF NOT EXISTS idx_admin_audit_module ON admin_audit_logs(module);`,
+    `CREATE INDEX IF NOT EXISTS idx_module_registry_order ON module_registry(orderIdx);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] admin schema DDL failed:', e); }
+  }
+}
+/*
+ * Employee weekly & monthly reporting ("My Work Reports"). Additive &
+ * idempotent: the report row keeps the full JSON in `data`, mirrored scalar
+ * columns support server-side scoping, duplicate checks, and overdue queries.
+ */
+function ensureWorkReportsSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS work_reports (
+      id TEXT PRIMARY KEY,
+      reportNo TEXT,
+      empId TEXT,
+      dept TEXT,
+      status TEXT,
+      periodType TEXT,
+      periodKey TEXT,
+      periodStart TEXT,
+      submittedAt TEXT,
+      forwardedAt TEXT,
+      decidedAt TEXT,
+      managerUsername TEXT,
+      updatedAt TEXT,
+      data TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_wr_emp ON work_reports(empId);`,
+    `CREATE INDEX IF NOT EXISTS idx_wr_status ON work_reports(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_wr_period ON work_reports(periodType, periodKey);`,
+    `CREATE INDEX IF NOT EXISTS idx_wr_dept ON work_reports(dept);`,
+    `CREATE INDEX IF NOT EXISTS idx_wr_manager ON work_reports(managerUsername);`,
+    `CREATE TABLE IF NOT EXISTS work_report_config (
+      id TEXT PRIMARY KEY, data TEXT, updatedAt TEXT, updatedBy TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] work-reports schema DDL failed:', e); }
+  }
+}
+
+/*
+ * Marketing module schema. Additive & idempotent: creates the marketing
+ * workflow tables and back-fills missing columns on campaigns/social_posts.
+ * Never drops business data.
+ */
+export function ensureMarketingSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS marketing_requests (
+      id TEXT PRIMARY KEY, title TEXT, type TEXT, requester TEXT, dept TEXT,
+      purpose TEXT, deliverables TEXT, priority TEXT, requiredDate TEXT,
+      estimate REAL, assignedTo TEXT, status TEXT, attachments TEXT,
+      comments TEXT, history TEXT, createdAt TEXT, createdBy TEXT, notes TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_requests_status ON marketing_requests(status);`,
+    `CREATE TABLE IF NOT EXISTS marketing_expenses (
+      id TEXT PRIMARY KEY, date TEXT, campaignId TEXT, campaignName TEXT,
+      category TEXT, vendor TEXT, poRef TEXT, invoiceNo TEXT, description TEXT,
+      amount REAL, taxPct REAL, total REAL, currency TEXT, attachments TEXT,
+      status TEXT, paymentStatus TEXT, submittedBy TEXT, approver TEXT,
+      decisionReason TEXT, budgetId TEXT, history TEXT, createdAt TEXT, notes TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_expenses_status ON marketing_expenses(status);`,
+    `CREATE TABLE IF NOT EXISTS marketing_budgets (
+      id TEXT PRIMARY KEY, year TEXT, period TEXT, category TEXT, campaignId TEXT,
+      campaignName TEXT, requested REAL, approved REAL, committed REAL, spent REAL,
+      type TEXT, justification TEXT, requestedBy TEXT, approvedBy TEXT, status TEXT,
+      attachments TEXT, history TEXT, createdAt TEXT, notes TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_budgets_status ON marketing_budgets(status);`,
+    `CREATE TABLE IF NOT EXISTS marketing_media (
+      id TEXT PRIMARY KEY, name TEXT, category TEXT, kind TEXT, fileType TEXT,
+      size INTEGER, tags TEXT, campaignId TEXT, campaignName TEXT, platform TEXT,
+      rights TEXT, copyrightInfo TEXT, expiry TEXT, access TEXT, uploadedBy TEXT,
+      uploadDate TEXT, fileData TEXT, archived INTEGER, notes TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS marketing_vendors (
+      id TEXT PRIMARY KEY, name TEXT, category TEXT, contactPerson TEXT, email TEXT,
+      phone TEXT, services TEXT, contractStatus TEXT, contractExpiry TEXT, notes TEXT, createdAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS social_accounts (
+      id TEXT PRIMARY KEY, platform TEXT, handle TEXT, status TEXT, notes TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS marketing_approvals (
+      id TEXT PRIMARY KEY, refType TEXT, refId TEXT, refTitle TEXT, requester TEXT,
+      amount REAL, stage TEXT, decision TEXT, actor TEXT, reason TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_approvals_ref ON marketing_approvals(refId);`,
+    `CREATE TABLE IF NOT EXISTS marketing_activity (
+      id TEXT PRIMARY KEY, refType TEXT, refId TEXT, user TEXT, action TEXT, details TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_activity_ref ON marketing_activity(refId);`,
+    `CREATE TABLE IF NOT EXISTS marketing_settings (
+      id TEXT PRIMARY KEY, data TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] marketing schema DDL failed:', e); }
+  }
+  // The base ERP schema may not have created these on every init path
+  // (e.g. legacy DB files) — create them idempotently so the Marketing
+  // module's own tables always come with their foundations.
+  try {
+    db.run(`CREATE TABLE IF NOT EXISTS campaigns (
+      id TEXT PRIMARY KEY, name TEXT, type TEXT, dept TEXT, budget REAL,
+      spent REAL, startDate TEXT, endDate TEXT, status TEXT, desc TEXT,
+      roi REAL, notes TEXT
+    );`);
+    db.run(`CREATE TABLE IF NOT EXISTS social_posts (
+      id TEXT PRIMARY KEY, platform TEXT, content TEXT, scheduledDate TEXT,
+      postedDate TEXT, status TEXT, engagement INTEGER, notes TEXT
+    );`);
+  } catch (e) {
+    console.error('[db] marketing base tables creation failed:', e);
+  }
+  // Extend campaigns with workflow columns (owned by the Marketing module).
+  addColumnIfMissing(db, 'campaigns', 'owner', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'priority', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'category', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'channel', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'channels', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'team', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'targets', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'objectives', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'audience', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'market', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'plannedBudget', 'REAL');
+  addColumnIfMissing(db, 'campaigns', 'approvedBudget', 'REAL');
+  addColumnIfMissing(db, 'campaigns', 'leads', 'INTEGER');
+  addColumnIfMissing(db, 'campaigns', 'attachments', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'history', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'archived', 'INTEGER');
+  addColumnIfMissing(db, 'campaigns', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'campaigns', 'updatedAt', 'TEXT');
+  // Extend social_posts with the composer/workflow columns.
+  addColumnIfMissing(db, 'social_posts', 'title', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'campaignId', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'campaignName', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'account', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'owner', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'reviewer', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'scheduledTime', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'hashtags', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'cta', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'destinationUrl', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'metrics', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'attachments', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'history', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'social_posts', 'updatedAt', 'TEXT');
+}
+
+/*
+ * Odoo-style project costing schema. Additive & idempotent: creates the
+ * cost/approval/activity tables and back-fills any missing columns on the
+ * existing projects / project_tasks tables. Never drops business data.
+ */
+function addColumnIfMissing(db: SqlJsDatabase, table: string, column: string, type: string) {
+  try {
+    const info = db.exec(`PRAGMA table_info("${table}")`);
+    const cols = info.length ? info[0].values.map(r => String(r[1])) : [];
+    if (!cols.includes(column)) db.run(`ALTER TABLE "${table}" ADD COLUMN "${column}" ${type}`);
+  } catch (e) {
+    console.error(`[db] add column ${table}.${column} failed`, e);
+  }
+}
+
+function ensureProjectSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS project_costs (
+      id TEXT PRIMARY KEY, projectId TEXT, description TEXT, category TEXT,
+      qty REAL, uom TEXT, unitPrice REAL, discountPct REAL, discountAmount REAL,
+      vatPct REAL, vatAmount REAL, subtotal REAL, taxable REAL, total REAL,
+      supplier TEXT, poRef TEXT, invoiceRef TEXT, expenseDate TEXT,
+      paymentStatus TEXT, attachmentRef TEXT, notes TEXT, approvalStatus TEXT,
+      enteredBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_costs_project ON project_costs(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_approvals (
+      id TEXT PRIMARY KEY, projectId TEXT, refType TEXT, refId TEXT, action TEXT,
+      actor TEXT, actorRole TEXT, reason TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_approvals_project ON project_approvals(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_activity (
+      id TEXT PRIMARY KEY, projectId TEXT, user TEXT, action TEXT, details TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_activity_project ON project_activity(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_reviews (
+      id TEXT PRIMARY KEY, projectId TEXT, stageId TEXT, stageName TEXT, action TEXT,
+      actor TEXT, actorRole TEXT, reason TEXT, comment TEXT, fromStage TEXT,
+      toStage TEXT, fromStatus TEXT, toStatus TEXT, date TEXT,
+      prevValue TEXT, newValue TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_reviews_project ON project_reviews(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_change_requests (
+      id TEXT PRIMARY KEY, projectId TEXT, type TEXT, title TEXT, description TEXT,
+      requestedBy TEXT, requestedAt TEXT, impactScope TEXT, impactSchedule TEXT,
+      impactBudget TEXT, impactRisk TEXT, proposedStartDate TEXT, proposedEndDate TEXT,
+      proposedBudget REAL, originalValues TEXT, newValues TEXT, status TEXT,
+      decidedBy TEXT, decidedAt TEXT, decisionReason TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_change_requests_project ON project_change_requests(projectId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] project schema DDL failed:', e); }
+  }
+  // Extend projects with Odoo budgeting columns.
+  addColumnIfMissing(db, 'projects', 'estimatedBudget', 'REAL');
+  addColumnIfMissing(db, 'projects', 'approvedBudget', 'REAL');
+  addColumnIfMissing(db, 'projects', 'currency', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'owner', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'actualStartDate', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'actualEndDate', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'approvalStatus', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'updatedBy', 'TEXT');
+  // Base projects table predates several fields the UI edits; back-fill them so
+  // project edits (PM, category, client, team, ...) survive server persistence.
+  addColumnIfMissing(db, 'projects', 'code', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'pm', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'category', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'client', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'riskLevel', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'team', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'objectives', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'deliverables', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'completion', 'REAL');
+  addColumnIfMissing(db, 'projects', 'color', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'actualBudget', 'REAL');
+  addColumnIfMissing(db, 'projects', 'phase', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'phaseProgress', 'TEXT');
+  // Phase 1: project record + approval workflow columns.
+  addColumnIfMissing(db, 'projects', 'projectNumber', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'justification', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'scope', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'successCriteria', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'sponsor', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineStartDate', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineEndDate', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'strategicRef', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'risks', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'workflowStage', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'workflowHistory', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'currentApprover', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'submittedBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'submittedAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'returnedReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'returnedBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'rejectionReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'cancelledReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'holdReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'closureNote', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'closureApprovedBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'closureApprovedAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'sentBackCount', 'INTEGER');
+  // F1–F7: governance columns for the extended project record.
+  addColumnIfMissing(db, 'projects', 'strategicAlignment', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'approverDueDate', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'assignedApprover', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'delegatedTo', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'delegatedBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'delegatedUntil', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'escalationLevel', 'INTEGER');
+  addColumnIfMissing(db, 'projects', 'reassignmentReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'lastReassignedAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'slaBreachCount', 'INTEGER');
+  addColumnIfMissing(db, 'projects', 'escalatedBy', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'escalatedAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'escalationReason', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'fundingSource', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'costType', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'budgetBreakdown', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'procurementRequired', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'procurementNotes', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'budgetBaseline', 'REAL');
+  addColumnIfMissing(db, 'projects', 'baselineLocked', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'pendingBudgetIncrease', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineScope', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineMilestones', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineKpis', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'baselineSetAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'changeRequestCount', 'INTEGER');
+  addColumnIfMissing(db, 'projects', 'kpiTargets', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'kpiActuals', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'forecastCost', 'REAL');
+  addColumnIfMissing(db, 'projects', 'finalDeliverables', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'acceptanceEvidence', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'actualFinalCost', 'REAL');
+  addColumnIfMissing(db, 'projects', 'lessonsLearned', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'outstandingIssues', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'sponsorSignOff', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'sponsorSignedAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'benefitsAchieved', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'benefitsReviewedAt', 'TEXT');
+  // Extend project_tasks so rich task fields survive server persistence.
+  addColumnIfMissing(db, 'project_tasks', 'title', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'description', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'task', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'estimatedHrs', 'REAL');
+  addColumnIfMissing(db, 'project_tasks', 'actualHrs', 'REAL');
+  addColumnIfMissing(db, 'project_tasks', 'estCost', 'REAL');
+  addColumnIfMissing(db, 'project_tasks', 'actualCost', 'REAL');
+  addColumnIfMissing(db, 'project_tasks', 'phase', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'parentTaskId', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'isSubtask', 'INTEGER');
+  addColumnIfMissing(db, 'project_tasks', 'dependencies', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'attachments', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'comments', 'TEXT');
+  // F6: audit trail columns. The table predates prev/new value capture, so the
+  // CREATE IF NOT EXISTS above does not add them — back-fill on existing DBs.
+  addColumnIfMissing(db, 'project_reviews', 'prevValue', 'TEXT');
+  addColumnIfMissing(db, 'project_reviews', 'newValue', 'TEXT');
+  // F4 change-request columns that may be missing on older databases.
+  addColumnIfMissing(db, 'project_change_requests', 'originalValues', 'TEXT');
+  addColumnIfMissing(db, 'project_change_requests', 'newValues', 'TEXT');
+  addColumnIfMissing(db, 'project_change_requests', 'decidedBy', 'TEXT');
+  addColumnIfMissing(db, 'project_change_requests', 'decidedAt', 'TEXT');
+  addColumnIfMissing(db, 'project_change_requests', 'decisionReason', 'TEXT');
 }
 
 function runMigrations(db: SqlJsDatabase) {
@@ -77,8 +561,62 @@ function runMigrations(db: SqlJsDatabase) {
     supplier TEXT, warranty TEXT, assignedTo TEXT, assignedEmp TEXT, qty INTEGER,
     unit TEXT, minStock INTEGER, lastMaint TEXT, nextMaint TEXT, maintInterval INTEGER,
     notes TEXT, image TEXT, qrData TEXT, usageCount INTEGER DEFAULT 0,
-    lastInspected TEXT, safetyExpiry TEXT, safetyCertStatus TEXT
+    lastInspected TEXT, safetyExpiry TEXT, safetyCertStatus TEXT,
+    -- Unified register fields (additive)
+    assetTag TEXT UNIQUE, manufacturer TEXT, model TEXT, serialNo TEXT,
+    warrantyEnd TEXT, criticality TEXT, riskLevel TEXT, customFields TEXT,
+    companyId TEXT, costCenter TEXT, custodian TEXT, departmentId TEXT,
+    projectId TEXT, leaseEnd TEXT, contractRef TEXT, disposalDate TEXT,
+    disposalMethod TEXT, disposalProceeds REAL, depreciationMethod TEXT,
+    usefulLife INTEGER, salvageValue REAL, accumulatedDepreciation REAL DEFAULT 0,
+    netBookValue REAL, glAssetAccountId TEXT, glDepreciationAccountId TEXT,
+    glAccumDepAccountId TEXT, createdAt TEXT, updatedAt TEXT, files TEXT
   );`);
+
+  // Add missing columns to existing assets table (additive migrations)
+  const tryAlterAsset = (sql: string) => { try { db.run(sql); } catch { /* duplicate column */ } };
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN invoiceNo TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN expectedLife REAL;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN purchaseYear TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN depreciationRate TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN depreciationExpense REAL;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN assetAccount TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN account TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN netBookValue REAL;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN ageYears TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN createdAt TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN files TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN assetTag TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN manufacturer TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN model TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN serialNo TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN warrantyEnd TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN criticality TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN riskLevel TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN customFields TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN companyId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN costCenter TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN custodian TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN departmentId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN projectId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN leaseEnd TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN contractRef TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN disposalDate TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN disposalMethod TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN disposalProceeds REAL;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN depreciationMethod TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN usefulLife INTEGER;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN salvageValue REAL;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN accumulatedDepreciation REAL DEFAULT 0;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN glAssetAccountId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN glDepreciationAccountId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN glAccumDepAccountId TEXT;`);
+  tryAlterAsset(`ALTER TABLE assets ADD COLUMN updatedAt TEXT;`);
+  // Index for assetTag uniqueness
+  try { db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_assets_assetTag ON assets(assetTag);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_assets_company ON assets(companyId);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_assets_custodian ON assets(custodian);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_assets_status ON assets(status);`); } catch {}
 
   db.run(`CREATE TABLE IF NOT EXISTS asset_requests (
     id TEXT PRIMARY KEY, empId TEXT, empName TEXT, dept TEXT, assetCat TEXT,
@@ -100,7 +638,86 @@ function runMigrations(db: SqlJsDatabase) {
 
   db.run(`CREATE TABLE IF NOT EXISTS inventory_transactions (
     id TEXT PRIMARY KEY, assetId TEXT, type TEXT, qty INTEGER, fromLoc TEXT,
-    toLoc TEXT, byPerson TEXT, date TEXT, notes TEXT
+    toLoc TEXT, byPerson TEXT, date TEXT, notes TEXT,
+    workOrderId TEXT, referenceType TEXT, referenceId TEXT
+  );`);
+
+  // Work Orders (Maintenance)
+  db.run(`CREATE TABLE IF NOT EXISTS work_orders (
+    id TEXT PRIMARY KEY, woNo TEXT UNIQUE, assetId TEXT, assetTag TEXT, assetName TEXT,
+    type TEXT, priority TEXT, status TEXT, title TEXT, description TEXT,
+    requestedBy TEXT, assignedTo TEXT, assignedRole TEXT,
+    requestedDate TEXT, scheduledDate TEXT, startedDate TEXT, completedDate TEXT,
+    dueDate TEXT, estimatedHours REAL, actualHours REAL,
+    estimatedCost REAL, actualCost REAL, partsCost REAL, laborCost REAL,
+    vendorId TEXT, vendorName TEXT, notes TEXT, resolution TEXT,
+    downtimeHours REAL, impactDescription TEXT, createdAt TEXT, updatedAt TEXT
+  );`);
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_wo_asset ON work_orders(assetId);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_wo_status ON destination_work_orders(status);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_wo_assigned ON destination_work_orders(assignedTo);`); } catch {}
+
+  // Inspection Templates & Checklists
+  db.run(`CREATE TABLE IF NOT EXISTS inspection_templates (
+    id TEXT PRIMARY KEY, name TEXT, description TEXT, category TEXT,
+    items TEXT, -- JSON array of checklist items
+    frequencyDays INTEGER, isActive INTEGER DEFAULT 1, createdBy TEXT,
+    createdAt TEXT, updatedAt TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS inspection_schedules (
+    id TEXT PRIMARY KEY, templateId TEXT, assetId TEXT, assetTag TEXT,
+    assignedTo TEXT, frequencyDays INTEGER, nextDueDate TEXT,
+    lastCompletedDate TEXT, status TEXT, createdAt TEXT, updatedAt TEXT
+  );`);
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_is_asset ON inspection_schedules(assetId);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_is_due ON inspection_schedules(nextDueDate);`); } catch {}
+
+  // Warranties & Contracts
+  db.run(`CREATE TABLE IF NOT EXISTS warranties (
+    id TEXT PRIMARY KEY, assetId TEXT, assetTag TEXT, assetName TEXT,
+    provider TEXT, vendorId TEXT, warrantyType TEXT, -- 'manufacturer' | 'extended' | 'service'
+    startDate TEXT, endDate TEXT, terms TEXT, coverageDetails TEXT,
+    contractRef TEXT, cost REAL, currency TEXT DEFAULT 'AED',
+    status TEXT, -- 'active' | 'expired' | 'expiring' | 'cancelled'
+    renewalReminderDays INTEGER DEFAULT 30, autoRenew INTEGER DEFAULT 0,
+    createdAt TEXT, updatedAt TEXT
+  );`);
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_war_asset ON warranties(assetId);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_war_end ON warranties(endDate);`); } catch {}
+
+  // Service Contracts
+  db.run(`CREATE TABLE IF NOT EXISTS service_contracts (
+    id TEXT PRIMARY KEY, name TEXT, vendorId TEXT, vendorName TEXT,
+    contractType TEXT, -- 'maintenance' | 'calibration' | 'support' | 'warranty'
+    assetIds TEXT, -- JSON array
+    startDate TEXT, endDate TEXT, renewalDate TEXT,
+    slaDetails TEXT, cost REAL, currency TEXT DEFAULT 'AED',
+    paymentTerms TEXT, status TEXT, autoRenew INTEGER DEFAULT 0,
+    reminderDays INTEGER DEFAULT 60, contactPerson TEXT, contactEmail TEXT,
+    createdAt TEXT, updatedAt TEXT
+  );`);
+
+  // Asset Lifecycle Events (unified history)
+  db.run(`CREATE TABLE IF NOT EXISTS asset_lifecycle_events (
+    id TEXT PRIMARY KEY, assetId TEXT, assetTag TEXT, assetName TEXT,
+    eventType TEXT, -- 'created' | 'assigned' | 'transferred' | 'maintenance' | 'inspected' | 'revalued' | 'disposed' | 'returned'
+    fromStatus TEXT, toStatus TEXT,
+    fromLocation TEXT, toLocation TEXT,
+    fromCustodian TEXT, toCustodian TEXT,
+    fromDepartment TEXT, toDepartment TEXT,
+    performedBy TEXT, performedAt TEXT, details TEXT,
+    referenceType TEXT, referenceId TEXT, -- links to WO, inspection, transfer, etc.
+    createdAt TEXT
+  );`);
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_ale_asset ON asset_lifecycle_events(assetId);`); } catch {}
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_ale_date ON asset_lifecycle_events(performedAt);`); } catch {}
+
+  // Asset Tags/QR Codes
+  db.run(`CREATE TABLE IF NOT EXISTS asset_tags (
+    id TEXT PRIMARY KEY, assetId TEXT UNIQUE, tagValue TEXT UNIQUE,
+    qrCodeData TEXT, labelFormat TEXT, -- 'standard' | 'compact' | 'detailed'
+    printedAt TEXT, printedBy TEXT, isActive INTEGER DEFAULT 1
   );`);
 
   // Finance
@@ -303,6 +920,76 @@ function runMigrations(db: SqlJsDatabase) {
     id TEXT PRIMARY KEY, data TEXT
   );`);
 
+  // ── Survey & Feedback Management (relational) ──
+  db.run(`CREATE TABLE IF NOT EXISTS surveys (
+    id TEXT PRIMARY KEY, slug TEXT UNIQUE, name TEXT, nameAr TEXT,
+    description TEXT, descriptionAr TEXT, category TEXT, department TEXT,
+    service TEXT, destination TEXT, event TEXT, training TEXT,
+    startDate TEXT, endDate TEXT, status TEXT, createdBy TEXT,
+    createdAt TEXT, updatedAt TEXT, settings TEXT, appearance TEXT,
+    thankYouMessage TEXT, thankYouMessageAr TEXT, responseCount INTEGER DEFAULT 0
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_sections (
+    id TEXT PRIMARY KEY, surveyId TEXT, title TEXT, titleAr TEXT,
+    description TEXT, descriptionAr TEXT, orderIdx INTEGER,
+    FOREIGN KEY(surveyId) REFERENCES surveys(id)
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_questions (
+    id TEXT PRIMARY KEY, surveyId TEXT, sectionId TEXT, type TEXT,
+    textEn TEXT, textAr TEXT, description TEXT, descriptionAr TEXT,
+    required INTEGER DEFAULT 0, orderIdx INTEGER, code TEXT,
+    minValue INTEGER, maxValue INTEGER, minChars INTEGER, maxChars INTEGER,
+    minSelections INTEGER, maxSelections INTEGER, randomizeOptions INTEGER DEFAULT 0,
+    allowOther INTEGER DEFAULT 0, allowMultiple INTEGER DEFAULT 0,
+    placeholder TEXT, placeholderAr TEXT, defaultValue TEXT,
+    validationRule TEXT, errorMessage TEXT, settings TEXT,
+    FOREIGN KEY(surveyId) REFERENCES surveys(id)
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_question_options (
+    id TEXT PRIMARY KEY, questionId TEXT, textEn TEXT, textAr TEXT,
+    orderIdx INTEGER, isOther INTEGER DEFAULT 0, score REAL DEFAULT 0,
+    FOREIGN KEY(questionId) REFERENCES survey_questions(id)
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_logic_rules (
+    id TEXT PRIMARY KEY, surveyId TEXT, sourceQuestionId TEXT,
+    operator TEXT, value TEXT, action TEXT, targetType TEXT,
+    targetId TEXT, orderIdx INTEGER,
+    FOREIGN KEY(surveyId) REFERENCES surveys(id)
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_responses (
+    id TEXT PRIMARY KEY, surveyId TEXT, responseNo INTEGER, date TEXT,
+    user TEXT, nationality TEXT, completionPct INTEGER, status TEXT,
+    score REAL, rating REAL, nps INTEGER, submittedAt TEXT,
+    completionTime INTEGER, deviceInfo TEXT, ipAddress TEXT, flagged INTEGER DEFAULT 0
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_response_answers (
+    id TEXT PRIMARY KEY, responseId TEXT, questionId TEXT, value TEXT,
+    score REAL, FOREIGN KEY(responseId) REFERENCES survey_responses(id)
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_templates (
+    id TEXT PRIMARY KEY, name TEXT, nameAr TEXT, description TEXT,
+    descriptionAr TEXT, category TEXT, surveyType TEXT, usageCount INTEGER DEFAULT 0,
+    createdBy TEXT, createdAt TEXT, isSystem INTEGER DEFAULT 0, data TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS question_bank (
+    id TEXT PRIMARY KEY, textEn TEXT, textAr TEXT, type TEXT, category TEXT,
+    department TEXT, tags TEXT, createdBy TEXT, createdAt TEXT, status TEXT,
+    options TEXT, usageCount INTEGER DEFAULT 0
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS survey_audit_logs (
+    id TEXT PRIMARY KEY, surveyId TEXT, user TEXT, action TEXT,
+    date TEXT, details TEXT
+  );`);
+
   saveDb();
 }
 
@@ -333,9 +1020,22 @@ export function queryById(db: SqlJsDatabase, table: string, id: string): Record<
   } catch { return null; }
 }
 
+export function tableColumns(db: SqlJsDatabase, table: string): string[] {
+  try {
+    const stmt = db.exec(`PRAGMA table_info("${table}")`);
+    if (!stmt.length) return [];
+    const { values } = stmt[0];
+    return values.map(row => String(row[1]));
+  } catch { return []; }
+}
+
 export function upsert(db: SqlJsDatabase, table: string, data: Record<string, unknown>): boolean {
   try {
-    const keys = Object.keys(data);
+    // sql.js refuses to bind `undefined` (and objects); coalesce undefined to
+    // null and keep only the columns the caller actually supplied so a single
+    // stray field cannot fail the whole row.
+    const keys = Object.keys(data).filter(k => data[k] !== undefined);
+    if (!keys.length) return false;
     const values = keys.map(k => data[k]) as (string | number | null | Uint8Array)[];
     const placeholders = keys.map(() => '?').join(',');
     const updates = keys.map(k => `"${k}"=excluded."${k}"`).join(',');
@@ -350,5 +1050,1502 @@ export function remove(db: SqlJsDatabase, table: string, id: string): boolean {
   try {
     db.run(`DELETE FROM "${table}" WHERE id = ?`, [id]);
     return true;
-  } catch { return false; }
+  } catch { return false;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   DOUBLE-ENTRY ACCOUNTING SCHEMA
+══════════════════════════════════════════════════════════════════════════════════ */
+
+function ensureAccountingSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS chart_of_accounts (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, type TEXT,
+      parentId TEXT, currency TEXT, description TEXT,
+      openingBalance REAL DEFAULT 0, isControlAccount INTEGER DEFAULT 0,
+      isActive INTEGER DEFAULT 1, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_coa_code ON chart_of_accounts(code);`,
+    `CREATE INDEX IF NOT EXISTS idx_coa_type ON chart_of_accounts(type);`,
+    `CREATE TABLE IF NOT EXISTS journal_entries (
+      id TEXT PRIMARY KEY, entryNo TEXT UNIQUE, date TEXT, reference TEXT,
+      description TEXT, lines TEXT, status TEXT, reversalOf TEXT,
+      createdBy TEXT, createdAt TEXT, postedAt TEXT,
+      totalDebit REAL DEFAULT 0, totalCredit REAL DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_je_date ON journal_entries(date);`,
+    `CREATE INDEX IF NOT EXISTS idx_je_status ON journal_entries(status);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] accounting DDL failed:', e); }
+  }
+  seedChartOfAccounts(db);
+}
+
+/**
+ * Default chart of accounts. id === code so that journal lines posted with raw
+ * account codes as accountId (AR/AP fallbacks, FA depreciation, period close)
+ * always resolve when computing balances. Inserted per-code only when the code
+ * is absent — additive and idempotent, never overwrites user-maintained rows.
+ */
+const DEFAULT_COA: [code: string, name: string, type: string][] = [
+  ['1000', 'Cash & Bank', 'Asset'],
+  ['1100', 'Accounts Receivable', 'Asset'],
+  ['1200', 'Inventory', 'Asset'],
+  ['1300', 'Fixed Assets', 'Asset'],
+  ['1310', 'VAT Input (Recoverable)', 'Asset'],
+  ['1500', 'Plant & Equipment', 'Asset'],
+  ['1590', 'Accumulated Depreciation', 'Asset'],
+  ['2000', 'Accounts Payable', 'Liability'],
+  ['2100', 'Accrued Expenses', 'Liability'],
+  ['2210', 'VAT Output (Payable)', 'Liability'],
+  ['3000', 'Retained Earnings', 'Equity'],
+  ['3100', 'Owner Capital', 'Equity'],
+  ['4000', 'Sales Revenue', 'Revenue'],
+  ['4100', 'Service Revenue', 'Revenue'],
+  ['4200', 'Gain on Disposal', 'Revenue'],
+  ['5000', 'Salaries & Wages', 'Expense'],
+  ['5100', 'Office Supplies', 'Expense'],
+  ['5200', 'Utilities', 'Expense'],
+  ['5300', 'Travel & Transport', 'Expense'],
+  ['5400', 'Depreciation & Other Losses', 'Expense'],
+  ['5450', 'Bad Debts', 'Expense'],
+  ['5600', 'Depreciation Expense', 'Expense'],
+];
+
+function seedChartOfAccounts(db: SqlJsDatabase) {
+  const now = new Date().toISOString();
+  for (const [code, name, type] of DEFAULT_COA) {
+    try {
+      db.run(
+        `INSERT INTO chart_of_accounts (id, code, name, type, parentId, currency, description, openingBalance, isControlAccount, isActive, createdAt, updatedAt)
+         SELECT ?, ?, ?, ?, '', 'AED', '', 0, 0, 1, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM chart_of_accounts WHERE code = ?)`,
+        [code, code, name, type, now, now, code],
+      );
+    } catch (e) { console.error('[db] CoA seed failed for', code, e); }
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   VAT SCHEMA
+══════════════════════════════════════════════════════════════════════════════════ */
+
+function ensureVATSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS vat_transactions (
+      id TEXT PRIMARY KEY, date TEXT, type TEXT, reference TEXT,
+      customerSupplier TEXT, taxableAmount REAL, vatRate INTEGER, vatAmount REAL,
+      totalAmount REAL, journalEntryId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_vat_tx_date ON vat_transactions(date);`,
+    `CREATE INDEX IF NOT EXISTS idx_vat_tx_type ON vat_transactions(type);`,
+    `CREATE TABLE IF NOT EXISTS vat_returns (
+      id TEXT PRIMARY KEY, periodStart TEXT, periodEnd TEXT,
+      standardRatedSales REAL, zeroRatedSales REAL, exemptSales REAL, totalSales REAL,
+      standardRatedPurchases REAL, zeroRatedPurchases REAL, exemptPurchases REAL, totalPurchases REAL,
+      outputVAT REAL, inputVAT REAL, netVAT REAL,
+      status TEXT, filedAt TEXT, filedBy TEXT, trn TEXT,
+      createdAt TEXT, updatedAt TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] VAT DDL failed:', e); }
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   HRMS SCHEMA
+   Additive & idempotent: aligns the legacy HR tables with the current TypeScript
+   domain types (extra columns only, back-fills nothing), and creates the
+   self-service documents / document-requests / service-requests tables.
+   `managerApproval` / `hrReview` columns hold JSON text ({ by, date }).
+ ═════════════════════════════════════════════════════════════════════════════════ */
+
+function ensureHRSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS employee_documents (
+      id TEXT PRIMARY KEY, empId TEXT, name TEXT, category TEXT, type TEXT,
+      docNumber TEXT, issueDate TEXT, expiryDate TEXT, uploadedBy TEXT,
+      uploadDate TEXT, fileSize INTEGER, version INTEGER DEFAULT 1,
+      status TEXT DEFAULT 'Active', notes TEXT, data TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_empdocs_emp ON employee_documents(empId);`,
+    `CREATE INDEX IF NOT EXISTS idx_empdocs_expiry ON employee_documents(expiryDate);`,
+
+    `CREATE TABLE IF NOT EXISTS hr_doc_requests (
+      id TEXT PRIMARY KEY, reqNo TEXT, empId TEXT, empName TEXT, dept TEXT,
+      designation TEXT, type TEXT, subject TEXT, description TEXT,
+      priority TEXT, requiredDate TEXT, attachments TEXT, remarks TEXT,
+      status TEXT, rejectionReason TEXT, hrReview TEXT, managerApproval TEXT,
+      submittedBy TEXT, submittedDate TEXT, completedDate TEXT, comments TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_hrdoc_emp ON hr_doc_requests(empId);`,
+    `CREATE INDEX IF NOT EXISTS idx_hrdoc_status ON hr_doc_requests(status);`,
+
+    `CREATE TABLE IF NOT EXISTS hr_service_requests (
+      id TEXT PRIMARY KEY, empId TEXT, empName TEXT, dept TEXT, type TEXT,
+      details TEXT, status TEXT, requiresManager INTEGER DEFAULT 1,
+      managerApproval TEXT, hrApproval TEXT, submittedBy TEXT,
+      submittedDate TEXT, completedDate TEXT, files TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_hrsr_emp ON hr_service_requests(empId);`,
+    `CREATE INDEX IF NOT EXISTS idx_hrsr_status ON hr_service_requests(status);`,
+
+    `CREATE INDEX IF NOT EXISTS idx_attendance_emp_date ON attendance(empId, date);`,
+    `CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(empId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] HR DDL failed:', e); }
+  }
+
+  /* ── Employee file management (additive; legacy rows keep working) ── */
+  addColumnIfMissing(db, 'employee_documents', 'fileName', 'TEXT');      // original upload name
+  addColumnIfMissing(db, 'employee_documents', 'fileType', 'TEXT');      // canonical MIME
+  addColumnIfMissing(db, 'employee_documents', 'filePath', 'TEXT');      // private storage, relative
+  addColumnIfMissing(db, 'employee_documents', 'description', 'TEXT');
+  addColumnIfMissing(db, 'employee_documents', 'employeeName', 'TEXT');
+  addColumnIfMissing(db, 'employee_documents', 'uploadedById', 'TEXT');
+  addColumnIfMissing(db, 'employee_documents', 'previousId', 'TEXT');    // replaced document id
+  addColumnIfMissing(db, 'employee_documents', 'replacedBy', 'TEXT');    // superseded by document id
+  addColumnIfMissing(db, 'employee_documents', 'deletedAt', 'TEXT');     // soft delete marker
+
+  /* ── Column alignment (additive — legacy names stay in place) ── */
+  // employees: align with the Employee domain type
+  addColumnIfMissing(db, 'employees', 'visa', 'TEXT');
+  addColumnIfMissing(db, 'employees', 'join', 'TEXT');
+  addColumnIfMissing(db, 'employees', 'tasks', 'INTEGER');
+  addColumnIfMissing(db, 'employees', 'perf', 'REAL');
+  addColumnIfMissing(db, 'employees', 'color', 'TEXT');
+  addColumnIfMissing(db, 'employees', 'access', 'TEXT');   // JSON: Record<moduleId, AccessLevel>
+  addColumnIfMissing(db, 'employees', 'files', 'TEXT');    // JSON: { name,size,type }[]
+  addColumnIfMissing(db, 'employees', 'description', 'TEXT');
+  // leave_requests: align with the LeaveRequest domain type
+  addColumnIfMissing(db, 'leave_requests', 'dept', 'TEXT');
+  addColumnIfMissing(db, 'leave_requests', 'from', 'TEXT');  // quoted — SQL keyword
+  addColumnIfMissing(db, 'leave_requests', 'to', 'TEXT');    // quoted — SQL keyword
+  addColumnIfMissing(db, 'leave_requests', 'description', 'TEXT');
+  addColumnIfMissing(db, 'leave_requests', 'managerApproval', 'TEXT'); // JSON { by, date }
+  addColumnIfMissing(db, 'leave_requests', 'hrReview', 'TEXT');        // JSON { by, date }
+  addColumnIfMissing(db, 'leave_requests', 'submittedBy', 'TEXT');
+  addColumnIfMissing(db, 'leave_requests', 'submittedDate', 'TEXT');
+  addColumnIfMissing(db, 'leave_requests', 'files', 'TEXT');
+  // attendance: align with the AttendanceRecord domain type
+  addColumnIfMissing(db, 'attendance', 'totalHours', 'REAL');
+  addColumnIfMissing(db, 'attendance', 'late', 'INTEGER');
+  addColumnIfMissing(db, 'attendance', 'early', 'INTEGER');
+  addColumnIfMissing(db, 'attendance', 'overtime', 'REAL');
+  addColumnIfMissing(db, 'attendance', 'source', 'TEXT'); // zk-direct | biocloud | manual
+  // payroll: align with the MonthlyPayroll domain type
+  addColumnIfMissing(db, 'payroll', 'overtime', 'REAL');
+  addColumnIfMissing(db, 'payroll', 'bonus', 'REAL');
+  addColumnIfMissing(db, 'payroll', 'paymentDate', 'TEXT');
+  addColumnIfMissing(db, 'payroll', 'slipData', 'TEXT');
+  addColumnIfMissing(db, 'payroll', 'description', 'TEXT');
+  addColumnIfMissing(db, 'payroll', 'files', 'TEXT');
+  // performance_reviews: align with the PerformanceReview domain type
+  addColumnIfMissing(db, 'performance_reviews', 'dept', 'TEXT');
+  addColumnIfMissing(db, 'performance_reviews', 'month', 'INTEGER');
+  addColumnIfMissing(db, 'performance_reviews', 'year', 'INTEGER');
+  addColumnIfMissing(db, 'performance_reviews', 'kpiScore', 'REAL');
+  addColumnIfMissing(db, 'performance_reviews', 'managerFeedback', 'TEXT');
+  addColumnIfMissing(db, 'performance_reviews', 'targetsAchieved', 'INTEGER');
+  addColumnIfMissing(db, 'performance_reviews', 'targetsTotal', 'INTEGER');
+  addColumnIfMissing(db, 'performance_reviews', 'reviewedBy', 'TEXT');
+  // job_postings: align with the JobPosting domain type
+  addColumnIfMissing(db, 'job_postings', 'requiredSkills', 'TEXT'); // JSON: string[]
+  addColumnIfMissing(db, 'job_postings', 'experience', 'TEXT');
+  addColumnIfMissing(db, 'job_postings', 'openings', 'INTEGER');
+  addColumnIfMissing(db, 'job_postings', 'postedBy', 'TEXT');
+  // candidates: align with the Candidate domain type
+  addColumnIfMissing(db, 'candidates', 'jobId', 'TEXT');
+  addColumnIfMissing(db, 'candidates', 'cvName', 'TEXT');
+  addColumnIfMissing(db, 'candidates', 'cvData', 'TEXT');
+  addColumnIfMissing(db, 'candidates', 'interviewStatus', 'TEXT');
+  addColumnIfMissing(db, 'candidates', 'description', 'TEXT');
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   IT MANAGEMENT SCHEMA
+   Service desk (tickets detail + SLA), problems, knowledge base, service
+   catalogue, change/release management, digital applications, licences,
+   security (incidents/vulns/access/backups/certs/policies), IT requests,
+   notifications, settings and audit. Existing `tickets`, `assets`,
+   `integrations` tables are reused & aligned — never duplicated.
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+export function ensureITSchema(db: SqlJsDatabase) {
+  const ddl = [
+    /* ── Service desk detail ── */
+    `CREATE TABLE IF NOT EXISTS it_ticket_comments (
+      id TEXT PRIMARY KEY, ticketId TEXT, author TEXT, role TEXT DEFAULT 'internal',
+      body TEXT, date TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itcmt_ticket ON it_ticket_comments(ticketId);`,
+    `CREATE TABLE IF NOT EXISTS it_work_logs (
+      id TEXT PRIMARY KEY, ticketId TEXT, technician TEXT, date TEXT,
+      hours REAL, description TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itwl_ticket ON it_work_logs(ticketId);`,
+    `CREATE TABLE IF NOT EXISTS it_sla_policies (
+      id TEXT PRIMARY KEY, name TEXT, priority TEXT, responseHours REAL,
+      resolutionHours REAL, businessHoursOnly INTEGER DEFAULT 0,
+      warningPct REAL DEFAULT 75, active INTEGER DEFAULT 1
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_sla_events (
+      id TEXT PRIMARY KEY, ticketId TEXT, event TEXT, date TEXT, details TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itsla_ticket ON it_sla_events(ticketId);`,
+    `CREATE TABLE IF NOT EXISTS it_problems (
+      id TEXT PRIMARY KEY, problemNo TEXT, title TEXT, rootCause TEXT,
+      impactedServices TEXT, owner TEXT, workaround TEXT, permanentFix TEXT,
+      knownError INTEGER DEFAULT 0, prevention TEXT, status TEXT,
+      relatedTickets TEXT, createdDate TEXT, resolutionDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_kb_articles (
+      id TEXT PRIMARY KEY, articleNo TEXT, title TEXT, category TEXT,
+      type TEXT, body TEXT, tags TEXT, status TEXT DEFAULT 'Draft',
+      version INTEGER DEFAULT 1, reviewDate TEXT, author TEXT, updatedDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_service_items (
+      id TEXT PRIMARY KEY, catalogueNo TEXT, name TEXT, description TEXT,
+      owner TEXT, eligibility TEXT, workflow TEXT, active INTEGER DEFAULT 1
+    );`,
+
+    /* ── Change management ── */
+    `CREATE TABLE IF NOT EXISTS it_change_requests (
+      id TEXT PRIMARY KEY, changeNo TEXT, title TEXT, type TEXT, owner TEXT,
+      systems TEXT, justification TEXT, riskAssessment TEXT, impactAssessment TEXT,
+      plannedStart TEXT, plannedEnd TEXT, implementationPlan TEXT, testingPlan TEXT,
+      backoutPlan TEXT, status TEXT DEFAULT 'Draft', relatedTickets TEXT,
+      releaseRef TEXT, approvals TEXT, approvedBy TEXT, approvedDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, review TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itcr_status ON it_change_requests(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_itcr_planned ON it_change_requests(plannedStart);`,
+
+    /* ── Digital / applications ── */
+    `CREATE TABLE IF NOT EXISTS it_applications (
+      id TEXT PRIMARY KEY, appNo TEXT, name TEXT, appType TEXT, businessOwner TEXT,
+      technicalOwner TEXT, dept TEXT, environment TEXT, hosting TEXT, supplier TEXT,
+      criticality TEXT, dataClassification TEXT, serviceStatus TEXT,
+      contractExpiry TEXT, supportInfo TEXT, relatedAssets TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, notes TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_releases (
+      id TEXT PRIMARY KEY, releaseNo TEXT, appRef TEXT, version TEXT, env TEXT,
+      deployWindow TEXT, notes TEXT, evidence TEXT, rollbackPlan TEXT,
+      changeRef TEXT, status TEXT DEFAULT 'Draft', approvedBy TEXT,
+      deployedBy TEXT, deployedDate TEXT, createdDate TEXT
+    );`,
+
+    /* ── Licences / CMDB ── */
+    `CREATE TABLE IF NOT EXISTS it_licences (
+      id TEXT PRIMARY KEY, name TEXT, licenceType TEXT, qtyPurchased INTEGER,
+      qtyAllocated INTEGER, vendor TEXT, contractRef TEXT, renewalDate TEXT,
+      subscriptionCost REAL, complianceStatus TEXT, notes TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itlic_renewal ON it_licences(renewalDate);`,
+    `CREATE TABLE IF NOT EXISTS it_cmdb_items (
+      id TEXT PRIMARY KEY, ciNo TEXT, name TEXT, ciType TEXT, notes TEXT, status TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_cmdb_relations (
+      id TEXT PRIMARY KEY, sourceId TEXT, targetId TEXT, relType TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_cirel_src ON it_cmdb_relations(sourceId);`,
+
+    /* ── Security ── */
+    `CREATE TABLE IF NOT EXISTS it_security_incidents (
+      id TEXT PRIMARY KEY, incidentNo TEXT, type TEXT, severity TEXT,
+      source TEXT, reportedBy TEXT, owner TEXT, affectedSystems TEXT,
+      detectionTime TEXT, status TEXT DEFAULT 'Reported', businessImpact TEXT,
+      evidence TEXT, containment TEXT, recovery TEXT, rootCause TEXT,
+      closureSummary TEXT, timeline TEXT, restricted INTEGER DEFAULT 1,
+      relatedTickets TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itsec_status ON it_security_incidents(status);`,
+    `CREATE TABLE IF NOT EXISTS it_vulnerabilities (
+      id TEXT PRIMARY KEY, vulnNo TEXT, assetRef TEXT, severity TEXT, source TEXT,
+      discoveredDate TEXT, owner TEXT, dueDate TEXT, mitigation TEXT,
+      status TEXT DEFAULT 'Open', evidence TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itvuln_status ON it_vulnerabilities(status);`,
+    `CREATE TABLE IF NOT EXISTS it_access_requests (
+      id TEXT PRIMARY KEY, requestNo TEXT, userName TEXT, system TEXT,
+      requestedRole TEXT, justification TEXT, approver TEXT, effectiveDate TEXT,
+      expiryDate TEXT, tempAccess INTEGER DEFAULT 0, provisioningStatus TEXT DEFAULT 'Not Provisioned',
+      approvedBy TEXT, approvedDate TEXT, reviews TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_access_reviews (
+      id TEXT PRIMARY KEY, reviewNo TEXT, userAccount TEXT, system TEXT,
+      lastReviewDate TEXT, nextReviewDate TEXT, reviewer TEXT, status TEXT,
+      findings TEXT, createdDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_backup_records (
+      id TEXT PRIMARY KEY, system TEXT, policy TEXT, lastSuccess TEXT,
+      lastFailed TEXT, retention TEXT, rpo TEXT, rto TEXT,
+      restoreTestDate TEXT, restoreTestResult TEXT, owner TEXT, status TEXT,
+      notes TEXT, createdDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_certificates (
+      id TEXT PRIMARY KEY, name TEXT, owner TEXT, appRef TEXT, expiryDate TEXT,
+      renewalStatus TEXT, changeRef TEXT, notes TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itcert_expiry ON it_certificates(expiryDate);`,
+    `CREATE TABLE IF NOT EXISTS it_security_policies (
+      id TEXT PRIMARY KEY, title TEXT, category TEXT, owner TEXT,
+      reviewDate TEXT, status TEXT DEFAULT 'Active', ackRequired INTEGER DEFAULT 0,
+      summary TEXT, createdDate TEXT
+    );`,
+
+    /* ── Requests, operations, notifications ── */
+    `CREATE TABLE IF NOT EXISTS it_requests (
+      id TEXT PRIMARY KEY, requestNo TEXT, requester TEXT, dept TEXT, type TEXT,
+      justification TEXT, requiredDate TEXT, relatedApp TEXT, relatedAsset TEXT,
+      requiredItem TEXT, estimatedCost REAL, status TEXT DEFAULT 'Submitted',
+      managerApproval TEXT, managerBy TEXT, managerDate TEXT,
+      itApproval TEXT, itBy TEXT, files TEXT, fulfilmentRef TEXT, fulfilmentType TEXT,
+      dueDate TEXT, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itreq_status ON it_requests(status);`,
+    `CREATE TABLE IF NOT EXISTS it_events (
+      id TEXT PRIMARY KEY, title TEXT, date TEXT, type TEXT, description TEXT,
+      sourceRef TEXT, files TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itevt_date ON it_events(date);`,
+    `CREATE TABLE IF NOT EXISTS it_notifications (
+      id TEXT PRIMARY KEY, dedupeKey TEXT UNIQUE, category TEXT, title TEXT,
+      message TEXT, recordRef TEXT, recordType TEXT, priority TEXT DEFAULT 'Normal',
+      read INTEGER DEFAULT 0, channel TEXT DEFAULT 'in-app', createdDate TEXT, createdBy TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itnotif_read ON it_notifications(read);`,
+    `CREATE TABLE IF NOT EXISTS it_settings (
+      id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS it_audit_log (
+      id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT,
+      user TEXT, date TEXT, details TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itaudit_entity ON it_audit_log(entity, entityId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] IT DDL failed:', e); }
+  }
+
+  /* ── Alignment: existing shared tables get the IT detail columns (additive) ── */
+  // tickets (legacy core table): SLA + detail fields for the service desk
+  addColumnIfMissing(db, 'tickets', 'subcategory', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'impact', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'urgency', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'requesterDept', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'location', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'assetRef', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'projectRef', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'problemRef', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'files', 'TEXT');         // JSON attachments
+  addColumnIfMissing(db, 'tickets', 'dueDate', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'responseDue', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'resolutionDue', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'slaStatus', 'TEXT');     // 'On Track' | 'Warning' | 'Breached' | 'Met'
+  addColumnIfMissing(db, 'tickets', 'firstResponded', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'reopenedCount', 'INTEGER');
+  addColumnIfMissing(db, 'tickets', 'rootCause', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'resolutionNotes', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'closedDate', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'updatedDate', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'updatedBy', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'createdDateFallback', 'TEXT');
+  // integrations (existing table): integration-management detail (never expose apiKey)
+  addColumnIfMissing(db, 'integrations', 'owner', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'authMethod', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'lastError', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'retryPolicy', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'monitoringStatus', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'sourceSystem', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'destSystem', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'integrations', 'createdDate', 'TEXT');
+
+  /* ── Default SLA policies (seed-once via PK ids it-sla-*) ── */
+  try {
+    const seeded = db.exec(`SELECT COUNT(*) FROM it_sla_policies`);
+    if (!seeded.length || Number(seeded[0].values[0][0]) === 0) {
+      const now = new Date().toISOString();
+      const base = `INSERT OR IGNORE INTO it_sla_policies (id, name, priority, responseHours, resolutionHours, businessHoursOnly, warningPct, active) VALUES `;
+      const values = [
+        `('it-sla-critical','Critical SLA','Critical',0.5,4,1,75,1)`,
+        `('it-sla-high','High SLA','High',2,8,1,75,1)`,
+        `('it-sla-medium','Medium SLA','Medium',8,48,1,75,1)`,
+        `('it-sla-low','Low SLA','Low',24,120,1,75,1)`,
+      ];
+      db.run(base + values.join(','));
+    }
+  } catch (e) { console.error('[db] IT SLA seed failed:', e); }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   EVENT MANAGEMENT SCHEMA
+   Events, venues, bookings, attendees, tickets, check-ins, vendors, contracts,
+   resources, allocations, logistics, budget, expenses, purchase requests,
+   sponsorships, risks, permits, incidents, safety checklists, documents,
+   feedback, evaluations, approvals, audit trail, notifications, settings.
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+export function ensureEventsSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY, eventNo TEXT, title TEXT, code TEXT, type TEXT,
+      category TEXT, description TEXT, objectives TEXT, organizer TEXT, owner TEXT,
+      dept TEXT, priority TEXT, confidentiality TEXT, tags TEXT, template TEXT,
+      status TEXT DEFAULT 'Draft', approvalStatus TEXT DEFAULT 'Not Submitted',
+      startDate TEXT, startTime TEXT, endDate TEXT, endTime TEXT, timezone TEXT,
+      venue TEXT, venueBooking TEXT, indoorOutdoor TEXT, format TEXT,
+      expectedCapacity INTEGER DEFAULT 0, maxCapacity INTEGER DEFAULT 0,
+      setupPeriod TEXT, dismantlingPeriod TEXT, backupVenue TEXT,
+      eventManager TEXT, coordinators TEXT, responsibleTeams TEXT, milestones TEXT,
+      agenda TEXT, operationalSchedule TEXT, dependencies TEXT,
+      budget REAL DEFAULT 0, budgetCategory TEXT, costCenter TEXT, fundingSource TEXT,
+      sponsorshipIncome REAL DEFAULT 0, expectedRevenue REAL DEFAULT 0, budgetOwner TEXT,
+      staffRequirements TEXT, equipment TEXT, furniture TEXT, avEquipment TEXT,
+      transport TEXT, catering TEXT, accommodation TEXT, security TEXT, medicalSupport TEXT,
+      vendors TEXT, requiredPermits TEXT, safetyPlan TEXT, riskAssessment TEXT,
+      insuranceRequirements TEXT, accessibilityRequirements TEXT, securityRequirements TEXT,
+      requiredApprovals TEXT, supportingDocuments TEXT, recurrence TEXT, multiDay INTEGER DEFAULT 0,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, updatedBy TEXT, softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_events_status ON events(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_events_startDate ON events(startDate);`,
+    `CREATE INDEX IF NOT EXISTS idx_events_type ON events(type);`,
+    `CREATE INDEX IF NOT EXISTS idx_events_dept ON events(dept);`,
+    `CREATE TABLE IF NOT EXISTS event_milestones (
+      id TEXT PRIMARY KEY, eventId TEXT, title TEXT, dueDate TEXT,
+      status TEXT, owner TEXT, notes TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_em_event ON event_milestones(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_tasks (
+      id TEXT PRIMARY KEY, eventId TEXT, title TEXT, description TEXT,
+      assignee TEXT, team TEXT, priority TEXT, status TEXT DEFAULT 'Open',
+      startDate TEXT, dueDate TEXT, estimatedHrs REAL, actualHrs REAL,
+      progress INTEGER DEFAULT 0, dependencies TEXT, attachments TEXT,
+      comments TEXT, checklist TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_et_event ON event_tasks(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_run_sheets (
+      id TEXT PRIMARY KEY, eventId TEXT, date TEXT, startTime TEXT, endTime TEXT,
+      activity TEXT, location TEXT, responsible TEXT, supportingTeam TEXT,
+      requiredEquipment TEXT, preparationInstructions TEXT, notes TEXT, status TEXT,
+      emergencyContact TEXT, version INTEGER DEFAULT 1, updatedBy TEXT, updatedDate TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ers_event ON event_run_sheets(eventId);`,
+    `CREATE TABLE IF NOT EXISTS venues (
+      id TEXT PRIMARY KEY, venueNo TEXT, name TEXT, address TEXT, type TEXT,
+      indoorOutdoor TEXT, maxCapacity INTEGER DEFAULT 0, facilities TEXT,
+      accessibility TEXT, parking TEXT, powerAvailability TEXT, avFacilities TEXT,
+      setupRequirements TEXT, contactPerson TEXT, internalExternal TEXT,
+      rentalCost REAL DEFAULT 0, bookingConditions TEXT, requiredPermits TEXT,
+      maintenanceDates TEXT, blackoutDates TEXT, documents TEXT, status TEXT DEFAULT 'Active',
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_venue_status ON venues(status);`,
+    `CREATE TABLE IF NOT EXISTS venue_bookings (
+      id TEXT PRIMARY KEY, bookingNo TEXT, venueId TEXT, venueName TEXT,
+      eventId TEXT, eventTitle TEXT, startDate TEXT, startTime TEXT, endDate TEXT,
+      endTime TEXT, setupStart TEXT, dismantlingEnd TEXT, status TEXT DEFAULT 'Requested',
+      approvedBy TEXT, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_vb_venue ON venue_bookings(venueId);`,
+    `CREATE INDEX IF NOT EXISTS idx_vb_event ON venue_bookings(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_attendees (
+      id TEXT PRIMARY KEY, registrationNo TEXT, eventId TEXT, fullName TEXT,
+      organization TEXT, email TEXT, contactNumber TEXT, category TEXT,
+      registrationStatus TEXT DEFAULT 'Registered', dietaryRequirements TEXT,
+      accessibilityRequirements TEXT, invitationStatus TEXT, attendanceStatus TEXT,
+      checkInTime TEXT, checkOutTime TEXT, badgeId TEXT, ticketId TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ea_event ON event_attendees(eventId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ea_email ON event_attendees(email);`,
+    `CREATE TABLE IF NOT EXISTS event_tickets (
+      id TEXT PRIMARY KEY, ticketNo TEXT, eventId TEXT, attendeeId TEXT,
+      category TEXT, type TEXT, price REAL DEFAULT 0, qrCode TEXT,
+      status TEXT DEFAULT 'Issued', issuedDate TEXT, usedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_et_event ON event_tickets(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_checkins (
+      id TEXT PRIMARY KEY, eventId TEXT, attendeeId TEXT, timestamp TEXT,
+      method TEXT, checkedBy TEXT, duplicate INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ec_event ON event_checkins(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_vendors (
+      id TEXT PRIMARY KEY, vendorNo TEXT, name TEXT, serviceCategory TEXT,
+      contactPerson TEXT, email TEXT, phone TEXT, status TEXT DEFAULT 'Active',
+      approvedVendor INTEGER DEFAULT 0, serviceHistory TEXT, performanceRating REAL,
+      contractDocuments TEXT, insuranceExpiry TEXT, complianceDocuments TEXT,
+      documentExpiry TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ev_status ON event_vendors(status);`,
+    `CREATE TABLE IF NOT EXISTS event_contracts (
+      id TEXT PRIMARY KEY, contractNo TEXT, vendorId TEXT, vendorName TEXT,
+      eventId TEXT, eventTitle TEXT, deliverables TEXT, startDate TEXT, endDate TEXT,
+      renewalDate TEXT, paymentMilestones TEXT, value REAL DEFAULT 0, status TEXT DEFAULT 'Draft',
+      documents TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ec_vendor ON event_contracts(vendorId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ec_event ON event_contracts(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_quotations (
+      id TEXT PRIMARY KEY, quotationNo TEXT, vendorId TEXT, vendorName TEXT,
+      eventId TEXT, eventTitle TEXT, description TEXT, amount REAL DEFAULT 0,
+      validUntil TEXT, status TEXT DEFAULT 'Pending', createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_eq_event ON event_quotations(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_resources (
+      id TEXT PRIMARY KEY, resourceNo TEXT, name TEXT, category TEXT, type TEXT,
+      status TEXT DEFAULT 'Available', condition TEXT, quantity INTEGER DEFAULT 0,
+      availableQuantity INTEGER DEFAULT 0, location TEXT, assetRef TEXT, notes TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_er_status ON event_resources(status);`,
+    `CREATE TABLE IF NOT EXISTS event_resource_allocations (
+      id TEXT PRIMARY KEY, allocationNo TEXT, eventId TEXT, eventTitle TEXT,
+      resourceId TEXT, resourceName TEXT, quantity INTEGER DEFAULT 0,
+      startDate TEXT, endDate TEXT, status TEXT DEFAULT 'Requested',
+      approvedBy TEXT, issuedBy TEXT, issuedDate TEXT, returnedBy TEXT,
+      returnedDate TEXT, conditionOnReturn TEXT, notes TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_era_event ON event_resource_allocations(eventId);`,
+    `CREATE INDEX IF NOT EXISTS idx_era_resource ON event_resource_allocations(resourceId);`,
+    `CREATE TABLE IF NOT EXISTS event_logistics (
+      id TEXT PRIMARY KEY, logisticsNo TEXT, eventId TEXT, eventTitle TEXT,
+      type TEXT, description TEXT, scheduledDate TEXT, scheduledTime TEXT,
+      contactPerson TEXT, contactPhone TEXT, status TEXT DEFAULT 'Pending',
+      notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_el_event ON event_logistics(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_budgets (
+      id TEXT PRIMARY KEY, budgetNo TEXT, eventId TEXT, eventTitle TEXT,
+      category TEXT, planned REAL DEFAULT 0, revised REAL DEFAULT 0,
+      committed REAL DEFAULT 0, actual REAL DEFAULT 0, paid REAL DEFAULT 0,
+      outstanding REAL DEFAULT 0, budgetOwner TEXT, status TEXT DEFAULT 'Draft',
+      approvedBy TEXT, approvedDate TEXT, revisionReason TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_eb_event ON event_budgets(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_expenses (
+      id TEXT PRIMARY KEY, expenseNo TEXT, eventId TEXT, eventTitle TEXT,
+      category TEXT, description TEXT, amount REAL DEFAULT 0, vendorId TEXT,
+      vendorName TEXT, invoiceRef TEXT, paymentStatus TEXT DEFAULT 'Pending',
+      paidAmount REAL DEFAULT 0, paymentDate TEXT, approvedBy TEXT, approvedDate TEXT,
+      attachments TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ee_event ON event_expenses(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_purchase_requests (
+      id TEXT PRIMARY KEY, prNo TEXT, eventId TEXT, eventTitle TEXT,
+      description TEXT, category TEXT, estimatedCost REAL DEFAULT 0,
+      budgetAvailable REAL DEFAULT 0, status TEXT DEFAULT 'Draft',
+      requestedBy TEXT, requestedDate TEXT, approvedBy TEXT, approvedDate TEXT,
+      poRef TEXT, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_epr_event ON event_purchase_requests(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_sponsors (
+      id TEXT PRIMARY KEY, sponsorNo TEXT, name TEXT, contactPerson TEXT,
+      email TEXT, phone TEXT, tier TEXT, status TEXT DEFAULT 'Prospect',
+      proposedContribution REAL DEFAULT 0, cashContribution REAL DEFAULT 0,
+      inKindContribution REAL DEFAULT 0, agreementStatus TEXT, contractDocuments TEXT,
+      deliverables TEXT, brandingCommitments TEXT, exhibitionSpace TEXT,
+      logoPlacement TEXT, paymentMilestones TEXT, outstandingContributions REAL DEFAULT 0,
+      fulfillmentStatus TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_es_status ON event_sponsors(status);`,
+    `CREATE TABLE IF NOT EXISTS event_sponsorships (
+      id TEXT PRIMARY KEY, sponsorshipNo TEXT, eventId TEXT, eventTitle TEXT,
+      sponsorId TEXT, sponsorName TEXT, tier TEXT, proposedContribution REAL DEFAULT 0,
+      cashContribution REAL DEFAULT 0, inKindContribution REAL DEFAULT 0,
+      agreementStatus TEXT, status TEXT DEFAULT 'Prospect',
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_esp_event ON event_sponsorships(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_risks (
+      id TEXT PRIMARY KEY, riskNo TEXT, eventId TEXT, eventTitle TEXT,
+      category TEXT, description TEXT, likelihood TEXT, impact TEXT,
+      riskScore INTEGER DEFAULT 0, severity TEXT, preventiveControls TEXT,
+      mitigationActions TEXT, owner TEXT, targetDate TEXT, status TEXT DEFAULT 'Open',
+      residualRisk TEXT, reviewHistory TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_er_event ON event_risks(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_permits (
+      id TEXT PRIMARY KEY, permitNo TEXT, eventId TEXT, eventTitle TEXT,
+      permitType TEXT, issuingAuthority TEXT, applicationRef TEXT, applicationDate TEXT,
+      submissionStatus TEXT, approvalStatus TEXT, expiryDate TEXT, renewalDate TEXT,
+      responsibleEmployee TEXT, conditions TEXT, documents TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ep_event ON event_permits(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_incidents (
+      id TEXT PRIMARY KEY, incidentNo TEXT, eventId TEXT, eventTitle TEXT,
+      type TEXT, severity TEXT, description TEXT, reportedBy TEXT, reportedDate TEXT,
+      correctiveActions TEXT, responsiblePerson TEXT, closureEvidence TEXT,
+      status TEXT DEFAULT 'Open', createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ei_event ON event_incidents(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_safety_checklists (
+      id TEXT PRIMARY KEY, eventId TEXT, eventTitle TEXT, category TEXT,
+      items TEXT, status TEXT DEFAULT 'Pending', createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_esc_event ON event_safety_checklists(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_documents (
+      id TEXT PRIMARY KEY, documentNo TEXT, eventId TEXT, eventTitle TEXT,
+      name TEXT, category TEXT, filePath TEXT, fileSize INTEGER DEFAULT 0,
+      fileType TEXT, version INTEGER DEFAULT 1, approvalStatus TEXT,
+      expiryDate TEXT, uploadedBy TEXT, uploadedDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ed_event ON event_documents(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_feedback (
+      id TEXT PRIMARY KEY, feedbackNo TEXT, eventId TEXT, eventTitle TEXT,
+      type TEXT, respondentName TEXT, respondentEmail TEXT, rating INTEGER DEFAULT 0,
+      comments TEXT, surveyResponses TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ef_event ON event_feedback(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_evaluations (
+      id TEXT PRIMARY KEY, evaluationNo TEXT, eventId TEXT, eventTitle TEXT,
+      attendanceVsRegistration REAL, plannedVsActualBudget REAL, objectivesAchieved INTEGER,
+      operationalIssues TEXT, incidents TEXT, lessonsLearned TEXT, recommendations TEXT,
+      finalReport TEXT, status TEXT DEFAULT 'Draft', approvedBy TEXT, approvedDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_eev_event ON event_evaluations(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_approvals (
+      id TEXT PRIMARY KEY, approvalNo TEXT, eventId TEXT, eventTitle TEXT,
+      approver TEXT, approverRole TEXT, decision TEXT DEFAULT 'Pending',
+      comments TEXT, timestamp TEXT, previousStatus TEXT, newStatus TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ea_event ON event_approvals(eventId);`,
+    `CREATE TABLE IF NOT EXISTS event_audit_log (
+      id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT,
+      user TEXT, date TEXT, details TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_eaudit_entity ON event_audit_log(entity, entityId);`,
+    `CREATE TABLE IF NOT EXISTS event_notifications (
+      id TEXT PRIMARY KEY, dedupeKey TEXT UNIQUE, category TEXT, title TEXT,
+      message TEXT, recordRef TEXT, recordType TEXT, priority TEXT DEFAULT 'Normal',
+      read INTEGER DEFAULT 0, channel TEXT DEFAULT 'in-app', createdDate TEXT, createdBy TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_enotif_read ON event_notifications(read);`,
+    `CREATE TABLE IF NOT EXISTS event_requests (
+      id TEXT PRIMARY KEY, requestNo TEXT, title TEXT, description TEXT, type TEXT,
+      category TEXT, requestedBy TEXT, requesterEmail TEXT, dept TEXT, preferredDate TEXT,
+      expectedAttendees INTEGER DEFAULT 0, estimatedBudget REAL DEFAULT 0, priority TEXT,
+      status TEXT DEFAULT 'Submitted', reviewedBy TEXT, reviewedDate TEXT, decision TEXT,
+      comments TEXT, convertedEventId TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ereq_status ON event_requests(status);`,
+
+    `CREATE TABLE IF NOT EXISTS event_settings (
+      id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] Events DDL failed:', e); }
+  }
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+
+/* ══════════════════════════════════════════════════════════════════════════════════
+   DESTINATION ADMINISTRATION SCHEMA
+   ══════════════════════════════════════════════════════════════════════════════════ */
+export function ensureDestinationSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS destinations (
+      id TEXT PRIMARY KEY, destNo TEXT, name TEXT, category TEXT, type TEXT,
+      description TEXT, region TEXT, address TEXT, latitude TEXT, longitude TEXT,
+      manager TEXT, rangerTeam TEXT, operatingHours TEXT, status TEXT DEFAULT 'Active',
+      visitorCapacity INTEGER DEFAULT 0, publicAccess INTEGER DEFAULT 1,
+      seasonalAvailability TEXT, accessInstructions TEXT, safetyRequirements TEXT,
+      accessibilityInfo TEXT, emergencyContact TEXT, permits TEXT, insurance TEXT,
+      photographs TEXT, statusText TEXT, condition TEXT DEFAULT 'Good',
+      lastInspection TEXT, nextMaintenance TEXT, openRisks INTEGER DEFAULT 0,
+      operationalRestrictions TEXT, cumulativeCosts REAL DEFAULT 0,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, updatedBy TEXT,
+      softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dest_status ON destinations(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_dest_region ON destinations(region);`,
+    `CREATE INDEX IF NOT EXISTS idx_dest_category ON destinations(category);`,
+    `CREATE INDEX IF NOT EXISTS idx_dest_manager ON destinations(manager);`,
+    `CREATE INDEX IF NOT EXISTS idx_dest_softDeleted ON destinations(softDeleted);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_zones (
+      id TEXT PRIMARY KEY, zoneNo TEXT, destId TEXT, destName TEXT, name TEXT,
+      type TEXT, description TEXT, capacity INTEGER DEFAULT 0, status TEXT DEFAULT 'Active',
+      accessInstructions TEXT, safetyRequirements TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dz_dest ON destination_zones(destId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_facilities (
+      id TEXT PRIMARY KEY, facilityNo TEXT, destId TEXT, destName TEXT, zoneId TEXT,
+      zoneName TEXT, name TEXT, type TEXT, description TEXT, condition TEXT DEFAULT 'Good',
+      status TEXT DEFAULT 'Active', installedDate TEXT, nextService TEXT, responsible TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_df_dest ON destination_facilities(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_df_zone ON destination_facilities(zoneId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_assets (
+      id TEXT PRIMARY KEY, assetNo TEXT, destId TEXT, destName TEXT, zoneId TEXT,
+      facilityId TEXT, erpAssetId TEXT, name TEXT, category TEXT, subCategory TEXT, description TEXT,
+      manufacturer TEXT, model TEXT, serialNumber TEXT, purchaseDate TEXT,
+      installationDate TEXT, warrantyExpiry TEXT, expectedLifeYears INTEGER DEFAULT 0,
+      condition TEXT DEFAULT 'Good', status TEXT DEFAULT 'Active', replacementValue REAL DEFAULT 0,
+      maintenanceSchedule TEXT, lastMaintenance TEXT, nextMaintenance TEXT,
+      responsiblePerson TEXT, photographs TEXT, documents TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_da_dest ON destination_assets(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_da_zone ON destination_assets(zoneId);`,
+    `CREATE INDEX IF NOT EXISTS idx_da_status ON destination_assets(status);`,
+
+    `CREATE TABLE IF NOT EXISTS maintenance_requests (
+      id TEXT PRIMARY KEY, requestNo TEXT, destId TEXT, destName TEXT, zoneId TEXT,
+      facilityId TEXT, assetId TEXT, requestDate TEXT, reportedBy TEXT,
+      category TEXT, description TEXT, priority TEXT DEFAULT 'Medium', severity TEXT,
+      safetyImpact TEXT, operationalImpact TEXT, attachments TEXT,
+      requestedCompletionDate TEXT, estimatedCost REAL DEFAULT 0,
+      suggestedAction TEXT, assignedManager TEXT, status TEXT DEFAULT 'Draft',
+      comments TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mr_dest ON maintenance_requests(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_mr_status ON maintenance_requests(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_mr_category ON maintenance_requests(category);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_work_orders (
+      id TEXT PRIMARY KEY, workOrderNo TEXT, requestId TEXT, requestNo TEXT,
+      destId TEXT, destName TEXT, zoneId TEXT, facilityId TEXT, assetId TEXT,
+      scopeOfWork TEXT, assignedTo TEXT, assignedRole TEXT, priority TEXT, maintenanceType TEXT,
+      scheduledStart TEXT, scheduledEnd TEXT, actualStart TEXT, actualEnd TEXT,
+      labourHours REAL DEFAULT 0, materials TEXT, equipment TEXT,
+      contractorCharges REAL DEFAULT 0, transportCosts REAL DEFAULT 0,
+      estimatedCost REAL DEFAULT 0, approvedCost REAL DEFAULT 0, actualCost REAL DEFAULT 0,
+      beforePhotos TEXT, afterPhotos TEXT, completionChecklist TEXT,
+      technicalNotes TEXT, inspectionResults TEXT, supervisorApproval TEXT,
+      safetyVerification TEXT, poRef TEXT, invoiceRef TEXT,
+      completionReport TEXT, status TEXT DEFAULT 'Draft',
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, updatedBy TEXT,
+      softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_wo_dest ON destination_work_orders(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_wo_request ON destination_work_orders(requestId);`,
+    `CREATE INDEX IF NOT EXISTS idx_wo_status ON destination_work_orders(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_wo_assigned ON destination_work_orders(assignedTo);`,
+
+    `CREATE TABLE IF NOT EXISTS maintenance_schedules (
+      id TEXT PRIMARY KEY, scheduleNo TEXT, destId TEXT, destName TEXT, assetId TEXT,
+      facilityId TEXT, zoneId TEXT, checklist TEXT, frequency TEXT,
+      lastCompletion TEXT, nextDue TEXT, responsibleTeam TEXT,
+      estimatedCost REAL DEFAULT 0, requiredMaterials TEXT,
+      overdue INTEGER DEFAULT 0, completionEvidence TEXT, status TEXT DEFAULT 'Active',
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ms_dest ON maintenance_schedules(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ms_nextDue ON maintenance_schedules(nextDue);`,
+    `CREATE INDEX IF NOT EXISTS idx_ms_status ON maintenance_schedules(status);`,
+
+    `CREATE TABLE IF NOT EXISTS inspections (
+      id TEXT PRIMARY KEY, inspectionNo TEXT, destId TEXT, destName TEXT,
+      zoneId TEXT, facilityId TEXT, assetId TEXT, inspectionType TEXT,
+      inspector TEXT, inspectionDate TEXT, checklist TEXT,
+      result TEXT DEFAULT 'Pass', severity TEXT, observations TEXT,
+      photographs TEXT, correctiveActions TEXT, linkedRequestId TEXT,
+      reviewer TEXT, signoff TEXT, nextInspectionDate TEXT,
+      status TEXT DEFAULT 'Completed', createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ins_dest ON inspections(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ins_type ON inspections(inspectionType);`,
+    `CREATE INDEX IF NOT EXISTS idx_ins_result ON inspections(result);`,
+
+    `CREATE TABLE IF NOT EXISTS modifications (
+      id TEXT PRIMARY KEY, modNo TEXT, destId TEXT, destName TEXT, zoneId TEXT,
+      facilityId TEXT, existingCondition TEXT, reasonForModification TEXT,
+      proposedWork TEXT, expectedBenefits TEXT, technicalDrawings TEXT,
+      beforePhotos TEXT, estimatedBudget REAL DEFAULT 0, fundingSource TEXT,
+      projectManager TEXT, contractor TEXT, projectSchedule TEXT,
+      requiredPermits TEXT, safetyAssessment TEXT, environmentalAssessment TEXT,
+      supportingDocuments TEXT, status TEXT DEFAULT 'Draft',
+      actualCost REAL DEFAULT 0, progress INTEGER DEFAULT 0,
+      completionDate TEXT, handoverDate TEXT, assetUpdated INTEGER DEFAULT 0,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT, updatedBy TEXT,
+      softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mod_dest ON modifications(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_mod_status ON modifications(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_mod_pm ON modifications(projectManager);`,
+
+    `CREATE TABLE IF NOT EXISTS modification_milestones (
+      id TEXT PRIMARY KEY, modId TEXT, modNo TEXT, title TEXT,
+      dueDate TEXT, status TEXT DEFAULT 'Pending', owner TEXT,
+      completionEvidence TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mm_mod ON modification_milestones(modId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_budgets (
+      id TEXT PRIMARY KEY, budgetNo TEXT, destId TEXT, destName TEXT,
+      category TEXT, planned REAL DEFAULT 0, revised REAL DEFAULT 0,
+      committed REAL DEFAULT 0, actual REAL DEFAULT 0, paid REAL DEFAULT 0,
+      outstanding REAL DEFAULT 0, budgetOwner TEXT, status TEXT DEFAULT 'Draft',
+      approvedBy TEXT, approvedDate TEXT, costCenter TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_db_dest ON destination_budgets(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_db_status ON destination_budgets(status);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_costs (
+      id TEXT PRIMARY KEY, costNo TEXT, destId TEXT, destName TEXT,
+      workOrderId TEXT, workOrderNo TEXT, category TEXT, description TEXT,
+      amount REAL DEFAULT 0, vendorId TEXT, vendorName TEXT, invoiceRef TEXT,
+      poRef TEXT, paymentStatus TEXT DEFAULT 'Pending', paidAmount REAL DEFAULT 0,
+      paymentDate TEXT, approvedBy TEXT, approvedDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dc_dest ON destination_costs(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_dc_wo ON destination_costs(workOrderId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_invoices (
+      id TEXT PRIMARY KEY, invoiceNo TEXT, destId TEXT, destName TEXT,
+      vendor TEXT, amount REAL DEFAULT 0, date TEXT, category TEXT,
+      description TEXT, status TEXT DEFAULT 'Pending', workOrderId TEXT,
+      poRef TEXT, paidAmount REAL DEFAULT 0, paymentDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dinv_dest ON destination_invoices(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_dinv_status ON destination_invoices(status);`,
+
+    `CREATE TABLE IF NOT EXISTS contractor_assignments (
+      id TEXT PRIMARY KEY, assignmentNo TEXT, destId TEXT, destName TEXT,
+      workOrderId TEXT, workOrderNo TEXT, contractorId TEXT, contractorName TEXT,
+      serviceCategory TEXT, assignedDate TEXT, startDate TEXT, endDate TEXT,
+      agreedRate REAL DEFAULT 0, status TEXT DEFAULT 'Assigned',
+      completionTime TEXT, qualityRating INTEGER, complianceStatus TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ca_dest ON contractor_assignments(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ca_contractor ON contractor_assignments(contractorId);`,
+
+    `CREATE TABLE IF NOT EXISTS inventory_usage (
+      id TEXT PRIMARY KEY, usageNo TEXT, destId TEXT, destName TEXT,
+      workOrderId TEXT, workOrderNo TEXT, itemId TEXT, itemName TEXT,
+      category TEXT, unitOfMeasure TEXT, quantity REAL DEFAULT 0,
+      unitCost REAL DEFAULT 0, totalCost REAL DEFAULT 0,
+      storageLocation TEXT, issuedBy TEXT, issuedDate TEXT,
+      status TEXT DEFAULT 'Issued', returnedQty REAL DEFAULT 0,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_iu_dest ON inventory_usage(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_iu_wo ON inventory_usage(workOrderId);`,
+
+    /* Rangers */
+    `CREATE TABLE IF NOT EXISTS destination_rangers (
+      id TEXT PRIMARY KEY, rangerNo TEXT, empId TEXT, name TEXT, designation TEXT,
+      qualifications TEXT, certificationExpiry TEXT, region TEXT, destinations TEXT,
+      workSchedule TEXT, availability TEXT DEFAULT 'Available', assignedEquipment TEXT,
+      trainingRecords TEXT, status TEXT DEFAULT 'Active',
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dr_emp ON destination_rangers(empId);`,
+    `CREATE INDEX IF NOT EXISTS idx_dr_status ON destination_rangers(status);`,
+
+    /* Ranger field assignments */
+    `CREATE TABLE IF NOT EXISTS destination_assignments (
+      id TEXT PRIMARY KEY, assignmentNo TEXT, rangerId TEXT, rangerName TEXT,
+      destId TEXT, destName TEXT, type TEXT, refId TEXT, refType TEXT,
+      scheduledDate TEXT, startTime TEXT, completionTime TEXT, status TEXT DEFAULT 'Assigned',
+      findings TEXT, photographs TEXT, materials TEXT, labourHours REAL DEFAULT 0,
+      followUp TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dasg_ranger ON destination_assignments(rangerId);`,
+    `CREATE INDEX IF NOT EXISTS idx_dasg_dest ON destination_assignments(destId);`,
+
+    `CREATE TABLE IF NOT EXISTS warnings (
+      id TEXT PRIMARY KEY, warningNo TEXT, destId TEXT, destName TEXT,
+      zoneId TEXT, location TEXT, riskDescription TEXT, severity TEXT,
+      dateIdentified TEXT, reportedBy TEXT, photographs TEXT,
+      immediateControls TEXT, responsibleManager TEXT,
+      linkedRequestId TEXT, accessRestriction TEXT, reviewDate TEXT,
+      resolutionEvidence TEXT, closureApproval TEXT,
+      status TEXT DEFAULT 'Reported', createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_warn_dest ON warnings(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_warn_status ON warnings(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_warn_severity ON warnings(severity);`,
+
+    `CREATE TABLE IF NOT EXISTS incidents (
+      id TEXT PRIMARY KEY, incidentNo TEXT, destId TEXT, destName TEXT,
+      zoneId TEXT, location TEXT, type TEXT, severity TEXT,
+      description TEXT, dateTime TEXT, reportedBy TEXT, evidence TEXT,
+      investigationFindings TEXT, correctiveActions TEXT, preventiveActions TEXT,
+      linkedWorkOrderId TEXT, closureApproval TEXT,
+      status TEXT DEFAULT 'Open', createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_inc_dest ON incidents(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_inc_status ON incidents(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_inc_severity ON incidents(severity);`,
+
+    `CREATE TABLE IF NOT EXISTS fines (
+      id TEXT PRIMARY KEY, fineNo TEXT, destId TEXT, destName TEXT,
+      incidentId TEXT, violationCategory TEXT, dateTime TEXT,
+      evidence TEXT, policyReference TEXT, amount REAL DEFAULT 0, currency TEXT DEFAULT 'AED',
+      issuingOfficer TEXT, status TEXT DEFAULT 'Draft', appealStatus TEXT,
+      paymentStatus TEXT DEFAULT 'Unpaid', paidAmount REAL DEFAULT 0,
+      paymentDate TEXT, resolutionDetails TEXT, documents TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_fine_dest ON fines(destId);`,
+    `CREATE INDEX IF NOT EXISTS idx_fine_status ON fines(status);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_documents (
+      id TEXT PRIMARY KEY, documentNo TEXT, destId TEXT, destName TEXT,
+      name TEXT, category TEXT, filePath TEXT, fileSize INTEGER DEFAULT 0,
+      fileType TEXT, version INTEGER DEFAULT 1, expiryDate TEXT,
+      uploadedBy TEXT, uploadedDate TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ddoc_dest ON destination_documents(destId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_approvals (
+      id TEXT PRIMARY KEY, approvalNo TEXT, destId TEXT, destName TEXT,
+      approver TEXT, approverRole TEXT, decision TEXT DEFAULT 'Pending',
+      comments TEXT, timestamp TEXT, previousStatus TEXT, newStatus TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dappr_dest ON destination_approvals(destId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_audit_log (
+      id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT,
+      user TEXT, date TEXT, details TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_daudit_entity ON destination_audit_log(entity, entityId);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_notifications (
+      id TEXT PRIMARY KEY, dedupeKey TEXT UNIQUE, category TEXT, title TEXT,
+      message TEXT, recordRef TEXT, recordType TEXT, priority TEXT DEFAULT 'Normal',
+      read INTEGER DEFAULT 0, channel TEXT DEFAULT 'in-app', createdDate TEXT, createdBy TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dnotif_read ON destination_notifications(read);`,
+
+    `CREATE TABLE IF NOT EXISTS destination_settings (
+      id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] Destination DDL failed:', e); }
+  }
+  try { addColumnIfMissing(db, 'destination_work_orders', 'maintenanceType', 'TEXT'); } catch { /* table not created yet */ }
+  try { addColumnIfMissing(db, 'destination_assets', 'erpAssetId', 'TEXT'); } catch { /* table not created yet */ }
+  try { addColumnIfMissing(db, 'inventory_usage', 'status', "TEXT DEFAULT 'Issued'"); } catch { /* table not created yet */ }
+  try { addColumnIfMissing(db, 'inventory_usage', 'returnedQty', 'REAL DEFAULT 0'); } catch { /* table not created yet */ }
+}
+
+export function ensureTrainingSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS training_courses (
+      id TEXT PRIMARY KEY, code TEXT, name TEXT, category TEXT, description TEXT, syllabus TEXT,
+      level TEXT, mode TEXT, duration TEXT, classroomHours REAL DEFAULT 0, practicalHours REAL DEFAULT 0,
+      capacity INTEGER DEFAULT 0, price REAL DEFAULT 0, registrationFee REAL DEFAULT 0, classroomFee REAL DEFAULT 0,
+      practicalFee REAL DEFAULT 0, materialsFee REAL DEFAULT 0, assessmentFee REAL DEFAULT 0, certificateFee REAL DEFAULT 0,
+      discount REAL DEFAULT 0, discountType TEXT, tax REAL DEFAULT 0, status TEXT DEFAULT 'Draft',
+      trainerId TEXT, trainerName TEXT, prerequisites TEXT, competencies TEXT, assessmentRequirements TEXT,
+      certificationRules TEXT, startDate TEXT, endDate TEXT, registrationDeadline TEXT, venue TEXT,
+      riskAssessment TEXT, equipment TEXT, materials TEXT, enrolledCount INTEGER DEFAULT 0,
+      revenue REAL DEFAULT 0, completionRate REAL DEFAULT 0, createdBy TEXT, createdDate TEXT,
+      updatedDate TEXT, updatedBy TEXT, softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tc_status ON training_courses(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_tc_category ON training_courses(category);`,
+
+    `CREATE TABLE IF NOT EXISTS training_batches (
+      id TEXT PRIMARY KEY, courseId TEXT, courseName TEXT, name TEXT, code TEXT,
+      startDate TEXT, endDate TEXT, capacity INTEGER DEFAULT 0, enrolledCount INTEGER DEFAULT 0,
+      trainerId TEXT, trainerName TEXT, venue TEXT, status TEXT DEFAULT 'Planned', notes TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tb_course ON training_batches(courseId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_students (
+      id TEXT PRIMARY KEY, name TEXT, gender TEXT, nationality TEXT, idNumber TEXT, mobile TEXT,
+      email TEXT, company TEXT, emergencyContact TEXT, address TEXT, registrationDate TEXT,
+      status TEXT DEFAULT 'Active', notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT,
+      softDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ts_status ON training_students(status);`,
+
+    `CREATE TABLE IF NOT EXISTS training_trainers (
+      id TEXT PRIMARY KEY, name TEXT, nationality TEXT, contact TEXT, email TEXT,
+      qualifications TEXT, certifications TEXT, expertise TEXT, experience INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'Active', rating REAL DEFAULT 0, sessionsCompleted INTEGER DEFAULT 0,
+      competencyAreas TEXT, availability TEXT, qualificationExpiry TEXT, practicalAuthorized INTEGER DEFAULT 0,
+      notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT, softDeleted INTEGER DEFAULT 0
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_enrollments (
+      id TEXT PRIMARY KEY, studentId TEXT, studentName TEXT, courseId TEXT, courseName TEXT,
+      batchId TEXT, batchName TEXT, enrollDate TEXT, status TEXT DEFAULT 'Pending',
+      priceBreakdown TEXT, discount REAL DEFAULT 0, total REAL DEFAULT 0, paid REAL DEFAULT 0,
+      outstanding REAL DEFAULT 0, paymentStatus TEXT DEFAULT 'Unpaid', notes TEXT,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_te_student ON training_enrollments(studentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_te_course ON training_enrollments(courseId);`,
+    `CREATE INDEX IF NOT EXISTS idx_te_batch ON training_enrollments(batchId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_classroom_sessions (
+      id TEXT PRIMARY KEY, sessionId TEXT, courseId TEXT, courseName TEXT, batchId TEXT,
+      trainerId TEXT, trainerName TEXT, roomId TEXT, title TEXT, date TEXT, startTime TEXT, endTime TEXT,
+      duration REAL DEFAULT 0, capacity INTEGER DEFAULT 0, status TEXT DEFAULT 'Scheduled',
+      topic TEXT, notes TEXT, materials TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tcs_course ON training_classroom_sessions(courseId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tcs_date ON training_classroom_sessions(date);`,
+
+    `CREATE TABLE IF NOT EXISTS training_practical_sessions (
+      id TEXT PRIMARY KEY, sessionId TEXT, courseId TEXT, courseName TEXT, batchId TEXT,
+      trainerId TEXT, trainerName TEXT, location TEXT, route TEXT, date TEXT, startTime TEXT, endTime TEXT,
+      duration REAL DEFAULT 0, capacity INTEGER DEFAULT 0, status TEXT DEFAULT 'Scheduled',
+      safetyChecklist TEXT, safetyApprovedBy TEXT, safetyApprovedDate TEXT, weather TEXT,
+      emergencyContacts TEXT, equipment TEXT, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tps_course ON training_practical_sessions(courseId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tps_date ON training_practical_sessions(date);`,
+
+    `CREATE TABLE IF NOT EXISTS training_attendance (
+      id TEXT PRIMARY KEY, sessionId TEXT, sessionType TEXT, studentId TEXT, studentName TEXT,
+      date TEXT, status TEXT DEFAULT 'Present', checkIn TEXT, notes TEXT, verifiedBy TEXT,
+      gpsLocation TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ta_session ON training_attendance(sessionId);`,
+    `CREATE INDEX IF NOT EXISTS idx_ta_student ON training_attendance(studentId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_logbook_entries (
+      id TEXT PRIMARY KEY, studentId TEXT, studentName TEXT, courseId TEXT, courseName TEXT,
+      activityDate TEXT, location TEXT, startTime TEXT, endTime TEXT, hours REAL DEFAULT 0,
+      description TEXT, outcomes TEXT, measurements TEXT, attachments TEXT, competencies TEXT,
+      status TEXT DEFAULT 'Draft', trainerComments TEXT, reviewedBy TEXT, reviewedDate TEXT,
+      approvedHours REAL DEFAULT 0, auditTrail TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tle_student ON training_logbook_entries(studentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tle_status ON training_logbook_entries(status);`,
+
+    `CREATE TABLE IF NOT EXISTS training_assessments (
+      id TEXT PRIMARY KEY, courseId TEXT, courseName TEXT, batchId TEXT, name TEXT, type TEXT,
+      totalMarks REAL DEFAULT 100, passingMarks REAL DEFAULT 50, date TEXT, trainerId TEXT,
+      trainerName TEXT, status TEXT DEFAULT 'Scheduled', instructions TEXT, weight REAL DEFAULT 1,
+      createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tasm_course ON training_assessments(courseId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_assessment_results (
+      id TEXT PRIMARY KEY, assessmentId TEXT, studentId TEXT, studentName TEXT, marks REAL DEFAULT 0,
+      status TEXT DEFAULT 'Not Attempted', trainerComments TEXT, date TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tar_assessment ON training_assessment_results(assessmentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tar_student ON training_assessment_results(studentId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_competencies (
+      id TEXT PRIMARY KEY, code TEXT, name TEXT, description TEXT, courseId TEXT, courseName TEXT,
+      required INTEGER DEFAULT 1, category TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS training_student_competencies (
+      id TEXT PRIMARY KEY, studentId TEXT, competencyId TEXT, competencyName TEXT,
+      status TEXT DEFAULT 'Not Started', achievedDate TEXT, evidence TEXT, verifiedBy TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_certificates (
+      id TEXT PRIMARY KEY, number TEXT, studentId TEXT, studentName TEXT, courseId TEXT, courseName TEXT,
+      batchId TEXT, trainerId TEXT, trainerName TEXT, type TEXT, issueDate TEXT, expiryDate TEXT,
+      status TEXT DEFAULT 'Pending', qrCode TEXT, verificationUrl TEXT, revokedReason TEXT,
+      revokedBy TEXT, revokedDate TEXT, createdBy TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tcert_student ON training_certificates(studentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tcert_status ON training_certificates(status);`,
+
+    `CREATE TABLE IF NOT EXISTS training_materials (
+      id TEXT PRIMARY KEY, courseId TEXT, courseName TEXT, batchId TEXT, title TEXT, type TEXT,
+      url TEXT, uploadedBy TEXT, uploadedAt TEXT, version INTEGER DEFAULT 1, downloads INTEGER DEFAULT 0,
+      accessRoles TEXT, description TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_invoices (
+      id TEXT PRIMARY KEY, invoiceNo TEXT, studentId TEXT, studentName TEXT, courseId TEXT, courseName TEXT,
+      enrollmentId TEXT, amount REAL DEFAULT 0, paid REAL DEFAULT 0, outstanding REAL DEFAULT 0,
+      status TEXT DEFAULT 'Unpaid', issueDate TEXT, dueDate TEXT, discount REAL DEFAULT 0, tax REAL DEFAULT 0,
+      lineItems TEXT, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tinv_student ON training_invoices(studentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_tinv_status ON training_invoices(status);`,
+
+    `CREATE TABLE IF NOT EXISTS training_payments (
+      id TEXT PRIMARY KEY, invoiceId TEXT, amount REAL DEFAULT 0, method TEXT, date TEXT,
+      reference TEXT, status TEXT DEFAULT 'Completed', createdBy TEXT, createdDate TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_expenses (
+      id TEXT PRIMARY KEY, courseId TEXT, courseName TEXT, batchId TEXT, category TEXT,
+      description TEXT, amount REAL DEFAULT 0, date TEXT, vendor TEXT, approvedBy TEXT,
+      createdBy TEXT, createdDate TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_budgets (
+      id TEXT PRIMARY KEY, courseId TEXT, courseName TEXT, fiscalYear TEXT, planned REAL DEFAULT 0,
+      committed REAL DEFAULT 0, actual REAL DEFAULT 0, notes TEXT, createdBy TEXT, createdDate TEXT, updatedDate TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS training_notifications (
+      id TEXT PRIMARY KEY, recipientId TEXT, recipientType TEXT, category TEXT, title TEXT,
+      message TEXT, link TEXT, read INTEGER DEFAULT 0, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_tnotif_recipient ON training_notifications(recipientId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_audit_log (
+      id TEXT PRIMARY KEY, entityType TEXT, entityId TEXT, action TEXT, actor TEXT, details TEXT, createdDate TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_taudit_entity ON training_audit_log(entityType, entityId);`,
+
+    `CREATE TABLE IF NOT EXISTS training_settings (
+      id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] Training DDL failed:', e); }
+  }
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════
+   PAYROLL SCHEMA
+══════════════════════════════════════════════════════════════════════════════════ */
+
+function ensurePayrollSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS salary_structures (
+      id TEXT PRIMARY KEY, empId TEXT, basic REAL, housing REAL, transport REAL,
+      otherAllowances REAL, deductions REAL, netSalary REAL, frequency TEXT,
+      effectiveFrom TEXT, effectiveTo TEXT, currency TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_sal_struct_emp ON salary_structures(empId);`,
+    `CREATE TABLE IF NOT EXISTS payroll_runs (
+      id TEXT PRIMARY KEY, runNo TEXT, periodStart TEXT, periodEnd TEXT,
+      payDate TEXT, frequency TEXT, status TEXT, totalGross REAL,
+      totalDeductions REAL, totalNet REAL, employeeCount INTEGER,
+      wpsFileGenerated INTEGER DEFAULT 0, createdBy TEXT, createdAt TEXT,
+      approvedBy TEXT, approvedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS payslips (
+      id TEXT PRIMARY KEY, runId TEXT, empId TEXT, empName TEXT,
+      periodStart TEXT, periodEnd TEXT, basic REAL, housing REAL, transport REAL,
+      otherAllowances REAL, grossSalary REAL, totalDeductions REAL, netSalary REAL,
+      currency TEXT, paymentMethod TEXT, bankAccount TEXT, wageProtectionSystemRef TEXT,
+      status TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_payslip_run ON payslips(runId);`,
+    `CREATE INDEX IF NOT EXISTS idx_payslip_emp ON payslips(empId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] payroll DDL failed:', e); }
+  }
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   ACCOUNTS RECEIVABLE / BANK RECONCILIATION / FIXED ASSETS SCHEMA
+═════════════════════════════════════════════════════════════════════════════════ */
+
+export function ensureARBankFASchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS customers (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, nameAr TEXT,
+      email TEXT, phone TEXT, address TEXT, trn TEXT,
+      creditLimit REAL DEFAULT 0, paymentTerms TEXT, currency TEXT DEFAULT 'AED',
+      status TEXT DEFAULT 'Active', createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_cust_code ON customers(code);`,
+    `CREATE INDEX IF NOT EXISTS idx_cust_status ON customers(status);`,
+
+    `CREATE TABLE IF NOT EXISTS customer_invoices (
+      id TEXT PRIMARY KEY, invoiceNo TEXT UNIQUE, customerId TEXT,
+      date TEXT, dueDate TEXT, currency TEXT DEFAULT 'AED',
+      subtotal REAL, vatAmount REAL, totalAmount REAL,
+      status TEXT DEFAULT 'Draft', reference TEXT, notes TEXT, createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_customer ON customer_invoices(customerId);`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_status ON customer_invoices(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_inv_date ON customer_invoices(date);`,
+
+    `CREATE TABLE IF NOT EXISTS invoice_lines (
+      id TEXT PRIMARY KEY, invoiceId TEXT, description TEXT,
+      quantity REAL, unitPrice REAL, vatRate INTEGER DEFAULT 5,
+      lineTotal REAL, accountId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_invline_inv ON invoice_lines(invoiceId);`,
+
+    `CREATE TABLE IF NOT EXISTS receipts (
+      id TEXT PRIMARY KEY, receiptNo TEXT UNIQUE, customerId TEXT,
+      date TEXT, amount REAL, currency TEXT DEFAULT 'AED',
+      paymentMethod TEXT, reference TEXT, allocatedAmount REAL DEFAULT 0,
+      status TEXT DEFAULT 'Unallocated', createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_rcpt_customer ON receipts(customerId);`,
+    `CREATE INDEX IF NOT EXISTS idx_rcpt_date ON receipts(date);`,
+
+    `CREATE TABLE IF NOT EXISTS receipt_allocations (
+      id TEXT PRIMARY KEY, receiptId TEXT, invoiceId TEXT, amount REAL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_rcptalloc_rcpt ON receipt_allocations(receiptId);`,
+    `CREATE INDEX IF NOT EXISTS idx_rcptalloc_inv ON receipt_allocations(invoiceId);`,
+
+    `CREATE TABLE IF NOT EXISTS credit_notes (
+      id TEXT PRIMARY KEY, creditNo TEXT UNIQUE, customerId TEXT,
+      invoiceId TEXT, date TEXT, amount REAL, reason TEXT,
+      status TEXT DEFAULT 'Draft', createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_cn_customer ON credit_notes(customerId);`,
+
+    `CREATE TABLE IF NOT EXISTS bank_accounts (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, bankName TEXT,
+      accountNumber TEXT, iban TEXT, currency TEXT DEFAULT 'AED',
+      glAccountId TEXT, openingBalance REAL DEFAULT 0, currentBalance REAL DEFAULT 0,
+      isActive INTEGER DEFAULT 1, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_bankacct_code ON bank_accounts(code);`,
+
+    `CREATE TABLE IF NOT EXISTS bank_statements (
+      id TEXT PRIMARY KEY, bankAccountId TEXT, statementDate TEXT,
+      openingBalance REAL, closingBalance REAL, fileReference TEXT,
+      uploadedBy TEXT, uploadedAt TEXT, status TEXT DEFAULT 'Imported'
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_bankstmt_acct ON bank_statements(bankAccountId);`,
+
+    `CREATE TABLE IF NOT EXISTS statement_lines (
+      id TEXT PRIMARY KEY, statementId TEXT, date TEXT, description TEXT,
+      debit REAL, credit REAL, balance REAL, reference TEXT,
+      reconciled INTEGER DEFAULT 0, matchedEntryId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_stmtline_stmt ON statement_lines(statementId);`,
+
+    `CREATE TABLE IF NOT EXISTS fixed_assets (
+      id TEXT PRIMARY KEY, assetNo TEXT UNIQUE, name TEXT, category TEXT,
+      costCenter TEXT, purchaseDate TEXT, purchaseCost REAL, salvageValue REAL,
+      usefulLife INTEGER, depreciationMethod TEXT DEFAULT 'StraightLine',
+      depreciationRate REAL, accumulatedDepreciation REAL DEFAULT 0,
+      netBookValue REAL, location TEXT, custodian TEXT, status TEXT DEFAULT 'Active',
+      glAssetAccountId TEXT, glDepreciationAccountId TEXT, glAccumDepAccountId TEXT,
+      createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_fasset_no ON fixed_assets(assetNo);`,
+
+    `CREATE TABLE IF NOT EXISTS depreciation_runs (
+      id TEXT PRIMARY KEY, runDate TEXT, periodStart TEXT, periodEnd TEXT,
+      totalDepreciation REAL, status TEXT DEFAULT 'Draft',
+      journalEntryId TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+
+    `CREATE TABLE IF NOT EXISTS depreciation_lines (
+      id TEXT PRIMARY KEY, runId TEXT, assetId TEXT, depreciationAmount REAL,
+      accumulatedDepreciation REAL, netBookValue REAL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_depline_run ON depreciation_lines(runId);`,
+    `CREATE INDEX IF NOT EXISTS idx_depline_asset ON depreciation_lines(assetId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] AR/Bank/FA schema DDL failed:', e); }
+  }
+}
+
+/* =====================================================================================
+   ASSET WORKFLOW / AUDIT / NOTIFICATIONS SCHEMA (additive, idempotent)
+   Persists the approval-engine transactions from src/lib/asset-workflow.ts,
+   the field-level audit trail required by the enterprise security spec, and
+   the notification feed from src/lib/asset-notifications.ts.
+ ===================================================================================== */
+
+export function ensureAssetWorkflowSchema(db: SqlJsDatabase) {
+  const ddl = [
+    /* -- Asset workflow transactions (approval engine records) ------------- */
+    `CREATE TABLE IF NOT EXISTS asset_transactions (
+      id TEXT PRIMARY KEY, ref TEXT UNIQUE, type TEXT, status TEXT,
+      stage TEXT, currentApprover TEXT, assignedApprover TEXT, delegatedTo TEXT,
+      slaDueDate TEXT, escalationLevel INTEGER DEFAULT 0,
+      assetId TEXT, assetNo TEXT, assetName TEXT, transactionValue REAL,
+      companyId TEXT, departmentId TEXT, categoryId TEXT,
+      payload TEXT, createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_axt_type ON asset_transactions(type);`,
+    `CREATE INDEX IF NOT EXISTS idx_axt_stage ON asset_transactions(stage);`,
+    `CREATE INDEX IF NOT EXISTS idx_axt_asset ON asset_transactions(assetId);`,
+
+    /* -- Approval history steps (immutable append-only history) ----------- */
+    `CREATE TABLE IF NOT EXISTS asset_transaction_steps (
+      id TEXT PRIMARY KEY, transactionId TEXT, stage TEXT, stageName TEXT,
+      action TEXT, actor TEXT, actorRole TEXT, reason TEXT, comment TEXT,
+      fromStatus TEXT, toStatus TEXT, date TEXT,
+      delegateTo TEXT, delegatedBy TEXT, delegatedUntil TEXT,
+      reassignmentReason TEXT, escalationLevel INTEGER
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_axs_txn ON asset_transaction_steps(transactionId);`,
+
+    /* -- Field-level audit trail (append-only; app must never edit/delete) - */
+    `CREATE TABLE IF NOT EXISTS asset_audit_log (
+      id TEXT PRIMARY KEY, entity TEXT, entityId TEXT, assetNo TEXT,
+      action TEXT, field TEXT, oldValue TEXT, newValue TEXT,
+      actor TEXT, actorRole TEXT, reason TEXT, correlationId TEXT,
+      createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_aal_entity ON asset_audit_log(entityId);`,
+    `CREATE INDEX IF NOT EXISTS idx_aal_asset ON asset_audit_log(assetNo);`,
+
+    /* -- Asset notifications feed ------------------------------------------ */
+    `CREATE TABLE IF NOT EXISTS asset_notifications (
+      id TEXT PRIMARY KEY, ruleId TEXT, type TEXT, priority TEXT,
+      title TEXT, message TEXT, recipientUser TEXT, recipientRole TEXT,
+      assetId TEXT, assetNo TEXT, transactionId TEXT, referenceType TEXT,
+      channels TEXT, emailSent INTEGER DEFAULT 0, read INTEGER DEFAULT 0,
+      dismissed INTEGER DEFAULT 0, dedupeKey TEXT, metadata TEXT,
+      createdAt TEXT, readAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_anot_recipient ON asset_notifications(recipientUser);`,
+    `CREATE INDEX IF NOT EXISTS idx_anot_dedupe ON asset_notifications(dedupeKey);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] asset workflow schema DDL failed:', e); }
+  }
+
+  // Multi-company support (additive): companyId on the financial register so
+  // one database can hold per-company registers, searched and reported
+  // independently. Transaction rows already carry companyId.
+  try { db.run(`ALTER TABLE fixed_assets ADD COLUMN companyId TEXT`); } catch { }
+  try { db.run(`CREATE INDEX IF NOT EXISTS idx_fasset_company ON fixed_assets(companyId);`); } catch { }
+}
+
+/* =====================================================================================
+   FINANCE PHASE 2 - ACCOUNTS PAYABLE / FX / COST CENTERS / PERIODS / DUNNING
+===================================================================================== */
+
+export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
+  const ddl = [
+    /* -- Accounts Payable ------------------------------------------------- */
+    `CREATE TABLE IF NOT EXISTS suppliers (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, nameAr TEXT,
+      email TEXT, phone TEXT, address TEXT, trn TEXT,
+      iban TEXT, bankName TEXT, paymentTerms TEXT, currency TEXT DEFAULT 'AED',
+      glAccountId TEXT, status TEXT DEFAULT 'Active', createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_supp_code ON suppliers(code);`,
+    `CREATE INDEX IF NOT EXISTS idx_supp_status ON suppliers(status);`,
+
+    `CREATE TABLE IF NOT EXISTS supplier_invoices (
+      id TEXT PRIMARY KEY, invoiceNo TEXT UNIQUE, supplierId TEXT,
+      date TEXT, dueDate TEXT, currency TEXT DEFAULT 'AED',
+      subtotal REAL, vatAmount REAL, totalAmount REAL, paidAmount REAL DEFAULT 0,
+      status TEXT DEFAULT 'Draft', reference TEXT, notes TEXT,
+      createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_sinv_supplier ON supplier_invoices(supplierId);`,
+    `CREATE INDEX IF NOT EXISTS idx_sinv_status ON supplier_invoices(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_sinv_date ON supplier_invoices(date);`,
+
+    `CREATE TABLE IF NOT EXISTS supplier_invoice_lines (
+      id TEXT PRIMARY KEY, invoiceId TEXT, description TEXT,
+      quantity REAL, unitPrice REAL, vatRate REAL DEFAULT 5,
+      lineTotal REAL, accountId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_sinvline_inv ON supplier_invoice_lines(invoiceId);`,
+
+    `CREATE TABLE IF NOT EXISTS supplier_payments (
+      id TEXT PRIMARY KEY, paymentNo TEXT UNIQUE, supplierId TEXT,
+      date TEXT, amount REAL, currency TEXT DEFAULT 'AED',
+      paymentMethod TEXT, bankAccountId TEXT, reference TEXT,
+      allocatedAmount REAL DEFAULT 0, status TEXT DEFAULT 'Unallocated',
+      createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_spay_supplier ON supplier_payments(supplierId);`,
+    `CREATE INDEX IF NOT EXISTS idx_spay_date ON supplier_payments(date);`,
+
+    `CREATE TABLE IF NOT EXISTS supplier_payment_allocations (
+      id TEXT PRIMARY KEY, paymentId TEXT, invoiceId TEXT, amount REAL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_spayalloc_pay ON supplier_payment_allocations(paymentId);`,
+    `CREATE INDEX IF NOT EXISTS idx_spayalloc_inv ON supplier_payment_allocations(invoiceId);`,
+
+    /* -- Multi-currency ---------------------------------------------------- */
+    `CREATE TABLE IF NOT EXISTS exchange_rates (
+      id TEXT PRIMARY KEY, baseCurrency TEXT, quoteCurrency TEXT,
+      rate REAL, rateDate TEXT, source TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_fx_pair ON exchange_rates(baseCurrency, quoteCurrency);`,
+    `CREATE INDEX IF NOT EXISTS idx_fx_date ON exchange_rates(rateDate);`,
+
+    /* -- Cost centers ------------------------------------------------------ */
+    `CREATE TABLE IF NOT EXISTS cost_centers (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, department TEXT,
+      manager TEXT, status TEXT DEFAULT 'Active', createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_cc_code ON cost_centers(code);`,
+
+    /* -- Fiscal periods (close control) ------------------------------------ */
+    `CREATE TABLE IF NOT EXISTS fiscal_periods (
+      id TEXT PRIMARY KEY, name TEXT, periodType TEXT,
+      startDate TEXT, endDate TEXT, status TEXT DEFAULT 'Open',
+      closedAt TEXT, closedBy TEXT, journalEntryId TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_fp_status ON fiscal_periods(status);`,
+
+    /* -- Dunning ----------------------------------------------------------- */
+    `CREATE TABLE IF NOT EXISTS dunning_letters (
+      id TEXT PRIMARY KEY, letterNo TEXT, customerId TEXT, invoiceId TEXT,
+      level INTEGER, sentDate TEXT, status TEXT DEFAULT 'Draft',
+      notes TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_dun_customer ON dunning_letters(customerId);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] finance phase-2 schema DDL failed:', e); }
+  }
+}
+/* ═════════════════════════════════════════════════════════════════════════════════
+   CRM SCHEMA
+══════════════════════════════════════════════════════════════════════════════════ */
+
+function ensureCRMSchema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS crm_leads (
+      id TEXT PRIMARY KEY, leadNo TEXT UNIQUE, firstName TEXT, lastName TEXT,
+      email TEXT, phone TEXT, company TEXT, source TEXT, status TEXT,
+      owner TEXT, estimatedValue REAL, probability INTEGER, notes TEXT,
+      createdAt TEXT, updatedAt TEXT, lastContacted TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_lead_status ON crm_leads(status);`,
+    `CREATE INDEX IF NOT EXISTS idx_lead_owner ON crm_leads(owner);`,
+    `CREATE TABLE IF NOT EXISTS crm_opportunities (
+      id TEXT PRIMARY KEY, oppNo TEXT UNIQUE, leadId TEXT, customerName TEXT,
+      customerCompany TEXT, contactEmail TEXT, contactPhone TEXT, stage TEXT,
+      amount REAL, probability INTEGER, expectedCloseDate TEXT, owner TEXT,
+      description TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_opp_stage ON crm_opportunities(stage);`,
+    `CREATE INDEX IF NOT EXISTS idx_opp_owner ON crm_opportunities(owner);`,
+    `CREATE TABLE IF NOT EXISTS crm_quotes (
+      id TEXT PRIMARY KEY, quoteNo TEXT UNIQUE, opportunityId TEXT,
+      customerName TEXT, customerCompany TEXT, items TEXT, subtotal REAL,
+      taxAmount REAL, total REAL, currency TEXT, status TEXT, validUntil TEXT,
+      createdBy TEXT, createdAt TEXT, sentAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_quote_status ON crm_quotes(status);`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] CRM DDL failed:', e); }
+  }
 }

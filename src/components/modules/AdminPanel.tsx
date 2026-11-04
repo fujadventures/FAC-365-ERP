@@ -1,437 +1,655 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { apiJson } from '@/lib/api-client';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
-import FileUpload, { Attachment } from '@/components/ui/FileUpload';
-import { USERS } from '@/data/users';
-import type { SystemUser } from '@/types';
-import CalendarView from '@/components/ui/CalendarView';
+import type { ModuleId } from '@/types';
 
-export default function AdminPanel() {
-  const {
-    currentUser, requests, auditLogs, addUser, updateUser, lang,
-  } = useERP();
+type Tab = 'overview' | 'modules' | 'users' | 'settings' | 'audit';
 
-  const [tab, setTab] = useState<'overview' | 'users' | 'audit' | 'calendar'>('overview');
-  const [userModal, setUserModal] = useState(false);
-  const [editUser, setEditUser] = useState<SystemUser | null>(null);
-  const [userForm, setUserForm] = useState({ username: '', password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', name: '', role: 'Employee', dept: '', email: '', files: [] as Attachment[] });
+interface ModuleRow {
+  id: string; label: string; labelAr: string; icon: string; color: string;
+  groupName: string; orderIdx: number; enabled: boolean;
+  accessRoles: string[]; accessDepts: string[]; componentKey: string; isCore: boolean;
+}
+interface RoleRow { id: string; name: string; description: string; permissions: Record<string, string[]>; isSystem: boolean; updatedAt: string }
+interface UserRow { id: string; username: string; name: string; role: string; dept: string; email: string; status: string; lastLogin: string | null; avatar: string; mfaEnabled: boolean; managerUsername: string; source: string }
+interface AuditRow { id: string; action: string; actor: string; module: string; target: string; details: string; ip: string; date: string }
 
-  const isAdmin = currentUser?.role === 'Super Admin';
+const PERM_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', 'config'];
 
-  const pending = requests.filter(r => r.status === 'Pending').length;
-  const accepted = requests.filter(r => r.status === 'Accepted').length;
-  const completed = requests.filter(r => r.status === 'Completed').length;
-  const rejected = requests.filter(r => r.status === 'Rejected').length;
-  const total = requests.length;
+const inputStyle: CSSProperties = {
+  height: 'var(--control-h)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
+  padding: '0 10px', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: 13,
+  width: '100%', boxSizing: 'border-box',
+};
+const labelStyle: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 };
+const thStyle: CSSProperties = { textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-soft)', padding: '8px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
+const tdStyle: CSSProperties = { padding: '8px 10px', fontSize: 13, borderBottom: '1px solid var(--border)', color: 'var(--text-main)', verticalAlign: 'middle' };
 
-  const resetUserForm = () => {
-    setUserForm({ username: '', password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', name: '', role: 'Employee', dept: '', email: '', files: [] });
-    setEditUser(null);
-  };
+function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boolean; label: string; onChange: () => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onChange}
+      style={{
+        width: 42, height: 23, borderRadius: 12, border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
+        background: on ? 'var(--success, #2E6B4F)' : 'var(--border)', position: 'relative', opacity: disabled ? 0.55 : 1,
+      }}
+    >
+      <span style={{ position: 'absolute', top: 2.5, left: on ? 21 : 2.5, width: 18, height: 18, borderRadius: 9, background: '#fff', transition: 'left .15s' }} />
+    </button>
+  );
+}
 
-  const openEditUser = (u: SystemUser) => {
-    setEditUser(u);
-    setUserForm({ username: u.username, password: u.password, name: u.name, role: u.role, dept: u.dept, email: u.email, files: [] });
-    setUserModal(true);
-  };
-
-  const handleUserSubmit = () => {
-    if (editUser) {
-      updateUser(editUser.username, {
-        name: userForm.name,
-        role: userForm.role,
-        dept: userForm.dept,
-        email: userForm.email,
-        password: userForm.password,
-      });
-    } else {
-      const initials = userForm.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-      addUser({ ...userForm, status: 'Active', lastLogin: null, avatar: initials });
-    }
-    resetUserForm();
-    setUserModal(false);
-  };
-
-  if (!isAdmin) {
-    return (
-      <div className="module-content">
-        <div className="card" style={{ textAlign: 'center', padding: '60px 20px' }}>
-          <div style={{ fontSize: 48, marginBottom: 14 }}></div>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-main)', marginBottom: 8 }}>Access Denied</div>
-          <div style={{ fontSize: 13, color: 'var(--text-sub)' }}>Super Admin access required for this module.</div>
+/* ------------------------------------------------------------------ */
+/* Overview                                                            */
+/* ------------------------------------------------------------------ */
+function OverviewTab() {
+  const [data, setData] = useState<{ counts: Record<string, number>; recentAudit: AuditRow[]; modules: { id: string; label: string; enabled: boolean; componentKey: string }[] } | null>(null);
+  const [err, setErr] = useState('');
+  const load = useCallback(() => {
+    apiJson<{ ok: boolean; counts: Record<string, number>; recentAudit: AuditRow[]; modules: { id: string; label: string; enabled: boolean; componentKey: string }[] }>('/api/admin/overview')
+      .then(d => setData({ counts: d.counts, recentAudit: d.recentAudit, modules: d.modules }))
+      .catch(e => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  if (err) return <div className="card"><div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div></div>;
+  if (!data) return <div className="card"><div style={{ color: 'var(--text-soft)', fontSize: 13 }}>Loading overview…</div></div>;
+  const cards = [
+    { label: 'Employees', value: data.counts.employees ?? 0 },
+    { label: 'Accounts', value: data.counts.accounts ?? 0 },
+    { label: 'Permits', value: data.counts.permits ?? 0 },
+    { label: 'Requests', value: data.counts.requests ?? 0 },
+    { label: 'Pending', value: data.counts.pendingRequests ?? 0 },
+    { label: 'Roles', value: data.counts.roles ?? 0 },
+    { label: 'Modules', value: data.counts.modules ?? 0 },
+    { label: 'Enabled', value: data.counts.enabledModules ?? 0 },
+    { label: 'Audit Events', value: data.counts.auditEvents ?? 0 },
+  ];
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <div className="stat-grid-4">
+        {cards.map(c => (
+          <div data-inner-kpi key={c.label} className="stat-tile">
+            <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: 'var(--text-main)' }}>{c.value}</div>
+            <div data-metric-label style={{ fontSize: 12, color: 'var(--text-mid)' }}>{c.label}</div>
+          </div>
+        ))}
+      </div>
+      <div className="card">
+        <div className="card-title">Module Status</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {data.modules.map(m => (
+            <span key={m.id} className={'badge ' + (m.enabled ? 'badge-green' : 'badge-gray')} title={m.componentKey || 'no component'}>
+              {m.label}
+            </span>
+          ))}
         </div>
       </div>
-    );
-  }
+      <div className="card">
+        <div className="card-title">Recent Admin Activity</div>
+        {data.recentAudit.length === 0 ? (
+          <div style={{ color: 'var(--text-soft)', fontSize: 13 }}>No admin activity recorded yet.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
+              <thead>
+                <tr><th style={thStyle}>Action</th><th style={thStyle}>Actor</th><th style={thStyle}>Module</th><th style={thStyle}>Target</th><th style={thStyle}>When</th></tr>
+              </thead>
+              <tbody>
+                {data.recentAudit.map(a => (
+                  <tr key={a.id}>
+                    <td style={tdStyle}><span className="badge badge-blue">{a.action}</span></td>
+                    <td style={tdStyle}>{a.actor}</td>
+                    <td style={tdStyle}>{a.module}</td>
+                    <td style={tdStyle}>{a.target}</td>
+                    <td style={tdStyle}>{new Date(a.date).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Module Management                                                   */
+/* ------------------------------------------------------------------ */
+function ModulesTab() {
+  const [modules, setModules] = useState<ModuleRow[]>([]);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    apiJson<{ ok: boolean; modules: ModuleRow[] }>('/api/admin/modules')
+      .then(d => setModules(d.modules))
+      .catch(e => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const patch = (id: string, patch: Record<string, unknown>) => {
+    setSaving(id); setMsg('');
+    apiJson<{ ok: boolean; module: ModuleRow }>('/api/admin/modules', { method: 'PATCH', body: JSON.stringify({ id, ...patch }) })
+      .then(d => { setModules(prev => prev.map(m => (m.id === id ? d.module : m))); setMsg('Saved ' + d.module.label); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setSaving(null));
+  };
+
+  const update = (id: string, key: keyof ModuleRow, value: unknown) => {
+    setModules(prev => prev.map(m => (m.id === id ? { ...m, [key]: value } as ModuleRow : m)));
+  };
 
   return (
-    <div className="module-content">
-      <ModuleHeader moduleId="admin" />
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">Module Registry ({modules.length})</div>
+        {msg && <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{msg}</span>}
+      </div>
+      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Module</th>
+              <th style={thStyle}>Group</th>
+              <th style={thStyle}>Order</th>
+              <th style={thStyle}>Component</th>
+              <th style={thStyle}>Enabled</th>
+              <th style={thStyle}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {modules.map(m => (
+              <tr key={m.id}>
+                <td style={tdStyle}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span dangerouslySetInnerHTML={{ __html: m.icon }} style={{ width: 18, height: 18, color: m.color, display: 'inline-flex', flex: '0 0 auto' }} />
+                    <input style={{ ...inputStyle, width: 190 }} value={m.label} onChange={e => update(m.id, 'label', e.target.value)} aria-label={'Label for ' + m.id} />
+                  </div>
+                  {m.isCore && <span className="badge badge-gold" style={{ marginLeft: 26, marginTop: 4 }}>Core</span>}
+                </td>
+                <td style={tdStyle}>
+                  <select style={{ ...inputStyle, width: 110 }} value={m.groupName} onChange={e => update(m.id, 'groupName', e.target.value)} aria-label={'Group for ' + m.id}>
+                    <option value="main">main</option>
+                    <option value="system">system</option>
+                  </select>
+                </td>
+                <td style={tdStyle}>
+                  <input type="number" style={{ ...inputStyle, width: 70 }} value={m.orderIdx} onChange={e => update(m.id, 'orderIdx', Number(e.target.value) || 0)} aria-label={'Order for ' + m.id} />
+                </td>
+                <td style={tdStyle}><span className="badge badge-gray">{m.componentKey || '—'}</span></td>
+                <td style={tdStyle}>
+                  <Switch on={m.enabled} disabled={m.isCore} label={'Toggle ' + m.label} onChange={() => patch(m.id, { enabled: !m.enabled })} />
+                </td>
+                <td style={tdStyle}>
+                  <button className="btn-sm btn-primary" disabled={saving === m.id} onClick={() => patch(m.id, { label: m.label, groupName: m.groupName, orderIdx: m.orderIdx })}>
+                    {saving === m.id ? 'Saving…' : 'Save'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+/* ------------------------------------------------------------------ */
+/* Users & Roles                                                       */
+/* ------------------------------------------------------------------ */
+function RoleForm({ initial, modules, onSave, onCancel }: {
+  initial: RoleRow | null; modules: ModuleRow[];
+  onSave: (r: { name: string; description: string; permissions: Record<string, string[]> }) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(initial?.name || '');
+  const [description, setDescription] = useState(initial?.description || '');
+  const [perms, setPerms] = useState<Record<string, string[]>>(initial?.permissions || {});
+  const toggle = (mod: string, action: string) => {
+    setPerms(prev => {
+      const cur = prev[mod] || [];
+      const next = cur.includes(action) ? cur.filter(a => a !== action) : [...cur, action];
+      const out = { ...prev };
+      if (next.length) out[mod] = next; else delete out[mod];
+      return out;
+    });
+  };
+  const allMods = ['*', ...modules.map(m => m.id)];
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <div className="card-title">{initial ? 'Edit Role: ' + initial.name : 'New Role'}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+        <div>
+          <label style={labelStyle}>Role Name</label>
+          <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} />
+        </div>
+        <div>
+          <label style={labelStyle}>Description</label>
+          <input style={inputStyle} value={description} onChange={e => setDescription(e.target.value)} />
+        </div>
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Module</th>
+              {PERM_ACTIONS.map(a => <th key={a} style={{ ...thStyle, textAlign: 'center' }}>{a}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {allMods.map(mod => (
+              <tr key={mod}>
+                <td style={tdStyle}><b>{mod === '*' ? 'All modules' : (modules.find(m => m.id === mod)?.label || mod)}</b></td>
+                {PERM_ACTIONS.map(a => {
+                  const on = (perms[mod] || []).includes(a);
+                  return (
+                    <td key={a} style={{ ...tdStyle, textAlign: 'center' }}>
+                      <input type="checkbox" checked={on} onChange={() => toggle(mod, a)} aria-label={mod + ' ' + a} />
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button className="btn-sm btn-primary" onClick={() => onSave({ name, description, permissions: perms })}>Save Role</button>
+        <button className="btn-sm btn-ghost" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
 
-      <div style={{ display: 'flex', gap: 20 }}>
-        <nav className="module-nav">
-          <div className="mn-label">Admin Panel</div>
-          {(['overview', 'users', 'audit', 'calendar'] as const).map(t => (
-            <div key={t} className={`mn-item${tab === t ? ' active' : ''}`} onClick={() => setTab(t)}>
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-                {t === 'overview' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
-                {t === 'users' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
-                {t === 'audit' && <><rect x="5" y="3" width="10" height="14" rx="1" /><path d="M8 3V2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1" /><path d="M7 8h6M7 11h6M7 14h6" /></>}
-                {t === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
-              </svg>
-              <span>{t === 'overview' ? 'Overview' : t === 'users' ? 'Users' : t === 'audit' ? 'Audit Log' : 'Calendar'}</span>
-            </div>
-          ))}
-        </nav>
-        <div style={{ flex: 1, minWidth: 0 }}>
+function UserForm({ initial, roles, onSave, onCancel }: {
+  initial: UserRow | null; roles: RoleRow[];
+  onSave: (u: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const [username, setUsername] = useState(initial?.username || '');
+  const [name, setName] = useState(initial?.name || '');
+  const [dept, setDept] = useState(initial?.dept || '');
+  const [role, setRole] = useState(initial?.role || 'Employee');
+  const [email, setEmail] = useState(initial?.email || '');
+  const [status, setStatus] = useState(initial?.status || 'Active');
+  const [password, setPassword] = useState('');
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <div className="card-title">{initial ? 'Edit User: ' + initial.username : 'New User'}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+        <div>
+          <label style={labelStyle}>Username</label>
+          <input style={inputStyle} value={username} onChange={e => setUsername(e.target.value)} disabled={!!initial} />
+        </div>
+        <div>
+          <label style={labelStyle}>Full Name</label>
+          <input style={inputStyle} value={name} onChange={e => setName(e.target.value)} />
+        </div>
+        <div>
+          <label style={labelStyle}>Department</label>
+          <input style={inputStyle} value={dept} onChange={e => setDept(e.target.value)} />
+        </div>
+        <div>
+          <label style={labelStyle}>Role</label>
+          <select style={inputStyle} value={role} onChange={e => setRole(e.target.value)}>
+            {roles.map(r => <option key={r.id} value={r.name}>{r.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label style={labelStyle}>Email</label>
+          <input style={inputStyle} value={email} onChange={e => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <label style={labelStyle}>Status</label>
+          <select style={inputStyle} value={status} onChange={e => setStatus(e.target.value)}>
+            <option>Active</option>
+            <option>Inactive</option>
+          </select>
+        </div>
+        <div>
+          <label style={labelStyle}>{initial ? 'New Password (optional)' : 'Password'}</label>
+          <input type="password" style={inputStyle} value={password} onChange={e => setPassword(e.target.value)} />
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button className="btn-sm btn-primary" onClick={() => onSave({ username, name, dept, role, email, status, ...(password ? { password } : {}) })}>Save User</button>
+        <button className="btn-sm btn-ghost" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
 
-      {tab === 'overview' && (
-        <>
-          {/* Warm Header */}
-          <div style={{ background: 'linear-gradient(135deg,rgba(0,81,114,0.06),rgba(168,86,34,0.06))', borderRadius: 16, padding: '20px 24px', marginBottom: 18, border: '1px solid rgba(161,92,47,0.1)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 40, height: 40, borderRadius: 10, background: 'linear-gradient(135deg,#005172,#006B97)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 2px 8px rgba(0,81,114,0.2)' }}>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="18" height="18"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>
-              </div>
-              <div>
-                <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-dark)', fontFamily: "'Poppins',sans-serif" }}>Admin Dashboard</div>
-                <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Full system overview at a glance</div>
-              </div>
-            </div>
+function UsersRolesTab() {
+  const [roles, setRoles] = useState<RoleRow[]>([]);
+  const [users, setUsers] = useState<UserRow[]>([]);
+  const [modules, setModules] = useState<ModuleRow[]>([]);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [editingRole, setEditingRole] = useState<RoleRow | null>(null);
+  const [showRoleForm, setShowRoleForm] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [showUserForm, setShowUserForm] = useState(false);
+
+  const load = useCallback(() => {
+    apiJson<{ ok: boolean; roles: RoleRow[] }>('/api/admin/roles').then(d => setRoles(d.roles)).catch(e => setErr(e.message));
+    apiJson<{ ok: boolean; users: UserRow[] }>('/api/admin/users').then(d => setUsers(d.users)).catch(e => setErr(e.message));
+    apiJson<{ ok: boolean; modules: ModuleRow[] }>('/api/admin/modules').then(d => setModules(d.modules)).catch(e => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const saveRole = (r: { name: string; description: string; permissions: Record<string, string[]> }) => {
+    apiJson<{ ok: boolean; role: RoleRow }>('/api/admin/roles', {
+      method: 'POST',
+      body: JSON.stringify({ id: editingRole?.id, name: r.name, description: r.description, permissions: r.permissions }),
+    })
+      .then(() => { setMsg('Role saved'); setShowRoleForm(false); setEditingRole(null); load(); })
+      .catch(e => setMsg(e.message));
+  };
+
+  const deleteRole = (r: RoleRow) => {
+    if (!window.confirm('Delete role "' + r.name + '"?')) return;
+    apiJson<{ ok: boolean }>('/api/admin/roles?id=' + encodeURIComponent(r.id), { method: 'DELETE' })
+      .then(() => { setMsg('Role deleted'); load(); })
+      .catch(e => setMsg(e.message));
+  };
+
+  const saveUser = (u: Record<string, unknown>) => {
+    apiJson<{ ok: boolean; user: UserRow }>('/api/admin/users', { method: 'POST', body: JSON.stringify(u) })
+      .then(() => { setMsg('User saved'); setShowUserForm(false); setEditingUser(null); load(); })
+      .catch(e => setMsg(e.message));
+  };
+
+  const deleteUser = (u: UserRow) => {
+    if (!window.confirm('Delete user "' + u.username + '"?')) return;
+    apiJson<{ ok: boolean }>('/api/admin/users?username=' + encodeURIComponent(u.username), { method: 'DELETE' })
+      .then(() => { setMsg('User deleted'); load(); })
+      .catch(e => setMsg(e.message));
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      {err && <div className="card"><div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div></div>}
+      {msg && <div className="card"><div style={{ color: 'var(--text-mid)', fontSize: 13 }}>{msg}</div></div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) 2fr', gap: 14, alignItems: 'start' }}>
+        {/* Roles */}
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">Roles ({roles.length})</div>
+            <button className="btn-sm btn-primary" onClick={() => { setEditingRole(null); setShowRoleForm(true); }}>New Role</button>
           </div>
-
-          {/* Glass KPI Cards */}
-          <div className="kpi-grid" style={{gridTemplateColumns:'repeat(6,1fr)'}}>
-            {[
-              { value: total, label: 'Total Requests', sub: 'All time', icon: <><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></>, cl: 'k1', trendCl: 'trend-up' },
-              { value: pending, label: 'Pending', sub: 'Awaiting review', icon: <><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></>, cl: 'k2', trendCl: 'trend-up' },
-              { value: accepted, label: 'Accepted', sub: 'In progress', icon: <><circle cx="7" cy="6" r="2.5"/><path d="M2 17c0-2.5 2.5-4.5 5-4.5s5 2 5 4.5"/></>, cl: 'k3', trendCl: 'trend-up' },
-              { value: completed, label: 'Completed', sub: 'Finished', icon: <><path d="M14.5 2 8.5 8a4.5 4.5 0 1 0 3 3l6-6a2 2 0 0 0-3-3z"/></>, cl: 'k4', trendCl: 'trend-up' },
-              { value: rejected, label: 'Rejected', sub: 'Needs attention', icon: <><circle cx="10" cy="10" r="7"/><path d="M6 10l3 3 5-5"/></>, cl: 'k5', trendCl: 'trend-down' },
-              { value: USERS.length, label: 'Total Users', sub: 'System accounts', icon: <><circle cx="10" cy="7" r="3"/><path d="M5 17c0-3 2-6 5-6s5 3 5 6"/></>, cl: 'k6', trendCl: 'trend-up' },
-            ].map(k => (
-              <div key={k.label} className={`kpi-card ${k.cl}`} style={{ background: 'rgba(255,255,255,0.82)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-                <div className="kpi-top"><div className="kpi-icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="18" height="18">{k.icon}</svg></div></div>
-                <div className="kpi-label">{k.label}</div>
-                <div className="kpi-value">{k.value}</div>
-                <div className={`kpi-trend ${k.trendCl}`}>{k.sub}</div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {roles.map(r => (
+              <div key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div>
+                    <b style={{ fontSize: 13, color: 'var(--text-main)' }}>{r.name}</b>
+                    {r.isSystem && <span className="badge badge-gold" style={{ marginLeft: 6 }}>System</span>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button className="btn-xs btn-secondary" onClick={() => { setEditingRole(r); setShowRoleForm(true); }}>Edit</button>
+                    {!r.isSystem && <button className="btn-xs btn-danger" onClick={() => deleteRole(r)}>Delete</button>}
+                  </div>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-soft)', marginTop: 4 }}>
+                  {r.description || 'No description'} · {Object.keys(r.permissions).length} module(s) configured
+                </div>
               </div>
             ))}
           </div>
-
-          {/* Request Overview Section */}
-          <div className="section-header" style={{ marginTop: 22 }}>
-            <div>
-              <div className="section-title">Request Overview</div>
-              <div className="section-sub">Pipeline distribution, recent activity & monthly trends</div>
-            </div>
-          </div>
-          <div className="panel-row">
-            {/* Status Distribution */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 10 }}>
-                <div>
-                  <div className="panel-title">Status Distribution</div>
-                  <div className="panel-sub">Request counts by status</div>
-                </div>
-              </div>
-              <div>
-                {[
-                  { label: 'Pending', value: pending, color: '#C98A1B', bg: 'rgba(201,138,27,0.1)' },
-                  { label: 'Accepted', value: accepted, color: '#005172', bg: 'rgba(0,81,114,0.1)' },
-                  { label: 'Completed', value: completed, color: '#2E8B57', bg: 'rgba(46,139,87,0.1)' },
-                  { label: 'Rejected', value: rejected, color: '#B4432E', bg: 'rgba(180,67,46,0.1)' },
-                ].map(s => (
-                  <div key={s.label} className="legend-row">
-                    <div className="legend-left"><div className="legend-dot" style={{ background: s.color }}/>{s.label}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div className="bar-track" style={{ width: 80, height: 5, background: 'rgba(161,92,47,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                        <div className="bar-fill" style={{ width: `${total ? (s.value / total * 100) : 0}%`, background: `linear-gradient(90deg,${s.color},${s.color}88)`, borderRadius: 3 }}/>
-                      </div>
-                      <span className="legend-val">{s.value}</span>
-                    </div>
-                  </div>
-                ))}
-                {total === 0 && <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-sub)', fontSize: 12 }}>No request data</div>}
-              </div>
-            </div>
-
-            {/* Recent Requests */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 6 }}>
-                <div>
-                  <div className="panel-title">Recent Requests</div>
-                  <div className="panel-sub">Latest 5 requests</div>
-                </div>
-              </div>
-              <div>
-                {requests.slice(0, 5).map(r => (
-                  <div key={r.id} className="list-item" style={{ padding: '7px 0' }}>
-                    <div className="list-icon" style={{ background: r.status === 'Completed' ? 'rgba(46,139,87,0.1)' : r.status === 'Rejected' ? 'rgba(180,67,46,0.1)' : r.status === 'Accepted' ? 'rgba(0,81,114,0.1)' : 'rgba(201,138,27,0.1)', color: r.status === 'Completed' ? '#2E8B57' : r.status === 'Rejected' ? '#B4432E' : r.status === 'Accepted' ? '#005172' : '#C98A1B' }}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="15" height="15"><rect x="4" y="2" width="12" height="16" rx="1"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="list-title" style={{ fontSize: 11.5 }}>{r.title}</div>
-                      <div className="list-meta">{r.submittedName} &middot; {r.date}</div>
-                    </div>
-                    <span className={`status-tag ${r.status === 'Completed' ? 'tag-completed' : r.status === 'Rejected' ? 'tag-rejected' : r.status === 'Accepted' ? 'tag-progress' : 'tag-pending'}`}>{r.status}</span>
-                  </div>
-                ))}
-                {requests.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>No requests yet</div>}
-              </div>
-            </div>
-
-            {/* Timeline by Month */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 10 }}>
-                <div>
-                  <div className="panel-title">Request Timeline</div>
-                  <div className="panel-sub">Monthly request volume</div>
-                </div>
-              </div>
-              <div>
-                {(() => {
-                  const months: Record<string, number> = {};
-                  requests.forEach(r => {
-                    const m = r.date?.slice(0, 7) || 'Unknown';
-                    months[m] = (months[m] || 0) + 1;
-                  });
-                  const entries = Object.entries(months).sort(([a],[b]) => a.localeCompare(b));
-                  const maxVal = Math.max(...entries.map(([,v])=>v), 1);
-                  return entries.length > 0 ? entries.slice(-6).map(([m, c]) => (
-                    <div key={m} className="legend-row">
-                      <div className="legend-left" style={{ fontSize: 10.5, minWidth: 55 }}>{m.slice(5)}/{m.slice(2,4)}</div>
-                      <div className="bar-track" style={{ flex: 1, height: 6, background: 'rgba(161,92,47,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                        <div className="bar-fill" style={{ width: `${(c/maxVal)*100}%`, background: 'linear-gradient(90deg,#005172,#006B97)', borderRadius: 3 }}/>
-                      </div>
-                      <span className="legend-val" style={{ minWidth: 24, textAlign: 'right' }}>{c}</span>
-                    </div>
-                  )) : <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-sub)', fontSize: 12 }}>No timeline data</div>;
-                })()}
-              </div>
-            </div>
-          </div>
-
-          {/* System Activity Section */}
-          <div className="section-header" style={{ marginTop: 6 }}>
-            <div>
-              <div className="section-title">System Activity</div>
-              <div className="section-sub">Audit trail, user breakdown & quick statistics</div>
-            </div>
-          </div>
-          <div className="panel-row">
-            {/* Recent Audit Logs */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 6 }}>
-                <div>
-                  <div className="panel-title">Recent Audit Logs</div>
-                  <div className="panel-sub">Latest system actions</div>
-                </div>
-              </div>
-              <div>
-                {auditLogs.slice(0, 6).map((log, i) => (
-                  <div key={i} className="activity-item" style={{ padding: '7px 0' }}>
-                    <div className="activity-dot" style={{ background: log.action?.toLowerCase().includes('delete') ? '#B4432E' : log.action?.toLowerCase().includes('create') ? '#2E8B57' : log.action?.toLowerCase().includes('update') ? '#C98A1B' : '#005172' }}/>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="list-title" style={{ fontSize: 11 }}>{log.action}</div>
-                      <div className="list-meta">{log.user} &middot; {log.module} &middot; {log.time}</div>
-                    </div>
-                  </div>
-                ))}
-                {auditLogs.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>No audit logs</div>}
-              </div>
-            </div>
-
-            {/* User Activity Summary */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 10 }}>
-                <div>
-                  <div className="panel-title">User Activity Summary</div>
-                  <div className="panel-sub">Accounts by role & status</div>
-                </div>
-              </div>
-              <div>
-                {[
-                  { label: 'Super Admin', value: USERS.filter(u => u.role === 'Super Admin').length, color: '#B83030', bg: 'rgba(184,48,48,0.1)' },
-                  { label: 'Manager', value: USERS.filter(u => u.role === 'Manager').length, color: '#A85622', bg: 'rgba(168,86,34,0.1)' },
-                  { label: 'Employee', value: USERS.filter(u => u.role === 'Employee').length, color: '#005172', bg: 'rgba(0,81,114,0.1)' },
-                ].map(s => (
-                  <div key={s.label} className="legend-row">
-                    <div className="legend-left"><div className="legend-dot" style={{ background: s.color }}/>{s.label}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div className="bar-track" style={{ width: 60, height: 5, background: 'rgba(161,92,47,0.08)', borderRadius: 3, overflow: 'hidden' }}>
-                        <div className="bar-fill" style={{ width: `${USERS.length ? (s.value / USERS.length * 100) : 0}%`, background: `linear-gradient(90deg,${s.color},${s.color}88)`, borderRadius: 3 }}/>
-                      </div>
-                      <span className="legend-val">{s.value}</span>
-                    </div>
-                  </div>
-                ))}
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px dashed var(--border)' }}>
-                  <div className="legend-row">
-                    <div className="legend-left" style={{ fontSize: 11 }}>Active</div>
-                    <span className="legend-val" style={{ color: 'var(--success)' }}>{USERS.filter(u => u.status === 'Active').length}</span>
-                  </div>
-                  <div className="legend-row" style={{ borderBottom: 'none' }}>
-                    <div className="legend-left" style={{ fontSize: 11 }}>Departments</div>
-                    <span className="legend-val">{new Set(USERS.map(u => u.dept)).size}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Stats */}
-            <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-              <div className="panel-head" style={{ marginBottom: 10 }}>
-                <div>
-                  <div className="panel-title">Quick Stats</div>
-                  <div className="panel-sub">System at a glance</div>
-                </div>
-              </div>
-              <div>
-                {[
-                  { icon: <><rect x="4" y="2" width="12" height="16" rx="1"/><path d="M7 7h6M7 10h6M7 13h4"/></>, label: 'Total Requests', value: total, bg: 'rgba(0,81,114,0.1)', col: '#005172' },
-                  { icon: <><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></>, label: 'Pending', value: pending, bg: 'rgba(201,138,27,0.1)', col: '#C98A1B' },
-                  { icon: <><path d="M14.5 2 8.5 8a4.5 4.5 0 1 0 3 3l6-6a2 2 0 0 0-3-3z"/></>, label: 'Completion Rate', value: total ? `${Math.round(completed/total*100)}%` : '0%', bg: 'rgba(46,139,87,0.1)', col: '#2E8B57' },
-                  { icon: <><circle cx="10" cy="7" r="3"/><path d="M5 17c0-3 2-6 5-6s5 3 5 6"/></>, label: 'Audit Entries', value: auditLogs.length, bg: 'rgba(168,86,34,0.1)', col: '#A85622' },
-                ].map((s, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: i < 3 ? '1px dashed var(--border)' : 'none' }}>
-                    <div style={{ width: 30, height: 30, borderRadius: 8, background: s.bg, color: s.col, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" width="14" height="14">{s.icon}</svg>
-                    </div>
-                    <div style={{ flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--text-dark)' }}>{s.label}</div>
-                    <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-dark)', fontFamily: "'Poppins',sans-serif" }}>{s.value}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-
-      {tab === 'users' && (
-        <div className="panel">
-          <div className="panel-head">
-            <div>
-              <div className="panel-title">User Accounts</div>
-              <div className="panel-sub">{USERS.length} total users</div>
-            </div>
-            <button className="btn-primary" onClick={() => { resetUserForm(); setUserModal(true); }}>+ Add User</button>
-          </div>
-          <div>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>User</th><th>Username</th><th>Role</th><th>Department</th><th>Status</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {USERS.map(u => (
-                    <tr key={u.id}>
-                      <td style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div className="avatar" style={{ width: 28, height: 28, fontSize: 10, background: u.role === 'Super Admin' ? 'linear-gradient(135deg,#B83030,#4B471A)' : 'linear-gradient(135deg,#A85622,#4B471A)' }}>{u.avatar}</div>
-                        <span style={{ fontWeight: 600 }}>{u.name}</span>
-                      </td>
-                      <td className="td-mono">{u.username}</td>
-                      <td><span className={`status-tag ${u.role === 'Super Admin' ? 'tag-rejected' : 'tag-pending'}`}>{u.role}</span></td>
-                      <td className="td-sub">{u.dept}</td>
-                      <td><span className={`status-tag ${u.status === 'Active' ? 'tag-completed' : 'tag-draft'}`}>{u.status}</span></td>
-                      <td><button className="btn-sm" onClick={() => openEditUser(u)}>Edit</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          {showRoleForm && (
+            <RoleForm initial={editingRole} modules={modules} onSave={saveRole} onCancel={() => { setShowRoleForm(false); setEditingRole(null); }} />
+          )}
         </div>
-      )}
 
-      {tab === 'audit' && (
-        <div className="panel">
-          <div className="panel-head">
-            <div>
-              <div className="panel-title">System Audit Log</div>
-              <div className="panel-sub">Track all system changes</div>
-            </div>
+        {/* Users */}
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">Users ({users.length})</div>
+            <button className="btn-sm btn-primary" onClick={() => { setEditingUser(null); setShowUserForm(true); }}>New User</button>
           </div>
-          <div>
-            <div className="table-wrap">
-              <table>
-                <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Module</th><th>IP</th></tr></thead>
-                <tbody>
-                  {auditLogs.map((log, i) => (
-                    <tr key={i}>
-                      <td className="td-sub">{log.time}</td>
-                      <td className="td-mono">{log.user}</td>
-                      <td style={{ fontWeight: 500 }}>{log.action}</td>
-                      <td className="td-sub">{log.module}</td>
-                      <td className="td-sub">{log.ip}</td>
-                    </tr>
-                  ))}
-                  {auditLogs.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, color: 'var(--text-sub)' }}>No audit logs yet</td></tr>}
-                </tbody>
-              </table>
-            </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>Name</th>
+                  <th style={thStyle}>Username</th>
+                  <th style={thStyle}>Dept</th>
+                  <th style={thStyle}>Role</th>
+                  <th style={thStyle}>Status</th>
+                  <th style={thStyle}>MFA</th>
+                  <th style={thStyle}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map(u => (
+                  <tr key={u.username}>
+                    <td style={tdStyle}><b>{u.name}</b></td>
+                    <td style={tdStyle}>{u.username}</td>
+                    <td style={tdStyle}>{u.dept}</td>
+                    <td style={tdStyle}>{u.role}</td>
+                    <td style={tdStyle}>
+                      <span className={'badge ' + (u.status === 'Active' ? 'badge-green' : 'badge-red')}>{u.status}</span>
+                    </td>
+                    <td style={tdStyle}>{u.mfaEnabled ? 'Yes' : '—'}</td>
+                    <td style={tdStyle}>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button className="btn-xs btn-secondary" onClick={() => { setEditingUser(u); setShowUserForm(true); }}>Edit</button>
+                        {u.source === 'db' && <button className="btn-xs btn-danger" onClick={() => deleteUser(u)}>Delete</button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
-
-      {tab === 'calendar' && (
-        <CalendarView moduleName="Admin Panel" lsKey="admin_panel_calendar" eventTypes={[
-          { type: 'User Action', color: '#005172', icon: '' },
-          { type: 'Audit Event', color: '#EA580C', icon: '' },
-          { type: 'System Change', color: '#1A6B4A', icon: '' },
-          { type: 'Access', color: '#4B471A', icon: '' },
-          { type: 'Maintenance', color: '#A85622', icon: '' },
-        ]} />
-      )}
-
+          {showUserForm && (
+            <UserForm initial={editingUser} roles={roles} onSave={saveUser} onCancel={() => { setShowUserForm(false); setEditingUser(null); }} />
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+/* ------------------------------------------------------------------ */
+/* Settings                                                            */
+/* ------------------------------------------------------------------ */
+const SETTING_FIELDS: Record<string, { label: string; type: 'text' | 'number' | 'select' | 'bool'; options?: string[] }> = {
+  orgName: { label: 'Organization Name', type: 'text' },
+  appName: { label: 'Application Name', type: 'text' },
+  loginHeading: { label: 'Login Heading', type: 'text' },
+  currency: { label: 'Currency', type: 'select', options: ['AED', 'USD', 'EUR', 'GBP', 'SAR', 'OMR', 'KWD', 'BHD'] },
+  timezone: { label: 'Timezone', type: 'select', options: ['Asia/Dubai', 'Asia/Riyadh', 'Asia/Kuwait', 'Asia/Muscat', 'Asia/Manama', 'Asia/Qatar', 'UTC'] },
+  language: { label: 'Language', type: 'select', options: ['en', 'ar'] },
+  dateFormat: { label: 'Date Format', type: 'select', options: ['dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd', 'dd-MM-yyyy'] },
+  fiscalYear: { label: 'Fiscal Year', type: 'text' },
+  maintenanceMode: { label: 'Maintenance Mode', type: 'bool' },
+  sessionTimeoutMin: { label: 'Session Timeout (min)', type: 'number' },
+  passwordMinLength: { label: 'Min Password Length', type: 'number' },
+  paginationSize: { label: 'Pagination Size', type: 'number' },
+  tableDensity: { label: 'Table Density', type: 'select', options: ['compact', 'comfortable', 'spacious'] },
+  emailNotifications: { label: 'Email Notifications', type: 'bool' },
+  inAppNotifications: { label: 'In-App Notifications', type: 'bool' },
+  auditRetentionDays: { label: 'Audit Retention (days)', type: 'number' },
+  projectDefaultVatPct: { label: 'Project Default VAT %', type: 'number' },
+  projectExpenseCategories: { label: 'Project Expense Categories (comma-separated)', type: 'text' },
+  projectUomOptions: { label: 'Project Units of Measure (comma-separated)', type: 'text' },
+  projectBudgetWarnPct: { label: 'Project Budget Warning Threshold %', type: 'number' },
+  projectApprovalThreshold: { label: 'Project Approval Threshold (0 = any amount)', type: 'number' },
+};
 
-      {/* User Modal */}
-      {userModal && (
-        <div className="modal-overlay" onClick={() => { setUserModal(false); resetUserForm(); }}>
-          <div className="form-window" onClick={e => e.stopPropagation()}>
-            <div className="form-head">
-              <div className="form-title">{editUser ? ' Edit User' : ' Add User'}</div>
-              <button className="form-close" onClick={() => { setUserModal(false); resetUserForm(); }}>✕</button>
-            </div>
-            <div className="form-body">
-              <div className="form-group">
-                <label className="form-label">Full Name</label>
-                <input className="form-input" value={userForm.name} onChange={e => setUserForm(f => ({ ...f, name: e.target.value }))} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Username</label>
-                <input className="form-input" value={userForm.username} onChange={e => setUserForm(f => ({ ...f, username: e.target.value }))} disabled={!!editUser} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Password Hash</label>
-                <input className="form-input" type="text" value={userForm.password} onChange={e => setUserForm(f => ({ ...f, password: e.target.value }))} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Role</label>
-                <select className="form-select" value={userForm.role} onChange={e => setUserForm(f => ({ ...f, role: e.target.value }))}>
-                  <option value="Employee">Employee</option>
-                  <option value="Super Admin">Super Admin</option>
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Department</label>
-                <input className="form-input" value={userForm.dept} onChange={e => setUserForm(f => ({ ...f, dept: e.target.value }))} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Email</label>
-                <input className="form-input" type="email" value={userForm.email} onChange={e => setUserForm(f => ({ ...f, email: e.target.value }))} />
-              </div>
-              <FileUpload files={userForm.files} setFiles={(fn) => setUserForm(s => ({...s, files: typeof fn === 'function' ? fn(s.files) : fn}))} color="#A85622"/>
-              <div className="form-actions">
-                <button className="btn-secondary" onClick={() => { setUserModal(false); resetUserForm(); }}>Cancel</button>
-                <button className="btn-primary" onClick={handleUserSubmit} disabled={!userForm.name || !userForm.username}>{editUser ? 'Update' : 'Add User'}</button>
-              </div>
-            </div>
+function SettingsTab() {
+  const [settings, setSettings] = useState<Record<string, string>>({});
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+  const load = useCallback(() => {
+    apiJson<{ ok: boolean; settings: Record<string, string> }>('/api/admin/settings')
+      .then(d => setSettings(d.settings))
+      .catch(e => setErr(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const set = (k: string, v: string) => setSettings(prev => ({ ...prev, [k]: v }));
+  const save = () => {
+    setSaving(true); setMsg('');
+    apiJson<{ ok: boolean; settings: Record<string, string> }>('/api/admin/settings', { method: 'PUT', body: JSON.stringify(settings) })
+      .then(d => { setSettings(d.settings); setMsg('Settings saved'); })
+      .catch(e => setMsg(e.message))
+      .finally(() => setSaving(false));
+  };
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">Global Settings</div>
+        {msg && <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{msg}</span>}
+      </div>
+      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+        {Object.entries(SETTING_FIELDS).map(([k, f]) => (
+          <div key={k}>
+            <label style={labelStyle}>{f.label}</label>
+            {f.type === 'bool' ? (
+              <Switch on={settings[k] === 'true'} label={f.label} onChange={() => set(k, settings[k] === 'true' ? 'false' : 'true')} />
+            ) : f.type === 'select' ? (
+              <select style={inputStyle} value={settings[k] || ''} onChange={e => set(k, e.target.value)}>
+                {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input type={f.type === 'number' ? 'number' : 'text'} style={inputStyle} value={settings[k] || ''} onChange={e => set(k, e.target.value)} />
+            )}
           </div>
-        </div>
-      )}
+        ))}
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <button className="btn-sm btn-primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Settings'}</button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Audit                                                               */
+/* ------------------------------------------------------------------ */
+function AuditTab() {
+  const [rows, setRows] = useState<AuditRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState('');
+  const [module, setModule] = useState('');
+  const [actor, setActor] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [err, setErr] = useState('');
+  const limit = 50;
+
+  const load = useCallback(() => {
+    const p = new URLSearchParams();
+    if (q) p.set('q', q);
+    if (module) p.set('module', module);
+    if (actor) p.set('actor', actor);
+    if (from) p.set('from', from);
+    if (to) p.set('to', to);
+    p.set('limit', String(limit));
+    p.set('offset', String(offset));
+    apiJson<{ ok: boolean; rows: AuditRow[]; total: number }>('/api/admin/audit?' + p.toString())
+      .then(d => { setRows(d.rows); setTotal(d.total); })
+      .catch(e => setErr(e.message));
+  }, [q, module, actor, from, to, offset]);
+  useEffect(load, [load]);
+
+  const filterStyle: CSSProperties = { ...inputStyle, width: 150 };
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">Audit Log ({total} events)</div>
+      </div>
+      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+        <input style={filterStyle} placeholder="Search…" value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} aria-label="Search audit" />
+        <input style={filterStyle} placeholder="Module" value={module} onChange={e => { setModule(e.target.value); setOffset(0); }} aria-label="Filter by module" />
+        <input style={filterStyle} placeholder="Actor" value={actor} onChange={e => { setActor(e.target.value); setOffset(0); }} aria-label="Filter by actor" />
+        <input type="date" style={filterStyle} value={from} onChange={e => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" />
+        <input type="date" style={filterStyle} value={to} onChange={e => { setTo(e.target.value); setOffset(0); }} aria-label="To date" />
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>When</th>
+              <th style={thStyle}>Action</th>
+              <th style={thStyle}>Actor</th>
+              <th style={thStyle}>Module</th>
+              <th style={thStyle}>Target</th>
+              <th style={thStyle}>Details</th>
+              <th style={thStyle}>IP</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(a => (
+              <tr key={a.id}>
+                <td style={tdStyle}>{new Date(a.date).toLocaleString()}</td>
+                <td style={tdStyle}><span className="badge badge-blue">{a.action}</span></td>
+                <td style={tdStyle}>{a.actor}</td>
+                <td style={tdStyle}>{a.module}</td>
+                <td style={tdStyle}>{a.target}</td>
+                <td style={tdStyle}><span style={{ color: 'var(--text-mid)' }}>{a.details}</span></td>
+                <td style={tdStyle}>{a.ip}</td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr><td style={tdStyle} colSpan={7}>No audit events match the current filters.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
+        <button className="btn-sm btn-secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>← Prev</button>
+        <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{offset + 1}–{Math.min(offset + limit, total)} of {total}</span>
+        <button className="btn-sm btn-secondary" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>Next →</button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
+export default function AdminPanel() {
+  const { currentUser } = useERP();
+  const [tab, setTab] = useState<Tab>('overview');
+  const isAdmin = currentUser?.role === 'Super Admin';
+  const tabs: { id: Tab; label: string; adminOnly?: boolean }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'modules', label: 'Modules', adminOnly: true },
+    { id: 'users', label: 'Users & Roles', adminOnly: true },
+    { id: 'settings', label: 'Settings', adminOnly: true },
+    { id: 'audit', label: 'Audit' },
+  ];
+  const visible = tabs.filter(t => !t.adminOnly || isAdmin);
+  return (
+    <div>
+      <ModuleHeader moduleId={'admin-panel' as ModuleId} title="Admin Panel" />
+      <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
+        {visible.map(t => (
+          <button key={t.id} onClick={() => setTab(t.id)} className={tab === t.id ? 'btn-sm btn-primary' : 'btn-sm btn-ghost'}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'overview' && <OverviewTab />}
+      {tab === 'modules' && isAdmin && <ModulesTab />}
+      {tab === 'users' && isAdmin && <UsersRolesTab />}
+      {tab === 'settings' && isAdmin && <SettingsTab />}
+      {tab === 'audit' && <AuditTab />}
     </div>
   );
 }

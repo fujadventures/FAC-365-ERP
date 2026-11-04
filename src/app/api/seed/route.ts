@@ -1,12 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, saveDb } from '@/lib/db';
 import { authenticateCsrf } from '@/lib/auth';
+import { LEGACY_PASSWORD_HASHES } from '@/lib/legacy-users';
 
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req, ['Super Admin']);
   if (auth instanceof NextResponse) return auth;
+  // Seeding writes demo rows and is destructive on a populated database.
+  // It is opt-in only and never runnable on production by accident.
+  if (process.env.ALLOW_SEED !== '1') {
+    return NextResponse.json(
+      { error: 'Seeding is disabled. Set ALLOW_SEED=1 in the server environment to enable it.' },
+      { status: 403 },
+    );
+  }
   try {
     const db = await getDb();
+    if (process.env.ALLOW_SEED_FORCE !== '1') {
+      const probe = db.exec('SELECT COUNT(*) AS n FROM employees');
+      const existing = Number(probe[0]?.values?.[0]?.[0] ?? 0);
+      if (existing > 0) {
+        return NextResponse.json(
+          { error: 'Database already contains employees. Seeding refused; set ALLOW_SEED_FORCE=1 to overwrite demo data.' },
+          { status: 409 },
+        );
+      }
+    }
 
     // Employees
     const { EMPLOYEES } = await import('@/data/employees');
@@ -20,8 +39,10 @@ export async function POST(req: NextRequest) {
     // Users
     const { USERS } = await import('@/data/users');
     for (const u of USERS) {
+      // Never seed plaintext passwords. Reuse the server-only bcrypt hashes
+      // so the demo accounts can still sign in after a fresh seed.
       db.run(`INSERT OR REPLACE INTO users (id, username, name, email, role, avatar, dept, password) VALUES (?,?,?,?,?,?,?,?)`,
-        [u.id, u.username, u.name, u.email, u.role, u.avatar, u.dept || '', u.password || '']);
+        [u.id, u.username, u.name, u.email, u.role, u.avatar, u.dept || '', LEGACY_PASSWORD_HASHES[u.username] || '']);
     }
 
     // Permits

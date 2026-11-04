@@ -1,0 +1,291 @@
+/* ==================================================================
+   FAC 360 ERP – Official Letters (Variant A: Ocean)
+   Hand-rolled SVG-only styling, FAC palette (#005172, #13262D, #DAD7CB, #A85622)
+   ================================================================== */
+
+/* ---------- Component root ---------- */
+.fac-ol-root {
+  font-family: 'FuturaCyrillic', Inter, system-ui, -apple-system, sans-serif;
+  color: var(--fac-text);
+  background: var(--fac-neutral-soft);
+}
+
+/* ---------- Page header ---------- */
+.fac-ol-hd {
+  border-bottom: 1px solid var(--fac-neutral-line);
+  padding: 20px 24px 0;
+}
+
+.fac-ol-hd-top {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+}
+
+.fac-ol-hd h1 {
+  font-size: var(--fac-t-h2);
+  font-weight: 800;
+  color: var(--fac-text);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.fac-ol-hd p {
+  margin: 0;
+  font-size: var(--fac-t-sm);
+  color: var(--fac-text-sub);
+  font-weight: 500;
+}
+
+.fac-ol-hd .tot {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.fac-ol-hd .tot .t {
+  font-size: var(--fac-t-cap);
+  font-weight: 700;
+  color: var(--fac-text-mute);
+  border: 1px solid var(--fac-neutral-line);
+  border-radius: var(--fac-r-pill);
+  padding: 6px 13px;
+}
+
+.fac-ol-hd .tot b {
+  color: var(--fac-text);
+}
+
+.fac-ol-tabs {
+  display: flex;
+  gap: 26px;
+  margin-top: 18px;
+}
+
+.fac-ol-tab {
+  font-size: var(--fac-t-base);
+  font-weight: 600;
+  color: var(--fac-text-mute);
+  padding: 0 2px 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fac-ol-tab:hover {
+  color: var(--fac-text);
+}
+
+.fac-ol-tab.on {
+  color: var(--fac-text);
+  font-weight: 700;
+}
+
+.fac-ol-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--fac-accent);
+}
+
+.fac-ol-tab .cnt {
+  color: #A19B87;
+  font-size: var(--fac-t-cap);
+  font-weight: 700;
+  margin-left: 5px;
+}
+
+.fac-ol-tab.on .cnt {
+  color: var(--fac-accent);
+}
+
+/* ---------- Body container ---------- */
+.fac-ol-body {
+  padding: 22px 24px;
+}
+
+/* ---------- Top action bar ---------- */
+.fac-ol-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.fac-ol-bar .seg {
+  display: flex;
+  background: var(--fac-neutral-soft);
+  border-radius: 11px;
+  padding: 4px;
+  gap: 2px;
+}
+
+.fac-ol-bar .seg div {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: var(--fac-t-base);
+  font-weight: 700;
+  color: var(--fac-text-mute);
+}
+
+.fac-ol-bar .seg div.on {
+  background: #fff;
+  color: var(--fac-text);
+  box-shadow: var(--fac-elev-1);
+}
+
+.fac-ol-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr auto auto;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+
+.fac-ol-finp {
+  height: 44px;
+  border: 1px solid var(--fac-neutral-line);
+  border-radius: 10px;
+  background: #FBFAF5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  font-size: var(--fac-t-base);
+  color: var(--fac-text-mute);
+}
+
+.fac-ol-finp b {
+  color: var(--fac-text);
+  font-weight: 600;
+}
+
+.fac-ol-fbtn {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--fac-neutral-line);
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fac-text-mute);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fac-ol-fbtn:hover {
+  background: #F1EEE3;
+}
+
+.fac-ol-fbtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Stats cards ---------- */
+.fac-ol-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.fac-ol-stat {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fac-ol-stat .lab {
+  font-size: var(--fac-t-cap);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fac-text-mute);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fac-ol-stat .val {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.fac-ol-stat .val i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.fac-ol-stat .tr {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.fac-ol-stat .up { color: var(--fac-success); }
+.fac-ol-stat .dn { color: var(--fac-danger); }
+
+/* ---------- Table wrapper ---------- */
+.fac-ol-table-wrap {
+  border: 1px solid var(--fac-neutral-line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.fac-ol-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fac-ol-table-wrap th {
+  background: #FBFAF7;
+  padding: 12px 16px;
+  font-size: var(--fac-t-cap);
+  font-weight: 700;
+  color: var(--fac-text-mute);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fac-ol-table-wrap td {
+  padding: 14px 18px;
+  font-size: var(--fac-t-base);
+  vertical-align: middle;
+}
+
+.fac-ol-table-wrap tbody tr:nth-child(even) {
+  background: #FBFAF7;
+}
+
+/* ---------- Pagination ---------- */
+.fac-ol-pgr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+  padding: 13px 18px;
+}
+
+.fac-ol-pg {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fac-text-mute);
+}
+
+.fac-ol-pg.on {
+  background: var(--fac-accent);
+  color: #fff;
+}

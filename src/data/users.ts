@@ -1,30 +1,31 @@
 import type { SystemUser } from '@/types';
 
-export const USERS: SystemUser[] = [
-  { id: 'U001', username: 'admin', password: 'admin123', name: 'Super Admin', role: 'Super Admin', dept: 'Management', email: 'admin@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA' },
-  { id: 'U002', username: 'omar.zain', password: '123456', name: 'Amar Zain Al-Din', role: 'Manager', dept: 'Management', email: 'omar.zain@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AZ', managerUsername: 'admin' },
-  { id: 'U003', username: 'mozoun.ak', password: '123456', name: 'Mozoun Mohammed Al-Kaabi', role: 'Employee', dept: 'Administration', email: 'mozoun.ak@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MM', managerUsername: 'omar.zain' },
-  { id: 'U004', username: 'shorouq', password: '123456', name: 'Shorouq Al Zeyoudi', role: 'Employee', dept: 'Strategy', email: 'Shorouq@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
-  { id: 'U005', username: 'bainah', password: '123456', name: 'Bainah Humaid Khameis Al Yammahi', role: 'Employee', dept: 'Strategy', email: 'bainah@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'BH', managerUsername: 'omar.zain' },
-  { id: 'U006', username: 'ghayah', password: '123456', name: 'Ghayah Mohammed Ahmed Al Bulghouni', role: 'Employee', dept: 'Marketing', email: 'Ghayah@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'GM', managerUsername: 'omar.zain' },
-{ id: 'U007', username: 'halima', password: '123456', name: 'Halima Khameis Al-Kaabi', role: 'Employee', dept: 'HR', email: 'halima@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HK', managerUsername: 'omar.zain' },
-  { id: 'U009', username: 'ramy', password: '123456', name: 'Ramy Osama Mohammed', role: 'Employee', dept: 'Marketing', email: 'ramy@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'RO', managerUsername: 'omar.zain' },
-  { id: 'U010', username: 'h.alkendi', password: '123456', name: 'Halima Al-Kindi', role: 'Employee', dept: 'Finance', email: 'h.alkendi@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HA', managerUsername: 'omar.zain' },
-  { id: 'U011', username: 'm.amjad', password: '123456', name: 'Amjad Mohammed Mohammed Qayoom', role: 'Employee', dept: 'Finance', email: 'm.amjad@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AM', managerUsername: 'omar.zain' },
-  { id: 'U012', username: 'asma', password: '123456', name: 'Asma Ali Al Kaabi', role: 'Employee', dept: 'Finance', email: 'asma@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
-  { id: 'U013', username: 'arshed', password: '123456', name: 'Mohammed Arshed', role: 'Employee', dept: 'IT', email: 'arshed@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
-  { id: 'U014', username: 'a.alkeilani', password: '123456', name: 'Abdulbaset Mohammed Keilani', role: 'Employee', dept: 'Support', email: 'a.alkeilani@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AM', managerUsername: 'omar.zain' },
-  { id: 'U015', username: 'diaa', password: '123456', name: 'Mohammed Ahmed Diaa', role: 'Employee', dept: 'Designers', email: 'diaa@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
-  { id: 'U016', username: 'omar.az', password: '123456', name: 'Omar Abdulaziz Farouq', role: 'Employee', dept: 'Photographers', email: 'omar.az@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'OA', managerUsername: 'omar.zain' },
-  { id: 'U017', username: 'm.abubaker', password: '123456', name: 'Mohammed Abu Bakr Mohammed', role: 'Employee', dept: 'Services', email: 'm.abubaker@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
-  { id: 'U018', username: 'm.bakhsh', password: '123456', name: 'Mustafa Ahmed Bakhsh', role: 'Employee', dept: 'Destination', email: 'm.bakhsh@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
-  { id: 'U019', username: 'hitham', password: '123456', name: 'Haitham Abdulkarim', role: 'Employee', dept: 'Training', email: 'hitham@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HA', managerUsername: 'omar.zain' },
-  { id: 'U020', username: 'abdelrahman', password: '123456', name: 'Abdulrahman Al Awdah', role: 'Employee', dept: 'Projects', email: 'abdelrahman@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
-  { id: 'U021', username: 's.alhefeti', password: '123456', name: 'Saif Ahmed Al-Hefeiti', role: 'Employee', dept: 'Exploration', email: 's.alhefeti@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
-  { id: 'U022', username: 'mateen.a', password: '123456', name: 'Mateen Ahmed Mohammed', role: 'Employee', dept: 'Rangers', email: 'mateen.a@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
-  { id: 'U023', username: 'salimaldhanhani', password: '123456', name: 'Salem Hassan Abdullah Al Dhanhani', role: 'Employee', dept: 'Rangers', email: 'salimaldhanhani@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
-  { id: 'U024', username: 'aliabdulla', password: '123456', name: 'Ali Abdullah Al Dhanhani', role: 'Employee', dept: 'Exploration', email: 'aliabdulla@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
-  { id: 'U025', username: 'm.alsereidi', password: '123456', name: 'Manei Rabie Al Sereidi', role: 'Employee', dept: 'Exploration', email: 'm.alsereidi@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+/** Public profile only. Passwords live in @/lib/legacy-users (server-only). */
+export type UserProfile = Omit<SystemUser, 'password'>;
+
+export const USERS: UserProfile[] = [
+  { id: 'U001', username: 'admin', name: 'Super Admin', role: 'Super Admin', dept: 'Management', email: 'admin@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA' },
+  { id: 'U002', username: 'omar.zain', name: 'Amar Zain Al-Din', role: 'Manager', dept: 'Management', email: 'omar.zain@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AZ', managerUsername: 'admin' },
+  { id: 'U003', username: 'mozoun.ak', name: 'Mozoun Mohammed Al-Kaabi', role: 'Employee', dept: 'Administration', email: 'mozoun.ak@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MM', managerUsername: 'omar.zain' },
+  { id: 'U004', username: 'shorouq', name: 'Shorouq Al Zeyoudi', role: 'Employee', dept: 'Strategy', email: 'Shorouq@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
+  { id: 'U005', username: 'bainah', name: 'Bainah Humaid Khameis Al Yammahi', role: 'Employee', dept: 'Strategy', email: 'bainah@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'BH', managerUsername: 'omar.zain' },
+{ id: 'U007', username: 'halima', name: 'Halima Khameis Al-Kaabi', role: 'Employee', dept: 'HR', email: 'halima@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HK', managerUsername: 'omar.zain' },
+  { id: 'U009', username: 'ramy', name: 'Ramy Osama Mohammed', role: 'Employee', dept: 'Marketing', email: 'ramy@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'RO', managerUsername: 'omar.zain' },
+  { id: 'U010', username: 'h.alkendi', name: 'Halima Al-Kindi', role: 'Employee', dept: 'Finance', email: 'h.alkendi@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HA', managerUsername: 'omar.zain' },
+  { id: 'U012', username: 'asma', name: 'Asma Ali Al Kaabi', role: 'Employee', dept: 'Finance', email: 'asma@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
+  { id: 'U013', username: 'arshed', name: 'Mohammed Arshed', role: 'Employee', dept: 'IT', email: 'arshed@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+  { id: 'U014', username: 'a.alkeilani', name: 'Abdulbaset Mohammed Keilani', role: 'Employee', dept: 'Events', email: 'a.alkeilani@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AM', managerUsername: 'omar.zain' },
+  { id: 'U015', username: 'diaa', name: 'Mohammed Ahmed Diaa', role: 'Employee', dept: 'Designers', email: 'diaa@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+  { id: 'U016', username: 'omar.az', name: 'Omar Abdulaziz Farouq', role: 'Employee', dept: 'Photographers', email: 'omar.az@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'OA', managerUsername: 'omar.zain' },
+  { id: 'U017', username: 'm.abubaker', name: 'Mohammed Abu Bakr Mohammed', role: 'Employee', dept: 'Services', email: 'm.abubaker@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+  { id: 'U018', username: 'm.bakhsh', name: 'Mustafa Ahmed Bakhsh', role: 'Employee', dept: 'Destination', email: 'm.bakhsh@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+  { id: 'U019', username: 'hitham', name: 'Haitham Abdulkarim', role: 'Employee', dept: 'Training', email: 'hitham@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'HA', managerUsername: 'omar.zain' },
+  { id: 'U020', username: 'abdelrahman', name: 'Abdulrahman Al Awdah', role: 'Employee', dept: 'Projects', email: 'abdelrahman@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
+  { id: 'U021', username: 's.alhefeti', name: 'Saif Ahmed Al-Hefeiti', role: 'Employee', dept: 'Exploration', email: 's.alhefeti@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
+  { id: 'U022', username: 'mateen.a', name: 'Mateen Ahmed Mohammed', role: 'Employee', dept: 'Rangers', email: 'mateen.a@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
+  { id: 'U023', username: 'salimaldhanhani', name: 'Salem Hassan Abdullah Al Dhanhani', role: 'Employee', dept: 'Rangers', email: 'salimaldhanhani@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'SA', managerUsername: 'omar.zain' },
+  { id: 'U024', username: 'aliabdulla', name: 'Ali Abdullah Al Dhanhani', role: 'Employee', dept: 'Exploration', email: 'aliabdulla@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'AA', managerUsername: 'omar.zain' },
+  { id: 'U025', username: 'm.alsereidi', name: 'Manei Rabie Al Sereidi', role: 'Employee', dept: 'Exploration', email: 'm.alsereidi@adventures.fujairah.ae', status: 'Active', lastLogin: null, avatar: 'MA', managerUsername: 'omar.zain' },
 ];
 
 export const DEPARTMENTS = [
@@ -87,12 +88,12 @@ export const DEPT_MAP: Record<string, string> = {
   'Management': 'management',
 };
 
-export function getManager(user: SystemUser): SystemUser | undefined {
+export function getManager(user: UserProfile): UserProfile | undefined {
   if (!user.managerUsername) return undefined;
   return USERS.find(u => u.username === user.managerUsername);
 }
 
-export function getDeptHead(deptId: string): SystemUser | undefined {
+export function getDeptHead(deptId: string): UserProfile | undefined {
   const deptObj = DEPARTMENTS.find(d => d.id === deptId);
   if (!deptObj) return undefined;
   return USERS.find(u => u.dept.toLowerCase() === deptObj.label.toLowerCase() && u.role === 'Manager');

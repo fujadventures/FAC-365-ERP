@@ -1,0 +1,136 @@
+/* ==================================================================
+   FAC 360 — Shared component styles (used by src/components/ui/*)
+   Loaded after globals.css. Only NEW classes / sizes live here;
+   existing globals.css classes are reused, never redefined.
+   ================================================================== */
+
+/* ── Button sizes ─────────────────────────────────────────────── */
+.btn-md {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--fac-ctl-h, 36px);
+  padding: 9px 20px;
+  border-radius: var(--fac-r-md, 10px);
+  font-size: 13px; font-weight: 600; font-family: inherit;
+  cursor: pointer; border: none;
+  transition: background .15s ease, border-color .15s ease, color .15s ease,
+    box-shadow .15s ease, transform .12s ease;
+}
+.btn-md svg { width: 16px; height: 16px; flex-shrink: 0; }
+.btn-md:hover { transform: translateY(-1px); }
+.btn-md:active { transform: translateY(0); }
+
+/* Loading state */
+.btn-loading { position: relative; pointer-events: none; }
+.btn-spinner {
+  width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, .35);
+  border-top-color: #fff;
+  animation: fac-spin .7s linear infinite;
+}
+.btn-secondary .btn-spinner, .btn-outline .btn-spinner, .btn-ghost .btn-spinner {
+  border-color: rgba(0, 81, 114, .25);
+  border-top-color: var(--fac-primary, #005172);
+}
+@keyframes fac-spin { to { transform: rotate(360deg); } }
+
+/* Disabled (applies to every variant) */
+.btn-primary:disabled, .btn-secondary:disabled, .btn-outline:disabled,
+.btn-danger:disabled, .btn-ghost:disabled, .btn-icon:disabled,
+.btn-submit:disabled, .btn-cancel:disabled, .btn-sm:disabled, .btn-xs:disabled,
+.btn-md:disabled {
+  opacity: .55; cursor: not-allowed; transform: none;
+  box-shadow: none; filter: grayscale(.15);
+}
+
+/* Icon-only buttons carry an accessible name via aria-label; tooltips
+   come from the native title attribute set by the component. */
+.btn-icon { min-width: 30px; }
+
+/* ── Stat tile (canonical V1 anatomy) ─────────────────────────── */
+.stat-tile { position: relative; }
+.stat-chip {
+  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  white-space: nowrap; height: fit-content;
+}
+
+/* ── Module hero (single sanctioned banner; module color via
+      style={{ '--fac-mod': color, '--fac-mod-tint': tint }}) ──── */
+.module-hero {
+  border-radius: var(--fac-r-lg, 24px);
+  padding: 22px 26px; color: #fff; position: relative; overflow: hidden;
+  background: linear-gradient(150deg, var(--hero, #0A3E56), var(--hero-2, #06526F));
+  box-shadow: 0 12px 34px rgba(10, 62, 86, .22);
+  margin-bottom: 16px;
+}
+.module-hero::before {
+  content: ''; position: absolute; right: -40px; top: -40px;
+  width: 180px; height: 180px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .06) 0%, transparent 70%);
+  pointer-events: none;
+}
+.module-hero-title { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.module-hero-sub { font-size: 13px; opacity: .85; margin-top: 4px; }
+.module-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.module-hero .btn-ghost, .module-hero .btn-outline {
+  color: #fff; border-color: rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .12);
+}
+.module-hero .btn-ghost:hover, .module-hero .btn-outline:hover {
+  background: rgba(255, 255, 255, .22); color: #fff;
+}
+
+/* ── Modal shell sizes ────────────────────────────────────────── */
+.modal-sm { width: min(420px, 94vw); }
+.modal-md { width: min(640px, 94vw); }
+.modal-lg { width: min(960px, 94vw); }
+.modal-head {
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--row-hover); border-radius: 26px 26px 0 0;
+}
+.modal-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.modal-body { padding: 18px 20px; overflow-y: auto; }
+.modal-foot {
+  display: flex; gap: 8px; justify-content: flex-end;
+  padding: 14px 20px; border-top: 1px solid var(--border);
+}
+
+/* ── Responsive dialog guard (code-verified §7/§8) ────────────────
+   ~40 module dialogs set fixed inline widths (400–860px) which beat
+   the class-based media queries. Constrain overlay children on small
+   screens; print-size previews (A4/certificate) keep scrolling inside. */
+@media (max-width: 900px) {
+  .form-window { width: calc(100vw - 32px) !important; max-width: calc(100vw - 32px) !important; }
+  .modal-overlay > div, .modal-overlay-end > div { max-width: calc(100vw - 24px) !important; }
+}
+@media (max-width: 640px) {
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal-overlay > div { max-width: 100vw !important; }
+}
+
+/* ── Breadcrumbs + back navigation ──────────────────────────── */
+.crumbs { margin-bottom: 12px; }
+.crumbs ol {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  list-style: none; margin: 0; padding: 0;
+}
+.crumb { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
+.crumb-sep { display: inline-flex; color: var(--fac-text-mute, #5C6B70); }
+.crumb-link {
+  background: none; border: none; padding: 2px 4px; cursor: pointer;
+  color: var(--fac-primary, #005172); font-size: 12px; font-weight: 600;
+  font-family: inherit; border-radius: 4px;
+}
+.crumb-link:hover { text-decoration: underline; }
+.crumb-current { color: var(--fac-text-sub, #4D5F64); font-weight: 600; padding: 2px 4px; }
+[dir="rtl"] .crumb-sep svg { transform: scaleX(-1); }
+.back-btn { margin-bottom: 12px; }
+
+/* ── RTL groundwork: shell + primitives use logical properties ── */
+[dir="rtl"] .sidebar { order: 1; }
+[dir="rtl"] #main { order: 0; }
+[dir="rtl"] .module-hero::before { right: auto; left: -40px; }
+[dir="rtl"] .dept-hero::before { right: auto; left: -40px; }
+[dir="rtl"] .dept-hero::after { left: auto; right: -20px; }
+[dir="rtl"] .mn-item.active::before { left: auto; right: -4px; border-radius: 3px 0 0 3px; }
+[dir="rtl"] .modal-foot, [dir="rtl"] .form-actions { justify-content: flex-start; }
+[dir="rtl"] .stat-chip, [dir="rtl"] .status-tag { margin-left: 0; margin-right: auto; }

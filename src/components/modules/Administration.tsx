@@ -1,38 +1,81 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
+import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import {
   INITIAL_LETTERS, INITIAL_MEETINGS, INITIAL_DOCUMENTS,
   INITIAL_ADMIN_TASKS, INITIAL_ADMIN_NOTIFS,
-  ADMIN_STAFF, ORG_DEPARTMENTS, generateLetterNo,
+  ADMIN_STAFF, ORG_DEPARTMENTS as STATIC_ORG_DEPARTMENTS, generateLetterNo,
 } from '@/data/administration';
+import FilterToolbar from './letters/FilterToolbar';
+import {
+  type LetterFilters, type SortState, type SortKey,
+  EMPTY_FILTERS, DEFAULT_SORT,
+  applyLetterFilters, sortLetters, paginate, pageWindow,
+  isFilterActive, isOverdue, canViewConfidential,
+} from '@/lib/letter-filters';
 import type {
   AdminLetter, AdminMeeting, AdminDocument, AdminTask,
   AdminAttachment, AdminComment, AdminNotification, AdminActionItem,
+  AdvancedLetter,
 } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
-import OfficialLetters from './OfficialLetters';
+import { useAdminDeptNames } from '@/hooks/useAdminDepts';
+import FACOfficialLetters from './FACOfficialLetters';
+import OutgoingLetters from './OutgoingLetters';
+import MinutesOfMeeting from './meetings/MinutesOfMeeting';
+import MyWorkReports from './MyWorkReports';
 import { sanitizeRichHtml } from '@/lib/crypto';
+import { printContent } from '@/lib/print';
+import { isActionOverdue, momMeetingStatus } from '@/lib/mom';
+import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
 
-type View = 'dashboard' | 'letters' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'official';
+
+type View = 'dashboard' | 'outgoing' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'fac-official' | 'outgoing-letters' | 'official' | 'letters' | 'my-budget' | 'work-reports';
 
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '' },
-  { id: 'letters', label: 'Outgoing Letters', icon: '' },
-  { id: 'incoming', label: 'Incoming Letters', icon: '' },
-  { id: 'approvals', label: 'Pending Approvals', icon: '' },
-  { id: 'meetings', label: 'Meetings', icon: '' },
-  { id: 'documents', label: 'Documents', icon: '' },
-  { id: 'facfiles', label: 'FAC Official Letter', icon: '' },
-  { id: 'reports', label: 'Search & Reports', icon: '' },
-  { id: 'calendar', label: 'Calendar', icon: '' },
+  { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
+  { id: 'outgoing-letters', label: 'Outgoing Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 17l14-7L3 3l3 7-3 7z"/><path d="M6 10h8"/></svg>' },
+  { id: 'incoming', label: 'Incoming Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 13h4l1 2h4l1-2h4"/><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9"/><path d="M10 3v7M7 7l3 3 3-3"/></svg>' },
+  { id: 'fac-official', label: 'FAC Official Letter', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/></svg>' },
+  { id: 'approvals', label: 'Pending Approvals', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7"/><path d="M6 10l3 3 5-5"/></svg>' },
+  { id: 'meetings', label: 'Meetings', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
+  { id: 'work-reports', label: 'Work Reports', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 3h14v14H3z"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>' },
+  { id: 'documents', label: 'Documents', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5M7 9h6M7 12h4"/></svg>' },
+  { id: 'reports', label: 'Search & Reports', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 16V8M9 16V4M14 16v-5M19 16H2"/></svg>' },
+  { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
+  { id: 'my-budget', label: 'My Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
 ];
+
+/* Views grouped under one sidebar entry become tabs above the content. */
+const VIEW_TABS: Partial<Record<View, { id: View; label: string }[]>> = {
+  dashboard: [
+    { id: 'dashboard', label: 'Overview' },
+    { id: 'calendar', label: 'Calendar' },
+  ],
+  'outgoing-letters': [
+    { id: 'outgoing-letters', label: 'Outgoing Letters' },
+    { id: 'incoming', label: 'Incoming Letters' },
+    { id: 'fac-official', label: 'FAC Official Letter' },
+  ],
+};
+
+const VIEW_PARENT: Partial<Record<View, View>> = {
+  calendar: 'dashboard',
+  incoming: 'outgoing-letters',
+  'fac-official': 'outgoing-letters',
+  facfiles: 'outgoing-letters',
+  letters: 'outgoing-letters',
+  outgoing: 'outgoing-letters',
+  official: 'outgoing-letters',
+};
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
@@ -45,12 +88,37 @@ const savePersisted = (key: string, data: unknown) => {
 
 const LS = { LETTERS: 'admin_letters', MEETINGS: 'admin_meetings', DOCS: 'admin_docs', TASKS: 'admin_tasks', NOTIFS: 'admin_notifs', ACTIONS: 'admin_action_items' };
 
-const priorityColor = (p: string) => ({ Low: '#6B7280', Medium: '#6E6A28', High: '#EA580C', Urgent: '#B83030' }[p] || '#888');
+const priorityColor = (p: string) => ({ Low: '#6B7280', Medium: '#7A3B15', High: '#C46A35', Urgent: '#A32A22' }[p] || '#888');
 const statusColor = (s: string) => ({
-  Draft: '#6B7280', 'Pending Manager Approval': '#005172', Approved: '#1A6B4A',
-  Sent: '#006B97', Archived: '#6E6A28', Rejected: '#B83030',
-  'Returned for Correction': '#EA580C', Resubmitted: '#0D9488',
+  Draft: '#6B7280', 'Pending Manager Approval': '#005172', Approved: '#2E6B4F',
+  Sent: '#006B97', Archived: '#7A3B15', Rejected: '#A32A22',
+  'Returned for Correction': '#C46A35', Resubmitted: '#006B97',
 }[s] || '#888');
+
+/* ── Bilingual register badge helpers (same visual language as the letters register) ── */
+const corrStatusLabel = (s: string, isAr = false) => {
+  if (!isAr) return s || '—';
+  return ({
+    Draft: 'مسودة', 'Pending Manager Approval': 'قيد الاعتماد', Approved: 'معتمد',
+    Rejected: 'مرفوض', Sent: 'مُرسل', Received: 'مُستلم', Completed: 'مكتمل',
+    'Returned for Correction': 'معاد للتصحيح', Resubmitted: 'أُعيد تقديمه',
+    New: 'جديد', Archived: 'مؤرشف',
+  }[s] || s || '—');
+};
+const corrStatusClass = (s: string) => ({
+  Approved: 'corr-st-approved', Completed: 'corr-st-approved',
+  'Pending Manager Approval': 'corr-st-pending', 'Returned for Correction': 'corr-st-pending', Draft: 'corr-st-draft',
+  Rejected: 'corr-st-rejected',
+  Sent: 'corr-st-sent', Received: 'corr-st-sent', New: 'corr-st-sent', Resubmitted: 'corr-st-sent',
+  Archived: 'corr-st-archived',
+}[s] || 'corr-st-draft');
+const corrPriorityLabel = (p: string, isAr = false) => {
+  if (!isAr) return p || '—';
+  return ({ Low: 'منخفضة', Medium: 'متوسطة', High: 'عالية', Urgent: 'عاجلة' }[p] || p || '—');
+};
+const corrPriorityClass = (p: string) => ({
+  Low: 'corr-pri-low', Medium: 'corr-pri-medium', High: 'corr-pri-high', Urgent: 'corr-pri-urgent',
+}[p] || 'corr-pri-medium');
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
@@ -67,49 +135,15 @@ const statusBadge = (s: string) => {
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 
-const printContent = (title: string, bodyHtml: string) => {
-  const w = window.open('', '_blank');
-  if (!w) return;
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; color: #1a1a1a; line-height: 1.5; }
-      h1 { font-size: 22px; margin-bottom: 6px; color: #005172; }
-      .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #005172; padding-bottom: 14px; }
-      .header h1 { margin-bottom: 2px; }
-      .header .sub { font-size: 13px; color: #666; }
-      .meta { display: flex; gap: 20px; font-size: 12px; color: #555; margin-bottom: 18px; flex-wrap: wrap; }
-      .meta span { background: #f5f5f5; padding: 4px 12px; border-radius: 4px; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
-      th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #ddd; }
-      th { background: #005172; color: #fff; font-weight: 600; font-size: 12px; }
-      tr:nth-child(even) { background: #f9f9f9; }
-      .section { margin: 18px 0; }
-      .section h3 { font-size: 15px; color: #005172; margin-bottom: 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }
-      .badge-gold { background: #FEF3C7; color: #92400E; }
-      .badge-green { background: #D1FAE5; color: #065F46; }
-      .badge-red { background: #FEE2E2; color: #991B1B; }
-      .badge-blue { background: #DBEAFE; color: #1E40AF; }
-      .badge-gray { background: #F3F4F6; color: #374151; }
-      .footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #ccc; font-size: 11px; color: #888; text-align: center; }
-      @media print { body { padding: 20px; } .no-print { display: none !important; } }
-    </style></head><body>
-    <div class="header"><h1>Fujairah Adventures Centre</h1><div class="sub">${title}</div></div>
-    ${sanitizeRichHtml(bodyHtml)}
-    <div class="footer">Generated on ${now()} · Fujairah Adventures Centre ERP System</div>
-    <script>window.print();</script>
-    </body></html>`);
-  w.document.close();
-};
-
 export default function Administration() {
-  const { currentUser, focusRequestId, setFocusRequestId } = useERP();
+  const { currentUser, focusRequestId, setFocusRequestId, lang } = useERP();
+  const isArMain = lang === 'ar';
   const [view, setView] = useState<View>('dashboard');
 
   useEffect(() => {
     if (focusRequestId && (focusRequestId.startsWith('ADV-') || focusRequestId.startsWith('INC-'))) {
-      setView('official');
+      try { localStorage.setItem('adv_tab', focusRequestId.startsWith('INC-') ? 'incoming' : 'fac'); } catch {}
+      setView('fac-official');
     }
   }, [focusRequestId]);
   const [letters, setLetters] = useState<AdminLetter[]>(() => loadPersisted(LS.LETTERS, INITIAL_LETTERS));
@@ -122,7 +156,6 @@ export default function Administration() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState('');
   const [meetingSubView, setMeetingSubView] = useState<'calendar' | 'history' | 'actions'>('calendar');
-  const getAdvTab = () => { try { return localStorage.getItem('adv_tab') || 'fac'; } catch { return 'fac'; } };
 
   useEffect(() => { try { const v = localStorage.getItem('admin_meetings_v'); if (v !== '9') { localStorage.removeItem('admin_meetings'); 
   localStorage.removeItem('admin_letters'); localStorage.removeItem('admin_docs'); 
@@ -245,17 +278,35 @@ export default function Administration() {
     Cancelled: [],
   };
 
-  const handleSaveMinutes = (id: string, minutes: string, newAttachments: AdminAttachment[]) => {
-    const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
-    setMeetings(prev => prev.map(m => m.id === id ? {
-      ...m,
-      minutes,
-      notes: minutes,
-      attachments: [...m.attachments, ...newAttachments],
-      status: m.status === 'Scheduled' || m.status === 'Confirmed' ? 'Minutes Pending' : m.status === 'In Progress' ? 'Completed' : m.status,
-      history: [...(m.history || []), { action: 'Minutes Saved', user: currentUser?.name || '', date: now }],
-    } : m));
-    addAuditNotif('meeting', `Minutes saved for meeting`);
+  /**
+   * Full Minutes-of-Meeting save: writes the meeting record (with the
+   * structured minutes document, attendance, agenda and workflow state) and
+   * syncs the action items belonging to this meeting with the existing
+   * action-items store — rows are replaced for this meeting only.
+   */
+  const handleSaveMoM = (meeting: AdminMeeting, actionsForThisMeeting: AdminActionItem[]) => {
+    const ts = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    const savedMinutes = meeting.minutes || meeting.mom?.summary || '';
+    setMeetings(prev => prev.map(m => {
+      if (m.id !== meeting.id) return m;
+      const merged: AdminMeeting = {
+        ...meeting,
+        // keep legacy inline minutes/notes readable from the old views
+        minutes: savedMinutes,
+        notes: savedMinutes || m.notes,
+        history: [...(meeting.history || []), { action: `Minutes ${meeting.mom?.status === 'None' ? '' : `(${meeting.mom?.status}) `}Saved`, user: currentUser?.name || '', date: ts }],
+      };
+      // translate the MoM workflow state to the legacy calendar status
+      const mapped = meeting.mom ? momMeetingStatus(meeting.mom.status, m.status) : m.status;
+      if (mapped) merged.status = mapped;
+      return merged;
+    }));
+    // Action-item sync: replace the rows for this meeting, keep every other meeting's rows.
+    setActionItems(prev => [
+      ...actionsForThisMeeting.map(a => ({ ...a, meetingId: meeting.id })),
+      ...prev.filter(a => a.meetingId !== meeting.id),
+    ]);
+    addAuditNotif('meeting', `Minutes of Meeting ${meeting.refNo || ''} for "${meeting.title}" — ${meeting.mom?.status || 'saved'}`);
   };
 
   const handleStatusChange = (id: string, newStatus: string) => {
@@ -283,6 +334,9 @@ export default function Administration() {
     );
   };
 
+  const groupTabs = VIEW_TABS[view] ?? VIEW_TABS[VIEW_PARENT[view] ?? 'dashboard'] ?? [];
+  const navView: View = VIEW_PARENT[view] ?? view;
+
   return (
     <div>
       <ModuleHeader moduleId="administration" />
@@ -291,19 +345,8 @@ export default function Administration() {
         <nav className="module-nav">
           <div className="mn-label">Administration</div>
           {VIEWS.map(v => (
-            <div key={v.id} className={`mn-item${view === v.id || (view === 'official' && (v.id === 'facfiles' || v.id === 'letters')) ? ' active' : ''}`} onClick={() => { if (v.id === 'facfiles') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official');     } else if (v.id === 'letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {}; setView('official'); } else { setView(v.id); } }}>
-              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
-                {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
-                {v.id === 'official' && <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" /></>}
-                {v.id === 'letters' && <><path d="M3 17l14-7L3 3l3 7-3 7z" /><path d="M6 10h8" /></>}
-                {v.id === 'incoming' && <><path d="M3 13h4l1 2h4l1-2h4" /><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9" /><path d="M10 3v7M7 7l3 3 3-3" /></>}
-                {v.id === 'approvals' && <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></>}
-                {v.id === 'meetings' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
-                {v.id === 'documents' && <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 9h6M7 12h4" /></>}
-                {v.id === 'facfiles' && <><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z" /></>}
-                {v.id === 'reports' && <><path d="M4 16V8M9 16V4M14 16v-5M19 16H2" /></>}
-                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
-              </svg>
+            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => { if (v.id === 'outgoing-letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {} } setView(v.id); }}>
+              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
               <span>{v.label}</span>
               {v.id === 'approvals' && pendingApprovals.length > 0 && (
                 <span className="mn-count">{pendingApprovals.length}</span>
@@ -314,180 +357,103 @@ export default function Administration() {
 
         {/* Main */}
         <div style={{ flex: 1, minWidth: 0 }}>
+          
           {/* DASHBOARD */}
           {view === 'dashboard' && (
-            <>
+            <DashboardSurface><>
               <DeptEmployees dept="Administration" />
-              <div className="section-header">
-                <div className="section-title">Administration Dashboard</div>
-                <div className="section-sub">Overview of correspondence, meetings, and documents</div>
-              </div>
-              <div className="kpi-grid">
-                {[
-                  { label: 'Official Letters', value: (() => { try { return JSON.parse(localStorage.getItem('adv_letters') || '[]').length; } catch { return 0; } })(), view: 'official', icon: <><path d="M5 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M7 7h6M7 10h6M7 13h4" strokeWidth="1.5" /></> },
-                  { label: 'Outgoing Letters', value: stats.totalOutgoing, view: 'letters', icon: <><path d="M3 17l14-7L3 3l3 7-3 7z" /><path d="M6 10h8" strokeWidth="1.5" /></> },
-                  { label: 'Incoming Letters', value: stats.totalIncoming, view: 'incoming', icon: <><path d="M3 13h4l1 2h4l1-2h4" /><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9" /><path d="M10 3v7M7 7l3 3 3-3" /></> },
-                  { label: 'Pending Approvals', value: stats.pendingApprovals, view: 'approvals', icon: <><circle cx="10" cy="10" r="7" /><path d="M6 10l3 3 5-5" /></> },
-                  { label: 'Upcoming Meetings', value: upcomMeetings.length, view: 'meetings', icon: <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></> },
-                  { label: 'Documents', value: stats.totalDocs, view: 'documents', icon: <><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M11 3v5h5M7 9h6M7 12h4" /></> },
-                ].map((k, idx) => (
-                  <div key={k.label} className={`kpi-card k${idx + 1}`} onClick={() => { if (k.view === 'letters') { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); } else { setView(k.view as View); } }} style={{ cursor: 'pointer' }}>
-                    <div className="kpi-top">
-                      <div className="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="18" height="18">{k.icon}</svg></div>
-                    </div>
-                    <div className="kpi-label">{k.label}</div>
-                    <div className="kpi-value">{k.value}</div>
-                    <div className="kpi-trend trend-up">Active</div>
-                  </div>
-                ))}
-              <BudgetSummaryCard dept="Administration" />
-              </div>
+              <DepartmentKpiDeck department="Administration" sources={{letters,meetings,actions:actionItems,tasks}}/>
 
               <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-                <button className="btn-primary" onClick={() => setView('official')}> Create Letter</button>
+                <button className="btn-primary" onClick={() => { try { localStorage.setItem('adv_tab', 'compose'); } catch {}; setView('fac-official'); }}> Create Letter</button>
                 <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
-                <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
+                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
                 <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
-                {isManager && <button className="btn-primary" onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
+                {isManager && <button className="btn-outline" onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
               </div>
 
-              {/* Official Letters Sub-Navigation */}
-              <div className="card" style={{ padding: '12px 16px', marginBottom: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>📝 Official Letters</span>
-                  <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{(() => { try { const a: any[] = JSON.parse(localStorage.getItem('adv_letters') || '[]'); return a.length + ' total \u00B7 ' + a.filter((l: any) => l.direction === 'Outgoing').length + ' outgoing \u00B7 ' + a.filter((l: any) => l.direction === 'Incoming').length + ' incoming'; } catch { return ''; } })()}</span>
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {['Compose','Outgoing','Incoming','Manager','Dashboard','Register','History','Templates','Archive','Search'].map((t: string) => (
-                    <button key={t} onClick={() => { try { localStorage.setItem('adv_tab', t.toLowerCase()); } catch {} setView('official'); }} style={{padding:'5px 12px',border:'1px solid var(--border)',borderRadius:6,background:'transparent',cursor:'pointer',fontSize:10,fontWeight:500,color:'var(--text-main)',fontFamily:'inherit'}}>
-                      {t === 'Compose' ? '✏ ' : t === 'Outgoing' ? '📤 ' : t === 'Incoming' ? '📥 ' : t === 'Manager' ? '👤 ' : t === 'Dashboard' ? '📊 ' : t === 'Register' ? '📋 ' : t === 'History' ? '🕐 ' : t === 'Templates' ? '📄 ' : t === 'Archive' ? '🗄 ' : '🔍 '}{t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="panel-row">
-                <div className="panel">
-                  <div className="panel-head">
-                    <div>
-                      <div className="panel-title">Recent Correspondence</div>
-                      <div className="panel-sub">Latest letters and communications</div>
-                    </div>
-                  </div>
-                  <div>
-                    {letters.slice(0, 5).length === 0 ? (
-                      <div className="empty-state">
-                        <div className="empty-title">No correspondence</div>
-                        <div className="empty-desc">Create your first letter to get started</div>
-                      </div>
-                    ) : letters.slice(0, 5).map(l => (
-                      <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
-                        onClick={() => { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('official'); }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>
+              {(letters.length > 0 || upcomMeetings.length > 0 || tasks.length > 0) && (
+                <MoreAnalysis>
+                  <div className="panel-row">
+                    {letters.length > 0 && (
+                      <DashboardPanel className="panel">
+                        <div className="panel-head">
+                          <div>
+                            <div className="panel-title">Recent Correspondence ({letters.length})</div>
+                            <div className="panel-sub">Latest letters and communications</div>
+                          </div>
                         </div>
-                        <span className={`status-tag ${l.status === 'Approved' || l.status === 'Sent' ? 'tag-completed' : l.status === 'Rejected' ? 'rejected' : l.status === 'Pending Manager Approval' ? 'pending' : 'draft'}`}>{l.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="panel">
-                  <div className="panel-head">
-                    <div>
-                      <div className="panel-title">Upcoming Meetings</div>
-                      <div className="panel-sub">Scheduled and confirmed meetings</div>
-                    </div>
-                  </div>
-                  <div>
-                    {(() => {
-                      const today = new Date(); const y = today.getFullYear(); const m = today.getMonth();
-                      const daysIn = new Date(y, m + 1, 0).getDate(); const first = new Date(y, m, 1).getDay();
-                      const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-                      const meetingDates = new Set(upcomMeetings.map(x => x.date));
-                      const getColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
-                      const dayMeetings = (date: string) => upcomMeetings.filter(x => x.date === date);
-                      return (
                         <div>
-                          <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-main)', marginBottom: 10 }}>
-                            {['January','February','March','April','May','June','July','August','September','October','November','December'][m]} {y}
-                          </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginBottom: 4 }}>
-                            {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:9, fontWeight:700, color:'var(--text-sub)', padding:'2px 0' }}>{d}</div>)}
-                          </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>
-                            {Array.from({ length: first }).map((_, i) => <div key={`e${i}`} />)}
-                            {Array.from({ length: daysIn }).map((_, i) => {
-                              const day = i + 1;
-                              const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-                              const isToday = today.getDate() === day;
-                              const has = meetingDates.has(dateStr);
-                              const ms = dayMeetings(dateStr);
-                              return (
-                                <div key={day} onClick={() => setView('meetings')} style={{
-                                  textAlign:'center', padding:'4px 0', cursor:'pointer', borderRadius:6,
-                                  fontSize: 11, fontWeight: isToday ? 800 : 500,
-                                  background: isToday ? '#005172' : 'transparent',
-                                  color: isToday ? '#fff' : 'var(--text-main)',
-                                  transition: 'background .1s',
-                                }}>
-                                  <div style={{ marginBottom: 2 }}>{day}</div>
-                                  {has && (
-                                    <div style={{ display:'flex', justifyContent:'center', gap: 1, flexWrap:'wrap' }}>
-                                      {ms.slice(0,3).map(x => <div key={x.id} style={{ width:4, height:4, borderRadius:'50%', background: getColor(x.status), display:'inline-block' }} />)}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {upcomMeetings.length > 0 && (
-                            <div style={{ marginTop: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 6 }}>Next: {upcomMeetings[0].date} · {upcomMeetings[0].time.slice(0,5)}</div>
-                              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)' }}>{upcomMeetings[0].title}</div>
-                              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{upcomMeetings[0].location} · {upcomMeetings[0].organizer}</div>
+                          {letters.slice(0, 5).map(l => (
+                            <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
+                              onClick={() => { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('fac-official'); }}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
+                                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>
+                              </div>
+                              <span className={`status-tag ${l.status === 'Approved' || l.status === 'Sent' ? 'tag-completed' : l.status === 'Rejected' ? 'rejected' : l.status === 'Pending Manager Approval' ? 'pending' : 'draft'}`}>{l.status}</span>
                             </div>
-                          )}
+                          ))}
                         </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </div>
+                      </DashboardPanel>
+                    )}
 
-              <div className="panel">
-                <div className="panel-head">
-                  <div>
-                    <div className="panel-title">Admin Tasks</div>
-                    <div className="panel-sub">Open and pending tasks</div>
+                    {upcomMeetings.length > 0 && (
+                      <DashboardPanel className="panel">
+                        <div className="panel-head">
+                          <div>
+                            <div className="panel-title">Upcoming Meetings ({upcomMeetings.length})</div>
+                            <div className="panel-sub">Next scheduled meetings</div>
+                          </div>
+                        </div>
+                        <div>
+                          {upcomMeetings.slice(0, 5).map(m => (
+                            <div key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setView('meetings')}>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</div>
+                                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.date} {m.time?.slice(0,5)} · {m.location || 'No location'}</div>
+                              </div>
+                              <span className="status-tag" style={{ background: statusColor(m.status), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{m.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </DashboardPanel>
+                    )}
+
+                    {tasks.length > 0 && (
+                      <DashboardPanel className="panel">
+                        <div className="panel-head">
+                          <div>
+                            <div className="panel-title">Admin Tasks ({tasks.length})</div>
+                            <div className="panel-sub">Open and pending tasks</div>
+                          </div>
+                        </div>
+                        <div>
+                          {tasks.slice(0, 6).map(t => (
+                            <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                              <div style={{ flex: 1 }}>
+                                <span style={{ fontSize: 12, color: 'var(--text-main)', fontWeight: 500 }}>{t.name}</span>
+                                <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>— {t.assignee}</span>
+                              </div>
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <span className={`status-tag ${t.priority === 'Urgent' ? 'overdue' : t.priority === 'High' ? 'rejected' : 'pending'}`} style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.priority}</span>
+                                <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'Cancelled' || t.status === 'Rejected' ? 'rejected' : t.status === 'Pending Manager Approval' || t.status === 'Draft' ? 'draft' : 'progress'}`} style={{ background: statusColor(t.status) !== '#888' ? statusColor(t.status) : '#6B7280', color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.status}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </DashboardPanel>
+                    )}
                   </div>
-                </div>
-                <div>
-                  {tasks.slice(0, 6).length === 0 ? (
-                    <div className="empty-state">
-                      <div className="empty-title">No tasks</div>
-                      <div className="empty-desc">All tasks have been completed</div>
-                    </div>
-                  ) : tasks.slice(0, 6).map(t => (
-                    <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                      <div style={{ flex: 1 }}>
-                        <span style={{ fontSize: 12, color: 'var(--text-main)', fontWeight: 500 }}>{t.name}</span>
-                        <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>— {t.assignee}</span>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <span className={`status-tag ${t.priority === 'Urgent' ? 'overdue' : t.priority === 'High' ? 'rejected' : 'pending'}`} style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.priority}</span>
-                        <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'Cancelled' || t.status === 'Rejected' ? 'rejected' : t.status === 'Pending Manager Approval' || t.status === 'Draft' ? 'draft' : 'progress'}`} style={{ background: statusColor(t.status) !== '#888' ? statusColor(t.status) : '#6B7280', color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.status}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
+                </MoreAnalysis>
+              )}
+            </></DashboardSurface>
           )}
 
+          {/* FAC OFFICIAL LETTERS */}
+          {view === 'fac-official' && <FACOfficialLetters key="fac" />}
           {/* OUTGOING LETTERS */}
-          {view === 'official' && <OfficialLetters key={getAdvTab()} />}
+          {view === 'outgoing-letters' && <OutgoingLetters key="outgoing" />}
 
           {view === 'letters' && (
             <>
@@ -522,30 +488,30 @@ export default function Administration() {
           {/* INCOMING LETTERS */}
           {view === 'incoming' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>Incoming Letters ({letters.filter(l => l.direction === 'Incoming').length})</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 11 }}>
-                    <option value="">All Status</option>
-                    <option value="Pending Manager Approval">Pending</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Rejected">Rejected</option>
-                    <option value="Returned for Correction">Returned</option>
-                    <option value="Archived">Archived</option>
-                  </select>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
+                <div className="section-label" style={{ margin: 0 }}>{isArMain ? 'الخطابات الواردة' : 'Incoming Letters'} ({letters.filter(l => l.direction === 'Incoming').length})</div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <button className="btn-sm" onClick={() => {
                     const inc = letters.filter(l => l.direction === 'Incoming');
                     if (!inc.length) return;
-                    printContent('Incoming Letters', `
+                    printContent(isArMain ? 'الخطابات الواردة' : 'Incoming Letters', `
                       <table><thead><tr><th>Letter No</th><th>Subject</th><th>Sender</th><th>Date</th><th>Priority</th><th>Status</th></tr></thead>
                       <tbody>${inc.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.senderName || ''}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Approved' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
                       <div class="section"><h3>Summary</h3><p style="font-size:13px">Total incoming: ${inc.length} · Approved: ${inc.filter(l => l.status === 'Approved').length} · Pending: ${inc.filter(l => l.status === 'Pending Manager Approval').length}</p></div>
                     `);
-                  }}></button>
-                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}>+ Receive Letter</button>
+                  }}>⎙ {isArMain ? 'طباعة القائمة' : 'Print List'}</button>
+                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}>+ {isArMain ? 'تسجيل خطاب وارد' : 'Receive Letter'}</button>
                 </div>
               </div>
-              <LetterList letters={filteredLetters.filter(l => l.direction === 'Incoming')} isManager={isManager} onApprove={handleApprove} onReject={handleReject} onReturn={handleReturnForCorrection} onMarkSent={handleMarkSent} onEdit={(id) => { setEditingId(id); setShowForm('incoming'); }} />
+              <IncomingRegister
+                items={filteredLetters.filter(l => l.direction === 'Incoming')}
+                isManager={isManager}
+                onApprove={handleApprove}
+                onReject={handleReject}
+                onReturn={handleReturnForCorrection}
+                onMarkSent={handleMarkSent}
+                onEdit={(id) => { setEditingId(id); setShowForm('incoming'); }}
+              />
             </>
           )}
 
@@ -631,7 +597,7 @@ export default function Administration() {
                 <button className={meetingSubView === 'calendar' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('calendar')} style={{ fontSize: 11 }}>📅 Calendar</button>
                 <button className={meetingSubView === 'history' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('history')} style={{ fontSize: 11 }}> History</button>
                 <button className={meetingSubView === 'actions' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('actions')} style={{ fontSize: 11 }}> Action Items</button>
-                <button className="btn-sm" style={{ fontSize: 11, borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => {
+                <button className="btn-sm" style={{ fontSize: 11, borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => {
                   const completed = meetings.filter(m => ['Completed','Minutes Pending','Submitted','Closed'].includes(m.status));
                   const upcoming = meetings.filter(m => ['Scheduled','Confirmed','In Progress'].includes(m.status));
                   const cancelled = meetings.filter(m => m.status === 'Cancelled');
@@ -664,11 +630,11 @@ export default function Administration() {
                 }}>📊 Report</button>
               </div>
               {meetingSubView === 'calendar' ? (
-                <MiniMeetings meetings={meetings} isAdmin={isAdmin} statusFlow={statusFlow} onStatusChange={handleStatusChange} onSaveMinutes={handleSaveMinutes} onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }} onAdd={() => { setEditingId(null); setShowForm('meeting'); }} />
+                <MiniMeetings meetings={meetings} isAdmin={isAdmin} statusFlow={statusFlow} onStatusChange={handleStatusChange} onSaveMoM={handleSaveMoM} allActionItems={actionItems} privileged={isManager} onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }} onAdd={() => { setEditingId(null); setShowForm('meeting'); }} />
               ) : meetingSubView === 'history' ? (
-                <MeetingHistory meetings={meetings} />
+                <MeetingHistory meetings={meetings} onSaveMoM={handleSaveMoM} allActionItems={actionItems} privileged={isManager} />
               ) : (
-                <ActionItemsView actionItems={actionItems} setActionItems={setActionItems} meetings={meetings} isAdmin={isAdmin} />
+                <ActionItemsView actionItems={actionItems} setActionItems={setActionItems} meetings={meetings} isAdmin={isAdmin} onNotify={addAuditNotif} />
               )}
             </>
           )}
@@ -728,10 +694,10 @@ export default function Administration() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
               {[
                 { icon: '', title: 'Correspondence Log', desc: 'Complete log of all outgoing and incoming letters with status and dates.', color: '#005172' },
-                { icon: '', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#EA580C' },
-                { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#1A6B4A' },
-                { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#6E6A28' },
-                { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#4B471A' },
+                { icon: '', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#C46A35' },
+                { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#2E6B4F' },
+                { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#7A3B15' },
+                { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#13262D' },
                 { icon: '', title: 'Export All Reports', desc: 'Download comprehensive reports in PDF or Excel format.', color: '#A85622' },
               ].map(r => (
                 <div key={r.title} className="card-sm" style={{ cursor: 'pointer', textAlign: 'center', padding: 28, borderTop: `3px solid ${r.color}` }}
@@ -750,12 +716,14 @@ export default function Administration() {
               description: `${m.time} · ${m.location} · ${m.organizer}`,
             }))} eventTypes={[
               { type: 'Meeting', color: '#005172', icon: '' },
-              { type: 'Approval', color: '#EA580C', icon: '' },
-              { type: 'Letter', color: '#1A6B4A', icon: '' },
-              { type: 'Document', color: '#6E6A28', icon: '' },
+              { type: 'Approval', color: '#C46A35', icon: '' },
+              { type: 'Letter', color: '#2E6B4F', icon: '' },
+              { type: 'Document', color: '#7A3B15', icon: '' },
               { type: 'Task', color: '#A85622', icon: '' },
             ]} />
           )}
+          {view === 'my-budget' && <EnterpriseBudgetModule noHeader department="Administration" />}
+          {view === 'work-reports' && <MyWorkReports />}
         </div>
       </div>
 
@@ -777,6 +745,390 @@ export default function Administration() {
 }
 
 /* ── Letter List (Table RTL) ── */
+/* ── Incoming Letters Register ──
+ * Same 13-facet filter engine, bilingual toolbar, sortable register table and
+ * filtered Excel/PDF exports as the Outgoing Letters view — running over the
+ * real stored incoming records, with the review actions preserved.
+ */
+function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onMarkSent, onEdit }: {
+  items: AdminLetter[]; isManager: boolean; onApprove: (id: string) => void; onReject: (id: string) => void;
+  onReturn: (id: string) => void; onMarkSent: (id: string) => void; onEdit: (id: string) => void;
+}) {
+  const { currentUser, lang } = useERP();
+  const isAr = lang === 'ar';
+  const [advFilters, setAdvFilters] = useState<LetterFilters>(() => ({ ...EMPTY_FILTERS }));
+  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [busy, setBusy] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const toggleSort = (key: SortKey) => {
+    setSort(prev => prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'date' ? 'desc' : 'asc' });
+    setPage(1);
+  };
+  const onFiltersChange = (next: LetterFilters) => { setAdvFilters(next); setPage(1); };
+
+  // Dropdown options derived from the real records, not hardcoded lists.
+  const deptOptions = useMemo(() => {
+    const s = new Set<string>();
+    items.forEach(l => { if (l.senderDept) s.add(l.senderDept); });
+    return Array.from(s).sort();
+  }, [items]);
+  const empOptions = useMemo(() => {
+    const s = new Set<string>();
+    items.forEach(l => { if (l.assignTo) s.add(l.assignTo); });
+    return Array.from(s).sort();
+  }, [items]);
+  const authorOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    items.forEach(l => { if (l.createdBy) m.set(l.createdBy, l.createdByName || l.createdBy); });
+    return Array.from(m, ([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [items]);
+
+  // Apply the shared advanced filters against the real stored records
+  // (incl. the confidential RBAC gate inside the engine).
+  const filtered = useMemo(
+    () => applyLetterFilters(items as unknown as AdvancedLetter[], advFilters, { role: currentUser?.role }),
+    [items, advFilters, currentUser?.role],
+  );
+  const sorted = useMemo(() => sortLetters(filtered, sort), [filtered, sort]);
+  const { rows, total, pageCount } = useMemo(() => paginate(sorted, page, pageSize), [sorted, page, pageSize]);
+  const safePage = Math.min(page, pageCount);
+
+  // KPI tiles, computed over the whole filtered set.
+  const stats = useMemo(() => ({
+    total: filtered.length,
+    approved: filtered.filter(l => l.status === 'Approved').length,
+    pending: filtered.filter(l => l.status === 'Pending Manager Approval').length,
+    high: filtered.filter(l => l.priority === 'High' || l.priority === 'Urgent').length,
+  }), [filtered]);
+
+  // ── Filtered exports (same filter set as the table) ──
+  const exportExcel = async () => {
+    setExportError('');
+    const data = sorted;
+    if (!data.length) { setExportError(isAr ? 'لا يوجد ما يمكن تصديره — لا توجد خطابات مطابقة للفلاتر الحالية.' : 'Nothing to export — no letters match the current filters.'); return; }
+    setBusy(true);
+    try {
+      const XLSX = await import('xlsx');
+      const aoa = [
+        isAr
+          ? ['#', 'رقم المرجع', 'الموضوع', 'الجهة', 'المرسل', 'التاريخ', 'الأولوية', 'الحالة', 'مرفقات']
+          : ['#', 'Reference No.', 'Subject', 'Party', 'Sender', 'Date', 'Priority', 'Status', 'Attachments'],
+        ...data.map((l, i) => [
+          i + 1, l.letterNo || l.referenceNo || '', l.subject, l.senderDept || '', l.senderName || '',
+          l.date, l.priority, l.status, l.attachments.length,
+        ]),
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{ wch: 4 }, { wch: 14 }, { wch: 44 }, { wch: 18 }, { wch: 20 }, { wch: 12 }, { wch: 10 }, { wch: 22 }, { wch: 10 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, isAr ? 'الخطابات الواردة' : 'Incoming Letters');
+      XLSX.writeFile(wb, `incoming-letters-filtered-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch { setExportError(isAr ? 'تعذّر إنشاء ملف Excel.' : 'Failed to create Excel file.'); }
+    finally { setBusy(false); }
+  };
+
+  const exportPdf = async () => {
+    setExportError('');
+    const data = sorted;
+    if (!data.length) { setExportError(isAr ? 'لا يوجد ما يمكن تصديره — لا توجد خطابات مطابقة للفلاتر الحالية.' : 'Nothing to export — no letters match the current filters.'); return; }
+    setBusy(true);
+    try {
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF({ format: 'a4', unit: 'mm', orientation: 'landscape' });
+      doc.setFontSize(14);
+      doc.text(`${isAr ? 'الخطابات الواردة' : 'Incoming Letters'}${isFilterActive(advFilters) ? (isAr ? ' - مفلتر' : ' - Filtered') : ''}`, 14, 14);
+      doc.setFontSize(8);
+      doc.text(`${isAr ? 'تم إنشاؤه' : 'Generated'} ${isAr ? new Date().toLocaleDateString('ar-AE') : new Date().toLocaleString()} - ${data.length}`, 14, 19);
+      let y = 26;
+      doc.setFontSize(9);
+      doc.text('#', 14, y); doc.text(isAr ? 'المرجع' : 'No.', 20, y); doc.text(isAr ? 'الموضوع' : 'Subject', 48, y);
+      doc.text(isAr ? 'الجهة' : 'Party', 130, y); doc.text(isAr ? 'المرسل' : 'Sender', 168, y);
+      doc.text(isAr ? 'التاريخ' : 'Date', 205, y); doc.text(isAr ? 'الحالة' : 'Status', 232, y); doc.text(isAr ? 'الأولوية' : 'Priority', 262, y);
+      y += 2; doc.setDrawColor(180); doc.line(14, y, 283, y); y += 5;
+      doc.setFontSize(8);
+      data.forEach((l, i) => {
+        if (y > 195) { doc.addPage(); y = 20; }
+        doc.text(String(i + 1), 14, y);
+        doc.text(String(l.letterNo || l.referenceNo || ''), 20, y);
+        doc.text(String(l.subject || '').slice(0, 46), 48, y);
+        doc.text(String(l.senderDept || '').slice(0, 22), 130, y);
+        doc.text(String(l.senderName || '').slice(0, 20), 168, y);
+        doc.text(String(l.date || ''), 205, y);
+        doc.text(String(l.status || '').slice(0, 16), 232, y);
+        doc.text(String(l.priority || ''), 262, y);
+        y += 5;
+      });
+      doc.save(`incoming-letters-filtered-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch { setExportError(isAr ? 'تعذّر إنشاء ملف PDF.' : 'Failed to create PDF file.'); }
+    finally { setBusy(false); }
+  };
+
+  const printLetter = (l: AdminLetter) => {
+    printContent(`${isAr ? 'خطاب وارد' : 'Incoming'}: ${l.subject}`, `
+      <div class="section"><h3>${isAr ? 'تفاصيل الخطاب' : 'Letter Details'}</h3>
+      <table><tr><td style="width:140px;font-weight:600">${isAr ? 'رقم الخطاب' : 'Letter No'}</td><td>${l.letterNo}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'التاريخ' : 'Date'}</td><td>${l.date}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'النوع' : 'Type'}</td><td>${l.type} · ${l.direction}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'رقم المرجع' : 'Reference'}</td><td>${l.referenceNo || '—'}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'الأولوية' : 'Priority'}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'الحالة' : 'Status'}</td><td><span class="badge badge-${l.status === 'Approved' || l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'من' : 'From'}</td><td>${l.senderName || l.createdByName || ''}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'الجهة' : 'Party'}</td><td>${l.senderDept || ''}</td></tr>
+      <tr><td style="font-weight:600">${isAr ? 'إلى' : 'To'}</td><td>${l.recipient}</td></tr>
+      ${l.assignTo ? `<tr><td style="font-weight:600">${isAr ? 'مسند إلى' : 'Assigned'}</td><td>${l.assignTo}</td></tr>` : ''}
+      ${l.approvedBy ? `<tr><td style="font-weight:600">${isAr ? 'اعتمد من' : 'Approved By'}</td><td>${l.approvedBy} ${isAr ? 'بتاريخ' : 'on'} ${l.approvalDate}</td></tr>` : ''}
+      ${l.sentDate ? `<tr><td style="font-weight:600">${isAr ? 'تاريخ الإرسال' : 'Sent Date'}</td><td>${l.sentDate}</td></tr>` : ''}
+      </table></div>
+      ${l.description ? `<div class="section"><h3>${isAr ? 'الوصف' : 'Description'}</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
+      ${l.attachments.length ? `<div class="section"><h3>${isAr ? `المرفقات (${l.attachments.length})` : `Attachments (${l.attachments.length})`}</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
+      ${l.comments.length ? `<div class="section"><h3>${isAr ? `التعليقات (${l.comments.length})` : `Comments (${l.comments.length})`}</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
+    `);
+  };
+
+  const openLetter = rows.find(l => l.id === openId) || null;
+
+  return <div>
+    {/* Advanced filter toolbar — same component as the Outgoing view */}
+    <FilterToolbar
+      filters={advFilters}
+      onChange={onFiltersChange}
+      departments={deptOptions}
+      employees={empOptions}
+      authors={authorOptions}
+      showDirection={false}
+      resultCount={total}
+      totalCount={items.length}
+      isAr={isAr}
+      rightSlot={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <label style={{ fontSize: 10, color: 'var(--text-sub)', fontWeight: 600 }}>{isAr ? 'صفوف' : 'Rows'}</label>
+          <select className="form-select" style={{ width: 72, fontSize: 11, padding: '6px 8px', height: 34, boxSizing: 'border-box' }} value={pageSize} aria-label="Page size" onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>
+            {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }} disabled={busy} onClick={exportExcel}>{busy ? '…' : '📊 Excel'}</button>
+          <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }} disabled={busy} onClick={exportPdf}>{busy ? '…' : '📄 PDF'}</button>
+        </div>
+      </div>}
+    />
+
+    {exportError && <div style={{ marginBottom: 10, padding: '8px 12px', borderRadius: 6, background: '#A32A2215', color: '#A32A22', fontSize: 11 }}>{exportError}</div>}
+    {busy && <div style={{ marginBottom: 10, fontSize: 11, color: 'var(--text-sub)' }}>{isAr ? 'جارٍ تحضير الملف…' : 'Preparing file…'}</div>}
+
+    {total === 0 ? (
+      <div className="placeholder">
+        <div className="ph-title">{isFilterActive(advFilters) ? (isAr ? 'لا توجد نتائج مطابقة للفلاتر' : 'No letters match your filters') : (isAr ? 'لا توجد خطابات واردة' : 'No incoming letters')}</div>
+        {isFilterActive(advFilters) && <div className="ph-sub">{isAr ? 'جرّب تعديل الفلاتر أو إعادة تعيينها.' : 'Try adjusting or resetting the filters.'}</div>}
+      </div>
+    ) : (
+      <div className={isAr ? 'corr rtl' : 'corr ltr'}>
+        {/* KPI tiles */}
+        <div className="corr-kpis">
+          {[
+            { label: isAr ? 'الإجمالي' : 'Total', value: stats.total, color: '#005172' },
+            { label: isAr ? 'معتمدة' : 'Approved', value: stats.approved, color: '#2E6B4F' },
+            { label: isAr ? 'قيد الاعتماد' : 'Pending review', value: stats.pending, color: '#A85622' },
+            { label: isAr ? 'أولوية عالية' : 'High priority', value: stats.high, color: '#8A6D3B' },
+          ].map(k => (
+            <div key={k.label} className="corr-kpi" style={{ borderInlineStartColor: k.color }}>
+              <b>{k.value}</b>
+              <span>{k.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <div className="corr-card">
+          <div className="corr-scroll">
+            <table className="corr-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 36, textAlign: 'center' }}>#</th>
+                  <SortableTh label={isAr ? 'الموضوع' : 'Subject'} k="subject" sort={sort} onSort={toggleSort} style={{ width: 'auto' }} />
+                  <th style={{ width: 46, textAlign: 'center' }}>{isAr ? 'مرفق' : 'Attach.'}</th>
+                  <SortableTh label={isAr ? 'الجهة' : 'Party'} k="recipient" sort={sort} onSort={toggleSort} style={{ width: 110 }} />
+                  <SortableTh label={isAr ? 'رقم المرجع' : 'Reference No.'} k="letterNo" sort={sort} onSort={toggleSort} style={{ width: 100, textAlign: 'center' }} />
+                  <SortableTh label={isAr ? 'التاريخ' : 'Date'} k="date" sort={sort} onSort={toggleSort} style={{ width: 86, textAlign: 'center' }} />
+                  <SortableTh label={isAr ? 'الأولوية' : 'Priority'} k="priority" sort={sort} onSort={toggleSort} style={{ width: 76, textAlign: 'center' }} />
+                  <SortableTh label={isAr ? 'الحالة' : 'Status'} k="status" sort={sort} onSort={toggleSort} style={{ width: 110, textAlign: 'center' }} />
+                  <th style={{ width: 130, textAlign: 'center' }}>{isAr ? 'الإجراءات' : 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((l, idx) => {
+                  const late = isOverdue(l as unknown as Parameters<typeof isOverdue>[0]);
+                  return (
+                    <Fragment key={l.id}>
+                      <tr
+                        className={openId === l.id ? 'corr-open' : undefined}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setOpenId(openId === l.id ? null : l.id)}
+                      >
+                        <td className="corr-n" style={{ textAlign: 'center' }}>{(safePage - 1) * pageSize + idx + 1}</td>
+
+                        <td className="corr-subj">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {(l as unknown as AdvancedLetter).isConfidential && <span title={isAr ? 'سري' : 'Confidential'}>🔒</span>}
+                            <span>{l.subject || (isAr ? 'بدون موضوع' : 'Untitled')}</span>
+                          </div>
+                        </td>
+
+                        <td style={{ textAlign: 'center' }}>
+                          {l.attachments.length > 0
+                            ? <button type="button" className="corr-clip" title={`${l.attachments.length} ${isAr ? 'مرفق' : 'attachment(s)'}`} onClick={e => { e.stopPropagation(); setOpenId(l.id); }}>📎</button>
+                            : <span className="corr-muted">—</span>}
+                        </td>
+
+                        <td className="corr-org">{l.senderName || l.createdByName || '—'}</td>
+
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="corr-ref" title={l.letterNo}>{l.letterNo || l.referenceNo || '—'}</span>
+                        </td>
+
+                        <td style={{ textAlign: 'center' }}>
+                          <span className="corr-date">{l.date || '—'}</span>
+                          {l.dueDate && (
+                            <div className={late ? 'corr-due-late' : 'corr-muted'} style={{ fontSize: 10, marginTop: 2 }}>
+                              {late ? '⚠ ' : ''}{isAr ? 'استحقاق' : 'Due'} {l.dueDate}
+                            </div>
+                          )}
+                        </td>
+
+                        <td style={{ textAlign: 'center' }}><span className={`corr-badge ${corrPriorityClass(l.priority)}`}>{corrPriorityLabel(l.priority, isAr)}</span></td>
+                        <td style={{ textAlign: 'center' }}><span className={`corr-badge ${corrStatusClass(l.status)}`}>{corrStatusLabel(l.status, isAr)}</span></td>
+
+                        <td style={{ textAlign: 'center' }}>
+                          <div className="corr-acts">
+                            <button type="button" className="corr-ic" title={isAr ? 'عرض' : 'View'} onClick={e => { e.stopPropagation(); setOpenId(openId === l.id ? null : l.id); }}>👁</button>
+                            <button type="button" className="corr-ic" title={isAr ? 'طباعة' : 'Print'} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨</button>
+                            <button type="button" className="corr-ic" title={isAr ? 'تعديل' : 'Edit'} onClick={e => { e.stopPropagation(); onEdit(l.id); }}>✎</button>
+                            {isManager && l.status === 'Pending Manager Approval' && (
+                              <button type="button" className="corr-ic" style={{ color: '#2E6B4F' }} title={isAr ? 'اعتماد' : 'Approve'} onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓</button>
+                            )}
+                            {isManager && l.status === 'Pending Manager Approval' && (
+                              <button type="button" className="corr-ic corr-danger" title={isAr ? 'رفض' : 'Reject'} onClick={e => { e.stopPropagation(); onReject(l.id); }}>✕</button>
+                            )}
+                            {isManager && l.status === 'Pending Manager Approval' && (
+                              <button type="button" className="corr-ic" style={{ color: '#C46A35' }} title={isAr ? 'إعادة للتصحيح' : 'Return'} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩</button>
+                            )}
+                            {l.status === 'Approved' && !l.sentDate && (
+                              <button type="button" className="corr-ic" style={{ color: '#005172' }} title={isAr ? 'تعيين مرسل' : 'Mark sent'} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤</button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+
+                      {openId === l.id && (
+                        <tr>
+                          <td colSpan={9} style={{ padding: 0, background: 'var(--bg2, #fafafa)', borderBottom: '1px solid var(--border)' }}>
+                            <div style={{ padding: '12px 14px' }}>
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 10, marginBottom: 10 }}>
+                                {[
+                                  { k: isAr ? 'رقم الخطاب' : 'Letter No', v: l.letterNo },
+                                  { k: isAr ? 'التاريخ' : 'Date', v: l.date },
+                                  { k: isAr ? 'النوع' : 'Type', v: `${l.type} · ${l.direction}` },
+                                  { k: isAr ? 'رقم المرجع' : 'Reference', v: l.referenceNo || '—' },
+                                  { k: isAr ? 'الجهة' : 'Party', v: l.senderDept || '—' },
+                                  { k: isAr ? 'إلى' : 'To', v: l.recipient },
+                                  ...(l.assignTo ? [{ k: isAr ? 'مسند إلى' : 'Assigned', v: l.assignTo }] : []),
+                                  ...(l.approvedBy ? [{ k: isAr ? 'اعتمد من' : 'Approved by', v: `${l.approvedBy}${l.approvalDate ? ` · ${l.approvalDate}` : ''}` }] : []),
+                                  ...(l.sentDate ? [{ k: isAr ? 'تاريخ الإرسال' : 'Sent date', v: l.sentDate }] : []),
+                                ].map((m, i) => (
+                                  <div key={i} style={{ fontSize: 10 }}>
+                                    <span style={{ fontWeight: 600, color: 'var(--text-sub)', display: 'block' }}>{m.k}</span>
+                                    <span style={{ fontSize: 12 }}>{m.v}</span>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {l.description && (
+                                <div style={{ marginBottom: 10 }}>
+                                  <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'الوصف' : 'Description'}</div>
+                                  <div style={{ fontSize: 11, lineHeight: 1.6, whiteSpace: 'pre-wrap', padding: 8, background: 'var(--input-bg)', borderRadius: 6, maxHeight: 150, overflow: 'auto' }}>{l.description}</div>
+                                </div>
+                              )}
+
+                              {l.attachments.length > 0 && <div style={{ marginBottom: 10 }}>
+                                <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'المرفقات' : 'Attachments'}</div>
+                                {l.attachments.map((a, i) => <div key={i} style={{ fontSize: 9, padding: '2px 0', display: 'flex', alignItems: 'center', gap: 6 }}>📎 {a.name}
+                                  {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: '#005172', fontSize: 9, fontWeight: 600, textDecoration: 'underline' }}>{isAr ? 'فتح' : 'Open'}</a>}
+                                </div>)}
+                              </div>}
+
+                              {l.comments.length > 0 && <div style={{ marginBottom: 10 }}>
+                                <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'التعليقات' : 'Comments'}</div>
+                                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 9 }}>
+                                  {l.comments.map((c, ci) => <div key={c.id || ci} style={{ padding: '2px 0', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+                                    <span style={{ color: '#005172', fontWeight: 600 }}>{c.userName}</span>
+                                    <span style={{ color: 'var(--text-sub)' }}>{c.text}</span>
+                                    <span style={{ color: 'var(--muted)' }}>{c.date}</span>
+                                  </div>)}
+                                </div>
+                              </div>}
+
+                              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨 {isAr ? 'طباعة PDF' : 'Print PDF'}</button>
+                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓ {isAr ? 'اعتماد' : 'Approve'}</button>}
+                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={e => { e.stopPropagation(); onReject(l.id); }}>✕ {isAr ? 'رفض' : 'Reject'}</button>}
+                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C46A35', color: '#fff' }} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩ {isAr ? 'إعادة للتصحيح' : 'Return'}</button>}
+                                {l.status === 'Approved' && !l.sentDate && <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤ {isAr ? 'تعيين مرسل' : 'Mark sent'}</button>}
+                                <button className="btn-sm" onClick={e => { e.stopPropagation(); onEdit(l.id); }}>✎ {isAr ? 'تعديل' : 'Edit'}</button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Footer: count + numbered pagination */}
+          <div className="corr-foot">
+            <span>{isAr ? 'عرض' : 'Showing'} <strong style={{ color: 'var(--text-main)' }}>{rows.length}</strong> {isAr ? 'من' : 'of'} <strong style={{ color: 'var(--text-main)' }}>{total}</strong> {isAr ? 'خطاب' : 'letters'}{total !== items.length ? ` (${isAr ? 'من إجمالي' : 'of'} ${items.length})` : ''}</span>
+            {pageCount > 1 && (
+              <div className="corr-pg">
+                <button disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>
+                <button disabled={safePage <= 1} onClick={() => setPage(p => Math.max(1, p - 1))} aria-label="Previous">‹</button>
+                {pageWindow(safePage, pageCount).map((p, i) => (
+                  p === -1
+                    ? <span key={`gap${i}`} style={{ alignSelf: 'center', color: 'var(--text-sub)', padding: '0 2px' }}>…</span>
+                    : <button key={p} className={p === safePage ? 'on' : undefined} onClick={() => setPage(p)} aria-label={`Page ${p}`}>{p}</button>
+                ))}
+                <button disabled={safePage >= pageCount} onClick={() => setPage(p => Math.min(pageCount, p + 1))} aria-label="Next">›</button>
+                <button disabled={safePage >= pageCount} onClick={() => setPage(pageCount)} aria-label="Last page">»</button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    )}
+  </div>;
+}
+
+/** Sortable bilingual header cell for the incoming register table. */
+function SortableTh({ label, k, sort, onSort, style }: { label: string; k: SortKey; sort: SortState; onSort: (k: SortKey) => void; style?: React.CSSProperties }) {
+  const active = sort.key === k;
+  return (
+    <th
+      className={`sortable${active ? ' on' : ''}`}
+      onClick={() => onSort(k)}
+      aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      title={label}
+      style={style}
+    >
+      {label}
+      <span className="corr-arrow">{active ? (sort.dir === 'asc' ? '▲' : '▼') : '▲'}</span>
+    </th>
+  );
+}
+
 function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkSent, onEdit }: {
   letters: AdminLetter[]; isManager: boolean; onApprove: (id: string) => void; onReject: (id: string) => void;
   onReturn: (id: string) => void; onMarkSent: (id: string) => void; onEdit: (id: string) => void;
@@ -838,13 +1190,13 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
                       ${l.comments.length ? `<div class="section"><h3>Comments (${l.comments.length})</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
                     `)} title="طباعة"></button>
                     {l.status === 'Approved' && !l.sentDate && (
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => onMarkSent(l.id)} title="تعيين مرسل"></button>
+                      <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => onMarkSent(l.id)} title="تعيين مرسل"></button>
                     )}
                     {isManager && l.status === 'Pending Manager Approval' && (
                       <>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => onApprove(l.id)} title="اعتماد"></button>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#B83030', color: '#B83030' }} onClick={() => onReject(l.id)} title="رفض"></button>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#EA580C', color: '#EA580C' }} onClick={() => onReturn(l.id)} title="إعادة"></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => onApprove(l.id)} title="اعتماد"></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#A32A22', color: '#A32A22' }} onClick={() => onReject(l.id)} title="رفض"></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#C46A35', color: '#C46A35' }} onClick={() => onReturn(l.id)} title="إعادة"></button>
                       </>
                     )}
                   </div>
@@ -977,6 +1329,7 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
 
 /* ── Incoming Letter Form ── */
 function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter | null; onSave: (l: AdminLetter) => void; onClose: () => void }) {
+  const ORG_DEPARTMENTS = useAdminDeptNames(STATIC_ORG_DEPARTMENTS);
   const [subject, setSubject] = useState(editLetter?.subject || '');
   const [senderName, setSenderName] = useState(editLetter?.senderName || '');
   const [refNo, setRefNo] = useState(editLetter?.referenceNo || '');
@@ -1026,9 +1379,12 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
 
 /* ── Meeting Form (Enhanced) ── */
 function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeeting | null; onSave: (m: AdminMeeting) => void; onClose: () => void }) {
+  const ORG_DEPARTMENTS = useAdminDeptNames(STATIC_ORG_DEPARTMENTS);
   const [title, setTitle] = useState(editMeeting?.title || '');
   const [date, setDate] = useState(editMeeting?.date || today());
   const [time, setTime] = useState(editMeeting?.time || '10:00');
+  const [endTime, setEndTime] = useState(editMeeting?.endTime || '');
+  const [chairperson, setChairperson] = useState(editMeeting?.chairperson || '');
   const [location, setLocation] = useState(editMeeting?.location || '');
   const [onlineLink, setOnlineLink] = useState(editMeeting?.onlineLink || '');
   const [meetingType, setMeetingType] = useState<'Internal' | 'External' | 'Online'>(editMeeting?.meetingType || 'Internal');
@@ -1050,13 +1406,17 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
     if (!title || !date || !time) return;
     const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
     onSave({
+      // Preserve minutes/agenda/workflow data already on the record
+      ...editMeeting,
       id: editMeeting?.id || '',
-      title, date, time, location, onlineLink, meetingType, priority, department,
+      title, date, time, endTime, chairperson, location, onlineLink, meetingType, priority, department,
       organizer: editMeeting?.organizer || '',
       participants: participants.split(',').map(p => p.trim()).filter(Boolean),
       agenda,
       notes: description,
-      attachments: [...files, ...filesB, ...filesC],
+      attachments: editMeeting?.attachments?.length || [...files, ...filesB, ...filesC].length
+        ? [...(editMeeting?.attachments || []), ...files, ...filesB, ...filesC]
+        : [],
       status: editMeeting?.status || 'Scheduled',
       attendance: editMeeting?.attendance || [],
       reminderSent: editMeeting?.reminderSent || false,
@@ -1078,7 +1438,10 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
           <div className="form-group"><label className="form-label">Title *</label><input className="form-input" value={title} onChange={e => setTitle(e.target.value)} required /></div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Date *</label><input className="form-input" type="date" value={date} onChange={e => setDate(e.target.value)} required /></div>
-            <div className="form-group"><label className="form-label">Time *</label><input className="form-input" type="time" value={time} onChange={e => setTime(e.target.value)} required /></div>
+            <div className="form-group" style={{ display: 'flex', gap: 8 }}>
+              <div style={{ flex: 1 }}><label className="form-label">Start Time *</label><input className="form-input" type="time" value={time} onChange={e => setTime(e.target.value)} required /></div>
+              <div style={{ flex: 1 }}><label className="form-label">End Time</label><input className="form-input" type="time" value={endTime} onChange={e => setEndTime(e.target.value)} /></div>
+            </div>
           </div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Meeting Type</label>
@@ -1105,6 +1468,7 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
             </div>
             <div className="form-group"><label className="form-label">Participants (comma-separated)</label><input className="form-input" value={participants} onChange={e => setParticipants(e.target.value)} placeholder="Name1, Name2" /></div>
           </div>
+          <div className="form-group"><label className="form-label">Chairperson</label><input className="form-input" value={chairperson} onChange={e => setChairperson(e.target.value)} placeholder="Person chairing the meeting" /></div>
           <div className="form-group"><label className="form-label">Agenda</label><textarea className="form-input" value={agenda} onChange={e => setAgenda(e.target.value)} rows={3} /></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} /></div>
           <div className="form-row">
@@ -1183,9 +1547,13 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
 }
 
 /* ── Mini Meetings ── */
-function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMinutes, onEdit, onAdd }: {
+function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM, allActionItems, privileged, onEdit, onAdd }: {
   meetings: AdminMeeting[]; isAdmin: boolean; statusFlow: Record<string, string[]>;
-  onStatusChange: (id: string, s: string) => void; onSaveMinutes: (id: string, minutes: string, attachments: AdminAttachment[]) => void;
+  onStatusChange: (id: string, s: string) => void;
+  onSaveMoM: (meeting: AdminMeeting, actionsForThisMeeting: AdminActionItem[]) => void;
+  allActionItems: AdminActionItem[];
+  /** Confidential meetings are only visible to privileged (manager+) users. */
+  privileged: boolean;
   onEdit: (id: string) => void; onAdd: () => void;
 }) {
   const today = new Date();
@@ -1195,16 +1563,17 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
   const [filterStatus, setFilterStatus] = useState('');
   const [detailMeeting, setDetailMeeting] = useState<AdminMeeting | null>(null);
   const [minutesEdit, setMinutesEdit] = useState<AdminMeeting | null>(null);
-  const [minutesText, setMinutesText] = useState('');
-  const [files, setFiles] = useState<Attachment[]>([]);
+
+  // Confidentiality gate: hide restricted meetings from non-privileged roles.
+  const visible = useMemo(() => meetings.filter(m => !m.confidential || privileged), [meetings, privileged]);
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const getStatusColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[s] || '#888');
+  const getStatusColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#006B97', 'In Progress': '#C46A35', Completed: '#2E6B4F', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#A32A22' }[s] || '#888');
 
   const meetingDates = useMemo(() => {
     const map = new Map<string, AdminMeeting[]>();
-    meetings.filter(m => {
+    visible.filter(m => {
       const d = new Date(m.date);
       return d.getMonth() === calMonth && d.getFullYear() === calYear;
     }).forEach(m => {
@@ -1212,15 +1581,22 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
       map.get(m.date)!.push(m);
     });
     return map;
-  }, [meetings, calMonth, calYear]);
+  }, [visible, calMonth, calYear]);
 
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const firstDay = new Date(calYear, calMonth, 1).getDay();
 
-  const selectedMeetings = meetings
+  const selectedMeetings = visible
     .filter(m => selectedDate ? m.date === selectedDate : (new Date(m.date).getMonth() === calMonth && new Date(m.date).getFullYear() === calYear))
     .filter(m => !filterStatus || m.status === filterStatus)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+  // If the current month has no meetings (and no specific date is picked),
+  // fall back to listing ALL meetings so details and minutes stay reachable.
+  const fallbackAll = !selectedDate && selectedMeetings.length === 0;
+  const displayMeetings = fallbackAll
+    ? visible.filter(m => !filterStatus || m.status === filterStatus).sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time))
+    : selectedMeetings;
 
   return (
     <>
@@ -1239,8 +1615,8 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
           <button className="btn-sm" onClick={() => { const d = new Date(); setCalMonth(d.getMonth()); setCalYear(d.getFullYear()); setSelectedDate(null); }}>Today</button>
           <button className="btn-sm" onClick={() => printContent('Meetings Calendar', `
             <table><thead><tr><th>Title</th><th>Date</th><th>Time</th><th>Location</th><th>Organizer</th><th>Participants</th><th>Status</th></tr></thead>
-            <tbody>${meetings.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time}</td><td>${m.location}</td><td>${m.organizer}</td><td>${m.participants.length}</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>`).join('')}</tbody></table>
-            <div class="section"><h3>Summary</h3><p style="font-size:13px">Total: ${meetings.length} · Upcoming: ${meetings.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${meetings.filter(m => m.status === 'Completed').length} · Cancelled: ${meetings.filter(m => m.status === 'Cancelled').length}</p></div>
+            <tbody>${visible.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time}</td><td>${m.location}</td><td>${m.organizer}</td><td>${m.participants.length}</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>`).join('')}</tbody></table>
+            <div class="section"><h3>Summary</h3><p style="font-size:13px">Total: ${visible.length} · Upcoming: ${visible.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${visible.filter(m => m.status === 'Completed').length} · Cancelled: ${visible.filter(m => m.status === 'Cancelled').length}</p></div>
           `)}></button>
           <button className="btn-primary" onClick={onAdd}>+ Schedule</button>
         </div>
@@ -1290,13 +1666,18 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="card" style={{ maxHeight: 500, overflowY: 'auto' }}>
             <div className="card-title" style={{ position:'sticky', top:0, background:'var(--card)', zIndex:1, paddingBottom:8 }}>
-              {selectedDate ? ` ${selectedDate}` : ` ${monthNames[calMonth]}`}
+              {selectedDate ? ` ${selectedDate}` : fallbackAll ? 'All Meetings' : ` ${monthNames[calMonth]}`}
             </div>
-            {selectedMeetings.length === 0 ? (
+            {fallbackAll && (
+              <div style={{ padding:'8px 12px 2px', fontSize:10, color:'var(--muted)' }}>
+                No meetings in {monthNames[calMonth]} — showing all {displayMeetings.length}, most recent first
+              </div>
+            )}
+            {displayMeetings.length === 0 ? (
               <div style={{ textAlign:'center', padding:24, fontSize:12, color:'var(--muted)' }}>
                 {selectedDate ? 'No meetings on this date' : 'No meetings this month'}
               </div>
-            ) : selectedMeetings.map(m => (
+            ) : displayMeetings.map(m => (
               <div key={m.id} onClick={() => setDetailMeeting(m)} style={{ cursor:'pointer', padding:10, borderRadius:8, marginBottom:8, background:'var(--row-hover)', border:'1px solid var(--border)', borderLeft:`3px solid ${getStatusColor(m.status)}` }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:4 }}>
                   <div><span style={{ fontSize:12, fontWeight:700, color:'var(--text-main)' }}>{m.title}</span></div>
@@ -1357,6 +1738,8 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Department</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.department || 'Administration'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Reminder</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Recurrence</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.recurrence || 'None'}</td></tr>
+                  {detailMeeting.refNo && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>MoM Ref</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.refNo}{detailMeeting.chairperson ? <> · Chair: {detailMeeting.chairperson}</> : null}{detailMeeting.endTime ? <> · Ends {detailMeeting.endTime}</> : null}{detailMeeting.confidential ? <> · <span className="badge badge-red" style={{ fontSize: 9 }}>Confidential</span></> : null}</td></tr>}
+                  {detailMeeting.mom && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Minutes Status</td><td style={{ padding:'6px 10px' }}><span className={`badge ${detailMeeting.mom.status === 'Approved' || detailMeeting.mom.status === 'Finalized' ? 'badge-green' : detailMeeting.mom.status === 'Submitted for Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 9 }}>{detailMeeting.mom.status}</span></td></tr>}
                 </tbody>
               </table>
               {detailMeeting.agenda && (
@@ -1398,13 +1781,11 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
               <div className="form-actions" style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={() => {
                   setMinutesEdit(detailMeeting);
-                  setMinutesText(detailMeeting.minutes || detailMeeting.notes || '');
-                  setFiles([]);
-                }}>📝 Meeting Minutes</button>
+                }}>📝 Minutes of Meeting</button>
                 {isAdmin && (statusFlow[detailMeeting.status] || []).map(nextStatus => (
                   <button key={nextStatus} type="button" className="btn-sm" style={{
-                    fontSize: 10, borderColor: nextStatus === 'Cancelled' ? '#B83030' : '#005172',
-                    color: nextStatus === 'Cancelled' ? '#B83030' : '#005172',
+                    fontSize: 10, borderColor: nextStatus === 'Cancelled' ? '#A32A22' : '#005172',
+                    color: nextStatus === 'Cancelled' ? '#A32A22' : '#005172',
                   }} onClick={() => { onStatusChange(detailMeeting.id, nextStatus); setDetailMeeting(null); }}>
                     → {nextStatus}
                   </button>
@@ -1416,69 +1797,36 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMin
       )}
 
       {minutesEdit && (
-        <div className="modal-overlay" onClick={() => setMinutesEdit(null)}>
-          <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head">
-              <div className="form-title"> Meeting Minutes — {minutesEdit.title}</div>
-              <button className="form-close" onClick={() => setMinutesEdit(null)}>✕</button>
-            </div>
-            <div className="form-body">
-              <table style={{ width:'100%', borderCollapse:'collapse' }}>
-                <tbody>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)', width:130 }}>Title</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.title}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Date</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.date}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:13 }}>{minutesEdit.time || '—'}</td></tr>
-                </tbody>
-              </table>
-
-              {minutesEdit.attachments.length > 0 && (
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ fontWeight:700, fontSize:12, marginBottom:4 }}>Attachments ({minutesEdit.attachments.length})</div>
-                  <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
-                    {minutesEdit.attachments.map((a, i) => (
-                      <div key={i} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'6px 10px', background:'var(--row-hover)', borderRadius:6 }}>
-                        <span style={{ fontSize:12 }}>{a.name}</span>
-                        <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration:'none', fontSize:10, padding:'4px 10px', background:'#005172', color:'#fff', borderRadius:4 }}>Open</a>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="form-group" style={{ marginTop: 10 }}>
-                <label className="form-label">Minutes</label>
-                <textarea className="form-input" value={minutesText} onChange={e => setMinutesText(e.target.value)} rows={8} placeholder="Write meeting minutes here..." style={{ minHeight: 150 }} />
-              </div>
-
-              <FileUpload files={files} setFiles={setFiles} />
-
-              <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setMinutesEdit(null)}>Cancel</button>
-                <button type="button" className="btn-submit" onClick={() => {
-                  if (minutesEdit) {
-                    const newAttachments = files.map(f => ({ name: f.name, type: f.type, size: f.size, url: '' }));
-                    onSaveMinutes(minutesEdit.id, minutesText, newAttachments);
-                    setMinutesEdit(null);
-                    setFiles([]);
-                  }
-                }}>Save Minutes</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MinutesOfMeeting
+          meeting={minutesEdit}
+          allMeetings={visible}
+          allActionItems={allActionItems}
+          onSave={onSaveMoM}
+          onClose={() => setMinutesEdit(null)}
+        />
       )}
     </>
   );
 }
 
 /* ── Meeting History ── */
-function MeetingHistory({ meetings }: { meetings: AdminMeeting[] }) {
+function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
+  meetings: AdminMeeting[];
+  onSaveMoM?: (meeting: AdminMeeting, actionsForThisMeeting: AdminActionItem[]) => void;
+  allActionItems: AdminActionItem[];
+  privileged: boolean;
+}) {
+  const ORG_DEPARTMENTS = useAdminDeptNames(STATIC_ORG_DEPARTMENTS);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [viewDetail, setViewDetail] = useState<AdminMeeting | null>(null);
+  const [minutesEdit, setMinutesEdit] = useState<AdminMeeting | null>(null);
 
-  const filtered = meetings.filter(m => {
+  // Confidentiality gate: hide restricted meetings from non-privileged roles.
+  const visible = useMemo(() => meetings.filter(m => !m.confidential || privileged), [meetings, privileged]);
+
+  const filtered = visible.filter(m => {
     if (search && !m.title.toLowerCase().includes(search.toLowerCase()) && !m.date.includes(search)) return false;
     if (statusFilter && m.status !== statusFilter) return false;
     if (deptFilter && (m.department || 'Administration') !== deptFilter) return false;
@@ -1507,7 +1855,7 @@ function MeetingHistory({ meetings }: { meetings: AdminMeeting[] }) {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filtered.map(m => (
-            <div key={m.id} className="card-sm" style={{ cursor: 'pointer', borderLeft: `3px solid ${({ Scheduled: '#005172', Confirmed: '#0D9488', 'In Progress': '#EA580C', Completed: '#1A6B4A', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#B83030' }[m.status] || '#888')}` }}
+            <div key={m.id} className="card-sm" style={{ cursor: 'pointer', borderLeft: `3px solid ${({ Scheduled: '#005172', Confirmed: '#006B97', 'In Progress': '#C46A35', Completed: '#2E6B4F', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#A32A22' }[m.status] || '#888')}` }}
               onClick={() => setViewDetail(m)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
@@ -1555,64 +1903,118 @@ function MeetingHistory({ meetings }: { meetings: AdminMeeting[] }) {
                   </div>
                 </div>
               )}
-              <div className="form-actions">
+              {viewDetail.minutes && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>Meeting Minutes</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-main)', whiteSpace: 'pre-wrap', lineHeight: 1.55, padding: '8px 10px', background: 'var(--row-hover)', borderRadius: 6, maxHeight: 260, overflow: 'auto' }}>{viewDetail.minutes}</div>
+                </div>
+              )}
+              <div className="form-actions" style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button className="btn-cancel" onClick={() => setViewDetail(null)}>Close</button>
+                {onSaveMoM && (
+                  <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={() => {
+                    setMinutesEdit(viewDetail);
+                    setViewDetail(null);
+                  }}>📝 Minutes of Meeting</button>
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
+      {minutesEdit && onSaveMoM && (
+        <MinutesOfMeeting
+          meeting={minutesEdit}
+          allMeetings={visible}
+          allActionItems={allActionItems}
+          onSave={onSaveMoM}
+          onClose={() => setMinutesEdit(null)}
+        />
+      )}
     </div>
   );
 }
 
-/* ── Action Items View ── */
-function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
+/* ── Action Items View (upgraded: filters, progress tracking, overdue) ── */
+function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNotify }: {
   actionItems: AdminActionItem[]; setActionItems: React.Dispatch<React.SetStateAction<AdminActionItem[]>>;
   meetings: AdminMeeting[]; isAdmin: boolean;
+  /** Reuses the module's audit notification stream. */
+  onNotify?: (type: string, message: string) => void;
 }) {
   const [filter, setFilter] = useState('');
+  const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [meetingFilter, setMeetingFilter] = useState('');
+  const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [desc, setDesc] = useState('');
   const [assignee, setAssignee] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [priority, setPriority] = useState<AdminActionItem['priority']>('Medium');
+  const [status, setStatus] = useState<AdminActionItem['status']>('Pending');
+  const [progress, setProgress] = useState('');
+  const [remarks, setRemarks] = useState('');
   const [meetingId, setMeetingId] = useState('');
   const [notes, setNotes] = useState('');
 
+  /* Optional status driving: an item is visually overdue without being re-label-led */
+  const overdueOf = (a: AdminActionItem) => isActionOverdue(a);
+
+  const assigneeOptions = useMemo(() => Array.from(new Set(actionItems.map(a => a.assignee).filter(Boolean))).sort(), [actionItems]);
+
   const filteredItems = actionItems
-    .filter(a => !filter || a.status === filter)
+    .filter(a => !filter || a.status === filter || (filter === 'Overdue' && overdueOf(a) && a.status !== 'Overdue'))
+    .filter(a => !assigneeFilter || a.assignee === assigneeFilter)
+    .filter(a => !meetingFilter || a.meetingId === meetingFilter)
+    .filter(a => !search || a.description.toLowerCase().includes(search.toLowerCase()) || (a.remarks || '').toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   const openNew = () => {
-    setEditId(null); setDesc(''); setAssignee(''); setDueDate(''); setPriority('Medium');
-    setMeetingId(''); setNotes(''); setShowForm(true);
+    setEditId(null); setDesc(''); setAssignee(''); setStartDate(''); setDueDate(''); setPriority('Medium');
+    setStatus('Pending'); setProgress(''); setRemarks(''); setMeetingId(''); setNotes(''); setShowForm(true);
   };
 
   const openEdit = (a: AdminActionItem) => {
-    setEditId(a.id); setDesc(a.description); setAssignee(a.assignee); setDueDate(a.dueDate);
-    setPriority(a.priority); setMeetingId(a.meetingId); setNotes(a.notes || ''); setShowForm(true);
+    setEditId(a.id); setDesc(a.description); setAssignee(a.assignee); setStartDate(a.startDate || ''); setDueDate(a.dueDate);
+    setPriority(a.priority); setStatus(a.status); setProgress(a.progress != null ? String(a.progress) : '');
+    setRemarks(a.remarks || ''); setMeetingId(a.meetingId); setNotes(a.notes || ''); setShowForm(true);
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!desc || !assignee || !dueDate) return;
+    const now = new Date().toISOString().slice(0, 10);
     if (editId) {
-      setActionItems(prev => prev.map(a => a.id === editId ? { ...a, description: desc, assignee, dueDate, priority, meetingId, notes } : a));
+      setActionItems(prev => prev.map(a => a.id === editId ? {
+        ...a, description: desc, assignee, startDate: startDate || undefined, dueDate, priority,
+        status, notes,
+        progress: progress === '' ? undefined : Math.max(0, Math.min(100, Number(progress))),
+        remarks: remarks || undefined,
+        completedAt: status === 'Completed' ? (a.completedAt || now) : undefined,
+      } : a));
     } else {
       setActionItems(prev => [{
-        id: `AI-${String(prev.length + 1).padStart(3, '0')}`,
-        meetingId, description: desc, assignee, dueDate, priority, status: 'Pending', notes,
-      }, ...prev]);
+        id: `AI-{String(prev.reduce((mx, a) => { const m = /^AI-0*(\d+)$/.exec(a.id); return m ? Math.max(mx, +m[1]) : mx; }, 0) + 1).padStart(3, '0')}`,
+        meetingId, description: desc, assignee,
+        startDate: startDate || undefined, dueDate, priority, status,
+        progress: progress === '' ? undefined : Math.max(0, Math.min(100, Number(progress))),
+        remarks: remarks || undefined,
+        completedAt: status === 'Completed' ? now : undefined,
+        notes,
+        ...(status === 'Completed' ? {} : {}),
+      } as AdminActionItem, ...prev]);
     }
     setShowForm(false); setEditId(null);
   };
 
+  /* Completion records its date and keeps the history (completedAt). */
   const markComplete = (id: string) => {
     const now = new Date().toISOString().slice(0, 10);
     setActionItems(prev => prev.map(a => a.id === id ? {
-      ...a, status: 'Completed' as const, completedAt: now,
+      ...a, status: 'Completed' as const, completedAt: a.completedAt || now,
+      progress: a.progress ?? 100,
     } : a));
   };
 
@@ -1620,46 +2022,65 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
     setActionItems(prev => prev.map(a => a.id === id ? { ...a, status: 'In Progress' as const } : a));
   };
 
-  const overdueItems = filteredItems.filter(a => a.dueDate < today() && a.status !== 'Completed');
+  /* Due-date reminder through the existing notification mechanism. */
+  const remindDue = (a: AdminActionItem) => {
+    onNotify?.('meeting', `Reminder: "${a.description}" assigned to ${a.assignee}, due ${a.dueDate}`);
+  };
+
   const pendingItems = filteredItems.filter(a => a.status === 'Pending');
   const inProgressItems = filteredItems.filter(a => a.status === 'In Progress');
   const completedItems = filteredItems.filter(a => a.status === 'Completed');
+  const overdueItems = filteredItems.filter(a => overdueOf(a) && a.status !== 'Completed');
+
+  const statusBadgeCl = (s: string) => ({
+    Pending: 'badge-gold', 'In Progress': 'badge-blue', Completed: 'badge-green',
+    'On Hold': 'badge-gray', Cancelled: 'badge-gray', Overdue: 'badge-red',
+  }[s] || 'badge-gray');
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <div className="section-label" style={{ margin: 0 }}>Action Items ({actionItems.length})</div>
-          {overdueItems.length > 0 && <span style={{ fontSize: 11, color: '#B83030', fontWeight: 600 }}> {overdueItems.length} overdue</span>}
+          {overdueItems.length > 0 && <span style={{ fontSize: 11, color: '#A32A22', fontWeight: 600 }}> ⏰ {overdueItems.length} overdue</span>}
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <input className="form-input" style={{ width: 150, padding: '5px 10px', fontSize: 11 }} placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
           <select className="form-select" style={{ width: 120, padding: '5px 10px', fontSize: 11 }} value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="">All</option><option value="Pending">Pending</option><option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option><option value="Overdue">Overdue</option>
+            <option value="">All Status</option>
+            {['Pending', 'In Progress', 'On Hold', 'Completed', 'Cancelled', 'Overdue'].map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 11 }} value={assigneeFilter} onChange={e => setAssigneeFilter(e.target.value)}>
+            <option value="">All Assignees</option>
+            {assigneeOptions.map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 11 }} value={meetingFilter} onChange={e => setMeetingFilter(e.target.value)}>
+            <option value="">All Meetings</option>
+            {meetings.map(m => <option key={m.id} value={m.id}>{m.refNo ? `{m.refNo} · ` : ''}{m.title}</option>)}
           </select>
           {isAdmin && <button className="btn-primary" onClick={openNew}>+ New Item</button>}
         </div>
       </div>
 
       {/* Stats cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
-        <div className="stat-tile" style={{ borderTop: '3px solid #D4A017' }}>
-          <div className="stat-val" style={{ color: '#D4A017' }}>{pendingItems.length}</div>
-          <div className="stat-lbl">Pending</div>
-        </div>
-        <div className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
-          <div className="stat-val" style={{ color: '#005172' }}>{inProgressItems.length}</div>
-          <div className="stat-lbl">In Progress</div>
-        </div>
-        <div className="stat-tile" style={{ borderTop: '3px solid #1A6B4A' }}>
-          <div className="stat-val" style={{ color: '#1A6B4A' }}>{completedItems.length}</div>
-          <div className="stat-lbl">Completed</div>
-        </div>
-        <div className="stat-tile" style={{ borderTop: '3px solid #B83030' }}>
-          <div className="stat-val" style={{ color: '#B83030' }}>{overdueItems.length}</div>
-          <div className="stat-lbl">Overdue</div>
-        </div>
-      </div>
+      <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
+        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #D4A017' }}>
+          <div data-metric-value className="stat-val" style={{ color: '#D4A017' }}>{pendingItems.length}</div>
+          <div data-metric-label className="stat-lbl">Pending</div>
+        </DashboardMetric>
+        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
+          <div data-metric-value className="stat-val" style={{ color: '#005172' }}>{inProgressItems.length}</div>
+          <div data-metric-label className="stat-lbl">In Progress</div>
+        </DashboardMetric>
+        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #2E6B4F' }}>
+          <div data-metric-value className="stat-val" style={{ color: '#2E6B4F' }}>{completedItems.length}</div>
+          <div data-metric-label className="stat-lbl">Completed</div>
+        </DashboardMetric>
+        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #A32A22' }}>
+          <div data-metric-value className="stat-val" style={{ color: '#A32A22' }}>{overdueItems.length}</div>
+          <div data-metric-label className="stat-lbl">Overdue</div>
+        </DashboardMetric>
+      </DashboardMetricGrid>
 
       {filteredItems.length === 0 ? (
         <div className="placeholder"><div className="ph-title">No action items</div></div>
@@ -1667,30 +2088,40 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filteredItems.map(a => {
             const meeting = meetings.find(m => m.id === a.meetingId);
-            const isOverdue = a.dueDate < today() && a.status !== 'Completed';
+            const isOverdue = overdueOf(a);
             return (
               <div key={a.id} className="card-sm" style={{
-                borderLeft: `3px solid ${isOverdue ? '#B83030' : ({ Low: '#6B7280', Medium: '#D4A017', High: '#EA580C', Urgent: '#B83030' }[a.priority] || '#888')}`,
-                opacity: a.status === 'Completed' ? 0.6 : 1,
+                borderLeft: `3px solid {isOverdue && a.status !== 'Completed' ? '#A32A22' : ({ Low: '#6B7280', Medium: '#D4A017', High: '#C46A35', Urgent: '#A32A22', Critical: '#A32A22' }[a.priority] || '#888')}`,
+                opacity: a.status === 'Completed' || a.status === 'Cancelled' ? 0.6 : 1,
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{a.description}</div>
                     <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>
-                      Assigned to: {a.assignee} · Due: {a.dueDate}
-                      {isOverdue && <span style={{ color: '#B83030', fontWeight: 600 }}> (OVERDUE)</span>}
+                      {a.id} · Assigned to: {a.assignee}
+                      {a.startDate && <> · Start: {a.startDate}</>} · Due: {a.dueDate}
+                      {isOverdue && a.status !== 'Completed' && <span style={{ color: '#A32A22', fontWeight: 600 }}> (OVERDUE)</span>}
                     </div>
-                    {meeting && <div style={{ fontSize: 10, color: 'var(--muted)' }}>From: {meeting.title}</div>}
-                    {a.notes && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{a.notes}</div>}
+                    {meeting && <div style={{ fontSize: 10, color: 'var(--muted)' }}>From: {meeting.refNo ? `{meeting.refNo} — ` : ''}{meeting.title}</div>}
+                    {a.progress != null && (
+                      <div style={{ marginTop: 4, maxWidth: 220 }}>
+                        <div style={{ height: 4, background: 'var(--border)', borderRadius: 2 }}>
+                          <div style={{ height: 4, width: `{a.progress}%`, background: a.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                        </div>
+                      </div>
+                    )}
+                    {(a.remarks || a.notes) && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{a.remarks || a.notes}</div>}
+                    {a.completedAt && <div style={{ fontSize: 10, color: '#2E6B4F', marginTop: 2 }}>✓ Completed on {a.completedAt}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     <span className="badge" style={{ background: priorityColor(a.priority), color: '#fff', fontSize: 8 }}>{a.priority}</span>
-                    {statusBadge(a.status)}
+                    <span className={`badge {statusBadgeCl(a.status)}`} style={{ fontSize: 9 }}>{a.status}</span>
                     {isAdmin && a.status !== 'Completed' && (
                       <>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => openEdit(a)}></button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => openEdit(a)} title="Edit">✎</button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#D4A017', color: '#8A5F00' }} onClick={() => remindDue(a)} title="Send reminder">🔔</button>
                         {a.status === 'Pending' && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#005172', color: '#005172' }} onClick={() => markInProgress(a.id)}>Start</button>}
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#1A6B4A', color: '#1A6B4A' }} onClick={() => markComplete(a.id)}>Done</button>
+                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => markComplete(a.id)}>Done</button>
                       </>
                     )}
                   </div>
@@ -1703,27 +2134,37 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin }: {
 
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+          <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
             <div className="form-head"><div className="form-title">{editId ? 'Edit Action Item' : 'New Action Item'}</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
             <form className="form-body" onSubmit={handleSave}>
               <div className="form-group"><label className="form-label">Description *</label><textarea className="form-input" value={desc} onChange={e => setDesc(e.target.value)} required rows={2} /></div>
               <div className="form-row">
                 <div className="form-group"><label className="form-label">Assignee *</label><input className="form-input" value={assignee} onChange={e => setAssignee(e.target.value)} required placeholder="Person name" /></div>
+                <div className="form-group"><label className="form-label">Priority</label>
+                  <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as AdminActionItem['priority'])}>
+                    <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Critical">Critical</option><option value="Urgent">Urgent (legacy)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Start Date</label><input className="form-input" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} /></div>
                 <div className="form-group"><label className="form-label">Due Date *</label><input className="form-input" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} required /></div>
               </div>
               <div className="form-row">
-                <div className="form-group"><label className="form-label">Priority</label>
-                  <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}>
-                    <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option>
+                <div className="form-group"><label className="form-label">Status</label>
+                  <select className="form-select" value={status} onChange={e => setStatus(e.target.value as AdminActionItem['status'])}>
+                    {['Pending', 'In Progress', 'On Hold', 'Completed', 'Cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
-                <div className="form-group"><label className="form-label">Related Meeting</label>
-                  <select className="form-select" value={meetingId} onChange={e => setMeetingId(e.target.value)}>
-                    <option value="">None</option>
-                    {meetings.map(m => <option key={m.id} value={m.id}>{m.title} ({m.date})</option>)}
-                  </select>
-                </div>
+                <div className="form-group"><label className="form-label">Progress %</label><input className="form-input" type="number" min={0} max={100} value={progress} onChange={e => setProgress(e.target.value)} placeholder="0-100" /></div>
               </div>
+              <div className="form-group"><label className="form-label">Related Meeting</label>
+                <select className="form-select" value={meetingId} onChange={e => setMeetingId(e.target.value)}>
+                  <option value="">None</option>
+                  {meetings.map(m => <option key={m.id} value={m.id}>{m.refNo ? `{m.refNo} · ` : ''}{m.title} ({m.date})</option>)}
+                </select>
+              </div>
+              <div className="form-group"><label className="form-label">Remarks</label><textarea className="form-input" value={remarks} onChange={e => setRemarks(e.target.value)} rows={2} /></div>
               <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" value={notes} onChange={e => setNotes(e.target.value)} rows={2} /></div>
               <div className="form-actions"><button type="button" className="btn-cancel" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-submit">{editId ? 'Update' : 'Create'} Item</button></div>
             </form>

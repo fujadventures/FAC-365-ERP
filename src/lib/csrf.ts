@@ -2,31 +2,62 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
 const METHODS_REQUIRING_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
+const CSRF_TOKEN_MAX_AGE_MS = 8 * 60 * 60 * 1000; // aligned with admin session lifetime
+
+// Memoize the ephemeral fallback so generate/verify within the same process
+// always agree on the secret (per-call randomness broke every token).
+let _ephemeralSecret: string | null = null;
 
 function getCsrfSecret(): string {
-  return process.env.CSRF_SECRET || crypto.randomBytes(32).toString('hex');
+  if (process.env.CSRF_SECRET) return process.env.CSRF_SECRET;
+  if (!_ephemeralSecret) _ephemeralSecret = crypto.randomBytes(32).toString('hex');
+  return _ephemeralSecret;
 }
 
-export function generateCsrfToken(): string {
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  if (ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+function encodeUser(username: string): string {
+  return Buffer.from(String(username || 'anonymous'), 'utf-8').toString('base64url');
+}
+
+/**
+ * Issue a CSRF token bound to a specific account. The account name is part of
+ * the signed payload, so a token minted for one user cannot be replayed by
+ * another authenticated user.
+ */
+export function generateCsrfToken(username = 'anonymous'): string {
   const secret = getCsrfSecret();
   const ts = Date.now();
-  const payload = `${ts}:${crypto.randomBytes(16).toString('hex')}`;
+  const payload = `${ts}:${encodeUser(username)}:${crypto.randomBytes(16).toString('hex')}`;
   const sig = crypto.createHmac('sha256', secret).update(payload).digest('hex');
   return Buffer.from(`${payload}:${sig}`).toString('base64url');
 }
 
-export function verifyCsrfToken(token: string): boolean {
+/**
+ * Verify a CSRF token. When `username` is supplied the token must have been
+ * issued for that exact account.
+ */
+export function verifyCsrfToken(token: string, username?: string): boolean {
   try {
     const secret = getCsrfSecret();
     const decoded = Buffer.from(token, 'base64url').toString('utf-8');
     const parts = decoded.split(':');
-    if (parts.length < 3) return false;
-    const sig = parts.pop();
+    if (parts.length < 4) return false;
+    const sig = parts.pop() as string;
     const payload = parts.join(':');
     const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    if (sig !== expected) return false;
+    if (!safeEqual(sig, expected)) return false;
     const ts = parseInt(parts[0], 10);
-    if (Date.now() - ts > 3600000) return false;
+    if (!Number.isFinite(ts) || Date.now() - ts > CSRF_TOKEN_MAX_AGE_MS) return false;
+    if (username !== undefined) {
+      const bound = Buffer.from(parts[1], 'base64url').toString('utf-8');
+      if (bound !== username) return false;
+    }
     return true;
   } catch {
     return false;
@@ -50,4 +81,3 @@ export async function csrfProtect(req: NextRequest): Promise<NextResponse | null
   }
   return null;
 }
-

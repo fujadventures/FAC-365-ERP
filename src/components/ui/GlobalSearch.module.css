@@ -1,0 +1,17 @@
+.trigger { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--border); background: var(--card-bg); border-radius: 10px; color: var(--text-sub); font-size: 13px; cursor: pointer; min-width: 220px; }
+.trigger kbd { margin-left: auto; font-size: 10px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--input-bg); color: var(--text-muted); }
+.overlay { position: fixed; inset: 0; background: rgba(19,38,45,.45); z-index: 9999; display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+.panel { width: min(640px, 92vw); background: var(--card-bg); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 70px rgba(19,38,45,.2); overflow: hidden; max-height: 70vh; display: flex; flex-direction: column; }
+.inputRow { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.inputRow input { flex: 1; border: none; background: transparent; font-size: 15px; color: var(--text-main); outline: none; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.results { overflow-y: auto; padding: 8px; flex: 1; }
+.hint { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+.group { margin-bottom: 8px; }
+.group h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-sub); padding: 8px 10px 4px; margin: 0; }
+.result { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 12px; border: none; background: transparent; border-radius: 8px; cursor: pointer; text-align: left; color: var(--text-main); }
+.result:hover { background: var(--row-hover); }
+.result strong { display: block; font-size: 13px; }
+.result small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+.footer { padding: 8px 16px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }

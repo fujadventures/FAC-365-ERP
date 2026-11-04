@@ -1,0 +1,21 @@
+import React from 'react';
+import {render,screen,fireEvent,waitFor,cleanup,within} from '@testing-library/react';
+import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';
+import {useERP} from '@/context/ERPContext';
+import {apiFetch} from '@/lib/api-client';
+import {createMockERPContext,mockEmployeeUser} from './mocks/ERPContextMock';
+import EmployeeDashboard from '@/components/modules/EmployeeDashboard';
+vi.mock('@/context/ERPContext',()=>({useERP:vi.fn()}));vi.mock('@/lib/api-client',()=>({apiFetch:vi.fn()}));
+const item=(id:string,extra={})=>({id,source:'requests',module:'requests',title:'Request '+id,status:'Pending GM Approval',priority:'High',due:'2026-10-25',updated:'2026-10-24',next:'Track the current workflow stage',owner:'Administration',kind:'request',personal:true,...extra});
+const snapshot=(items:any[]=[])=>({viewerId:mockEmployeeUser.id,modules:['requests','projects'],today:'2026-10-25',generatedAt:'2026-10-25T08:00:00Z',items,sources:[],identityLinked:true});
+let ctx:ReturnType<typeof createMockERPContext>;
+beforeEach(()=>{vi.clearAllMocks();ctx=createMockERPContext({currentUser:mockEmployeeUser});vi.mocked(useERP).mockReturnValue(ctx);vi.mocked(apiFetch).mockResolvedValue({ok:true,json:async()=>snapshot()} as Response);HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}});
+afterEach(cleanup);
+describe('employee daily workspace',()=>{
+ it('loads server-scoped data and welcomes the employee',async()=>{render(<EmployeeDashboard/>);expect(await screen.findByText(/Welcome, Sara/)).toBeInTheDocument();await waitFor(()=>expect(screen.getByText('My work today')).toBeInTheDocument());expect(apiFetch).toHaveBeenCalledWith('/api/dashboard/employee',expect.objectContaining({signal:expect.anything()}))});
+ it('retains a full request count beyond the visible list',async()=>{vi.mocked(apiFetch).mockResolvedValue({ok:true,json:async()=>snapshot(Array.from({length:11},(_,i)=>item(String(i))))} as Response);render(<EmployeeDashboard/>);expect(await screen.findByText(/11 submitted records/)).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Show more requests/}));expect(screen.getByText('Request 10')).toBeInTheDocument()});
+ it('filters the same assigned population and opens an exact request',async()=>{vi.mocked(apiFetch).mockResolvedValue({ok:true,json:async()=>snapshot([item('late',{kind:'work',due:'2026-10-24'}),item('future',{kind:'work',due:'2026-10-30'})])} as Response);render(<EmployeeDashboard/>);await screen.findByText('My work today');fireEvent.change(screen.getByLabelText('Work queue filter'),{target:{value:'overdue'}});const work=screen.getByText('My work today').closest('section')!;expect(within(work).getByText('Request late')).toBeInTheDocument();expect(within(work).queryByText('Request future')).not.toBeInTheDocument();fireEvent.click(within(work).getByRole('button',{name:/Request late/}));fireEvent.click(screen.getByRole('button',{name:'Open this request'}));expect(ctx.setFocusRequestId).toHaveBeenCalledWith('late');expect(ctx.setActiveModule).toHaveBeenCalledWith('requests')});
+ it('does not display a department budget or duplicate navigation cards',async()=>{render(<EmployeeDashboard/>);await screen.findByText('My work today');expect(screen.queryByText('Dept. Dashboard')).not.toBeInTheDocument();expect(screen.queryByText(/Finance Budget/)).not.toBeInTheDocument()});
+ it('exposes a recoverable load error rather than a false all-clear',async()=>{vi.mocked(apiFetch).mockResolvedValue({ok:false} as Response);render(<EmployeeDashboard/>);expect(await screen.findByRole('alert')).toHaveTextContent(/could not be loaded/);expect(screen.queryByText(/No matching assigned work/)).not.toBeInTheDocument()});
+ it('opens the existing new request workflow',async()=>{render(<EmployeeDashboard/>);await screen.findByText('My work today');fireEvent.click(screen.getByRole('button',{name:'New request'}));expect(ctx.openReqModal).toHaveBeenCalledOnce()});
+});

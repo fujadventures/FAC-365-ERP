@@ -56,6 +56,72 @@ export interface Project {
   progress: number;
   phase: string;
   phaseProgress: { planning: number; development: number; testing: number; deployment: number; completion: number };
+  /* ── Project governance & workflow (F1–F7) — optional, additive ── */
+  currency?: string;
+  estimatedBudget?: number;
+  approvedBudget?: number;
+  budgetBaseline?: number;
+  actualFinalCost?: number;
+  budgetSetAt?: string;
+  baselineLocked?: string | boolean;
+  baselineSetAt?: string;
+  baselineStartDate?: string;
+  baselineEndDate?: string;
+  justification?: string;
+  scope?: string;
+  successCriteria?: string;
+  risks?: string;
+  strategicAlignment?: string;
+  strategicRef?: string;
+  fundingSource?: string;
+  costType?: string;
+  budgetBreakdown?: string;
+  kpiTargets?: string;         // JSON: [{ id, name, target, unit }]
+  kpiActuals?: string;         // JSON: [{ id, actual }]
+  benefitsAchieved?: string;   // JSON: [{ id, actual }]
+  workflowStage?: string;
+  workflowHistory?: string | ProjectWorkflowStep[];
+  currentApprover?: string;
+  approverDueDate?: string;
+  changeRequestCount?: number;
+  pendingApprovalBy?: string;
+  submittedBy?: string;
+  submittedAt?: string;
+  sentBackCount?: number;
+  finalDeliverables?: string;
+  actualProgress?: number;
+  /* Workflow state (F2/F3) */
+  assignedApprover?: string;
+  delegatedTo?: string;
+  delegatedBy?: string;
+  delegatedUntil?: string;
+  escalatedBy?: string;
+  escalationLevel?: string | number;
+  escalatedAt?: string;
+  escalationReason?: string;
+  closureApprovedBy?: string;
+  closureApprovedAt?: string;
+  reassignmentReason?: string;
+  lastReassignedAt?: string;
+  returnedReason?: string;
+  returnedBy?: string;
+  rejectionReason?: string;
+  holdReason?: string;
+  holdBy?: string;
+  cancelledReason?: string;
+  pendingBudgetIncrease?: string;
+  pendingBudgetIncreaseBy?: string;
+  actualStartDate?: string;
+  actualEndDate?: string;
+  closureNote?: string;
+  acceptanceEvidence?: string;
+  lessonsLearned?: string;
+  sponsorSignOff?: string;
+  baselineScope?: string;
+  baselineMilestones?: string;
+  baselineKpis?: string;
+  returnReason?: string;
+  projectNumber?: string;
 }
 
 export interface ProjectTask {
@@ -130,6 +196,7 @@ export interface Asset {
   netBookValue?: number;
   ageYears?: string;
   createdAt?: string;
+  assetTag?: string;
   files?: { name: string; data: string; type: string }[];
 }
 
@@ -143,6 +210,7 @@ export interface InventoryTransaction {
   by: string;
   date: string;
   notes: string;
+  cost?: number;
 }
 
 export interface Supplier {
@@ -382,14 +450,100 @@ export type ModuleId =
   | 'finance'
   | 'hr'
   | 'assets'
+  | 'assets-overview'
+  | 'assets-register'
+  | 'assets-my'
+  | 'assets-requests'
+  | 'assets-assignments'
+  | 'assets-maintenance'
+  | 'assets-inspections'
+  | 'assets-calendar'
+  | 'assets-vendors'
+  | 'assets-reports'
+  | 'assets-history'
+  | 'assets-admin'
+  | 'work-orders'
+  | 'warranties'
+  | 'vendors'
+  | 'tags'
   | 'permits'
+  | 'calendar'
+  | 'maintenance'
+  | 'all-assets'
+  | 'asset-categories'
+  | 'asset-assignments'
+  | 'asset-reports'
+  | 'asset-settings'
+  | 'asset-dashboard'
   | 'marketing'
+  | 'marketing-dashboard'
+  | 'marketing-campaigns'
+  | 'marketing-social'
+  | 'marketing-calendar'
+  | 'marketing-requests'
+  | 'marketing-gallery'
+  | 'marketing-budget'
+  | 'marketing-expenses'
+  | 'marketing-approvals'
+  | 'marketing-reports'
+  | 'marketing-vendors'
+  | 'marketing-settings'
+  | 'events'
+  | 'events-dashboard'
+  | 'events-all'
+  | 'events-calendar'
+  | 'events-requests'
+  | 'events-planning'
+  | 'events-attendees'
+  | 'events-venues'
+  | 'events-vendors'
+  | 'events-tasks'
+  | 'events-budget'
+  | 'events-expenses'
+  | 'events-documents'
+  | 'events-approvals'
+  | 'events-reports'
+  | 'events-settings'
+  | 'events-proposals'
+  | 'events-resources'
+  | 'events-logistics'
+  | 'events-procurement'
+  | 'events-sponsorships'
+  | 'events-risk'
+  | 'events-safety'
+  | 'events-permits'
+  | 'events-feedback'
+  | 'events-notifications'
+  | 'events-department-budget'
   | 'it'
   | 'destination'
   | 'rangers'
+  | 'destination-dashboard'
+  | 'destination-destinations'
+  | 'destination-rangers'
+  | 'destination-maintenance'
+  | 'destination-modifications'
+  | 'destination-inspections'
+  | 'destination-assets'
+  | 'destination-finance'
+  | 'destination-budget'
+  | 'destination-calendar'
+  | 'destination-documents'
+  | 'destination-warnings'
+  | 'destination-fines'
+  | 'destination-contractors'
+  | 'destination-inventory'
+  | 'destination-incidents'
+  | 'destination-reports'
+  | 'destination-notifications'
+  | 'destination-settings'
   | 'exploration'
   | 'training'
   | 'projects'
+  | 'projects-myprojects'
+  | 'projects-mytasks'
+  | 'projects-approvals'
+  | 'projects-audit'
   | 'documents'
   | 'oracle'
   | 'requests'
@@ -406,16 +560,68 @@ export type ModuleId =
   | 'procurement'
   | 'accounting'
   | 'finance-requests'
-  | 'lpo-system';
+  | 'lpo-system'
+  | 'my-budget'
+  | 'enterprise-budget'
+  | 'client-experience'
+  | 'employee-management'
+  | 'budget-management'
+  | 'device-management'
+  | 'help-desk'
+  | 'document-management'
+  | 'official-letters'
+  | 'admin-panel'
+  | 'my-work-reports'
+  | 'crm'
+  | 'payroll'
+  | 'vat'
+  | 'notifications-center'
+  /* HRMS sub-navigation */
+  | 'hr-dashboard'
+  | 'hr-employees'
+  | 'hr-documents'
+  | 'hr-attendance'
+  | 'hr-leave'
+  | 'hr-recruitment'
+  | 'hr-onboarding'
+  | 'hr-performance'
+  | 'hr-requests'
+  | 'hr-self-service'
+  | 'hr-payroll'
+  | 'hr-wps'
+  | 'hr-approvals'
+  | 'hr-calendar'
+  | 'hr-executive'
+  | 'hr-budget'
+  | 'hr-users'
+  | 'hr-settings'
+  /* IT Management sub-navigation */
+  | 'it-dashboard'
+  | 'it-tickets'
+  | 'it-projects'
+  | 'it-digital'
+  | 'it-assets'
+  | 'it-security'
+  | 'it-requests'
+  | 'it-calendar'
+  | 'it-notifications'
+  | 'it-budget'
+  | 'it-reports'
+  | 'it-settings';
 
-export interface NavItem {
+export interface NavItemChild {
   id: ModuleId;
   label: string;
   labelAr: string;
   icon: string;
+  color?: string;
+  group?: string;
+  children?: NavItemChild[];
+}
+
+export interface NavItem extends NavItemChild {
   color: string;
   group: string;
-  children?: { id: ModuleId; label: string; labelAr: string; icon: string }[];
 }
 
 export interface SharedFile {
@@ -706,7 +912,7 @@ export interface AdminLetter {
   recipient: string;
   description: string;
   priority: 'Low' | 'Medium' | 'High' | 'Urgent';
-  status: 'Draft' | 'Pending Manager Approval' | 'Approved' | 'Sent' | 'Archived' | 'Rejected' | 'Returned for Correction' | 'Resubmitted' | 'New' | 'Completed';
+  status: 'Draft' | 'Pending Manager Approval' | 'Approved' | 'Sent' | 'Received' | 'Archived' | 'Rejected' | 'Returned for Correction' | 'Resubmitted' | 'New' | 'Completed';
   createdBy: string;
   createdByName: string;
   attachments: AdminAttachment[];
@@ -720,6 +926,7 @@ export interface AdminLetter {
   assignTo?: string;
   referenceNo?: string;
   dueDate?: string;
+  isConfidential?: boolean;
 }
 
 export interface LetterTemplate {
@@ -772,6 +979,7 @@ export interface AdvancedLetter extends AdminLetter {
   submittedAt?: string;
   rejectionReason?: string;
   revisionComment?: string;
+  isConfidential?: boolean;
   requestedBy?: string;
   managerAssignedTo?: string;
   internalName?: string;
@@ -785,13 +993,17 @@ export interface AdminMeeting {
   location: string;
   onlineLink?: string;
   meetingType?: 'Internal' | 'External' | 'Online';
+  momType?: 'Internal' | 'Management' | 'Project' | 'Client' | 'Operations' | 'Other';
+  refNo?: string;
+  project?: string;
+  confidential?: boolean;
   organizer: string;
   participants: string[];
   agenda: string;
   attachments: AdminAttachment[];
   status: 'Scheduled' | 'Confirmed' | 'In Progress' | 'Completed' | 'Minutes Pending' | 'Submitted' | 'Closed' | 'Cancelled';
   minutes?: string;
-  attendance: { name: string; status: 'Present' | 'Absent' | 'Late' }[];
+  attendance: { name: string; status: 'Present' | 'Absent' | 'Late' | 'Apologies' }[];
   reminderSent: boolean;
   reminderEnabled?: boolean;
   reminderMinutesBefore?: number;
@@ -803,6 +1015,12 @@ export interface AdminMeeting {
   createdBy?: string;
   createdAt?: string;
   history?: { action: string; user: string; date: string }[];
+  /* ── Minutes of Meeting (structured MoM) — additive optional ── */
+  endTime?: string;
+  chairperson?: string;
+  externalParticipants?: string[];
+  agendaItems?: MeetingAgendaItem[];
+  mom?: MeetingMinutes;
 }
 
 export interface AdminActionItem {
@@ -812,9 +1030,15 @@ export interface AdminActionItem {
   assignee: string;
   dueDate: string;
   priority: 'Low' | 'Medium' | 'High' | 'Urgent';
-  status: 'Pending' | 'In Progress' | 'Completed' | 'Overdue';
+  status: 'Pending' | 'In Progress' | 'Completed' | 'Overdue' | 'Cancelled';
   completedAt?: string;
   notes?: string;
+  remarks?: string;
+  startDate?: string;
+  progress?: number;
+  agendaId?: string;
+  agendaRef?: string;
+  createdFromMinutes?: boolean;
 }
 
 export interface AdminDocument {
@@ -948,6 +1172,11 @@ export interface SalaryStructure {
   deductions: number;
   netSalary: number;
   effectiveFrom: string;
+  currency?: string;
+  notes?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface MonthlyPayroll {
@@ -1136,7 +1365,7 @@ export interface EmployeeDocument {
   id: string;
   empId: string;
   name: string;
-  category: DocCategory;
+  category: string;
   type: string;
   docNumber: string;
   issueDate: string;
@@ -1145,7 +1374,452 @@ export interface EmployeeDocument {
   uploadDate: string;
   fileSize: number;
   version: number;
-  status: 'Active' | 'Expired' | 'Expiring Soon';
+  status: string;
   notes: string;
   data: string;
+  /* Employee file management (private storage) */
+  employeeName?: string;
+  fileName?: string;
+  fileType?: string;
+  description?: string;
+  uploadedById?: string;
+  previousId?: string;
+  replacedBy?: string;
+  deletedAt?: string;
+  hasFile?: boolean;
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════════════════
+   NEWER DOMAIN TYPES (reconstructed from usage; shared across modules)
+   ═════════════════════════════════════════════════════════════════════════════════ */
+
+/* ─────────────────────────── Payroll (WPS) ─────────────────────────── */
+
+export type WpsPayslipStatus = 'Draft' | 'Released' | 'Paid';
+
+export interface PayrollRun {
+  id: string;
+  runNo: string;
+  frequency: 'Monthly' | 'Weekly' | 'BiWeekly';
+  periodStart: string;
+  periodEnd: string;
+  salaryMonth?: string;
+  status: 'Draft' | 'Calculated' | 'Released' | 'Paid' | 'Closed';
+  totalGross: number;
+  totalDeductions: number;
+  totalNet: number;
+  employeeCount: number;
+  currency?: string;
+  notes?: string;
+  releasedAt?: string;
+  paidAt?: string;
+  wpsFileRef?: string;
+  payDate?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Payslip {
+  id: string;
+  runId: string;
+  empId: string;
+  empName: string;
+  periodStart: string;
+  periodEnd: string;
+  basic: number;
+  housing: number;
+  transport: number;
+  otherAllowances: number;
+  grossSalary: number;
+  totalDeductions: number;
+  netSalary: number;
+  currency: string;
+  paymentMethod: string;
+  status: WpsPayslipStatus;
+  bankAccount?: string;
+  wageProtectionSystemRef?: string;
+  releasedAt?: string;
+  paidAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WPSRecord {
+  empId: string;
+  empName: string;
+  ibanOrAccount: string;
+  amount: number;
+  currency: string;
+  salaryMonth: string;
+}
+
+/* ─────────────────────────── CRM ─────────────────────────── */
+
+export type LeadStatus = 'New' | 'Contacted' | 'Qualified' | 'Proposal' | 'Negotiation' | 'Closed Won' | 'Closed Lost' | 'Nurturing';
+export type OpportunityStage = 'Prospecting' | 'Qualification' | 'Needs Analysis' | 'Proposal' | 'Negotiation' | 'Closed Won' | 'Closed Lost';
+
+export interface Lead {
+  id: string;
+  leadNo: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  company: string;
+  source: string;
+  status: LeadStatus;
+  owner: string;
+  estimatedValue: number;
+  probability: number;
+  notes: string;
+  lastContacted?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Opportunity {
+  id: string;
+  oppNo: string;
+  leadId?: string;
+  customerName: string;
+  customerCompany?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  stage: OpportunityStage;
+  amount: number;
+  probability: number;
+  expectedCloseDate: string;
+  owner: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface QuoteItem {
+  description: string;
+  qty: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface Quote {
+  id: string;
+  quoteNo: string;
+  opportunityId?: string;
+  customerName: string;
+  customerCompany?: string;
+  items: QuoteItem[];
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+  currency: string;
+  status: 'Draft' | 'Sent' | 'Accepted' | 'Rejected';
+  validUntil: string;
+  createdBy: string;
+  sentAt?: string;
+  createdAt: string;
+}
+
+/* ─────────────────────────── VAT (UAE) ─────────────────────────── */
+
+export type VATRate = 0 | 5;
+
+export interface VATTransaction {
+  id: string;
+  date: string;
+  type: 'Sale' | 'Purchase';
+  reference: string;
+  customerSupplier: string;
+  taxableAmount: number;
+  vatRate: VATRate;
+  vatAmount: number;
+  totalAmount: number;
+  journalEntryId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VATReturn {
+  id: string;
+  periodStart: string;
+  periodEnd: string;
+  standardRatedSales: number;
+  zeroRatedSales: number;
+  exemptSales: number;
+  totalSales: number;
+  standardRatedPurchases: number;
+  zeroRatedPurchases: number;
+  exemptPurchases: number;
+  totalPurchases: number;
+  outputVAT: number;
+  inputVAT: number;
+  netVAT: number;
+  status: 'Draft' | 'Filed';
+  trn?: string;
+  summary?: string;
+  filedAt?: string;
+  filedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/* ─────────────────────────── Accounting ─────────────────────────── */
+
+export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
+
+export interface ChartOfAccount {
+  id: string;
+  code: string;
+  name: string;
+  nameAr?: string;
+  type: AccountType;
+  openingBalance: number;
+  description?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface JournalLine {
+  accountId: string;
+  accountCode?: string;
+  accountName?: string;
+  debit: number;
+  credit: number;
+  description?: string;
+}
+
+export interface JournalEntry {
+  id: string;
+  entryNo?: string;
+  date: string;
+  reference?: string;
+  description?: string;
+  lines: JournalLine[];
+  totalDebit?: number;
+  totalCredit?: number;
+  status: 'Draft' | 'Posted' | 'Reversed';
+  approvedBy?: string;
+  approvedAt?: string;
+  postedBy?: string;
+  postedAt?: string;
+  reversedBy?: string;
+  reversedAt?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface TrialBalanceRow {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  type: AccountType;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface FinancialStatement {
+  periodStart: string;
+  periodEnd: string;
+  currency: string;
+  accounts: ChartOfAccount[];
+  debits: number;
+  credits: number;
+  net: number;
+}
+
+/* ─────────────────────────── Minutes of Meeting ─────────────────────────── */
+
+export type MomStatus = 'None' | 'Draft' | 'Submitted for Approval' | 'Approved' | 'Returned for Correction' | 'Finalized';
+
+export interface MeetingAgendaItem {
+  id?: string;
+  no: number;
+  topic: string;
+  presentedBy: string;
+  objective?: string;
+  discussion: string;
+}
+
+export interface MomHistoryEntry {
+  action: string;
+  user: string;
+  date: string;
+  comment?: string;
+}
+
+export interface MeetingMinutes {
+  status: MomStatus;
+  summary: string;
+  keyPoints: string;
+  issues: string;
+  risks: string;
+  pending: string;
+  comments: string;
+  decisions: { id?: string; agendaId?: string; text: string }[];
+  history: MomHistoryEntry[];
+  recordedBy?: string;
+  recordedAt?: string;
+  submittedBy?: string;
+  submittedAt?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewComment?: string;
+}
+
+/* ─────────────────────────── Project governance & workflow ─────────────────────────── */
+
+export type ProjectRole =
+  | 'project-admin' | 'final-approver' | 'dept-manager' | 'finance-reviewer'
+  | 'strategic-reviewer' | 'project-manager' | 'project-creator' | 'team-member';
+
+export type StageCondition = 'always' | 'ifFinance' | 'ifStrategic' | 'ifBudgetOverThreshold';
+
+export interface ProjectWorkflowStage {
+  id: string;
+  name: string;
+  order: number;
+  approverRole: ProjectRole;
+  condition: StageCondition;
+  terminal?: boolean;
+}
+
+export interface ProjectWorkflowConfig {
+  id: string;
+  name: string;
+  active: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  stages: ProjectWorkflowStage[];
+}
+
+export interface ProjectWorkflowStep {
+  stage: string;
+  stageName: string;
+  action: string;
+  actor: string;
+  actorRole?: string;
+  reason?: string;
+  comment?: string;
+  fromStatus?: string;
+  toStatus?: string;
+  date: string;
+}
+
+export type ProjectApprovalStatus = 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Recorded' | 'Cancelled';
+export type ProjectPaymentStatus = 'Unpaid' | 'Partially Paid' | 'Paid';
+
+export interface ProjectCostLine {
+  id: string;
+  projectId: string;
+  description: string;
+  category: string;
+  qty: number;
+  uom: string;
+  unitPrice: number;
+  discountPct: number;
+  vatPct: number;
+  subtotal: number;
+  discountAmount: number;
+  taxable: number;
+  vatAmount: number;
+  total: number;
+  supplier: string;
+  poRef: string;
+  invoiceRef: string;
+  expenseDate?: string;
+  approvalStatus: ProjectApprovalStatus;
+  paymentStatus: ProjectPaymentStatus;
+  paidAmount?: number;
+  notes?: string;
+  attachmentRef?: string;
+  attachments?: { name: string; size: number; type: string; dataUrl?: string }[];
+  enteredBy?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProjectApproval {
+  id: string;
+  projectId: string;
+  stage?: string;
+  stageName?: string;
+  action?: string;
+  approver?: string;
+  approverRole?: string;
+  actor?: string;
+  actorRole?: string;
+  refType?: string;
+  refId?: string;
+  decision?: 'Approved' | 'Rejected' | 'Returned' | 'Pending';
+  comment?: string;
+  notes?: string;
+  reason?: string;
+  date?: string;
+  createdAt?: string;
+}
+
+export interface ProjectActivityLog {
+  id: string;
+  projectId: string;
+  user: string;
+  action: string;
+  details: string;
+  date: string;
+}
+
+export interface ProjectReview {
+  id: string;
+  projectId: string;
+  stageId: string;
+  stageName: string;
+  action: string;
+  actor: string;
+  actorRole?: string;
+  reason?: string;
+  comment?: string;
+  fromStage: string;
+  toStage: string;
+  fromStatus: string;
+  toStatus: string;
+  prevValue?: string;
+  newValue?: string;
+  date: string;
+}
+
+export interface ProjectChangeRequest {
+  id: string;
+  projectId: string;
+  type: 'Scope' | 'Schedule' | 'Budget' | 'Milestone' | 'KPI';
+  title: string;
+  description?: string;
+  requestedBy: string;
+  requestedAt: string;
+  impactScope?: string;
+  impactSchedule?: string;
+  impactBudget?: string;
+  impactRisk?: string;
+  proposedStartDate?: string;
+  proposedEndDate?: string;
+  proposedBudget?: number;
+  originalValues?: string;
+  newValues?: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionReason?: string;
+}
+
+export interface ProjectKpi {
+  id: string;
+  name: string;
+  target: number;
+  unit: string;
+  actual: number;
 }

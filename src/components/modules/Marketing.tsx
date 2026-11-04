@@ -4,11 +4,14 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { ProgressBar } from '@/components/ui/Progress';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import { Badge } from '@/components/ui/Badge';
+import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
+import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import {
   SOCIAL_MEDIA,
@@ -21,7 +24,7 @@ import type { Campaign, SocialPost } from '@/data/marketing-data';
 /* ─── Constants ─── */
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const LS = 'mkt_';
-type Tab = 'dashboard' | 'social' | 'events' | 'gallery' | 'calendar';
+type Tab = 'dashboard' | 'social' | 'events' | 'gallery' | 'calendar' | 'my-budget';
 
 const VIEWS: { id: Tab; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: '' },
@@ -29,21 +32,10 @@ const VIEWS: { id: Tab; label: string; icon: string }[] = [
   { id: 'events', label: 'Events', icon: '' },
   { id: 'gallery', label: 'Gallery', icon: '' },
   { id: 'calendar', label: 'Calendar', icon: '' },
+  { id: 'my-budget', label: 'My Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
 ];
 
 const CAMPAIGN_TYPES = ['Event','Digital','Social Media','Print','Outdoor','Partnership'];
-const DESIGN_STATUS_COLORS: Record<string, string> = {
-  Pending: '#64748B', Assigned: '#005172', 'In Progress': '#A85622',
-  'Under Review': '#6E6A28', Approved: '#1A6B4A', Rejected: '#C53030', Completed: '#0D9488',
-};
-const PHOTO_STATUS_COLORS: Record<string, string> = {
-  Scheduled: '#005172', 'On Site': '#A85622', Editing: '#6E6A28',
-  Review: '#6366F1', Published: '#1A6B4A', Completed: '#0D9488',
-};
-const EVENT_STATUS_COLORS: Record<string, string> = {
-  Draft: '#64748B', Submitted: '#005172', 'Under Review': '#A85622',
-  Approved: '#1A6B4A', Rejected: '#C53030', Completed: '#0D9488',
-};
 
 /* ─── Helpers ─── */
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -64,17 +56,7 @@ function StatCard({ label, value, color, icon, onClick }: { label: string; value
   );
 }
 
-/* ─── Status Badge ─── */
-function StatusBadge({ status, colorMap }: { status: string; colorMap: Record<string, string> }) {
-  const bg = colorMap[status] || '#64748B';
-  return <span className="badge" style={{ background: bg + '18', color: bg, border: `1px solid ${bg}30`, fontWeight: 600, fontSize: 10 }}>{status}</span>;
-}
-
-/* ─── Priority Badge ─── */
-function PriorityBadge({ p }: { p: string }) {
-  const m: Record<string, string> = { Low: '#1A6B4A', Medium: '#A85622', High: '#EA580C', Urgent: '#C53030' };
-  return <span className="badge" style={{ background: (m[p] || '#64748B') + '18', color: m[p] || '#64748B', border: `1px solid ${(m[p] || '#64748B')}30`, fontWeight: 600, fontSize: 10 }}>{p}</span>;
-}
+/* ─── Status badges: shared ui/Badge (single status-color map) ─── */
 
 /* ══════════════════════════════════════════════════════════════
    MAIN COMPONENT
@@ -132,7 +114,7 @@ export default function Marketing() {
   const totalParticipants = events.reduce((s, e) => s + e.actualParticipants, 0);
   const eventSuccessRate = totalEvents > 0 ? Math.round((approvedEvents / totalEvents) * 100) : 0;
 
-  const designBadgeColor = (d: string) => d === 'Completed' ? '#1A6B4A' : d === 'In Progress' ? '#A85622' : '#64748B';
+  const designBadgeColor = (d: string) => d === 'Completed' ? '#2E6B4F' : d === 'In Progress' ? '#A85622' : '#4D5F64';
 
   /* ─── Campaign Handlers ─── */
   const openAdd = () => { setEditIdx(null); setForm({ name: '', type: 'Event', date: '', budget: '', leads: '0', design: 'Not Started', desc: '', files: [], filesB: [], filesC: [] }); setModalOpen(true); };
@@ -226,9 +208,7 @@ export default function Marketing() {
      ══════════════════════════════════════════════════════════════ */
   return (
     <div>
-      <ModuleHeader moduleId="marketing">
-        {campaigns.length > 0 && <span className="badge badge-green">{campaigns.length} Events</span>}
-      </ModuleHeader>
+      <ModuleHeader moduleId="marketing" />
 
       <div style={{ display: 'flex', gap: 20 }}>
         <nav className="module-nav">
@@ -254,32 +234,6 @@ export default function Marketing() {
             <>
               <DeptEmployees dept="Marketing" />
 
-              <div style={{
-                background: 'linear-gradient(135deg,#5C3D2E,#8B5E3C,#A67B5B)',
-                borderRadius: 14,
-                padding: '20px 24px',
-                marginBottom: 16,
-                color: '#fff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 12,
-              }}>
-                <div>
-                  <div style={{ fontSize: 20, fontWeight: 700, fontFamily: "'Poppins',sans-serif" }}>Marketing Dashboard</div>
-                  <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>Events, revenue and engagement overview</div>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-primary" style={{ borderRadius: 20, padding: '8px 18px', fontSize: 11, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff' }} onClick={() => setTab('events')}>
-                    View Events
-                  </button>
-                  <button className="btn-primary" style={{ borderRadius: 20, padding: '8px 18px', fontSize: 11, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.3)', color: '#fff' }} onClick={openAdd}>
-                    + New Campaign
-                  </button>
-                </div>
-              </div>
-
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: 12, marginBottom: 16 }}>
                 {[
                   { label: 'Total Events', value: totalEvents, sub: `${approvedEvents} approved`, color: '#8B5E3C', bg: '#F3E3DC', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg> },
@@ -289,16 +243,7 @@ export default function Marketing() {
                   { label: 'Active Campaigns', value: campaigns.length, sub: 'ongoing campaigns', color: '#8B6914', bg: '#F7EFDD', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg> },
                   { label: 'Social Posts', value: socialPosts.length, sub: 'across all platforms', color: '#4A6B8A', bg: '#E4EEF0', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="6" cy="6" r="3" /><circle cx="14" cy="4" r="3" /><circle cx="14" cy="16" r="3" /><path d="M8 8l5-2M8 12l5 2" /></svg> },
                 ].map((kpi, i) => (
-                  <div key={i} style={{
-                    background: 'rgba(255,255,255,0.78)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    borderRadius: 14,
-                    padding: '14px 16px',
-                    border: '1px solid rgba(161,92,47,0.07)',
-                    boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                    flex: 1, minWidth: 0,
-                  }}>
+                  <div key={i} className="kpi-card">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                       <div style={{ width: 28, height: 28, borderRadius: 7, background: kpi.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: kpi.color }}>
                         {kpi.icon}
@@ -309,6 +254,7 @@ export default function Marketing() {
                     <div style={{ fontSize: 11, fontWeight: 500, color: '#8A8670', marginTop: 4 }}>{kpi.sub}</div>
                   </div>
                 ))}
+
               <BudgetSummaryCard dept="Marketing" />
               </div>
 
@@ -320,16 +266,7 @@ export default function Marketing() {
               </div>
 
               <div className="panel-row" style={{ gap: 12, marginBottom: 16 }}>
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Monthly Events</div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 100 }}>
                     {MONTHS.slice(0, 12).map((m, i) => {
@@ -347,16 +284,7 @@ export default function Marketing() {
                   </div>
                 </div>
 
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Revenue vs Expenses</div>
                   <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center', height: 100 }}>
                     <div style={{ textAlign: 'center' }}>
@@ -376,16 +304,7 @@ export default function Marketing() {
                   </div>
                 </div>
 
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Campaign Status</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {(() => {
@@ -418,16 +337,7 @@ export default function Marketing() {
               </div>
 
               <div className="panel-row" style={{ gap: 12 }}>
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 10 }}>Platform Engagement</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {SOCIAL_MEDIA.map(sm => (
@@ -444,16 +354,7 @@ export default function Marketing() {
                   </div>
                 </div>
 
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Posts by Country</div>
                     <div style={{ display: 'flex', gap: 4 }}>
@@ -497,16 +398,7 @@ export default function Marketing() {
                   </div>
                 </div>
 
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
+                <div className="panel">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Recent Events</div>
                     <button className="btn-sm" style={{ fontSize: 9, padding: '3px 8px', borderRadius: 10 }} onClick={() => setTab('events')}>View All</button>
@@ -523,7 +415,7 @@ export default function Marketing() {
                           <div style={{ fontSize: 10, fontWeight: 600, color: '#3C3625', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.name}</div>
                           <div style={{ fontSize: 9, color: '#8A8670' }}>{ev.date} · {ev.location}</div>
                         </div>
-                        <span className="badge" style={{ background: (EVENT_STATUS_COLORS[ev.status] || '#64748B') + '18', color: EVENT_STATUS_COLORS[ev.status] || '#64748B', border: `1px solid ${(EVENT_STATUS_COLORS[ev.status] || '#64748B')}30`, fontSize: 8, padding: '2px 6px', whiteSpace: 'nowrap' }}>{ev.status}</span>
+                        <span style={{ fontSize: 8, padding: '2px 6px', whiteSpace: 'nowrap' }}><Badge status={ev.status} /></span>
                       </div>
                     ))}
                   </div>
@@ -589,11 +481,17 @@ export default function Marketing() {
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
                         <div>
-                          <button className="btn-sm" style={{ marginRight: 8 }} onClick={() => setEventDetail(null)}>← Back</button>
+                          <Breadcrumbs
+                            ariaLabel="Event navigation"
+                            items={[
+                              { label: 'Events', onClick: () => setEventDetail(null) },
+                              { label: ev.name },
+                            ]}
+                          />
                           <span className="section-label" style={{ margin: 0 }}>{ev.name}</span>
                         </div>
                         <select value={ev.status} onChange={e => updateEventStatus(ev.id, e.target.value as EventItem['status'])}
-                          style={{ padding: '6px 12px', borderRadius: 6, border: `1px solid ${EVENT_STATUS_COLORS[ev.status]}30`, background: EVENT_STATUS_COLORS[ev.status] + '10', color: EVENT_STATUS_COLORS[ev.status], fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
+                          style={{ padding: '6px 12px', borderRadius: 6, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                           {EVENT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </div>
@@ -616,8 +514,8 @@ export default function Marketing() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Allocated:</span><strong>AED {num(ev.budgetAllocation)}</strong></div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Spent:</span><strong style={{ color: '#C53030' }}>AED {num(ev.budgetSpent)}</strong></div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Revenue:</span><strong style={{ color: '#1A6B4A' }}>AED {num(ev.revenue)}</strong></div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Profit:</span><strong style={{ color: ev.revenue - ev.budgetSpent >= 0 ? '#1A6B4A' : '#C53030' }}>AED {num(ev.revenue - ev.budgetSpent)}</strong></div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Revenue:</span><strong style={{ color: '#2E6B4F' }}>AED {num(ev.revenue)}</strong></div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Profit:</span><strong style={{ color: ev.revenue - ev.budgetSpent >= 0 ? '#2E6B4F' : '#C53030' }}>AED {num(ev.revenue - ev.budgetSpent)}</strong></div>
                           </div>
                           <ProgressBar label="Budget Used" value={ev.budgetAllocation > 0 ? Math.round((ev.budgetSpent / ev.budgetAllocation) * 100) : 0} color="#A85622" />
                         </div>
@@ -704,9 +602,9 @@ export default function Marketing() {
                 <>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 18 }}>
                     <StatCard label="Total Events" value={totalEvents} color="#005172" />
-                    <StatCard label="Approved" value={approvedEvents} color="#1A6B4A" />
+                    <StatCard label="Approved" value={approvedEvents} color="#2E6B4F" />
                     <StatCard label="Revenue" value={'AED ' + num(totalRevenue)} color="#A85622" />
-                    <StatCard label="Participants" value={num(totalParticipants)} color="#4B471A" />
+                    <StatCard label="Participants" value={num(totalParticipants)} color="#13262D" />
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
@@ -743,9 +641,9 @@ export default function Marketing() {
                             <td style={{ padding: '8px 10px', fontWeight: 500 }}>{ev.name}</td>
                             <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{ev.category}</td>
                             <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{ev.date}</td>
-                            <td style={{ padding: '8px 10px', textAlign: 'center' }}><StatusBadge status={ev.status} colorMap={EVENT_STATUS_COLORS} /></td>
+                            <td style={{ padding: '8px 10px', textAlign: 'center' }}><Badge status={ev.status} /></td>
                             <td style={{ padding: '8px 10px', textAlign: 'right', fontSize: 11 }}>AED {num(ev.budgetAllocation)}</td>
-                            <td style={{ padding: '8px 10px', textAlign: 'right', fontSize: 11, color: '#1A6B4A' }}>AED {num(ev.revenue)}</td>
+                            <td style={{ padding: '8px 10px', textAlign: 'right', fontSize: 11, color: '#2E6B4F' }}>AED {num(ev.revenue)}</td>
                             <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                               <button className="btn-sm" style={{ fontSize: 10, padding: '4px 8px' }} onClick={e => { e.stopPropagation(); openEventModal(ev.id); }}>Edit</button>
                             </td>
@@ -764,9 +662,9 @@ export default function Marketing() {
             <div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 18 }}>
                 <StatCard label="Total Media" value={gallery.length} color="#005172" />
-                <StatCard label="Photos" value={gallery.filter(g => g.type === 'Photo').length} color="#0D9488" />
-                <StatCard label="Videos" value={gallery.filter(g => g.type === 'Video').length} color="#EA580C" />
-                <StatCard label="Documents" value={gallery.filter(g => ['Certificate','Press Release','Promotional'].includes(g.type)).length} color="#4B471A" />
+                <StatCard label="Photos" value={gallery.filter(g => g.type === 'Photo').length} color="#006B97" />
+                <StatCard label="Videos" value={gallery.filter(g => g.type === 'Video').length} color="#C46A35" />
+                <StatCard label="Documents" value={gallery.filter(g => ['Certificate','Press Release','Promotional'].includes(g.type)).length} color="#13262D" />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
@@ -814,13 +712,14 @@ export default function Marketing() {
               moduleName="Marketing"
               lsKey="mkt_calendar"
               eventTypes={[
-                { type: 'Campaign', color: '#6E6A28', icon: '' },
+                { type: 'Campaign', color: '#7A3B15', icon: '' },
                 { type: 'Event', color: '#A85622', icon: '' },
                 { type: 'Post', color: '#005172', icon: '' },
-                { type: 'Meeting', color: '#4B471A', icon: '' },
+                { type: 'Meeting', color: '#13262D', icon: '' },
               ]}
             />
           )}
+          {tab === 'my-budget' && <EnterpriseBudgetModule noHeader department="Marketing" />}
         </div>
       </div>
 
@@ -869,7 +768,7 @@ export default function Marketing() {
                 <label className="form-label">Description</label>
                 <input className="form-input" value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} />
               </div>
-              <FileUpload files={form.files} setFiles={(fn) => setForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#6E6A28" />
+              <FileUpload files={form.files} setFiles={(fn) => setForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#7A3B15" />
               <div className="form-actions">
                 <button type="button" className="btn-cancel" onClick={() => setModalOpen(false)}>Cancel</button>
                 <button type="submit" className="btn-submit">{editIdx !== null ? 'Save Changes' : 'Add Event'}</button>
@@ -925,7 +824,7 @@ export default function Marketing() {
                 </div>
               </div>
               <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={postForm.description} onChange={e => setPostForm(f => ({...f, description: e.target.value}))} placeholder="Describe in detail" /></div>
-              <FileUpload files={postForm.files} setFiles={(fn) => setPostForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#6E6A28" />
+              <FileUpload files={postForm.files} setFiles={(fn) => setPostForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files) : fn }))} color="#7A3B15" />
               <div className="form-actions">
                 <button type="button" className="btn-cancel" onClick={() => setPostModal(false)}>Cancel</button>
                 <button type="submit" className="btn-submit">Add Post</button>
@@ -1002,7 +901,7 @@ export default function Marketing() {
                 <label className="form-label">Objectives</label>
                 <textarea className="form-input" rows={2} value={eventForm.objectives} onChange={e => setEventForm(f => ({ ...f, objectives: e.target.value }))} />
               </div>
-              <FileUpload files={eventForm.files || []} setFiles={(fn) => setEventForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files || []) : fn }))} color="#6E6A28" />
+              <FileUpload files={eventForm.files || []} setFiles={(fn) => setEventForm(p => ({ ...p, files: typeof fn === 'function' ? fn(p.files || []) : fn }))} color="#7A3B15" />
               <div className="form-actions">
                 <button type="button" className="btn-cancel" onClick={() => setEventModal(false)}>Cancel</button>
                 <button type="submit" className="btn-submit">{eventEditId ? 'Save Changes' : 'Create Event'}</button>

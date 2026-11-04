@@ -8,10 +8,10 @@ export interface ApprovalInfo {
 }
 
 const st = (s: string) => {
-  if (s === 'Approved') return { bg: '#1A6B4A15', fg: '#1A6B4A', icon: '✓' };
+  if (s === 'Approved') return { bg: '#2E6B4F15', fg: '#2E6B4F', icon: '✓' };
   if (s === 'Rejected') return { bg: '#C5303015', fg: '#C53030', icon: '✕' };
   if (s === 'Not Required') return { bg: '#6B728015', fg: '#6B7280', icon: '–' };
-  return { bg: '#C8960A15', fg: '#C8960A', icon: '⏳' };
+  return { bg: '#C2A96B15', fg: '#C2A96B', icon: '⏳' };
 };
 
 export function ApprovalChainWidget({ approval, targetDept }: { approval: ApprovalInfo; targetDept: string }) {
@@ -37,12 +37,12 @@ export function ApprovalChainWidget({ approval, targetDept }: { approval: Approv
                   : 'Awaiting approval'}
               </div>
             </div>
-            <span className={`badge ${c.fg === '#1A6B4A' ? 'badge-green' : c.fg === '#C53030' ? 'badge-red' : c.fg === '#6B7280' ? 'badge-gray' : 'badge-gold'}`} style={{ fontSize: 9, flexShrink: 0 }}>{s.status as string}</span>
+            <span className={`badge ${c.fg === '#2E6B4F' ? 'badge-green' : c.fg === '#C53030' ? 'badge-red' : c.fg === '#6B7280' ? 'badge-gray' : 'badge-gold'}`} style={{ fontSize: 9, flexShrink: 0 }}>{s.status as string}</span>
           </div>
         );
       })}
       {approval.deptHead.status === 'Approved' && approval.gm.status === 'Approved' && (
-        <div style={{ marginTop: 4, fontSize: 10, color: '#1A6B4A', fontWeight: 600 }}>✓ Fully approved</div>
+        <div style={{ marginTop: 4, fontSize: 10, color: '#2E6B4F', fontWeight: 600 }}>✓ Fully approved</div>
       )}
     </div>
   );

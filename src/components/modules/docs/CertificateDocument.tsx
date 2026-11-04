@@ -21,9 +21,9 @@ export default function CertificateDocument({ p }: { p: PermitApplication }) {
       <div style={{ position: 'absolute', left: 77, bottom: 70, width: 97, height: 77, border: '2px solid #A85622', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, opacity: 0.2 }}>🪪</div>
       <div style={{ position: 'absolute', top: 30, left: 50, width: 88, height: 37, fontSize: 32, textAlign: 'center' }}>🏔️</div>
       <div style={{ position: 'absolute', top: 30, right: 50, width: 86, height: 65, fontSize: 28, textAlign: 'center' }}>🪪</div>
-      <div style={{ position: 'absolute', top: 55, left: 0, width: '100%', textAlign: 'center', fontSize: 22, fontWeight: 700, color: '#4B471A', fontFamily: '"Traditional Arabic",serif', letterSpacing: 3 }}>حيرـــــــــــصت</div>
+      <div style={{ position: 'absolute', top: 55, left: 0, width: '100%', textAlign: 'center', fontSize: 22, fontWeight: 700, color: '#13262D', fontFamily: '"Traditional Arabic",serif', letterSpacing: 3 }}>حيرـــــــــــصت</div>
       <div style={{ position: 'absolute', top: 90, left: 0, width: '100%', textAlign: 'center', fontSize: 32, fontWeight: 900, color: '#005172', letterSpacing: 6, textTransform: 'uppercase' }}>{p.category === 'One Year' ? 'ANNUAL PERMIT' : 'ONE DAY PERMIT'}</div>
-      <div style={{ position: 'absolute', top: 125, left: 0, width: '100%', textAlign: 'center', fontSize: 18, fontWeight: 700, color: '#4B471A', fontFamily: '"Traditional Arabic",serif', letterSpacing: 3 }}>يوــــــــــــــــنـس</div>
+      <div style={{ position: 'absolute', top: 125, left: 0, width: '100%', textAlign: 'center', fontSize: 18, fontWeight: 700, color: '#13262D', fontFamily: '"Traditional Arabic",serif', letterSpacing: 3 }}>يوــــــــــــــــنـس</div>
 
       <FieldRow top={190} label="Company" arabic=":ةكرـــــــــشلا" value={p.company} />
       <FieldRow top={218} label="License Number" arabic=":ةـــــــــــــــــصخرلا مــــقر" value={p.tradeLicense || '—'} />

@@ -1,21 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { USERS } from '@/data/users';
+import { resolveSystemUser } from './user-auth';
 import type { SystemUser } from '@/types';
 
-const ACCESS_TOKEN_MS = 900000;
-const REFRESH_TOKEN_MS = 604800000;
-const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/verify', '/api/auth/refresh', '/api/seed'];
+const ACCESS_TOKEN_MS = 12 * 60 * 60 * 1000;
+const REFRESH_TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
+const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/verify', '/api/auth/refresh', '/api/auth/check-creds', '/api/auth/token'];
 const METHODS_REQUIRING_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
+let _ephemeralSecret: string | null = null;
 
 function getSecret(): string {
   const secret = process.env.TOKEN_SECRET;
   if (!secret) {
-    console.warn('TOKEN_SECRET not set — using random ephemeral secret.');
-    return crypto.randomBytes(32).toString('hex');
+    if (!_ephemeralSecret) {
+      console.warn('TOKEN_SECRET not set — using random ephemeral secret.');
+      _ephemeralSecret = crypto.randomBytes(32).toString('hex');
+    }
+    return _ephemeralSecret;
   }
   return secret;
 }
+
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(String(a));
+  const bb = Buffer.from(String(b));
+  if (ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+const revokedStore: Map<string, { expiresAt: number }> = (() => {
+  const g = globalThis as unknown as { __erpRevokedTokens?: Map<string, { expiresAt: number }> };
+  if (!g.__erpRevokedTokens) g.__erpRevokedTokens = new Map();
+  return g.__erpRevokedTokens;
+})();
 
 function _makeToken(username: string, expiresAt: number): string {
   const secret = getSecret();
@@ -25,26 +43,26 @@ function _makeToken(username: string, expiresAt: number): string {
   return Buffer.from(`${payload}:${sig}`).toString('base64');
 }
 
-function _decodeToken(token: string): { username: string; expiresAt: number } | null {
+function _decodeTokenRaw(token: string): { username: string; expiresAt: number; nonce: string } | null {
   try {
     const secret = getSecret();
     const decoded = Buffer.from(token, 'base64').toString('utf-8');
     const parts = decoded.split(':');
     if (parts.length < 4) return null;
-    const sig = parts.pop();
+    const sig = parts.pop() as string;
     const payload = parts.join(':');
     const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    if (sig !== expected) return null;
+    if (!safeEqual(sig, expected)) return null;
     const expiresAt = parseInt(parts[1], 10);
-    if (Date.now() > expiresAt) return null;
-    return { username: parts[0], expiresAt };
+    if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return null;
+    return { username: parts[0], expiresAt, nonce: parts[2] || '' };
   } catch {
     return null;
   }
 }
 
-export function generateToken(username: string): string {
-  return _makeToken(username, Date.now() + ACCESS_TOKEN_MS);
+export function generateToken(username: string, ttlMs = ACCESS_TOKEN_MS): string {
+  return _makeToken(username, Date.now() + ttlMs);
 }
 
 export function generateRefreshToken(username: string): string {
@@ -52,8 +70,15 @@ export function generateRefreshToken(username: string): string {
 }
 
 export function verifyToken(token: string): string | null {
-  const result = _decodeToken(token);
+  const result = _decodeTokenRaw(token);
   return result ? result.username : null;
+}
+
+export function revokeToken(token: string | null | undefined): void {
+  if (!token) return;
+  const decoded = _decodeTokenRaw(token);
+  if (!decoded || !decoded.nonce) return;
+  revokedStore.set(decoded.nonce, { expiresAt: decoded.expiresAt });
 }
 
 export function getTokenFromRequest(req: NextRequest): string | null {
@@ -76,7 +101,7 @@ export interface AuthResult {
 function validateOriginReferer(req: NextRequest): boolean {
   const origin = req.headers.get('origin');
   const referer = req.headers.get('referer');
-  const host = req.headers.get('host');
+  const host = req.headers.get('x-forwarded-host')?.split(',')[0].trim() || req.headers.get('host');
   if (origin && host) {
     try {
       const originUrl = new URL(origin);
@@ -100,18 +125,26 @@ function validateOriginReferer(req: NextRequest): boolean {
   return true;
 }
 
-/**
- * Authenticate (token + origin check + optional role guard).
- * Returns AuthResult on success, NextResponse (401/403) on failure.
- */
+const PUBLIC_USER: SystemUser = {
+  id: 'public',
+  username: 'public',
+  password: '',
+  name: 'Public',
+  role: 'Public',
+  dept: '',
+  email: '',
+  status: 'Active',
+  lastLogin: null,
+  avatar: '',
+};
+
 export async function authenticate(
   req: NextRequest,
   allowedRoles?: string[]
 ): Promise<AuthResult | NextResponse> {
   const path = req.nextUrl.pathname;
   if (PUBLIC_PATHS.some(p => path === p)) {
-    const publicUser = USERS.find(u => u.username === 'public') || USERS[0];
-    return { user: publicUser, username: 'public' };
+    return { user: PUBLIC_USER, username: 'public' };
   }
 
   if (!validateOriginReferer(req)) {
@@ -122,12 +155,12 @@ export async function authenticate(
   if (!token) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
-  const decoded = _decodeToken(token);
-  if (!decoded) {
+  const decoded = _decodeTokenRaw(token);
+  if (!decoded || revokedStore.has(decoded.nonce)) {
     return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
   }
-  const user = USERS.find(u => u.username === decoded.username && u.status === 'Active');
-  if (!user) {
+  const user = await resolveSystemUser(decoded.username);
+  if (!user || user.status !== 'Active') {
     return NextResponse.json({ error: 'User not found or inactive' }, { status: 401 });
   }
 
@@ -138,9 +171,6 @@ export async function authenticate(
   return { user, username: decoded.username };
 }
 
-/**
- * Authenticate with CSRF protection for mutating requests.
- */
 export async function authenticateCsrf(
   req: NextRequest,
   allowedRoles?: string[]
@@ -150,8 +180,13 @@ export async function authenticateCsrf(
     if (!csrfToken) {
       return NextResponse.json({ error: 'CSRF token required' }, { status: 403 });
     }
+    const token = getTokenFromRequest(req);
+    const decoded = token ? _decodeTokenRaw(token) : null;
+    if (!decoded) {
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
+    }
     const { verifyCsrfToken } = await import('./csrf');
-    if (!verifyCsrfToken(csrfToken)) {
+    if (!verifyCsrfToken(csrfToken, decoded.username)) {
       return NextResponse.json({ error: 'Invalid or expired CSRF token' }, { status: 403 });
     }
   }
@@ -162,11 +197,13 @@ export function setAuthCookies(
   res: NextResponse,
   accessToken: string,
   refreshToken: string,
-  csrfToken: string
+  csrfToken: string,
+  req?: NextRequest
 ): void {
-  res.cookies.set('erp_token', accessToken, { httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: ACCESS_TOKEN_MS / 1000 });
-  res.cookies.set('erp_refresh', refreshToken, { httpOnly: true, secure: true, sameSite: 'strict', path: '/api/auth/refresh', maxAge: REFRESH_TOKEN_MS / 1000 });
-  res.cookies.set('erp_csrf', csrfToken, { httpOnly: false, secure: true, sameSite: 'strict', path: '/', maxAge: ACCESS_TOKEN_MS / 1000 });
+  const secure = process.env.NODE_ENV === 'production';
+  res.cookies.set('erp_token', accessToken, { httpOnly: true, secure, sameSite: 'strict', path: '/', maxAge: ACCESS_TOKEN_MS / 1000 });
+  res.cookies.set('erp_refresh', refreshToken, { httpOnly: true, secure, sameSite: 'strict', path: '/api/auth/refresh', maxAge: REFRESH_TOKEN_MS / 1000 });
+  res.cookies.set('erp_csrf', csrfToken, { httpOnly: false, secure, sameSite: 'strict', path: '/', maxAge: ACCESS_TOKEN_MS / 1000 });
 }
 
 export function clearAuthCookies(res: NextResponse): void {
@@ -178,3 +215,5 @@ export function clearAuthCookies(res: NextResponse): void {
 export function unauthorized(): NextResponse {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 }
+
+export { ACCESS_TOKEN_MS, REFRESH_TOKEN_MS };

@@ -5,6 +5,7 @@ import { useERP } from '@/context/ERPContext';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import { SUPPLIERS } from '@/data/finance';
 import { USERS } from '@/data/users';
+import { sanitizeRichHtml } from '@/lib/crypto';
 
 type ReqType = 'purchase-requisition' | 'lpo' | 'supplier-invoice' | 'petty-cash' | 'payment-request' | 'asset-purchase' | 'service-purchase' | 'other';
 
@@ -148,7 +149,7 @@ export default function FinanceRequestWorkflow() {
   const [returnComment, setReturnComment] = useState('');
   const [form, setForm] = useState({ ...INITIAL_REQ, submittedBy: currentUser?.username || '', submittedName: currentUser?.name || '', dept: currentUser?.dept || '' });
   const [formAttachments, setFormAttachments] = useState<Attachment[]>([]);
-  const [lpoFile, setLpoFile] = useState<Attachment | null>(null);
+  const [lpoFiles, setLpoFiles] = useState<Attachment[]>([]);
   const [invoiceFile, setInvoiceFile] = useState<Attachment | null>(null);
   const [invoiceAmount, setInvoiceAmount] = useState(0);
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -159,6 +160,7 @@ export default function FinanceRequestWorkflow() {
   const [paymentMethod, setPaymentMethod] = useState('Bank Transfer');
   const [assignToOfficer, setAssignToOfficer] = useState('');
   const [infoResponse, setInfoResponse] = useState('');
+  const [letterResult, setLetterResult] = useState<FinWfRequest | null>(null);
 
   const persist = (updated: FinWfRequest[]) => { setReqs(updated); save(updated); };
   const addHistory = (r: FinWfRequest, action: string, details: string): FinWfRequest => ({
@@ -278,6 +280,17 @@ export default function FinanceRequestWorkflow() {
     setComment('');
   };
 
+  // ─── Employee: Resubmit after correction ───
+  const handleResubmit = (req: FinWfRequest) => {
+    const updated = addHistory({ ...req, status: 'Assigned', returnedForCorrectionComment: '' }, 'Resubmitted', 'Request corrected and resubmitted');
+    const autoAssigned = autoAssign();
+    const final = autoAssigned ? { ...updated, assignedTo: autoAssigned.user.username, assignedToName: autoAssigned.user.name, assignedBy: currentUser?.name || '', assignedDate: now() } : updated;
+    persistAndRefresh(req, final);
+    notifyUser(`Request "${req.title}" resubmitted successfully`, req.submittedBy, req.id);
+    if (autoAssigned) notifyUser(`Corrected request "${req.title}" assigned to you`, autoAssigned.user.username, req.id);
+    notifyFinance(`Request "${req.title}" has been corrected and resubmitted — assigned to ${autoAssigned?.user.name || 'Finance'}`, req.id);
+  };
+
   // ─── Finance: Forward to Manager ───
   const handleForwardToManager = (req: FinWfRequest) => {
     const updated = addHistory({ ...req, status: 'Pending Manager Approval', financeReviewedBy: currentUser?.name || '', financeReviewDate: now() }, 'Forwarded to Manager', 'Request verified and forwarded to Manager');
@@ -330,12 +343,18 @@ export default function FinanceRequestWorkflow() {
     persistAndRefresh(req, updated);
   };
 
-  // ─── Finance: Upload LPO ───
+  // ─── Finance: Upload LPO (up to 3 files) ───
   const handleUploadLpo = (req: FinWfRequest) => {
-    if (!lpoFile) return;
-    const updated = addHistory({ ...req, status: 'LPO Available for Download', lpoAttachment: lpoFile.data || '', lpoAttachmentName: lpoFile.name, lpoUploadedBy: currentUser?.name || '', lpoUploadedDate: now() }, 'LPO Uploaded', `LPO "${lpoFile.name}" uploaded`);
+    if (!lpoFiles.length) return;
+    if (lpoFiles.length > 3) { alert('Maximum 3 LPO files allowed.'); return; }
+    const updated = addHistory({
+      ...req, status: 'LPO Available for Download',
+      lpoAttachment: lpoFiles.map(f => f.data).join('|'),
+      lpoAttachmentName: lpoFiles.map(f => f.name).join('|'),
+      lpoUploadedBy: currentUser?.name || '', lpoUploadedDate: now(),
+    }, 'LPO Uploaded', `${lpoFiles.length} LPO file(s) uploaded`);
     persistAndRefresh(req, updated);
-    setLpoFile(null);
+    setLpoFiles([]);
     notifyUser(`LPO for "${req.title}" is ready for download`, req.submittedBy, req.id);
   };
 
@@ -406,6 +425,53 @@ export default function FinanceRequestWorkflow() {
     notifyUser(`Request "${req.title}" has been completed`, req.submittedBy, req.id);
   };
 
+  // ─── Create Official Letter (stays in Finance, uses Admin template format) ───
+  const handleCreateLetter = useCallback((r: FinWfRequest) => {
+    const uid = () => `LTR-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+    const seq = (() => { try { const s = parseInt(localStorage.getItem('out_letter_seq') || '100'); localStorage.setItem('out_letter_seq', String(s+1)); return s+1; } catch { return 100; } })();
+    const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const today = new Date().toISOString().slice(0, 10);
+    const fmtCur = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const body = `<div style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.6;padding:20px">
+<p style="text-align:right;font-size:11px;color:#666">${today}</p>
+<h2 style="color:#005172;border-bottom:2px solid #005172;padding-bottom:8px">Official Letter</h2>
+<p><strong>Ref:</strong> ${r.id}</p>
+<p><strong>To:</strong> ${r.vendorName || r.submittedName}</p>
+<p><strong>Subject:</strong> ${r.title}</p>
+<p>Dear ${r.vendorName || 'Sir/Madam'},</p>
+<p>We are pleased to issue this official letter in reference to the request <strong>${r.id}</strong> submitted by <strong>${r.submittedName}</strong>.</p>
+<table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:11pt">
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700;width:140">Request ID</td><td style="border:1px solid #ccc;padding:6px 10px">${r.id}</td></tr>
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Type</td><td style="border:1px solid #ccc;padding:6px 10px">${r.type}</td></tr>
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Title</td><td style="border:1px solid #ccc;padding:6px 10px">${r.title}</td></tr>
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Vendor</td><td style="border:1px solid #ccc;padding:6px 10px">${r.vendorName || '—'}</td></tr>
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Amount</td><td style="border:1px solid #ccc;padding:6px 10px">AED ${fmtCur(r.estimatedAmount)}</td></tr>
+<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Department</td><td style="border:1px solid #ccc;padding:6px 10px">${r.dept}</td></tr>
+</table>
+<p>${r.description || ''}</p>
+<p>This letter serves as an official confirmation of the above request. Please process accordingly.</p>
+<p>Thank you for your continued cooperation.</p>
+<br/>
+<div style="margin-top:30px"><strong>${currentUser?.name || 'Finance Department'}</strong><br/><span style="font-size:11px;color:#666">${currentUser?.role || 'Finance Officer'}</span><br/><span style="font-size:11px;color:#666">Finance Department</span></div>
+</div>`;
+    const letter = {
+      id: uid(), letterNo: `OUT/${new Date().getFullYear()}/${String(seq).padStart(3,'0')}`, date: today,
+      subject: r.title, type: 'Internal', recipient: r.vendorName || r.submittedName,
+      description: r.description, priority: 'Medium', status: 'Draft',
+      createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
+      attachments: [], comments: [], direction: 'Outgoing',
+      body, signatures: [], qrData: '', auditTrail: [],
+      tags: ['OUTGOING'], cc: [], bcc: [],
+    };
+    try {
+      const existing = JSON.parse(localStorage.getItem('out_letters') || '[]');
+      existing.unshift(letter);
+      localStorage.setItem('out_letters', JSON.stringify(existing));
+      addNotification({ message: `Official letter "${r.title}" created from request ${r.id}`, user: currentUser?.username || '', read: false, date: now, requestId: r.id, type: 'letters' });
+      setLetterResult(r);
+    } catch (e) { alert('Failed to save letter'); }
+  }, [currentUser, addNotification]);
+
   // ─── Stats per dashboard ───
   const stats = useMemo(() => {
     const all = reqs;
@@ -463,7 +529,7 @@ export default function FinanceRequestWorkflow() {
             <div className="stat-card" style={{ borderTop: '3px solid #2563EB' }}><div className="stat-value" style={{ color: '#2563EB' }}>{stats.finance.newReqs}</div><div className="stat-label">New Requests</div></div>
             <div className="stat-card" style={{ borderTop: '3px solid #7C3AED' }}><div className="stat-value" style={{ color: '#7C3AED' }}>{stats.finance.assigned}</div><div className="stat-label">Assigned</div></div>
             <div className="stat-card" style={{ borderTop: '3px solid #D97706' }}><div className="stat-value" style={{ color: '#D97706' }}>{stats.finance.review}</div><div className="stat-label">Under Review</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #EA580C' }}><div className="stat-value" style={{ color: '#EA580C' }}>{stats.finance.lpoPending}</div><div className="stat-label">LPO Pending</div></div>
+            <div className="stat-card" style={{ borderTop: '3px solid #C46A35' }}><div className="stat-value" style={{ color: '#C46A35' }}>{stats.finance.lpoPending}</div><div className="stat-label">LPO Pending</div></div>
             <div className="stat-card" style={{ borderTop: '3px solid #0891B2' }}><div className="stat-value" style={{ color: '#0891B2' }}>{stats.finance.invoicePending}</div><div className="stat-label">Invoice Pending</div></div>
             <div className="stat-card" style={{ borderTop: '3px solid #059669' }}><div className="stat-value" style={{ color: '#059669' }}>{stats.finance.paymentPending}</div><div className="stat-label">Pay Pending</div></div>
             <div className="stat-card" style={{ borderTop: '3px solid #16A34A' }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.finance.completed}</div><div className="stat-label">Completed</div></div>
@@ -490,8 +556,8 @@ export default function FinanceRequestWorkflow() {
           <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
             <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #D97706' }}><div className="stat-value" style={{ color: '#D97706' }}>{stats.manager.awaiting}</div><div className="stat-label">Awaiting Approval</div></div>
             <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #16A34A' }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.manager.approved}</div><div className="stat-label">Approved</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #DC2626' }}><div className="stat-value" style={{ color: '#DC2626' }}>{stats.manager.rejected}</div><div className="stat-label">Rejected</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #EA580C' }}><div className="stat-value" style={{ color: '#EA580C' }}>{stats.manager.returned}</div><div className="stat-label">Returned</div></div>
+            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #A32A22' }}><div className="stat-value" style={{ color: '#A32A22' }}>{stats.manager.rejected}</div><div className="stat-label">Rejected</div></div>
+            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #C46A35' }}><div className="stat-value" style={{ color: '#C46A35' }}>{stats.manager.returned}</div><div className="stat-label">Returned</div></div>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input className="form-input" style={{ width: 220, padding: '6px 10px', fontSize: 12 }} placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} />
@@ -540,7 +606,7 @@ export default function FinanceRequestWorkflow() {
                   <td style={{ padding: '8px 8px', fontSize: 10, fontWeight: 600, fontFamily: 'monospace', textAlign: 'right' }}>{req.estimatedAmount ? fc(req.estimatedAmount) : <span style={{ color: '#9CA3AF' }}>—</span>}</td>
                   <td style={{ padding: '8px 8px', textAlign: 'center' }}>{statusBadge(req.status)}</td>
                   <td style={{ padding: '8px 8px', fontSize: 9, color: '#6B7280' }}>{req.assignedToName || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, fontWeight: 600, color: req.managerApproval === 'Approved' ? '#16A34A' : req.managerApproval === 'Rejected' ? '#DC2626' : req.managerApproval === 'Returned' ? '#EA580C' : '#9CA3AF' }}>{req.managerApproval || '—'}</td>
+                  <td style={{ padding: '8px 8px', fontSize: 9, fontWeight: 600, color: req.managerApproval === 'Approved' ? '#16A34A' : req.managerApproval === 'Rejected' ? '#A32A22' : req.managerApproval === 'Returned' ? '#C46A35' : '#9CA3AF' }}>{req.managerApproval || '—'}</td>
                   <td style={{ padding: '8px 8px', fontSize: 8, color: '#9CA3AF', fontFamily: 'monospace' }}>{req.lastUpdated}</td>
                   <td style={{ padding: '8px 8px', textAlign: 'center' }}>
                     <div style={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -605,7 +671,7 @@ export default function FinanceRequestWorkflow() {
                 <div><strong>Required Date:</strong> {selectedReq.requiredDate || '—'}</div>
                 <div><strong>Submitted:</strong> {selectedReq.date}</div>
                 <div><strong>Finance Officer:</strong> {selectedReq.assignedToName || '—'}</div>
-                <div><strong>Manager Approval:</strong> <span style={{ fontWeight: 600, color: selectedReq.managerApproval === 'Approved' ? '#16A34A' : selectedReq.managerApproval === 'Rejected' ? '#DC2626' : selectedReq.managerApproval === 'Returned' ? '#EA580C' : '#9CA3AF' }}>{selectedReq.managerApproval}</span></div>
+                <div><strong>Manager Approval:</strong> <span style={{ fontWeight: 600, color: selectedReq.managerApproval === 'Approved' ? '#16A34A' : selectedReq.managerApproval === 'Rejected' ? '#A32A22' : selectedReq.managerApproval === 'Returned' ? '#C46A35' : '#9CA3AF' }}>{selectedReq.managerApproval}</span></div>
                 <div><strong>Last Updated:</strong> {selectedReq.lastUpdated}</div>
               </div>
               {selectedReq.purpose && <div style={{ fontSize: 12, marginBottom: 12, padding: '8px 12px', background: 'var(--row-hover)', borderRadius: 6 }}><strong>Purpose:</strong> {selectedReq.purpose}</div>}
@@ -636,27 +702,34 @@ export default function FinanceRequestWorkflow() {
                 {selectedReq.lpoCreatedBy && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Created by {selectedReq.lpoCreatedBy} on {selectedReq.lpoCreatedDate}</div>}
                 {selectedReq.lpoAttachment ? (
                   <div style={{ marginTop: 8 }}>
-                    <div style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px' }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>LPO Document</div>
-                      <a href={selectedReq.lpoAttachment} download={selectedReq.lpoAttachmentName}
-                        onClick={() => handleLpoDownload(selectedReq)}
-                        style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedReq.lpoAttachmentName}</a>
-                      <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 11 }}>uploaded by {selectedReq.lpoUploadedBy} on {selectedReq.lpoUploadedDate}</span>
-                    </div>
+                    {(selectedReq.lpoAttachment.includes('|') ? selectedReq.lpoAttachment.split('|') : [selectedReq.lpoAttachment]).map((att, idx) => {
+                      const names = selectedReq.lpoAttachmentName.split('|');
+                      return (
+                        <div key={idx} style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px', marginBottom: 8 }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>
+                            LPO Document {selectedReq.lpoAttachment.includes('|') ? ` (${idx + 1}/${names.length})` : ''}
+                          </div>
+                          <a href={att} download={names[idx] || `lpo_${idx + 1}`}
+                            onClick={() => handleLpoDownload(selectedReq)}
+                            style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{names[idx] || `lpo_${idx + 1}`}</a>
+                          <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 11 }}>uploaded by {selectedReq.lpoUploadedBy} on {selectedReq.lpoUploadedDate}</span>
+                        </div>
+                      );
+                    })}
                     {selectedReq.lpoDownloadedBy && <div style={{ fontSize: 11, color: '#16A34A', marginTop: 4 }}>Downloaded by {selectedReq.lpoDownloadedBy} on {selectedReq.lpoDownloadedDate}</div>}
                   </div>
                 ) : <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>Not yet uploaded.</div>}
-                {isFinance && selectedReq.status === 'Approved' && (
-                  <button className="btn btn-sm btn-primary" style={{ marginTop: 8 }} onClick={() => handleCreateLpo(selectedReq)}>Create LPO</button>
+                {(isFinance || selectedReq.submittedBy === currentUser?.username) && selectedReq.status !== 'Draft' && (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
+                    {isFinance && selectedReq.status === 'Approved' && <button className="btn btn-sm btn-primary" onClick={() => handleCreateLpo(selectedReq)}>Create LPO</button>}
+                  </div>
                 )}
                 {isFinance && selectedReq.status === 'LPO Created' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                    <input type="file" className="form-input" style={{ padding: '4px 8px', fontSize: 11, width: 200 }} accept=".pdf,.doc,.docx" onChange={e => {
-                      const f = e.target.files?.[0]; if (!f) return;
-                      if (f.size > 5 * 1024 * 1024) { alert('File too large. Max 5 MB.'); return; }
-                      const reader = new FileReader(); reader.onload = () => setLpoFile({ name: f.name, size: f.size, type: f.type, data: reader.result as string }); reader.readAsDataURL(f);
-                    }} />
-                    <button className="btn btn-sm btn-primary" disabled={!lpoFile} onClick={() => handleUploadLpo(selectedReq)}>Upload LPO</button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    <div style={{ fontSize: 11, fontWeight: 600, color: '#005172' }}>Upload LPO (max 3 files, PDF/DOC/DOCX, max 5 MB each)</div>
+                    <FileUpload files={lpoFiles} setFiles={setLpoFiles} color="#005172" />
+                    <button className="btn btn-sm btn-primary" disabled={!lpoFiles.length} onClick={() => handleUploadLpo(selectedReq)}>Upload LPO ({lpoFiles.length}/3)</button>
                   </div>
                 )}
               </div>
@@ -742,8 +815,9 @@ export default function FinanceRequestWorkflow() {
                 {isFinance && selectedReq.status === 'Assigned' && selectedReq.assignedTo === currentUser?.username && (
                   <button className="btn btn-sm btn-primary" onClick={() => handleStartReview(selectedReq)}>Start Review</button>
                 )}
-                {isFinance && selectedReq.status === 'Under Finance Review' && selectedReq.assignedTo === currentUser?.username && (
+                {isFinance && selectedReq.status === 'Under Finance Review' && (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
                     <button className="btn btn-sm btn-primary" onClick={() => handleForwardToManager(selectedReq)}>Forward to Manager</button>
                     <input className="form-input" style={{ width: 180, padding: '6px 10px', fontSize: 12 }} placeholder="Request additional info" value={comment} onChange={e => setComment(e.target.value)} />
                     <button className="btn btn-sm btn-info" disabled={!comment} onClick={() => handleRequestInfo(selectedReq)}>Request Info</button>
@@ -760,6 +834,15 @@ export default function FinanceRequestWorkflow() {
                   </div>
                 )}
 
+                {/* Employee: Resubmit after correction + Create Official Letter */}
+                {selectedReq.submittedBy === currentUser?.username && selectedReq.status === 'Returned for Correction' && (
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+                    <button className="btn btn-sm btn-primary" onClick={() => { openForm(selectedReq); }}>✏ Edit & Resubmit</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
+                    <button className="btn btn-sm btn-primary" onClick={() => handleResubmit(selectedReq)}> Resubmit (no changes)</button>
+                  </div>
+                )}
+
                 {/* Manager: Approve / Return / Reject */}
                 {isManager && selectedReq.status === 'Pending Manager Approval' && (
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -768,6 +851,9 @@ export default function FinanceRequestWorkflow() {
                     <button className="btn btn-sm btn-warning" disabled={!comment} onClick={() => handleManagerReturn(selectedReq)}>Return for Changes</button>
                     <button className="btn btn-sm btn-danger" disabled={!comment} onClick={() => handleManagerReject(selectedReq)}>Reject</button>
                   </div>
+                )}
+                {(isFinance || selectedReq.submittedBy === currentUser?.username) && selectedReq.status !== 'Draft' && (
+                  <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
                 )}
 
                 {/* Finance: Invoice verification */}
@@ -875,6 +961,38 @@ export default function FinanceRequestWorkflow() {
           </div>
         </div>
       )}
+      {/* Letter preview modal */}
+      {letterResult && (() => {
+        const r = letterResult;
+        return <div className="modal-overlay" style={{ cursor: 'default' }} onClick={() => setLetterResult(null)}>
+          <div className="form-window" style={{ width: 800, height: '90vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+            <div className="form-head">
+              <div className="form-title">✅ Letter Saved — {r.title}</div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button className="btn-submit" style={{ fontSize: 11, padding: '4px 14px' }} onClick={() => {
+                  const out = JSON.parse(localStorage.getItem('out_letters') || '[]');
+                  const letter = out[0];
+                  if (!letter) return;
+                  const h = sanitizeRichHtml(letter.body || '');
+                  const win = window.open('', '_blank');
+                  if (!win) return;
+                  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Official Letter - ${r.id}</title>
+                  <style>body{font-family:'Times New Roman',serif;font-size:12pt;line-height:1.6;padding:40px;color:#222}
+                  table{border-collapse:collapse;width:100%;font-size:11pt}td{border:1px solid #ccc;padding:6px 10px}
+                  </style></head><body>${h}</body></html>`);
+                  setTimeout(() => win.print(), 300);
+                }}>🖨 Print</button>
+                <button className="form-close" onClick={() => setLetterResult(null)}>✕</button>
+              </div>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', padding: 40, fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6 }}>
+              You can find this letter in <strong>Administration → Outgoing Letters</strong> to edit, sign, or submit for approval.
+              <hr style={{ margin: '12px 0' }} />
+              <div dangerouslySetInnerHTML={{ __html: (() => { try { const out = JSON.parse(localStorage.getItem('out_letters') || '[]'); return sanitizeRichHtml(out[0]?.body || ''); } catch { return ''; } })() }} />
+            </div>
+          </div>
+        </div>;
+      })()}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 'use client';
 
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useMemo } from 'react';
+import {DashboardMetricGrid,DashboardStat} from '@/components/ui/DashboardPrimitives';
+import {Wallet,FileText,ClipboardCheck,CalendarDays} from 'lucide-react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
@@ -94,7 +97,7 @@ const DEFAULT_ACCOUNTS: COAAccount[] = [
   { id: 'a15', code: '5400', name: 'Depreciation', nameAr: 'الإهلاك', type: 'Expense', category: 'Non-Operating Expenses', parentId: null, balance: 0, active: true, archived: false, created: now(), modified: now() },
 ];
 
-export default function Accounting() {
+export default function Accounting({ embedded = false }: { embedded?: boolean }) {
   const { currentUser } = useERP();
   const isFin = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
   const [tab, setTab] = useState('coa');
@@ -134,14 +137,15 @@ export default function Accounting() {
   ];
 
   return (
-    <div className="module-content">
-      <ModuleHeader moduleId="accounting" />
-      <nav className="module-nav">
+    <div className={embedded ? '' : 'module-content'}>
+      {!embedded && <ModuleHeader moduleId="accounting" />}
+      <nav className="module-nav module-tabs">
         {tabs.map(t => (
           <button key={t.id} className={`module-nav-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </nav>
       <div id="module-body">
+        <DepartmentKpiDeck department="Accounting" sources={{journals:isFin?journals:undefined,draftJournals:isFin?journals.filter(r=>r.status==='Draft'):undefined,unbalancedDrafts:isFin?journals.filter(r=>r.status==='Draft'&&Math.abs(r.totalDebit-r.totalCredit)>0.005):undefined,fiscalYears:isFin?fiscalYears:undefined,accounts:accounts.map(a=>({...a,status:a.archived?'Archived':a.active?'Active':'Inactive'}))}}/>
 
         {/* ─── CHART OF ACCOUNTS ─── */}
         {tab === 'coa' && (
@@ -183,11 +187,11 @@ export default function Accounting() {
                     </td>
                     <td style={{ padding: 6 }}><span className="badge" style={{ fontSize: 9, background: a.type === 'Asset' ? '#DBEAFE' : a.type === 'Liability' ? '#FEF3C7' : a.type === 'Equity' ? '#E0E7FF' : a.type === 'Revenue' ? '#D1FAE5' : '#FEE2E2', color: a.type === 'Asset' ? '#1E40AF' : a.type === 'Liability' ? '#92400E' : a.type === 'Equity' ? '#3730A3' : a.type === 'Revenue' ? '#065F46' : '#991B1B' }}>{a.type}</span></td>
                     <td style={{ padding: 6, color: 'var(--text-sub)' }}>{a.category}</td>
-                    <td style={{ padding: 6, textAlign: 'right', fontWeight: 600, color: a.balance < 0 ? '#DC2626' : '#1A6B4A' }}>{fc(a.balance)}</td>
+                    <td style={{ padding: 6, textAlign: 'right', fontWeight: 600, color: a.balance < 0 ? '#A32A22' : '#2E6B4F' }}>{fc(a.balance)}</td>
                     <td style={{ padding: 6, textAlign: 'center' }}>{a.archived ? <span className="badge badge-gray" style={{ fontSize: 9 }}>Archived</span> : a.active ? <span className="badge badge-green" style={{ fontSize: 9 }}>Active</span> : <span className="badge badge-red" style={{ fontSize: 9 }}>Inactive</span>}</td>
                     {isFin && <td style={{ padding: 6, textAlign: 'center' }}>
                       <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(a.id); setShowForm('account'); }}>Edit</button>
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', color: '#DC2626' }} onClick={() => { if (confirm(`Archive ${a.name}?`)) saveAccts(accounts.map(x => x.id === a.id ? { ...x, archived: !x.archived } : x)); }}>{a.archived ? 'Restore' : 'Archive'}</button>
+                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', color: '#A32A22' }} onClick={() => { if (confirm(`Archive ${a.name}?`)) saveAccts(accounts.map(x => x.id === a.id ? { ...x, archived: !x.archived } : x)); }}>{a.archived ? 'Restore' : 'Archive'}</button>
                     </td>}
                   </tr>
                 ))}
@@ -221,12 +225,12 @@ export default function Accounting() {
                 <div style={{ marginTop: 4, color: 'var(--muted)' }}>{j.description}</div>
                 {isFin && j.status === 'Draft' && (
                   <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
-                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={(e) => { e.stopPropagation(); saveJns(journals.map(x => x.id === j.id ? { ...x, status: 'Posted', postedBy: currentUser?.name || '', postedAt: now() } : x)); }}>Post</button>
+                    <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={(e) => { e.stopPropagation(); saveJns(journals.map(x => x.id === j.id ? { ...x, status: 'Posted', postedBy: currentUser?.name || '', postedAt: now() } : x)); }}>Post</button>
                     <button className="btn-sm" onClick={(e) => { e.stopPropagation(); setEditId(j.id); setShowForm('journal'); }}>Edit</button>
                   </div>
                 )}
                 {isFin && j.status === 'Posted' && (
-                  <button className="btn-sm" style={{ color: '#DC2626' }} onClick={(e) => { e.stopPropagation(); if (confirm('Reverse this journal?')) saveJns(journals.map(x => x.id === j.id ? { ...x, status: 'Reversed', reversedBy: currentUser?.name || '', reversedAt: now() } : x)); }}>Reverse</button>
+                  <button className="btn-sm" style={{ color: '#A32A22' }} onClick={(e) => { e.stopPropagation(); if (confirm('Reverse this journal?')) saveJns(journals.map(x => x.id === j.id ? { ...x, status: 'Reversed', reversedBy: currentUser?.name || '', reversedAt: now() } : x)); }}>Reverse</button>
                 )}
               </div>
             ))}
@@ -327,7 +331,7 @@ export default function Accounting() {
                 </div>
                 <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
                   {isFin && fy.status === 'Open' && (
-                    <button className="btn-sm" style={{ color: '#DC2626' }} onClick={() => { if (confirm(`Close fiscal year ${fy.name}?`)) saveFY(fiscalYears.map(f => f.id === fy.id ? { ...f, status: 'Closed', closedAt: today() } : f)); }}>Close Fiscal Year</button>
+                    <button className="btn-sm" style={{ color: '#A32A22' }} onClick={() => { if (confirm(`Close fiscal year ${fy.name}?`)) saveFY(fiscalYears.map(f => f.id === fy.id ? { ...f, status: 'Closed', closedAt: today() } : f)); }}>Close Fiscal Year</button>
                   )}
                 </div>
               </div>
@@ -504,7 +508,7 @@ function JournalForm({ editJ, accounts, onSave, onClose }: { editJ?: JournalEntr
                 <input className="form-input" style={{ width: 120, fontSize: 11 }} placeholder="Description" value={l.description} onChange={e => updateLine(i, { description: e.target.value })} />
                 <input type="number" min={0} step={0.01} className="form-input" style={{ width: 100, fontSize: 11 }} placeholder="Debit" value={l.debit || ''} onChange={e => updateLine(i, { debit: Number(e.target.value) || 0, credit: 0 })} />
                 <input type="number" min={0} step={0.01} className="form-input" style={{ width: 100, fontSize: 11 }} placeholder="Credit" value={l.credit || ''} onChange={e => updateLine(i, { credit: Number(e.target.value) || 0, debit: 0 })} />
-                {lines.length > 1 && <button type="button" style={{ background: 'none', border: 'none', color: '#DC2626', cursor: 'pointer' }} onClick={() => setLines(prev => prev.filter((_, j) => j !== i))}>✕</button>}
+                {lines.length > 1 && <button type="button" style={{ background: 'none', border: 'none', color: '#A32A22', cursor: 'pointer' }} onClick={() => setLines(prev => prev.filter((_, j) => j !== i))}>✕</button>}
               </div>
             ))}
           </div>

@@ -1,9 +1,12 @@
 'use client';
 
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useMemo, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import type { LPO } from '@/types';
+import { DashboardMetric, DashboardMetricGrid } from "@/components/ui/DashboardPrimitives";
+
 
 interface LPORecord {
   id: string;
@@ -239,11 +242,7 @@ export default function LPOSystem() {
       </ModuleHeader>
 
       {/* Stats */}
-      <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-        <div className="stat-card" style={{ flex: 1, minWidth: 120 }}><div className="stat-value">{stats.total}</div><div className="stat-label">Total LPOs</div></div>
-        <div className="stat-card" style={{ flex: 1, minWidth: 120 }}><div className="stat-value" style={{ color: '#2563EB' }}>{stats.generated}</div><div className="stat-label">Generated</div></div>
-        <div className="stat-card" style={{ flex: 1, minWidth: 120 }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.uploaded}</div><div className="stat-label">Uploaded</div></div>
-      </div>
+      <DepartmentKpiDeck department="LPO" sources={{orders:records,draftOrders:records.filter(r=>r.status==='Draft'),generatedOrders:records.filter(r=>r.status==='Generated'),uploadedOrders:records.filter(r=>r.status==='Uploaded')}}/>
 
       {/* Tabs */}
       <div className="tab-bar" style={{ display: 'flex', gap: 0, marginBottom: 10 }}>

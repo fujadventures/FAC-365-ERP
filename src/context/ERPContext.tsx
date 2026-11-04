@@ -1,27 +1,184 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 
 const API = '/api/sync';
 const REMOTE_API = 'http://192.168.0.103:4000/api';
 
 let _currentUserDept = '';
 
-const apiFetch = (url: string, init?: RequestInit) =>
-  fetch(url, {
+// Server-side data-store credentials for the ERP SPA. Obtained from
+// /api/auth/token after a successful in-app login and persisted so the
+// shared store (/api/data) keeps working across reloads.
+let _apiToken = '';
+let _apiCsrf = '';
+
+const getApiToken = () => {
+  if (_apiToken) return _apiToken;
+  try { _apiToken = localStorage.getItem('erp_api_token') || ''; } catch {}
+  return _apiToken;
+};
+const getApiCsrf = () => {
+  if (_apiCsrf) return _apiCsrf;
+  try { _apiCsrf = localStorage.getItem('erp_api_csrf') || ''; } catch {}
+  return _apiCsrf;
+};
+
+const storeApiAuth = (accessToken: string, csrfToken: string) => {
+  _apiToken = accessToken;
+  _apiCsrf = csrfToken || '';
+  try {
+    localStorage.setItem('erp_api_token', accessToken);
+    localStorage.setItem('erp_api_csrf', csrfToken || '');
+  } catch {}
+};
+
+const clearApiAuth = () => {
+  _apiToken = '';
+  _apiCsrf = '';
+  try {
+    localStorage.removeItem('erp_api_token');
+    localStorage.removeItem('erp_api_csrf');
+  } catch {}
+};
+
+let _onUnauthorized: (() => void) | null = null;
+const setUnauthorizedHandler = (handler: (() => void) | null) => { _onUnauthorized = handler; };
+
+const requestApiToken = async (username: string, password: string, otp?: string): Promise<boolean> => {
+  try {
+    const res = await fetch('/api/auth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password, ...(otp ? { otp } : {}) }),
+    });
+    if (!res.ok) return false;
+    const d = await res.json();
+    if (!d.ok || !d.accessToken) return false;
+    storeApiAuth(d.accessToken, d.csrfToken || '');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+let _csrfRefresh: Promise<string | null> | null = null;
+const refreshCsrfToken = () => {
+  if (!_csrfRefresh) {
+    _csrfRefresh = fetch('/api/auth/csrf', { headers: { Authorization: `Bearer ${getApiToken()}` } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (d && d.ok && d.csrfToken) {
+          _apiCsrf = d.csrfToken;
+          try { localStorage.setItem('erp_api_csrf', d.csrfToken); } catch {}
+          return d.csrfToken as string;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => { _csrfRefresh = null; });
+  }
+  return _csrfRefresh;
+};
+
+const apiFetch = async (url: string, init?: RequestInit) => {
+  const token = getApiToken();
+  const method = (init?.method || 'GET').toUpperCase();
+  const needsCsrf = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  if (needsCsrf && !getApiCsrf()) await refreshCsrfToken();
+
+  const doFetch = (csrf: string) => fetch(url, {
     ...init,
     headers: {
       ...init?.headers,
       'Content-Type': 'application/json',
       'X-User-Department': _currentUserDept,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(needsCsrf && csrf ? { 'X-CSRF-Token': csrf } : {}),
     },
-  });
+  } as RequestInit);
+
+  let res = await doFetch(getApiCsrf());
+
+  if (res.status === 401) {
+    if (token) {
+      clearApiAuth();
+      _onUnauthorized?.();
+    }
+    return res;
+  }
+
+  if (res.status === 403 && needsCsrf) {
+    const err = await res.clone().json().catch(() => null);
+    if (err && typeof err.error === 'string' && /csrf/i.test(err.error)) {
+      const fresh = await refreshCsrfToken();
+      if (!fresh) {
+        clearApiAuth();
+        _onUnauthorized?.();
+        return res;
+      }
+      res = await doFetch(fresh);
+    }
+  }
+
+  return res;
+};
+
+export interface BridgeRow { [k: string]: unknown; id?: string }
+
+// Maps ERP state datasets -> server store tables + their localStorage mirrors.
+const DATA_BRIDGE: Record<string, { table: string; ls: string }> = {
+  employees: { table: 'employees', ls: 'hr_employees' },
+  permits: { table: 'permits', ls: 'svc_permits' },
+  projects: { table: 'projects', ls: 'prj_projects' },
+  projectTasks: { table: 'project_tasks', ls: 'prj_tasks' },
+  projectCosts: { table: 'project_costs', ls: 'prj_costs' },
+  projectApprovals: { table: 'project_approvals', ls: 'prj_approvals' },
+  projectActivity: { table: 'project_activity', ls: 'prj_activity' },
+  projectReviews: { table: 'project_reviews', ls: 'prj_reviews' },
+  projectChangeRequests: { table: 'project_change_requests', ls: 'prj_change_requests' },
+  assets: { table: 'assets', ls: 'ast_assets' },
+  courses: { table: 'courses', ls: 'trn_courses' },
+  lpoData: { table: 'lpos', ls: 'fin_lpos_v2' },
+  budgetData: { table: 'finance_budgets', ls: 'fin_budgets_v2' },
+  campaigns: { table: 'campaigns', ls: 'mkt_data_campaigns' },
+  socialPosts: { table: 'social_posts', ls: 'mkt_data_posts' },
+};
+
+// Fields persisted as JSON text (SQLite can only bind primitives). They are
+// rehydrated back into objects/arrays when rows are pulled from the server.
+const JSON_FIELDS: Record<string, string[]> = {
+  employees: ['access', 'files'],
+  projects: ['team', 'phaseProgress', 'workflowHistory'],
+  projectTasks: ['dependencies', 'comments', 'attachments'],
+  campaigns: ['channels', 'team', 'targets', 'attachments', 'history'],
+  socialPosts: ['metrics', 'attachments', 'history'],
+};
+
+function decodeRowForState(stateKey: string, row: Record<string, unknown>): Record<string, unknown> {
+  const fields = JSON_FIELDS[stateKey];
+  if (!fields || !fields.length || !row) return row;
+  const out = { ...row };
+  for (const f of fields) {
+    const v = out[f];
+    if (typeof v === 'string' && v) {
+      try { out[f] = JSON.parse(v); } catch { /* keep raw string */ }
+    }
+  }
+  return out;
+}
+
+function decodeRowsForState(stateKey: string, rows: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map(r => decodeRowForState(stateKey, r as Record<string, unknown>));
+}
 
 import type {
   Employee, Permit, Project, ProjectTask, Asset, InventoryTransaction,
   Course, LPO, BudgetItem, Campaign, SocialPost, HRRequest, Fine,
   ModuleId, PettyCashEntry, SystemUser, ERPRequest, AuditLog, RequestComment, SharedFile,
   FinanceBudget, BudgetHistoryEntry, EmployeeDocument,
+  ProjectCostLine, ProjectApproval, ProjectActivityLog, ProjectReview, ProjectChangeRequest,
 } from '@/types';
 import type { Notification as NotificationRecord } from '@/types';
 import { t as i18nT } from '@/i18n';
@@ -47,6 +204,11 @@ interface ERPState {
   permits: Permit[];
   projects: Project[];
   projectTasks: ProjectTask[];
+  projectCosts: ProjectCostLine[];
+  projectApprovals: ProjectApproval[];
+  projectActivity: ProjectActivityLog[];
+  projectReviews: ProjectReview[];
+  projectChangeRequests: ProjectChangeRequest[];
   assets: Asset[];
   inventoryTransactions: InventoryTransaction[];
   courses: Course[];
@@ -86,6 +248,10 @@ interface ERPState {
   deptBudgets: FinanceBudget[];
   budgetHistory: BudgetHistoryEntry[];
   empDocuments: EmployeeDocument[];
+  erpSettings: { currency: string; timezone: string; language: string; dateFormat: string; fiscalYear: string; orgName?: string; appName?: string; loginHeading?: string; maintenanceMode?: boolean };
+  departments: { id: string; name: string; nameAr: string; code: string; manager: string; color: string; icon: string; enabled: boolean }[];
+  adminModules: { id: string; label: string; labelAr: string; icon: string; color: string; group: string; order: number; accessRoles: string[]; accessDepts: string[] }[];
+  masterData: Record<string, { label: string; value: string; enabled: boolean }[]>;
 }
 
 interface ERPActions {
@@ -118,12 +284,21 @@ interface ERPActions {
   updatePermit: (id: string, p: Partial<Permit>) => void;
   deletePermit: (id: string) => void;
   // Projects
-  addProject: (p: Omit<Project, 'id'>) => void;
+  addProject: (p: Omit<Project, 'id'>) => Project;
   updateProject: (id: string, p: Partial<Project>) => void;
   deleteProject: (id: string) => void;
   addTask: (t: Omit<ProjectTask, 'id'>) => void;
   updateTask: (id: string, t: Partial<ProjectTask>) => void;
   deleteTask: (id: string) => void;
+  // Project costing / workflow
+  addCost: (c: Omit<ProjectCostLine, 'id'>) => ProjectCostLine;
+  updateCost: (id: string, c: Partial<ProjectCostLine>) => void;
+  deleteCost: (id: string) => void;
+  addApproval: (a: Omit<ProjectApproval, 'id'>) => void;
+  addActivity: (a: Omit<ProjectActivityLog, 'id'>) => void;
+  addReview: (r: Omit<ProjectReview, 'id'> & { id?: string }) => ProjectReview;
+  addChangeRequest: (r: Omit<ProjectChangeRequest, 'id'> & { id?: string }) => ProjectChangeRequest;
+  updateChangeRequest: (id: string, r: Partial<ProjectChangeRequest>) => void;
   // Assets
   addAsset: (a: Omit<Asset, 'id'>) => void;
   updateAsset: (id: string, a: Partial<Asset>) => void;
@@ -166,6 +341,8 @@ interface ERPActions {
   syncDeptBudgets: (budgets: FinanceBudget[]) => void;
   syncBudgetHistory: (history: BudgetHistoryEntry[]) => void;
   syncEmpDocuments: (docs: EmployeeDocument[]) => void;
+  // Admin data management
+  adminSet: (key: string, data: unknown[]) => void;
   // i18n
   t: (key: string, fallback?: string) => string;
 }
@@ -184,6 +361,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     permits: INITIAL_PERMITS,
     projects: INITIAL_PROJECTS,
     projectTasks: INITIAL_PROJECT_TASKS,
+    projectCosts: (() => { try { const s = localStorage.getItem('prj_costs'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    projectApprovals: (() => { try { const s = localStorage.getItem('prj_approvals'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    projectActivity: (() => { try { const s = localStorage.getItem('prj_activity'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    projectReviews: (() => { try { const s = localStorage.getItem('prj_reviews'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    projectChangeRequests: (() => { try { const s = localStorage.getItem('prj_change_requests'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
     assets: INITIAL_ASSETS,
     inventoryTransactions: INITIAL_INVENTORY_TRANSACTIONS,
     courses: INITIAL_COURSES,
@@ -222,17 +404,78 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     deptBudgets: (() => { try { const s = localStorage.getItem('fin_budgets_v2'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
     budgetHistory: (() => { try { const s = localStorage.getItem('fin_history_v2'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
     empDocuments: (() => { try { const s = localStorage.getItem('hr_emp_documents'); return s ? JSON.parse(s) : []; } catch { return []; } })(),
+    erpSettings: { currency: 'AED', timezone: 'Asia/Dubai', language: 'en', dateFormat: 'dd/MM/yyyy', fiscalYear: '' },
+    departments: [],
+    adminModules: [],
+    masterData: {},
   });
 
-  // Auto-login from localStorage
+  // Auto-login from localStorage (+ restore persisted language/direction)
   useEffect(() => {
+    try {
+      const savedLang = localStorage.getItem('erpLang');
+      if (savedLang === 'ar' || savedLang === 'en') {
+        document.documentElement.lang = savedLang;
+        document.documentElement.dir = savedLang === 'ar' ? 'rtl' : 'ltr';
+        setState(s => ({ ...s, lang: savedLang as 'en' | 'ar' }));
+      }
+    } catch {}
     const saved = localStorage.getItem('erpUser');
-    const savedModule = localStorage.getItem('erpActiveModule') as ModuleId | null;
+    const urlModule = new URLSearchParams(window.location.search).get('module') as ModuleId | null;
+    const savedModule = urlModule && urlModule !== 'dashboard' ? urlModule : (localStorage.getItem('erpActiveModule') as ModuleId | null);
     if (saved) {
-      const user = USERS.find(u => u.username === saved);
+      let user: SystemUser | null = null;
+      try {
+        const rawProfile = localStorage.getItem('erpUserData');
+        if (rawProfile) {
+          const p = JSON.parse(rawProfile);
+          if (p && p.username === saved) {
+            user = {
+              id: String(p.id || p.username),
+              username: p.username,
+              password: '',
+              name: p.name || p.username,
+              role: p.role || 'Employee',
+              dept: p.dept || '',
+              email: p.email || '',
+              status: p.status || 'Active',
+              lastLogin: p.lastLogin ?? null,
+              avatar: p.avatar || '',
+              managerUsername: p.managerUsername,
+              mfaEnabled: !!p.mfaEnabled,
+            };
+          }
+        }
+      } catch {}
+      // No client-side credential/profile fallback: a restored session must
+      // come from the server-issued profile or it is discarded.
+      // Without a server token every API call would silently 401; require a
+      // fresh sign-in instead of restoring a session that cannot load data.
+      if (user && !getApiToken()) {
+        try {
+          localStorage.removeItem('erpUser');
+          localStorage.removeItem('erpUserData');
+          localStorage.removeItem('erp_token');
+        } catch {}
+        user = null;
+      }
       if (user) {
         _currentUserDept = user.dept;
         setState(s => ({ ...s, currentUser: user, loggedIn: true, activeModule: savedModule && savedModule !== 'dashboard' ? savedModule : s.activeModule }));
+        if (urlModule && urlModule !== 'dashboard') { try { localStorage.setItem('erpActiveModule', urlModule); } catch {} }
+        // Refresh role/department from the directory so panel-side changes
+        // apply without forcing a re-login.
+        fetch('/api/auth/users')
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => {
+            const fresh = d?.users?.find((u: { username: string }) => u.username === saved);
+            if (!fresh) return;
+            _currentUserDept = fresh.dept || _currentUserDept;
+            setState(s => (s.currentUser && s.currentUser.username === saved
+              ? { ...s, currentUser: { ...s.currentUser, name: fresh.name || s.currentUser.name, role: fresh.role || s.currentUser.role, dept: fresh.dept ?? s.currentUser.dept } }
+              : s));
+          })
+          .catch(() => {});
       }
     }
   }, []);
@@ -241,6 +484,107 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setState(s => ({ ...s, activeModule: id }));
     try { localStorage.setItem('erpActiveModule', id); } catch {}
   }, []);
+
+  // ─────────────────── Shared server data store bridge ───────────────────
+  // Admin Panel edits land in the server store (/api/data) and are pulled
+  // here on login + via stamp polling; local ERP edits are pushed up so the
+  // Admin Panel sees them too. localStorage stays as cache/fallback.
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const pushRowsToServer = useCallback(async (table: string, rows: BridgeRow[]) => {
+    if (!rows || !rows.length || !getApiToken()) return;
+    await Promise.allSettled(rows.map(row =>
+      apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table, data: row }) })
+    ));
+  }, []);
+
+  const pullTableFromServer = useCallback(async (stateKey: string, table: string) => {
+    try {
+      const res = await apiFetch(`/api/data?table=${encodeURIComponent(table)}`);
+      if (!res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) return;
+      setState(prev => ({ ...prev, [stateKey]: decodeRowsForState(stateKey, rows) } as ERPState));
+      const ls = DATA_BRIDGE[stateKey]?.ls;
+      if (ls) { try { localStorage.setItem(ls, JSON.stringify(decodeRowsForState(stateKey, rows))); } catch {} }
+    } catch {}
+  }, []);
+
+  // Hydrate the core datasets from the server once on login; seed the server
+  // from local data when a table is empty so the Admin Panel sees it.
+  useEffect(() => {
+    if (!stateRef.current.loggedIn) return;
+    let cancelled = false;
+    (async () => {
+      const entries = Object.entries(DATA_BRIDGE);
+      for (const [key, { table }] of entries) {
+        if (cancelled) break;
+        try {
+          const res = await apiFetch(`/api/data?table=${encodeURIComponent(table)}`);
+          if (!res.ok || cancelled) continue;
+          const rows = await res.json();
+          if (!Array.isArray(rows) || cancelled) continue;
+          if (rows.length) {
+            setState(prev => ({ ...prev, [key]: decodeRowsForState(key, rows) } as ERPState));
+            const ls = DATA_BRIDGE[key]?.ls;
+            if (ls) { try { localStorage.setItem(ls, JSON.stringify(decodeRowsForState(key, rows))); } catch {} }
+          } else {
+            const local = (stateRef.current as any)[key];
+            if (Array.isArray(local) && local.length) {
+              try { await pushRowsToServer(table, local as BridgeRow[]); } catch {}
+            }
+          }
+        } catch {}
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [stateRef.current.loggedIn, pushRowsToServer]);
+
+  // Poll the revision stamp; re-pull only the tables that changed.
+  const lastStampsRef = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (!stateRef.current.loggedIn) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await apiFetch('/api/sync/stamp');
+        if (!res.ok) return;
+        const d = await res.json();
+        const perTable: Record<string, number> = d?.perTable || {};
+        const last = lastStampsRef.current;
+        const changed = Object.keys(DATA_BRIDGE).filter(k => {
+          const t = DATA_BRIDGE[k].table;
+          return (perTable[t] || 0) !== (last[t] || 0);
+        });
+        if (!changed.length) return;
+        lastStampsRef.current = { ...perTable };
+        for (const k of changed) {
+          await pullTableFromServer(k, DATA_BRIDGE[k].table);
+        }
+      } catch {}
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [pullTableFromServer, stateRef.current.loggedIn]);
+
+  // Push local edits up so Admin Panel sees ERP-side changes.
+  const localSigRef = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!stateRef.current.loggedIn) return;
+    const timer = setInterval(async () => {
+      const entries = Object.keys(DATA_BRIDGE);
+      for (const key of entries) {
+        const rows = (stateRef.current as any)[key];
+        if (!Array.isArray(rows) || !rows.length || !getApiToken()) continue;
+        const first = rows[0]; const lastRow = rows[rows.length - 1];
+        const sig = `${rows.length}:${String(first?.id || '')}:${String(lastRow?.id || '')}`;
+        if (localSigRef.current[key] === sig) continue;
+        localSigRef.current[key] = sig;
+        try { await pushRowsToServer(DATA_BRIDGE[key].table, rows as BridgeRow[]); } catch {}
+      }
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [pushRowsToServer, stateRef.current.loggedIn]);
 
   const toggleDark = useCallback(() => {
     setState(s => {
@@ -251,15 +595,25 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleLang = useCallback(() => {
-    setState(s => ({ ...s, lang: s.lang === 'en' ? 'ar' : 'en' }));
+    setState(s => {
+      const lang = s.lang === 'en' ? 'ar' : 'en';
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      }
+      try { localStorage.setItem('erpLang', lang); } catch {}
+      return { ...s, lang };
+    });
   }, []);
 
   const toggleSidebar = useCallback(() => {
     setState(s => ({ ...s, sidebarOpen: !s.sidebarOpen }));
   }, []);
 
-  // Auth - Local (static users with SHA-256 hashed passwords)
+  // Auth - Local (static users with SHA-256 hashed passwords) + admin DB check
   const loginAttempts = React.useRef<Map<string, { count: number; lastAttempt: number }>>(new Map());
+  // Credentials held in memory only between password and TOTP verification.
+  const pendingAuthRef = useRef<{ username: string; password: string; user: SystemUser } | null>(null);
   const login = useCallback(async (username: string, password: string): Promise<boolean | 'mfa_required'> => {
     const now = Date.now();
     const attempt = loginAttempts.current.get(username) || { count: 0, lastAttempt: 0 };
@@ -268,72 +622,126 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       attempt.count = 0;
       attempt.lastAttempt = 0;
     }
-    const user = USERS.find(u => u.username === username);
-    if (!user) return false;
-    const valid = user.password === password;
-    if (!valid) {
+
+    // 1) Try the live admin-managed user table (source of truth when reachable).
+    //    check-creds internally falls back to the legacy USERS list, so a 401/403
+    //    response is authoritative — block and never fall back to stale local data.
+    let remoteUser: (SystemUser & { password?: string }) | null = null;
+    let remoteRejected = false;
+    try {
+      const res = await fetch('/api/auth/check-creds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok && data.user) remoteUser = data.user;
+        else remoteRejected = true;
+      } else {
+        remoteRejected = true;
+      }
+    } catch { /* server unreachable — fall through to local check */ }
+    if (remoteRejected) {
       attempt.count++;
       attempt.lastAttempt = now;
       loginAttempts.current.set(username, attempt);
       return false;
     }
+
+    // 2) No client-side password check. Credentials never reach the browser;
+    //    if the server rejected (or was unreachable) the login fails closed.
+    const user = remoteUser;
+    if (!user) {
+      attempt.count++;
+      attempt.lastAttempt = now;
+      loginAttempts.current.set(username, attempt);
+      return false;
+    }
+    if (user.status && user.status !== 'Active') return false;
+
     // Check MFA
     if (user.mfaEnabled) {
+      pendingAuthRef.current = { username, password, user };
       setState(s => ({ ...s, mfaPendingUser: username }));
       return 'mfa_required';
     }
     loginAttempts.current.delete(username);
+    // The SPA cannot load data without a server token, so a failed token
+    // exchange is a failed login rather than a half-authenticated session.
+    if (!await requestApiToken(username, password)) return false;
     doLoginComplete(user, username);
     return true;
   }, []);
 
   const confirmMfa = useCallback(async (otp: string): Promise<boolean> => {
-    const { verifyTOTP } = await import('@/lib/mfa');
-    const username = state.mfaPendingUser;
-    if (!username) return false;
-    const user = USERS.find(u => u.username === username);
-    if (!user || !user.mfaSecret) return false;
-    if (!await verifyTOTP(user.mfaSecret, otp)) return false;
+    const pending = pendingAuthRef.current;
+    if (!pending) return false;
+    if (!await requestApiToken(pending.username, pending.password, otp)) return false;
+    pendingAuthRef.current = null;
     setState(s => ({ ...s, mfaPendingUser: null }));
-    doLoginComplete(user, username);
+    doLoginComplete(pending.user, pending.username);
     return true;
-  }, [state.mfaPendingUser]);
+  }, []);
 
   const doLoginComplete = (user: SystemUser, uname: string) => {
     const ts = new Date().toISOString();
-    _currentUserDept = user.dept;
-    user.lastLogin = ts;
+    // /api/auth/check-creds returns no id, so sessions must still carry the
+    // username as identity to match server-scoped payloads (viewerId).
+    const sessionUser = { ...user, id: user.id || uname };
+    _currentUserDept = sessionUser.dept;
+    sessionUser.lastLogin = ts;
     const token = typeof btoa !== 'undefined' ? btoa(`${uname}:${ts}:${Math.random().toString(36).slice(2)}`) : '';
     try { localStorage.setItem('erp_token', token); } catch {}
     setState(s => ({
       ...s,
-      currentUser: user,
+      currentUser: sessionUser,
       loggedIn: true,
       auditLogs: [{ time: ts, user: uname, action: 'Login', module: 'System', ip: '127.0.0.1' }, ...s.auditLogs],
     }));
     localStorage.setItem('erpUser', uname);
-    if (user.email) {
-      import('@/lib/email-templates').then(({ loginAlert }) => {
-        fetch('/api/email/send', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: [user.email], subject: `Login Alert - ${user.name}`,
-            html: loginAlert(user.name, uname, ts, user.dept, user.role),
-          }),
-        }).catch(() => {});
-      }).catch(() => {});
-    }
+    // Persist a safe profile (no password/secret) so a reload restores the
+    // real name/role instead of the first static user with that username.
+    try {
+      localStorage.setItem('erpUserData', JSON.stringify({
+        id: sessionUser.id, username: uname, name: sessionUser.name, role: sessionUser.role,
+        dept: sessionUser.dept, email: sessionUser.email, status: sessionUser.status,
+        avatar: sessionUser.avatar, managerUsername: sessionUser.managerUsername,
+        mfaEnabled: !!sessionUser.mfaEnabled, lastLogin: ts,
+      }));
+    } catch {}
+    // Login email alert disabled
   };
 
   const logout = useCallback(() => {
     _currentUserDept = '';
+    // Revoke the server-side token so a copied localStorage value stops
+    // working immediately (fire-and-forget; UI clears regardless).
+    try {
+      const token = getApiToken();
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        credentials: 'same-origin',
+      }).catch(() => {});
+    } catch {}
+    clearApiAuth();
+    pendingAuthRef.current = null;
     localStorage.removeItem('erp_token');
     localStorage.removeItem('erpUser');
+    localStorage.removeItem('erpUserData');
     localStorage.removeItem('erpActiveModule');
     setState(s => ({
-      ...s, currentUser: null, loggedIn: false, activeModule: 'dashboard',
+      ...s, currentUser: null, loggedIn: false, activeModule: 'dashboard', mfaPendingUser: null,
     }));
   }, []);
+
+  // A 401 from any API call means the token is gone/expired — drop the session
+  // instead of leaving the user in a UI that silently fails to load data.
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
 
   // Local attachment store (backend doesn't persist attachmentData)
   const ATTACH_KEY = 'erpReqAttach';
@@ -379,6 +787,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   // Load requests from backend, fall back to localStorage
   useEffect(() => {
+    // Requests are authenticated data; do not fire before sign-in.
+    if (!getApiToken()) return;
     const localAttach = loadLocalAttachments();
     apiFetch(`${API}/requests`)
       .then(r => r.ok ? r.json() : null)
@@ -413,7 +823,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           }
         } catch {}
       });
-  }, []);
+  }, [state.loggedIn]);
 
   // Requests
   const addHistory = (username: string, name: string, action: string, details?: string) => ({
@@ -440,10 +850,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       return { ...s, requests: updated };
     });
     setTimeout(() => {
-      apiFetch(`${API}/requests`, {
-        method: 'POST',
-        body: JSON.stringify({ request_id: reqId, ...newReq }),
-      }).catch((e: any) => console.error('API POST failed:', e));
       const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
       import('@/lib/email-templates').then(({ requestSubmitted, managerApprovalRequired }) => {
         const subEmail = USERS.find(u => u.username === newReq.submittedBy)?.email;
@@ -570,6 +976,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   // Load notifications from sync API, fall back to localStorage
   useEffect(() => {
+    if (!getApiToken()) return;
     apiFetch(`${API}/notifs`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -591,7 +998,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           if (n) setState(s => ({ ...s, notifications: JSON.parse(n) }));
         } catch {}
       });
-  }, []);
+  }, [state.loggedIn]);
 
   const addNotification = useCallback((n: Omit<NotificationRecord, 'id'>) => {
     const id = `NOTIF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -622,6 +1029,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   // Load audit from sync API, fall back to localStorage
   useEffect(() => {
+    if (!getApiToken()) return;
     apiFetch(`${API}/audit`)
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -643,7 +1051,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           if (a) setState(s => ({ ...s, auditLogs: JSON.parse(a) }));
         } catch {}
       });
-  }, []);
+  }, [state.loggedIn]);
 
   const addAuditLog = useCallback((entry: Omit<AuditLog, 'time'>) => {
     const log = { ...entry, time: new Date().toISOString() } as AuditLog;
@@ -687,11 +1095,11 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Projects
-  const addProject = useCallback((p: Omit<Project, 'id'>) => {
-    setState(s => {
-      const id = `PRJ-${String(s.projectSeq + 1).padStart(3, '0')}`;
-      return { ...s, projects: [{ ...p, id }, ...s.projects], projectSeq: s.projectSeq + 1 };
-    });
+  const addProject = useCallback((p: Omit<Project, 'id'>): Project => {
+    const id = `PRJ-${Date.now().toString(36).toUpperCase()}`;
+    const created: Project = { ...(p as Project), id };
+    setState(s => ({ ...s, projects: [{ ...created }, ...s.projects], projectSeq: s.projectSeq + 1 }));
+    return created;
   }, []);
 
   const updateProject = useCallback((id: string, p: Partial<Project>) => {
@@ -715,6 +1123,45 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const deleteTask = useCallback((id: string) => {
     setState(s => ({ ...s, projectTasks: s.projectTasks.filter(x => x.id !== id) }));
+  }, []);
+
+  // Project costing / approval workflow / activity trail
+  const addCost = useCallback((c: Omit<ProjectCostLine, 'id'>) => {
+    const row = { ...c, id: `PC-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` } as ProjectCostLine;
+    setState(s => ({ ...s, projectCosts: [row, ...s.projectCosts] }));
+    return row;
+  }, []);
+
+  const updateCost = useCallback((id: string, c: Partial<ProjectCostLine>) => {
+    setState(s => ({ ...s, projectCosts: s.projectCosts.map(x => x.id === id ? { ...x, ...c } : x) }));
+  }, []);
+
+  const deleteCost = useCallback((id: string) => {
+    setState(s => ({ ...s, projectCosts: s.projectCosts.filter(x => x.id !== id) }));
+  }, []);
+
+  const addApproval = useCallback((a: Omit<ProjectApproval, 'id'>) => {
+    setState(s => ({ ...s, projectApprovals: [{ ...a, id: `PA-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }, ...s.projectApprovals] }));
+  }, []);
+
+  const addActivity = useCallback((a: Omit<ProjectActivityLog, 'id'>) => {
+    setState(s => ({ ...s, projectActivity: [{ ...a, id: `PACT-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` }, ...s.projectActivity] }));
+  }, []);
+
+  const addReview = useCallback((r: Omit<ProjectReview, 'id'> & { id?: string }): ProjectReview => {
+    const row: ProjectReview = { ...r, id: r.id || `PRV-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` };
+    setState(s => ({ ...s, projectReviews: [row, ...s.projectReviews] }));
+    return row;
+  }, []);
+
+  const addChangeRequest = useCallback((r: Omit<ProjectChangeRequest, 'id'> & { id?: string }): ProjectChangeRequest => {
+    const row: ProjectChangeRequest = { ...r, id: r.id || `PCR-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` };
+    setState(s => ({ ...s, projectChangeRequests: [row, ...s.projectChangeRequests] }));
+    return row;
+  }, []);
+
+  const updateChangeRequest = useCallback((id: string, updates: Partial<ProjectChangeRequest>) => {
+    setState(s => ({ ...s, projectChangeRequests: s.projectChangeRequests.map(x => x.id === id ? { ...x, ...updates } : x) }));
   }, []);
 
   // Assets
@@ -922,6 +1369,31 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return i18nT(state.lang, key, fallback);
   }, [state.lang]);
 
+  // Generic admin setter: updates a core dataset in state and mirrors to the
+  // localStorage keys that modules read so edits survive reloads.
+  const adminSet = useCallback((key: string, data: unknown[]) => {
+    setState(s => {
+      const LS_MAP: Record<string, string> = {
+        employees: 'hr_employees',
+        assets: 'ast_assets',
+        lpoData: 'fin_lpos_v2',
+        budgetData: 'fin_budgets_v2',
+        projects: 'prj_projects',
+        permits: 'svc_permits',
+        courses: 'trn_courses',
+        campaigns: 'mkt_data_campaigns',
+        socialPosts: 'mkt_data_posts',
+      };
+      const lsKey = LS_MAP[key];
+      if (lsKey) {
+        try { localStorage.setItem(lsKey, JSON.stringify(data)); } catch {}
+      }
+      return { ...s, [key]: data } as ERPState;
+    });
+    const bridge = DATA_BRIDGE[key];
+    if (bridge) pushRowsToServer(bridge.table, data as BridgeRow[]);
+  }, [pushRowsToServer]);
+
   // Load shared files from localStorage on mount
   useEffect(() => {
     try {
@@ -980,6 +1452,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     });
   }, [state.empDocuments, state.currentUser, state.employees, addNotification]);
 
+
   return (
     <ERPContext.Provider value={{
       ...state,
@@ -991,6 +1464,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       addPermit, updatePermit, deletePermit,
       addProject, updateProject, deleteProject,
       addTask, updateTask, deleteTask,
+      addCost, updateCost, deleteCost, addApproval, addActivity, addReview,
+    addChangeRequest, updateChangeRequest,
       addAsset, updateAsset, addTransaction,
       addLPO, updateLPO, deleteLPO, updateBudget, addPettyCash,
       updateEmployee, setEmployees, addHRRequest, updateHRRequest,
@@ -1006,6 +1481,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       updateCurrentUser,
       uploadFile, deleteSharedFile, setCrossModuleData, getCrossModuleData,
       syncDeptBudgets, syncBudgetHistory, syncEmpDocuments,
+      adminSet,
       t: tFn,
     }}>
       {children}

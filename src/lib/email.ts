@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 
 function decodePassword(encoded: string): string {
   try { return decodeURIComponent(encoded); } catch { return encoded; }
@@ -24,9 +25,9 @@ const config = {
   fromName: process.env.SMTP_FROM_NAME || 'Fujairah ERP System',
 };
 
-let _transporter: nodemailer.Transporter | null = null;
+let _transporter: Transporter | null = null;
 
-function getTransporter(): nodemailer.Transporter {
+function getTransporter(): Transporter {
   if (!_transporter) {
     _transporter = nodemailer.createTransport({
       host: config.host,

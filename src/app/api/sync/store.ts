@@ -4,6 +4,28 @@ import { getDb, queryAll, queryById, upsert, remove, saveDb } from '@/lib/db';
 export const notifications: any[] = [];
 export const auditLogs: any[] = [];
 
+// Global + per-table data-revision stamps so the ERP frontend knows which
+// server tables changed (Admin Panel edits, another user's session, etc.)
+// and can re-pull only the tables that actually changed.
+let _dataStamp = 0;
+const _tableStamps: Record<string, number> = {};
+
+export function bumpDataStamp(...tables: string[]): number {
+  _dataStamp += 1;
+  for (const t of tables) {
+    _tableStamps[t] = (_tableStamps[t] || 0) + 1;
+  }
+  if (Object.keys(_tableStamps).length > 60) {
+    const oldest = Object.keys(_tableStamps).shift();
+    if (oldest) delete _tableStamps[oldest];
+  }
+  return _dataStamp;
+}
+
+export function getDataStamp(): { stamp: number; tables: string[]; perTable: Record<string, number> } {
+  return { stamp: _dataStamp, tables: Object.keys(_tableStamps), perTable: { ..._tableStamps } };
+}
+
 // Database-backed requests (persistent)
 export async function getAllRequests() {
   const db = await getDb();

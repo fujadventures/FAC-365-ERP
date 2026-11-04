@@ -6,15 +6,15 @@ import { useERP } from '@/context/ERPContext';
 const AVATAR_OPTIONS = [
   { initials: '', color: '#005172' },
   { initials: '', color: '#A85622' },
-  { initials: '', color: '#4B471A' },
-  { initials: '', color: '#1A6B4A' },
-  { initials: '', color: '#6E6A28' },
-  { initials: '', color: '#0D9488' },
+  { initials: '', color: '#13262D' },
+  { initials: '', color: '#2E6B4F' },
+  { initials: '', color: '#7A3B15' },
+  { initials: '', color: '#006B97' },
   { initials: '', color: '#C46A35' },
   { initials: '', color: '#7A3B15' },
-  { initials: '', color: '#DC2626' },
-  { initials: '', color: '#6366F1' },
-  { initials: '', color: '#8B5CF6' },
+  { initials: '', color: '#A32A22' },
+  { initials: '', color: '#0A3E56' },
+  { initials: '', color: '#7A3B15' },
   { initials: '', color: '#005172' },
 ];
 
@@ -137,7 +137,7 @@ export function ProfileModal() {
               </div>
               <div className="emp-detail-item">
                 <span className="emp-detail-label">Status</span>
-                <span className="emp-detail-value" style={{ color: '#1A6B4A' }}>{currentUser.status}</span>
+                <span className="emp-detail-value" style={{ color: '#2E6B4F' }}>{currentUser.status}</span>
               </div>
               <div className="emp-detail-item">
                 <span className="emp-detail-label">Last Login</span>
@@ -226,29 +226,65 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
   const [otp, setOtp] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const apiHeaders = () => {
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem('erp_api_token') : '';
+    const csrf = typeof localStorage !== 'undefined' ? localStorage.getItem('erp_api_csrf') : '';
+    return {
+      Authorization: token ? `Bearer ${token}` : '',
+      'X-CSRF-Token': csrf || '',
+    };
+  };
 
   const handleSetup = async () => {
-    const { generateSecret, getOtpAuthURI } = await import('@/lib/mfa');
-    const sec = generateSecret();
-    setSecret(sec);
-    setUri(getOtpAuthURI(sec, user.username, 'Fujairah ERP'));
-    setStep('setup');
+    setLoading(true); setErr(''); setMsg('');
+    try {
+      const res = await fetch('/api/auth/mfa/setup', {
+        method: 'POST',
+        headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setErr(data.error || 'Setup failed'); setLoading(false); return; }
+      setSecret(data.secret);
+      setUri(data.uri);
+      setStep('setup');
+    } catch { setErr('Network error. Try again.'); }
+    setLoading(false);
   };
 
   const handleVerify = async () => {
-    const { verifyTOTP } = await import('@/lib/mfa');
     if (!otp || otp.length !== 6) { setErr('Enter a 6-digit code'); return; }
-    if (!await verifyTOTP(secret, otp)) { setErr('Invalid code. Try again.'); return; }
-    onUpdate({ mfaSecret: secret, mfaEnabled: true });
-    setMsg('Two-factor authentication enabled successfully!');
-    setErr('');
-    setStep('idle');
+    setLoading(true); setErr('');
+    try {
+      const res = await fetch('/api/auth/mfa/enable', {
+        method: 'POST',
+        headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: otp }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setErr(data.error || 'Invalid code'); setLoading(false); return; }
+      onUpdate({ mfaSecret: secret, mfaEnabled: true });
+      setMsg('Two-factor authentication enabled successfully!');
+      setErr(''); setStep('idle'); setOtp('');
+    } catch { setErr('Network error. Try again.'); }
+    setLoading(false);
   };
 
-  const handleDisable = () => {
-    onUpdate({ mfaSecret: '', mfaEnabled: false });
-    setMsg('Two-factor authentication disabled.');
-    setStep('idle');
+  const handleDisable = async () => {
+    setLoading(true); setErr(''); setMsg('');
+    try {
+      const res = await fetch('/api/auth/mfa/disable', {
+        method: 'POST',
+        headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setErr(data.error || 'Disable failed'); setLoading(false); return; }
+      onUpdate({ mfaSecret: '', mfaEnabled: false });
+      setMsg('Two-factor authentication disabled.');
+      setStep('idle');
+    } catch { setErr('Network error. Try again.'); }
+    setLoading(false);
   };
 
   return (
@@ -257,25 +293,25 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
             <div style={{ fontSize: 13, fontWeight: 600, color: '#166534' }}> Enabled</div>
-            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>Authenticator app is configured</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>Microsoft Authenticator configured</div>
           </div>
-          <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12 }}>Disable</button>
+          <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12, opacity: loading ? 0.6 : 1 }} disabled={loading}>Disable</button>
         </div>
       ) : step === 'idle' ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>Add an extra layer of security to your account</div>
-          <button className="btn-primary" onClick={handleSetup} style={{ fontSize: 12, padding: '6px 14px' }}>Enable 2FA</button>
+          <button className="btn-primary" onClick={handleSetup} style={{ fontSize: 12, padding: '6px 14px', opacity: loading ? 0.6 : 1 }} disabled={loading}>Enable 2FA</button>
         </div>
       ) : step === 'setup' ? (
         <div>
-          <p style={{ fontSize: 12, marginBottom: 10, color: 'var(--text)' }}>Scan the code below with your authenticator app (Google Authenticator, Microsoft Authenticator, etc.), then enter the 6-digit code to verify.</p>
-          <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 10, fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-all', color: '#333' }}>{uri}</div>
+          <p style={{ fontSize: 12, marginBottom: 10, color: 'var(--text)' }}>Open Microsoft Authenticator, tap + → Work or school account → Scan QR code, then scan the code below. Enter the 6-digit code it shows to verify.</p>
+          <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 10, fontFamily: 'monospace', fontSize: 10, wordBreak: 'break-all', color: '#333', maxWidth: 300 }}>{uri}</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
             <input type="text" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ width: 120, fontSize: 18, letterSpacing: 6, textAlign: 'center', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'monospace' }} />
-            <button className="btn-submit" onClick={handleVerify} style={{ fontSize: 12, padding: '8px 16px' }}>Verify & Enable</button>
+            <button className="btn-submit" onClick={handleVerify} style={{ fontSize: 12, padding: '8px 16px', opacity: loading ? 0.6 : 1 }} disabled={loading || otp.length !== 6}>Verify & Enable</button>
             <button className="btn-cancel" onClick={() => setStep('idle')} style={{ fontSize: 12 }}>Cancel</button>
           </div>
-          {err && <div style={{ fontSize: 11, color: '#b83030' }}>{err}</div>}
+          {err && <div style={{ fontSize: 11, color: '#A32A22' }}>{err}</div>}
           {msg && <div style={{ fontSize: 11, color: '#166534' }}>{msg}</div>}
         </div>
       ) : null}

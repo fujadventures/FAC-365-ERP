@@ -780,6 +780,127 @@ export function itTicketUpdate(empName: string, ticketNo: string, newStatus: str
 }
 
 // ──────────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
+// Employee Work Reports (My Work Reports)
+// ──────────────────────────────────────────────────────────
+export function workReportSubmitted(empName: string, reportNo: string, periodType: string, period: string, date: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>New ${periodType === 'weekly' ? 'Weekly' : 'Monthly'} Report Submitted</h2>
+    <p><strong>${empName}</strong> submitted a ${periodType} work report.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Submitted At', value: date },
+      { label: 'Status', value: statusBadge('Pending Administration Review') },
+    ])}
+    <p style="font-size:13px;color:${MUTED}">The report is awaiting review by the Administration Department. Please verify the content and forward it to the assigned Manager.</p>
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportReturned(empName: string, reportNo: string, period: string, reason: string, returnedBy: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>Report Returned for Correction</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>Your work report was returned by the Administration Department (${returnedBy}) and requires corrections.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Status', value: statusBadge('Returned to Employee') },
+    ])}
+    ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
+    <p style="font-size:13px;color:${MUTED}">Please update the report and resubmit it. Previous review history is preserved.</p>
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportForwarded(mgrName: string, empName: string, reportNo: string, periodType: string, period: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>Report Awaiting Your Approval</h2>
+    <p>Dear <strong>${mgrName}</strong>,</p>
+    <p>A ${periodType} work report from <strong>${empName}</strong> has been verified by the Administration Department and forwarded to you for final approval.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Status', value: statusBadge('Pending Manager Approval') },
+    ])}
+    <p style="font-size:13px;color:${MUTED}">Please review the report and approve, reject, or return it for revision.</p>
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportApproved(empName: string, reportNo: string, period: string, approvedBy: string, date: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>Work Report Approved</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>Your work report has been approved by your Manager.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Approved By', value: approvedBy },
+      { label: 'Decision Date', value: date },
+      { label: 'Status', value: statusBadge('Approved') },
+    ])}
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportRejected(empName: string, reportNo: string, period: string, rejectedBy: string, reason: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>Work Report Not Approved</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>Your work report was reviewed and rejected by your Manager.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Rejected By', value: rejectedBy },
+      { label: 'Status', value: statusBadge('Rejected') },
+    ])}
+    ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
+    <p style="font-size:13px;color:${MUTED}">Please contact your Manager or the Administration Department if you believe this was a mistake.</p>
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportManagerReturned(empName: string, reportNo: string, period: string, returnedBy: string, reason: string): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>Report Returned for Revision</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>Your work report was returned by your Manager (${returnedBy}) for revision.</p>
+    ${detailTable([
+      { label: 'Report No', value: reportNo },
+      { label: 'Reporting Period', value: period },
+      { label: 'Status', value: statusBadge('Returned by Manager') },
+    ])}
+    ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
+    <p style="font-size:13px;color:${MUTED}">Please revise the report and resubmit it. Your previous submission history remains attached.</p>
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+export function workReportDeadlineReminder(empName: string, periodType: string, period: string, deadline: string, kind: 'approaching' | 'overdue'): string {
+  return wrap(`
+    <p class="category-label">Work Reports</p>
+    <h2>${kind === 'overdue' ? 'Report Overdue' : 'Reporting Deadline Approaching'}</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    ${kind === 'overdue'
+      ? `<p>Your ${periodType} work report for <strong>${period}</strong> is <strong style="color:#b83030">overdue</strong>. Please submit it as soon as possible.</p>`
+      : `<p>This is a reminder that your ${periodType} work report for <strong>${period}</strong> is due on <strong>${deadline}</strong>.</p>`}
+    ${detailTable([
+      { label: 'Report Type', value: periodType === 'weekly' ? 'Weekly Report' : 'Monthly Report' },
+      { label: 'Reporting Period', value: period },
+      { label: 'Deadline', value: kind === 'overdue' ? 'Overdue — submit now' : deadline },
+    ])}
+    ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
 // EXPORT
 // ──────────────────────────────────────────────────────────
 export const TEMPLATES = {
@@ -817,4 +938,11 @@ export const TEMPLATES = {
   visitorApproved,
   loginAlert,
   newUserCreated,
+  workReportSubmitted,
+  workReportReturned,
+  workReportForwarded,
+  workReportApproved,
+  workReportRejected,
+  workReportManagerReturned,
+  workReportDeadlineReminder,
 };

@@ -1,32 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { USERS } from '@/data/users';
-import { verifyPassword } from '@/lib/crypto';
-import { generateToken, generateRefreshToken, setAuthCookies } from '@/lib/auth';
+import { generateToken, generateRefreshToken, setAuthCookies, ACCESS_TOKEN_MS } from '@/lib/auth';
 import { verifyTOTP } from '@/lib/mfa';
 import { checkRateLimit, getRemainingAttempts } from '@/lib/rate-limiter';
 import { generateCsrfToken } from '@/lib/csrf';
 import { recordFailedLogin } from '@/lib/security-monitor';
+import { checkUserPassword, isUserActive, publicUser, resolveUser } from '@/lib/user-auth';
+import { recordLogin } from '@/lib/user-store';
+import { logError } from '@/lib/logger';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown';
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || req.headers.get('x-real-ip')
+      || 'unknown';
     const { username, password, otp } = await req.json();
     if (!username || !password) {
       return NextResponse.json({ error: 'Username and password required' }, { status: 400 });
     }
 
-    const rateKey = `login:${ip}`;
-    if (!checkRateLimit(rateKey, 10, 60000)) {
+    // Account-keyed limits cannot be bypassed by spoofing x-forwarded-for.
+    const userKey = `login:user:${String(username).toLowerCase()}`;
+    const ipKey = `login:ip:${ip}`;
+    if (!checkRateLimit(userKey, 10, 60000) || !checkRateLimit(ipKey, 30, 60000)) {
       return NextResponse.json({ error: 'Too many attempts. Try again in 1 minute.' }, { status: 429 });
     }
 
-    const user = USERS.find(u => u.username === username && u.status === 'Active');
-    if (!user) {
+    const ua = req.headers.get('user-agent') || 'unknown';
+    const user = await resolveUser(username);
+    if (!user || !isUserActive(user)) {
+      await recordLogin(username, ip, ua, false, user ? 'inactive-account' : 'unknown-user');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
-    const valid = user.password === password;
-    if (!valid) {
+    if (!await checkUserPassword(user, password)) {
       recordFailedLogin(username, ip);
+      await recordLogin(username, ip, ua, false, 'wrong-password');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
@@ -36,32 +43,28 @@ export async function POST(req: NextRequest) {
       }
       if (!user.mfaSecret || !await verifyTOTP(user.mfaSecret, otp)) {
         recordFailedLogin(username, ip);
+        await recordLogin(username, ip, ua, false, 'bad-mfa-code', true);
         return NextResponse.json({ error: 'Invalid MFA code' }, { status: 401 });
       }
     }
 
     const accessToken = generateToken(username);
     const refreshToken = generateRefreshToken(username);
-    const csrfToken = generateCsrfToken();
+    const csrfToken = generateCsrfToken(username);
+    await recordLogin(username, ip, ua, true, user.mfaEnabled ? 'erp-mfa' : 'erp', user.mfaEnabled);
 
     const res = NextResponse.json({
       ok: true,
-      remaining: getRemainingAttempts(rateKey),
+      remaining: getRemainingAttempts(userKey),
       csrfToken,
-      sessionExpiresIn: 900000,
-      user: {
-        username: user.username,
-        name: user.name,
-        role: user.role,
-        dept: user.dept,
-        email: user.email,
-        avatar: user.avatar,
-      },
+      sessionExpiresIn: ACCESS_TOKEN_MS,
+      user: publicUser(user),
     });
 
-    setAuthCookies(res, accessToken, refreshToken, csrfToken);
+    setAuthCookies(res, accessToken, refreshToken, csrfToken, req);
     return res;
-  } catch {
+  } catch (err) {
+    logError('api.auth.login', err);
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
 }

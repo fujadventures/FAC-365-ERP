@@ -1,0 +1,19 @@
+// Runs once when a new Next.js server instance starts.
+// Starts the in-server BioCloud attendance auto-pull (Node runtime only —
+// see node_modules/next/dist/docs/.../instrumentation.md: guard the
+// node-only module behind NEXT_RUNTIME so the Edge build never imports it).
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  try {
+    const { installProcessErrorLogging } = await import('@/lib/logger');
+    installProcessErrorLogging();
+  } catch (err) {
+    console.error('[logger] failed to install process error logging:', err);
+  }
+  try {
+    const { startBioCloudAutoSync } = await import('@/lib/biocloud-sync');
+    startBioCloudAutoSync();
+  } catch (err) {
+    console.error('[biocloud] failed to start auto-sync:', err);
+  }
+}

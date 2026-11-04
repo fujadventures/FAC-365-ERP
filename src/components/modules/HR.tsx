@@ -1,46 +1,83 @@
 'use client';
 
+import HrAnalyticsDashboard from '@/components/modules/hr/HrAnalyticsDashboard';
+import AttendanceCenter from '@/components/modules/hr/attendance/AttendanceCenter';
+import EmployeeDocumentsCenter from '@/components/modules/hr/EmployeeDocumentsCenter';
+import { useEmployeeDocuments } from '@/hooks/useEmployeeDocuments';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
+import StatTile from '@/components/ui/StatTile';
+import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
+import PayrollWPS from '@/components/modules/PayrollWPS';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Button } from '@/components/ui/Button';
+import { Plus, Users, ClipboardList, CalendarDays, UserCheck, Clock } from 'lucide-react';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import { EMPLOYEES } from '@/data/employees';
 import { USERS } from '@/data/users';
+import { DEPT_COLORS } from '@/data/constants';
 import {
   INITIAL_ATTENDANCE, INITIAL_LEAVE_BALANCES, INITIAL_LEAVE_REQUESTS,
   INITIAL_SERVICE_REQUESTS, INITIAL_JOBS, INITIAL_CANDIDATES,
   INITIAL_PAYROLL, INITIAL_PERFORMANCES, INITIAL_HR_ACTIVITIES,
-  INITIAL_HR_CALENDAR_EVENTS, DEPARTMENTS,
-  INITIAL_HR_REQUESTS, INITIAL_EMPLOYEE_DOCUMENTS, HR_REQ_TYPES, DOC_CATEGORIES,
+  INITIAL_HR_CALENDAR_EVENTS, DEPARTMENTS as STATIC_DEPARTMENTS,
+  INITIAL_HR_REQUESTS, HR_REQ_TYPES,
 } from '@/data/hr';
 import type {
   Employee, AttendanceRecord, LeaveRequest, HRServiceRequest,
   JobPosting, Candidate, MonthlyPayroll, PerformanceReview,
   HRActivity, HRCalendarEvent, EmpLeaveBalance,
-  HRDocRequest, EmployeeDocument, HRReqType, HRReqPriority, HRReqStatus,
+  HRDocRequest, HRReqType, HRReqPriority, HRReqStatus,
 } from '@/types';
 import { sanitizeRichHtml } from '@/lib/crypto';
+import { apiFetch } from '@/lib/api-client';
+import { useAdminDeptNames } from '@/hooks/useAdminDepts';
+import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface } from "@/components/ui/DashboardPrimitives";
 
-type View = 'dashboard' | 'employees' | 'attendance' | 'leave' | 'requests' | 'recruitment' | 'payroll' | 'performance' | 'calendar' | 'users' | 'hr-requests' | 'hr-dashboard' | 'exec-dashboard';
 
+type View = 'dashboard' | 'hr-dashboard' | 'employees' | 'documents' | 'attendance' | 'leave' | 'requests' | 'hr-requests' | 'approvals' | 'recruitment' | 'onboarding' | 'performance' | 'self-service' | 'payroll' | 'wps' | 'calendar' | 'exec-dashboard' | 'my-budget' | 'users' | 'settings';
+
+/* Sidebar child id (hr-*) → internal view. Mirrors NAV_ITEMS children for 'hr'. */
+const VIEW_MAP: Record<string, View> = {
+  'hr': 'dashboard', 'hr-dashboard': 'hr-dashboard', 'hr-admin': 'dashboard',
+  'hr-employees': 'employees', 'hr-documents': 'documents',
+  'hr-attendance': 'attendance', 'hr-leave': 'leave', 'hr-requests': 'hr-requests',
+  'hr-recruitment': 'recruitment', 'hr-onboarding': 'onboarding',
+  'hr-performance': 'performance', 'hr-self-service': 'self-service',
+  'hr-payroll': 'payroll', 'hr-wps': 'wps', 'hr-approvals': 'approvals',
+  'hr-calendar': 'calendar', 'hr-executive': 'exec-dashboard',
+  'hr-budget': 'my-budget', 'hr-users': 'users', 'hr-settings': 'settings',
+};
+
+/* Task-based navigation: 9 entries. Related screens become tabs inside each
+   entry, so the sidebar stays focused on the work an HR user actually does. */
 const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard',   label: 'Dashboard',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
-  { id: 'hr-dashboard', label: 'HR Analytics',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 18 8 8l4 4 6-8"/><path d="M16 4h4v4"/></svg>' },
+  { id: 'dashboard',   label: 'HR Dashboard',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
+  { id: 'hr-dashboard', label: 'HR Analytics',       icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 18 8 8l4 4 6-8"/><path d="M16 4h4v4"/></svg>' },
   { id: 'employees',   label: 'Employees',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7.5" cy="6.5" r="2.5"/><path d="M2 17c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="13" cy="6.5" r="2"/><path d="M11 17c0-2.5 2-4 4.5-4S20 14.5 20 17"/></svg>' },
+  { id: 'documents',   label: 'Documents',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2h7l4 4v12H5z"/><path d="M12 2v4h4"/><path d="M8 10h6M8 13h6"/></svg>' },
   { id: 'attendance',  label: 'Attendance',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m7 13 2 2 4-4"/></svg>' },
   { id: 'leave',       label: 'Leave Management',     icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/><path d="m8 11 4 4"/><path d="m12 11-4 4"/></svg>' },
-  { id: 'hr-requests', label: 'Request Management',   icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/><path d="M6 9h8"/><path d="M6 12h6"/><path d="M6 15h4"/></svg>' },
-  { id: 'requests',    label: 'HR Requests',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/><path d="M6 9h8"/><path d="M6 12h6"/><path d="M6 15h4"/></svg>' },
+  { id: 'requests',    label: 'Service Requests',     icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/><path d="M6 9h8"/><path d="M6 12h6"/><path d="M6 15h4"/></svg>' },
+  { id: 'hr-requests', label: 'Doc Requests',         icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="14" height="14" rx="2"/><circle cx="10" cy="10" r="3"/><path d="M10 7v6M7 10h6"/></svg>' },
+  { id: 'approvals',   label: 'Approvals',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.5l2.3 2.3 4.7-5"/></svg>' },
   { id: 'recruitment', label: 'Recruitment',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M10 6v8"/><path d="M6 10h8"/></svg>' },
-  { id: 'payroll',     label: 'Payroll',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M1 8h18"/><rect x="12" y="10" width="6" height="3" rx="1"/></svg>' },
+  { id: 'onboarding',  label: 'Onboarding',           icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 17V9l7-5 7 5v8"/><path d="M8 17v-5h4v5"/></svg>' },
   { id: 'performance', label: 'Performance',          icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 18 8 8l4 4 6-8"/><path d="M16 4h4v4"/></svg>' },
+  { id: 'self-service', label: 'Self-Service',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="7" r="3"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5"/></svg>' },
+  { id: 'payroll',     label: 'Payroll',              icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M1 8h18"/><rect x="12" y="10" width="6" height="3" rx="1"/></svg>' },
+  { id: 'wps',         label: 'Payroll & WPS',        icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="16" height="10" rx="2"/><path d="M2 9h16"/><circle cx="12" cy="12" r="1.5"/></svg>' },
   { id: 'calendar',    label: 'Calendar',             icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="15" rx="2"/><path d="M2 7h16"/><path d="M6 1v4"/><path d="M14 1v4"/></svg>' },
-  { id: 'users',       label: 'Users & Departments',  icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3"/><path d="M5 17c0-3 2-5 5-5s5 2 5 5"/><rect x="2" y="3" width="16" height="14" rx="2"/></svg>' },
   { id: 'exec-dashboard', label: 'Executive View',    icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="8"/><path d="M10 2v16M2 10h16"/><circle cx="10" cy="10" r="2"/></svg>' },
+  { id: 'my-budget',   label: 'My Budget',            icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
+  { id: 'users',       label: 'Users & Departments',  icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="8" r="3"/><path d="M5 17c0-3 2-5 5-5s5 2 5 5"/><rect x="2" y="3" width="16" height="14" rx="2"/></svg>' },
+  { id: 'settings',    label: 'Settings',             icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="2.5"/><path d="M10 3v3M10 14v3M3 10h3M14 10h3M5 5l2 2M13 13l2 2M15 5l-2 2M7 13l-2 2"/></svg>' },
 ];
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -51,6 +88,69 @@ const savePersisted = (key: string, data: unknown) => {
   if (typeof window === 'undefined') return;
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
 };
+
+/* ─── Server-persisted dataset hook (same pattern as marketing/useDataset) ─── */
+/* Rows pulled from the server may carry JSON-text columns; rehydrate any.    */
+function decodeRows<T extends { id: string }>(rows: Record<string, unknown>[]): T[] {
+  return rows.map(r => {
+    const out: Record<string, unknown> = {};
+    Object.entries(r).forEach(([k, v]) => {
+      if (typeof v === 'string' && (v.startsWith('[') || v.startsWith('{'))) {
+        try { out[k] = JSON.parse(v); } catch { out[k] = v; }
+      } else out[k] = v;
+    });
+    return out as unknown as T;
+  });
+}
+
+/**
+ * Dataset persisted to the server store (/api/data) and mirrored to
+ * localStorage. Hydrates from the server on mount; every change is pushed up.
+ */
+function useHRDataset<T extends { id: string }>(table: string, lsKey: string, initial: T[], reloadKey?: unknown) {
+  const [rows, setRows] = useState<T[]>(() => {
+    if (typeof window === 'undefined') return initial;
+    try { const s = localStorage.getItem(lsKey); return s ? (JSON.parse(s) as T[]) : initial; } catch { return initial; }
+  });
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = (attempt = 0): void => {
+      apiFetch(`/api/data?table=${encodeURIComponent(table)}`)
+        .then(r => {
+          if (r.status === 401 && attempt < 3) { setTimeout(() => load(attempt + 1), 1500); return null; }
+          return r.ok ? r.json() : null;
+        })
+        .then((d: unknown) => {
+          if (cancelled) return;
+          if (Array.isArray(d) && d.length) {
+            const parsed = decodeRows<T>(d as Record<string, unknown>[]);
+            setRows(parsed);
+            try { localStorage.setItem(lsKey, JSON.stringify(parsed)); } catch { /* ignore */ }
+          }
+          setHydrated(true);
+        })
+        .catch(() => setHydrated(true));
+    };
+    load();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, reloadKey]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try { localStorage.setItem(lsKey, JSON.stringify(rows)); } catch { /* ignore */ }
+    }
+    if (!hydrated) return;
+    rows.forEach(row => {
+      apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table, data: row as unknown as Record<string, unknown> }) }).catch(() => { /* offline → local cache */ });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, hydrated, table]);
+
+  return { rows, setRows, hydrated };
+}
 
 const LS = {
   EMPLOYEES: 'hr_employees', ATTENDANCE: 'hr_attendance', LEAVES: 'hr_leaves',
@@ -95,7 +195,7 @@ const printContent = (title: string, bodyHtml: string) => {
       tr:nth-child(even) td { background: #f8fafc; }
       .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
       .badge-green { background: #dcfce7; color: #166534; }
-      .badge-red { background: #fee2e2; color: #b83030; }
+      .badge-red { background: #fee2e2; color: #A32A22; }
       .badge-gold { background: #fef3c7; color: #92400e; }
       .badge-blue { background: #dbeafe; color: #1e40af; }
       .badge-gray { background: #f1f5f9; color: #475569; }
@@ -108,39 +208,39 @@ const printContent = (title: string, bodyHtml: string) => {
 };
 
 export default function HR() {
-  const { currentUser, setEmployees, syncEmpDocuments } = useERP();
+  const { currentUser, setEmployees, syncEmpDocuments, activeModule } = useERP();
+  const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
 
-  const [view, setView] = useState<View>('dashboard');
+  const [view, setView] = useState<View>(() => VIEW_MAP[activeModule as string] || 'dashboard');
+  /* Deep-link: sidebar child ids (hr-*) map onto the internal view. */
+  useEffect(() => {
+    const mapped = VIEW_MAP[activeModule as string];
+    if (mapped) setView(mapped);
+  }, [activeModule]);
   const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 11, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' };
 
   const [hrEmployees, setHrEmployees] = useState<Employee[]>(() => loadPersisted(LS.EMPLOYEES, EMPLOYEES));
-  const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => loadPersisted(LS.ATTENDANCE, INITIAL_ATTENDANCE));
-  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>(() => loadPersisted(LS.LEAVES, INITIAL_LEAVE_REQUESTS));
+  const [attendanceReloadKey, setAttendanceReloadKey] = useState(0);
+  const { rows: attendance, setRows: setAttendance } = useHRDataset<AttendanceRecord>('attendance', LS.ATTENDANCE, INITIAL_ATTENDANCE, attendanceReloadKey);
+  const { rows: leaveRequests, setRows: setLeaveRequests } = useHRDataset<LeaveRequest>('leave_requests', LS.LEAVES, INITIAL_LEAVE_REQUESTS);
   const [leaveBalances, setLeaveBalances] = useState<Record<string, EmpLeaveBalance>>(() => loadPersisted(LS.LEAVE_BALANCE, INITIAL_LEAVE_BALANCES));
-  const [serviceRequests, setServiceRequests] = useState<HRServiceRequest[]>(() => loadPersisted(LS.SERVICE_REQ, INITIAL_SERVICE_REQUESTS));
-  const [jobs, setJobs] = useState<JobPosting[]>(() => loadPersisted(LS.JOBS, INITIAL_JOBS));
-  const [candidates, setCandidates] = useState<Candidate[]>(() => loadPersisted(LS.CANDIDATES, INITIAL_CANDIDATES));
-  const [payrolls, setPayrolls] = useState<MonthlyPayroll[]>(() => loadPersisted(LS.PAYROLL, INITIAL_PAYROLL));
-  const [performances, setPerformances] = useState<PerformanceReview[]>(() => loadPersisted(LS.PERFORMANCE, INITIAL_PERFORMANCES));
+  const { rows: serviceRequests, setRows: setServiceRequests } = useHRDataset<HRServiceRequest>('hr_service_requests', LS.SERVICE_REQ, INITIAL_SERVICE_REQUESTS);
+  const { rows: jobs, setRows: setJobs } = useHRDataset<JobPosting>('job_postings', LS.JOBS, INITIAL_JOBS);
+  const { rows: candidates, setRows: setCandidates } = useHRDataset<Candidate>('candidates', LS.CANDIDATES, INITIAL_CANDIDATES);
+  const { rows: payrolls, setRows: setPayrolls } = useHRDataset<MonthlyPayroll>('payroll', LS.PAYROLL, INITIAL_PAYROLL);
+  const { rows: performances, setRows: setPerformances } = useHRDataset<PerformanceReview>('performance_reviews', LS.PERFORMANCE, INITIAL_PERFORMANCES);
   const [activities, setActivities] = useState<HRActivity[]>(() => loadPersisted(LS.ACTIVITIES, INITIAL_HR_ACTIVITIES));
   const [calendarEvents, setCalendarEvents] = useState<HRCalendarEvent[]>(() => loadPersisted(LS.CALENDAR, INITIAL_HR_CALENDAR_EVENTS));
-  const [hrRequests, setHrRequests] = useState<HRDocRequest[]>(() => loadPersisted(LS.HR_REQUESTS, INITIAL_HR_REQUESTS));
-  const [empDocuments, setEmpDocuments] = useState<EmployeeDocument[]>(() => loadPersisted(LS.EMP_DOCUMENTS, INITIAL_EMPLOYEE_DOCUMENTS));
+  const { rows: hrRequests, setRows: setHrRequests } = useHRDataset<HRDocRequest>('hr_doc_requests', LS.HR_REQUESTS, INITIAL_HR_REQUESTS);
+  // Documents are loaded through the guarded employee-file API (permission
+  // filtered + audited); they are never read from the generic data endpoint.
+  const { documents: empDocuments, loading: empDocsLoading, error: empDocsError, reload: reloadEmpDocuments } = useEmployeeDocuments();
 
   useEffect(() => { savePersisted(LS.EMPLOYEES, hrEmployees); }, [hrEmployees]);
   useEffect(() => { setEmployees(hrEmployees); }, [hrEmployees, setEmployees]);
-  useEffect(() => { savePersisted(LS.ATTENDANCE, attendance); }, [attendance]);
-  useEffect(() => { savePersisted(LS.LEAVES, leaveRequests); }, [leaveRequests]);
   useEffect(() => { savePersisted(LS.LEAVE_BALANCE, leaveBalances); }, [leaveBalances]);
-  useEffect(() => { savePersisted(LS.SERVICE_REQ, serviceRequests); }, [serviceRequests]);
-  useEffect(() => { savePersisted(LS.JOBS, jobs); }, [jobs]);
-  useEffect(() => { savePersisted(LS.CANDIDATES, candidates); }, [candidates]);
-  useEffect(() => { savePersisted(LS.PAYROLL, payrolls); }, [payrolls]);
-  useEffect(() => { savePersisted(LS.PERFORMANCE, performances); }, [performances]);
   useEffect(() => { savePersisted(LS.ACTIVITIES, activities); }, [activities]);
   useEffect(() => { savePersisted(LS.CALENDAR, calendarEvents); }, [calendarEvents]);
-  useEffect(() => { savePersisted(LS.HR_REQUESTS, hrRequests); }, [hrRequests]);
-  useEffect(() => { savePersisted(LS.EMP_DOCUMENTS, empDocuments); }, [empDocuments]);
   useEffect(() => { syncEmpDocuments(empDocuments); }, [empDocuments, syncEmpDocuments]);
 
   const [showForm, setShowForm] = useState<'employee' | 'leave' | 'service' | 'job' | 'candidate' | 'payroll' | 'performance' | 'attendance' | null>(null);
@@ -152,9 +252,20 @@ export default function HR() {
   const [calYear, setCalYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedDept, setSelectedDept] = useState<string | null>(null);
+  const [docEmpFilter, setDocEmpFilter] = useState<string | null>(null);
   const [payrollMonth, setPayrollMonth] = useState(new Date().getMonth());
   const [payrollYear, setPayrollYear] = useState(new Date().getFullYear());
-  const [attendanceDate, setAttendanceDate] = useState(today());
+
+  /* Doc-request workbench state (hoisted out of the view IIFE — hooks rules). */
+  const [reqTab, setReqTab] = useState<'my-requests' | 'new-request' | 'all-requests'>('my-requests');
+  const [reqFilter, setReqFilter] = useState('');
+  const [reqStatusFilter, setReqStatusFilter] = useState('');
+  const [reqDateFrom, setReqDateFrom] = useState('');
+  const [reqDateTo, setReqDateTo] = useState('');
+  const [reqTypeFilter, setReqTypeFilter] = useState('');
+  const [fReq, setFReq] = useState({ type: '' as HRReqType | '', subject: '', description: '', priority: 'Normal' as HRReqPriority, requiredDate: '', remarks: '', files: [] as Attachment[] });
+  const [selectedReq, setSelectedReq] = useState<HRDocRequest | null>(null);
+  const [reqComment, setReqComment] = useState('');
 
   const isHRAdmin = currentUser?.role === 'Super Admin' || currentUser?.dept === 'HR' || currentUser?.dept === 'Human Resources' || currentUser?.role === 'Manager';
   const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
@@ -176,17 +287,40 @@ export default function HR() {
   const pendingLeaveCount = useMemo(() => leaveRequests.filter(r => r.status === 'Pending').length, [leaveRequests]);
   const pendingServiceCount = useMemo(() => serviceRequests.filter(r => r.status === 'Pending' || r.status === 'Manager Approved').length, [serviceRequests]);
   const todayAttendees = useMemo(() => attendance.filter(a => a.date === today()), [attendance]);
-  const newJoiners = useMemo(() => hrEmployees.filter(e => e.join >= '2026-01-01').length, [hrEmployees]);
+  const newJoiners = useMemo(() => hrEmployees.filter(e => e.join >= `${new Date().getFullYear()}-01-01`).length, [hrEmployees]);
 
   const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   const hrStats = [
-    { icon: '', val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
-    { icon: '', val: activeCount, lbl: 'Active Employees', color: '#1A6B4A' },
-    { icon: '', val: pendingLeaveCount, lbl: 'Pending Leave', color: '#EA580C' },
-    { icon: '', val: pendingServiceCount, lbl: 'HR Requests Pending', color: '#6366F1' },
-    { icon: '', val: todayAttendees.length, lbl: 'Today Present', color: '#005172' },
+    { icon: <Users size={18}/>, val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
+    { icon: <UserCheck size={18}/>, val: activeCount, lbl: 'Active Employees', color: '#2E6B4F' },
+    { icon: <CalendarDays size={18}/>, val: pendingLeaveCount, lbl: 'Pending Leave', color: '#C46A35' },
+    { icon: <ClipboardList size={18}/>, val: pendingServiceCount, lbl: 'HR Requests Pending', color: '#0A3E56' },
+    { icon: <Clock size={18}/>, val: todayAttendees.length, lbl: 'Today Present', color: '#006B97' },
   ];
+
+  /* Screens grouped under one sidebar entry render as tabs above the content. */
+  const groupTabs: { id: View; label: string }[] =
+    view === 'dashboard' || view === 'hr-dashboard'
+      ? [{ id: 'dashboard', label: 'Overview' }, { id: 'hr-dashboard', label: 'HR Analytics' }]
+      : view === 'employees' || view === 'onboarding' || view === 'documents'
+      ? [{ id: 'employees', label: 'Employees' }, { id: 'onboarding', label: 'Onboarding' }, { id: 'documents', label: 'Documents' }]
+      : view === 'attendance' || view === 'leave' || view === 'calendar'
+      ? [{ id: 'attendance', label: 'Attendance' }, { id: 'leave', label: 'Leave' }, { id: 'calendar', label: 'HR Calendar' }]
+      : view === 'payroll' || view === 'wps'
+      ? [{ id: 'payroll', label: 'Payroll' }, { id: 'wps', label: 'WPS' }]
+      : view === 'requests' || view === 'hr-requests'
+      ? [{ id: 'requests', label: 'Service Requests' }, { id: 'hr-requests', label: 'Document Requests' }]
+      : [];
+
+  /* Highlight the sidebar entry that owns the current tab. */
+  const navView: View =
+    view === 'hr-dashboard' ? 'dashboard'
+    : view === 'onboarding' || view === 'documents' ? 'employees'
+    : view === 'leave' || view === 'calendar' ? 'attendance'
+    : view === 'wps' ? 'payroll'
+    : view === 'hr-requests' ? 'requests'
+    : view;
 
   return (
     <div>
@@ -204,504 +338,25 @@ export default function HR() {
         </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
+          
+
           {view === 'dashboard' && (
-            <>
-              <div style={{
-                marginBottom: 20,
-                padding: '18px 22px',
-                borderRadius: 14,
-                background: 'linear-gradient(135deg, #F7F3EE 0%, #F0E8E0 100%)',
-                border: '1px solid rgba(161,92,47,0.12)',
-                boxShadow: '0 1px 4px rgba(161,92,47,0.06)',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif", letterSpacing: '-0.3px' }}>HR Dashboard</div>
-                    <div style={{ fontSize: 11, color: '#8A8670', marginTop: 2 }}>Overview of HR operations</div>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
-                <button className="btn-primary btn-sm" onClick={() => setShowForm('leave')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, background: 'linear-gradient(135deg,#A15C2F,#C47A4A)', border: 'none', color: '#fff', cursor: 'pointer', boxShadow: '0 2px 8px rgba(161,92,47,0.2)' }}> New Leave Request</button>
-                <button className="btn-primary btn-sm" onClick={() => setShowForm('service')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, background: 'linear-gradient(135deg,#A15C2F,#C47A4A)', border: 'none', color: '#fff', cursor: 'pointer', boxShadow: '0 2px 8px rgba(161,92,47,0.2)' }}> New HR Request</button>
-                <button className="btn-outline btn-sm" onClick={() => setView('employees')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, border: '1px solid rgba(161,92,47,0.25)', color: '#A15C2F', background: 'rgba(161,92,47,0.06)', cursor: 'pointer' }}> Manage Employees</button>
-                <button className="btn-outline btn-sm" onClick={() => setView('attendance')} style={{ borderRadius: 20, padding: '6px 16px', fontSize: 11, fontWeight: 500, border: '1px solid rgba(161,92,47,0.25)', color: '#A15C2F', background: 'rgba(161,92,47,0.06)', cursor: 'pointer' }}> Record Attendance</button>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: 12, marginBottom: 20 }}>
-                {[{
-                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /></svg>,
-                  bg: '#DFEEF3', color: '#005172',
-                  val: hrEmployees.length, lbl: 'Total Employees',
-                  trend: `${activeCount} active`,
-                }, {
-                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><path d="M16 5.5c1.7.4 3 2 3 3.9 0 1.9-1.3 3.5-3 3.9" /></svg>,
-                  bg: '#E4F2EA', color: '#2E8B57',
-                  val: activeCount, lbl: 'Active Employees',
-                  trend: `${hrEmployees.length - activeCount} inactive`,
-                }, {
-                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg>,
-                  bg: '#F7EFDD', color: '#C98A1B',
-                  val: pendingLeaveCount, lbl: 'Pending Leave',
-                  trend: `${leaveRequests.length - pendingLeaveCount} processed`,
-                }, {
-                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><path d="M9 14l2 2 4-4" /></svg>,
-                  bg: '#F3E3DC', color: '#A85622',
-                  val: pendingServiceCount, lbl: 'HR Requests Pending',
-                  trend: `${serviceRequests.length - pendingServiceCount} resolved`,
-                }, {
-                  icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>,
-                  bg: '#E4EEF0', color: '#005172',
-                  val: todayAttendees.length, lbl: 'Today Present',
-                  trend: `of ${hrEmployees.length}`,
-                }].map((k, i) => (
-                  <div key={i} style={{
-                    background: 'rgba(255,255,255,0.78)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    borderRadius: 14,
-                    padding: '14px 16px',
-                    border: '1px solid rgba(161,92,47,0.07)',
-                    boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                      <div style={{ width: 28, height: 28, borderRadius: 7, background: k.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', color: k.color }}>{k.icon}</div>
-                      <span style={{ fontSize: 10.5, fontWeight: 600, color: k.color }}>{k.trend}</span>
-                    </div>
-                    <div style={{ fontSize: 20, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", lineHeight: 1.2, letterSpacing: '-0.4px' }}>{k.val}</div>
-                    <div style={{ fontSize: 11, fontWeight: 500, color: '#8A8670', marginTop: 4 }}>{k.lbl}</div>
-                  </div>
+            <DashboardSurface><>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12, marginBottom: 16 }}>
+                {hrStats.map((s, i) => (
+                  <StatTile
+                    key={s.lbl}
+                    icon={s.icon}
+                    value={s.val}
+                    label={s.lbl}
+                    iconBg={s.color + '14'}
+                    iconColor={s.color}
+                    caption={s.lbl === 'Total Employees' ? hrEmployees.length + ' on record' : undefined}
+                  />
                 ))}
-              <BudgetSummaryCard dept="HR" />
               </div>
-
-              {/* ── People & Attendance ── */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 12 }}>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>People &amp; Attendance</div>
-                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Workforce distribution and daily attendance</div>
-                </div>
-              </div>
-              <div className="panel-row" style={{ marginBottom: 18 }}>
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 12 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Department Headcount</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Employee distribution across departments</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {(() => {
-                      const deptCounts = DEPARTMENTS.map(d => ({ dept: d, count: hrEmployees.filter(e => e.dept === d).length })).filter(d => d.count > 0).sort((a, b) => b.count - a.count);
-                      const maxCount = Math.max(1, ...deptCounts.map(d => d.count));
-                      const deptColors = ['#005172', '#A85622', '#4B471A', '#C98A1B', '#2E8B57', '#6366F1', '#B83030'];
-                      return deptCounts.slice(0, 7).map((d, i) => (
-                        <div key={d.dept} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 10, fontWeight: 600, color: '#5A5640', minWidth: 75, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.dept}</span>
-                          <div className="bar-track" style={{ flex: 1, height: 4, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div className="bar-fill" style={{ width: `${(d.count / maxCount) * 100}%`, height: '100%', background: deptColors[i % deptColors.length], borderRadius: 2 }} />
-                          </div>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', minWidth: 18, textAlign: 'right' }}>{d.count}</span>
-                        </div>
-                      ));
-                    })()}
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Attendance Overview</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Today's status breakdown</div>
-                  </div>
-                  {(() => {
-                    const todayRecs = attendance.filter(a => a.date === today());
-                    const pres = todayRecs.filter(a => a.status === 'Present').length;
-                    const late = todayRecs.filter(a => a.status === 'Late').length;
-                    const abs = todayRecs.filter(a => a.status === 'Absent').length;
-                    const half = todayRecs.filter(a => a.status === 'Half Day').length;
-                    const total = todayRecs.length || 1;
-                    return (
-                      <>
-                        <div style={{ display: 'flex', gap: 5, marginBottom: 10 }}>
-                          {[
-                            { label: 'Present', count: pres, color: '#2E8B57' },
-                            { label: 'Late', count: late, color: '#C98A1B' },
-                            { label: 'Absent', count: abs, color: '#B83030' },
-                            { label: 'Half Day', count: half, color: '#6366F1' },
-                          ].map(s => (
-                            <div key={s.label} style={{ flex: 1, textAlign: 'center', padding: '7px 2px', borderRadius: 8, background: s.color + '0D' }}>
-                              <div style={{ fontSize: 15, fontWeight: 700, color: s.color, fontFamily: "'Poppins',sans-serif" }}>{s.count}</div>
-                              <div style={{ fontSize: 7, color: '#8A8670', marginTop: 1 }}>{s.label}</div>
-                            </div>
-                          ))}
-                        </div>
-                        <div style={{ display: 'flex', height: 3, borderRadius: 2, overflow: 'hidden', gap: 1 }}>
-                          <div style={{ flex: pres || 0.01, background: '#2E8B57' }} />
-                          <div style={{ flex: late || 0.01, background: '#C98A1B' }} />
-                          <div style={{ flex: abs || 0.01, background: '#B83030' }} />
-                          <div style={{ flex: half || 0.01, background: '#6366F1' }} />
-                        </div>
-                        <div style={{ fontSize: 9, color: '#8A8670', marginTop: 6, textAlign: 'center' }}>{todayRecs.length} of {hrEmployees.length} employees recorded</div>
-                      </>
-                    );
-                  })()}
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Leave Balances</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Annual leave remaining</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    {hrEmployees.filter(emp => leaveBalances[emp.id]).slice(0, 5).map(emp => {
-                      const b = leaveBalances[emp.id];
-                      const remaining = b.annual.total - b.annual.used;
-                      const pct = b.annual.total > 0 ? (remaining / b.annual.total) * 100 : 0;
-                      return (
-                        <div key={emp.id} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                          <div style={{ width: 18, height: 18, borderRadius: 5, background: emp.color || '#005172', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 6, fontWeight: 700, flexShrink: 0 }}>
-                            {emp.name.split(' ').map(w => w[0]).join('').slice(0, 2)}
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 9, fontWeight: 600, color: '#3C3625', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{emp.name}</div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                              <div className="bar-track" style={{ flex: 1, height: 3, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
-                                <div className="bar-fill" style={{ width: `${pct}%`, height: '100%', background: remaining > 10 ? '#2E8B57' : remaining > 5 ? '#C98A1B' : '#B83030', borderRadius: 2 }} />
-                              </div>
-                              <span style={{ fontSize: 8, fontWeight: 700, color: '#3C3625', minWidth: 26, textAlign: 'right' }}>{remaining}/{b.annual.total}</span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* ── Recruitment & Performance ── */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 0, marginBottom: 12 }}>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Recruitment &amp; Performance</div>
-                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Hiring pipeline, reviews and payroll summary</div>
-                </div>
-              </div>
-              <div className="panel-row" style={{ marginBottom: 18 }}>
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Recruitment Pipeline</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Candidates by stage</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                    {[
-                      { step: 'New', cnt: candidates.filter(c => c.interviewStatus === 'New').length, c: '#6366F1' },
-                      { step: 'Shortlisted', cnt: candidates.filter(c => c.interviewStatus === 'Shortlisted').length, c: '#005172' },
-                      { step: 'Interviewed', cnt: candidates.filter(c => c.interviewStatus === 'Interviewed').length, c: '#C98A1B' },
-                      { step: 'Offer Made', cnt: candidates.filter(c => c.interviewStatus === 'Offer Made').length, c: '#A85622' },
-                      { step: 'Hired', cnt: candidates.filter(c => c.interviewStatus === 'Hired').length, c: '#2E8B57' },
-                    ].map((s, i, arr) => (
-                      <div key={s.step}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div style={{ width: 16, height: 16, borderRadius: '50%', background: s.c, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 7, fontWeight: 700, flexShrink: 0 }}>{i + 1}</div>
-                          <span style={{ fontSize: 10, fontWeight: 600, color: '#3C3625', flex: 1 }}>{s.step}</span>
-                          <span style={{ fontSize: 9, fontWeight: 700, color: s.c, background: s.c + '15', padding: '1px 7px', borderRadius: 6 }}>{s.cnt}</span>
-                        </div>
-                        {i < arr.length - 1 && <div style={{ width: 1, height: 5, background: 'rgba(161,92,47,0.1)', marginLeft: 8 }} />}
-                      </div>
-                    ))}
-                  </div>
-                  {candidates.length === 0 && <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 10 }}>No candidates yet</div>}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: '#8A8670', marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(161,92,47,0.06)' }}>
-                    <span>{jobs.filter(j => j.status === 'Open').length} open positions</span>
-                    <span>{candidates.length} total candidates</span>
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Performance Summary</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Recent review scores</div>
-                  </div>
-                  {performances.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {performances.slice(0, 5).map(p => {
-                        const pct = p.kpiScore;
-                        const bc = pct >= 80 ? '#2E8B57' : pct >= 60 ? '#C98A1B' : '#B83030';
-                        return (
-                          <div key={p.id} style={{ padding: '5px 0', borderBottom: '1px solid rgba(161,92,47,0.04)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-                              <span style={{ fontSize: 9, fontWeight: 600, color: '#3C3625' }}>{p.empName}</span>
-                              <span style={{ fontSize: 9, fontWeight: 700, color: bc }}>{p.kpiScore}%</span>
-                            </div>
-                            <div className="bar-track" style={{ height: 3, background: 'rgba(161,92,47,0.08)', borderRadius: 2, overflow: 'hidden' }}>
-                              <div className="bar-fill" style={{ width: `${pct}%`, height: '100%', background: bc, borderRadius: 2 }} />
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: '#8A8670', marginTop: 1 }}>
-                              <span>{p.rating}</span>
-                              <span>{p.targetsAchieved}/{p.targetsTotal} targets</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 14 }}>No reviews recorded yet</div>
-                  )}
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Payroll Snapshot</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Current month overview</div>
-                  </div>
-                  {(() => {
-                    const currentMonth = new Date().getMonth();
-                    const currentYear = new Date().getFullYear();
-                    const monthPay = payrolls.filter(p => p.month === currentMonth && p.year === currentYear);
-                    const totalPay = monthPay.reduce((s, p) => s + p.netPay, 0);
-                    const paidC = monthPay.filter(p => p.status === 'Paid').length;
-                    const procC = monthPay.filter(p => p.status === 'Processed').length;
-                    const draftC = monthPay.filter(p => p.status === 'Draft').length;
-                    return (
-                      <>
-                        <div style={{ textAlign: 'center', padding: '8px 0' }}>
-                          <div style={{ fontSize: 20, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>AED {totalPay.toLocaleString('en-AE')}</div>
-                          <div style={{ fontSize: 9, color: '#8A8670', marginTop: 1 }}>Total · {monthNames[currentMonth]} {currentYear}</div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          {[
-                            { label: 'Paid', count: paidC, color: '#2E8B57' },
-                            { label: 'Processed', count: procC, color: '#005172' },
-                            { label: 'Draft', count: draftC, color: '#C98A1B' },
-                          ].map(s => (
-                            <div key={s.label} style={{ flex: 1, textAlign: 'center', padding: '5px 2px', borderRadius: 6, background: s.color + '0D' }}>
-                              <div style={{ fontSize: 13, fontWeight: 700, color: s.color }}>{s.count}</div>
-                              <div style={{ fontSize: 7, color: '#8A8670', marginTop: 1 }}>{s.label}</div>
-                            </div>
-                          ))}
-                        </div>
-                        {monthPay.length === 0 && <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 6 }}>No payroll entries for this month</div>}
-                      </>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* ── Calendar & Activity ── */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 0, marginBottom: 12 }}>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Calendar &amp; Activity</div>
-                  <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>Scheduled events and recent HR actions</div>
-                </div>
-              </div>
-              <div className="panel-row" style={{ marginBottom: 0 }}>
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>HR Calendar</div>
-                      <div style={{ fontSize: 9, color: '#8A8670' }}>Schedule and events</div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
-                      <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }}
-                        style={{ width: 22, height: 22, borderRadius: 5, border: '1px solid rgba(161,92,47,0.15)', background: 'rgba(255,255,255,0.6)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#A15C2F', lineHeight: 1, padding: 0 }}>
-                        &#8249;
-                      </button>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#A15C2F', fontFamily: "'Poppins',sans-serif", minWidth: 90, textAlign: 'center' }}>{monthNames[calMonth]} {calYear}</span>
-                      <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); } else setCalMonth(m => m + 1); }}
-                        style={{ width: 22, height: 22, borderRadius: 5, border: '1px solid rgba(161,92,47,0.15)', background: 'rgba(255,255,255,0.6)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, color: '#A15C2F', lineHeight: 1, padding: 0 }}>
-                        &#8250;
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', fontSize: 8, fontWeight: 600, color: '#8A8670', textAlign: 'center', marginBottom: 3 }}>
-                      {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d}>{d}</div>)}
-                    </div>
-                    {(() => {
-                      const first = new Date(calYear, calMonth, 1).getDay();
-                      const days = new Date(calYear, calMonth + 1, 0).getDate();
-                      const rows: React.ReactNode[] = [];
-                      let cells: React.ReactNode[] = [];
-                      for (let i = 0; i < first; i++) cells.push(<div key={`e${i}`} />);
-                      for (let d = 1; d <= days; d++) {
-                        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                        const dayEvents = calendarEvents.filter(e => e.date === dateStr);
-                        const isToday = dateStr === today();
-                        const isSelected = dateStr === selectedDate;
-                        cells.push(
-                          <div key={d} onClick={() => setSelectedDate(isSelected ? null : dateStr)}
-                            style={{ textAlign: 'center', padding: '3px 0', fontSize: 9, cursor: 'pointer',
-                              borderRadius: 6, background: isSelected ? 'rgba(161,92,47,0.12)' : isToday ? 'linear-gradient(135deg,#A15C2F,#C47A4A)' : 'transparent',
-                              color: isToday ? '#fff' : isSelected ? '#A15C2F' : '#3C3625', fontWeight: isToday || isSelected ? 700 : 400,
-                              transition: 'all 0.12s ease',
-                            }}>
-                            {d}
-                            {dayEvents.length > 0 && <div style={{ display: 'flex', justifyContent: 'center', gap: 1, marginTop: 1 }}>{dayEvents.slice(0, 2).map(e => (
-                              <span key={e.id} style={{ fontSize: 4, color: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622' }}>&#9679;</span>
-                            ))}</div>}
-                          </div>
-                        );
-                        if (cells.length === 7) { rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>{cells}</div>); cells = []; }
-                      }
-                      if (cells.length) rows.push(<div key={rows.length} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>{cells}</div>);
-                      return rows;
-                    })()}
-                    {selectedDate && (
-                      <div style={{ marginTop: 8, padding: '8px 10px', background: 'rgba(161,92,47,0.06)', borderRadius: 8, border: '1px solid rgba(161,92,47,0.1)' }}>
-                        <div style={{ fontSize: 10, fontWeight: 600, color: '#A15C2F', marginBottom: 3 }}>{selectedDate}</div>
-                        {calendarEvents.filter(e => e.date === selectedDate).map(e => (
-                          <div key={e.id} style={{ fontSize: 9, padding: '3px 0', display: 'flex', gap: 6, alignItems: 'center', color: '#3C3625' }}>
-                            <span style={{ width: 5, height: 5, borderRadius: '50%', flexShrink: 0, background: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622' }} />
-                            <span>{e.title}</span>
-                          </div>
-                        ))}
-                        {calendarEvents.filter(e => e.date === selectedDate).length === 0 && <span style={{ fontSize: 9, color: '#8A8670' }}>No events</span>}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Upcoming Events</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>This month's calendar events</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {(() => {
-                      const monthStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
-                      const monthEvents = calendarEvents.filter(e => e.date.startsWith(monthStr)).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-                      return monthEvents.length > 0 ? monthEvents.map(e => (
-                        <div key={e.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 8px', borderRadius: 6, background: 'rgba(161,92,47,0.04)' }}>
-                          <div style={{
-                            width: 28, height: 28, borderRadius: 6, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                            background: e.type === 'Birthday' ? 'rgba(234,88,12,0.1)' : e.type === 'Leave' ? 'rgba(99,102,241,0.1)' : e.type === 'Contract Renewal' ? 'rgba(184,48,48,0.1)' : e.type === 'Interview' ? 'rgba(26,107,74,0.1)' : 'rgba(168,86,34,0.1)',
-                            color: e.type === 'Birthday' ? '#EA580C' : e.type === 'Leave' ? '#6366F1' : e.type === 'Contract Renewal' ? '#B83030' : e.type === 'Interview' ? '#1A6B4A' : '#A85622',
-                          }}>
-                            <span style={{ fontSize: 9, fontWeight: 700, lineHeight: 1 }}>{new Date(e.date).getDate()}</span>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 9.5, fontWeight: 600, color: '#3C3625', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
-                            <div style={{ fontSize: 8, color: '#8A8670', marginTop: 1 }}>{e.type} · {e.empName}</div>
-                          </div>
-                        </div>
-                      )) : <div style={{ fontSize: 10, color: '#8A8670', textAlign: 'center', padding: 14 }}>No events this month</div>;
-                    })()}
-                  </div>
-                </div>
-
-                <div style={{
-                  background: 'rgba(255,255,255,0.78)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  borderRadius: 14,
-                  padding: 16,
-                  border: '1px solid rgba(161,92,47,0.07)',
-                  boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
-                  flex: 1,
-                }}>
-                  <div style={{ marginBottom: 10 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#3C3625', marginBottom: 2 }}>Recent Activity</div>
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>Latest HR actions</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                    {activities.slice(0, 6).map((a, idx) => (
-                      <div key={a.id} style={{
-                        display: 'flex', gap: 8, alignItems: 'flex-start', padding: '7px 0',
-                        borderBottom: idx < Math.min(activities.slice(0, 6).length, 6) - 1 ? '1px solid rgba(161,92,47,0.05)' : 'none',
-                        fontSize: 9,
-                      }}>
-                        <div style={{
-                          width: 20, height: 20, borderRadius: 6, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: a.type === 'Employee' ? 'rgba(0,81,114,0.1)' : a.type === 'Leave' ? 'rgba(201,138,27,0.1)' : a.type === 'Payroll' ? 'rgba(46,139,87,0.1)' : a.type === 'Document' ? 'rgba(168,86,34,0.1)' : a.type === 'Request' ? 'rgba(99,102,241,0.1)' : 'rgba(168,86,34,0.1)',
-                          color: a.type === 'Employee' ? '#005172' : a.type === 'Leave' ? '#C98A1B' : a.type === 'Payroll' ? '#2E8B57' : a.type === 'Document' ? '#A85622' : a.type === 'Request' ? '#6366F1' : '#A85622',
-                        }}>
-                          {a.type === 'Employee' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /></svg> :
-                           a.type === 'Leave' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></svg> :
-                           a.type === 'Payroll' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="1" y="4" width="18" height="12" rx="2" /><path d="M1 8h18" /><rect x="12" y="10" width="6" height="3" rx="1" /></svg> :
-                           a.type === 'Document' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" /><path d="M12 2v4h4" /></svg> :
-                           a.type === 'Request' ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><path d="M9 14l2 2 4-4" /></svg> :
-                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="8" /><path d="M10 6v8M6 10h8" /></svg>}
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ color: '#3C3625', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.description}</div>
-                          <div style={{ color: '#8A8670', marginTop: 1 }}>{a.date} &middot; {a.user}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </>
+              <DepartmentKpiDeck department="HR" sources={{presentToday:attendance.filter(r=>r.date===today()&&r.status==='Present'),absentToday:attendance.filter(r=>r.date===today()&&r.status==='Absent'),lateToday:attendance.filter(r=>r.date===today()&&r.status==='Late'),leaves:leaveRequests,requests:serviceRequests,onboarding:serviceRequests.filter(r=>r.type==='Onboarding'),jobs,documents:empDocuments,candidates,documentRequests:hrRequests}}/>
+            </></DashboardSurface>
           )}
 
           {/* ─── EMPLOYEES ─── */}
@@ -740,74 +395,41 @@ export default function HR() {
                     <div className="emp-avatar" style={{ background: emp.color || '#005172' }}>{initials(emp.name)}</div>
                     <div className="emp-name">{emp.name}</div>
                     <div className="emp-role" style={{ fontSize: 10 }}>{emp.role}</div>
-                    <div className="emp-dept">{statusBadge(emp.dept)}</div>
+                    <div className="emp-dept" style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 12, fontSize: 9, fontWeight: 600, background: (DEPT_COLORS[emp.dept] || '#D1D5DB') + '20', color: DEPT_COLORS[emp.dept] || '#6B7280' }}>{emp.dept}</div>
                     <div className="emp-status">{statusBadge(emp.status)}</div>
+                    <button
+                      className="btn-sm"
+                      title={`Open ${emp.name}'s document folder`}
+                      style={{ marginTop: 8, fontSize: 9, padding: '2px 8px' }}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setDocEmpFilter(emp.id);
+                        setView('documents');
+                      }}
+                    >
+                      📁 Documents ({empDocuments.filter(d => d.empId === emp.id).length})
+                    </button>
                   </div>
                 ))}
               </div>
             </>
           )}
 
-          {/* ─── ATTENDANCE ─── */}
+          {/* ─── ATTENDANCE — enterprise Attendance Center (five views, one engine) ─── */}
           {view === 'attendance' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Attendance Dashboard</div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input type="date" className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={attendanceDate} onChange={e => setAttendanceDate(e.target.value)} />
-                  {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('attendance'); }}>+ Record</button>}
-                </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+                {isHRAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('attendance'); }}>+ Record</button>}
               </div>
-
-              {/* Attendance Stats */}
-              {(() => {
-                const dayRecs = attendance.filter(a => a.date === attendanceDate);
-                const present = dayRecs.filter(a => a.status === 'Present').length;
-                const late = dayRecs.filter(a => a.status === 'Late').length;
-                const absent = dayRecs.filter(a => a.status === 'Absent').length;
-                const half = dayRecs.filter(a => a.status === 'Half Day').length;
-                return (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1A6B4A' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#1A6B4A' }}>{present}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Present</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #EA580C' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#EA580C' }}>{late}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Late</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #B83030' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#B83030' }}>{absent}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Absent</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #6366F1' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#6366F1' }}>{half}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Half Day</div></div>
-                  </div>
-                );
-              })()}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr 80px 80px 60px', gap: 8, padding: '6px 10px', fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', borderBottom: '1px solid var(--border)' }}>
-                  <span>Employee</span><span>In → Out</span><span>Hours</span><span>Overtime</span><span>Status</span>
-                </div>
-                {(attendanceDate ? attendance.filter(a => a.date === attendanceDate) : attendance).map(a => {
-                  const emp = hrEmployees.find(e => e.id === a.empId);
-                  return (
-                    <div key={a.id} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 80px 80px 60px', gap: 8, padding: '6px 10px', borderRadius: 6, background: 'var(--row-hover)', fontSize: 11, alignItems: 'center' }}>
-                      <span style={{ fontWeight: 600 }}>{emp?.name || a.empId}</span>
-                      <span>{a.checkIn} → {a.checkOut}</span>
-                      <span>{a.totalHours}h</span>
-                      <span>{a.overtime > 0 ? `${a.overtime}h` : '—'}</span>
-                      <span>{statusBadge(a.status)}</span>
-                    </div>
-                  );
-                })}
-                {attendance.filter(a => a.date === attendanceDate).length === 0 && (
-                  <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No attendance records for this date</div></div>
-                )}
-              </div>
-
-              {/* Monthly Summary */}
-              <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title"> Monthly Attendance Summary (June 2026)</div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 10, fontSize: 11 }}>
-                  <div><span className="badge badge-green">Present</span> {attendance.filter(a => a.status === 'Present').length}</div>
-                  <div><span className="badge badge-gold">Late</span> {attendance.filter(a => a.status === 'Late').length}</div>
-                  <div><span className="badge badge-red">Absent</span> {attendance.filter(a => a.status === 'Absent').length}</div>
-                  <div><span className="badge badge-blue">Half Day</span> {attendance.filter(a => a.status === 'Half Day').length}</div>
-                  <div><span className="badge badge-blue">Overtime</span> {attendance.reduce((s, a) => s + a.overtime, 0).toFixed(1)}h</div>
-                </div>
-              </div>
+              <AttendanceCenter
+                attendance={attendance}
+                hrEmployees={hrEmployees}
+                leaveRequests={leaveRequests}
+                deptNames={DEPARTMENTS}
+                isHRAdmin={isHRAdmin}
+                currentUser={currentUser}
+                onRecordsChanged={() => setAttendanceReloadKey(k => k + 1)}
+              />
             </>
           )}
 
@@ -834,7 +456,7 @@ export default function HR() {
               {leaveTab === 'requests' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {leaveRequests.map(lr => (
-                    <div key={lr.id} className="card" style={{ borderLeft: `4px solid ${lr.status === 'Approved' ? '#1A6B4A' : lr.status === 'Rejected' ? '#B83030' : '#EA580C'}` }}>
+                    <div key={lr.id} className="card" style={{ borderLeft: `4px solid ${lr.status === 'Approved' ? '#2E6B4F' : lr.status === 'Rejected' ? '#A32A22' : '#C46A35'}` }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-main)' }}>{lr.empName}</div>
@@ -848,7 +470,7 @@ export default function HR() {
                           <div>{statusBadge(lr.status)}</div>
                           <div style={{ display: 'flex', gap: 4 }}>
                             {lr.status === 'Pending' && isManager && (
-                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 10 }}
+                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 10 }}
                                 onClick={() => {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
@@ -856,7 +478,7 @@ export default function HR() {
                                 }}> Approve</button>
                             )}
                             {lr.status === 'Manager Approved' && isHRAdmin && (
-                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 10 }}
+                              <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 10 }}
                                 onClick={() => {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'used', lr.days);
@@ -864,7 +486,7 @@ export default function HR() {
                                 }}> HR Review</button>
                             )}
                             {lr.status === 'Pending' && isManager && (
-                              <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 10 }}
+                              <button className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22', fontSize: 10 }}
                                 onClick={() => {
                                   setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Rejected' } : x));
                                   updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
@@ -943,11 +565,11 @@ export default function HR() {
                         {statusBadge(sr.status)}
                         {sr.status === 'Pending' && isManager && sr.requiresManager && (
                           <>
-                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 9 }} onClick={() => {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
                               addActivity('Request', `Manager approved: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
                             }}> Manager</button>
-                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 9 }} onClick={() => setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Rejected' } : x))}></button>
+                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22', fontSize: 9 }} onClick={() => setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Rejected' } : x))}></button>
                           </>
                         )}
                         {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && (
@@ -956,7 +578,7 @@ export default function HR() {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: sr.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: sr.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: sr.requiresManager ? { by: '', date: '' } : null } : x));
                               addActivity('Request', `HR processing: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
                             }}> HR Process</button>
-                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 9 }} onClick={() => {
                               setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x));
                               addActivity('Document', `Request completed: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
                             }}> Complete</button>
@@ -1027,7 +649,7 @@ export default function HR() {
                                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                                   {statusBadge(c.interviewStatus)}
                                   {c.interviewDate && <span style={{ fontSize: 10, color: 'var(--muted)' }}> {c.interviewDate}</span>}
-                                  {c.rating > 0 && <span style={{ fontSize: 10, color: '#EA580C' }}> {c.rating}/5</span>}
+                                  {c.rating > 0 && <span style={{ fontSize: 10, color: '#C46A35' }}> {c.rating}/5</span>}
                                   {isHRAdmin && c.interviewStatus !== 'Hired' && c.interviewStatus !== 'Rejected' && (
                                     <select className="form-select" style={{ fontSize: 9, width: 90, padding: '2px 4px' }} value={c.interviewStatus}
                                       onChange={e => setCandidates(prev => prev.map(x => x.id === c.id ? { ...x, interviewStatus: e.target.value as Candidate['interviewStatus'] } : x))}>
@@ -1085,10 +707,10 @@ export default function HR() {
                 const paid = monthRecs.filter(p => p.status === 'Paid').length;
                 return (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #005172' }}><div style={{ fontSize: 20, fontWeight: 700, color: '#005172' }}>{formatCurrency(totalPayroll)}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Payroll</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1A6B4A' }}><div style={{ fontSize: 20, fontWeight: 700, color: '#1A6B4A' }}>{monthRecs.length}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Employees</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #EA580C' }}><div style={{ fontSize: 20, fontWeight: 700, color: '#EA580C' }}>{formatCurrency(totalBonus)}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Bonus</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #6366F1' }}><div style={{ fontSize: 20, fontWeight: 700, color: '#6366F1' }}>{paid}/{monthRecs.length}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Paid</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #005172' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#005172' }}>{formatCurrency(totalPayroll)}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Payroll</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#2E6B4F' }}>{monthRecs.length}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Employees</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#C46A35' }}>{formatCurrency(totalBonus)}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Total Bonus</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #0A3E56' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#0A3E56' }}>{paid}/{monthRecs.length}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Paid</div></div>
                   </div>
                 );
               })()}
@@ -1105,8 +727,8 @@ export default function HR() {
                           <span>Basic: <strong>{formatCurrency(p.basic)}</strong></span>
                           <span>Allowances: <strong>{formatCurrency(p.allowances)}</strong></span>
                           <span>Overtime: <strong>{formatCurrency(p.overtime)}</strong></span>
-                          <span>Bonus: <strong style={{ color: '#1A6B4A' }}>{formatCurrency(p.bonus)}</strong></span>
-                          <span>Deductions: <strong style={{ color: '#B83030' }}>-{formatCurrency(p.deductions)}</strong></span>
+                          <span>Bonus: <strong style={{ color: '#2E6B4F' }}>{formatCurrency(p.bonus)}</strong></span>
+                          <span>Deductions: <strong style={{ color: '#A32A22' }}>-{formatCurrency(p.deductions)}</strong></span>
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -1123,14 +745,14 @@ export default function HR() {
                               <tr><td>Allowances</td><td style="text-align:right">${formatCurrency(p.allowances)}</td></tr>
                               <tr><td>Overtime</td><td style="text-align:right">${formatCurrency(p.overtime)}</td></tr>
                               <tr><td>Bonus</td><td style="text-align:right">${formatCurrency(p.bonus)}</td></tr>
-                              <tr><td style="color:#B83030">Deductions</td><td style="text-align:right;color:#B83030">-${formatCurrency(p.deductions)}</td></tr>
+                              <tr><td style="color:#A32A22">Deductions</td><td style="text-align:right;color:#A32A22">-${formatCurrency(p.deductions)}</td></tr>
                               <tr style="border-top:2px solid #005172"><td style="font-weight:700;font-size:14px">Net Pay</td><td style="text-align:right;font-weight:700;font-size:14px;color:#005172">${formatCurrency(p.netPay)}</td></tr>
                             </table>
                             <p style="font-size:11px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
                           </div>`);
                         }}> Slip</button>
                         {isHRAdmin && p.status === 'Processed' && (
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#1A6B4A', fontSize: 9 }} onClick={() => {
+                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 9 }} onClick={() => {
                             setPayrolls(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Paid', paymentDate: today() } : x));
                             addActivity('Payroll', `Salary paid: ${p.empName}`, currentUser?.name || '', `${monthNames[p.month - 1]} ${p.year}`);
                           }}> Mark Paid</button>
@@ -1168,10 +790,10 @@ export default function HR() {
                 const ni = performances.filter(p => p.rating === 'Needs Improvement').length;
                 return (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1A6B4A' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#1A6B4A' }}>{exc}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Excellent</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #005172' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#005172' }}>{good}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Good</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #EA580C' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#EA580C' }}>{avg}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Average</div></div>
-                    <div className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #B83030' }}><div style={{ fontSize: 22, fontWeight: 700, color: '#B83030' }}>{ni}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Needs Improv.</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{exc}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Excellent</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #005172' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#005172' }}>{good}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Good</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{avg}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Average</div></div>
+                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #A32A22' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#A32A22' }}>{ni}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Needs Improv.</div></div>
                   </div>
                 );
               })()}
@@ -1189,9 +811,9 @@ export default function HR() {
                         {/* Score bar */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                           <div style={{ flex: 1, height: 10, background: 'var(--border)', borderRadius: 6, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pr.kpiScore}%`, background: pr.kpiScore >= 90 ? '#1A6B4A' : pr.kpiScore >= 75 ? '#005172' : pr.kpiScore >= 60 ? '#EA580C' : '#B83030', borderRadius: 6 }} />
+                            <div style={{ height: '100%', width: `${pr.kpiScore}%`, background: pr.kpiScore >= 90 ? '#2E6B4F' : pr.kpiScore >= 75 ? '#005172' : pr.kpiScore >= 60 ? '#C46A35' : '#A32A22', borderRadius: 6 }} />
                           </div>
-                          <span style={{ fontSize: 16, fontWeight: 700, color: pr.kpiScore >= 90 ? '#1A6B4A' : pr.kpiScore >= 75 ? '#005172' : '#EA580C' }}>{pr.kpiScore}%</span>
+                          <span style={{ fontSize: 16, fontWeight: 700, color: pr.kpiScore >= 90 ? '#2E6B4F' : pr.kpiScore >= 75 ? '#005172' : '#C46A35' }}>{pr.kpiScore}%</span>
                         </div>
                         <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 11 }}>
                           <span> Targets: {pr.targetsAchieved}/{pr.targetsTotal}</span>
@@ -1218,8 +840,8 @@ export default function HR() {
               lsKey="hr_calendar"
               eventTypes={[
                 { type: 'Leave', color: '#A85622', icon: '' },
-                { type: 'Review', color: '#6366F1', icon: '' },
-                { type: 'Training', color: '#0D9488', icon: '' },
+                { type: 'Review', color: '#0A3E56', icon: '' },
+                { type: 'Training', color: '#006B97', icon: '' },
                 { type: 'Meeting', color: '#005172', icon: '' },
               ]}
             />
@@ -1242,7 +864,7 @@ export default function HR() {
                     {USERS.map(u => (
                       <tr key={u.id}>
                         <td style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <div className="avatar" style={{ width: 28, height: 28, fontSize: 10, background: u.role === 'Super Admin' ? 'linear-gradient(135deg,#B83030,#4B471A)' : u.role === 'Manager' ? 'linear-gradient(135deg,#A85622,#6E6A28)' : 'linear-gradient(135deg,#005172,#006B97)' }}>{u.avatar}</div>
+                          <div className="avatar" style={{ width: 28, height: 28, fontSize: 10, background: u.role === 'Super Admin' ? 'linear-gradient(135deg,#A32A22,#13262D)' : u.role === 'Manager' ? 'linear-gradient(135deg,#A85622,#7A3B15)' : 'linear-gradient(135deg,#005172,#006B97)' }}>{u.avatar}</div>
                           <span style={{ fontWeight: 600, fontSize: 12 }}>{u.name}</span>
                         </td>
                         <td className="td-mono" style={{ fontSize: 11 }}>{u.username}</td>
@@ -1259,19 +881,10 @@ export default function HR() {
           )}
 
           {view === 'hr-requests' && (() => {
-            const [reqTab, setReqTab] = useState<'my-requests' | 'new-request' | 'all-requests'>('my-requests');
-            const [reqFilter, setReqFilter] = useState('');
-            const [reqStatusFilter, setReqStatusFilter] = useState('');
-            const [reqDateFrom, setReqDateFrom] = useState('');
-            const [reqDateTo, setReqDateTo] = useState('');
-            const [reqTypeFilter, setReqTypeFilter] = useState('');
-            const [fReq, setFReq] = useState({ type: '' as HRReqType | '', subject: '', description: '', priority: 'Normal' as HRReqPriority, requiredDate: '', remarks: '', files: [] as Attachment[] });
-            const [selectedReq, setSelectedReq] = useState<HRDocRequest | null>(null);
-            const [reqComment, setReqComment] = useState('');
             const myReqs = hrRequests.filter(r => r.empId === currentUser?.username);
             const filteredReqs = (reqTab === 'my-requests' ? myReqs : hrRequests).filter(r => (!reqStatusFilter || r.status === reqStatusFilter) && (!reqTypeFilter || r.type === reqTypeFilter) && (!reqDateFrom || r.submittedDate >= reqDateFrom) && (!reqDateTo || r.submittedDate <= reqDateTo) && (!reqFilter || r.subject.toLowerCase().includes(reqFilter.toLowerCase()) || r.reqNo.toLowerCase().includes(reqFilter.toLowerCase())));
             const reqStats = { total: myReqs.length, pending: myReqs.filter(r => r.status === 'Draft' || r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval').length, approved: myReqs.filter(r => r.status === 'Approved' || r.status === 'In Progress').length, rejected: myReqs.filter(r => r.status === 'Rejected').length, completed: myReqs.filter(r => r.status === 'Completed' || r.status === 'Closed').length };
-            const nextReqNo = () => `HR-${String(hrRequests.length + 1).padStart(4, '0')}`;
+            const nextReqNo = () => `HR-${String(hrRequests.reduce((m, r) => Math.max(m, parseInt(r.reqNo?.replace('HR-', '') || '0', 10) || 0, 0), 0) + 1).padStart(4, '0')}`;
             const submitReq = () => { if (!fReq.type || !fReq.subject) return; const emp = hrEmployees.find(e => e.email === currentUser?.email) || hrEmployees[0]; setHrRequests(prev => [{ id: `HRREQ-${Date.now()}`, reqNo: nextReqNo(), empId: currentUser?.username || '', empName: currentUser?.name || '', dept: emp?.dept || '', designation: emp?.role || '', type: fReq.type as HRReqType, subject: fReq.subject, description: fReq.description, priority: fReq.priority, requiredDate: fReq.requiredDate, attachments: fReq.files.map(f => ({ name: f.name, size: f.size, type: f.type, data: f.data || '' })), remarks: fReq.remarks, status: 'Submitted', rejectionReason: '', hrReview: null, managerApproval: null, submittedBy: currentUser?.name || '', submittedDate: today(), completedDate: '', comments: [] }, ...prev]); setFReq({ type: '', subject: '', description: '', priority: 'Normal', requiredDate: '', remarks: '', files: [] }); setReqTab('my-requests'); };
             return (<div className="panel">
               <div className="panel-head">
@@ -1314,13 +927,13 @@ export default function HR() {
                   <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{filteredReqs.length} requests</span>
                 </div>
 
-                {reqTab === 'my-requests' && (<div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8, marginBottom: 14 }}>
-                  <div className='kpi-card k1' style={{ padding: 10, textAlign: 'center' }}><div className='kpi-value' style={{ fontSize: 20 }}>{reqStats.total}</div><div className='kpi-label'>Total</div></div>
-                  <div className='kpi-card k2' style={{ padding: 10, textAlign: 'center' }}><div className='kpi-value' style={{ fontSize: 20 }}>{reqStats.pending}</div><div className='kpi-label'>Pending</div></div>
-                  <div className='kpi-card k3' style={{ padding: 10, textAlign: 'center' }}><div className='kpi-value' style={{ fontSize: 20 }}>{reqStats.approved}</div><div className='kpi-label'>Approved</div></div>
-                  <div className='kpi-card k4' style={{ padding: 10, textAlign: 'center' }}><div className='kpi-value' style={{ fontSize: 20 }}>{reqStats.rejected}</div><div className='kpi-label'>Rejected</div></div>
-                  <div className='kpi-card k5' style={{ padding: 10, textAlign: 'center' }}><div className='kpi-value' style={{ fontSize: 20 }}>{reqStats.completed}</div><div className='kpi-label'>Completed</div></div>
-                </div>)}
+                {reqTab === 'my-requests' && (<DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', gap: 8, marginBottom: 14 }}>
+                  <DashboardMetric className='kpi-card k1' style={{ padding: 10, textAlign: 'center' }}><div data-metric-value className='kpi-value' style={{ fontSize: 20 }}>{reqStats.total}</div><div data-metric-label className='kpi-label'>Total</div></DashboardMetric>
+                  <DashboardMetric className='kpi-card k2' style={{ padding: 10, textAlign: 'center' }}><div data-metric-value className='kpi-value' style={{ fontSize: 20 }}>{reqStats.pending}</div><div data-metric-label className='kpi-label'>Pending</div></DashboardMetric>
+                  <DashboardMetric className='kpi-card k3' style={{ padding: 10, textAlign: 'center' }}><div data-metric-value className='kpi-value' style={{ fontSize: 20 }}>{reqStats.approved}</div><div data-metric-label className='kpi-label'>Approved</div></DashboardMetric>
+                  <DashboardMetric className='kpi-card k4' style={{ padding: 10, textAlign: 'center' }}><div data-metric-value className='kpi-value' style={{ fontSize: 20 }}>{reqStats.rejected}</div><div data-metric-label className='kpi-label'>Rejected</div></DashboardMetric>
+                  <DashboardMetric className='kpi-card k5' style={{ padding: 10, textAlign: 'center' }}><div data-metric-value className='kpi-value' style={{ fontSize: 20 }}>{reqStats.completed}</div><div data-metric-label className='kpi-label'>Completed</div></DashboardMetric>
+                </DashboardMetricGrid>)}
 
                 <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
                   <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
@@ -1337,8 +950,8 @@ export default function HR() {
                       <td style={{ textAlign: 'center' }}>
                         <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={e => { e.stopPropagation(); setSelectedReq(selectedReq?.id === r.id ? null : r); }}>👁</button>
                         {isHRAdmin && (r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval') && <>
-                          <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff', fontSize: 9, padding: '2px 6px', marginLeft: 4 }} onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.status === 'Submitted' ? 'HR Review' as HRReqStatus : r.status === 'HR Review' ? 'Approved' as HRReqStatus : 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Reviewed' } } : x)); }}>✓</button>
-                          <button className="btn-sm" style={{ background: '#DC2626', color: '#fff', fontSize: 9, padding: '2px 6px', marginLeft: 4 }} onClick={e => { e.stopPropagation(); const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason, hrReview: { by: currentUser?.name || '', date: today(), comment: reason } } : x)); }}>✕</button>
+                          <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', fontSize: 9, padding: '2px 6px', marginLeft: 4 }} onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.status === 'Submitted' ? 'HR Review' as HRReqStatus : r.status === 'HR Review' ? 'Approved' as HRReqStatus : 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Reviewed' } } : x)); }}>✓</button>
+                          <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px', marginLeft: 4 }} onClick={e => { e.stopPropagation(); const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason, hrReview: { by: currentUser?.name || '', date: today(), comment: reason } } : x)); }}>✕</button>
                         </>}
                       </td>
                     </tr>
@@ -1365,7 +978,7 @@ export default function HR() {
                     </div>
                     {r.description && <div style={{ marginBottom: 10, padding: 10, background: '#F8F6F3', borderRadius: 8, fontSize: 12 }}><strong>Description:</strong><p style={{ margin: '4px 0 0', color: 'var(--text-sub)' }}>{r.description}</p></div>}
                     {r.remarks && <div style={{ marginBottom: 10, fontSize: 12 }}><strong>Remarks:</strong> {r.remarks}</div>}
-                    {r.rejectionReason && <div style={{ marginBottom: 10, padding: 8, background: '#FEF2F2', borderRadius: 8, border: '1px solid #FCA5A5', fontSize: 12 }}><strong style={{ color: '#DC2626' }}>Rejection Reason:</strong> {r.rejectionReason}</div>}
+                    {r.rejectionReason && <div style={{ marginBottom: 10, padding: 8, background: '#FEF2F2', borderRadius: 8, border: '1px solid #FCA5A5', fontSize: 12 }}><strong style={{ color: '#A32A22' }}>Rejection Reason:</strong> {r.rejectionReason}</div>}
                     {r.hrReview && <div style={{ marginBottom: 10, padding: 8, background: '#F0FDF4', borderRadius: 8, border: '1px solid #BBF7D0', fontSize: 11 }}><strong>HR Review:</strong> {r.hrReview.comment} — <em>{r.hrReview.by}, {r.hrReview.date}</em></div>}
                     {r.managerApproval && <div style={{ marginBottom: 10, padding: 8, background: '#EFF6FF', borderRadius: 8, border: '1px solid #BFDBFE', fontSize: 11 }}><strong>Manager Approval:</strong> {r.managerApproval.comment} — <em>{r.managerApproval.by}, {r.managerApproval.date}</em></div>}
                     {r.comments.length > 0 && <div style={{ marginBottom: 10 }}><strong style={{ fontSize: 12 }}>Comments</strong>{r.comments.map((c, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}><strong>{c.by}</strong> <span style={{ color: 'var(--text-sub)', fontSize: 10 }}>({c.date})</span><p style={{ margin: '2px 0 0' }}>{c.text}</p></div>)}</div>}
@@ -1374,11 +987,11 @@ export default function HR() {
                     {r.attachments.length > 0 && <div style={{ marginTop: 10 }}><strong style={{ fontSize: 12 }}>Attachments</strong>{r.attachments.map((a, i) => <div key={i} style={{ fontSize: 11, padding: '4px 0', color: '#005172' }}>📎 {a.name} ({(a.size / 1024).toFixed(1)} KB)</div>)}</div>}
                     <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 14 }}>
                       {isHRAdmin && r.status === 'Submitted' && <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'HR Review' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Under review' } } : x))}>Move to HR Review</button>}
-                      {isHRAdmin && r.status === 'HR Review' && <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved' as HRReqStatus } : x))}>Approve</button>}
-                      {isHRAdmin && r.status === 'Approved' && <button className="btn-sm" style={{ background: '#6366F1', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'In Progress' as HRReqStatus } : x))}>Start Processing</button>}
-                      {isHRAdmin && r.status === 'In Progress' && <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed' as HRReqStatus, completedDate: today() } : x))}>Mark Completed</button>}
-                      {isHRAdmin && r.status === 'Completed' && <button className="btn-sm" style={{ background: '#4B471A', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Closed' as HRReqStatus } : x))}>Close Request</button>}
-                      {isHRAdmin && r.status !== 'Rejected' && r.status !== 'Closed' && <button className="btn-sm" style={{ background: '#DC2626', color: '#fff' }} onClick={() => { const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason } : x)); }}>Reject</button>}
+                      {isHRAdmin && r.status === 'HR Review' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved' as HRReqStatus } : x))}>Approve</button>}
+                      {isHRAdmin && r.status === 'Approved' && <button className="btn-sm" style={{ background: '#0A3E56', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'In Progress' as HRReqStatus } : x))}>Start Processing</button>}
+                      {isHRAdmin && r.status === 'In Progress' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed' as HRReqStatus, completedDate: today() } : x))}>Mark Completed</button>}
+                      {isHRAdmin && r.status === 'Completed' && <button className="btn-sm" style={{ background: '#13262D', color: '#fff' }} onClick={() => setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Closed' as HRReqStatus } : x))}>Close Request</button>}
+                      {isHRAdmin && r.status !== 'Rejected' && r.status !== 'Closed' && <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => { const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason } : x)); }}>Reject</button>}
                     </div>
                   </div>
                 </div></div>)})()}
@@ -1396,14 +1009,16 @@ export default function HR() {
             const expiringDocs = empDocuments.filter(d => d.status === 'Expiring Soon' || d.status === 'Expired');
             const missingDocs = hrEmployees.filter(e => !empDocuments.some(d => d.empId === e.id));
             return (<div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 10, marginBottom: 16 }}>
-                <div className='kpi-card k1' style={{ padding: 14 }}><div className='kpi-value'>{pendingReqs.length}</div><div className='kpi-label'>Pending Requests</div></div>
-                <div className='kpi-card k2' style={{ padding: 14 }}><div className='kpi-value'>{todayReqs.length}</div><div className='kpi-label'>Approved Today</div></div>
-                <div className='kpi-card k3' style={{ padding: 14 }}><div className='kpi-value'>{hrRequests.filter(r => r.status === 'Rejected').length}</div><div className='kpi-label'>Rejected</div></div>
-                <div className='kpi-card k4' style={{ padding: 14 }}><div className='kpi-value'>{completedReqs.length}</div><div className='kpi-label'>Completed</div></div>
-                <div className='kpi-card k5' style={{ padding: 14 }}><div className='kpi-value'>{avgTime}d</div><div className='kpi-label'>Avg Processing</div></div>
-                <div className='kpi-card k6' style={{ padding: 14 }}><div className='kpi-value'>{expiringDocs.length}</div><div className='kpi-label'>Expiring Docs</div></div>
-              </div>
+              <HrAnalyticsDashboard employees={hrEmployees} attendance={attendance} leaves={leaveRequests} serviceRequests={serviceRequests} documentRequests={hrRequests} jobs={jobs} candidates={candidates} performances={performances} payroll={isHRAdmin?payrolls:[]} calendar={calendarEvents} canReview={isHRAdmin} canViewPayroll={isHRAdmin} onNavigate={setView} onDepartment={department=>{setSelectedDept(department);setView('employees')}} onReview={(kind,id)=>{if(kind==='leave'){setLeaveTab('requests');setView('leave')}else if(kind==='service'){setServiceFilter('all');setView('requests')}else{setSelectedReq(hrRequests.find(r=>r.id===id)||null);setView('hr-requests')}}}/>
+
+              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: 10, marginBottom: 16 }}>
+                <DashboardMetric className='kpi-card k1' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{pendingReqs.length}</div><div data-metric-label className='kpi-label'>Pending Requests</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k2' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{todayReqs.length}</div><div data-metric-label className='kpi-label'>Approved Today</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k3' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{hrRequests.filter(r => r.status === 'Rejected').length}</div><div data-metric-label className='kpi-label'>Rejected</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k4' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{completedReqs.length}</div><div data-metric-label className='kpi-label'>Completed</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k5' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{avgTime}d</div><div data-metric-label className='kpi-label'>Avg Processing</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k6' style={{ padding: 14 }}><div data-metric-value className='kpi-value'>{expiringDocs.length}</div><div data-metric-label className='kpi-label'>Expiring Docs</div></DashboardMetric>
+              </DashboardMetricGrid>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 14 }}>
                 <div className='card' style={{ padding: 12 }}>
@@ -1417,10 +1032,10 @@ export default function HR() {
                   {typeStats.length === 0 && <div style={{ textAlign: 'center', padding: 16, color: 'var(--text-sub)', fontSize: 11 }}>No data</div>}
                 </div>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#1A6B4A', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Requests</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#2E6B4F', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Requests</div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 80, padding: '4px 0' }}>
                     {monthlyReqs.map((m, i) => (<div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                      <div style={{ width: '100%', background: 'linear-gradient(to top, #1A6B4A, #2D8A5E)', height: Math.max(3, (m.count / Math.max(1, ...monthlyReqs.map(x => x.count))) * 70), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
+                      <div style={{ width: '100%', background: 'linear-gradient(to top, #2E6B4F, #2D8A5E)', height: Math.max(3, (m.count / Math.max(1, ...monthlyReqs.map(x => x.count))) * 70), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
                       <span style={{ fontSize: 7, color: 'var(--text-sub)' }}>{['J','F','M','A','M','J','J','A','S','O','N','D'][i]}</span>
                     </div>))}
                   </div>
@@ -1429,11 +1044,11 @@ export default function HR() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#DC2626', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Document Compliance</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#A32A22', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Document Compliance</div>
                   <div style={{ marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>Document Compliance Rate</span><span style={{ fontWeight: 700 }}>{hrEmployees.length > 0 ? Math.round(((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100) : 0}%</span></div>
                     <div style={{ height: 12, background: '#DAD7CB', borderRadius: 6, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', background: hrEmployees.length > 0 && missingDocs.length < hrEmployees.length / 2 ? '#1A6B4A' : '#DC2626', borderRadius: 6, width: `${hrEmployees.length > 0 ? ((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100 : 0}%` }} />
+                      <div style={{ height: '100%', background: hrEmployees.length > 0 && missingDocs.length < hrEmployees.length / 2 ? '#2E6B4F' : '#A32A22', borderRadius: 6, width: `${hrEmployees.length > 0 ? ((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100 : 0}%` }} />
                     </div>
                   </div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginTop: 8, marginBottom: 6 }}>Expiry Alerts</div>
@@ -1449,14 +1064,14 @@ export default function HR() {
                   {expiringDocs.length === 0 && <div style={{ textAlign: 'center', padding: 12, color: 'var(--text-sub)', fontSize: 11 }}>All documents compliant</div>}
                 </div>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#4B471A', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Expiry Monitoring</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#13262D', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Expiry Monitoring</div>
                   {[
-                    { label: 'Employees with Expiring Visas', count: empDocuments.filter(d => d.category === 'Identity Documents' && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#DC2626' },
-                    { label: 'Expiring Emirates IDs', count: empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#EA580C' },
+                    { label: 'Employees with Expiring Visas', count: empDocuments.filter(d => d.category === 'Identity Documents' && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#A32A22' },
+                    { label: 'Expiring Emirates IDs', count: empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#C46A35' },
                     { label: 'Expiring Passports', count: empDocuments.filter(d => d.name.toLowerCase().includes('passport') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#A85622' },
-                    { label: 'Expiring Labour Cards', count: empDocuments.filter(d => d.name.toLowerCase().includes('labour') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#6366F1' },
-                    { label: 'Missing Documents', count: missingDocs.length, color: '#4B471A' },
-                    { label: 'Expired Documents', count: empDocuments.filter(d => d.status === 'Expired').length, color: '#DC2626' },
+                    { label: 'Expiring Labour Cards', count: empDocuments.filter(d => d.name.toLowerCase().includes('labour') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#0A3E56' },
+                    { label: 'Missing Documents', count: missingDocs.length, color: '#13262D' },
+                    { label: 'Expired Documents', count: empDocuments.filter(d => d.status === 'Expired').length, color: '#A32A22' },
                   ].map((s, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: i < 5 ? '1px dashed var(--border)' : 'none' }}>
                       <div style={{ width: 8, height: 8, borderRadius: '50%', background: s.color, flexShrink: 0 }} />
@@ -1482,18 +1097,18 @@ export default function HR() {
             const expiringSoon = empDocuments.filter(d => d.status === 'Expiring Soon' || d.status === 'Expired');
             const complianceRate = hrEmployees.length > 0 ? Math.round(((hrEmployees.length - hrEmployees.filter(e => !empDocuments.some(d => d.empId === e.id)).length) / hrEmployees.length) * 100) : 0;
             return (<div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 16 }}>
-                <div className='kpi-card k1' style={{ padding: 16 }}><div className='kpi-value'>{activeEmployees.length}</div><div className='kpi-label'>Total Employees</div></div>
-                <div className='kpi-card k2' style={{ padding: 16 }}><div className='kpi-value'>{activeVisas}</div><div className='kpi-label'>Active Visas</div></div>
-                <div className='kpi-card k3' style={{ padding: 16 }}><div className='kpi-value'>{expiringSoon.length}</div><div className='kpi-label'>Visas Expiring Soon</div></div>
-                <div className='kpi-card k4' style={{ padding: 16 }}><div className='kpi-value'>{empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length}</div><div className='kpi-label'>Emirates IDs Expiring</div></div>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 16 }}>
-                <div className='kpi-card k5' style={{ padding: 16 }}><div className='kpi-value'>{empDocuments.filter(d => d.name.toLowerCase().includes('passport') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length}</div><div className='kpi-label'>Passports Expiring</div></div>
-                <div className='kpi-card k6' style={{ padding: 16 }}><div className='kpi-value'>{hrOpenReqs.length}</div><div className='kpi-label'>Open HR Requests</div></div>
-                <div className='kpi-card k1' style={{ padding: 16 }}><div className='kpi-value'>{hrCompletedReqs.length}</div><div className='kpi-label'>Completed Requests</div></div>
-                <div className='kpi-card k2' style={{ padding: 16 }}><div className='kpi-value'>{avgResTime}d</div><div className='kpi-label'>Avg Resolution Time</div></div>
-              </div>
+              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 16 }}>
+                <DashboardMetric className='kpi-card k1' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{activeEmployees.length}</div><div data-metric-label className='kpi-label'>Total Employees</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k2' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{activeVisas}</div><div data-metric-label className='kpi-label'>Active Visas</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k3' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{expiringSoon.length}</div><div data-metric-label className='kpi-label'>Visas Expiring Soon</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k4' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length}</div><div data-metric-label className='kpi-label'>Emirates IDs Expiring</div></DashboardMetric>
+              </DashboardMetricGrid>
+              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 16 }}>
+                <DashboardMetric className='kpi-card k5' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{empDocuments.filter(d => d.name.toLowerCase().includes('passport') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length}</div><div data-metric-label className='kpi-label'>Passports Expiring</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k6' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{hrOpenReqs.length}</div><div data-metric-label className='kpi-label'>Open HR Requests</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k1' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{hrCompletedReqs.length}</div><div data-metric-label className='kpi-label'>Completed Requests</div></DashboardMetric>
+                <DashboardMetric className='kpi-card k2' style={{ padding: 16 }}><div data-metric-value className='kpi-value'>{avgResTime}d</div><div data-metric-label className='kpi-label'>Avg Resolution Time</div></DashboardMetric>
+              </DashboardMetricGrid>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
                 <div className='card' style={{ padding: 12 }}>
@@ -1502,10 +1117,10 @@ export default function HR() {
                   {deptHrStats.length === 0 && <div style={{ textAlign: 'center', padding: 16, color: 'var(--text-sub)', fontSize: 11 }}>No data</div>}
                 </div>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#1A6B4A', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Trends</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#2E6B4F', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Trends</div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 90, padding: '4px 0' }}>
                     {monthlyTrend.map((m, i) => (<div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                      <div style={{ width: '100%', background: 'linear-gradient(to top, #1A6B4A, #2D8A5E)', height: Math.max(3, (m.count / maxMonth) * 80), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
+                      <div style={{ width: '100%', background: 'linear-gradient(to top, #2E6B4F, #2D8A5E)', height: Math.max(3, (m.count / maxMonth) * 80), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
                       <span style={{ fontSize: 7, color: 'var(--text-sub)' }}>{m.month.slice(0, 3)}</span>
                     </div>))}
                   </div>
@@ -1514,34 +1129,170 @@ export default function HR() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#4B471A', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Employee Document Compliance</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#13262D', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Employee Document Compliance</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                     <div style={{ position: 'relative', width: 80, height: 80 }}>
                       <svg viewBox="0 0 36 36" style={{ width: 80, height: 80 }}>
                         <path d="M18 2a16 16 0 1 1 0 32 16 16 0 0 1 0-32" fill="none" stroke="#DAD7CB" strokeWidth="3" />
-                        <path d="M18 2a16 16 0 0 1 16 16" fill="none" stroke={complianceRate >= 80 ? '#1A6B4A' : complianceRate >= 50 ? '#EA580C' : '#DC2626'} strokeWidth="3" strokeDasharray={`${complianceRate}, 100`} />
+                        <path d="M18 2a16 16 0 0 1 16 16" fill="none" stroke={complianceRate >= 80 ? '#2E6B4F' : complianceRate >= 50 ? '#C46A35' : '#A32A22'} strokeWidth="3" strokeDasharray={`${complianceRate}, 100`} />
                       </svg>
-                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', fontSize: 18, fontWeight: 800, color: complianceRate >= 80 ? '#1A6B4A' : complianceRate >= 50 ? '#EA580C' : '#DC2626' }}>{complianceRate}%</div>
+                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', fontSize: 18, fontWeight: 800, color: complianceRate >= 80 ? '#2E6B4F' : complianceRate >= 50 ? '#C46A35' : '#A32A22' }}>{complianceRate}%</div>
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>Employees with documents</span><span style={{ fontWeight: 700 }}>{hrEmployees.length - hrEmployees.filter(e => !empDocuments.some(d => d.empId === e.id)).length}/{hrEmployees.length}</span></div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>Expiring / Expired documents</span><span style={{ fontWeight: 700, color: '#DC2626' }}>{expiringSoon.length}</span></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}><span>Expiring / Expired documents</span><span style={{ fontWeight: 700, color: '#A32A22' }}>{expiringSoon.length}</span></div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>Total documents on file</span><span style={{ fontWeight: 700 }}>{empDocuments.length}</span></div>
                     </div>
                   </div>
                 </div>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Quick Actions</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Reports</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 10 }} onClick={() => setView('hr-requests')}>📋 View All HR Requests</button>
-                    <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff', fontSize: 10 }} onClick={() => setView('hr-dashboard')}>📊 View HR Analytics</button>
-                    <button className="btn-sm" style={{ background: '#A85622', color: '#fff', fontSize: 10 }} onClick={() => setView('employees')}>👥 Manage Employees</button>
-                    <button className="btn-sm" style={{ background: '#4B471A', color: '#fff', fontSize: 10 }} onClick={() => { const csv = [['Name','Dept','Role','Email','Status'], ...hrEmployees.map(e => [e.name, e.dept, e.role, e.email, e.status])].map(r => r.join(',')).join('\n'); const b = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'hr_employees_report.csv'; a.click(); }}>⬇ Export Employee Report</button>
+                    <button className="btn-sm" style={{ background: '#13262D', color: '#fff', fontSize: 10 }} onClick={() => { const csv = [['Name','Dept','Role','Email','Status'], ...hrEmployees.map(e => [e.name, e.dept, e.role, e.email, e.status])].map(r => r.join(',')).join('\n'); const b = new Blob([csv], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'hr_employees_report.csv'; a.click(); }}>⬇ Export Employee Report</button>
                   </div>
                 </div>
               </div>
             </div>);
           })()}
+
+          {view === 'my-budget' && <EnterpriseBudgetModule noHeader department="HR" />}
+
+          {/* ─── APPROVALS (unified queue) ─── */}
+          {view === 'approvals' && (() => {
+            const leaveQueue = leaveRequests.filter(r => r.status === 'Pending' || r.status === 'Manager Approved');
+            const serviceQueue = serviceRequests.filter(r => r.status === 'Pending' || r.status === 'Manager Approved');
+            const docQueue = hrRequests.filter(r => r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval');
+            return (<>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+                <div className="section-label" style={{ margin: 0 }}> Approval Centre ({leaveQueue.length + serviceQueue.length + docQueue.length})</div>
+                <button className="btn-sm" onClick={() => {
+                  const rows = [
+                    ...leaveQueue.map(r => `<tr><td>Leave</td><td>${r.empName}</td><td>${r.type}</td><td>${r.days}</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
+                    ...serviceQueue.map(r => `<tr><td>Service</td><td>${r.empName}</td><td>${r.type}</td><td>—</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
+                    ...docQueue.map(r => `<tr><td>Document</td><td>${r.empName}</td><td>${r.type}</td><td>—</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
+                  ];
+                  printContent('Pending Approvals', `<table><thead><tr><th>Type</th><th>Employee</th><th>Subject / Type</th><th>Days</th><th>Status</th><th>Submitted</th></tr></thead><tbody>${rows.join('')}</tbody></table>`);
+                }}>🖨 Print</button>
+              </div>
+
+              <div className="panel">
+                <div className="panel-head"><div><div className="panel-title">Leave Approvals</div><div className="panel-sub">{leaveQueue.length} awaiting action</div></div></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {leaveQueue.map(lr => (
+                    <div key={lr.id} className="card" style={{ borderLeft: lr.status === 'Pending' ? '4px solid #C46A35' : '4px solid #1e40af' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: 13 }}>{lr.empName} <span style={{ fontWeight: 400, color: 'var(--text-sub)', fontSize: 11 }}>— {lr.dept}</span></div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{lr.type} · {lr.days} day{lr.days > 1 ? 's' : ''} · {lr.from} → {lr.to}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {statusBadge(lr.status)}
+                          {lr.status === 'Pending' && isManager && <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => {
+                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
+                            updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
+                            addActivity('Leave', `Manager approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', lr.id);
+                          }}>✓ Manager</button>}
+                          {lr.status === 'Pending' && isManager && <button className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22' }} onClick={() => {
+                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Rejected' } : x));
+                            updateLeaveBalance(lr.empId, lr.type, 'pending', -lr.days);
+                            addActivity('Leave', `Rejected: ${lr.empName} (${lr.type})`, currentUser?.name || '', lr.id);
+                          }}>✕ Reject</button>}
+                          {lr.status === 'Manager Approved' && isHRAdmin && <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => {
+                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x));
+                            updateLeaveBalance(lr.empId, lr.type, 'used', lr.days);
+                            addActivity('Leave', `Leave approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id} HR reviewed`);
+                          }}>✓ HR Review</button>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {leaveQueue.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>✅ No leave requests awaiting approval</div>}
+                </div>
+              </div>
+
+              <div className="panel" style={{ marginTop: 12 }}>
+                <div className="panel-head"><div><div className="panel-title">Service Request Approvals</div><div className="panel-sub">{serviceQueue.length} awaiting action</div></div></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {serviceQueue.map(sr => (
+                    <div key={sr.id} className="card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: 13 }}>{sr.type} <span style={{ fontWeight: 400, color: 'var(--text-sub)', fontSize: 11 }}>— {sr.empName} ({sr.dept})</span></div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{sr.details}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {statusBadge(sr.status)}
+                          {sr.status === 'Pending' && isManager && sr.requiresManager && <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => {
+                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
+                            addActivity('Request', `Manager approved: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
+                          }}>✓ Manager</button>}
+                          {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af' }} onClick={() => {
+                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: sr.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: sr.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: sr.requiresManager ? { by: '', date: '' } : null } : x));
+                            addActivity('Request', `HR processing: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
+                          }}>HR Process</button>}
+                          {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => {
+                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x));
+                            addActivity('Document', `Request completed: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
+                          }}>✓ Complete</button>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {serviceQueue.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>✅ No service requests awaiting approval</div>}
+                </div>
+              </div>
+
+              <div className="panel" style={{ marginTop: 12 }}>
+                <div className="panel-head"><div><div className="panel-title">Document Requests</div><div className="panel-sub">{docQueue.length} in review pipeline</div></div></div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {docQueue.map(r => (
+                    <div key={r.id} className="card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', cursor: 'pointer' }} onClick={() => setSelectedReq(r)}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: 13 }}>{r.reqNo} · {r.subject} <span style={{ fontWeight: 400, color: 'var(--text-sub)', fontSize: 11 }}>— {r.empName}</span></div>
+                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.type} · submitted {r.submittedDate}</div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                          {statusBadge(r.status)}
+                          {isHRAdmin && r.status === 'Submitted' && <button className="btn-sm" style={{ background: '#dbeafe', color: '#1e40af' }} onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'HR Review' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Under review' } } : x)); }}>→ HR Review</button>}
+                          {isHRAdmin && (r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval') && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Approved' } } : x)); }}>✓</button>}
+                          {isHRAdmin && <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={e => { e.stopPropagation(); const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason, hrReview: { by: currentUser?.name || '', date: today(), comment: reason } } : x)); }}>✕</button>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {docQueue.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>✅ No document requests in review</div>}
+                </div>
+              </div>
+            </>);
+          })()}
+
+          {/* ─── EMPLOYEE DOCUMENTS ─── */}
+          {view === 'documents' && (
+            <EmployeeDocumentsCenter
+              employees={hrEmployees}
+              documents={empDocuments}
+              loading={empDocsLoading}
+              loadError={empDocsError}
+              reload={reloadEmpDocuments}
+              currentUser={currentUser}
+              th={th}
+              initialEmpId={docEmpFilter}
+              onOpenRequests={() => setView('hr-requests')}
+            />
+          )}
+
+          {/* ─── ONBOARDING ─── */}
+          {view === 'onboarding' && <HROnboardingView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} setServiceRequests={setServiceRequests} isHRAdmin={isHRAdmin} statusBadge={statusBadge} initials={initials} />}
+
+          {/* ─── SELF-SERVICE ─── */}
+          {view === 'self-service' && <HRSelfServiceView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} hrRequests={hrRequests} payrolls={payrolls} attendance={attendance} leaveBalances={leaveBalances} startNewRequest={() => { setEditId(null); setShowForm('service'); }} statusBadge={statusBadge} setView={setView} />}
+
+          {/* ─── PAYROLL & WPS ─── */}
+          {view === 'wps' && <PayrollWPS />}
+
+          {/* ─── SETTINGS ─── */}
+          {view === 'settings' && <HRSettingsView th={th} hrEmployees={hrEmployees} DEPARTMENTS={DEPARTMENTS} jobs={jobs} HR_REQ_TYPES={HR_REQ_TYPES} />}
 
         </div>
       </div>
@@ -1680,6 +1431,7 @@ export default function HR() {
 function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
   editEmployee: Employee | null; employees: Employee[]; onSave: (e: Employee) => void; onClose: () => void;
 }) {
+  const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
   const [name, setName] = useState(editEmployee?.name || '');
   const [dept, setDept] = useState(editEmployee?.dept || '');
   const [role, setRole] = useState(editEmployee?.role || '');
@@ -1699,7 +1451,7 @@ function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
     onSave({
       id: editEmployee?.id || '', name, dept, role, nationality, visa, status, email, phone, join,
       tasks: editEmployee?.tasks || 0, perf: editEmployee?.perf || 0,
-      color: editEmployee?.color || ['#005172','#1A6B4A','#EA580C','#6366F1','#A85622','#6E6A28','#DC2626','#4B471A'][Math.floor(Math.random() * 8)],
+      color: editEmployee?.color || ['#005172','#2E6B4F','#C46A35','#0A3E56','#A85622','#7A3B15','#A32A22','#13262D'][Math.floor(Math.random() * 8)],
       access: editEmployee?.access || {}, description, files: [...files, ...filesB, ...filesC],
     });
   };
@@ -1858,6 +1610,7 @@ function ServiceRequestForm({ employees, onSave, onClose }: {
 function JobForm({ editJob, onSave, onClose }: {
   editJob: JobPosting | null; onSave: (j: Omit<JobPosting, 'id' | 'postedBy' | 'postedDate'>) => void; onClose: () => void;
 }) {
+  const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
   const [title, setTitle] = useState(editJob?.title || '');
   const [department, setDepartment] = useState(editJob?.department || '');
   const [skills, setSkills] = useState(editJob?.requiredSkills.join(', ') || '');
@@ -2134,4 +1887,261 @@ function AttendanceForm({ employees, onSave, onClose }: {
       </div>
     </div>
   );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════════
+   HR SUB-VIEWS  (documents · onboarding · self-service · settings)
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+function HROnboardingView({ th, hrEmployees, serviceRequests, setServiceRequests, isHRAdmin, statusBadge, initials }: {
+  th: React.CSSProperties; hrEmployees: Employee[]; serviceRequests: HRServiceRequest[];
+  setServiceRequests: React.Dispatch<React.SetStateAction<HRServiceRequest[]>>;
+  isHRAdmin: boolean; statusBadge: (s: string) => React.ReactNode; initials: (n: string) => string;
+}) {
+  const hires90 = useMemo(() => {
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 90);
+    const c = cutoff.toISOString().slice(0, 10);
+    return hrEmployees.filter(e => e.join && e.join >= c).sort((a, b) => b.join.localeCompare(a.join));
+  }, [hrEmployees]);
+  const onboardReqs = serviceRequests.filter(r => r.type === 'Onboarding');
+  const probationEnd = (join: string) => {
+    try { const d = new Date(join); d.setDate(d.getDate() + 90); return d.toISOString().slice(0, 10); } catch { return '—'; }
+  };
+
+  return (<>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+      <div className="section-label" style={{ margin: 0 }}> Onboarding & New Joiners</div>
+      <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>New hires within the last 90 days · probation ends after 3 months</span>
+    </div>
+
+    <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginBottom: 14 }}>
+      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{hires90.length}</div><div data-metric-label className="kpi-label">Joiners (90 Days)</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{onboardReqs.length}</div><div data-metric-label className="kpi-label">Onboarding Requests</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{onboardReqs.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">Onboarding Open</div></DashboardMetric>
+    </DashboardMetricGrid>
+
+    <div className="panel" style={{ marginBottom: 12 }}>
+      <div className="panel-head"><div><div className="panel-title">New Joiners</div><div className="panel-sub">{hires90.length} recent hires</div></div></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
+        {hires90.map(e => {
+          const docCount = 0; /* documents listed in Documents view */
+          const selfOnboard = onboardReqs.find(r => r.empId === e.id);
+          return (
+            <div key={e.id} className="card">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                <div className="emp-avatar" style={{ background: e.color || '#005172', width: 34, height: 34, fontSize: 12 }}>{initials(e.name)}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{e.name}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{e.role} · {e.dept}</div>
+                </div>
+                {statusBadge(e.status)}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px', fontSize: 11 }}>
+                <span style={{ color: 'var(--text-sub)' }}>Joined:</span><span>{e.join}</span>
+                <span style={{ color: 'var(--text-sub)' }}>Probation ends:</span><span>{probationEnd(e.join)}</span>
+                <span style={{ color: 'var(--text-sub)' }}>Onboarding request:</span>
+                <span>{selfOnboard ? <>{selfOnboard.type} — {statusBadge(selfOnboard.status)}</> : 'None submitted'}</span>
+              </div>
+              {docCount > 0 && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 6 }}>{docCount} document(s) on file</div>}
+            </div>
+          );
+        })}
+      </div>
+      {hires90.length === 0 && <div style={{ textAlign: 'center', padding: 28, color: 'var(--text-sub)', fontSize: 12 }}>No employees have joined in the last 90 days. New employee records with recent join dates appear here automatically.</div>}
+    </div>
+
+    <div className="panel">
+      <div className="panel-head"><div><div className="panel-title">Onboarding Service Requests</div><div className="panel-sub">Type "Onboarding" requests</div></div></div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {onboardReqs.map(r => (
+          <div key={r.id} className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{r.empName} <span style={{ fontWeight: 400, color: 'var(--text-sub)', fontSize: 11 }}>— {r.dept}</span></div>
+                <div style={{ fontSize: 11, color: 'var(--muted)' }}>{r.details || '—'} · submitted {r.submittedDate}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                {statusBadge(r.status)}
+                {isHRAdmin && r.status !== 'Completed' && r.status !== 'Rejected' && <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() =>
+                  setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: { by: 'Onboarding', date: today() }, completedDate: today() } : x))
+                }>✓ Complete</button>}
+              </div>
+            </div>
+          </div>
+        ))}
+        {onboardReqs.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>No onboarding requests submitted. Employees or HR can raise one via Service Requests.</div>}
+      </div>
+    </div>
+  </>);
+}
+
+function HRSelfServiceView({ th, hrEmployees, serviceRequests, hrRequests, payrolls, attendance, leaveBalances, startNewRequest, statusBadge, setView }: {
+  th: React.CSSProperties; hrEmployees: Employee[]; serviceRequests: HRServiceRequest[]; hrRequests: HRDocRequest[];
+  payrolls: MonthlyPayroll[]; attendance: AttendanceRecord[]; leaveBalances: Record<string, EmpLeaveBalance>;
+  startNewRequest: () => void; statusBadge: (s: string) => React.ReactNode;
+  setView: React.Dispatch<React.SetStateAction<View>>;
+}) {
+  const { currentUser } = useERP();
+  const me = hrEmployees.find(e => e.email === currentUser?.email) || hrEmployees.find(e => e.name === currentUser?.name) || null;
+  const myEmpId = me?.id || currentUser?.username || '';
+  const mine = (empId?: string, name?: string) => empId === myEmpId || empId === currentUser?.username || name === currentUser?.name;
+  const myService = serviceRequests.filter(r => mine(r.empId, r.empName));
+  const myDocs = hrRequests.filter(r => mine(r.empId, r.empName));
+  const myPayslips = payrolls.filter(p => mine(p.empId, p.empName)).sort((a, b) => b.year - a.year || b.month - a.month).slice(0, 8);
+  const myAttend = attendance.filter(a => a.empId === myEmpId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
+  const bal = me ? leaveBalances[me.id] : undefined;
+
+  if (!currentUser) {
+    return <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-sub)', fontSize: 12 }}>Please sign in to use the employee self-service portal.</div>;
+  }
+
+  return (<>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
+      <div className="section-label" style={{ margin: 0 }}> My HR · Self-Service</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn-sm" onClick={() => setView(v => 'employees')}>👥 Directory</button>
+        <button className="btn-primary" onClick={startNewRequest}>+ New Service Request</button>
+      </div>
+    </div>
+
+    {!me && (
+      <div style={{ marginBottom: 12, padding: '10px 14px', border: '1px dashed var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--text-sub)' }}>
+        Sign in with an employee file linked to your account to see leave balances and payslips here.
+      </div>
+    )}
+
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }} className="card-sm">
+      <div className="emp-avatar" style={{ background: me?.color || '#005172', width: 44, height: 44, fontSize: 16 }}>{me ? initials(me.name) : '?'}</div>
+      <div>
+        <div style={{ fontWeight: 700, fontSize: 15 }}>{me?.name || currentUser?.name}</div>
+        <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{me ? `${me.role} · ${me.dept}` : currentUser?.role} {me?.email ? `· ${me.email}` : ''}</div>
+      </div>
+    </div>
+
+    <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 14 }}>
+      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{bal ? bal.annual.total - bal.annual.used - bal.annual.pending : '—'}</div><div data-metric-label className="kpi-label">Annual Leave Left</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myService.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length + myDocs.filter(r => r.status !== 'Completed' && r.status !== 'Closed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">My Open Requests</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k3" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myAttend.filter(a => a.date >= new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)).length}</div><div data-metric-label className="kpi-label">Attendance (7 Days)</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myPayslips.length}</div><div data-metric-label className="kpi-label">Payslips Available</div></DashboardMetric>
+    </DashboardMetricGrid>
+
+    <div className="panel" style={{ marginBottom: 12 }}>
+      <div className="panel-head"><div><div className="panel-title">My Service & Document Requests</div><div className="panel-sub">{myService.length + myDocs.length} total</div></div></div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {[...myService.map(s => ({ kind: 'Service', r: s as { id: string; type: string; status: string; submittedDate: string; details?: string; subject?: string } })),
+          ...myDocs.map(s => ({ kind: 'Document', r: s as { id: string; type: string; status: string; submittedDate: string; details?: string; subject?: string } }))]
+          .sort((a, b) => b.r.submittedDate.localeCompare(a.r.submittedDate))
+          .slice(0, 12)
+          .map(({ kind, r }) => (
+            <div key={kind + r.id} className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 12 }}>{r.type} <span style={{ color: 'var(--text-sub)', fontWeight: 400, fontSize: 10 }}>· {kind === 'Document' ? 'document request' : 'service request'}</span></div>
+                  <div style={{ fontSize: 10, color: 'var(--muted)' }}>{r.subject || r.details || '—'} · {r.submittedDate}</div>
+                </div>
+                {statusBadge(r.status)}
+              </div>
+            </div>
+          ))}
+        {myService.length === 0 && myDocs.length === 0 && <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>You have no requests yet. Use "+ New Service Request" above.</div>}
+      </div>
+    </div>
+
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="panel">
+        <div className="panel-head"><div><div className="panel-title">My Payslips</div><div className="panel-sub">Latest {myPayslips.length}</div></div></div>
+        <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
+            <th style={th}>Month</th><th style={th}>Net Pay</th><th style={th}>Status</th><th style={th}>Paid On</th>
+          </tr></thead>
+          <tbody>{myPayslips.map(p => (
+            <tr key={p.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ fontSize: 11 }}>{['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p.month] || p.month} {p.year}</td>
+              <td style={{ fontSize: 11, fontWeight: 700, color: '#005172' }}>{formatCurrency(p.netPay)}</td>
+              <td style={{ textAlign: 'center' }}>{statusBadge(p.status)}</td>
+              <td style={{ fontSize: 10, textAlign: 'center', color: 'var(--text-sub)' }}>{p.paymentDate || '—'}</td>
+            </tr>
+          ))}</tbody></table></div>
+        {myPayslips.length === 0 && <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-sub)', fontSize: 12 }}>No payslips found for your record.</div>}
+      </div>
+
+      <div className="panel">
+        <div className="panel-head"><div><div className="panel-title">My Recent Attendance</div><div className="panel-sub">Last {myAttend.length} records</div></div></div>
+        <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
+            <th style={th}>Date</th><th style={th}>In</th><th style={th}>Out</th><th style={th}>Hours</th><th style={th}>Status</th>
+          </tr></thead>
+          <tbody>{myAttend.map(a => (
+            <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ fontSize: 11 }}>{a.date}</td>
+              <td style={{ fontSize: 11, textAlign: 'center' }}>{a.checkIn}</td>
+              <td style={{ fontSize: 11, textAlign: 'center' }}>{a.checkOut}</td>
+              <td style={{ fontSize: 11, textAlign: 'center' }}>{a.totalHours?.toFixed(1)}h</td>
+              <td style={{ textAlign: 'center' }}>{statusBadge(a.status)}</td>
+            </tr>
+          ))}</tbody></table></div>
+        {myAttend.length === 0 && <div style={{ textAlign: 'center', padding: 18, color: 'var(--text-sub)', fontSize: 12 }}>No attendance records found for your employee ID.</div>}
+      </div>
+    </div>
+  </>);
+}
+
+function HRSettingsView({ th, hrEmployees, DEPARTMENTS, jobs, HR_REQ_TYPES }: {
+  th: React.CSSProperties; hrEmployees: Employee[]; DEPARTMENTS: string[]; jobs: JobPosting[];
+  HR_REQ_TYPES: { id: string; label: string; category: string }[];
+}) {
+  const deptCount = (d: string) => hrEmployees.filter(e => e.dept === d && e.status === 'Active').length;
+  const openJobs = (d: string) => jobs.filter(j => j.department === d && j.status !== 'Closed').length;
+
+  return (<>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="section-label" style={{ margin: 0 }}> HR Module Settings</div>
+      <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>Configuration reference · managed by HR administration</span>
+    </div>
+
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+      <div className="panel">
+        <div className="panel-head"><div><div className="panel-title">Departments</div><div className="panel-sub">{DEPARTMENTS.length} departments</div></div></div>
+        <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
+            <th style={th}>Department</th><th style={{ ...th, textAlign: 'center' }}>Active Employees</th><th style={{ ...th, textAlign: 'center' }}>Open Jobs</th>
+          </tr></thead>
+          <tbody>{DEPARTMENTS.map(d => (
+            <tr key={d} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ fontSize: 11, fontWeight: 600 }}>{d}</td>
+              <td style={{ fontSize: 11, textAlign: 'center' }}>{deptCount(d)}</td>
+              <td style={{ fontSize: 11, textAlign: 'center', color: openJobs(d) > 0 ? '#B45309' : 'var(--text-sub)' }}>{openJobs(d)}</td>
+            </tr>
+          ))}</tbody></table></div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="panel" style={{ flex: 1 }}>
+          <div className="panel-head"><div><div className="panel-title">Service Request Types</div><div className="panel-sub">{HR_REQ_TYPES.length} configured categories</div></div></div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 14px 14px' }}>
+            {HR_REQ_TYPES.map(t => (
+              <span key={t.id} className="badge badge-blue" style={{ fontSize: 10 }}>{t.label}</span>
+            ))}
+          </div>
+        </div>
+        <div className="panel">
+          <div className="panel-head"><div><div className="panel-title">Reference Formats</div><div className="panel-sub">Document numbering</div></div></div>
+          <div style={{ padding: '8px 14px 14px', fontSize: 11, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 12px' }}>
+            <span style={{ color: 'var(--text-sub)', fontWeight: 600 }}>Doc requests:</span><span className="td-mono">HR-0001 (auto-increment)</span>
+            <span style={{ color: 'var(--text-sub)', fontWeight: 600 }}>Activities:</span><span className="td-mono">HA-{new Date().getFullYear()}…</span>
+            <span style={{ color: 'var(--text-sub)', fontWeight: 600 }}>Attendance:</span><span className="td-mono">ATT-{new Date().getFullYear()}…</span>
+          </div>
+        </div>
+        <div className="panel">
+          <div className="panel-head"><div><div className="panel-title">Default Leave Policy</div><div className="panel-sub">Per-employee annual allocation</div></div></div>
+          <div style={{ padding: '8px 14px 14px', fontSize: 11, display: 'grid', gridTemplateColumns: 'auto auto 1fr', gap: '3px 12px' }}>
+            <span style={{ fontWeight: 600 }}>Annual:</span><span className="td-mono">30 days</span>
+            <span style={{ fontWeight: 600 }}>Sick:</span><span className="td-mono">15 days</span>
+            <span style={{ fontWeight: 600 }}>Emergency:</span><span className="td-mono">6 days</span>
+            <span style={{ fontWeight: 600 }}>Unpaid:</span><span className="td-mono">30 days</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </>);
 }

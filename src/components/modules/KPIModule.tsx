@@ -1,33 +1,61 @@
 'use client';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS } from '@/data/users';
 import CalendarView from '@/components/ui/CalendarView';
+import { DashboardMetric, DashboardMetricGrid } from "@/components/ui/DashboardPrimitives";
+import ModuleHeader from '@/components/ui/ModuleHeader';
+
 
 type MenuId = 'dashboard' | 'library' | 'assignments' | 'my-kpis' | 'review' | 'evaluation' | 'manager-dashboard' | 'hr-dashboard' | 'reports' | 'calendar';
 
 const MENU: { id: MenuId; l: string }[] = [
   { id: 'dashboard', l: 'Dashboard' },
   { id: 'library', l: 'KPI Library' },
-  { id: 'assignments', l: 'Assignments' },
   { id: 'my-kpis', l: 'My KPIs' },
   { id: 'review', l: 'Reviews' },
-  { id: 'evaluation', l: 'Evaluation' },
-  { id: 'manager-dashboard', l: 'Manager Dashboard' },
-  { id: 'hr-dashboard', l: 'HR Dashboard' },
   { id: 'reports', l: 'Reports' },
-  { id: 'calendar', l: 'Calendar' },
 ];
+
+/* Views grouped under one sidebar entry become tabs above the content. */
+const MENU_TABS: Partial<Record<MenuId, { id: MenuId; l: string }[]>> = {
+  dashboard: [
+    { id: 'dashboard', l: 'Overview' },
+    { id: 'manager-dashboard', l: 'Manager Dashboard' },
+    { id: 'hr-dashboard', l: 'HR Dashboard' },
+  ],
+  library: [
+    { id: 'library', l: 'KPI Library' },
+    { id: 'assignments', l: 'Assignments' },
+  ],
+  review: [
+    { id: 'review', l: 'Reviews' },
+    { id: 'evaluation', l: 'Evaluation' },
+  ],
+  reports: [
+    { id: 'reports', l: 'Reports' },
+    { id: 'calendar', l: 'Calendar' },
+  ],
+};
+
+const MENU_PARENT: Partial<Record<MenuId, MenuId>> = {
+  'manager-dashboard': 'dashboard',
+  'hr-dashboard': 'dashboard',
+  assignments: 'library',
+  evaluation: 'review',
+  calendar: 'reports',
+};
 
 const FREQ = ['Monthly', 'Quarterly', 'Semi-Annual', 'Annual'] as const;
 const CATS = ['Financial', 'Customer', 'Process', 'People', 'Technology', 'Safety', 'Quality', 'Sustainability'];
 const PRIOS = ['Low', 'Medium', 'High', 'Critical'] as const;
 const RATING_SCALE = [
-  { min: 95, max: 100, label: 'Outstanding', color: '#1A6B4A' },
-  { min: 85, max: 94, label: 'Excellent', color: '#0D9488' },
-  { min: 75, max: 84, label: 'Very Good', color: '#6366F1' },
+  { min: 95, max: 100, label: 'Outstanding', color: '#2E6B4F' },
+  { min: 85, max: 94, label: 'Excellent', color: '#006B97' },
+  { min: 75, max: 84, label: 'Very Good', color: '#0A3E56' },
   { min: 60, max: 74, label: 'Good', color: '#A85622' },
-  { min: 0, max: 59, label: 'Needs Improvement', color: '#B83030' },
+  { min: 0, max: 59, label: 'Needs Improvement', color: '#A32A22' },
 ];
 const DEPTS = ['Management', 'Strategy', 'IT', 'Marketing', 'Projects', 'Finance', 'HR', 'Training', 'Rangers', 'Permits', 'Assets', 'Destination', 'Administration', 'Exploration'];
 
@@ -55,11 +83,11 @@ interface KPIAssignment {
 
 const hc = (s: string) => {
   const m: Record<string, string> = {
-    'Not Started': '#6B7280', 'In Progress': '#005172', Submitted: '#C8960A',
-    Approved: '#1A6B4A', Rejected: '#B83030', Completed: '#0D9488', Overdue: '#DC2626',
-    Returned: '#EA580C',
-    Active: '#1A6B4A', Inactive: '#6B7280',
-    Low: '#6B7280', Medium: '#6E6A28', High: '#EA580C', Critical: '#B83030',
+    'Not Started': '#6B7280', 'In Progress': '#005172', Submitted: '#C2A96B',
+    Approved: '#2E6B4F', Rejected: '#A32A22', Completed: '#006B97', Overdue: '#A32A22',
+    Returned: '#C46A35',
+    Active: '#2E6B4F', Inactive: '#6B7280',
+    Low: '#6B7280', Medium: '#7A3B15', High: '#C46A35', Critical: '#A32A22',
   };
   return m[s] || '#888';
 };
@@ -80,7 +108,7 @@ function getRating(score: number): { label: string; color: string } {
 }
 
 function pc(pct: number, c?: string) {
-  const col = c || (pct >= 80 ? '#1A6B4A' : pct >= 50 ? '#EA580C' : '#B83030');
+  const col = c || (pct >= 80 ? '#2E6B4F' : pct >= 50 ? '#C46A35' : '#A32A22');
   return <div style={{ width: '100%', height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
     <div style={{ height: '100%', width: Math.min(100, pct) + '%', background: col, borderRadius: 2 }} />
   </div>;
@@ -112,7 +140,7 @@ export default function KPIModule() {
   const isSuper = currentUser.role === 'Super Admin';
 
   const formatField = (k: string, v: any) => {
-    if (v === null || v === undefined || v === '') return '—';
+    if (v === null || v === undefined || v === '') return 'â€”';
     if (typeof v === 'boolean') return v ? 'Yes' : 'No';
     if (Array.isArray(v)) return `[${v.length} items]`;
     return String(v).slice(0, 120);
@@ -131,9 +159,12 @@ export default function KPIModule() {
       case 'manager-dashboard': return <ManagerDashboardView />;
       case 'hr-dashboard': return <HRDashboardView />;
       case 'reports': return <ReportsView />;
-      case 'calendar': return <CalendarView moduleName="KPI" lsKey="kpi_calendar" eventTypes={[{ type: 'KPI Review', color: '#6366F1', icon: '' }, { type: 'Deadline', color: '#DC2626', icon: '' }, { type: 'Evaluation', color: '#0D9488', icon: '' }]} />;
+      case 'calendar': return <CalendarView moduleName="KPI" lsKey="kpi_calendar" eventTypes={[{ type: 'KPI Review', color: '#0A3E56', icon: '' }, { type: 'Deadline', color: '#A32A22', icon: '' }, { type: 'Evaluation', color: '#006B97', icon: '' }]} />;
     }
   };
+
+  const navMenu: MenuId = MENU_PARENT[menu] ?? menu;
+  const groupTabs = (MENU_TABS[navMenu] ?? []).filter(t => t.id !== 'manager-dashboard' || currentUser?.username === 'omar.zain');
 
   function Sidebar() {
     const icon = (id: string) => {
@@ -153,8 +184,8 @@ export default function KPIModule() {
     };
     return <nav className="module-nav">
       <div className="mn-label">KPI Module</div>
-      {MENU.filter(m => m.id !== 'manager-dashboard' || currentUser?.username === 'omar.zain').map(m => (
-        <div key={m.id} className={`mn-item${menu === m.id ? ' active' : ''}`} onClick={() => setMenu(m.id)}>
+      {MENU.map(m => (
+        <div key={m.id} className={`mn-item${navMenu === m.id ? ' active' : ''}`} onClick={() => setMenu(m.id)}>
           <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
             {icon(m.id)}
           </svg>
@@ -169,12 +200,12 @@ export default function KPIModule() {
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520, background: 'var(--card)', borderRadius: 16, padding: 20, maxHeight: '90vh', overflow: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
           <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>✕</button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>âœ•</button>
         </div>
         {children}
         <div className="form-actions" style={{ marginTop: 12 }}>
           <button className="btn-cancel" onClick={onClose}>Cancel</button>
-          <button className="btn-submit" style={{ background: '#6366F1' }} onClick={onSave}>Save</button>
+          <button className="btn-submit" onClick={onSave}>Save</button>
         </div>
       </div>
     </div>;
@@ -192,10 +223,11 @@ export default function KPIModule() {
           <div style={{ fontSize: 15, fontWeight: 700 }}> {d.kpiName || d.name || 'Details'}</div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button onClick={() => setDetailTab(detailTab === 'info' ? 'attachments' : 'info')}
-              style={{ background: 'rgba(99,102,241,0.1)', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', fontSize: 10, fontWeight: 600, color: '#6366F1' }}>
-              {detailTab === 'info' ? `📎 Attachments (${files.length})` : ' Info'}
+              className="btn-sm btn-ghost"
+              style={{ padding: '4px 10px', fontSize: 10, fontWeight: 600 }}>
+              {detailTab === 'info' ? `Attachments (${files.length})` : ' Info'}
             </button>
-            <button onClick={() => setDetailItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>✕</button>
+            <button onClick={() => setDetailItem(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>âœ•</button>
           </div>
         </div>
         <div style={{ flex: 1, overflow: 'auto' }}>
@@ -213,7 +245,7 @@ export default function KPIModule() {
           ) : (
             <div>
               <div style={{ marginBottom: 10 }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: '#6366F1', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>
+                <label className="btn-sm btn-primary" style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>
                    Upload Evidence
                   <input type="file" accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.png" style={{ display: 'none' }}
                     onChange={e => {
@@ -263,69 +295,10 @@ export default function KPIModule() {
     const avgScore = assignments.length ? Math.round(assignments.reduce((s, a) => s + calcScore(a), 0) / assignments.length * 100) / 100 : 0;
     const rating = getRating(avgScore);
 
-    return <div>
-      <div style={{marginBottom:16}}>
-        <div style={{fontSize:16,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif"}}>KPI & Performance Dashboard</div>
-        <div style={{fontSize:10,color:'#8A8670',marginTop:2,fontFamily:"'Poppins',sans-serif"}}>Strategic alignment and performance tracking</div>
-      </div>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:12,marginBottom:16}}>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:11,fontWeight:500,color:'#8A8670'}}>Active KPIs</div>
-            <div style={{width:28,height:28,borderRadius:7,background:'#E4EEF0',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><rect x="3" y="3" width="14" height="14" rx="2.5"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{activeKpis}/{totalKpis}</div>
-        </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Assignments</div>
-            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#0D9488,#14B8A6)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#0D9488" strokeWidth="1.5" style={{width:15,height:15}}><rect x="2" y="5" width="16" height="12" rx="2"/><path d="M2 10h16"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{totalAssignments}</div>
-        </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Completed</div>
-            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#1A6B4A,#22C55E)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#1A6B4A" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 17c3.5-2.5 6.5-5.5 6.5-9.5a6.5 6.5 0 10-13 0c0 4 3 7 6.5 9.5z"/><path d="M7.5 9l1.5 1.5L13 7" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{completed}</div>
-        </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Pending Review</div>
-            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#C8960A,#EAB308)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#C8960A" strokeWidth="1.5" style={{width:15,height:15}}><circle cx="10" cy="10" r="7.5"/><path d="M10 5v5l3 2" strokeLinecap="round"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{pendingReview}</div>
-        </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Overdue</div>
-            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#DC2626,#EF4444)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#DC2626" strokeWidth="1.5" style={{width:15,height:15}}><path d="M10 17s5.5-4 5.5-9a5.5 5.5 0 10-11 0c0 5 5.5 9 5.5 9z"/><circle cx="10" cy="8" r="2"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{overdue}</div>
-        </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:'14px 16px',border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',flex:1,minWidth:0}}>
-          <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
-            <div style={{fontSize:10,fontWeight:600,color:'#8A8670',textTransform:'uppercase',letterSpacing:'0.3px',fontFamily:"'Poppins',sans-serif"}}>Avg Score</div>
-            <div style={{width:32,height:32,borderRadius:10,background:'linear-gradient(135deg,#6366F1,#818CF8)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-              <svg viewBox="0 0 20 20" fill="none" stroke="#6366F1" strokeWidth="1.5" style={{width:15,height:15}}><path d="M3 17V8M10 17V3M17 17v-6" strokeLinecap="round"/></svg>
-            </div>
-          </div>
-          <div style={{fontSize:24,fontWeight:800,color:'#3C3625',fontFamily:"'Poppins',sans-serif",lineHeight:1.1}}>{avgScore}</div>
-        </div>
-      </div>
+    return <div data-kpi-preserve>
+      <DepartmentKpiDeck department="KPI" sources={{assignments}}/>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+        <div className="panel">
           <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>KPI Completion Status</div>
           <div style={{fontSize:10,color:'#8A8670',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Status distribution</div>
           <div>
@@ -340,7 +313,7 @@ export default function KPIModule() {
             })}
           </div>
         </div>
-        <div style={{background:'rgba(255,255,255,0.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)',borderRadius:14,padding:16,border:'1px solid rgba(161,92,47,0.07)',boxShadow:'0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)'}}>
+        <div className="panel">
           <div style={{fontSize:12,fontWeight:700,color:'#3C3625',marginBottom:4,fontFamily:"'Poppins',sans-serif"}}>Performance Rating</div>
           <div style={{fontSize:10,color:'#8A8670',marginBottom:10,fontFamily:"'Poppins',sans-serif"}}>Overall score rating</div>
           <div>
@@ -379,7 +352,7 @@ export default function KPIModule() {
           <select className="form-select" style={{ padding: '4px 8px', fontSize: 11 }} value={filterS} onChange={e => setFilterS(e.target.value)}>
             <option value="">All</option>{CATS.map(c => <option key={c}>{c}</option>)}
           </select>
-          {(isManager || isSuper) && <button className="btn-primary" style={{ background: '#6366F1' }} onClick={() => { setF({ name: '', desc: '', category: CATS[0], goal: '', initiative: '', deptObjective: '', opObjective: '', unit: '%', target: 100, weight: 10, start: today(), end: '', freq: 'Quarterly', dept: currentUser?.dept || '', status: 'Active' }); setShowF('kpi'); setEditId(null); }}>+ New KPI</button>}
+          {(isManager || isSuper) && <button className="btn-primary" onClick={() => { setF({ name: '', desc: '', category: CATS[0], goal: '', initiative: '', deptObjective: '', opObjective: '', unit: '%', target: 100, weight: 10, start: today(), end: '', freq: 'Quarterly', dept: currentUser?.dept || '', status: 'Active' }); setShowF('kpi'); setEditId(null); }}>+ New KPI</button>}
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
@@ -387,17 +360,17 @@ export default function KPIModule() {
           const remaining = Math.round((new Date(k.end).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
           return <div key={k.id} className="card" style={{ padding: 14, borderLeft: `4px solid ${hc(k.status)}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}><span style={{ fontSize: 12, fontWeight: 700 }}>{k.name}</span>{sb(k.status)}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{k.category} · {k.dept} · {k.freq}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{k.category} Â· {k.dept} Â· {k.freq}</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: '#6366F1' }}>{k.weight}%</div><div style={{ fontSize: 8 }}>Weight</div></div>
+              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: '#005172' }}>{k.weight}%</div><div style={{ fontSize: 8 }}>Weight</div></div>
               <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: '#005172' }}>{k.target}{k.unit}</div><div style={{ fontSize: 8 }}>Target</div></div>
-              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: remaining < 0 ? '#DC2626' : '#0D9488' }}>{remaining < 0 ? 'Overdue' : remaining + 'd'}</div><div style={{ fontSize: 8 }}>Remaining</div></div>
+              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: remaining < 0 ? '#A32A22' : '#006B97' }}>{remaining < 0 ? 'Overdue' : remaining + 'd'}</div><div style={{ fontSize: 8 }}>Remaining</div></div>
             </div>
             <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Goal: {k.goal.slice(0, 50)}</div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'kpi-temp', data: k })}>👁</button>
-              {(isManager || isSuper) && <button className="btn-sm" style={{ background: '#6366F1', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(k.id); setF(k); setShowF('kpi'); }}></button>}
-              {isSuper && <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setLibrary(prev => prev.filter(x => x.id !== k.id)); }}></button>}
+              <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'kpi-temp', data: k })}>ðŸ‘</button>
+              {(isManager || isSuper) && <button className="btn-sm btn-ghost" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(k.id); setF(k); setShowF('kpi'); }} aria-label="Edit KPI">Edit</button>}
+              {isSuper && <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setLibrary(prev => prev.filter(x => x.id !== k.id)); }}></button>}
             </div>
           </div>;
         })}
@@ -441,11 +414,11 @@ export default function KPIModule() {
     return <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
         {pageTitle(`KPI Assignments (${items.length})`)}
-        {(isManager || isSuper) && <button className="btn-primary" style={{ background: '#6366F1' }} onClick={() => { setF({ templateId: library[0]?.id || '', kpiName: '', empId: '', empName: '', dept: currentUser?.dept || '', target: 100, weight: 10, priority: 'Medium', dueDate: '', managerNotes: '' }); setShowF('assign'); }}>+ Assign KPI</button>}
+        {(isManager || isSuper) && <button className="btn-primary" onClick={() => { setF({ templateId: library[0]?.id || '', kpiName: '', empId: '', empName: '', dept: currentUser?.dept || '', target: 100, weight: 10, priority: 'Medium', dueDate: '', managerNotes: '' }); setShowF('assign'); }}>+ Assign KPI</button>}
       </div>
       <div className="table-wrap">
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead><tr style={{ background: '#6366F1', color: '#fff' }}>{['Employee', 'Department', 'KPI', 'Target', 'Weight', 'Achieved', 'Score', 'Status', 'Due', ''].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Employee', 'Department', 'KPI', 'Target', 'Weight', 'Achieved', 'Score', 'Status', 'Due', ''].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
           <tbody>{items.slice(0, 50).map(a => {
             const score = calcScore(a);
             const pct = calcPct(a);
@@ -458,8 +431,8 @@ export default function KPIModule() {
               <td style={{ padding: '6px 10px' }}>{a.achievement}</td>
               <td style={{ padding: '6px 10px', fontWeight: 700, color: hc(a.status) }}>{score}</td>
               <td style={{ padding: '6px 10px' }}>{sb(a.status)}</td>
-              <td style={{ padding: '6px 10px', fontSize: 10, color: a.dueDate < today() && a.status !== 'Completed' && a.status !== 'Approved' ? '#DC2626' : 'var(--text-sub)' }}>{a.dueDate}</td>
-              <td style={{ padding: '6px 10px' }}><button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#0D9488', color: '#fff' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>👁</button></td>
+              <td style={{ padding: '6px 10px', fontSize: 10, color: a.dueDate < today() && a.status !== 'Completed' && a.status !== 'Approved' ? '#A32A22' : 'var(--text-sub)' }}>{a.dueDate}</td>
+              <td style={{ padding: '6px 10px' }}><button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#006B97', color: '#fff' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>ðŸ‘</button></td>
             </tr>;
           })}</tbody>
         </table>
@@ -471,7 +444,7 @@ export default function KPIModule() {
           </select></div>
           <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Employee</label>
           <select className="form-select" value={f.empId} onChange={e => { const u = USERS.find(u => u.username === e.target.value); setF(p => ({ ...p, empId: e.target.value, empName: u?.name || '', dept: u?.dept || '' })); }} style={{ fontSize: 12 }}>
-            <option value="">Select…</option>{USERS.filter(u => u.status === 'Active').map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
+            <option value="">Selectâ€¦</option>{USERS.filter(u => u.status === 'Active').map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
           </select></div></div>
         <div className="form-row"><div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Target Value</label><input type="number" className="form-input" value={f.target} onChange={e => setF(p => ({ ...p, target: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
           <div className="form-group"><label className="form-label" style={{ fontSize: 10 }}>Weight %</label><input type="number" className="form-input" value={f.weight} onChange={e => setF(p => ({ ...p, weight: Number(e.target.value) }))} style={{ fontSize: 12 }} /></div>
@@ -511,24 +484,24 @@ export default function KPIModule() {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{a.kpiName}</span>{sb(a.status)}
             </div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>Assigned by {a.assignedBy} · Due {a.dueDate}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>Assigned by {a.assignedBy} Â· Due {a.dueDate}</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-              <div style={{ flex: 1, textAlign: 'center', background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 16, fontWeight: 800, color: '#6366F1' }}>{a.target}</div><div style={{ fontSize: 8 }}>Target</div></div>
-              <div style={{ flex: 1, textAlign: 'center', background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 16, fontWeight: 800, color: pct >= 80 ? '#1A6B4A' : '#EA580C' }}>{a.achievement}</div><div style={{ fontSize: 8 }}>Achieved</div></div>
+              <div style={{ flex: 1, textAlign: 'center', background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 16, fontWeight: 800, color: '#005172' }}>{a.target}</div><div style={{ fontSize: 8 }}>Target</div></div>
+              <div style={{ flex: 1, textAlign: 'center', background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 16, fontWeight: 800, color: pct >= 80 ? '#2E6B4F' : '#C46A35' }}>{a.achievement}</div><div style={{ fontSize: 8 }}>Achieved</div></div>
               <div style={{ flex: 1, textAlign: 'center', background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 16, fontWeight: 800, color: col }}>{score}</div><div style={{ fontSize: 8 }}>Score</div></div>
             </div>
             {pc(pct, col)}
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>Weight: {a.weight}% · Priority: {a.priority}</div>
-            {a.managerNotes && <div style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: 4, borderRadius: 4, marginTop: 4 }}>📝 {a.managerNotes}</div>}
-            {a.reviewComments && <div style={{ fontSize: 10, color: '#EA580C', background: 'rgba(234,88,12,0.06)', padding: 4, borderRadius: 4, marginTop: 4 }}>Review: {a.reviewComments}</div>}
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>Weight: {a.weight}% Â· Priority: {a.priority}</div>
+            {a.managerNotes && <div style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: 4, borderRadius: 4, marginTop: 4 }}>ðŸ“ {a.managerNotes}</div>}
+            {a.reviewComments && <div style={{ fontSize: 10, color: '#C46A35', background: 'rgba(234,88,12,0.06)', padding: 4, borderRadius: 4, marginTop: 4 }}>Review: {a.reviewComments}</div>}
             <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap' }}>
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>👁 View</button>
+              <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>ðŸ‘ View</button>
               {a.status === 'Not Started' && <button className="btn-sm" style={{ background: '#005172', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => handleAccept(a.id)}> Accept</button>}
               {(a.status === 'In Progress' || a.status === 'Not Started') && (
-                <button className="btn-sm" style={{ background: '#C8960A', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setUpdateId(a.id); setUpdAchieve(a.achievement); setUpdComments(a.empComments); }}> Update Progress</button>
+                <button className="btn-sm" style={{ background: '#C2A96B', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setUpdateId(a.id); setUpdAchieve(a.achievement); setUpdComments(a.empComments); }}> Update Progress</button>
               )}
               {a.status === 'Returned' && (
-                <button className="btn-sm" style={{ background: '#EA580C', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setUpdateId(a.id); setUpdAchieve(a.achievement); setUpdComments(a.empComments); }}> Resubmit</button>
+                <button className="btn-sm" style={{ background: '#C46A35', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setUpdateId(a.id); setUpdAchieve(a.achievement); setUpdComments(a.empComments); }}> Resubmit</button>
               )}
             </div>
           </div>;
@@ -589,10 +562,10 @@ export default function KPIModule() {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{a.kpiName}</span>{sb(a.status)}
             </div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{a.empName} · {a.dept} · Due {a.dueDate}</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{a.empName} Â· {a.dept} Â· Due {a.dueDate}</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 4 }}>
-              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: '#6366F1' }}>{a.target}</div><div style={{ fontSize: 8 }}>Target</div></div>
-              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: pct >= 80 ? '#1A6B4A' : '#EA580C' }}>{a.achievement}</div><div style={{ fontSize: 8 }}>Achieved</div></div>
+              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: '#005172' }}>{a.target}</div><div style={{ fontSize: 8 }}>Target</div></div>
+              <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: pct >= 80 ? '#2E6B4F' : '#C46A35' }}>{a.achievement}</div><div style={{ fontSize: 8 }}>Achieved</div></div>
               <div style={{ textAlign: 'center', flex: 1, background: 'var(--input-bg)', borderRadius: 6, padding: 4 }}><div style={{ fontSize: 14, fontWeight: 800, color: hc(a.status) }}>{pct}%</div><div style={{ fontSize: 8 }}>%</div></div>
             </div>
             {pc(pct)}
@@ -601,16 +574,16 @@ export default function KPIModule() {
               <div style={{ marginTop: 6 }}>
                 <textarea className="form-input" placeholder="Review comments..." value={reviewComment} onChange={e => setReviewComment(e.target.value)} style={{ fontSize: 11, minHeight: 40, marginBottom: 6 }} />
                 <div style={{ display: 'flex', gap: 4 }}>
-                  <button className="btn-sm" style={{ background: '#1A6B4A', color: '#fff', fontSize: 9 }} onClick={() => handleApprove(a.id)}> Approve</button>
-                  <button className="btn-sm" style={{ background: '#C8960A', color: '#fff', fontSize: 9 }} onClick={() => handleReturn(a.id)}> Return</button>
-                  <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9 }} onClick={() => handleReject(a.id)}> Reject</button>
+                  <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', fontSize: 9 }} onClick={() => handleApprove(a.id)}> Approve</button>
+                  <button className="btn-sm" style={{ background: '#C2A96B', color: '#fff', fontSize: 9 }} onClick={() => handleReturn(a.id)}> Return</button>
+                  <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9 }} onClick={() => handleReject(a.id)}> Reject</button>
                   <button className="btn-sm" style={{ background: 'transparent', color: 'var(--text-sub)', fontSize: 9 }} onClick={() => setReviewId(null)}>Cancel</button>
                 </div>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-                <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>👁 View</button>
-                <button className="btn-sm" style={{ background: '#6366F1', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setReviewId(a.id); setReviewComment(a.reviewComments || ''); }}> Review</button>
+                <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'assign', data: a })}>ðŸ‘ View</button>
+                <button className="btn-sm btn-ghost" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => { setReviewId(a.id); setReviewComment(a.reviewComments || ''); }}>Review</button>
               </div>
             )}
           </div>;
@@ -636,18 +609,18 @@ export default function KPIModule() {
 
     return <div>
       {pageTitle('Performance Evaluation')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 14 }}>
+      <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 14 }}>
         {[
           { l: 'Org Score', v: orgScore, c: getRating(orgScore).color },
-          { l: 'Evaluated', v: calculated.filter(a => a.status === 'Completed' || a.status === 'Approved').length, c: '#1A6B4A' },
-          { l: 'Pending', v: calculated.filter(a => a.status !== 'Completed' && a.status !== 'Approved' && a.status !== 'Overdue').length, c: '#C8960A' },
-          { l: 'Overdue', v: calculated.filter(a => a.status === 'Overdue').length, c: '#DC2626' },
-        ].map(k => <div key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div className="stat-val" style={{ color: k.c }}>{k.v}</div><div className="stat-lbl">{k.l}</div></div>)}
-      </div>
+          { l: 'Evaluated', v: calculated.filter(a => a.status === 'Completed' || a.status === 'Approved').length, c: '#2E6B4F' },
+          { l: 'Pending', v: calculated.filter(a => a.status !== 'Completed' && a.status !== 'Approved' && a.status !== 'Overdue').length, c: '#C2A96B' },
+          { l: 'Overdue', v: calculated.filter(a => a.status === 'Overdue').length, c: '#A32A22' },
+        ].map(k => <DashboardMetric key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div data-metric-value className="stat-val" style={{ color: k.c }}>{k.v}</div><div data-metric-label className="stat-lbl">{k.l}</div></DashboardMetric>)}
+      </DashboardMetricGrid>
       <div className="card" style={{ padding: 16, marginBottom: 14 }}>
         <div className="section-label" style={{ margin: '0 0 10px' }}> Department Performance Scores</div>
         <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead><tr style={{ background: '#6366F1', color: '#fff' }}>{['Department', 'Evaluated KPIs', 'Avg Score', 'Rating'].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Department', 'Evaluated KPIs', 'Avg Score', 'Rating'].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
           <tbody>{deptScores.map(d => <tr key={d.dept} style={{ borderBottom: '1px solid var(--border)' }}>
             <td style={{ padding: '6px 10px', fontWeight: 600 }}>{d.dept}</td>
             <td style={{ padding: '6px 10px' }}>{d.count}</td>
@@ -661,7 +634,7 @@ export default function KPIModule() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {RATING_SCALE.map(r => <div key={r.label} style={{ flex: 1, minWidth: 120, padding: 8, background: r.color + '10', borderRadius: 8, borderLeft: `3px solid ${r.color}` }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: r.color }}>{r.label}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{r.min}–{r.max}%</div>
+            <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{r.min}â€“{r.max}%</div>
           </div>)}
         </div>
       </div>
@@ -687,14 +660,14 @@ export default function KPIModule() {
 
     return <div>
       {pageTitle('Manager Dashboard')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 14 }}>
+      <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 14 }}>
         {[
           { l: 'Team Members', v: teamMembers.length, c: '#005172' },
-          { l: 'Assigned KPIs', v: teamAssignments.length, c: '#6366F1' },
-          { l: 'Completed', v: completed, c: '#1A6B4A' },
-          { l: 'Pending Review', v: pending, c: '#C8960A' },
-        ].map(k => <div key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div className="stat-val" style={{ color: k.c }}>{k.v}</div><div className="stat-lbl">{k.l}</div></div>)}
-      </div>
+          { l: 'Assigned KPIs', v: teamAssignments.length, c: '#005172' },
+          { l: 'Completed', v: completed, c: '#2E6B4F' },
+          { l: 'Pending Review', v: pending, c: '#C2A96B' },
+        ].map(k => <DashboardMetric key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div data-metric-value className="stat-val" style={{ color: k.c }}>{k.v}</div><div data-metric-label className="stat-lbl">{k.l}</div></DashboardMetric>)}
+      </DashboardMetricGrid>
       <div className="card" style={{ padding: 16, marginBottom: 14 }}>
         <div className="section-label" style={{ margin: '0 0 10px' }}> Employee Performance Ranking</div>
         <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
@@ -702,7 +675,7 @@ export default function KPIModule() {
           <tbody>{empRanking.map((e, i) => {
             const r = getRating(e.avgScore);
             return <tr key={e.username} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ padding: '6px 10px', fontWeight: 700, color: i < 3 ? '#0D9488' : 'var(--text-sub)' }}>#{i + 1}</td>
+              <td style={{ padding: '6px 10px', fontWeight: 700, color: i < 3 ? '#006B97' : 'var(--text-sub)' }}>#{i + 1}</td>
               <td style={{ padding: '6px 10px', fontWeight: 600 }}>{e.name}</td>
               <td style={{ padding: '6px 10px' }}>{e.dept}</td>
               <td style={{ padding: '6px 10px' }}>{e.kpiCount}</td>
@@ -718,14 +691,14 @@ export default function KPIModule() {
           {empRanking.slice(0, 3).map((e, i) => <div key={e.username} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
             <div style={{ width: 24, height: 24, borderRadius: '50%', background: ['#FFD700', '#C0C0C0', '#CD7F32'][i], color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700 }}>{i + 1}</div>
             <div style={{ flex: 1, fontSize: 11, fontWeight: 600 }}>{e.name}</div>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#1A6B4A' }}>{e.avgScore}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#2E6B4F' }}>{e.avgScore}</span>
           </div>)}
         </div>
         <div className="card" style={{ padding: 16 }}>
           <div className="section-label" style={{ margin: '0 0 10px' }}> Needs Improvement</div>
           {empRanking.filter(e => e.avgScore < 60).slice(0, 3).map(e => <div key={e.username} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
             <div style={{ fontSize: 11, fontWeight: 600, flex: 1 }}>{e.name}</div>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#B83030' }}>{e.avgScore}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#A32A22' }}>{e.avgScore}</span>
           </div>)}
           {empRanking.filter(e => e.avgScore < 60).length === 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)', textAlign: 'center', padding: 10 }}>All team members performing well</div>}
         </div>
@@ -749,14 +722,14 @@ export default function KPIModule() {
 
     return <div>
       {pageTitle('HR Performance Dashboard')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
         {[
           { l: 'Employees with KPIs', v: new Set(assignments.map(a => a.empId)).size, c: '#005172' },
-          { l: 'Total Assignments', v: assignments.length, c: '#6366F1' },
-          { l: 'Completed', v: assignments.filter(a => a.status === 'Completed' || a.status === 'Approved').length, c: '#1A6B4A' },
-          { l: 'Avg Score', v: assignments.length ? Math.round(assignments.reduce((s, a) => s + calcScore(a), 0) / assignments.length) : 0, c: '#0D9488' },
-        ].map(k => <div key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div className="stat-val" style={{ color: k.c }}>{k.v}</div><div className="stat-lbl">{k.l}</div></div>)}
-      </div>
+          { l: 'Total Assignments', v: assignments.length, c: '#005172' },
+          { l: 'Completed', v: assignments.filter(a => a.status === 'Completed' || a.status === 'Approved').length, c: '#2E6B4F' },
+          { l: 'Avg Score', v: assignments.length ? Math.round(assignments.reduce((s, a) => s + calcScore(a), 0) / assignments.length) : 0, c: '#006B97' },
+        ].map(k => <DashboardMetric key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}` }}><div data-metric-value className="stat-val" style={{ color: k.c }}>{k.v}</div><div data-metric-label className="stat-lbl">{k.l}</div></DashboardMetric>)}
+      </DashboardMetricGrid>
       <div className="card" style={{ padding: 16, marginBottom: 14 }}>
         <div className="section-label" style={{ margin: '0 0 10px' }}> Department Performance Summary</div>
         <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
@@ -777,11 +750,11 @@ export default function KPIModule() {
       <div className="card" style={{ padding: 16 }}>
         <div className="section-label" style={{ margin: '0 0 10px' }}> Top Performing Employees</div>
         <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-          <thead><tr style={{ background: '#1A6B4A', color: '#fff' }}>{['#', 'Employee', 'Department', 'KPIs', 'Avg Score', 'Rating', 'Recommendation'].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ background: '#2E6B4F', color: '#fff' }}>{['#', 'Employee', 'Department', 'KPIs', 'Avg Score', 'Rating', 'Recommendation'].map(h => <th key={h} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{h}</th>)}</tr></thead>
           <tbody>{topEmps.slice(0, 20).map((e, i) => {
             const r = getRating(e.avg);
             const rec = e.avg >= 85 ? 'Promotion Candidate' : e.avg >= 70 ? 'Bonuses Eligible' : e.avg < 60 ? 'Training Needed' : 'Satisfactory';
-            const recColor = e.avg >= 85 ? '#0D9488' : e.avg >= 70 ? '#6366F1' : e.avg < 60 ? '#DC2626' : '#6E6A28';
+            const recColor = e.avg >= 85 ? '#006B97' : e.avg >= 70 ? '#0A3E56' : e.avg < 60 ? '#A32A22' : '#7A3B15';
             return <tr key={e.username} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ padding: '6px 10px', fontWeight: 700 }}>#{i + 1}</td>
               <td style={{ padding: '6px 10px', fontWeight: 600 }}>{e.name}</td>
@@ -812,14 +785,14 @@ export default function KPIModule() {
     };
 
     const reports = [
-      { l: 'Employee KPI Report', ic: '', c: '#6366F1', desc: 'All employee KPIs with scores and ratings' },
+      { l: 'Employee KPI Report', ic: '', c: '#005172', desc: 'All employee KPIs with scores and ratings' },
       { l: 'Department KPI Report', ic: '', c: '#005172', desc: 'Department-level KPI aggregation' },
-      { l: 'Strategic Goal Report', ic: '', c: '#1A6B4A', desc: 'KPI alignment with strategic goals' },
-      { l: 'Monthly Performance Report', ic: '', c: '#0D9488', desc: 'Monthly achievement trends' },
+      { l: 'Strategic Goal Report', ic: '', c: '#2E6B4F', desc: 'KPI alignment with strategic goals' },
+      { l: 'Monthly Performance Report', ic: '', c: '#006B97', desc: 'Monthly achievement trends' },
       { l: 'Quarterly Performance Report', ic: '', c: '#A85622', desc: 'Quarterly evaluation summary' },
-      { l: 'Annual Performance Report', ic: '', c: '#4B471A', desc: 'Year-end performance review data' },
-      { l: 'HR Performance Report', ic: '', c: '#6E6A28', desc: 'HR analytics and training needs' },
-      { l: 'Top Performers Report', ic: '', c: '#0D9488', desc: 'High-performer identification' },
+      { l: 'Annual Performance Report', ic: '', c: '#13262D', desc: 'Year-end performance review data' },
+      { l: 'HR Performance Report', ic: '', c: '#7A3B15', desc: 'HR analytics and training needs' },
+      { l: 'Top Performers Report', ic: '', c: '#006B97', desc: 'High-performer identification' },
     ];
 
     return <div>
@@ -838,9 +811,9 @@ export default function KPIModule() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
             {['Not Started', 'In Progress', 'Submitted', 'Approved', 'Completed', 'Rejected', 'Overdue'].map(s => {
               const cnt = assignments.filter(a => a.status === s).length;
-              return <div key={s} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: hc(s) }}>{cnt}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{s}</div>
+              return <div data-inner-kpi key={s} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+                <div data-metric-value style={{ fontSize: 18, fontWeight: 800, color: hc(s) }}>{cnt}</div>
+                <div data-metric-label style={{ fontSize: 9, color: 'var(--text-sub)' }}>{s}</div>
               </div>;
             })}
           </div>
@@ -853,19 +826,19 @@ export default function KPIModule() {
     <>
       <DetailModal />
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif", display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ color: '#6366F1' }}> KPI Management & Performance Evaluation</span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
-              Strategic Alignment · Performance Tracking · Manager Review · Automated Evaluation
-            </div>
-          </div>
-        </div>
+        <ModuleHeader moduleId="kpi" />
         <div style={{ display: 'flex', gap: 20 }}>
           <Sidebar />
-          <div style={{ flex: 1, minWidth: 0 }}>{renderContent()}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {groupTabs.length > 1 && (
+              <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
+                {groupTabs.map(t => (
+                  <button key={t.id} className={`btn-sm ${menu === t.id ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMenu(t.id)}>{t.l}</button>
+                ))}
+              </div>
+            )}
+            {renderContent()}
+          </div>
         </div>
       </div>
     </>

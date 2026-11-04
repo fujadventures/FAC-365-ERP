@@ -328,3 +328,57 @@ export async function triggerVisitorApproved(empName: string, visitorName: strin
   const html = TEMPLATES.visitorApproved(empName, visitorName, company, visitDate, purpose);
   await notify([empEmail], `Visitor Access Approved - ${visitorName}`, html);
 }
+
+// ──────────────────────────────────────────────────────────
+// Employee Work Reports (My Work Reports)
+// ──────────────────────────────────────────────────────────
+// All triggers are fail-safe: transient email failures must never break the
+// workflow action that emitted them.
+
+// 35. Report Submitted (→ Administration + Super Admins)
+export async function triggerWorkReportSubmitted(empName: string, empDept: string, reportNo: string, periodType: string, period: string, date: string) {
+  const reviewers = USERS.filter(u => u.dept === 'Administration' || u.role === 'Super Admin').map(u => u.email).filter(Boolean) as string[];
+  const html = TEMPLATES.workReportSubmitted(empName, reportNo, periodType, period, date);
+  await notify(reviewers, `Work Report Submitted - ${reportNo} - ${empName}`, html);
+}
+
+// 36. Report Returned to Employee (by Administration)
+export async function triggerWorkReportReturned(empName: string, reportNo: string, period: string, reason: string, returnedBy: string, empUsername: string) {
+  const empEmail = emailOf(empUsername);
+  if (!empEmail) return;
+  const html = TEMPLATES.workReportReturned(empName, reportNo, period, reason, returnedBy);
+  await notify([empEmail], `Work Report Returned for Correction - ${reportNo}`, html);
+}
+
+// 37. Report Forwarded to Manager
+export async function triggerWorkReportForwarded(reportNo: string, periodType: string, period: string, empName: string, managerUsername: string) {
+  const mgrEmail = emailOf(managerUsername);
+  if (!mgrEmail) return;
+  const mgrName = USERS.find(u => u.username === managerUsername)?.name || 'Manager';
+  const html = TEMPLATES.workReportForwarded(mgrName, empName, reportNo, periodType, period);
+  await notify([mgrEmail], `Work Report Awaiting Your Approval - ${reportNo}`, html);
+}
+
+// 38. Manager Decision: approved / rejected / returned-for-revision
+export async function triggerWorkReportDecision(decision: 'approved' | 'rejected' | 'returned', empName: string, reportNo: string, period: string, decidedBy: string, reason: string, empUsername: string, date: string) {
+  const empEmail = emailOf(empUsername);
+  if (!empEmail) return;
+  const subject = decision === 'approved' ? `Work Report Approved - ${reportNo}` : decision === 'rejected' ? `Work Report Not Approved - ${reportNo}` : `Work Report Returned for Revision - ${reportNo}`;
+  const html = decision === 'approved'
+    ? TEMPLATES.workReportApproved(empName, reportNo, period, decidedBy, date)
+    : decision === 'rejected'
+      ? TEMPLATES.workReportRejected(empName, reportNo, period, decidedBy, reason)
+      : TEMPLATES.workReportManagerReturned(empName, reportNo, period, decidedBy, reason);
+  // Administration is kept in the loop on every decision.
+  const reviewers = USERS.filter(u => u.dept === 'Administration' || u.role === 'Super Admin').map(u => u.email).filter(Boolean) as string[];
+  await notify([empEmail, ...reviewers], subject, html);
+}
+
+// 39. Deadline / Overdue Reminder
+export async function triggerWorkReportDeadlineReminder(empName: string, empUsername: string, periodType: string, period: string, deadline: string, kind: 'approaching' | 'overdue') {
+  const empEmail = emailOf(empUsername);
+  if (!empEmail) return;
+  const subject = kind === 'overdue' ? `Work Report Overdue - ${period}` : `Reminder: ${periodType === 'weekly' ? 'Weekly' : 'Monthly'} Report Due - ${period}`;
+  const html = TEMPLATES.workReportDeadlineReminder(empName, periodType, period, deadline, kind);
+  await notify([empEmail], subject, html);
+}

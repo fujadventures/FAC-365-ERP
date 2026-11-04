@@ -8,14 +8,18 @@ import type { ModuleId } from '@/types';
 interface ModuleHeaderProps {
   moduleId: ModuleId;
   title?: string;
+  /** Replaces the date · user · role line. */
+  subtitle?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export default function ModuleHeader({ moduleId, title, children }: ModuleHeaderProps) {
-  const { currentUser } = useERP();
+export default function ModuleHeader({ moduleId, title, subtitle, children }: ModuleHeaderProps) {
+  const { currentUser, adminModules } = useERP();
+  const configured = adminModules?.find(m => m.id === moduleId);
   const nav = findNavItem(moduleId);
-  const color = nav?.color || '#005172';
-  const label = title || nav?.label || moduleId;
+  const color = configured?.color || nav?.color || '#005172';
+  const label = title || configured?.label || nav?.label || moduleId;
+  const icon = configured?.icon || nav?.icon || '';
   const dateTime = useMemo(() =>
     new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
   []);
@@ -29,14 +33,16 @@ export default function ModuleHeader({ moduleId, title, children }: ModuleHeader
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontSize: 22, color: '#fff',
           boxShadow: `0 4px 14px ${color}40`,
-        }} dangerouslySetInnerHTML={{ __html: nav?.icon || '' }} />
+        }} dangerouslySetInnerHTML={{ __html: icon }} />
         <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>
+          <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', margin: 0 }}>
             {label}
-          </div>
-          {currentUser && (
+          </h1>
+          {subtitle ? (
+            <div style={{ fontSize: 11.5, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div>
+          ) : currentUser && (
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>
-              {dateTime} · {currentUser.name} · {currentUser.role}
+              {dateTime} · {currentUser.name}{currentUser.role && currentUser.role !== currentUser.name ? ` · ${currentUser.role}` : ''}
             </div>
           )}
         </div>

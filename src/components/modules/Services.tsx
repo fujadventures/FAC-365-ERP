@@ -1,12 +1,17 @@
 'use client';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import { useAdminDeptNames } from '@/hooks/useAdminDepts';
 import CertificateDocument from './docs/CertificateDocument';
 import InvoiceDocument from './docs/InvoiceDocument';
 import { PermitApplication, LETTERHEAD, today } from './docs/types';
 import CalendarView from '@/components/ui/CalendarView';
+import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import type { CalEventType } from '@/components/ui/CalendarView';
+import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+
 
 /* ─── Types ─── */
 type PermitAppStatus = 'Draft' | 'Submitted' | 'Docs Verified' | 'Manager Approved' | 'Payment Pending' | 'Issued' | 'Rejected' | 'Expired';
@@ -89,7 +94,7 @@ interface Complaint {
   closedDate: string;
 }
 
-type ServiceView = 'dashboard' | 'permits' | 'events' | 'guides' | 'tourism' | 'government' | 'complaints' | 'calendar';
+type ServiceView = 'dashboard' | 'permits' | 'events' | 'guides' | 'tourism' | 'government' | 'complaints' | 'calendar' | 'my-budget';
 type TabItem = { id: ServiceView; label: string; icon: string };
 
 const VIEW_TABS: TabItem[] = [
@@ -101,14 +106,37 @@ const VIEW_TABS: TabItem[] = [
   { id: 'government', label: 'Gov Requests', icon: '' },
   { id: 'complaints', label: 'Complaints', icon: '' },
   { id: 'calendar', label: 'Calendar', icon: '' },
+  { id: 'my-budget', label: 'My Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
 ];
+
+/* Views grouped under one sidebar entry become tabs above the content. */
+const SUB_TABS: Partial<Record<ServiceView, TabItem[]>> = {
+  dashboard: [
+    { id: 'dashboard', label: 'Overview', icon: '' },
+    { id: 'calendar', label: 'Calendar', icon: '' },
+  ],
+  permits: [
+    { id: 'permits', label: 'Activity Permits', icon: '' },
+    { id: 'events', label: 'Event Permits', icon: '' },
+  ],
+  guides: [
+    { id: 'guides', label: 'Tour Guides', icon: '' },
+    { id: 'tourism', label: 'Tourism Companies', icon: '' },
+  ],
+};
+
+const VIEW_PARENT: Partial<Record<ServiceView, ServiceView>> = {
+  calendar: 'dashboard',
+  events: 'permits',
+  tourism: 'guides',
+};
 
 const ACT_CATS = [
   'Rock Climbing', 'Hiking', 'Mountain Biking', 'Camping', 'Zip Lining',
   'Canyoning', 'Scrambling', 'Trail Running', 'Kayaking', 'Via Ferrata',
 ];
 
-const DEPARTMENTS = ['Permits', 'Rangers', 'Safety', 'Operations', 'Management'];
+const STATIC_DEPARTMENTS = ['Permits', 'Rangers', 'Safety', 'Operations', 'Management'];
 const SPECIALIZATIONS = ['Rock Climbing', 'Hiking', 'Mountain Biking', 'Canyoning', 'Trail Running', 'Via Ferrata', 'General Adventure'];
 const COMPLAINT_CATS: ComplaintCat[] = ['Trail Complaint', 'Guide Complaint', 'Company Complaint', 'Safety Issue', 'Suggestion'];
 const GVT_TYPES: GovRequest['requestType'][] = ['Event Coordination', 'Trail Access Request', 'Data Request', 'Inspection Request', 'Permit Verification'];
@@ -183,20 +211,10 @@ const SEED_COMPLAINTS: Complaint[] = [
   { id: 'CMP-003', name: 'David Müller', mobile: '+971 52 333 4444', email: 'david@example.com', category: 'Suggestion', description: 'Suggest adding water stations along the long hiking trails', location: 'General', attachment: '', status: 'Closed', assignedDept: 'Operations', investigation: 'Reviewed and approved for budget in Q3', response: 'Thank you for the suggestion. Water stations will be installed by September.', submittedDate: '2026-04-01', closedDate: '2026-05-10' },
 ];
 
-/* ─── Status Badge ─── */
+/* ─── Status Badge → shared ui/Badge (single status-color map) ─── */
+import { Badge } from '@/components/ui/Badge';
 function statusBadge(s: string) {
-  const m: Record<string, string> = {
-    Issued: 'tag-completed', Approved: 'tag-completed', Active: 'tag-completed',
-    Resolved: 'tag-completed', Completed: 'tag-completed',
-    'Docs Verified': 'tag-progress', 'Manager Approved': 'tag-progress',
-    Submitted: 'tag-pending', 'Under Review': 'tag-progress', 'In Review': 'tag-pending',
-    Assigned: 'tag-progress', Investigation: 'tag-pending',
-    'Payment Pending': 'tag-pending', Open: 'tag-pending', Pending: 'tag-pending',
-    Draft: 'tag-draft', Rejected: 'tag-rejected', Expired: 'tag-rejected',
-    Suspended: 'tag-rejected', Inactive: 'tag-rejected',
-    Closed: 'tag-draft', Responded: 'tag-success',
-  };
-  return <span className={`status-tag ${m[s] || 'tag-draft'}`}>{s}</span>;
+  return <Badge status={s} />;
 }
 
 /* ─── Helpers ─── */
@@ -216,6 +234,7 @@ function formatCurrency(n: number) {
 
 export default function Services() {
   const { currentUser } = useERP();
+  const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
   const [view, setView] = useState<ServiceView>('dashboard');
 
 
@@ -305,7 +324,7 @@ export default function Services() {
   }, []);
 
   /* ─── Render item card (generic) ─── */
-  function renderCard(children: React.ReactNode, borderColor = '#0D9488') {
+  function renderCard(children: React.ReactNode, borderColor = '#006B97') {
     return <div className="card" style={{ borderTop: `3px solid ${borderColor}`, transition: 'transform 0.12s' }}>{children}</div>;
   }
 
@@ -354,12 +373,12 @@ export default function Services() {
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Permit Category</label><div style={{ display:'flex', gap:6 }}>{['One Year','One Day'].map(c => (
             <button key={c} onClick={() => setPf(p => ({...p, category: c as 'One Year' | 'One Day'}))}
-              style={{ padding:'3px 16px', borderRadius:14, fontSize:11, border:`1px solid ${pf.category===c?'#005172':'#C4C0B2'}`, background:pf.category===c?'#005172':'transparent', color:pf.category===c?'#fff':'#5A5640', cursor:'pointer', fontWeight:pf.category===c?700:400 }}>{c==='One Year'?' One Year Permit':' One Day Permit'}</button>
+              style={{ padding:'3px 16px', borderRadius:14, fontSize:11, border:`1px solid ${pf.category===c?'#005172':'#C4C0B2'}`, background:pf.category===c?'#005172':'transparent', color:pf.category===c?'#fff':'#4D5F64', cursor:'pointer', fontWeight:pf.category===c?700:400 }}>{c==='One Year'?' One Year Permit':' One Day Permit'}</button>
           ))}</div></div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Activity Types</label>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{ACT_CATS.map(a => (
               <button key={a} onClick={() => setPf(p => ({...p, activities: p.activities.includes(a) ? p.activities.replace(a,'').replace(', ,',',').replace(/^,|,$/g,'') : (p.activities ? `${p.activities}, ${a}` : a) }))}
-                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${pf.activities.includes(a)?'#005172':'#C4C0B2'}`, background:pf.activities.includes(a)?'#005172':'transparent', color:pf.activities.includes(a)?'#fff':'#5A5640', cursor:'pointer' }}>{svcIcon(a)} {a}</button>
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${pf.activities.includes(a)?'#005172':'#C4C0B2'}`, background:pf.activities.includes(a)?'#005172':'transparent', color:pf.activities.includes(a)?'#fff':'#4D5F64', cursor:'pointer' }}>{svcIcon(a)} {a}</button>
             ))}</div>
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:3, color: '#2A2510' }}>Expiry Date</label><input className="form-input" type="date" value={pf.expiryDate} onChange={e => setPf(p => ({...p, expiryDate:e.target.value}))} /></div>
@@ -422,7 +441,7 @@ export default function Services() {
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Specialization</label>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{SPECIALIZATIONS.map(s => (
               <button key={s} onClick={() => setGf(p => ({...p, specialization:s}))}
-                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gf.specialization===s?'#0D9488':'var(--border)'}`, background:gf.specialization===s?'rgba(13,148,136,0.1)':'transparent', color:gf.specialization===s?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(s)} {s}</button>
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gf.specialization===s?'#006B97':'var(--border)'}`, background:gf.specialization===s?'rgba(13,148,136,0.1)':'transparent', color:gf.specialization===s?'#006B97':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(s)} {s}</button>
             ))}</div>
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Status</label>
@@ -476,7 +495,7 @@ export default function Services() {
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Request Type</label>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{GVT_TYPES.map(t => (
               <button key={t} onClick={() => setGvf(p => ({...p, requestType:t}))}
-                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gvf.requestType===t?'#0D9488':'var(--border)'}`, background:gvf.requestType===t?'rgba(13,148,136,0.1)':'transparent', color:gvf.requestType===t?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(t)} {t}</button>
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${gvf.requestType===t?'#006B97':'var(--border)'}`, background:gvf.requestType===t?'rgba(13,148,136,0.1)':'transparent', color:gvf.requestType===t?'#006B97':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(t)} {t}</button>
             ))}</div>
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Description</label><textarea className="form-input" rows={3} value={gvf.description} onChange={e => setGvf(p => ({...p, description:e.target.value}))} /></div>
@@ -513,7 +532,7 @@ export default function Services() {
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Category</label>
             <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>{COMPLAINT_CATS.map(c => (
               <button key={c} onClick={() => setCf(p => ({...p, category: c}))}
-                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${cf.category===c?'#0D9488':'var(--border)'}`, background:cf.category===c?'rgba(13,148,136,0.1)':'transparent', color:cf.category===c?'#0D9488':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(c)} {c}</button>
+                style={{ padding:'2px 8px', borderRadius:12, fontSize:10, border:`1px solid ${cf.category===c?'#006B97':'var(--border)'}`, background:cf.category===c?'rgba(13,148,136,0.1)':'transparent', color:cf.category===c?'#006B97':'var(--text-sub)', cursor:'pointer' }}>{svcIcon(c)} {c}</button>
             ))}</div>
           </div>
           <div><label style={{ fontWeight:600, display:'block', marginBottom:2 }}>Location</label><input className="form-input" value={cf.location} onChange={e => setCf(p => ({...p, location:e.target.value}))} /></div>
@@ -544,7 +563,7 @@ export default function Services() {
 
   /* ─── Render Views ─── */
   function renderDashboard() {
-    const kpiColors = ['#005172', '#EA580C', '#1A6B4A', '#DC2626', '#0D9488', '#2563EB', '#7A3B15', '#B83030'];
+    const kpiColors = ['#005172', '#C46A35', '#2E6B4F', '#A32A22', '#006B97', '#2563EB', '#7A3B15', '#A32A22'];
     const kpiIconBg = ['#DFEEF3', '#F3E3DC', '#E4F2EA', '#FEE2E2', '#E4F2EA', '#DFEEF3', '#F7EFDD', '#FEE2E2'];
     const statusLabels = ['Draft', 'Submitted', 'Docs Verified', 'Issued', 'Expired', 'Rejected'];
     const statusValues = statusLabels.map(s => permits.filter(p => p.status === s).length);
@@ -573,167 +592,84 @@ export default function Services() {
       <svg key="7" viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 4v4M16 4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M8 12h8M8 16h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
       <svg key="8" viewBox="0 0 24 24" fill="none"><path d="M18 8c0 0 3 1.5 3 4s-3 4-3 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M4 14a2 2 0 01-2-2v0a2 2 0 012-2h2l6-4v12l-6-4H4z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M15 12h3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>,
     ];
-    const barColors = ['#6B7280', '#EA580C', '#2563EB', '#1A6B4A', '#DC2626', '#B83030'];
+    const barColors = ['#6B7280', '#C46A35', '#2563EB', '#2E6B4F', '#A32A22', '#A32A22'];
     const notifications: { msg: string; color: string }[] = [];
-    permits.filter(p => p.status === 'Payment Pending').slice(0, 2).forEach(p => notifications.push({ msg: `💳 Payment pending: ${p.company} (${p.id})`, color: '#EA580C' }));
+    permits.filter(p => p.status === 'Payment Pending').slice(0, 2).forEach(p => notifications.push({ msg: `💳 Payment pending: ${p.company} (${p.id})`, color: '#C46A35' }));
     permits.filter(p => p.status === 'Draft').slice(0, 2).forEach(p => notifications.push({ msg: `📝 Draft: ${p.company} (${p.id})`, color: '#6B7280' }));
-    complaints.filter(c => c.status === 'Open').slice(0, 2).forEach(c => notifications.push({ msg: `📢 Open ${c.category.toLowerCase()}: ${c.name}`, color: '#DC2626' }));
+    complaints.filter(c => c.status === 'Open').slice(0, 2).forEach(c => notifications.push({ msg: `📢 Open ${c.category.toLowerCase()}: ${c.name}`, color: '#A32A22' }));
     guides.filter(g => g.status === 'Pending').slice(0, 2).forEach(g => notifications.push({ msg: `🧑‍🏫 Pending guide: ${g.name}`, color: '#2563EB' }));
     return (
-      <>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#2A2510' }}>☀️ Services Dashboard</div>
-            <div style={{ fontSize: 11, color: '#5A5640', marginTop: 2 }}>Overview of permits, guides, events, and more</div>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {['All', 'Permits', 'Events', 'Guides', 'Complaints'].map(pill => (
-              <button key={pill} style={{ padding: '4px 14px', borderRadius: 20, fontSize: 11, border: '1px solid rgba(255,255,255,0.8)', background: 'rgba(255,255,255,0.5)', backdropFilter: 'blur(4px)', cursor: 'pointer', fontWeight: 600, color: '#2A2510', fontFamily: 'inherit' }}>
-                {pill}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>
-          {kpis.map((k, idx) => (
-            <div key={k.label} className="kpi-card" style={{ borderTop: `3px solid ${kpiColors[idx]}`, cursor: 'default' }}>
-              <div className="kpi-top"><div className="kpi-icon" style={{ background: kpiIconBg[idx], color: kpiColors[idx] }}>{kpiIcons[idx]}</div></div>
-              <div className="kpi-label">{k.label}</div>
-              <div className="kpi-value" style={{ color: kpiColors[idx] }}>{k.value}</div>
-            </div>
-          ))}
-        </div>
-        <div className="section-header" style={{ marginTop: 20 }}>
-          <div className="section-title">Applications & Events</div>
-          <div className="section-sub">Permit status, upcoming events, and recent complaints</div>
-        </div>
-        <div className="panel-row">
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Permit Status Distribution</div>
-              <div className="panel-sub">Current breakdown</div>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '4px 0' }}>
-              {statusLabels.map((s, i) => (
-                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10 }}>
-                  <span style={{ width: 70, fontWeight: 600, color: '#2A2510', flexShrink: 0 }}>{s}</span>
-                  <div style={{ flex: 1, height: 18, background: 'rgba(0,0,0,0.06)', borderRadius: 4, overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: `${(statusValues[i] / maxVal) * 100}%`, background: barColors[i], borderRadius: 4, transition: 'width 0.3s' }} />
+      <DashboardSurface><>
+        <DepartmentKpiDeck department="Services" sources={{permits,events,complaints,guides,governmentRequests:govReqs,companies:tourism}}/>
+        {(upcomingEvents.length > 0 || recentComplaints.length > 0 || openGovReqs.length > 0) && (
+          <MoreAnalysis>
+            <div className="panel-row" style={{ marginTop: 8 }}>
+              {recentComplaints.length > 0 && (
+                <DashboardPanel className="panel">
+                  <div className="panel-head">
+                    <div className="panel-title">Recent Complaints ({recentComplaints.length})</div>
+                    <div className="panel-sub">Latest submissions</div>
                   </div>
-                  <span style={{ fontWeight: 700, color: '#2A2510', width: 24, textAlign: 'right' }}>{statusValues[i]}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Upcoming Events</div>
-              <div className="panel-sub">Next scheduled</div>
-            </div>
-            <div>
-              {upcomingEvents.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No upcoming events</div>
-              ) : upcomingEvents.map(e => (
-                <div key={e.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{e.eventName}</div>
-                    <div style={{ fontSize: 9, color: '#5A5640' }}>{e.location} · {e.organizer}</div>
+                    {recentComplaints.map(c => (
+                      <div key={c.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <div style={{ fontWeight: 600, color: '#2A2510' }}>{c.name}</div>
+                          <div>{statusBadge(c.status)}</div>
+                        </div>
+                        <div style={{ fontSize: 9, color: '#4D5F64', marginTop: 1 }}>{c.category} · {c.submittedDate}</div>
+                        <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description}</div>
+                      </div>
+                    ))}
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 600, color: '#2A2510', fontSize: 10 }}>{e.eventDate}</div>
-                    <div>{statusBadge(e.status)}</div>
+                </DashboardPanel>
+              )}
+              {openGovReqs.length > 0 && (
+                <DashboardPanel className="panel">
+                  <div className="panel-head">
+                    <div className="panel-title">Government Requests ({openGovReqs.length})</div>
+                    <div className="panel-sub">Open and in progress</div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Recent Complaints</div>
-              <div className="panel-sub">Latest submissions</div>
-            </div>
-            <div>
-              {recentComplaints.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No complaints</div>
-              ) : recentComplaints.map(c => (
-                <div key={c.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{c.name}</div>
-                    <div>{statusBadge(c.status)}</div>
-                  </div>
-                  <div style={{ fontSize: 9, color: '#5A5640', marginTop: 1 }}>{c.category} · {c.submittedDate}</div>
-                  <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.description}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="section-header" style={{ marginTop: 20 }}>
-          <div className="section-title">Guides & Services</div>
-          <div className="section-sub">Active guides, government requests, and alerts</div>
-        </div>
-        <div className="panel-row">
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Active Guides</div>
-              <div className="panel-sub">Certification status</div>
-            </div>
-            <div>
-              {activeGuidesList.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No active guides</div>
-              ) : activeGuidesList.map(g => (
-                <div key={g.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{g.name}</div>
-                    <div style={{ fontSize: 9, color: '#5A5640' }}>{g.specialization} · {g.experience} yrs</div>
+                    {openGovReqs.map(g => (
+                      <div key={g.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <div style={{ fontWeight: 600, color: '#2A2510' }}>{g.entity}</div>
+                          <div>{statusBadge(g.status)}</div>
+                        </div>
+                        <div style={{ fontSize: 9, color: '#4D5F64', marginTop: 1 }}>{g.requestType} · {g.submittedDate}</div>
+                        <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.description}</div>
+                      </div>
+                    ))}
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 9, color: g.expiryDate && g.expiryDate < today() ? '#DC2626' : '#1A6B4A', fontWeight: 600 }}>
-                      {g.expiryDate ? `Until ${g.expiryDate}` : 'No expiry'}
-                    </div>
-                    <div>{statusBadge(g.status)}</div>
+                </DashboardPanel>
+              )}
+              {upcomingEvents.length > 0 && (
+                <DashboardPanel className="panel">
+                  <div className="panel-head">
+                    <div className="panel-title">Upcoming Events ({upcomingEvents.length})</div>
+                    <div className="panel-sub">Next scheduled</div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Government Requests</div>
-              <div className="panel-sub">Open and in progress</div>
-            </div>
-            <div>
-              {openGovReqs.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No open requests</div>
-              ) : openGovReqs.map(g => (
-                <div key={g.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ fontWeight: 600, color: '#2A2510' }}>{g.entity}</div>
-                    <div>{statusBadge(g.status)}</div>
+                  <div>
+                    {upcomingEvents.map(e => (
+                      <div key={e.id} style={{ fontSize: 11, padding: '6px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
+                        <div>
+                          <div style={{ fontWeight: 600, color: '#2A2510' }}>{e.eventName}</div>
+                          <div style={{ fontSize: 9, color: '#4D5F64' }}>{e.location} · {e.organizer}</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontWeight: 600, color: '#2A2510', fontSize: 10 }}>{e.eventDate}</div>
+                          <div>{statusBadge(e.status)}</div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div style={{ fontSize: 9, color: '#5A5640', marginTop: 1 }}>{g.requestType} · {g.submittedDate}</div>
-                  <div style={{ fontSize: 10, color: '#2A2510', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.description}</div>
-                </div>
-              ))}
+                </DashboardPanel>
+              )}
             </div>
-          </div>
-          <div className="panel">
-            <div className="panel-head">
-              <div className="panel-title">Notifications & Alerts</div>
-              <div className="panel-sub">Items requiring attention</div>
-            </div>
-            <div>
-              {notifications.length === 0 ? (
-                <div style={{ fontSize: 10, color: '#5A5640', padding: '8px 0' }}>No pending alerts</div>
-              ) : notifications.map((n, i) => (
-                <div key={i} className="card-sm" style={{ borderLeft: `3px solid ${n.color}`, fontSize: 11, padding: '6px 10px', marginBottom: 4 }}>
-                  {n.msg}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </>
+          </MoreAnalysis>
+        )}
+      </></DashboardSurface>
     );
   }
 
@@ -745,7 +681,9 @@ export default function Services() {
     emptyIcon: string,
     emptyMsg: string,
   ) {
-    const label = VIEW_TABS.find(t => t.id === type)?.label || '';
+    const label = VIEW_TABS.find(t => t.id === type)?.label
+      || Object.values(SUB_TABS).flat().find(t => t.id === type)?.label
+      || '';
     return (
       <>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -768,6 +706,9 @@ export default function Services() {
   const openComp = complaints.filter(c => c.status !== 'Closed').length;
   const pendingEvents = events.filter(e => e.status === 'Submitted' || e.status === 'Under Review').length;
 
+  const navView: ServiceView = VIEW_PARENT[view] ?? view;
+  const groupTabs = SUB_TABS[navView] ?? [];
+
   return (
     <div className="module-content">
       <ModuleHeader moduleId="services" />
@@ -780,12 +721,10 @@ export default function Services() {
               <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
                 {v.id === 'dashboard' && <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="11" y="3" width="6" height="6" rx="1" /><rect x="3" y="11" width="6" height="6" rx="1" /><rect x="11" y="11" width="6" height="6" rx="1" /></>}
                 {v.id === 'permits' && <><path d="M5 3h4l1 2h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /></>}
-                {v.id === 'events' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /><path d="M7 12l2 2 4-4" /></>}
                 {v.id === 'guides' && <><circle cx="10" cy="7" r="3" /><path d="M5 17c0-3 2-6 5-6s5 3 5 6" /></>}
-                {v.id === 'tourism' && <><rect x="3" y="5" width="14" height="12" rx="1" /><path d="M3 9h14M10 5v3" /></>}
                 {v.id === 'government' && <><path d="M10 2l8 5H2l8-5z" /><rect x="4" y="7" width="12" height="10" rx="1" /><path d="M7 7v4M13 7v4M10 7v4" /></>}
                 {v.id === 'complaints' && <><circle cx="10" cy="10" r="7" /><path d="M10 7v3M10 13.5v.01" /></>}
-                {v.id === 'calendar' && <><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3" /></>}
+                {v.id === 'my-budget' && <><rect x="2" y="5" width="16" height="11" rx="2" /><path d="M2 9h16" /></>}
               </svg>
               <span>{v.label}</span>
             </div>
@@ -793,6 +732,7 @@ export default function Services() {
         </nav>
 
         <div style={{ flex: 1, minWidth: 0 }}>
+        
         {/* ─── DASHBOARD ─── */}
         {view === 'dashboard' && renderDashboard()}
 
@@ -831,22 +771,22 @@ export default function Services() {
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {/* Stats grid */}
-                <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
+                <DashboardMetricGrid className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
                   {[
-                    { label: 'Total Permits', value: permits.length, color: '#0D9488', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
-                    { label: 'Issued', value: issued.length, color: '#1A6B4A', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg> },
-                    { label: 'Pending Review', value: pending.length, color: '#EA580C', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
-                    { label: 'Expired', value: expired.length, color: '#DC2626', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16 6l2 2M18 6l-2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'Total Permits', value: permits.length, color: '#006B97', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M9 9h6M9 13h6M9 17h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'Issued', value: issued.length, color: '#2E6B4F', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg> },
+                    { label: 'Pending Review', value: pending.length, color: '#C46A35', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
+                    { label: 'Expired', value: expired.length, color: '#A32A22', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l3.5 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M16 6l2 2M18 6l-2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
                     { label: 'One Year Permits', value: oneYear.length, color: '#2563EB', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="6" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 4v4M16 4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><path d="M8 12h8M8 16h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
                     { label: 'One Day Permits', value: oneDay.length, color: '#7A3B15', icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><path d="M12 7v5l2 2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg> },
                   ].map((m, idx) => (
-                    <div key={m.label} className="kpi-card" style={{ borderTop: `3px solid ${m.color}` }}>
-                      <div className="kpi-top"><div className="kpi-icon" style={{ background: `${m.color}18`, color: m.color }}>{m.icon}</div></div>
-                      <div className="kpi-label">{m.label}</div>
-                      <div className="kpi-value" style={{ color: m.color }}>{m.value}</div>
-                    </div>
+                    <DashboardMetric key={m.label} className="kpi-card" style={{ borderTop: `3px solid ${m.color}` }}>
+                      <div className="kpi-top"><div data-metric-icon className="kpi-icon" style={{ background: `${m.color}18`, color: m.color }}>{m.icon}</div></div>
+                      <div data-metric-label className="kpi-label">{m.label}</div>
+                      <div data-metric-value className="kpi-value" style={{ color: m.color }}>{m.value}</div>
+                    </DashboardMetric>
                   ))}
-                </div>
+                </DashboardMetricGrid>
 
                 {/* One Year vs One Day breakdown */}
                 <div className="card-sm" style={{ padding: 14 }}>
@@ -857,7 +797,7 @@ export default function Services() {
                       {oneYear.slice(0, 4).map(p => (
                         <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                           <span>{p.company}</span>
-                          <span style={{ color: p.status === 'Issued' ? '#1A6B4A' : p.status === 'Expired' ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.status}</span>
+                          <span style={{ color: p.status === 'Issued' ? '#2E6B4F' : p.status === 'Expired' ? '#A32A22' : '#C46A35', fontWeight: 600 }}>{p.status}</span>
                         </div>
                       ))}
                     </div>
@@ -866,7 +806,7 @@ export default function Services() {
                       {oneDay.slice(0, 4).map(p => (
                         <div key={p.id} style={{ fontSize: 10, padding: '3px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                           <span>{p.company}</span>
-                          <span style={{ color: p.status === 'Issued' ? '#1A6B4A' : p.status === 'Expired' ? '#DC2626' : '#EA580C', fontWeight: 600 }}>{p.status}</span>
+                          <span style={{ color: p.status === 'Issued' ? '#2E6B4F' : p.status === 'Expired' ? '#A32A22' : '#C46A35', fontWeight: 600 }}>{p.status}</span>
                         </div>
                       ))}
                     </div>
@@ -879,7 +819,7 @@ export default function Services() {
                   {permits.filter(p => p.expiryDate && p.expiryDate >= today() && p.expiryDate <= '2026-12-31').sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)).slice(0, 5).map(p => (
                     <div key={p.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{p.company} <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>({p.category === 'One Year' ? ' 1Y' : ' 1D'})</span></span>
-                      <span style={{ color: '#EA580C', fontWeight: 600 }}>{p.expiryDate}</span>
+                      <span style={{ color: '#C46A35', fontWeight: 600 }}>{p.expiryDate}</span>
                     </div>
                   ))}
                 </div>
@@ -920,13 +860,13 @@ export default function Services() {
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.type === 'new' ? 'New' : 'Renewal'}</td>
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.category === 'One Year' ? ' 1 Year' : ' 1 Day'}</td>
                           <td style={{ padding: '8px 10px' }}>{statusBadge(p.status)}</td>
-                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', color: p.expiryDate && p.expiryDate < today() ? '#DC2626' : 'inherit' }}>{p.expiryDate || '—'}</td>
+                          <td style={{ padding: '8px 10px', whiteSpace: 'nowrap', color: p.expiryDate && p.expiryDate < today() ? '#A32A22' : 'inherit' }}>{p.expiryDate || '—'}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{(p.revenue || 0).toLocaleString()}</td>
                           <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{p.invoice || '—'}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                             <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                               <button className="btn-sm" style={{ fontSize: 9, background: 'var(--burnt-lt)', color: 'var(--burnt)' }} onClick={() => { setEditId(p.id); setShowForm('permits'); }}>✎</button>
-                              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => { if (confirm('Delete this permit?')) setPermits(prev => prev.filter(x => x.id !== p.id)); }}>✕</button>
+                              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#A32A22' }} onClick={() => { if (confirm('Delete this permit?')) setPermits(prev => prev.filter(x => x.id !== p.id)); }}>✕</button>
                               {p.status === 'Submitted' && <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setPermits(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Docs Verified' as PermitAppStatus } : x))}></button>}
                             </div>
                           </td>
@@ -1015,9 +955,9 @@ export default function Services() {
                       <div style={{
                         flex: 1, background: 'rgba(255,255,255,0.6)', backdropFilter: 'blur(8px)',
                         borderRadius: 10, padding: 10, border: '1px solid rgba(255,255,255,0.8)',
-                        borderLeft: '3px solid #0D9488',
+                        borderLeft: '3px solid #006B97',
                       }}>
-                        <div style={{ fontWeight: 700, fontSize: 11, color: '#0D9488', marginBottom: 4 }}>🧾 Invoice</div>
+                        <div style={{ fontWeight: 700, fontSize: 11, color: '#006B97', marginBottom: 4 }}>🧾 Invoice</div>
                         {p.status === 'Issued' ? (
                           <div style={{ fontSize: 10 }}>
                             <div><strong>No:</strong> {p.invoice || `INV-${p.id}`} <strong>|</strong> <strong>Amount:</strong> {(p.revenue || 0).toLocaleString()} AED</div>
@@ -1029,7 +969,7 @@ export default function Services() {
                             </div>
                           </div>
                         ) : (
-                          <div style={{ fontSize: 9, color: '#5A5640' }}>Issued on approval</div>
+                          <div style={{ fontSize: 9, color: '#4D5F64' }}>Issued on approval</div>
                         )}
                       </div>
                       {/* Certificate */}
@@ -1050,7 +990,7 @@ export default function Services() {
                             </div>
                           </div>
                         ) : (
-                          <div style={{ fontSize: 9, color: '#5A5640' }}>Issued on approval</div>
+                          <div style={{ fontSize: 9, color: '#4D5F64' }}>Issued on approval</div>
                         )}
                       </div>
                     </div>
@@ -1060,9 +1000,9 @@ export default function Services() {
                       {p.notes && (
                         <div style={{
                           flex: 1, background: 'rgba(255,255,255,0.5)', borderRadius: 8,
-                          padding: '6px 10px', borderLeft: '3px solid #4B471A', fontSize: 10,
+                          padding: '6px 10px', borderLeft: '3px solid #13262D', fontSize: 10,
                         }}>
-                          <span style={{ fontWeight: 600, color: '#4B471A' }}>📌 Notes: </span>{p.notes}
+                          <span style={{ fontWeight: 600, color: '#13262D' }}>📌 Notes: </span>{p.notes}
                         </div>
                       )}
                       {p.attachments.length > 0 && (
@@ -1112,10 +1052,10 @@ export default function Services() {
             <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
               📍 {e.location} ·  {e.eventDate} · 👥 {e.participants} pax · 📞 {e.emergencyContact} · Submitted: {e.submittedDate}
             </div>
-            {e.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {e.notes}</div>}
+            {e.notes && <div style={{ fontSize: 10, color: '#C46A35', marginTop: 4 }}>📌 {e.notes}</div>}
             {renderActions(e.id, 'events', e.status === 'Under Review' ? <>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Approved' as EventStatus } : x))}> Approve</button>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Rejected' as EventStatus } : x))}>❌ Reject</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#2E6B4F' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Approved' as EventStatus } : x))}> Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#A32A22' }} onClick={() => setEvents(prev => prev.map(x => x.id === e.id ? { ...x, status: 'Rejected' as EventStatus } : x))}>❌ Reject</button>
             </> : undefined)}
           </div>
         ), '', 'No event permits')}
@@ -1136,10 +1076,10 @@ export default function Services() {
             <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
               {g.attachments.map(a => <span key={a} style={{ fontSize: 9, padding: '1px 6px', background: 'rgba(37,99,235,0.08)', borderRadius: 8 }}>📎 {a}</span>)}
             </div>
-            {g.notes && <div style={{ fontSize: 10, color: '#EA580C', marginTop: 4 }}>📌 {g.notes}</div>}
+            {g.notes && <div style={{ fontSize: 10, color: '#C46A35', marginTop: 4 }}>📌 {g.notes}</div>}
             {renderActions(g.id, 'guides', g.status === 'Pending' ? <>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Approved' as GuideStatus } : x))}> Approve</button>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#B83030' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Rejected' as GuideStatus } : x))}>❌ Reject</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#2E6B4F' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Approved' as GuideStatus } : x))}> Approve</button>
+              <button className="btn-sm" style={{ fontSize: 9, background: '#fee2e2', color: '#A32A22' }} onClick={() => setGuides(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Rejected' as GuideStatus } : x))}>❌ Reject</button>
             </> : undefined)}
           </div>
         ), '', 'No guides registered')}
@@ -1179,7 +1119,7 @@ export default function Services() {
             {g.response && <div style={{ fontSize: 10, marginTop: 4, padding: '4px 8px', background: 'rgba(13,148,136,0.06)', borderRadius: 4 }}>💬 {g.response}</div>}
             {renderActions(g.id, 'government', g.status !== 'Completed' ? <>
               <button className="btn-sm" style={{ fontSize: 9, background: '#dbeafe', color: '#1e40af' }} onClick={() => setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'In Review' as GovStatus } : x))}> Start Review</button>
-              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#1A6B4A' }} onClick={() => {
+              <button className="btn-sm" style={{ fontSize: 9, background: '#dcfce7', color: '#2E6B4F' }} onClick={() => {
                 const resp = prompt('Response to entity:');
                 if (resp) setGovReqs(prev => prev.map(x => x.id === g.id ? { ...x, status: 'Completed' as GovStatus, completedDate: today(), response: resp } : x));
               }}> Complete</button>
@@ -1217,10 +1157,11 @@ export default function Services() {
               { type: 'Permit', color: '#005172', icon: '' },
               { type: 'Inspection', color: '#A85622', icon: '' },
               { type: 'Renewal', color: '#C53030', icon: '' },
-              { type: 'Follow-up', color: '#1A6B4A', icon: '' },
+              { type: 'Follow-up', color: '#2E6B4F', icon: '' },
             ]}
           />
         )}
+        {view === 'my-budget' && <EnterpriseBudgetModule noHeader department="Services" />}
       </div>
       </div>
 

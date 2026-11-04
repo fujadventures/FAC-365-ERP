@@ -1,0 +1,167 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { getDb, upsert, saveDb } from '@/lib/db';
+import {
+  rows, num, str, newId, nowIso, findAccountByCode, postJournalEntry, GL_DEFAULTS,
+  type SqlJsDatabase, type FiscalPeriodRow, type ChartOfAccountRow, type JournalEntryRow,
+} from '@/lib/finance-store';
+
+export async function GET(req: NextRequest) {
+  const auth = await authenticate(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const db = await getDb();
+  const list = rows<FiscalPeriodRow>(db, 'fiscal_periods');
+  list.sort((a, b) => str(b.startDate).localeCompare(str(a.startDate)));
+  return NextResponse.json(list);
+}
+
+/**
+ * POST — create a period, or close one with a retained-earnings roll-forward.
+ *   { action: 'create', name, periodType, startDate, endDate }
+ *   { action: 'close',  periodId }
+ *   { action: 'reopen', periodId }
+ */
+export async function POST(req: NextRequest) {
+  const auth = await authenticateCsrf(req);
+  if (auth instanceof NextResponse) return auth;
+
+  try {
+    const body = await req.json();
+    const action = String(body.action || 'create');
+    const db = await getDb();
+
+    if (action === 'create') {
+      const name = String(body.name || '');
+      const startDate = String(body.startDate || '');
+      const endDate = String(body.endDate || '');
+      if (!name || !startDate || !endDate || endDate < startDate) {
+        return NextResponse.json({ error: 'name, startDate and a valid endDate are required' }, { status: 400 });
+      }
+      const period: FiscalPeriodRow = {
+        id: newId('FP'),
+        name,
+        periodType: String(body.periodType || 'Month'),
+        startDate,
+        endDate,
+        status: 'Open',
+        closedAt: '',
+        closedBy: '',
+        journalEntryId: '',
+        createdAt: nowIso(),
+      };
+      upsert(db, 'fiscal_periods', { ...period });
+      saveDb();
+      return NextResponse.json({ success: true, period }, { status: 201 });
+    }
+
+    const periodId = String(body.periodId || '');
+    const period = rows<FiscalPeriodRow>(db, 'fiscal_periods').find(p => str(p.id) === periodId);
+    if (!period) return NextResponse.json({ error: 'Period not found' }, { status: 404 });
+
+    if (action === 'reopen') {
+      if (str(period.status) !== 'Closed') {
+        return NextResponse.json({ error: 'Only Closed periods can be reopened' }, { status: 409 });
+      }
+      // Reverse the system-generated closing entry so revenue/expense balances
+      // are restored and a subsequent close re-posts a fresh roll-forward.
+      const closingJe = str(period.journalEntryId);
+      if (closingJe) {
+        db.run(`UPDATE journal_entries SET status = 'Reversed' WHERE id = ?`, [closingJe]);
+      }
+      db.run(`UPDATE fiscal_periods SET status = 'Open', closedAt = '', closedBy = '', journalEntryId = '' WHERE id = ?`, [periodId]);
+      saveDb();
+      return NextResponse.json({ success: true, status: 'Open' });
+    }
+
+    if (action === 'close') {
+      if (str(period.status) !== 'Open') {
+        return NextResponse.json({ error: 'Only Open periods can be closed' }, { status: 409 });
+      }
+
+      // Build a retained-earnings roll-forward: Dr every Revenue account for the
+      // period's net credit; Cr every Expense account; plug the net profit/loss
+      // to retained earnings (or reverse if it is a loss).
+      const reAcct = findAccountByCode(db, GL_DEFAULTS.retainedEarnings);
+      if (!reAcct) {
+        return NextResponse.json(
+          { error: `Retained earnings account ${GL_DEFAULTS.retainedEarnings} not found in CoA` },
+          { status: 400 });
+      }
+
+      const accounts = rows<ChartOfAccountRow>(db, 'chart_of_accounts');
+      const entries = rows<JournalEntryRow>(db, 'journal_entries')
+        .filter(e => str(e.status) === 'Posted')
+        // Skip prior closing entries: re-closing after a reopen must see the
+        // original revenue/expense movements, not the zeroed roll-forward.
+        .filter(e => !str(e.reference).startsWith('CLOSE-'))
+        .filter(e => str(e.date) >= str(period.startDate) && str(e.date) <= str(period.endDate));
+
+      // Summarise each account's net movement for the period.
+      const movement = new Map<string, { debit: number; credit: number }>();
+      for (const e of entries) {
+        let parsed: { accountId: string; debit: number; credit: number }[] = [];
+        try { parsed = JSON.parse(str(e.lines)); } catch { continue; }
+        for (const l of parsed) {
+          const cur = movement.get(l.accountId) || { debit: 0, credit: 0 };
+          cur.debit += num(l.debit);
+          cur.credit += num(l.credit);
+          movement.set(l.accountId, cur);
+        }
+      }
+
+      const jeLines: { accountId: string; debit: number; credit: number; description: string }[] = [];
+      let totalRevenue = 0;
+      let totalExpense = 0;
+      for (const [acctId, mv] of movement) {
+        const acct = accounts.find(a => str(a.id) === acctId);
+        if (!acct) continue;
+        const type = str(acct.type);
+        const net = Math.round((mv.credit - mv.debit) * 100) / 100; // credit-positive
+        if (type === 'Revenue' && net !== 0) {
+          totalRevenue = Math.round((totalRevenue + net) * 100) / 100;
+          jeLines.push({ accountId: acctId, debit: net, credit: 0, description: `Close revenue ${str(acct.code)}` });
+        }
+        if (type === 'Expense' && net !== 0) {
+          totalExpense = Math.round((totalExpense - net) * 100) / 100; // expense net is debit-positive
+          jeLines.push({ accountId: acctId, debit: 0, credit: -net, description: `Close expense ${str(acct.code)}` });
+        }
+      }
+
+      if (!jeLines.length) {
+        return NextResponse.json({ error: 'No revenue/expense movements in this period' }, { status: 400 });
+      }
+
+      const netProfit = Math.round((totalRevenue - totalExpense) * 100) / 100;
+      if (netProfit >= 0) {
+        jeLines.push({ accountId: str(reAcct.id), debit: 0, credit: netProfit, description: `Net profit to retained earnings` });
+      } else {
+        jeLines.push({ accountId: str(reAcct.id), debit: -netProfit, credit: 0, description: `Net loss to retained earnings` });
+      }
+
+      const jeId = postJournalEntry(db, {
+        date: str(period.endDate),
+        reference: `CLOSE-${str(period.name)}`,
+        description: `Period close: ${str(period.name)}`,
+        lines: jeLines,
+        createdBy: auth.user.username,
+        prefix: 'JE-CLOSE',
+      });
+      if (!jeId) {
+        return NextResponse.json({ error: 'Failed to post closing journal (unbalanced?)' }, { status: 500 });
+      }
+
+      db.run(
+        `UPDATE fiscal_periods SET status = 'Closed', closedAt = ?, closedBy = ?, journalEntryId = ? WHERE id = ?`,
+        [nowIso(), auth.user.username, jeId, periodId],
+      );
+      saveDb();
+      return NextResponse.json({ success: true, status: 'Closed', journalEntryId: jeId, netProfit });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  }
+}

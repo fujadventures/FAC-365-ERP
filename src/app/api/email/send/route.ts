@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendEmail, isEmailConfigured } from '@/lib/email';
+import { authenticateCsrf } from '@/lib/auth';
 
+// Manager / Super Admin only. This route previously had NO auth and could be used to
+// spam arbitrary recipients. Internal flows (password reset) call sendEmail
+// directly in their route, so tightening this is safe.
 export async function POST(req: NextRequest) {
+  const auth = await authenticateCsrf(req, ['Super Admin', 'Manager']);
+  if (auth instanceof NextResponse) return auth;
+
   if (!isEmailConfigured()) {
     return NextResponse.json({ error: 'SMTP not configured' }, { status: 500 });
   }

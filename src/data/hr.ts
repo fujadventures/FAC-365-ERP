@@ -4,7 +4,7 @@ import type {
   HRDocRequest, EmployeeDocument,
 } from '@/types';
 
-export const DEPARTMENTS = ['Management', 'Finance', 'HR', 'Human Resources', 'Marketing', 'Permits', 'Rangers', 'Projects', 'Strategy', 'IT', 'Support', 'Assets', 'Administration', 'Training', 'Exploration', 'Destination', 'Adventure', 'Designers', 'Photographers', 'KPI', 'Employee Strategy', 'Services', 'Documents'];
+export const DEPARTMENTS = ['Management', 'Finance', 'HR', 'Human Resources', 'Marketing', 'Events', 'Permits', 'Rangers', 'Projects', 'Strategy', 'IT', 'Support', 'Assets', 'Administration', 'Training', 'Exploration', 'Destination', 'Adventure', 'Designers', 'Photographers', 'KPI', 'Employee Strategy', 'Services', 'Documents'];
 
 export const INITIAL_ATTENDANCE: AttendanceRecord[] = [];
 export const INITIAL_LEAVE_BALANCES: Record<string, EmpLeaveBalance> = {};

@@ -1,8 +1,10 @@
 'use client';
 
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import { BackButton } from '@/components/ui/Breadcrumbs';
 import {
   STRATEGY_GOALS, STRATEGY_INITIATIVES, STRATEGY_KPIS,
   STRATEGY_NOTIFICATIONS, STRATEGY_AUDIT_LOGS,
@@ -14,6 +16,8 @@ import type {
 } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import KPIReport from '@/components/ui/KPIReport';
+import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+
 
 type MenuId = 'dashboard' | 'goals' | 'initiatives' | 'kpis' | 'reports' | 'organization' | 'departments' | 'users' | 'audit' | 'calendar';
 
@@ -31,8 +35,8 @@ const MENU_ITEMS: { id: MenuId; label: string; icon: string }[] = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#1A6B4A', 'On Hold': '#B83030',
-  'Critical': '#B83030', 'High': '#EA580C', 'Medium': '#6E6A28', 'Low': '#6B7280',
+  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#2E6B4F', 'On Hold': '#A32A22',
+  'Critical': '#A32A22', 'High': '#C46A35', 'Medium': '#7A3B15', 'Low': '#6B7280',
 };
 
 interface OrgUnit { id: string; name: string; nameAr: string; type: 'Directorate' | 'Department' | 'Section' | 'Unit'; parentId: string | null; head: string; headTitle: string; members: number; color: string; children?: OrgUnit[]; }
@@ -40,31 +44,31 @@ interface OrgUnit { id: string; name: string; nameAr: string; type: 'Directorate
 const ORG_TREE: OrgUnit[] = [
   { id: 'dir-exec', name: 'Executive Directorate', nameAr: 'الإدارة التنفيذية', type: 'Directorate', parentId: null, head: 'Omar Zain Al-Din', headTitle: 'Executive Director', members: 3, color: '#A85622', children: [
     { id: 'dep-deputy', name: 'Deputy Director Office', nameAr: 'مكتب نائب المدير', type: 'Department', parentId: 'dir-exec', head: 'Bainah Al Yammahi', headTitle: 'Deputy Director', members: 2, color: '#7A3B15', children: [
-      { id: 'sec-admin', name: 'Administration Section', nameAr: 'قسم الإدارة', type: 'Section', parentId: 'dep-deputy', head: 'Fatima Al Ketbi', headTitle: 'Section Head', members: 4, color: '#6E6A28' },
-      { id: 'sec-quality', name: 'Quality & Excellence Section', nameAr: 'قسم الجودة والتميز', type: 'Section', parentId: 'dep-deputy', head: 'Noora Al Mansoori', headTitle: 'Section Head', members: 3, color: '#0D9488' },
+      { id: 'sec-admin', name: 'Administration Section', nameAr: 'قسم الإدارة', type: 'Section', parentId: 'dep-deputy', head: 'Fatima Al Ketbi', headTitle: 'Section Head', members: 4, color: '#7A3B15' },
+      { id: 'sec-quality', name: 'Quality & Excellence Section', nameAr: 'قسم الجودة والتميز', type: 'Section', parentId: 'dep-deputy', head: 'Noora Al Mansoori', headTitle: 'Section Head', members: 3, color: '#006B97' },
     ]},
   ]},
   { id: 'dir-strategy', name: 'Strategy & Innovation Directorate', nameAr: 'إدارة الاستراتيجية والابتكار', type: 'Directorate', parentId: null, head: 'Shorouq Al Zeyoudi', headTitle: 'Director of Strategy', members: 5, color: '#005172', children: [
     { id: 'dep-planning', name: 'Strategic Planning Department', nameAr: 'إدارة التخطيط الاستراتيجي', type: 'Department', parentId: 'dir-strategy', head: 'Shorouq Al Zeyoudi', headTitle: 'Department Head', members: 3, color: '#006B97', children: [
-      { id: 'sec-kpi', name: 'KPI & Performance Section', nameAr: 'قسم مؤشرات الأداء', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#6366F1' },
-      { id: 'sec-initiatives', name: 'Initiatives Section', nameAr: 'قسم المبادرات', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#1A6B4A' },
+      { id: 'sec-kpi', name: 'KPI & Performance Section', nameAr: 'قسم مؤشرات الأداء', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#0A3E56' },
+      { id: 'sec-initiatives', name: 'Initiatives Section', nameAr: 'قسم المبادرات', type: 'Section', parentId: 'dep-planning', head: 'Haitham Abdulkarim', headTitle: 'Section Head', members: 2, color: '#2E6B4F' },
     ]},
-    { id: 'dep-innovation', name: 'Innovation & Digital Transformation', nameAr: 'إدارة الابتكار والتحول الرقمي', type: 'Department', parentId: 'dir-strategy', head: 'Shorouq Al Zeyoudi', headTitle: 'Department Head', members: 3, color: '#4B471A', children: [
-      { id: 'sec-digital', name: 'Digital Solutions Section', nameAr: 'قسم الحلول الرقمية', type: 'Section', parentId: 'dep-innovation', head: 'Mohammed Arshed', headTitle: 'Section Head', members: 3, color: '#0D9488' },
+    { id: 'dep-innovation', name: 'Innovation & Digital Transformation', nameAr: 'إدارة الابتكار والتحول الرقمي', type: 'Department', parentId: 'dir-strategy', head: 'Shorouq Al Zeyoudi', headTitle: 'Department Head', members: 3, color: '#13262D', children: [
+      { id: 'sec-digital', name: 'Digital Solutions Section', nameAr: 'قسم الحلول الرقمية', type: 'Section', parentId: 'dep-innovation', head: 'Mohammed Arshed', headTitle: 'Section Head', members: 3, color: '#006B97' },
     ]},
-    { id: 'dep-rangers', name: 'Ranger Operations Department', nameAr: 'إدارة عمليات الحراس', type: 'Department', parentId: 'dir-strategy', head: 'Bainah Al Yammahi', headTitle: 'Department Head', members: 5, color: '#4B471A' },
+    { id: 'dep-rangers', name: 'Ranger Operations Department', nameAr: 'إدارة عمليات الحراس', type: 'Department', parentId: 'dir-strategy', head: 'Bainah Al Yammahi', headTitle: 'Department Head', members: 5, color: '#13262D' },
   ]},
-  { id: 'dir-ops', name: 'Operations Directorate', nameAr: 'إدارة العمليات', type: 'Directorate', parentId: null, head: 'Bainah Al Yammahi', headTitle: 'Director of Operations', members: 15, color: '#6E6A28', children: [
-    { id: 'dep-marketing', name: 'Marketing & Events Department', nameAr: 'إدارة التسويق والفعاليات', type: 'Department', parentId: 'dir-ops', head: 'Ghayah Al Bulghouni', headTitle: 'Marketing Manager', members: 6, color: '#6E6A28' },
-    { id: 'dep-projects', name: 'Project Management Department', nameAr: 'إدارة المشاريع', type: 'Department', parentId: 'dir-ops', head: 'Abdulrahman Al Awdah', headTitle: 'Projects Manager', members: 3, color: '#DC2626' },
+  { id: 'dir-ops', name: 'Operations Directorate', nameAr: 'إدارة العمليات', type: 'Directorate', parentId: null, head: 'Bainah Al Yammahi', headTitle: 'Director of Operations', members: 15, color: '#7A3B15', children: [
+    { id: 'dep-marketing', name: 'Marketing & Events Department', nameAr: 'إدارة التسويق والفعاليات', type: 'Department', parentId: 'dir-ops', head: 'Ramy Osama Mohammed', headTitle: 'Marketing Manager', members: 6, color: '#7A3B15' },
+    { id: 'dep-projects', name: 'Project Management Department', nameAr: 'إدارة المشاريع', type: 'Department', parentId: 'dir-ops', head: 'Abdulrahman Al Awdah', headTitle: 'Projects Manager', members: 3, color: '#A32A22' },
     { id: 'dep-training', name: 'Training Department', nameAr: 'إدارة التدريب', type: 'Department', parentId: 'dir-ops', head: 'Shorouq Al Zeyoudi', headTitle: 'Training Manager', members: 2, color: '#A85622' },
-    { id: 'dep-permits', name: 'Permit Management Department', nameAr: 'إدارة التصاريح', type: 'Department', parentId: 'dir-ops', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#EA580C' },
+    { id: 'dep-permits', name: 'Permit Management Department', nameAr: 'إدارة التصاريح', type: 'Department', parentId: 'dir-ops', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#C46A35' },
   ]},
-  { id: 'dir-support', name: 'Support Services Directorate', nameAr: 'إدارة الخدمات المساندة', type: 'Directorate', parentId: null, head: 'Omar Zain Al-Din', headTitle: 'Director', members: 8, color: '#1A6B4A', children: [
-    { id: 'dep-finance', name: 'Finance & Accounts Department', nameAr: 'إدارة المالية والحسابات', type: 'Department', parentId: 'dir-support', head: 'Halima Al-Kindi', headTitle: 'Finance Manager', members: 3, color: '#1A6B4A' },
+  { id: 'dir-support', name: 'Support Services Directorate', nameAr: 'إدارة الخدمات المساندة', type: 'Directorate', parentId: null, head: 'Omar Zain Al-Din', headTitle: 'Director', members: 8, color: '#2E6B4F', children: [
+    { id: 'dep-finance', name: 'Finance & Accounts Department', nameAr: 'إدارة المالية والحسابات', type: 'Department', parentId: 'dir-support', head: 'Halima Al-Kindi', headTitle: 'Finance Manager', members: 3, color: '#2E6B4F' },
     { id: 'dep-hr', name: 'Human Resources Department', nameAr: 'إدارة الموارد البشرية', type: 'Department', parentId: 'dir-support', head: 'Bainah Al Yammahi', headTitle: 'HR Manager', members: 2, color: '#005172' },
-    { id: 'dep-it', name: 'IT & System Administration', nameAr: 'إدارة تقنية المعلومات', type: 'Department', parentId: 'dir-support', head: 'Mohammed Arshed', headTitle: 'IT Manager', members: 2, color: '#4B471A' },
-    { id: 'dep-assets', name: 'Asset Management Department', nameAr: 'إدارة الأصول', type: 'Department', parentId: 'dir-support', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#0D9488' },
+    { id: 'dep-it', name: 'IT & System Administration', nameAr: 'إدارة تقنية المعلومات', type: 'Department', parentId: 'dir-support', head: 'Mohammed Arshed', headTitle: 'IT Manager', members: 2, color: '#13262D' },
+    { id: 'dep-assets', name: 'Asset Management Department', nameAr: 'إدارة الأصول', type: 'Department', parentId: 'dir-support', head: 'Omar Zain Al-Din', headTitle: 'Department Head', members: 2, color: '#006B97' },
   ]},
 ];
 
@@ -172,6 +176,8 @@ export default function StrategyManagement() {
   }, [kpis]);
 
   const unreadNotifs = notifs.filter(n => !n.read).length;
+  const riskGoals = goals.filter(g => g.status !== 'Completed' && g.progress < 50);
+  const behindKpis = kpis.filter(k => k.targetValue > 0 && k.currentValue / k.targetValue < 0.7);
 
   const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
   const today = () => new Date().toISOString().slice(0, 10);
@@ -242,7 +248,7 @@ export default function StrategyManagement() {
   const getGoalTitle = (id: string) => goals.find(g => g.id === id)?.title || '—';
 
   const trendIcon = (t: string) => t === 'up' ? '↑' : t === 'down' ? '↓' : '→';
-  const trendColor = (t: string) => t === 'up' ? '#1A6B4A' : t === 'down' ? '#B83030' : '#6E6A28';
+  const trendColor = (t: string) => t === 'up' ? '#2E6B4F' : t === 'down' ? '#A32A22' : '#7A3B15';
 
   const ProgressCircle = ({ pct, color, size = 70 }: { pct: number; color: string; size?: number }) => {
     const r = (size - 10) / 2;
@@ -303,109 +309,36 @@ export default function StrategyManagement() {
         <div style={{ flex: 1, minWidth: 0 }}>
           {/* DASHBOARD */}
           {activeMenu === 'dashboard' && (
-            <>
+            <DashboardSurface><>
               {/* Hero Stats */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, marginBottom: 16 }}>
-                {[
-                  { value: stats.totalGoals, label: 'Total Goals', color: '#005172', icon: <><circle cx="10" cy="10" r="8"/><path d="M10 4v12M4 10h12"/></> },
-                  { value: stats.totalInitiatives, label: 'Initiatives', color: '#006B97', icon: <path d="M4 16 8 4l4 6 4-8 2 14"/> },
-                  { value: stats.totalKPIs, label: 'Total KPIs', color: '#4B471A', icon: <><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8h14"/></> },
-                  { value: stats.completed, label: 'Goals Completed', color: '#1A6B4A', icon: <path d="M9 2 2 10h3v8h10v-8h3L11 2z" strokeLinejoin="round"/> },
-                  { value: `${stats.avgGoalProgress}%`, label: 'Avg Progress', color: '#6E6A28', icon: <><rect x="3" y="10" width="4" height="7" rx="0.5"/><rect x="8.5" y="6" width="4" height="11" rx="0.5"/><rect x="14" y="3" width="4" height="14" rx="0.5"/></> },
-                ].map(s => (
-                  <div key={s.label} style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: '14px 16px', border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)', flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                      <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "'Poppins',sans-serif" }}>{s.label}</div>
-                      <div style={{ width: 32, height: 32, borderRadius: 10, background: `linear-gradient(135deg,${s.color}22,${s.color}44)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <svg viewBox="0 0 20 20" fill="none" stroke={s.color} strokeWidth="1.5" style={{ width: 15, height: 15 }}>{s.icon}</svg>
-                      </div>
-                    </div>
-                    <div style={{ fontSize: 24, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", lineHeight: 1.1 }}>{s.value}</div>
-                  </div>
-                ))}
-              </div>
+              <DepartmentKpiDeck department="Strategy" sources={{goals,initiatives,kpis}}/>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                {/* Goals Progress */}
-                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Strategic Goals Progress</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {goals.slice(0, 5).map(g => (
-                      <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <ProgressCircle pct={g.progress} color={g.progress >= 75 ? '#1A6B4A' : g.progress >= 50 ? '#6E6A28' : '#B83030'} size={50} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.title}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{g.owner} · {g.status}</div>
+              {(riskGoals.length > 0 || behindKpis.length > 0) && <MoreAnalysis>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 12 }}>
+                  {riskGoals.length > 0 && <div className="card" style={{ padding: 14 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Goals behind schedule ({riskGoals.length})</div>
+                    {riskGoals.slice(0, 6).map(g => (
+                      <div key={g.id} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                          <span style={{ fontWeight: 600 }}>{g.title}</span>
+                          <span style={{ color: '#A32A22', fontWeight: 700 }}>{g.progress}%</span>
                         </div>
-                        {statusBadge(g.status)}
+                        <div style={{ color: 'var(--muted)', fontSize: 10 }}>{g.owner} · {g.status}</div>
                       </div>
                     ))}
-                  </div>
-                </div>
-
-                {/* KPI Scorecard */}
-                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> KPI Scorecard</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {kpis.slice(0, 5).map(k => {
-                      const pct = Math.min(100, (k.currentValue / k.targetValue) * 100);
-                      const barColor = pct >= 90 ? '#1A6B4A' : pct >= 70 ? '#6E6A28' : '#B83030';
-                      return (
-                        <div key={k.id}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                            <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>{k.name}</span>
-                            <span style={{ color: barColor, fontWeight: 700 }}>{k.currentValue}/{k.targetValue}{k.unit}</span>
-                          </div>
-                          <div className="prog-bg"><div className="prog-fill" style={{ width: `${pct}%`, height: 5, background: barColor }} /></div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Budget Overview */}
-              <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Budget Overview</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                    <div style={{ textAlign: 'center', padding: 16, background: 'rgba(0,81,114,0.04)', borderRadius: 10 }}>
-                      <div style={{ fontSize: 11, color: '#8A8670' }}>Total Budget</div>
-                      <div style={{ fontSize: 22, fontWeight: 900, color: '#005172', marginTop: 4 }}>AED {stats.totalBudget.toLocaleString()}</div>
-                    </div>
-                    <div style={{ textAlign: 'center', padding: 16, background: 'rgba(168,86,34,0.04)', borderRadius: 10 }}>
-                      <div style={{ fontSize: 11, color: '#8A8670' }}>Total Spent</div>
-                      <div style={{ fontSize: 22, fontWeight: 900, color: '#A85622', marginTop: 4 }}>AED {stats.totalSpent.toLocaleString()}</div>
-                    </div>
-                  </div>
-                  <div style={{ marginTop: 12 }}>
-                    <div className="prog-row">
-                      <div className="prog-header">
-                        <span className="prog-label">Utilization</span>
-                        <span className="prog-val">{Math.round((stats.totalSpent / (stats.totalBudget || 1)) * 100)}%</span>
-                      </div>
-                      <div className="prog-bg">
-                        <div className="prog-fill" style={{ width: `${Math.min(100, (stats.totalSpent / (stats.totalBudget || 1)) * 100)}%`, height: 8, background: 'linear-gradient(90deg, #005172, #A85622)' }} />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Recent Activity */}
-                <div style={{ background: 'rgba(255,255,255,0.78)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', borderRadius: 14, padding: 16, border: '1px solid rgba(161,92,47,0.07)', boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 10, fontFamily: "'Poppins',sans-serif" }}> Recent Activity</div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {auditLogs.slice(0, 5).map(log => (
-                      <div key={log.id} style={{ display: 'flex', gap: 10, fontSize: 11, color: '#8A8670', padding: '6px 0', borderBottom: '1px solid rgba(161,92,47,0.07)' }}>
-                        <span style={{ fontWeight: 700, color: '#A85622', whiteSpace: 'nowrap' }}>{log.action}</span>
-                        <span style={{ flex: 1 }}>{log.details}</span>
-                        <span style={{ color: '#A5A08A', fontSize: 10, whiteSpace: 'nowrap' }}>{log.date}</span>
+                  </div>}
+                  {behindKpis.length > 0 && <div className="card" style={{ padding: 14 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>KPIs below target ({behindKpis.length})</div>
+                    {behindKpis.slice(0, 6).map(k => (
+                      <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                        <span>{k.name}</span>
+                        <span style={{ color: '#A85622', fontWeight: 700, whiteSpace: 'nowrap' }}>{k.currentValue}/{k.targetValue}{k.unit}</span>
                       </div>
                     ))}
-                  </div>
+                  </div>}
                 </div>
-              </div>
-            </>
+              </MoreAnalysis>}
+            </></DashboardSurface>
           )}
 
           {/* STRATEGIC GOALS */}
@@ -441,13 +374,13 @@ export default function StrategyManagement() {
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <ProgressCircle pct={g.progress} color={g.progress >= 75 ? '#1A6B4A' : g.progress >= 50 ? '#6E6A28' : '#B83030'} size={56} />
+                        <ProgressCircle pct={g.progress} color={g.progress >= 75 ? '#2E6B4F' : g.progress >= 50 ? '#7A3B15' : '#A32A22'} size={56} />
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                           {statusBadge(g.status)}
                           {isAdmin && (
                             <div style={{ display: 'flex', gap: 4 }}>
                               <button className="btn-sm" onClick={() => { setEditingId(g.id); setShowForm('goal'); }}></button>
-                              <button className="btn-sm" onClick={() => handleDeleteGoal(g.id)} style={{ color: '#B83030' }}></button>
+                              <button className="btn-sm" onClick={() => handleDeleteGoal(g.id)} style={{ color: '#A32A22' }}></button>
                             </div>
                           )}
                         </div>
@@ -455,7 +388,7 @@ export default function StrategyManagement() {
                     </div>
                     <div className="prog-row" style={{ marginTop: 10 }}>
                       <div className="prog-header"><span className="prog-label">Progress</span><span className="prog-val">{g.progress}%</span></div>
-                      <div className="prog-bg"><div className="prog-fill" style={{ width: `${g.progress}%`, height: 6, background: g.progress >= 75 ? '#1A6B4A' : g.progress >= 50 ? '#6E6A28' : '#B83030' }} /></div>
+                      <div className="prog-bg"><div className="prog-fill" style={{ width: `${g.progress}%`, height: 6, background: g.progress >= 75 ? '#2E6B4F' : g.progress >= 50 ? '#7A3B15' : '#A32A22' }} /></div>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>Aligned with: {g.alignment}</div>
                   </div>
@@ -493,19 +426,19 @@ export default function StrategyManagement() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
                 {[
                   { icon: '', value: stats.totalInitiatives, label: 'Total Initiatives', color: '#005172' },
                   { icon: '', value: stats.initiativesInProgress, label: 'In Progress', color: '#006B97' },
-                  { icon: '', value: stats.initiativesCompleted, label: 'Completed', color: '#1A6B4A' },
+                  { icon: '', value: stats.initiativesCompleted, label: 'Completed', color: '#2E6B4F' },
                 ].map(s => (
-                  <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
+                  <DashboardMetric key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
                     <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.value}</div>
-                    <div className="stat-lbl">{s.label}</div>
-                  </div>
+                    <div data-metric-value className="stat-val" style={{ color: s.color }}>{s.value}</div>
+                    <div data-metric-label className="stat-lbl">{s.label}</div>
+                  </DashboardMetric>
                 ))}
-              </div>
+              </DashboardMetricGrid>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {filteredInitiatives.map(i => {
@@ -529,7 +462,7 @@ export default function StrategyManagement() {
                           {isAdmin && (
                             <div style={{ display: 'flex', gap: 4 }}>
                               <button className="btn-sm" onClick={() => { setEditingId(i.id); setShowForm('initiative'); }}></button>
-                              <button className="btn-sm" onClick={() => handleDeleteInitiative(i.id)} style={{ color: '#B83030' }}></button>
+                              <button className="btn-sm" onClick={() => handleDeleteInitiative(i.id)} style={{ color: '#A32A22' }}></button>
                             </div>
                           )}
                         </div>
@@ -567,25 +500,25 @@ export default function StrategyManagement() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
+              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
                 {[
                   { icon: '', value: stats.totalKPIs, label: 'Total KPIs', color: '#005172' },
-                  { icon: '', value: stats.kpisOnTarget, label: 'On Target', color: '#1A6B4A' },
-                  { icon: '', value: stats.totalKPIs - stats.kpisOnTarget, label: 'Behind Target', color: '#B83030' },
-                  { icon: '', value: `${Math.round((stats.kpisOnTarget / (stats.totalKPIs || 1)) * 100)}%`, label: 'Achievement Rate', color: '#6E6A28' },
+                  { icon: '', value: stats.kpisOnTarget, label: 'On Target', color: '#2E6B4F' },
+                  { icon: '', value: stats.totalKPIs - stats.kpisOnTarget, label: 'Behind Target', color: '#A32A22' },
+                  { icon: '', value: `${Math.round((stats.kpisOnTarget / (stats.totalKPIs || 1)) * 100)}%`, label: 'Achievement Rate', color: '#7A3B15' },
                 ].map(s => (
-                  <div key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
+                  <DashboardMetric key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
                     <div className="stat-icon">{s.icon}</div>
-                    <div className="stat-val" style={{ color: s.color }}>{s.value}</div>
-                    <div className="stat-lbl">{s.label}</div>
-                  </div>
+                    <div data-metric-value className="stat-val" style={{ color: s.color }}>{s.value}</div>
+                    <div data-metric-label className="stat-lbl">{s.label}</div>
+                  </DashboardMetric>
                 ))}
-              </div>
+              </DashboardMetricGrid>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
                 {filteredKPIs.map(k => {
                   const pct = Math.min(100, (k.currentValue / k.targetValue) * 100);
-                  const barColor = pct >= 90 ? '#1A6B4A' : pct >= 70 ? '#6E6A28' : '#B83030';
+                  const barColor = pct >= 90 ? '#2E6B4F' : pct >= 70 ? '#7A3B15' : '#A32A22';
                   return (
                     <div key={k.id} className="card-sm" style={{ borderTop: `3px solid ${barColor}` }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
@@ -634,14 +567,14 @@ export default function StrategyManagement() {
               {[
                 { icon: '', title: 'Goal Achievement Report', desc: 'View comprehensive progress of all strategic goals with status breakdowns and trends.', color: '#005172' },
                 { icon: '', title: 'KPI Performance Report', desc: 'Analyze KPI performance against targets with monthly trend data and achievement rates.', color: '#006B97' },
-                { icon: '', title: 'Department Performance Report', desc: 'Department-level strategy alignment, initiative progress, and contribution analysis.', color: '#4B471A' },
+                { icon: '', title: 'Department Performance Report', desc: 'Department-level strategy alignment, initiative progress, and contribution analysis.', color: '#13262D' },
                 { icon: '', title: 'Initiatives Status Report', desc: 'Detailed status of all strategic initiatives including budget utilization and timelines.', color: '#A85622' },
-                { icon: '', title: 'Budget vs Actual Report', desc: 'Compare planned initiative budgets against actual spending across all departments.', color: '#1A6B4A' },
-                { icon: '', title: 'Executive Summary', desc: 'High-level strategic overview for leadership, stakeholders, and board presentations.', color: '#6E6A28' },
+                { icon: '', title: 'Budget vs Actual Report', desc: 'Compare planned initiative budgets against actual spending across all departments.', color: '#2E6B4F' },
+                { icon: '', title: 'Executive Summary', desc: 'High-level strategic overview for leadership, stakeholders, and board presentations.', color: '#7A3B15' },
                 { icon: '', title: 'Audit Trail Report', desc: 'Complete history of all strategic actions, changes, and approvals with timestamps.', color: '#7A3B15' },
-                { icon: '', title: 'Compliance Report', desc: 'ISO 9001 compliance status, QMS documentation progress, and certification readiness.', color: '#0D9488' },
+                { icon: '', title: 'Compliance Report', desc: 'ISO 9001 compliance status, QMS documentation progress, and certification readiness.', color: '#006B97' },
                 { icon: '', title: 'Export All Reports', desc: 'Download all strategy reports in PDF or Excel format for offline review and distribution.', color: '#C46A35' },
-                { icon: '', title: 'FAC KPI', desc: 'FAC monthly KPI dashboard with achievement tracking, file uploads, and CSV export.', color: '#EA580C' },
+                { icon: '', title: 'FAC KPI', desc: 'FAC monthly KPI dashboard with achievement tracking, file uploads, and CSV export.', color: '#C46A35' },
               ].map(r => (
                 <div key={r.title} className="card-sm" style={{ cursor: 'pointer', textAlign: 'center', padding: 28, borderTop: `3px solid ${r.color}`, transition: 'transform .15s' }}
                   onClick={() => r.title === 'FAC KPI' ? setReportView('fac_kpi') : alert(`Report: ${r.title}\n\n${r.desc}\n\nThis feature will generate a detailed PDF/Excel report.`)}>
@@ -654,8 +587,7 @@ export default function StrategyManagement() {
           )}
           {activeMenu === 'reports' && reportView === 'fac_kpi' && (
             <div>
-              <button onClick={() => setReportView(null)}
-                style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600, marginBottom: 16 }}>&larr; Back to Reports</button>
+              <BackButton label="Back to Reports" onClick={() => setReportView(null)} />
               <KPIReport employees={employees} />
             </div>
           )}
@@ -668,7 +600,7 @@ export default function StrategyManagement() {
                 <div style={{ display: 'flex', gap: 8, fontSize: 10, color: 'var(--muted)', alignItems: 'center' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#A85622' }} /> Directorate</span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#006B97' }} /> Department</span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#6366F1' }} /> Section</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: '#0A3E56' }} /> Section</span>
                 </div>
               </div>
               <div className="card" style={{ padding: 16 }}>
@@ -750,11 +682,11 @@ export default function StrategyManagement() {
 
           {activeMenu === 'calendar' && (
             <CalendarView moduleName="Strategy" lsKey="strategy_calendar" eventTypes={[
-              { type: 'Goal Review', color: '#6366F1', icon: '' },
-              { type: 'Initiative', color: '#0D9488', icon: '' },
-              { type: 'KPI Review', color: '#EA580C', icon: '' },
+              { type: 'Goal Review', color: '#0A3E56', icon: '' },
+              { type: 'Initiative', color: '#006B97', icon: '' },
+              { type: 'KPI Review', color: '#C46A35', icon: '' },
               { type: 'Report', color: '#005172', icon: '' },
-              { type: 'Meeting', color: '#1A6B4A', icon: '' },
+              { type: 'Meeting', color: '#2E6B4F', icon: '' },
             ]} />
           )}
         </div>

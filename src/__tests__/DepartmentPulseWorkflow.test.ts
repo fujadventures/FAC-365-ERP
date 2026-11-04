@@ -1,0 +1,9 @@
+import {describe,expect,it} from 'vitest';
+import {buildManagerSnapshot,validateFilters,type Dataset,type Viewer} from '@/lib/manager-model';
+import {PULSE_FEEDS} from '@/lib/department-pulse';
+const now=new Date('2026-10-24T12:00:00Z');
+const viewer:Viewer={username:'manager',name:'Manager',role:'Manager',dept:'Management',modules:['dashboard','marketing','strategy'],approveModules:[],departmentModules:[{id:'marketing',name:'Marketing Management'}]};
+describe('department workflow review and truthful statuses',()=>{
+ it('flags a pending department workflow without presenting it as an assigned manager decision',()=>{const raw:Dataset=Object.fromEntries([...PULSE_FEEDS.map(f=>f.table),'employees','finance_budgets','strategy_kpis','risks','audit_logs'].map(t=>[t,[]]));raw.marketing_requests=[{id:'request',title:'Department request',status:'Pending Approval',createdAt:'2026-10-23'}];const s=buildManagerSnapshot(raw,validateFilters({period:'2026-10'}),viewer,undefined,now);const p=s.departmentPulse?.[0];expect(p?.workflowPending).toBe(1);expect(p?.approvals).toBe(0);expect(p?.status).toBe('Needs Attention');expect(s.departments[0].status).toBe(p?.status);expect(p?.actions[0].title).toBe('Department request')});
+ it('orders the performance ranking by recorded KPI achievement',()=>{const raw:Dataset={admin_departments:[{id:'a',name:'Department A'},{id:'b',name:'Department B'}],strategy_kpis:[{id:'a',ownerDept:'Department A',year:2026,targetValue:100,currentValue:50},{id:'b',ownerDept:'Department B',year:2026,targetValue:100,currentValue:90}]};const s=buildManagerSnapshot(raw,validateFilters({period:'2026-10'}),viewer,undefined,now);const c=s.charts.find(c=>c.id==='ranking');expect(c?.labels).toEqual(['Department B','Department A']);expect(c?.series[0].values).toEqual([90,50]);expect(c?.departments).toEqual(['b','a'])});
+});

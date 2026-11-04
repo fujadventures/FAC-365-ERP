@@ -3,26 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1 -p 3405",
     "build": "next build",
-    "start": "next start"
+    "start": "next start -H 0.0.0.0 -p 3404",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup-db.ps1"
   },
   "dependencies": {
     "@azure/msal-browser": "^5.17.0",
     "bcryptjs": "^3.0.3",
+    "dompurify": "^3.4.17",
+    "framer-motion": "^13.1.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.23.0",
-    "next": "^16.2.9",
-    "nodemailer": "^9.0.3",
+    "next": "^16.4.3",
+    "nodemailer": "^10.3.1",
     "otplib": "^13.4.1",
-    "pdfjs-dist": "^6.1.200",
+    "pdfjs-dist": "^6.4.299",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "server-only": "^0.0.1",
     "sql.js": "^1.14.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.1",
@@ -30,6 +39,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/sql.js": "^1.4.11",
-    "typescript": "^5"
+    "jsdom": "^30.0.1",
+    "puppeteer-core": "^25.10.0",
+    "typescript": "^5",
+    "vitest": "^4.1.10"
   }
 }

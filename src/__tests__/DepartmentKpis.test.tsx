@@ -1,0 +1,19 @@
+import React from 'react';
+import {afterEach,describe,expect,it} from 'vitest';
+import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import {buildDepartmentMetrics,DEPARTMENT_KPI_RULES,projectKpiRecord,dubaiDate} from '@/lib/department-kpis';
+afterEach(cleanup);
+describe('department KPI record contracts',()=>{
+ it('defines exactly ten distinct indicators for each department',()=>{expect(Object.keys(DEPARTMENT_KPI_RULES)).toHaveLength(25);for(const [name,rules]of Object.entries(DEPARTMENT_KPI_RULES)){expect(rules,name).toHaveLength(10);expect(new Set(rules.map(r=>r.title)).size,name).toBe(10)}});
+ it('distinguishes an absent source, an empty source and zero recorded expenditure',()=>{expect(buildDepartmentMetrics('Finance',{})[0].value).toBeNull();expect(buildDepartmentMetrics('Finance',{budgets:[]})[0].value).toBe(0);expect(buildDepartmentMetrics('Finance',{budgets:[{id:'b',totalAllocated:0}]})[0].value).toBe(0)});
+ it('uses the exact record set for a status card, including case normalization and soft-delete flags',()=>{const metrics=buildDepartmentMetrics('Requests',{requests:[{id:'1',status:'IN_PROGRESS',softDeleted:'0'},{id:'2',status:'Completed'},{id:'3',status:'In Progress',softDeleted:1}]});const m=metrics.find(m=>m.title==='Requests in progress')!;expect(m.value).toBe(1);expect(m.rows.map(r=>r.id)).toEqual(['1'])});
+ it('excludes completed work and future dates from an overdue indicator',()=>{const m=buildDepartmentMetrics('Planner',{tasks:[{id:'late',dueDate:'2026-10-23',status:'In Progress'},{id:'done',dueDate:'2026-10-23',status:'Completed'},{id:'future',dueDate:'2026-10-27',status:'Pending'}]},'2026-10-25')[1];expect(m.value).toBe(1);expect(m.rows[0].id).toBe('late')});
+ it('does not silently sum missing or invalid amounts',()=>{const m=buildDepartmentMetrics('Finance',{budgets:[{id:'a',totalAllocated:50},{id:'b',totalAllocated:''}]})[0];expect(m.value).toBeNull();expect(m.reason).toMatch(/valid amount/)});
+ it('does not project salary, credentials or attachments into detail views',()=>{expect(projectKpiRecord({id:'a',title:'Record',salary:8000,password:'private',attachmentData:'private',apiKey:'private'})).toEqual({id:'a',title:'Record'})});
+ it('uses the Dubai calendar day at a UTC date boundary',()=>{expect(dubaiDate(new Date('2026-10-24T21:00:00Z'))).toBe('2026-10-25')});
+});
+describe('department KPI drill-down',()=>{
+ it('opens matching records, shows record details, updates with source changes and returns focus on Escape',()=>{const {rerender}=render(<DepartmentKpiDeck department="Requests" sources={{requests:[{id:'one',title:'First request',status:'In Progress'},{id:'two',title:'Completed request',status:'Completed'}]}}/>);const card=screen.getByRole('button',{name:/Requests in progress/});card.focus();fireEvent.click(card);let dialog=screen.getByRole('dialog');expect(within(dialog).getByText('First request')).toBeInTheDocument();expect(within(dialog).queryByText('Completed request')).not.toBeInTheDocument();fireEvent.click(within(dialog).getByRole('button',{name:'View record 1'}));expect(within(dialog).getByText('one')).toBeInTheDocument();rerender(<DepartmentKpiDeck department="Requests" sources={{requests:[{id:'one',title:'First request',status:'Completed'}]}}/>);expect(within(screen.getByRole('dialog')).getByText('No records match this indicator.')).toBeInTheDocument();fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'});expect(screen.queryByRole('dialog')).toBeNull();expect(card).toHaveFocus()});
+ it('explains missing data instead of presenting a fake list',()=>{render(<DepartmentKpiDeck department="IT" sources={{}}/>);fireEvent.click(screen.getByRole('button',{name:/High-risk open vulnerabilities/}));expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent(/not connected|unavailable/)});
+});

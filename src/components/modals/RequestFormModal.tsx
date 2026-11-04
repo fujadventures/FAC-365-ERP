@@ -229,7 +229,7 @@ export default function RequestFormModal() {
               {attachments.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {attachments.map((a, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span>📎 {a.name}</span>
-                  <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', fontSize: 12, padding: 0 }}>✕</button>
+                  <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#A32A22', fontSize: 12, padding: 0 }}>✕</button>
                 </div>)}
               </div>}
             </div>

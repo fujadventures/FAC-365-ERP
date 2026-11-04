@@ -123,7 +123,7 @@ export default function KPIReport({ employees }: Props) {
         <button onClick={() => setShowAddKpi(true)}
           style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>+ Add KPI</button>
         <button onClick={exportKpiCsv}
-          style={{ padding: '5px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, background: '#EA580C', color: '#fff' }}>Export CSV</button>
+          style={{ padding: '5px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, background: '#C46A35', color: '#fff' }}>Export CSV</button>
         <label style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>
           + Upload File
           <input type="file" style={{ display: 'none' }} accept=".pdf,.jpg,.png,.doc,.docx,.xlsx,.xls,.csv"
@@ -191,7 +191,7 @@ export default function KPIReport({ employees }: Props) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
         {[
           { label: 'Total KPIs', value: total, color: '#005172' },
-          { label: 'Achieved', value: achieved, color: '#1A6B4A' },
+          { label: 'Achieved', value: achieved, color: '#2E6B4F' },
           { label: 'Not Achieved', value: notAchieved, color: '#C53030' },
           { label: 'Achievement Rate', value: `${rate}%`, color: '#A85622' },
         ].map(k => (
@@ -236,7 +236,7 @@ export default function KPIReport({ employees }: Props) {
                     <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11, color: 'var(--text-sub)' }}>{kpiData.indexOf(k) + 1}</td>
                     <td style={{ padding: '8px 8px', fontSize: 12, fontWeight: 600 }}>{k.name}</td>
                     <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11 }}>{k.owner}</td>
-                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12, fontWeight: 700, color: achieved ? '#1A6B4A' : '#C53030' }}>{`${k.achievement * 100}%`}</td>
+                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12, fontWeight: 700, color: achieved ? '#2E6B4F' : '#C53030' }}>{`${k.achievement * 100}%`}</td>
                     <td style={{ padding: '8px 8px', fontSize: 11, color: 'var(--text-sub)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.evidence}</td>
                     <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11 }}><span style={{ color: k.remarks ? 'var(--text-main)' : 'var(--text-sub)', fontSize: 11 }}>{k.remarks || '-'}</span></td>
                     <td style={{ textAlign: 'center', padding: '8px 6px' }}>

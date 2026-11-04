@@ -123,8 +123,8 @@ export default function AssetQRView() {
 
   const statusBadge = (s: string) => {
     const colors: Record<string, string> = {
-      Active: '#1A6B4A', 'In Use': '#005172', Available: '#0D9488',
-      'In Maintenance': '#EA580C', Damaged: '#C53030', Lost: '#6B7280', Retired: '#6B7280',
+      Active: '#2E6B4F', 'In Use': '#005172', Available: '#006B97',
+      'In Maintenance': '#C46A35', Damaged: '#C53030', Lost: '#6B7280', Retired: '#6B7280',
     };
     return <span style={{ padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: colors[s] || '#6B7280', color: '#fff' }}>{s}</span>;
   };
@@ -217,9 +217,9 @@ export default function AssetQRView() {
             ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {[
-                { label: 'Mark Active', action: 'Active', color: '#1A6B4A' },
+                { label: 'Mark Active', action: 'Active', color: '#2E6B4F' },
                 { label: 'Check Out', action: 'In Use', color: '#005172' },
-                { label: 'Send Maintenance', action: 'Maintenance', color: '#EA580C' },
+                { label: 'Send Maintenance', action: 'Maintenance', color: '#C46A35' },
                 { label: 'Report Damage', action: 'Damaged', color: '#C53030' },
                 { label: 'Retire', action: 'Retired', color: '#6B7280' },
               ].map(btn => (
@@ -269,7 +269,7 @@ export default function AssetQRView() {
           <div style={{ maxHeight: showHistory ? 400 : 200, overflowY: 'auto' }}>
             {(showHistory ? history : history.slice(0, 10)).map((h: any, i: number) => (
               <div key={h.id || i} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: h.action.includes('scanned') ? '#005172' : h.action.includes('Maintenance') ? '#EA580C' : h.action.includes('Damaged') ? '#C53030' : '#9CA3AF', marginTop: 6, flexShrink: 0 }} />
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: h.action.includes('scanned') ? '#005172' : h.action.includes('Maintenance') ? '#C46A35' : h.action.includes('Damaged') ? '#C53030' : '#9CA3AF', marginTop: 6, flexShrink: 0 }} />
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 12, color: '#111827', fontWeight: 500 }}>{h.action}</div>
                   <div style={{ fontSize: 11, color: '#9CA3AF' }}>{h.timestamp} · {h.userName || h.user}</div>

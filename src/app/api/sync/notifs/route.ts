@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { notifications as store } from '../store';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { notifications as store } from '../store';
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);

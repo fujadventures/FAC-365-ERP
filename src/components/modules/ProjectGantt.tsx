@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import type { Project, ProjectTask } from '@/types';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const PROJECT_COLORS = ['#2563EB','#16A34A','#D4A017','#9333EA','#DC2626','#EA580C','#0D9488','#6366F1','#B83030','#005172','#6B7280','#7C3AED'];
+const PROJECT_COLORS = ['#2563EB','#16A34A','#D4A017','#9333EA','#A32A22','#C46A35','#006B97','#0A3E56','#A32A22','#005172','#6B7280','#7C3AED'];
 
 function getProjectColor(index: number): string {
   return PROJECT_COLORS[index % PROJECT_COLORS.length];
@@ -92,8 +92,8 @@ export default function ProjectGantt({
 
   const statusColor = (s: string) => ({
     Draft: '#6B7280', 'Pending Approval': '#D4A017', Approved: '#2563EB',
-    Planning: '#0D9488', 'In Progress': '#16A34A', 'On Hold': '#EA580C',
-    Delayed: '#DC2626', Completed: '#059669', Cancelled: '#6B7280',
+    Planning: '#006B97', 'In Progress': '#16A34A', 'On Hold': '#C46A35',
+    Delayed: '#A32A22', Completed: '#059669', Cancelled: '#6B7280',
   }[s] || '#6B7280');
 
   return (
@@ -131,7 +131,7 @@ export default function ProjectGantt({
                   ))}
                 </div>
                 {/* Today line */}
-                    <div style={{ position: 'absolute', top: 0, bottom: 0, left: daysDiff(minDate, today.toISOString ? today.toISOString().slice(0, 10) : String(today)) * dayWidth, width: 2, background: '#DC2626', zIndex: 3, pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, left: daysDiff(minDate, today.toISOString ? today.toISOString().slice(0, 10) : String(today)) * dayWidth, width: 2, background: '#A32A22', zIndex: 3, pointerEvents: 'none' }} />
               </div>
             </div>
 
@@ -225,7 +225,7 @@ export default function ProjectGantt({
 
       {/* Legend */}
       <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap', fontSize: 10, color: 'var(--text-sub)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: '#DC2626', display: 'inline-block' }} /> Today</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: '#A32A22', display: 'inline-block' }} /> Today</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '8px solid #D4A017', display: 'inline-block' }} /> Milestone</span>
       </div>
     </div>

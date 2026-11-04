@@ -126,7 +126,7 @@ export default function CalendarView({ moduleName, eventTypes, lsKey, initialEve
                 {selectedDate ? `📅 ${selectedDate}` : `📅 ${monthNames[calMonth]} ${calYear}`}
                 <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--text-sub)', marginLeft: 6 }}>({currentEvents.length})</span>
               </div>
-              <button className="btn-sm" style={{ background: '#4B471A', color: '#fff', fontSize: 10 }} onClick={() => { setForm({ title: '', date: todayStr, type: eventTypes[0]?.type || '', description: '' }); setShowForm(true); }}>+ Add Event</button>
+              <button className="btn-sm" style={{ background: '#13262D', color: '#fff', fontSize: 10 }} onClick={() => { setForm({ title: '', date: todayStr, type: eventTypes[0]?.type || '', description: '' }); setShowForm(true); }}>+ Add Event</button>
             </div>
             {currentEvents.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 24, fontSize: 12, color: 'var(--muted)' }}>

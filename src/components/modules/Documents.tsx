@@ -5,7 +5,7 @@ import ModuleHeader from '@/components/ui/ModuleHeader';
 export default function Documents() {
   return (
     <div>
-      <ModuleHeader moduleId="documents" />
+      <ModuleHeader moduleId="document-management" />
 
       {/* Placeholder */}
       <div className="card" style={{ marginTop: 32 }}>

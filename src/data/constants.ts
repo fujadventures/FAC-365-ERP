@@ -22,56 +22,167 @@ const S = {
   report: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-5.2-7-11a7 7 0 0114 0c0 5.8-7 11-7 11z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.4" stroke="currentColor" stroke-width="1.6"/></svg>',
   planner: '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9h18M8 2v3M16 2v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   adv: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 21V4h10l1.5 4H20v9H10l-1.5-4H4" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  budget: '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18" stroke="currentColor" stroke-width="1.8"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2" stroke="currentColor" stroke-width="1.8"/></svg>',
+  cx: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 11l1.8 1.8L15 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Manager Dashboard', labelAr: 'لوحة التحكم', icon: S.dash, color: '#005172', group: 'main' },
-  { id: 'administration', label: 'Administration', labelAr: 'الإدارة', icon: S.admin, color: '#5A5640', group: 'main' },
-  { id: 'strategy', label: 'Strategy & Innovation', labelAr: 'الاستراتيجية', icon: S.strategy, color: '#6366F1', group: 'main' },
+  { id: 'administration', label: 'Administration', labelAr: 'الإدارة', icon: S.admin, color: '#4D5F64', group: 'main' },
+  { id: 'strategy', label: 'Strategy & Innovation', labelAr: 'الاستراتيجية', icon: S.strategy, color: '#0A3E56', group: 'main' },
   { id: 'finance', label: 'Finance & Accounts', labelAr: 'المالية والحسابات', icon: S.finance, color: '#A85622', group: 'main' },
-  { id: 'hr', label: 'Human Resources', labelAr: 'الموارد البشرية', icon: S.hr, color: '#2E8B57', group: 'main' },
-  { id: 'assets', label: 'Asset Management', labelAr: 'إدارة الأصول', icon: S.assets, color: '#7A3B15', group: 'main', children: [
-    { id: 'adventure', label: 'Adventure Equipment', labelAr: 'معدات المغامرات', icon: S.adv },
+  { id: 'hr', label: 'Human Resources', labelAr: 'الموارد البشرية', icon: S.hr, color: '#2E6B4F', group: 'main', children: [
+    { id: 'hr-dashboard', label: 'HR Dashboard', labelAr: 'لوحة الموارد البشرية', icon: S.hr, group: 'main' },
+    { id: 'hr-employees', label: 'Employees', labelAr: 'الموظفون', icon: S.hr, group: 'main' },
+    { id: 'hr-documents', label: 'Documents', labelAr: 'المستندات', icon: S.hr, group: 'main' },
+    { id: 'hr-attendance', label: 'Attendance', labelAr: 'الحضور والغياب', icon: S.hr, group: 'main' },
+    { id: 'hr-leave', label: 'Leave', labelAr: 'الإجازات', icon: S.hr, group: 'main' },
+    { id: 'hr-requests', label: 'Requests', labelAr: 'الطلبات', icon: S.hr, group: 'main' },
+    { id: 'hr-recruitment', label: 'Recruitment', labelAr: 'التوظيف', icon: S.hr, group: 'main' },
+    { id: 'hr-onboarding', label: 'Onboarding', labelAr: 'الإعداد والتأهيل', icon: S.hr, group: 'main' },
+    { id: 'hr-performance', label: 'Performance', labelAr: 'الأداء', icon: S.hr, group: 'main' },
+    { id: 'hr-self-service', label: 'Self-Service', labelAr: 'الخدمة الذاتية', icon: S.hr, group: 'main' },
+    { id: 'hr-payroll', label: 'Payroll', labelAr: 'الرواتب', icon: S.hr, group: 'main' },
+    { id: 'hr-wps', label: 'Payroll & WPS', labelAr: 'حماية الأجور', icon: S.hr, group: 'main' },
+    { id: 'hr-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.hr, group: 'main' },
+    { id: 'hr-calendar', label: 'HR Calendar', labelAr: 'التقويم', icon: S.hr, group: 'main' },
+    { id: 'hr-executive', label: 'Executive View', labelAr: 'تقارير الإدارة', icon: S.hr, group: 'main' },
+    { id: 'hr-budget', label: 'HR Budget', labelAr: 'ميزانية الموارد البشرية', icon: S.hr, group: 'main' },
+    { id: 'hr-users', label: 'Users', labelAr: 'المستخدمون', icon: S.hr, group: 'main' },
+    { id: 'hr-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.hr, group: 'main' },
   ] },
-  { id: 'marketing', label: 'Marketing & Events', labelAr: 'التسويق والفعاليات', icon: S.mkt, color: '#6E6A28', group: 'main' },
-  { id: 'it', label: 'IT & System Admin', labelAr: 'تقنية المعلومات', icon: S.it, color: '#4B471A', group: 'main' },
-  { id: 'destination', label: 'Destination Admin', labelAr: 'إدارة الوجهات', icon: S.dest, color: '#2B6CB0', group: 'main' },
+  { id: 'assets', label: 'Asset Management', labelAr: 'إدارة الأصول', icon: S.assets, color: '#7A3B15', group: 'main' },
+  { id: 'marketing', label: 'Marketing Management', labelAr: 'إدارة التسويق', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="20" height="20"><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9"/></svg>', color: '#7A3B15', group: 'main', children: [
+    { id: 'marketing-dashboard', label: 'Marketing Dashboard', labelAr: 'لوحة التسويق', icon: S.mkt, group: 'main' },
+    { id: 'marketing-campaigns', label: 'Campaigns', labelAr: 'الحملات', icon: S.mkt, group: 'main' },
+    { id: 'marketing-social', label: 'Social Media', labelAr: 'وسائل التواصل', icon: S.mkt, group: 'main' },
+    { id: 'marketing-calendar', label: 'Content Calendar', labelAr: 'تقويم المحتوى', icon: S.mkt, group: 'main' },
+    { id: 'marketing-requests', label: 'Marketing Requests', labelAr: 'طلبات التسويق', icon: S.mkt, group: 'main' },
+    { id: 'marketing-gallery', label: 'Gallery & Media', labelAr: 'المعرض', icon: S.mkt, group: 'main' },
+    { id: 'marketing-budget', label: 'Marketing Budget', labelAr: 'ميزانية التسويق', icon: S.mkt, group: 'main' },
+    { id: 'marketing-expenses', label: 'Marketing Expenses', labelAr: 'مصاريف التسويق', icon: S.mkt, group: 'main' },
+    { id: 'marketing-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.mkt, group: 'main' },
+    { id: 'marketing-reports', label: 'Reports & Analytics', labelAr: 'التقارير', icon: S.mkt, group: 'main' },
+    { id: 'marketing-vendors', label: 'Vendors', labelAr: 'الموردين', icon: S.mkt, group: 'main' },
+    { id: 'marketing-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.mkt, group: 'main' },
+  ] },
+  { id: 'events', label: 'Event Management', labelAr: 'إدارة الفعاليات', icon: S.mkt, color: '#7A3B15', group: 'main', children: [
+    { id: 'events-dashboard', label: 'Events Dashboard', labelAr: 'لوحة الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-all', label: 'All Events', labelAr: 'جميع الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-proposals', label: 'Event Proposals', labelAr: 'مقترحات الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-requests', label: 'Event Requests', labelAr: 'طلبات الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-calendar', label: 'Event Calendar', labelAr: 'تقويم الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-planning', label: 'Event Planning', labelAr: 'تخطيط الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-attendees', label: 'Attendees & Registrations', labelAr: 'الحضور والتسجيل', icon: S.mkt, group: 'main' },
+    { id: 'events-venues', label: 'Venues & Locations', labelAr: 'الأماكن والمواقع', icon: S.mkt, group: 'main' },
+    { id: 'events-vendors', label: 'Event Vendors', labelAr: 'موردو الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-tasks', label: 'Tasks & Run Sheets', labelAr: 'المهام وجداول التشغيل', icon: S.mkt, group: 'main' },
+    { id: 'events-resources', label: 'Resources & Equipment', labelAr: 'الموارد والمعدات', icon: S.mkt, group: 'main' },
+    { id: 'events-logistics', label: 'Logistics', labelAr: 'الخدمات اللوجستية', icon: S.mkt, group: 'main' },
+    { id: 'events-budget', label: 'Event Budget', labelAr: 'ميزانية الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-expenses', label: 'Event Expenses', labelAr: 'مصاريف الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-procurement', label: 'Event Procurement', labelAr: 'مشتريات الفعاليات', icon: S.mkt, group: 'main' },
+    { id: 'events-sponsorships', label: 'Sponsorships', labelAr: 'الرعايات', icon: S.mkt, group: 'main' },
+    { id: 'events-risk', label: 'Risk Register', labelAr: 'سجل المخاطر', icon: S.mkt, group: 'main' },
+    { id: 'events-safety', label: 'Safety & Incidents', labelAr: 'السلامة والحوادث', icon: S.mkt, group: 'main' },
+    { id: 'events-permits', label: 'Permits & Licences', labelAr: 'التصاريح والتراخيص', icon: S.mkt, group: 'main' },
+    { id: 'events-documents', label: 'Documents & Contracts', labelAr: 'المستندات والعقود', icon: S.mkt, group: 'main' },
+    { id: 'events-feedback', label: 'Feedback & Evaluation', labelAr: 'التقييم والملاحظات', icon: S.mkt, group: 'main' },
+    { id: 'events-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.mkt, group: 'main' },
+    { id: 'events-notifications', label: 'Notifications', labelAr: 'الإشعارات', icon: S.mkt, group: 'main' },
+    { id: 'events-reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.mkt, group: 'main' },
+    { id: 'events-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.mkt, group: 'main' },
+    { id: 'events-department-budget', label: 'Department Budget', labelAr: 'ميزانية الإدارة', icon: S.mkt, group: 'main' },
+  ] },
+  { id: 'it', label: 'IT & System Admin', labelAr: 'تقنية المعلومات', icon: S.it, color: '#13262D', group: 'main', children: [
+    { id: 'it-dashboard', label: 'Dashboard', labelAr: 'لوحة المعلومات', icon: S.it, group: 'main' },
+    { id: 'it-tickets', label: 'Tickets', labelAr: 'التذاكر', icon: S.it, group: 'main' },
+    { id: 'it-projects', label: 'Projects', labelAr: 'المشاريع', icon: S.it, group: 'main' },
+    { id: 'it-digital', label: 'Digital', labelAr: 'التحول الرقمي', icon: S.it, group: 'main' },
+    { id: 'it-assets', label: 'Assets', labelAr: 'أصول تقنية المعلومات', icon: S.it, group: 'main' },
+    { id: 'it-security', label: 'Security', labelAr: 'الأمن السيبراني', icon: S.it, group: 'main' },
+    { id: 'it-requests', label: 'Requests', labelAr: 'الطلبات', icon: S.it, group: 'main' },
+    { id: 'it-calendar', label: 'Calendar', labelAr: 'التقويم', icon: S.it, group: 'main' },
+    { id: 'it-notifications', label: 'Notifications', labelAr: 'الإشعارات', icon: S.it, group: 'main' },
+    { id: 'it-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.it, group: 'main' },
+    { id: 'it-reports', label: 'Reports', labelAr: 'التقارير', icon: S.it, group: 'main' },
+    { id: 'it-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.it, group: 'main' },
+  ] },
+  { id: 'destination', label: 'Destination Admin', labelAr: 'إدارة الوجهات', icon: S.dest, color: '#006B97', group: 'main', children: [
+    { id: 'destination-dashboard', label: 'Dashboard', labelAr: 'لوحة التحكم', icon: S.dest, group: 'main' },
+    { id: 'destination-destinations', label: 'Destinations', labelAr: 'الوجهات', icon: S.dest, group: 'main' },
+    { id: 'destination-rangers', label: 'Rangers', labelAr: 'الحراس', icon: S.dest, group: 'main' },
+    { id: 'destination-maintenance', label: 'Maintenance', labelAr: 'الصيانة', icon: S.dest, group: 'main' },
+    { id: 'destination-modifications', label: 'Modifications & Improvements', labelAr: 'التعديلات والتحسينات', icon: S.dest, group: 'main' },
+    { id: 'destination-inspections', label: 'Inspections', labelAr: 'التفتيش', icon: S.dest, group: 'main' },
+    { id: 'destination-assets', label: 'Assets & Facilities', labelAr: 'الأصول والمرافق', icon: S.dest, group: 'main' },
+    { id: 'destination-finance', label: 'Finance & Charges', labelAr: 'المالية والمصروفات', icon: S.dest, group: 'main' },
+    { id: 'destination-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.dest, group: 'main' },
+    { id: 'destination-calendar', label: 'Calendar', labelAr: 'التقويم', icon: S.dest, group: 'main' },
+    { id: 'destination-documents', label: 'Documents', labelAr: 'المستندات', icon: S.dest, group: 'main' },
+    { id: 'destination-warnings', label: 'Warnings & Safety', labelAr: 'التحذيرات والسلامة', icon: S.dest, group: 'main' },
+    { id: 'destination-fines', label: 'Fines & Penalties', labelAr: 'الغرامات والعقوبات', icon: S.dest, group: 'main' },
+    { id: 'destination-contractors', label: 'Contractors & Suppliers', labelAr: 'المقاولون والموردون', icon: S.dest, group: 'main' },
+    { id: 'destination-inventory', label: 'Inventory & Spare Parts', labelAr: 'المخزون وقطع الغيار', icon: S.dest, group: 'main' },
+    { id: 'destination-incidents', label: 'Incidents & Corrective Actions', labelAr: 'الحوادث والإجراءات التصحيحية', icon: S.dest, group: 'main' },
+    { id: 'destination-reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.dest, group: 'main' },
+    { id: 'destination-notifications', label: 'Notifications', labelAr: 'الإشعارات', icon: S.dest, group: 'main' },
+    { id: 'destination-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.dest, group: 'main' },
+  ] },
   { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: S.explore, color: '#C46A35', group: 'main' },
-  { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: S.training, color: '#0D9488', group: 'main' },
-  { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: S.projects, color: '#006B97', group: 'main' },
-  { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#0D9488', group: 'main' },
-  { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: S.requests, color: '#0D9488', group: 'system' },
-  { id: 'admin', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#B83030', group: 'system' },
-  { id: 'employee-strategy', label: 'My Strategy', labelAr: 'استراتيجيتي', icon: S.emp, color: '#6366F1', group: 'system' },
-  { id: 'designers', label: 'Design Studio', labelAr: 'استوديو التصميم', icon: S.design, color: '#6366F1', group: 'system' },
-  { id: 'photographers', label: 'Photography Unit', labelAr: 'وحدة التصوير', icon: S.photo, color: '#0D9488', group: 'system' },
-  { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#6B46C1', group: 'system' },
-  { id: 'work-report', label: 'Work Reports', labelAr: 'تقارير العمل', icon: S.report, color: '#0D9488', group: 'system' },
+  { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: S.training, color: '#006B97', group: 'main' },
+  { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: S.projects, color: '#006B97', group: 'main', children: [
+    { id: 'projects-myprojects', label: 'My Projects', labelAr: 'مشاريعي', icon: S.projects, group: 'main' },
+    { id: 'projects-mytasks', label: 'My Tasks', labelAr: 'مهامي', icon: S.projects, group: 'main' },
+    { id: 'projects-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.projects, group: 'main' },
+  ] },
+  { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#006B97', group: 'main' },
+  { id: 'adventure', label: 'Adventure Equipment', labelAr: 'معدات المغامرات', icon: S.adv, color: '#C46A35', group: 'main' },
+  { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: S.requests, color: '#006B97', group: 'system' },
+  { id: 'employee-strategy', label: 'My Strategy', labelAr: 'استراتيجيتي', icon: S.emp, color: '#0A3E56', group: 'system' },
+  { id: 'designers', label: 'Design Studio', labelAr: 'استوديو التصميم', icon: S.design, color: '#0A3E56', group: 'system' },
+  { id: 'photographers', label: 'Photography Unit', labelAr: 'وحدة التصوير', icon: S.photo, color: '#006B97', group: 'system' },
+  { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#13262D', group: 'system' },
+  { id: 'work-report', label: 'Work Reports', labelAr: 'تقارير العمل', icon: S.report, color: '#006B97', group: 'system' },
+  { id: 'my-work-reports', label: 'My Work Reports', labelAr: 'تقاريري', icon: S.report, color: '#005172', group: 'system' },
   { id: 'planner', label: 'My To-Do & Planner', labelAr: 'مخططي', icon: S.planner, color: '#005172', group: 'system' },
   { id: 'procurement', label: 'Procurement', labelAr: 'المشتريات', icon: S.finance, color: '#A85622', group: 'system' },
-  { id: 'accounting', label: 'Accounting', labelAr: 'المحاسبة', icon: S.finance, color: '#1A6B4A', group: 'system' },
+  { id: 'accounting', label: 'Accounting', labelAr: 'المحاسبة', icon: S.finance, color: '#2E6B4F', group: 'system' },
   { id: 'lpo-system', label: 'LPO System', labelAr: 'نظام أمر الشراء', icon: S.finance, color: '#A85622', group: 'system' },
+  { id: 'client-experience', label: 'Customer Experience', labelAr: 'تجربة العملاء', icon: S.cx, color: '#006B97', group: 'system' },
+  { id: 'reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.report, color: '#006B97', group: 'system' },
+  { id: 'employee-management', label: 'Employee Management', labelAr: 'إدارة الموظفين', icon: S.hr, color: '#2E6B4F', group: 'system' },
+  { id: 'budget-management', label: 'Budget Management', labelAr: 'إدارة الميزانية', icon: S.budget, color: '#A85622', group: 'system' },
+  { id: 'device-management', label: 'Device Management', labelAr: 'إدارة الأجهزة', icon: S.it, color: '#13262D', group: 'system' },
+  { id: 'help-desk', label: 'Help Desk', labelAr: 'مكتب المساعدة', icon: S.services, color: '#4D5F64', group: 'system' },
+  { id: 'document-management', label: 'Documents', labelAr: 'إدارة المستندات', icon: S.requests, color: '#006B97', group: 'system' },
+  { id: 'official-letters', label: 'Official Letters', labelAr: 'الرسائل الرسمية', icon: S.admin, color: '#A32A22', group: 'system' },
+  { id: 'notifications-center', label: 'Notifications Center', labelAr: 'مركز الإشعارات', icon: S.mkt, color: '#7A3B15', group: 'system' },
+  { id: 'admin-panel', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#005172', group: 'system' },
+  { id: 'vat', label: 'VAT Compliance', labelAr: 'الامتثال لضريبة القيمة المضافة', icon: S.finance, color: '#A85622', group: 'system' },
+  { id: 'payroll', label: 'Payroll & WPS', labelAr: 'الرواتب ونظام حماية الأجور', icon: S.hr, color: '#2E6B4F', group: 'system' },
+  { id: 'crm', label: 'CRM Pipeline', labelAr: 'إدارة علاقات العملاء', icon: S.mkt, color: '#7A3B15', group: 'system' },
 ];
 
 export const DEPT_COLORS: Record<string, string> = {
   Management: '#A85622',
-  Finance: '#1A6B4A',
-  Marketing: '#6E6A28',
-  Rangers: '#4B471A',
+  Finance: '#2E6B4F',
+  Marketing: '#7A3B15',
+  Rangers: '#13262D',
   Training: '#005172',
-  Permits: '#EA580C',
-  IT: '#4B471A',
-  Projects: '#DC2626',
-  Strategy: '#6366F1',
-  Assets: '#0D9488',
-  Support: '#64748B',
-  Administration: '#5A5640',
+  Permits: '#C46A35',
+  IT: '#13262D',
+  Projects: '#A32A22',
+  Strategy: '#0A3E56',
+  Assets: '#006B97',
+  Support: '#4D5F64',
+  Administration: '#4D5F64',
   Exploration: '#C46A35',
-  Designers: '#8B5CF6',
-  Photographers: '#F59E0B',
-  Services: '#14B8A6',
-  Destination: '#2B6CB0',
-  HR: '#2E8B57',
+  Designers: '#7A3B15',
+  Photographers: '#C2A96B',
+  Services: '#2E6B4F',
+  Destination: '#006B97',
+  HR: '#2E6B4F',
 };
 
 export const ACCESS_LVLS: Record<string, string> = {
@@ -87,6 +198,7 @@ export const MODULE_ICONS: Record<string, string> = {
   destination: S.dest, strategy: S.strategy, it: S.it,
   requests: S.requests, services: S.services, adventure: S.adv,
   admin: S.admin, 'employee-strategy': S.emp,
+  'client-experience': S.cx,
 };
 
 export const DEPT_TO_MODULE: Record<string, string> = {
@@ -106,24 +218,43 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   'Adventure Equipment': 'adventure',
   Permits: 'services',
   Rangers: 'destination',
-  Management: 'admin',
+  Management: 'administration',
   HR: 'hr',
   'Human Resources': 'hr',
   Designers: 'designers',
   Photographers: 'photographers',
   KPI: 'kpi',
+  Maintenance: 'assets',
+  Procurement: 'procurement',
+  Accounting: 'accounting',
+  'Customer Experience': 'client-experience',
+  Events: 'events',
 };
 
+// Personal workspace: available to every employee regardless of department.
+// Department screens are granted only through DEPT_TO_MODULE so an employee
+// never sees another department's module door. Company-wide reporting stays
+// with Manager / Super Admin.
+const EMPLOYEE_BASE_MODULES = [
+  'dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report',
+  'my-work-reports', 'planner', 'my-budget',
+];
+
 export function getAllowedModules(dept: string, role: string): string[] {
-  const allIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
+  const allIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.flatMap(c => [c.id, ...(c.children?.map(gc => gc.id) ?? [])]) ?? [])]);
   if (role === 'Super Admin' || role === 'admin' || role === 'Manager') return allIds;
-  const modules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'planner', 'reports', 'procurement', 'accounting', 'lpo-system'];
+  const modules = [...EMPLOYEE_BASE_MODULES];
   const deptModule = DEPT_TO_MODULE[dept];
-  if (deptModule) modules.push(deptModule);
-  return modules;
+  if (deptModule) {
+    modules.push(deptModule);
+    // Sub-navigation ids of the department module (children are deep-linkable).
+    const parent = NAV_ITEMS.find(n => n.id === deptModule);
+    for (const c of parent?.children ?? []) modules.push(c.id);
+  }
+  return [...new Set(modules)];
 }
 
-export function findNavItem(id: string): NavItem {
+export function findNavItem(id: string): NavItem | null {
   for (const item of NAV_ITEMS) {
     if (item.id === id) return item;
     if (item.children) {
@@ -131,7 +262,7 @@ export function findNavItem(id: string): NavItem {
       if (child) return { ...item, ...child, color: item.color, group: item.group };
     }
   }
-  return { id: id as any, label: id, labelAr: id, icon: '', color: '#005172', group: '' };
+  return null;
 }
 
 export const MODULE_LABELS: Record<string, string> = {
@@ -153,10 +284,12 @@ export const MODULE_LABELS: Record<string, string> = {
   kpi: 'KPI Management',
   planner: 'My To-Do & Planner',
   'work-report': 'Work Reports',
+  'my-work-reports': 'My Work Reports',
   reports: 'Reports',
   procurement: 'Procurement',
   accounting: 'Accounting',
   'lpo-system': 'LPO System',
+  'client-experience': 'Customer Experience',
 };
 
 export const ASSET_CATS = [

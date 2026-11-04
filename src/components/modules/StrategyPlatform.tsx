@@ -11,20 +11,25 @@ import {
 import type { StrategyGoal, StrategyInitiative, StrategyKPI, StrategyNotification, AuditLogEntry, GoalStatus } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import KPIReport from '@/components/ui/KPIReport';
+import { BackButton } from '@/components/ui/Breadcrumbs';
+import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import { DashboardSurface, MoreAnalysis } from '@/components/ui/DashboardPrimitives';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
+import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import { OPS_FRAMEWORK_SEED } from '@/data/ops_framework';
 
-type MenuId = 'dashboard' | 'strategic' | 'goals' | 'initiatives' | 'kpis' | 'organization' | 'operations' | 'processes' | 'improvement' | 'excellence' | 'risks' | 'digital' | 'innovation' | 'maturity' | 'compliance' | 'reports' | 'calendar' | 'evidence';
+type MenuId = 'dashboard' | 'strategic' | 'goals' | 'initiatives' | 'kpis' | 'organization' | 'operations' | 'processes' | 'improvement' | 'excellence' | 'risks' | 'digital' | 'innovation' | 'maturity' | 'compliance' | 'reports' | 'calendar' | 'evidence' | 'my-budget';
 
-const BRAND = { burnt: '#A85622', olive: '#4B471A', teal: '#005172', beige: '#DAD7CB', navy: '#1E293B', slate: '#334155', crimson: '#B83030', amber: '#EA580C', green: '#1A6B4A', indigo: '#6366F1' };
+const BRAND = { burnt: '#A85622', olive: '#13262D', teal: '#005172', beige: '#DAD7CB', navy: '#1E293B', slate: '#334155', crimson: '#A32A22', amber: '#C46A35', green: '#2E6B4F', indigo: '#0A3E56' };
 
 const SC: Record<string, string> = {
-  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#1A6B4A', 'On Hold': '#B83030',
-  'Draft': '#6B7280', 'Under Review': '#EA580C', 'Approved': '#005172', 'Archived': '#6B7280',
-  'Critical': '#B83030', 'High': '#EA580C', 'Medium': '#6E6A28', 'Low': '#6B7280',
-  'Green': '#1A6B4A', 'Yellow': '#EA580C', 'Red': '#B83030',
-  'Submitted': '#6366F1', 'Evaluation': '#EA580C', 'Implementation': '#005172', 'Closure': '#1A6B4A',
+  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#2E6B4F', 'On Hold': '#A32A22',
+  'Draft': '#6B7280', 'Under Review': '#C46A35', 'Approved': '#005172', 'Archived': '#6B7280',
+  'Critical': '#A32A22', 'High': '#C46A35', 'Medium': '#7A3B15', 'Low': '#6B7280',
+  'Green': '#2E6B4F', 'Yellow': '#C46A35', 'Red': '#A32A22',
+  'Submitted': '#0A3E56', 'Evaluation': '#C46A35', 'Implementation': '#005172', 'Closure': '#2E6B4F',
 };
 const hc = (s: string) => SC[s] || '#6B7280';
 
@@ -52,12 +57,28 @@ const MENU: { id: MenuId; l: string; group: string; icon: string }[] = [
   { id: 'compliance', l: 'Compliance & Audit', group: 'reports', icon: '\u2705' },
   { id: 'reports', l: 'Reports & Analytics', group: 'reports', icon: '\uD83D\uDCD1' },
   { id: 'calendar', l: 'Calendar', group: 'reports', icon: '\uD83D\uDCC5' },
+{id:'my-budget',l:'My Budget',group:'main',icon:'◫'},
 ];
 
 const GROUP_LABELS: Record<string, string> = {
   main: 'Home', planning: 'Strategic Planning', org: 'Organization',
   excellence: 'Excellence & Risk', reports: 'Reports',
 };
+
+/* Screens grouped as tabs inside one sidebar entry. */
+const MENU_TABS: Partial<Record<MenuId, { id: MenuId; label: string }[]>> = {
+  dashboard: [{ id: 'dashboard', label: 'Manager Dashboard' }, { id: 'calendar', label: 'Calendar' }],
+  strategic: [{ id: 'strategic', label: 'Plan Overview' }, { id: 'goals', label: 'Goals' }, { id: 'initiatives', label: 'Initiatives' }],
+  kpis: [{ id: 'kpis', label: 'KPI Management' }, { id: 'evidence', label: 'Department KPIs' }],
+  organization: [{ id: 'organization', label: 'Org Structure' }, { id: 'operations', label: 'Operations' }, { id: 'processes', label: 'Processes' }],
+  improvement: [{ id: 'improvement', label: 'Improvement' }, { id: 'innovation', label: 'Innovation' }],
+  risks: [{ id: 'risks', label: 'Risk Management' }, { id: 'compliance', label: 'Compliance & Audit' }],
+  reports: [{ id: 'reports', label: 'Reports & Analytics' }, { id: 'maturity', label: 'Maturity Assessment' }],
+};
+
+const MENU_PARENT: Partial<Record<MenuId, MenuId>> = Object.fromEntries(
+  Object.entries(MENU_TABS).flatMap(([parent, tabs]) => (tabs ?? []).map(t => [t.id, parent as MenuId])),
+) as Partial<Record<MenuId, MenuId>>;
 
 function num(n: number) { return n.toLocaleString('en-US'); }
 function nv(v: any, f = 0) { return typeof v === 'number' ? v : f; }
@@ -83,7 +104,7 @@ const PctCircle = ({ pct, color, size = 56, strokeW = 4 }: { pct: number; color:
 
 const Tbl = ({ h, rows }: { h: string[]; rows: any[][] }) => (
   <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-    <thead><tr style={{ background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.navy})`, color: '#fff' }}>{h.map(hh => <th key={hh} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{hh}</th>)}</tr></thead>
+    <thead><tr>{h.map(hh => <th key={hh} style={{ padding: '7px 10px', textAlign: 'left', fontWeight: 600 }}>{hh}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>{r.map((c: any, j: number) => <td key={j} style={{ padding: '6px 10px' }}>{c}</td>)}</tr>)}</tbody>
   </table></div>
 );
@@ -333,7 +354,7 @@ export default function StrategyPlatform() {
               <span style={{ fontWeight: 600 }}>{f.name}</span>
               <span style={{ color: 'var(--text-sub)', fontSize: 9 }}>{f.date}</span>
             </div>
-            <button style={{ background: '#fee2e2', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 9, color: '#B83030', cursor: 'pointer' }}
+            <button style={{ background: '#fee2e2', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 9, color: '#A32A22', cursor: 'pointer' }}
               onClick={() => { delAttachment(attachModal.key.split('_')[0], attachModal.key.split('_')[1], i); }}>×</button>
           </div>)}
         {excelPreview?.key === attachModal.key && <div style={{ marginTop: 8, padding: 8, background: '#f0fdf4', borderRadius: 6, fontSize: 10 }}>
@@ -375,7 +396,7 @@ export default function StrategyPlatform() {
           </label>
           {files.map((f, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
             <span style={{ fontWeight: 600 }}>{f.name}</span>
-            <button style={{ background: '#fee2e2', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 9, color: '#B83030', cursor: 'pointer' }}
+            <button style={{ background: '#fee2e2', border: 'none', borderRadius: 4, padding: '2px 6px', fontSize: 9, color: '#A32A22', cursor: 'pointer' }}
               onClick={() => delAttachment(attachKey.split('_')[0], attachKey.split('_')[1], i)}>×</button>
           </div>)}
         </div>}
@@ -404,18 +425,16 @@ export default function StrategyPlatform() {
       case 'compliance': return <ComplianceView />;
       case 'reports': return <ReportsView />;
       case 'evidence': return <KPIEvidenceView />;
-      case 'calendar': return <CalendarView moduleName="Strategy" lsKey="strat_calendar" eventTypes={[{ type: 'Review', color: '#005172', icon: '' }, { type: 'Deadline', color: '#C53030', icon: '' }, { type: 'KPI Review', color: '#6366F1', icon: '' }, { type: 'Audit', color: '#1A6B4A', icon: '' }]} />;
+      case 'calendar': return <CalendarView moduleName="Strategy" lsKey="strat_calendar" eventTypes={[{ type: 'Review', color: '#005172', icon: '' }, { type: 'Deadline', color: '#C53030', icon: '' }, { type: 'KPI Review', color: '#0A3E56', icon: '' }, { type: 'Audit', color: '#2E6B4F', icon: '' }]} />;
+      case 'my-budget': return <EnterpriseBudgetModule noHeader department="Strategy" />;
       default: return null;
     }
   };
 
   /* ====== EXECUTIVE VISION DASHBOARD ====== */
   function ExecutiveDashboardView() {
-    const alerts = [
-      ...goals.filter(g => g.status === 'On Hold').map(g => ({ l: g.title, v: 'On Hold', s: 'Warning' })),
-      ...kpis.filter(k => k.achievementPct < 50).map(k => ({ l: k.name, v: k.achievementPct + '%', s: 'Critical' })),
-      ...risks.filter(r => r.level === 'Critical').map(r => ({ l: r.name, s: 'Critical', v: r.level })),
-    ].slice(0, 6);
+    const riskGoals = goals.filter(g => g.status !== 'Completed' && g.progress < 50);
+    const behindKpis = kpis.filter(k => k.targetValue > 0 && k.currentValue / k.targetValue < 0.7);
 
     const overdueCount = kpis.filter(k => {
       if (!k.frequency) return false;
@@ -427,160 +446,56 @@ export default function StrategyPlatform() {
       return nextDue < new Date();
     }).length;
 
-    const dueReadings = kpis.slice(0, 8).map(k => {
+    const dueReadings = kpis.map(k => {
       const freqMap: Record<string, number> = { Monthly: 30, Quarterly: 90, Semiannually: 180, Annually: 360 };
       const days = freqMap[k.frequency] || 90;
       const last = k.lastReading || k.createdAt || today();
       const next = new Date(last);
       next.setDate(next.getDate() + days);
-      const isOverdue = next < new Date();
-      return { kpi: k, nextDate: next.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), isOverdue };
-    });
+      return { kpi: k, next, isOverdue: next < new Date() };
+    }).sort((a, b) => a.next.getTime() - b.next.getTime()).slice(0, 6);
 
-    const orgUnits = [
-      { name: 'Strategy & Innovation', score: kpis.filter(k => k.ownerDept === 'strategy' || k.ownerDept === 'Strategy').length ? Math.round(kpis.filter(k => k.ownerDept === 'strategy' || k.ownerDept === 'Strategy').reduce((s, k) => s + k.achievementPct, 0) / kpis.filter(k => k.ownerDept === 'strategy' || k.ownerDept === 'Strategy').length) : 0, color: BRAND.teal, icon: '\u25C6' },
-      { name: 'Operations', score: kpis.filter(k => k.ownerDept === 'operations' || k.ownerDept === 'Operations').length ? Math.round(kpis.filter(k => k.ownerDept === 'operations' || k.ownerDept === 'Operations').reduce((s, k) => s + k.achievementPct, 0) / kpis.filter(k => k.ownerDept === 'operations' || k.ownerDept === 'Operations').length) : 0, color: BRAND.burnt, icon: '\u2699' },
-      { name: 'Infrastructure Development', score: kpis.filter(k => k.ownerDept === 'IT' || k.ownerDept === 'Assets').length ? Math.round(kpis.filter(k => k.ownerDept === 'IT' || k.ownerDept === 'Assets').reduce((s, k) => s + k.achievementPct, 0) / kpis.filter(k => k.ownerDept === 'IT' || k.ownerDept === 'Assets').length) : 0, color: BRAND.olive, icon: '\uD83C\uDFD7' },
-      { name: 'Support Services', score: kpis.filter(k => k.ownerDept === 'HR' || k.ownerDept === 'Finance').length ? Math.round(kpis.filter(k => k.ownerDept === 'HR' || k.ownerDept === 'Finance').reduce((s, k) => s + k.achievementPct, 0) / kpis.filter(k => k.ownerDept === 'HR' || k.ownerDept === 'Finance').length) : 0, color: BRAND.indigo, icon: '\uD83C\uDFDB' },
-    ];
-
-    return <div style={{ fontFamily: FONT }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>Organization Employee Dashboard</div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: BRAND.teal }}>Fujairah Adventure Center</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>Welcome, {currentUser?.name} — Strategic Performance at a Glance</div>
-        </div>
-        <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
-          <div style={{ textAlign: 'center' }}>
-            <PctCircle pct={commitIdx} color={BRAND.teal} size={72} strokeW={5} />
-            <div style={{ fontSize: 8, fontWeight: 700, color: BRAND.teal, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Vision Achievement Commitment Index</div>
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <PctCircle pct={visionIdx} color={BRAND.indigo} size={72} strokeW={5} />
-            <div style={{ fontSize: 8, fontWeight: 700, color: BRAND.indigo, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Vision Achievement Index</div>
-          </div>
-        </div>
-      </div>
-
-
-      <div className="card" style={{ padding: 16, marginBottom: 16, background: `linear-gradient(135deg, ${BRAND.teal}06, ${BRAND.burnt}04)`, border: `1px solid ${BRAND.beige}`, position: 'relative', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-          {[
-            { l: 'Founding Year', v: '2017', c: BRAND.teal },
-            { l: 'Human Capital', v: STRATEGY_USERS.length + 16, c: BRAND.teal },
-            { l: 'Completed Initiatives', v: gStats.done, c: BRAND.green },
-            { l: 'Strategic KPIs', v: kStats.total, c: BRAND.indigo },
-            { l: 'Active Goals', v: gStats.ip, c: BRAND.burnt },
-            { l: 'Active Initiatives', v: iStats.ip, c: '#0D9488' },
-          ].map(s => (
-            <div key={s.l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', background: 'rgba(255,255,255,0.7)', borderRadius: 8, border: `1px solid ${BRAND.beige}` }}>
-              <span style={{ fontSize: 16, fontWeight: 900, color: s.c }}>{s.v}</span>
-              <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{s.l}</span>
-            </div>
-          ))}
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 10, color: 'var(--text-sub)', lineHeight: 1.5 }}>
-          <div style={{ background: 'rgba(255,255,255,0.5)', padding: 8, borderRadius: 6 }}><strong style={{ color: BRAND.teal }}>Vision:</strong> To be a global destination for sustainable adventure tourism.</div>
-          <div style={{ background: 'rgba(255,255,255,0.5)', padding: 8, borderRadius: 6 }}><strong style={{ color: BRAND.olive }}>Mission:</strong> Empower the community through adventure sports with safe, specialized infrastructure.</div>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {orgUnits.map(u => (
-          <div key={u.name} className="card" style={{ padding: 14, borderTop: `3px solid ${u.color}` }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <div style={{ fontSize: 12, fontWeight: 700 }}>{u.name}</div>
-              <div style={{ width: 28, height: 28, borderRadius: 8, background: u.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', color: u.color }}>
-                {u.name === 'Strategy & Innovation' && <Target size={16} />}
-                {u.name === 'Operations' && <Activity size={16} />}
-                {u.name === 'Infrastructure Development' && <Building2 size={16} />}
-                {u.name === 'Support Services' && <Users size={16} />}
-              </div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <PctCircle pct={u.score} color={u.color} size={40} />
-              <div style={{ fontSize: 9, color: 'var(--text-sub)', lineHeight: 1.4 }}>
-                <div>KPIs: {kpis.filter(k => k.ownerDept === u.name.split(' ')[0].toLowerCase() || k.ownerDept === u.name).length}</div>
-                <div>Processes: {processes.filter(p => p.dept === u.name || p.dept === u.name.split(' ')[0]).length}</div>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Progress by Category</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {[
-              { l: 'Human Capital', v: gStats.avgP, c: BRAND.teal },
-              { l: 'Unit Goals', v: goals.length ? Math.round(goals.filter(g => g.status === 'In Progress').length / goals.length * 100) : 0, c: BRAND.indigo },
-              { l: 'Services', v: improvements.length ? Math.round(improvements.filter(i => i.status === 'Closure').length / improvements.length * 100) : 0, c: BRAND.burnt },
-              { l: 'Processes', v: processes.length ? Math.round(processes.reduce((s, p) => s + p.efficiency, 0) / processes.length) : 0, c: BRAND.olive },
-            ].map(cat => (
-              <div key={cat.l} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-sub)', marginBottom: 6 }}>{cat.l}</div>
-                <PctCircle pct={Math.round(cat.v)} color={cat.c} size={48} />
+    return <DashboardSurface>
+      <DepartmentKpiDeck department="Strategy" sources={{ goals, initiatives, kpis }} />
+      {(riskGoals.length > 0 || behindKpis.length > 0 || dueReadings.length > 0) && <MoreAnalysis>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 12 }}>
+          {riskGoals.length > 0 && <div className="card" style={{ padding: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Goals behind schedule ({riskGoals.length})</div>
+            {riskGoals.slice(0, 6).map(g => (
+              <div key={g.id} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontWeight: 600 }}>{g.title}</span>
+                  <span style={{ color: '#A32A22', fontWeight: 700 }}>{g.progress}%</span>
+                </div>
+                <div style={{ color: 'var(--muted)', fontSize: 10 }}>{g.owner} · {g.status}</div>
               </div>
             ))}
-          </div>
-        </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <div className="section-label" style={{ margin: 0 }}>Due KPI Readings</div>
-            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff' }} onClick={() => setReadingDrawer(true)}><Plus size={12} /> Add Reading</button>
-          </div>
-          <div style={{ fontSize: 9, color: 'var(--muted)', marginBottom: 6 }}>Overdue: {overdueCount} · {dueReadings.length} upcoming</div>
-          <div style={{ maxHeight: 180, overflow: 'auto' }}>
-            <Tbl h={['Status', 'Next Reading', 'Freq', 'Type', 'KPI Name']}
-              rows={dueReadings.map(dr => [
-                <span key="s" style={{ color: dr.isOverdue ? BRAND.crimson : BRAND.green, fontSize: 9, fontWeight: 700 }}>{dr.isOverdue ? 'Overdue' : 'Upcoming'}</span>,
-                dr.nextDate,
-                dr.kpi.frequency || 'Quarterly',
-                dr.kpi.unit === '%' ? 'Efficiency' : dr.kpi.unit === 'AED' ? 'Financial' : 'Operational',
-                <span style={{ fontSize: 9 }}>{dr.kpi.name.slice(0, 25)}</span>,
-              ])} />
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Department Performance</div>
-          {STRATEGY_DEPARTMENTS.sort((a, b) => {
-            const aKpis = kpis.filter(k => k.ownerDept === a.id); const bKpis = kpis.filter(k => k.ownerDept === b.id);
-            const aAvg = aKpis.length ? Math.round(aKpis.reduce((s, k) => s + k.achievementPct, 0) / aKpis.length) : 0;
-            const bAvg = bKpis.length ? Math.round(bKpis.reduce((s, k) => s + k.achievementPct, 0) / bKpis.length) : 0;
-            return bAvg - aAvg;
-          }).slice(0, 6).map(d => {
-            const dKpis = kpis.filter(k => k.ownerDept === d.id);
-            const avg = dKpis.length ? Math.round(dKpis.reduce((s, k) => s + k.achievementPct, 0) / dKpis.length) : 0;
-            return <div key={d.id} className="project-row">
-                <div className="project-top"><span className="project-name">{d.name}</span><span className="project-pct">{avg}%</span></div>
-                <div className="bar-track"><div className="bar-fill" style={{width:avg+'%',background:avg>=75?'#1A6B4A':avg>=50?'#EA580C':'#B83030'}}></div></div>
-              </div>;
-          })}
-        </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Alerts & Risks</div>
-          {alerts.length === 0 ? <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-sub)', fontSize: 12 }}>No critical alerts</div> :
-            alerts.map((a, i) => <div key={i} className="list-item" style={{ padding: '8px 10px', marginBottom: 6, borderRadius: 8, border: `1px solid ${a.s === 'Critical' ? 'rgba(184,48,48,0.2)' : 'rgba(234,88,12,0.2)'}`, background: 'transparent' }}>
-              <div className="list-icon" style={{background:a.s==='Critical'?'#FCEAEA':'#FFF3E0',color:a.s==='Critical'?'#B83030':'#EA580C'}}>
-                {a.s==='Critical'?<ShieldAlert size={16} />:<AlertCircle size={16} />}
+          </div>}
+          {behindKpis.length > 0 && <div className="card" style={{ padding: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>KPIs below target ({behindKpis.length})</div>
+            {behindKpis.slice(0, 6).map(k => (
+              <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                <span>{k.name}</span>
+                <span style={{ color: '#A85622', fontWeight: 700, whiteSpace: 'nowrap' }}>{k.currentValue}/{k.targetValue}{k.unit}</span>
               </div>
-              <div style={{ flex: 1, fontSize: 11 }}><div className="list-title">{a.l}</div><div className="list-meta">{a.v}</div></div>
-              <span className={`status-tag ${a.s === 'Critical' ? 'tag-rejected' : 'tag-pending'}`}>{a.s}</span>
-            </div>)}
-          <div className="list-item" style={{ padding: '8px 12px', borderRadius: 8, background: `rgba(0,81,114,0.06)`, border: 'none', marginTop: 4 }}>
-            <div className="list-icon" style={{background:'#DFEEF3',color:'#005172'}}><Lightbulb size={16} /></div>
-            <div style={{ flex: 1, fontSize: 10, color: 'var(--text-sub)' }}><div className="list-title">AI Insights</div><div className="list-meta">{goals.filter(g => g.status === 'On Hold').length} goals on hold, {risks.filter(r => r.level === 'Critical').length} critical risks, {kpis.filter(k => k.achievementPct < 50).length} KPIs below target</div></div>
-          </div>
+            ))}
+          </div>}
+          {dueReadings.length > 0 && <div className="card" style={{ padding: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
+              <div style={{ fontSize: 12, fontWeight: 700 }}>KPI readings due ({overdueCount} overdue)</div>
+              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff' }} onClick={() => setReadingDrawer(true)}><Plus size={12} /> Add Reading</button>
+            </div>
+            {dueReadings.map(dr => (
+              <div key={dr.kpi.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                <span>{dr.kpi.name}</span>
+                <span style={{ color: dr.isOverdue ? BRAND.crimson : BRAND.green, fontWeight: 700, whiteSpace: 'nowrap' }}>{dr.isOverdue ? 'Overdue' : dr.next.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              </div>
+            ))}
+          </div>}
         </div>
-      </div>
-
+      </MoreAnalysis>}
       {readingDrawer && <KPIReadingDrawer />}
-    </div>;
+    </DashboardSurface>;
   }
 
 
@@ -667,7 +582,7 @@ export default function StrategyPlatform() {
             {[
               { label: 'Vision', val: 'To be a global destination for sustainable adventure tourism.', color: BRAND.teal, icon: <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>, iconBg: '#DFEEF3' },
               { label: 'Strategic Goal', val: (STRATEGY_GOALS[0]?.title || '').slice(0, 40) + '...', color: BRAND.indigo, icon: <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="5" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>, iconBg: '#E8E8FD' },
-              { label: 'Dept Goal', val: 'Deliver 20% increase in departmental efficiency', color: '#0D9488', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h8v7H8z" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#E4F2EA' },
+              { label: 'Dept Goal', val: 'Deliver 20% increase in departmental efficiency', color: '#006B97', icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.8"/><path d="M8 8h3v3H8zM13 8h3v3h-3zM8 13h8v7H8z" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#E4F2EA' },
               { label: 'My Objective', val: 'Complete Q2 strategic milestones', color: BRAND.burnt, icon: <svg viewBox="0 0 24 24" fill="none"><path d="M5 21V4h12l-1 5 1 5H5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M17 10h3v5h-3" stroke="currentColor" strokeWidth="1.8"/></svg>, iconBg: '#F3E3DC' },
               { label: 'My Task', val: 'Implement process improvement initiative', color: BRAND.green, icon: <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="1.8"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>, iconBg: '#E4F2EA' },
             ].map((item, i) => <div key={i} className="kpi-card" style={{ borderTop: `3px solid ${item.color}` }}>
@@ -706,11 +621,11 @@ export default function StrategyPlatform() {
         <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Annual Strategic Plan 2026</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
           {['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'].map((q, i) => (
-            <div key={q} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>{q}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, color: [BRAND.green, '#0D9488', BRAND.indigo, BRAND.burnt][i] }}>{[85, 72, 45, 15][i]}%</div>
-              <div style={{ height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
-                <div style={{ height: '100%', width: [85, 72, 45, 15][i] + '%', background: [BRAND.green, '#0D9488', BRAND.indigo, BRAND.burnt][i], borderRadius: 2 }} />
+            <div data-inner-kpi key={q} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, textAlign: 'center' }}>
+              <div data-metric-label style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>{q}</div>
+              <div data-metric-value style={{ fontSize: 22, fontWeight: 800, color: [BRAND.green, '#006B97', BRAND.indigo, BRAND.burnt][i] }}>{[85, 72, 45, 15][i]}%</div>
+              <div data-metric-caption style={{ height: 4, background: 'var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
+                <div style={{ height: '100%', width: [85, 72, 45, 15][i] + '%', background: [BRAND.green, '#006B97', BRAND.indigo, BRAND.burnt][i], borderRadius: 2 }} />
               </div>
             </div>
           ))}
@@ -770,14 +685,14 @@ export default function StrategyPlatform() {
             </div>
             <div style={{ display: 'flex', gap: 4, fontSize: 9, color: 'var(--muted)', marginBottom: 4, flexWrap: 'wrap' }}>
               <span className="badge" style={{ background: BRAND.indigo + '12', color: BRAND.indigo }}>KPIs: {relKpis.length}</span>
-              <span className="badge" style={{ background: '#0D948812', color: '#0D9488' }}>Initiatives: {relInits.length}</span>
+              <span className="badge" style={{ background: '#006B9712', color: '#006B97' }}>Initiatives: {relInits.length}</span>
             </div>
             <div style={{ fontSize: 9, color: 'var(--muted)' }}>Contribution: {Math.round(g.progress * ((g as any).weight || 20) / 100)}% · Owner: {g.owner}</div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'goal', data: g })}>👁</button>
+              <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'goal', data: g })}>👁</button>
               <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(g.id); setF(g as any); setShowF('goal'); }}>✎</button>
               <AttachBtn mod="goal" id={g.id} label={g.title} />
-              <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setGoals(prev => prev.filter(x => x.id !== g.id)); addAudit('Goal Deleted', g.title); } }}>×</button>
+              <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setGoals(prev => prev.filter(x => x.id !== g.id)); addAudit('Goal Deleted', g.title); } }}>×</button>
             </div>
           </div>;
         })}
@@ -848,14 +763,14 @@ export default function StrategyPlatform() {
             <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>AED {num(i.budget)} · Spent AED {num(i.spent)} · {i.budget ? Math.round(i.spent / i.budget * 100) : 0}%</div>
             <div style={{ display: 'flex', gap: 6, fontSize: 9, color: 'var(--muted)', marginTop: 4 }}>
               <span className="badge" style={{ background: BRAND.indigo + '12', color: BRAND.indigo }}>KPIs: {relKpis.length}</span>
-              <span className="badge" style={{ background: '#0D948812', color: '#0D9488' }}>Activities: {operations.filter(o => o.dept === i.department).length}</span>
+              <span className="badge" style={{ background: '#006B9712', color: '#006B97' }}>Activities: {operations.filter(o => o.dept === i.department).length}</span>
               <span className="badge" style={{ background: BRAND.burnt + '12', color: BRAND.burnt }}>{i.lead}</span>
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'init', data: i })}>👁</button>
+              <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'init', data: i })}>👁</button>
               <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(i.id); setF(i as any); setShowF('init'); }}>✎</button>
               <AttachBtn mod="init" id={i.id} label={i.name} />
-              <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInits(prev => prev.filter(x => x.id !== i.id)); addAudit('Initiative Deleted', i.name); } }}>×</button>
+              <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInits(prev => prev.filter(x => x.id !== i.id)); addAudit('Initiative Deleted', i.name); } }}>×</button>
             </div>
           </div>;
         })}
@@ -915,9 +830,9 @@ export default function StrategyPlatform() {
               k.unit || '\u2014',
               <span key="o" style={{ fontSize: 10 }}>{k.owner}</span>,
               <div key="a" style={{ display: 'flex', gap: 3 }}>
-                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 5px', background: '#0D9488', color: '#fff' }} onClick={() => setDetailItem({ type: 'kpi', data: k })}>👁</button>
+                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 5px', background: '#006B97', color: '#fff' }} onClick={() => setDetailItem({ type: 'kpi', data: k })}>👁</button>
                 <button className="btn-sm" style={{ fontSize: 9, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setEditId(k.id); setF(k as any); setShowF('kpi'); }}>✎</button>
-                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 5px', background: '#B83030', color: '#fff' }} onClick={() => { if (confirm('Delete?')) { setKpis(prev => prev.filter(x => x.id !== k.id)); addAudit('KPI Deleted', k.name); } }}>×</button>
+                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 5px', background: '#A32A22', color: '#fff' }} onClick={() => { if (confirm('Delete?')) { setKpis(prev => prev.filter(x => x.id !== k.id)); addAudit('KPI Deleted', k.name); } }}>×</button>
               </div>,
             ];
           })} />
@@ -945,29 +860,27 @@ export default function StrategyPlatform() {
   const ORG_DATA = {
     director: { name: 'Omar Zain Al-Din', title: 'Director of Fujairah Adventures Center', email: 'amr@adventures.fujairah.ae', phone: '0562202053' },
     departments: [
-      { name: "Director's Office", color: '#6366F1', employees: [
+      { name: "Director's Office", color: '#0A3E56', employees: [
         { name: 'Mozoun Mohammed Al-Kaabi', title: 'Senior Administrative Specialist', email: 'mozoun.ak@adventures.fujairah.ae', phone: '552425533' },
       ]},
-      { name: 'Strategic Planning & Performance Office', color: '#0D9488', employees: [
+      { name: 'Strategic Planning & Performance Office', color: '#006B97', employees: [
         { name: 'Bainah Humaid Khameis Al-Yammahi', title: 'Strategic Planning and Performance Unit Head', email: 'bainah@adventures.fujairah.ae', phone: '0507506333' },
         { name: 'Shorouq Al-Zaabi', title: 'Quality and Institutional Excellence Specialist', email: 'Shorouq@adventures.fujairah.ae', phone: '561389900' },
       ]},
-      { name: 'Marketing & Events Office', color: '#EA580C', employees: [
-        { name: 'Ghayah Mohammed Ahmed Al-Bulghouni', title: 'Marketing and Events Office Director', email: 'Ghayah@adventures.fujairah.ae', phone: '052428000' },
-        { name: 'Ramy Osama Mohammed', title: 'Senior Marketing and Events Executive', email: 'ramy@adventures.fujairah.ae', phone: '0545629080' },
+      { name: 'Marketing & Events Office', color: '#C46A35', employees: [
+        { name: 'Ramy Osama Mohammed', title: 'Marketing and Events Office Director', email: 'ramy@adventures.fujairah.ae', phone: '0545629080' },
         { name: 'Abdulbaset Mohammed Keilani', title: 'Events and Activities Coordinator', email: 'a.alkeilani@adventures.fujairah.ae', phone: '559169093' },
         { name: 'Mohammed Ahmed Diaa', title: 'Senior Graphic Designer Executive', email: 'diaa@adventures.fujairah.ae', phone: '566258345' },
         { name: 'Omar Abdulaziz Farouq', title: 'Photographer', email: 'omar.az@adventures.fujairah.ae', phone: '+971 58 887 2030' },
       ]},
-      { name: 'Support Services Dept.', color: '#1A6B4A', employees: [
+      { name: 'Support Services Dept.', color: '#2E6B4F', employees: [
         { name: 'Halima Khameis Al-Kaabi', title: 'Human Resources Unit Head', email: 'halima@adventures.fujairah.ae', phone: '0503811990' },
         { name: 'Mohammed Arshed Udayaburath Majid', title: 'Senior IT Executive', email: 'arshed@adventures.fujairah.ae', phone: '0562842326' },
         { name: 'Halima Al-Kindi', title: 'Financial and Administrative Resources Unit Head', email: 'h.alkendi@adventures.fujairah.ae', phone: '566766008' },
-        { name: 'Amjad Mohammed Mohammed Qayoom', title: 'Driver', email: 'm.amjad@adventures.fujairah.ae', phone: '0554745531' },
         { name: 'Aishah Al-Kindi', title: 'Assets Specialist', email: 'aishah.ak@adventure.fujairah.ae', phone: '509606306' },
         { name: 'Asma Ali Al-Kaabi', title: 'Senior Accounts Auditor', email: 'asma@adventures.fujairah.ae', phone: '0508496559' },
       ]},
-      { name: 'Regulation & Control Dept.', color: '#B83030', employees: [
+      { name: 'Regulation & Control Dept.', color: '#A32A22', employees: [
         { name: 'Mohammed Abu Bakr Mohammed', title: 'Senior Permits Executive', email: 'm.abubaker@adventures.fujairah.ae', phone: '0526287965' },
         { name: 'Mustafa Ahmed Bakhsh', title: 'Administrative Inspector', email: 'm.bakhsh@adventures.fujairah.ae', phone: '505885282' },
         { name: 'Mateen Ahmed Mohammed', title: 'Inspector', email: 'mateen.a@adventures.fujairah.ae', phone: '0552515226' },
@@ -1129,7 +1042,7 @@ export default function StrategyPlatform() {
     };
     /* Monthly ops plan helpers removed */
 
-    const goalColors = ['#005172','#0D9488','#EA580C','#6366F1','#1A6B4A','#A85622','#B83030','#4B471A'];
+    const goalColors = ['#005172','#006B97','#C46A35','#0A3E56','#2E6B4F','#A85622','#A32A22','#13262D'];
     const fwColors = goalColors;
 
     return <div style={{ fontFamily: FONT }}>
@@ -1137,21 +1050,22 @@ export default function StrategyPlatform() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12, marginBottom: 20 }}>
         {[
           { l: 'Strategic Goals', v: goals.length, c: '#005172', ic: '🎯', bg: 'linear-gradient(135deg, #00517208, #00517218)' },
-          { l: 'Org Units', v: units.length, c: '#0D9488', ic: '🏛', bg: 'linear-gradient(135deg, #0D948808, #0D948818)' },
-          { l: 'Processes', v: processes.length, c: '#EA580C', ic: '⚙', bg: 'linear-gradient(135deg, #EA580C08, #EA580C18)' },
-          { l: 'Sub-Processes', v: [...new Set(fwData.map(r => r.sub).filter(Boolean))].length, c: '#6366F1', ic: '📋', bg: 'linear-gradient(135deg, #6366F108, #6366F118)' },
-          { l: 'KPIs Tracked', v: kpis.length, c: '#1A6B4A', ic: '📊', bg: 'linear-gradient(135deg, #1A6B4A08, #1A6B4A18)' },
-          { l: 'Achievement', v: avgAch + '%', c: avgAch >= 70 ? '#1A6B4A' : avgAch >= 40 ? '#EA580C' : '#B83030', ic: '✅', bg: `linear-gradient(135deg, ${avgAch >= 70 ? '#1A6B4A' : avgAch >= 40 ? '#EA580C' : '#B83030'}08, ${avgAch >= 70 ? '#1A6B4A' : avgAch >= 40 ? '#EA580C' : '#B83030'}18)` },
+          { l: 'Org Units', v: units.length, c: '#006B97', ic: '🏛', bg: 'linear-gradient(135deg, #006B9708, #006B9718)' },
+          { l: 'Processes', v: processes.length, c: '#C46A35', ic: '⚙', bg: 'linear-gradient(135deg, #C46A3508, #C46A3518)' },
+          { l: 'Sub-Processes', v: [...new Set(fwData.map(r => r.sub).filter(Boolean))].length, c: '#0A3E56', ic: '📋', bg: 'linear-gradient(135deg, #0A3E5608, #0A3E5618)' },
+          { l: 'KPIs Tracked', v: kpis.length, c: '#2E6B4F', ic: '📊', bg: 'linear-gradient(135deg, #2E6B4F08, #2E6B4F18)' },
+          { l: 'Achievement', v: avgAch + '%', c: avgAch >= 70 ? '#2E6B4F' : avgAch >= 40 ? '#C46A35' : '#A32A22', ic: '✅', bg: `linear-gradient(135deg, ${avgAch >= 70 ? '#2E6B4F' : avgAch >= 40 ? '#C46A35' : '#A32A22'}08, ${avgAch >= 70 ? '#2E6B4F' : avgAch >= 40 ? '#C46A35' : '#A32A22'}18)` },
           { l: 'Achieved', v: achieved.length + '/' + kpis.length, c: '#A85622', ic: '🏆', bg: 'linear-gradient(135deg, #A8562208, #A8562218)' },
         ].map(card => (
-          <div key={card.l} className="card" style={{ padding: '14px 16px', borderLeft: `3px solid ${card.c}`, background: card.bg, borderRadius: 10, transition: 'transform 0.15s, box-shadow 0.15s', cursor: 'pointer' }}
+          <div data-inner-kpi key={card.l} className="card" style={{ padding: '14px 16px', borderLeft: `3px solid ${card.c}`, background: card.bg, borderRadius: 10, transition: 'transform 0.15s, box-shadow 0.15s', cursor: 'pointer' }}
             onClick={() => setCardDetail(card.l)}
             onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.08)'; }}
             onMouseLeave={e => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; }}>
-            <div style={{ fontSize: 22, fontWeight: 900, color: card.c, lineHeight: 1.2 }}>{card.v}</div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 3, fontWeight: 500 }}>{card.ic} {card.l}</div>
+            <div data-metric-value style={{ fontSize: 22, fontWeight: 900, color: card.c, lineHeight: 1.2 }}>{card.v}</div>
+            <div data-metric-label style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 3, fontWeight: 500 }}>{card.ic} {card.l}</div>
           </div>
         ))}
+
       <BudgetSummaryCard dept="Strategy" />
       </div>
 
@@ -1162,7 +1076,7 @@ export default function StrategyPlatform() {
           <span className="section-label" style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>Operations Framework</span>
           <span style={{ fontSize: 10, color: 'var(--text-sub)', background: 'var(--card-bg)', padding: '2px 8px', borderRadius: 10, fontWeight: 600 }}>{kpis.length} KPIs</span>
         </div>
-        <label className="btn-sm" style={{ background: `linear-gradient(135deg, ${BRAND.teal}, #0D9488)`, color: '#fff', cursor: 'pointer', fontSize: 10, padding: '6px 14px', borderRadius: 6, fontWeight: 600, transition: 'opacity 0.15s' }}>
+        <label className="btn-sm" style={{ background: `linear-gradient(135deg, ${BRAND.teal}, #006B97)`, color: '#fff', cursor: 'pointer', fontSize: 10, padding: '6px 14px', borderRadius: 6, fontWeight: 600, transition: 'opacity 0.15s' }}>
           + Upload Excel
           <input type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleFwUpload} />
         </label>
@@ -1181,7 +1095,7 @@ export default function StrategyPlatform() {
             const goalKpis = goalRows.filter(r => r.kpi);
             const goalUnits = [...new Set(goalRows.map(r => r.unit))];
             const goalPct = goalKpis.length ? Math.round(goalKpis.reduce((s, r) => s + (r.target ? r.achieved / r.target : 0), 0) / goalKpis.length * 100) : 0;
-            const gPctColor = goalPct >= 70 ? '#1A6B4A' : goalPct >= 40 ? '#EA580C' : '#B83030';
+            const gPctColor = goalPct >= 70 ? '#2E6B4F' : goalPct >= 40 ? '#C46A35' : '#A32A22';
             return <div key={goal} className="card" style={{ padding: 0, overflow: 'hidden', borderRadius: 10, border: 'none', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
               <div style={{ background: `linear-gradient(135deg, ${gColor}15, ${gColor}05)`, borderLeft: `4px solid ${gColor}`, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -1199,15 +1113,15 @@ export default function StrategyPlatform() {
                 {goalUnits.map(unit => {
                   const unitRows = goalRows.filter(r => r.unit === unit);
                   return <div key={unit} style={{ marginBottom: unit === goalUnits[goalUnits.length - 1] ? 0 : 10 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#0D9488', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <span style={{ width: 3, height: 10, borderRadius: 1.5, background: '#0D9488', display: 'inline-block' }} />{unit}
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#006B97', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span style={{ width: 3, height: 10, borderRadius: 1.5, background: '#006B97', display: 'inline-block' }} />{unit}
                       <span style={{ fontSize: 8, color: 'var(--text-sub)', fontWeight: 400 }}>({unitRows.length})</span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 5 }}>
                       {unitRows.map((r, ri) => {
                         const globalIdx = fwData.indexOf(r);
                         const pct = r.target ? Math.min(100, Math.round(r.achieved / r.target * 100)) : 0;
-                        const pColor = pct >= 100 ? '#1A6B4A' : pct >= 50 ? '#EA580C' : '#B83030';
+                        const pColor = pct >= 100 ? '#2E6B4F' : pct >= 50 ? '#C46A35' : '#A32A22';
                         return <div key={ri} style={{ padding: '7px 9px', background: 'var(--card-bg)', borderRadius: 6, border: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.kpi}>{r.kpi}</div>
@@ -1216,7 +1130,7 @@ export default function StrategyPlatform() {
                               {r.sub && <span>▸ {r.sub}</span>}
                               <span style={{ color: BRAND.teal, fontWeight: 500 }}>· {r.freq}</span>
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 1 }}>T: <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{r.target}</span> · A: <span style={{ fontWeight: 600, color: r.achieved >= r.target ? '#1A6B4A' : 'var(--text-main)' }}>{r.achieved}</span></div>
+                            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 1 }}>T: <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{r.target}</span> · A: <span style={{ fontWeight: 600, color: r.achieved >= r.target ? '#2E6B4F' : 'var(--text-main)' }}>{r.achieved}</span></div>
                           </div>
                           <div style={{ width: 40, textAlign: 'center' }}>
                             <div style={{ width: '100%', height: 3, borderRadius: 1.5, background: 'var(--border)', overflow: 'hidden' }}>
@@ -1225,9 +1139,9 @@ export default function StrategyPlatform() {
                             <div style={{ fontSize: 8, fontWeight: 700, color: pColor }}>{pct}%</div>
                           </div>
                           <div style={{ display: 'flex', gap: 2 }}>
-                            <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: '#0D9488', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => setDetailItem({ type: 'fw', data: { ...r, name: r.kpi } })}>👁</button>
+                            <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: '#006B97', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => setDetailItem({ type: 'fw', data: { ...r, name: r.kpi } })}>👁</button>
                             <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: BRAND.teal, color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => { setFormFile(null); setFwForm({ ...r }); setFwEditIdx(globalIdx); setShowFwModal(true); }}>✎</button>
-                            <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: '#B83030', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => delFwRow(globalIdx)}>×</button>
+                            <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: '#A32A22', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => delFwRow(globalIdx)}>×</button>
                           </div>
                         </div>;
                       })}
@@ -1281,13 +1195,13 @@ export default function StrategyPlatform() {
             {cardDetail === 'Strategic Goals' && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {goalStats.map((g, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: 'var(--card-bg)', borderRadius: 8, borderLeft: `3px solid ${fwColors[i % fwColors.length]}` }}>
                 <div><div style={{ fontSize: 11, fontWeight: 700 }}>{g.goal}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{g.units} units · {g.kpis} KPIs</div></div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: g.pct >= 70 ? '#1A6B4A' : g.pct >= 40 ? '#EA580C' : '#B83030' }}>{g.pct}%</div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: g.pct >= 70 ? '#2E6B4F' : g.pct >= 40 ? '#C46A35' : '#A32A22' }}>{g.pct}%</div>
               </div>)}
             </div>}
             {cardDetail === 'Org Units' && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {unitStats.map((u, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: 'var(--card-bg)', borderRadius: 8, borderLeft: '3px solid #0D9488' }}>
+              {unitStats.map((u, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: 'var(--card-bg)', borderRadius: 8, borderLeft: '3px solid #006B97' }}>
                 <div><div style={{ fontSize: 11, fontWeight: 700 }}>{u.unit}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Goal: {u.goal} · {u.kpis} KPIs</div></div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: u.pct >= 70 ? '#1A6B4A' : u.pct >= 40 ? '#EA580C' : '#B83030' }}>{u.pct}%</div>
+                <div style={{ fontSize: 12, fontWeight: 800, color: u.pct >= 70 ? '#2E6B4F' : u.pct >= 40 ? '#C46A35' : '#A32A22' }}>{u.pct}%</div>
               </div>)}
             </div>}
             {cardDetail === 'Processes' && <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1314,7 +1228,7 @@ export default function StrategyPlatform() {
                 return <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', background: 'var(--card-bg)', borderRadius: 6, fontSize: 10 }}>
                   <span style={{ flex: 1, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.kpi}</span>
                   <span style={{ color: 'var(--text-sub)', margin: '0 8px', flexShrink: 0 }}>{r.target}/{r.achieved}</span>
-                  <span style={{ fontWeight: 700, color: pct >= 100 ? '#1A6B4A' : pct >= 50 ? '#EA580C' : '#B83030', flexShrink: 0 }}>{pct}%</span>
+                  <span style={{ fontWeight: 700, color: pct >= 100 ? '#2E6B4F' : pct >= 50 ? '#C46A35' : '#A32A22', flexShrink: 0 }}>{pct}%</span>
                 </div>;
               })}
             </div>}
@@ -1322,10 +1236,10 @@ export default function StrategyPlatform() {
               {goalStats.map((g, i) => <div key={i} style={{ padding: '8px 10px', background: 'var(--card-bg)', borderRadius: 8, borderLeft: `3px solid ${fwColors[i % fwColors.length]}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                   <span style={{ fontSize: 11, fontWeight: 700 }}>{g.goal}</span>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: g.pct >= 70 ? '#1A6B4A' : g.pct >= 40 ? '#EA580C' : '#B83030' }}>{g.pct}%</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: g.pct >= 70 ? '#2E6B4F' : g.pct >= 40 ? '#C46A35' : '#A32A22' }}>{g.pct}%</span>
                 </div>
                 <div style={{ width: '100%', height: 4, borderRadius: 2, background: 'var(--border)', overflow: 'hidden' }}>
-                  <div style={{ width: g.pct + '%', height: '100%', borderRadius: 2, background: g.pct >= 70 ? '#1A6B4A' : g.pct >= 40 ? '#EA580C' : '#B83030' }} />
+                  <div style={{ width: g.pct + '%', height: '100%', borderRadius: 2, background: g.pct >= 70 ? '#2E6B4F' : g.pct >= 40 ? '#C46A35' : '#A32A22' }} />
                 </div>
                 <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 3 }}>{g.kpis} KPIs across {g.units} units</div>
               </div>)}
@@ -1333,7 +1247,7 @@ export default function StrategyPlatform() {
             {cardDetail === 'Achieved' && <div>
               <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 8 }}>{achieved.length} achieved · {notAchieved.length} below target</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {achieved.map((r, i) => <div key={i} style={{ padding: '5px 8px', background: '#1A6B4A12', borderRadius: 6, fontSize: 10, fontWeight: 600, borderLeft: '2px solid #1A6B4A' }}>✅ {r.kpi}</div>)}
+                {achieved.map((r, i) => <div key={i} style={{ padding: '5px 8px', background: '#2E6B4F12', borderRadius: 6, fontSize: 10, fontWeight: 600, borderLeft: '2px solid #2E6B4F' }}>✅ {r.kpi}</div>)}
                 {notAchieved.map((r, i) => {
                   const pct = r.target ? Math.round(r.achieved / r.target * 100) : 0;
                   return <div key={i} style={{ padding: '5px 8px', background: 'var(--card-bg)', borderRadius: 6, fontSize: 10, fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
@@ -1385,9 +1299,9 @@ export default function StrategyPlatform() {
               <span className="badge" style={{ background: BRAND.olive + '12', color: BRAND.olive }}>Sub: {subProcesses.length}</span>
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'process', data: p })}>👁</button>
+              <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'process', data: p })}>👁</button>
               <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(p.id); setF(p); setShowF('proc'); }}>✎</button>
-              <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setProcs(prev => prev.filter(x => x.id !== p.id)); addAudit('Process Deleted', p.name); } }}>×</button>
+              <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setProcs(prev => prev.filter(x => x.id !== p.id)); addAudit('Process Deleted', p.name); } }}>×</button>
             </div>
           </div>;
         })}
@@ -1442,7 +1356,7 @@ export default function StrategyPlatform() {
           <div style={{ fontSize: 10, color: BRAND.green, fontWeight: 600 }}>Cost Saving: AED {num(imp.costSaving || 0)}</div>
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
             <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(imp.id); setF(imp); setShowF('imp'); }}>✎</button>
-            <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setImps(prev => prev.filter(x => x.id !== imp.id)); addAudit('Improvement Deleted', imp.title); } }}>×</button>
+            <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setImps(prev => prev.filter(x => x.id !== imp.id)); addAudit('Improvement Deleted', imp.title); } }}>×</button>
           </div>
         </div>)}
       </div>
@@ -1477,9 +1391,9 @@ export default function StrategyPlatform() {
           { l: 'Improvements', v: improvements.length, c: BRAND.indigo },
           { l: 'Innovations', v: innovations.length, c: BRAND.burnt },
           { l: 'Avg Efficiency', v: avgEfficiency + '%', c: BRAND.green },
-        ].map(s => <div key={s.l} className="card" style={{ padding: 14, textAlign: 'center' }}>
-          <div style={{ fontSize: 22, fontWeight: 900, color: s.c }}>{s.v}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.l}</div>
+        ].map(s => <div data-inner-kpi key={s.l} className="card" style={{ padding: 14, textAlign: 'center' }}>
+          <div data-metric-value style={{ fontSize: 22, fontWeight: 900, color: s.c }}>{s.v}</div>
+          <div data-metric-label style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.l}</div>
         </div>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -1544,9 +1458,9 @@ export default function StrategyPlatform() {
           {r.procedures && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 2 }}><strong>Procedures:</strong> {r.procedures.slice(0, 60)}</div>}
           {r.followUp && <div style={{ fontSize: 10, color: BRAND.amber }}><strong>Follow-Up:</strong> {r.followUp.slice(0, 60)}</div>}
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-            <button className="btn-sm" style={{ background: '#0D9488', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'risk', data: r })}>👁</button>
+            <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'risk', data: r })}>👁</button>
             <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(r.id); setF(r); setShowF('risk'); }}>✎</button>
-            <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setRisks(prev => prev.filter(x => x.id !== r.id)); addAudit('Risk Deleted', r.name); } }}>×</button>
+            <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setRisks(prev => prev.filter(x => x.id !== r.id)); addAudit('Risk Deleted', r.name); } }}>×</button>
           </div>
         </div>)}
       </div>
@@ -1596,7 +1510,7 @@ export default function StrategyPlatform() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
         {digitals.map(d => <div key={d.id} className="card" style={{ padding: 14 }}><div style={{ fontWeight: 700, fontSize: 12 }}>{d.title}</div>
           <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{(d.idea || '').slice(0, 80)}</div>
-          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>{sb(d.status)}<button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '1px 4px', marginLeft: 'auto' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== d.id)); addAudit('Digital Initiative Deleted', d.title); } }}>×</button></div>
+          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>{sb(d.status)}<button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '1px 4px', marginLeft: 'auto' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== d.id)); addAudit('Digital Initiative Deleted', d.title); } }}>×</button></div>
         </div>)}
         {digitals.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-sub)', fontSize: 13 }}>No digital transformation initiatives yet</div>}
       </div>
@@ -1642,7 +1556,7 @@ export default function StrategyPlatform() {
           <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{(inn.idea || '').slice(0, 100)}</div>
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
             <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { setEditId(inn.id); setF(inn); setShowF('inn'); }}>✎</button>
-            <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== inn.id)); addAudit('Innovation Deleted', inn.title); } }}>×</button>
+            <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== inn.id)); addAudit('Innovation Deleted', inn.title); } }}>×</button>
           </div>
         </div>)}
       </div>
@@ -1689,10 +1603,10 @@ export default function StrategyPlatform() {
       <div className="card" style={{ padding: 16, marginBottom: 16 }}>
         <div className="section-label" style={{ margin: 0, marginBottom: 10 }}>Current Maturity Level: Level {currentLevel} - {levels[currentLevel - 1]?.name || 'Initial'}</div>
         <div style={{ display: 'flex', gap: 10 }}>
-          {levels.map(l => <div key={l.level} style={{ flex: 1, textAlign: 'center', padding: 10, borderRadius: 8, background: l.pct > 0 ? l.color + '15' : 'var(--input-bg)', border: '1px solid ' + (l.pct > 0 ? l.color + '30' : 'var(--border)') }}>
-            <div style={{ fontSize: 18, fontWeight: 900, color: l.color }}>{l.level}</div>
-            <div style={{ fontSize: 9, fontWeight: 700, marginTop: 2 }}>{l.name}</div>
-            <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginTop: 6 }}>
+          {levels.map(l => <div data-inner-kpi key={l.level} style={{ flex: 1, textAlign: 'center', padding: 10, borderRadius: 8, background: l.pct > 0 ? l.color + '15' : 'var(--input-bg)', border: '1px solid ' + (l.pct > 0 ? l.color + '30' : 'var(--border)') }}>
+            <div data-metric-value style={{ fontSize: 18, fontWeight: 900, color: l.color }}>{l.level}</div>
+            <div data-metric-label style={{ fontSize: 9, fontWeight: 700, marginTop: 2 }}>{l.name}</div>
+            <div data-metric-caption style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginTop: 6 }}>
               <div style={{ height: '100%', width: l.pct + '%', background: l.color, borderRadius: 2 }} />
             </div>
           </div>)}
@@ -1784,7 +1698,7 @@ export default function StrategyPlatform() {
           <span style={{ fontSize: 14 }}>{c.status === 'Compliant' ? '\u2705' : c.status === 'Attention Needed' ? '\u26A0\uFE0F' : c.status === 'In Progress' ? '\uD83D\uDD04' : '\u2796'}</span>
           <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => cycleStatus(idx)}>{c.item}</div>
           <span className="badge" style={{ background: hc(c.status) + '18', color: hc(c.status), cursor: 'pointer' }} onClick={() => cycleStatus(idx)}>{c.status}</span>
-          <button className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 9, padding: '1px 4px', border: 'none', cursor: 'pointer' }} onClick={() => { if (confirm('Remove?')) { setChecklist(prev => prev.filter((_, i) => i !== idx)); }} }>×</button>
+          <button className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22', fontSize: 9, padding: '1px 4px', border: 'none', cursor: 'pointer' }} onClick={() => { if (confirm('Remove?')) { setChecklist(prev => prev.filter((_, i) => i !== idx)); }} }>×</button>
         </div>)}
       </div>
       {showF === 'audit' && <FormModal title="New Audit Entry" onClose={() => setShowF(null)} onSave={saveAudit}>
@@ -1813,7 +1727,7 @@ export default function StrategyPlatform() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = name + '.csv'; a.click();
     };
-    if (showFacKpi) return <div><button onClick={() => setShowFacKpi(false)} style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600, marginBottom: 16 }}>&larr; Back to Reports</button><KPIReport employees={employees} /></div>;
+    if (showFacKpi) return <div><BackButton label="Back to Reports" onClick={() => setShowFacKpi(false)} /><KPIReport employees={employees} /></div>;
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div className="section-label" style={{ margin: 0 }}>Reports & Analytics</div>
@@ -1894,7 +1808,7 @@ export default function StrategyPlatform() {
     const upcoming = tasks.filter(t => t.status !== 'Completed' && t.dueDate && t.dueDate >= todayStr);
     const prodPct = tasks.length ? Math.round(completed.length / tasks.length * 100) : 0;
     const todayMeetings = meetings.filter(m => m.date === todayStr);
-    const catData = [{ l: 'Work', v: tasks.filter(t => t.category === 'Work').length, c: '#005172' }, { l: 'Meeting', v: tasks.filter(t => t.category === 'Meeting').length, c: '#EA580C' }, { l: 'Personal', v: tasks.filter(t => t.category === 'Personal').length, c: '#1A6B4A' }, { l: 'Project', v: tasks.filter(t => t.category === 'Project').length, c: '#6366F1' }, { l: 'Follow-up', v: tasks.filter(t => t.category === 'Follow-up').length, c: '#A85622' }];
+    const catData = [{ l: 'Work', v: tasks.filter(t => t.category === 'Work').length, c: '#005172' }, { l: 'Meeting', v: tasks.filter(t => t.category === 'Meeting').length, c: '#C46A35' }, { l: 'Personal', v: tasks.filter(t => t.category === 'Personal').length, c: '#2E6B4F' }, { l: 'Project', v: tasks.filter(t => t.category === 'Project').length, c: '#0A3E56' }, { l: 'Follow-up', v: tasks.filter(t => t.category === 'Follow-up').length, c: '#A85622' }];
     const catMax = Math.max(...catData.map(c => c.v), 1);
 
     const saveTask = () => {
@@ -1997,9 +1911,9 @@ export default function StrategyPlatform() {
             { l: 'Productivity', v: prodPct + '%', c: prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson, ic: '📊' },
             { l: "Today's Meetings", v: todayMeetings.length, c: BRAND.burnt, ic: '🤝' },
           ].map(s => (
-            <div key={s.l} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${s.c}`, background: `linear-gradient(135deg, ${s.c}06, transparent)` }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: s.c }}>{s.v}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{s.ic} {s.l}</div>
+            <div data-inner-kpi key={s.l} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${s.c}`, background: `linear-gradient(135deg, ${s.c}06, transparent)` }}>
+              <div data-metric-value style={{ fontSize: 20, fontWeight: 900, color: s.c }}>{s.v}</div>
+              <div data-metric-label style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{s.ic} {s.l}</div>
             </div>
           ))}
         </div>
@@ -2011,7 +1925,7 @@ export default function StrategyPlatform() {
             {todayTasks.length === 0 ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>No tasks for today. Enjoy your day! 🌟</div> :
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {todayTasks.map(t => {
-                  const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#6E6A28' : '#6B7280';
+                  const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280';
                   return <div key={t.id} className="card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${pColor}` }}>
                     <input type="checkbox" checked={t.status === 'Completed'} onChange={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: x.status === 'Completed' ? 'Not Started' : 'Completed' } : x))} style={{ cursor: 'pointer' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -2019,7 +1933,7 @@ export default function StrategyPlatform() {
                       <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
                     </div>
                     <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
-                    <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#B83030', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
+                    <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#A32A22', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
                   </div>;
                 })}
               </div>
@@ -2048,7 +1962,7 @@ export default function StrategyPlatform() {
                     <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
                     <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                       <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                      <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: '#B83030', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                      <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: '#A32A22', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
                     </div>
                   </div>
                 ))}
@@ -2103,7 +2017,7 @@ export default function StrategyPlatform() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                 {colTasks.map(t => (
                   <div key={t.id} draggable onDragStart={e => handleDragStart(e, t.id)}
-                    style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#6E6A28' : '#6B7280'}`, cursor: 'grab', fontSize: 10, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+                    style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`, cursor: 'grab', fontSize: 10, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
                     <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.title}</div>
                     <div style={{ color: 'var(--text-sub)', fontSize: 9 }}>{t.category} · {t.priority}</div>
                     <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
@@ -2174,7 +2088,7 @@ export default function StrategyPlatform() {
                 </div>
                 <div style={{ display: 'flex', gap: 4 }}>
                   <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                  <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', background: '#B83030', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                  <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', background: '#A32A22', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
                 </div>
               </div>
             ))}
@@ -2231,9 +2145,9 @@ export default function StrategyPlatform() {
             const cnt = tasks.filter(t => t.priority === p).length;
             const total = tasks.length || 1;
             return <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-              <span style={{ fontSize: 10, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#6E6A28' : '#6B7280' }}>{p}</span>
+              <span style={{ fontSize: 10, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }}>{p}</span>
               <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--border)', overflow: 'hidden' }}>
-                <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 4, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#6E6A28' : '#6B7280' }} />
+                <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 4, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }} />
               </div>
               <span style={{ fontSize: 10, fontWeight: 700 }}>{cnt} ({Math.round(cnt / total * 100)}%)</span>
             </div>;
@@ -2444,7 +2358,7 @@ export default function StrategyPlatform() {
               {vals.map((v: string, vi: number) => <span key={vi} style={{ fontSize: 12, flex: vi === 0 ? 2 : 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{v}</span>)}
               <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
                 <button style={{ fontSize: 11, padding: '2px 8px', background: BRAND.teal + '15', color: BRAND.teal, border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => { setEditModal({ deptIdx, divIdx, section: sec, item: { ...item }, idx }); setEditForm({ ...item }); }}>✎</button>
-                <button style={{ fontSize: 11, padding: '2px 8px', background: '#B83030' + '15', color: '#B83030', border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => deleteItem(deptIdx, divIdx, sec, idx)}>✕</button>
+                <button style={{ fontSize: 11, padding: '2px 8px', background: '#A32A22' + '15', color: '#A32A22', border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => deleteItem(deptIdx, divIdx, sec, idx)}>✕</button>
               </div>
             </div>;
           })}
@@ -2543,7 +2457,7 @@ export default function StrategyPlatform() {
                 onClick={e => { e.stopPropagation(); setEditName(dept.name); setAddDeptModal(true); }}>✎</button>
               <button style={{ fontSize: 11, padding: '3px 8px', background: 'transparent', color: BRAND.teal, border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer' }}
                 onClick={e => { e.stopPropagation(); setEditName(''); setAddDivModal({ deptIdx: di }); }}>+</button>
-              <button style={{ fontSize: 11, padding: '3px 8px', background: 'transparent', color: '#B83030', border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer' }}
+              <button style={{ fontSize: 11, padding: '3px 8px', background: 'transparent', color: '#A32A22', border: '1px solid var(--border)', borderRadius: 4, cursor: 'pointer' }}
                 onClick={e => { e.stopPropagation(); if (confirm(`Delete "${dept.name}"?`)) setFwData(prev => prev.filter((_, i) => i !== di)); }}>✕</button>
             </div>
           </div>
@@ -2701,7 +2615,7 @@ export default function StrategyPlatform() {
                   {r.evidence.startsWith('http') ? <a href={r.evidence} target="_blank" rel="noopener noreferrer" style={{ color: BRAND.indigo, textDecoration: 'underline', fontWeight: 600 }}>View</a> : r.evidence.slice(0, 35)}
                 </span>,
                 <span key="nt" style={{ fontSize: 8, color: 'var(--text-sub)' }}>{r.note || ''}</span>,
-                sheetKey !== '3' ? <button key="del" className="btn-sm" style={{ background: '#fee2e2', color: '#B83030', fontSize: 8, padding: '1px 4px', border: 'none', cursor: 'pointer' }}
+                sheetKey !== '3' ? <button key="del" className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22', fontSize: 8, padding: '1px 4px', border: 'none', cursor: 'pointer' }}
                   onClick={() => { const idx = evData.findIndex(e => e === r); if (idx > -1) delRow(idx); }}>×</button> : <span key="del" />,
             ])} />
         </div>}
@@ -2710,7 +2624,7 @@ export default function StrategyPlatform() {
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff' }} onClick={onBack}>← Back to Framework</button>
+          <BackButton label="Back to Framework" onClick={onBack} />
           <div>
             <div className="section-label" style={{ margin: 0, marginBottom: 2 }}>Monthly KPI Evidence</div>
             <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{evData.length + projData.length} total indicators · {selectedMonth}</div>
@@ -2722,7 +2636,7 @@ export default function StrategyPlatform() {
             <input type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleUpload} />
           </label>
           <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 10 }} onClick={genCSV}>CSV</button>
-          <button className="btn-sm" style={{ background: '#B83030', color: '#fff', fontSize: 10 }} onClick={() => { if (confirm('Clear all for this month?')) { setEvMonthly(prev => ({ ...prev, [selectedMonth]: [] })); addAudit('Evidence Cleared', `All evidence removed for ${selectedMonth}`); }}}>Clear</button>
+          <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 10 }} onClick={() => { if (confirm('Clear all for this month?')) { setEvMonthly(prev => ({ ...prev, [selectedMonth]: [] })); addAudit('Evidence Cleared', `All evidence removed for ${selectedMonth}`); }}}>Clear</button>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 4, padding: 3, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 8, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -2741,11 +2655,15 @@ export default function StrategyPlatform() {
   }
 
   /* ====== MAIN RETURN ====== */
+  const groupTabs = MENU_TABS[menu] ?? MENU_TABS[MENU_PARENT[menu] ?? 'dashboard'] ?? [];
+  const navMenu: MenuId = MENU_PARENT[menu] ?? menu;
+
   return (
     <div style={{ background: MNT_OVERLAY, minHeight: '100vh', fontFamily: FONT }}>
       <div style={{ display: 'flex', gap: 20, padding: 16 }}>
         <Sidebar menu={menu} setMenu={setMenu} userName={currentUser?.name || 'User'} />
         <div style={{ flex: 1, minWidth: 0 }}>
+          <ModuleHeader moduleId="strategy" />
           {renderContent()}
         </div>
       </div>
