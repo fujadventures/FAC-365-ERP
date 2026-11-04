@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next.stale-*/
 /out/
 
 # production
@@ -45,3 +46,32 @@ dev3001_*.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# runtime data — never commit the live database, uploads or backups
+/data/
+*.db
+*.db.bak
+*.db.tmp
+/logs/
+
+# local environment overrides
+.env.local
+
+# local-only tooling: agent state, generated test reports, machine-specific launchers
+/.opencode/
+/test-results.json
+__pycache__/
+/run-erp-3404.ps1
+/watchdog-erp-3404.ps1
+
+# biometric helpers: carry device credentials and staff badge maps, and are
+# spawned at runtime by src/lib/biocloud-sync.ts, so they stay at these paths
+/scripts/zk-attendance.py
+/scripts/biocloud-employee-map.json
+/scripts/sync-biocloud-attendance.mjs
+/scripts/install-scheduled-tasks.ps1
+/scripts/run-biocloud-sync.cmd
+
+# smoke/diagnostic scripts hardcode the admin password
+/scripts/smoke-*.mjs
+/scripts/tmp-diag-pnl.mjs
