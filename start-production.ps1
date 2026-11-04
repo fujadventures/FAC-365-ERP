@@ -1,23 +1,28 @@
 # Fujairah ERP - Production Startup Script
-# Run this as Administrator
+#
+# Thin wrapper around the single production launcher. This keeps one code
+# path for the port, lock and log handling (the old script started a second
+# server on :3000 and duplicated firewall rules).
+#
+#   .\start-production.ps1            start if not already running
+#   .\start-production.ps1 -Rebuild   rebuild and restart
+
+param(
+    [switch]$Rebuild
+)
+
+$ErrorActionPreference = "Stop"
+$launcher = Join-Path $PSScriptRoot "run-erp-3404.ps1"
 
 Write-Host "=== Fujairah ERP Production Server ===" -ForegroundColor Cyan
-
-# Set production environment
-$env:NODE_ENV = "production"
-$env:HOST = "0.0.0.0"
-$env:PORT = "3000"
-
-Write-Host "Starting server on http://0.0.0.0:3000" -ForegroundColor Green
-Write-Host "Local access:  http://localhost:3000" -ForegroundColor Yellow
-Write-Host "Network access: http://192.168.60.140:3000" -ForegroundColor Yellow
+Write-Host "Local:   http://localhost:3404" -ForegroundColor Yellow
+Write-Host "Network: http://<this-host-LAN-ip>:3404" -ForegroundColor Yellow
+Write-Host "Public:  configure once with .\setup-duckdns.ps1 (HTTPS)" -ForegroundColor Yellow
 Write-Host ""
 
-# Open firewall if not already open
-$rule = Get-NetFirewallRule -DisplayName "ERP Server 3000" -ErrorAction SilentlyContinue
-if (-not $rule) {
-    Write-Host "Adding firewall rule for port 3000..." -ForegroundColor Yellow
-    netsh advfirewall firewall add rule name="ERP Server 3000" dir=in action=allow protocol=TCP localport=3000
+if ($Rebuild) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher -Rebuild
+} else {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $launcher
 }
-
-npm run start
+exit $LASTEXITCODE
