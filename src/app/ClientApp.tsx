@@ -1,4 +1,7 @@
 'use client';
+import NativeTableExports from '@/components/ui/NativeTableExports';
+import HrEmployeeRelations from '@/components/modules/hr/HrEmployeeRelations';
+import {hasOrganizationAccess} from '@/lib/access-policy';
 
 import { useState, useEffect } from 'react';
 import '@/styles/inner-page-kpis.css';
@@ -19,9 +22,10 @@ import MarketingManagement from '@/components/modules/MarketingManagement';
 import EventManagement from '@/components/modules/EventManagement';
 import Training from '@/components/modules/Training';
 import Assets from '@/components/modules/Assets';
+import { AssignedProjectApprovals } from '@/components/projects/ProjectWorkflowViews';
+import { ProjectFinancePanel, ProjectPersonalTasks } from '@/components/projects/ProjectWorkspacePanels';
 import Projects from '@/components/modules/Projects';
 import Administration from '@/components/modules/Administration';
-import AdministrationNew from '@/components/modules/AdministrationNew';
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 import PlannerView from '@/components/modules/Planner';
 import Designers from '@/components/modules/Designers';
@@ -44,12 +48,14 @@ import BudgetPage from '@/components/modules/BudgetPage';
 import Documents from '@/components/modules/Documents';
 import OfficialLetters from '@/components/modules/OfficialLetters';
 import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
+import ApprovalInbox from '@/components/modules/ApprovalInbox';
 import SurveyBuilder from '@/components/modules/SurveyBuilder';
 import AdminPanel from '@/components/modules/AdminPanel';
 import VATCompliance from '@/components/modules/VATCompliance';
 import PayrollWPS from '@/components/modules/PayrollWPS';
 import CRMPipeline from '@/components/modules/CRMPipeline';
 import { installModalGuard } from '@/lib/modal-guard';
+import { ReportScopeGuard } from '@/components/reports/FinanceReportDownloads';
 
 function LoginOverlay() {
   const { login, confirmMfa, loggedIn, erpSettings } = useERP();
@@ -58,9 +64,29 @@ function LoginOverlay() {
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [users, setUsers] = useState<{ username: string; name: string; role: string; dept: string }[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+
+  // Public sign-in directory for the dropdown (profile fields only).
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/login-users')
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (cancelled) return;
+        const list = Array.isArray(d?.users) ? d.users : [];
+        setUsers(list);
+        setUsersLoading(false);
+        if (list.length) {
+          setSelUser(prev => prev || (list.find((u: { username: string }) => u.username === 'admin')?.username || list[0].username));
+        }
+      })
+      .catch(() => { if (!cancelled) setUsersLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleLogin = async () => {
-    if (!selUser) { setError('Please enter your username'); return; }
+    if (!selUser) { setError('Please select a user'); return; }
     if (!password) { setError('Password is required'); return; }
     setError('');
     const result = await login(selUser, password);
@@ -100,20 +126,27 @@ function LoginOverlay() {
                 <p className="login-desc">Sign in to your account</p>
                 <form onSubmit={e => { e.preventDefault(); handleLogin(); }}>
                   <div className="field">
-                    <label>Username</label>
-                    <input
-                      type="text"
-                      placeholder="Enter username"
+                    <label>User</label>
+                    <select
                       value={selUser}
                       onChange={e => setSelUser(e.target.value)}
                       autoComplete="username"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                    />
+                      aria-label="Select user"
+                      disabled={usersLoading}
+                    >
+                      {usersLoading && <option value="">Loading users…</option>}
+                      {!usersLoading && !users.length && <option value="">No users available</option>}
+                      {users.map(u => (
+                        <option key={u.username} value={u.username}>
+                          {u.name}{u.role ? ` — ${u.role}` : ''}{u.dept ? ` (${u.dept})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div className="field">
                     <label>Password</label>
                     <input type="password" placeholder="Enter password" value={password} onChange={e => setPassword(e.target.value)} />
+                    <div style={{ fontSize: 11, color: '#9c9683', marginTop: 6 }}>Default password: <strong>123</strong></div>
                   </div>
                   <div className="login-row">
                     <label className="remember"><input type="checkbox" /> Remember me</label>
@@ -156,15 +189,33 @@ function LoginOverlay() {
 }
 
 function ModuleContent() {
-  const { activeModule, loggedIn, currentUser } = useERP();
+  const { activeModule, loggedIn, currentUser, setActiveModule } = useERP();
+  const financeManager = currentUser?.role === 'Manager' && currentUser?.dept === 'Finance';
+
+  // Finance managers have a Finance-only workspace. Keep them on /finance even
+  // if a stale "dashboard" module was saved from their manager session.
+  useEffect(() => {
+    if (loggedIn && financeManager && !['finance','employee-grievances','hr-announcements','projects-approvals','projects-budget','projects-mytasks'].includes(activeModule)) {
+      setActiveModule('finance');
+    }
+  }, [loggedIn, financeManager, activeModule, setActiveModule]);
+
   if (!loggedIn) return null;
   const allowedIds = currentUser ? getAllowedModules(currentUser.dept, currentUser.role) : [];
-  const isMgr = currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin';
-  const mgrDash = isMgr ? <ManagerDashboard /> : <EmployeeDashboard />;
+  const isFinanceManager = financeManager;
+  const isMgr = hasOrganizationAccess(currentUser);
+  // Finance managers land on the Finance dashboard, never the organisation
+  // command centre (which lists every department).
+  const mgrDash = isFinanceManager ? <Finance /> : isMgr ? <ManagerDashboard /> : <EmployeeDashboard />;
   if (!allowedIds.includes(activeModule)) return mgrDash;
+  if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <ProjectFinancePanel standalone />;
+  if (activeModule === 'projects-mytasks' && !allowedIds.includes('projects')) return <ProjectPersonalTasks />;
+  if (activeModule === 'projects-approvals' && !allowedIds.includes('projects')) return <AssignedProjectApprovals />;
   switch (activeModule) {
     case 'dashboard': return mgrDash;
     case 'finance': return <Finance />;
+    case 'employee-grievances': return <HrEmployeeRelations kind="grievances" />;
+    case 'hr-announcements': return <HrEmployeeRelations kind="announcements" />;
     case 'hr': return <HR />;
     case 'hr-dashboard': return <HR />;
     case 'hr-employees': return <HR />;
@@ -241,8 +292,9 @@ function ModuleContent() {
     case 'projects': return <Projects />;
     case 'projects-myprojects': return <Projects />;
     case 'projects-mytasks': return <Projects />;
+    case 'projects-budget':
     case 'projects-approvals': return <Projects />;
-    case 'administration': return <AdministrationNew />;
+    case 'administration': return <Administration />;
     case 'strategy': return <StrategyPlatform />;
     case 'planner': return <PlannerView />;
     case 'exploration': return <Exploration />;
@@ -279,28 +331,29 @@ function ModuleContent() {
     case 'it-budget': return <IT />;
     case 'it-reports': return <IT />;
     case 'it-settings': return <IT />;
-    case 'requests': return <Requests />;
+    case 'requests': return <ReportScopeGuard section="Requests"><Requests /></ReportScopeGuard>;
     case 'adventure': return <Assets />;
     case 'services': return <Services />;
-        case 'employee-strategy': return <EmployeeStrategy />;
-    case 'designers': return <Designers />;
-    case 'photographers': return <Photographers />;
-    case 'kpi': return <KPIModule />;
-    case 'work-report': return <WorkReport />;
-    case 'my-work-reports': return <MyWorkReports />;
-    case 'reports': return <ReportsPanel />;
-    case 'procurement': return <Procurement />;
-    case 'accounting': return <Accounting />;
-    case 'lpo-system': return <LPOSystem />;
-    case 'my-budget': return <BudgetPage />;
-    case 'budget-management': return <EnterpriseBudgetModule />;
+        case 'employee-strategy': return <ReportScopeGuard section="Strategy"><EmployeeStrategy /></ReportScopeGuard>;
+    case 'designers': return <ReportScopeGuard section="Design Studio"><Designers /></ReportScopeGuard>;
+    case 'photographers': return <ReportScopeGuard section="Photography"><Photographers /></ReportScopeGuard>;
+    case 'kpi': return <ReportScopeGuard section="KPI"><KPIModule /></ReportScopeGuard>;
+    case 'work-report': return <ReportScopeGuard section="Work Reports"><WorkReport /></ReportScopeGuard>;
+    case 'my-work-reports': return <ReportScopeGuard section="Work Reports"><MyWorkReports /></ReportScopeGuard>;
+    case 'reports': return <ReportScopeGuard section="Reports"><ReportsPanel /></ReportScopeGuard>;
+    case 'procurement': return <ReportScopeGuard section="Procurement"><Procurement /></ReportScopeGuard>;
+    case 'accounting': return <ReportScopeGuard section="Accounting"><Accounting /></ReportScopeGuard>;
+    case 'lpo-system': return <ReportScopeGuard section="Procurement"><LPOSystem /></ReportScopeGuard>;
+    case 'my-budget': return <ReportScopeGuard section="Budget"><BudgetPage /></ReportScopeGuard>;
+    case 'budget-management': return <ReportScopeGuard section="Budget"><EnterpriseBudgetModule /></ReportScopeGuard>;
+    case 'approvals-inbox': return <ApprovalInbox />;
     case 'official-letters': return <OfficialLetters />;
     case 'document-management': return <Documents />;
-    case 'client-experience': return <SurveyBuilder />;
-    case 'admin-panel': return <AdminPanel />;
-    case 'vat': return <VATCompliance />;
-    case 'payroll': return <PayrollWPS />;
-    case 'crm': return <CRMPipeline />;
+    case 'client-experience': return <ReportScopeGuard section="Customer Experience"><SurveyBuilder /></ReportScopeGuard>;
+    case 'admin-panel': return <ReportScopeGuard section="Administration"><AdminPanel /></ReportScopeGuard>;
+    case 'vat': return <ReportScopeGuard section="Finance"><VATCompliance /></ReportScopeGuard>;
+    case 'payroll': return <ReportScopeGuard section="HR"><PayrollWPS /></ReportScopeGuard>;
+    case 'crm': return <ReportScopeGuard section="Marketing"><CRMPipeline /></ReportScopeGuard>;
     default: return mgrDash;
   }
 }
@@ -315,11 +368,11 @@ export default function ClientApp() {
     <>
       <LoginOverlay />
       {loggedIn && (
-        <div id="app">
+        <div id="app" className="fac-premium">
           <Sidebar />
           <div id="main">
             <Header />
-            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><ModuleContent /></div>
+            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><ModuleContent /><NativeTableExports scope={String(activeModule)} /></div>
           </div>
           <AIModal />
           <EmployeeModal />

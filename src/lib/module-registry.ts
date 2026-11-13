@@ -22,15 +22,21 @@ const COMPONENT_MAP: Record<string, string> = {
   events: 'EventManagement',
   it: 'IT',
   exploration: 'Exploration',
+  destination: 'Destination',
   training: 'Training',
   projects: 'Projects',
   services: 'Services',
   requests: 'Requests',
   'employee-strategy': 'EmployeeStrategy',
+  'employee-grievances': 'HrEmployeeRelations',
+  'hr-announcements': 'HrEmployeeRelations',
   designers: 'Designers',
   photographers: 'Photographers',
   kpi: 'KPIModule',
   'work-report': 'WorkReport',
+  'my-work-reports': 'MyWorkReports',
+  'my-budget': 'BudgetPage',
+  'approvals-inbox': 'ApprovalInbox',
   planner: 'Planner',
   procurement: 'Procurement',
   accounting: 'Accounting',
@@ -41,6 +47,9 @@ const COMPONENT_MAP: Record<string, string> = {
   'document-management': 'Documents',
   'official-letters': 'OfficialLetters',
   'admin-panel': 'AdminPanel',
+  vat: 'VATCompliance',
+  payroll: 'PayrollWPS',
+  crm: 'CRMPipeline',
 };
 
 // Modules that must never be disabled (essential operations / dependencies).
@@ -120,6 +129,12 @@ async function ensureSeeded(): Promise<void> {
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [e.id, e.label, e.labelAr, e.icon, e.color, item.group, idx, enabled, '[]', '[]', comp, isCore, now]
         );
+        // Old installations registered some working routes as empty placeholders.
+        // Keep the enabled setting for rows that already had a component.
+        if (comp) {
+          db.run(`UPDATE ${TABLE} SET componentKey = ?, enabled = 1, updatedAt = ?
+            WHERE id = ? AND COALESCE(componentKey, '') = ''`, [comp, now, e.id]);
+        }
       } catch (err) { console.error('[module-registry] seed row failed', e.id, err); }
       idx += 1;
     }

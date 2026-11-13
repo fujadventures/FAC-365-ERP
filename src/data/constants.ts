@@ -1,3 +1,4 @@
+import { hasCrossDepartmentProjectReview, hasOrganizationAccess } from '@/lib/access-policy';
 import type { NavItem } from '@/types';
 
 const S = {
@@ -134,6 +135,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: S.projects, color: '#006B97', group: 'main', children: [
     { id: 'projects-myprojects', label: 'My Projects', labelAr: 'مشاريعي', icon: S.projects, group: 'main' },
     { id: 'projects-mytasks', label: 'My Tasks', labelAr: 'مهامي', icon: S.projects, group: 'main' },
+    { id: 'projects-budget', label: 'Project Budget', labelAr: 'ميزانية المشروع', icon: S.projects, group: 'main' },
     { id: 'projects-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.projects, group: 'main' },
   ] },
   { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#006B97', group: 'main' },
@@ -145,6 +147,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#13262D', group: 'system' },
   { id: 'work-report', label: 'Work Reports', labelAr: 'تقارير العمل', icon: S.report, color: '#006B97', group: 'system' },
   { id: 'my-work-reports', label: 'My Work Reports', labelAr: 'تقاريري', icon: S.report, color: '#005172', group: 'system' },
+  { id: 'my-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.budget, color: '#A85622', group: 'system' },
+  { id: 'employee-grievances', label: 'Employee Grievances', labelAr: 'تظلمات الموظفين', icon: S.requests, color: '#005172', group: 'system' },
+  { id: 'hr-announcements', label: 'HR Announcements', labelAr: 'إعلانات الموارد البشرية', icon: S.report, color: '#005172', group: 'system' },
   { id: 'planner', label: 'My To-Do & Planner', labelAr: 'مخططي', icon: S.planner, color: '#005172', group: 'system' },
   { id: 'procurement', label: 'Procurement', labelAr: 'المشتريات', icon: S.finance, color: '#A85622', group: 'system' },
   { id: 'accounting', label: 'Accounting', labelAr: 'المحاسبة', icon: S.finance, color: '#2E6B4F', group: 'system' },
@@ -158,6 +163,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'document-management', label: 'Documents', labelAr: 'إدارة المستندات', icon: S.requests, color: '#006B97', group: 'system' },
   { id: 'official-letters', label: 'Official Letters', labelAr: 'الرسائل الرسمية', icon: S.admin, color: '#A32A22', group: 'system' },
   { id: 'notifications-center', label: 'Notifications Center', labelAr: 'مركز الإشعارات', icon: S.mkt, color: '#7A3B15', group: 'system' },
+  { id: 'approvals-inbox', label: 'My Approvals', labelAr: 'موافقاتي', icon: S.requests, color: '#005172', group: 'system' },
   { id: 'admin-panel', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#005172', group: 'system' },
   { id: 'vat', label: 'VAT Compliance', labelAr: 'الامتثال لضريبة القيمة المضافة', icon: S.finance, color: '#A85622', group: 'system' },
   { id: 'payroll', label: 'Payroll & WPS', labelAr: 'الرواتب ونظام حماية الأجور', icon: S.hr, color: '#2E6B4F', group: 'system' },
@@ -228,7 +234,9 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   Procurement: 'procurement',
   Accounting: 'accounting',
   'Customer Experience': 'client-experience',
-  Events: 'events',
+  /* Event Management is a section of the Marketing workspace, not its own door. */
+  Events: 'marketing',
+  'Event Management': 'marketing',
 };
 
 // Personal workspace: available to every employee regardless of department.
@@ -237,12 +245,11 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 // with Manager / Super Admin.
 const EMPLOYEE_BASE_MODULES = [
   'dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report',
-  'my-work-reports', 'planner', 'my-budget',
+  'my-work-reports', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
 ];
 
-export function getAllowedModules(dept: string, role: string): string[] {
-  const allIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.flatMap(c => [c.id, ...(c.children?.map(gc => gc.id) ?? [])]) ?? [])]);
-  if (role === 'Super Admin' || role === 'admin' || role === 'Manager') return allIds;
+/** Personal workspace plus the user's own department screen. */
+function getDepartmentModules(dept: string): string[] {
   const modules = [...EMPLOYEE_BASE_MODULES];
   const deptModule = DEPT_TO_MODULE[dept];
   if (deptModule) {
@@ -252,6 +259,40 @@ export function getAllowedModules(dept: string, role: string): string[] {
     for (const c of parent?.children ?? []) modules.push(c.id);
   }
   return [...new Set(modules)];
+}
+
+/**
+ * Department managers are department managers, not
+ * organisation managers: they get their finance screens (and personal
+ * workspace) but never another department's modules. The organisation manager
+ * and Super Admin keep company-wide access.
+ */
+export function getAllowedModules(dept: string, role: string): string[] {
+  const allIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.flatMap(c => [c.id, ...(c.children?.map(gc => gc.id) ?? [])]) ?? [])]);
+  if (hasOrganizationAccess({role,dept})) return allIds;
+  // Finance managers are department-scoped: Finance only, never the
+  // organisation dashboard or another department's screens.
+  const financeManager = role === 'Manager' && dept === 'Finance';
+  const modules = financeManager
+    ? ['finance', 'employee-grievances', 'hr-announcements']
+    : getDepartmentModules(dept);
+  const hasDepartmentModule = modules.some(id => id !== 'dashboard' && !EMPLOYEE_BASE_MODULES.includes(id));
+  if (!financeManager && hasDepartmentModule) {
+    if (!modules.includes('projects-mytasks')) modules.push('projects-mytasks');
+    if (!modules.includes('projects-approvals') && (role === 'Manager' || hasCrossDepartmentProjectReview({ dept }))) modules.push('projects-approvals');
+  }
+  // Finance gates a project budget without owning the Projects workspace, so the
+  // screen must be reachable for a Finance manager too (mirrors canSee() on
+  // /api/projects/finance).
+  if (!modules.includes('projects-budget') && ['Finance', 'Accounting'].includes(dept)) modules.push('projects-budget');
+  if (modules.includes('marketing')) {
+    /* Event Management is a section of the Marketing workspace, so everyone
+       who opens Marketing also gets the event screens. */
+    if (!modules.includes('events')) modules.push('events');
+    const eventsParent = NAV_ITEMS.find(n => n.id === 'events');
+    for (const c of eventsParent?.children ?? []) if (!modules.includes(c.id)) modules.push(c.id);
+  }
+  return modules;
 }
 
 export function findNavItem(id: string): NavItem | null {

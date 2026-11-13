@@ -1,0 +1,180 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { authenticate } from '@/lib/auth';
+import { getDb, queryAll } from '@/lib/db';
+import { canApprovePurchase, canProcessPurchase } from '@/lib/finance-purchase-posting';
+import { isFinanceManager, isFinanceOperator, isMainManager, money } from '@/lib/event-finance';
+import { isHrAdmin } from '@/lib/hr-roles';
+import { hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
+
+/**
+ * The one place a person sees everything waiting on their decision.
+ *
+ * Every module already knows how to approve its own records; what was missing
+ * was an answer to "what is on my desk?". Each block below therefore reuses
+ * the predicate that the module's own action enforces, so the inbox can never
+ * offer a decision the server would refuse - and never shows another
+ * department's business.
+ */
+
+export const dynamic = 'force-dynamic';
+
+type Actor = { username: string; name: string; role: string; dept: string };
+
+export interface InboxItem {
+  module: string;
+  kind: string;
+  id: string;
+  title: string;
+  amount: number | null;
+  status: string;
+  submittedBy: string;
+  submittedAt: string;
+  /** Where the decision is actually made, so the inbox never duplicates a form. */
+  href: string;
+  /** The record belongs to this account: the module will refuse their approval. */
+  preparedByMe: boolean;
+}
+
+const short = (value: unknown) => String(value ?? '').slice(0, 120);
+
+function row(
+  module: string, kind: string, record: Record<string, unknown>, href: string,
+  fields: { title?: string; amount?: unknown; status?: string; by?: string; at?: string } = {},
+): InboxItem {
+  const amount = fields.amount === undefined ? null : Number(fields.amount);
+  return {
+    module, kind,
+    id: short(record.id),
+    title: short(fields.title || record.title || record.subject || record.description || record.purpose || record.item || record.name || record.id),
+    amount: Number.isFinite(amount as number) ? amount : null,
+    status: short(fields.status || record.status),
+    submittedBy: short(fields.by || record.createdBy || record.requestedBy || record.submittedBy || record.requester || record.empName),
+    submittedAt: short(fields.at || record.createdDate || record.submittedDate || record.date || record.requestedAt || record.submittedAt),
+    href,
+    preparedByMe: false,
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const auth = await authenticate(req);
+  if (auth instanceof NextResponse) return auth;
+  const user = auth.user as Actor;
+  const actor = { username: auth.username, name: user?.name || '', role: user?.role || '', dept: user?.dept || '' };
+  const admin = isSystemAdministrator(actor);
+  const org = hasOrganizationAccess(actor);
+  const db = await getDb();
+  const items: InboxItem[] = [];
+  const mine = (record: Record<string, unknown>) =>
+    [record.createdBy, record.requestedBy, record.submittedBy, record.requester, record.employeeName]
+      .some(value => normalizeAccess(value) === normalizeAccess(actor.username) || normalizeAccess(value) === normalizeAccess(actor.name));
+
+  /* Events: Marketing reviews the event itself. */
+  const marketingSeat = admin || isMarketingManager(actor);
+  if (marketingSeat) {
+    for (const event of queryAll(db, 'events')) {
+      if (Number(event.softDeleted || 0)) continue;
+      if (String(event.approvalStatus || '') !== 'Pending Review') continue;
+      if (String(event.approvalStage || 'Marketing Review') !== 'Marketing Review') continue;
+      const item = row('Events', 'Event approval', event, '/events/all', { title: short(event.title), amount: event.budget, by: short(event.eventManager || event.createdBy) });
+      item.preparedByMe = mine(event);
+      items.push(item);
+    }
+  }
+
+  /* Event requests: a department asking for an event to be run. */
+  if (admin || org || marketingSeat || inDepartment(actor, 'Events', 'Event Management')) {
+    for (const request of queryAll(db, 'event_requests')) {
+      if (!['Submitted', 'Under Review'].includes(String(request.status || ''))) continue;
+      const item = row('Events', 'Event request', request, '/events/requests', { title: short(request.title), amount: request.estimatedBudget });
+      item.preparedByMe = mine(request);
+      items.push(item);
+    }
+  }
+
+  /* Event money: the ceiling awaits the General Manager, advances move through
+     Finance then the General Manager, and invoices wait on a verifier. */
+  for (const allocation of queryAll(db, 'event_finance_allocations')) {
+    if (String(allocation.status || '') !== 'Pending' || !isMainManager(actor)) continue;
+    const event = queryAll(db, 'events').find(rowOf => String(rowOf.id) === String(allocation.eventId));
+    const item = row('Event Finance', 'Budget release', {
+      id: allocation.eventId, title: event?.title, createdBy: allocation.reviewedBy, createdDate: allocation.reviewDate,
+    }, '/finance/event-finance', { amount: money(Number(allocation.amount)), status: 'Awaiting release' });
+    items.push(item);
+  }
+  if (isFinanceManager(actor) || isMainManager(actor) || isFinanceOperator(actor) || admin) {
+    for (const advance of queryAll(db, 'event_finance_advances')) {
+      const status = String(advance.status || '');
+      const wantsFinance = status === 'Requested' && (isFinanceManager(actor) || admin);
+      const wantsManager = status === 'Verified' && (isMainManager(actor) || admin);
+      if (!wantsFinance && !wantsManager) continue;
+      const item = row('Event Finance', 'Cash advance', advance, '/finance/event-finance', {
+        title: short(advance.purpose), amount: money(Number(advance.amount)),
+        status: wantsFinance ? 'Awaiting Finance verification' : 'Awaiting General Manager approval',
+      });
+      item.preparedByMe = normalizeAccess(advance.requester) === normalizeAccess(actor.username);
+      items.push(item);
+    }
+    for (const bill of queryAll(db, 'event_finance_bills')) {
+      if (String(bill.status || '') !== 'Submitted') continue;
+      if (!(isFinanceManager(actor) || inDepartment(actor, 'Finance', 'Accounting') || admin)) continue;
+      const item = row('Event Finance', 'Invoice verification', bill, '/finance/event-finance', {
+        title: short(bill.description), amount: money(Number(bill.amount)), status: 'Invoice awaiting verification',
+      });
+      item.preparedByMe = normalizeAccess(bill.uploadedBy) === normalizeAccess(actor.username);
+      items.push(item);
+    }
+  }
+
+  /* Purchasing: the manager's yes, then Finance placing the order. */
+  for (const request of queryAll(db, 'purchase_requests')) {
+    if (Number(request.isDeleted || 0)) continue;
+    const status = String(request.status || '');
+    const wantsManager = status === 'Pending Manager Approval' && canApprovePurchase(actor);
+    const wantsFinance = status === 'Approved' && canProcessPurchase(actor);
+    if (!wantsManager && !wantsFinance) continue;
+    const item = row('Procurement', 'Purchase request', request, '/finance/purchases', {
+      title: short(request.item || request.desc), amount: request.estCost,
+      status: wantsManager ? 'Awaiting manager approval' : 'Approved, awaiting order',
+    });
+    item.preparedByMe = mine(request);
+    items.push(item);
+  }
+
+  /* People: leave and service requests reach HR after the line manager. */
+  const hrSeat = admin || isHrAdmin(actor) || inDepartment(actor, 'HR', 'Human Resources');
+  if (hrSeat) {
+    for (const leave of queryAll(db, 'leave_requests')) {
+      if (String(leave.status || '') !== 'Pending') continue;
+      const item = row('Human Resources', 'Leave request', leave, '/hr/leave', {
+        title: `${short(leave.empName)} · ${short(leave.type)}`, status: 'Awaiting HR review', at: short(leave.appliedDate),
+      });
+      items.push(item);
+    }
+    for (const service of queryAll(db, 'hr_service_requests')) {
+      if (String(service.status || '') !== 'Submitted') continue;
+      items.push(row('Human Resources', 'Service request', service, '/hr/requests', { title: short(service.type), status: 'Awaiting HR' }));
+    }
+  }
+
+  /* Projects: a change request waits on the project reviewer. */
+  if (org || inDepartment(actor, 'Projects', 'Project Management', 'Finance', 'Accounting')) {
+    for (const change of queryAll(db, 'project_change_requests')) {
+      if (!['Pending', 'Submitted', 'Under Review'].includes(String(change.status || ''))) continue;
+      const item = row('Projects', 'Change request', change, '/projects', { title: short(change.title), amount: change.proposedBudget });
+      item.preparedByMe = mine(change);
+      items.push(item);
+    }
+  }
+
+  /* Work reports: the manager signs off what their team submitted. */
+  for (const report of queryAll(db, 'work_reports')) {
+    if (String(report.status || '') !== 'Submitted') continue;
+    if (!(org || normalizeAccess(report.managerUsername) === normalizeAccess(actor.username))) continue;
+    items.push(row('Work Reports', 'Work report', report, '/work-report', {
+      title: `${short(report.dept)} · ${short(report.periodKey)}`, status: 'Awaiting manager review', at: short(report.submittedAt),
+    }));
+  }
+
+  items.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  return NextResponse.json({ items, total: items.length, waitingOnMe: items.filter(item => !item.preparedByMe).length });
+}

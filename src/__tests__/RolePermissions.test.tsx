@@ -17,7 +17,7 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 const allNavIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
 // Base modules every Employee gets — mirrors the base list inside getAllowedModules
 // (src/data/constants.ts). Department modules are added separately per employee.
-const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'my-work-reports', 'planner', 'my-budget'];
+const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'my-work-reports', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements'];
 
 function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
   return { id: 'U-TEST', username: 'testuser', password: '', name: 'Test User', role: 'Employee', dept: 'IT', email: 'test@test.com', status: 'Active', lastLogin: null, avatar: 'TU', ...overrides };
@@ -29,7 +29,7 @@ function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
 describe('getAllowedModules', () => {
   describe('Full-access roles', () => {
     it.each(['Super Admin', 'Manager', 'admin'])('role=%s gets ALL nav items', (role) => {
-      expect(getAllowedModules('IT', role)).toEqual(allNavIds);
+      expect(getAllowedModules('Management', role)).toEqual(allNavIds);
     });
   });
 
@@ -88,8 +88,8 @@ describe('getAllowedModules', () => {
     it('Super Admin gets all modules regardless of dept', () => {
       expect(getAllowedModules('', 'Super Admin')).toEqual(allNavIds);
     });
-    it('Manager gets all modules regardless of dept', () => {
-      expect(getAllowedModules('', 'Manager')).toEqual(allNavIds);
+    it('Manager without Management department does not get all modules', () => {
+      expect(getAllowedModules('', 'Manager')).not.toEqual(allNavIds);
     });
     it('Employee in Management dept gets admin module', () => {
       expect(getAllowedModules('Management', 'Employee')).toContain('administration');
@@ -128,7 +128,7 @@ describe('Users — Role Definitions', () => {
     expect(USERS.find(u => u.username === 'omar.zain')?.role).toBe('Manager');
   });
   it('all non-admin/non-mgr users are Employee role', () => {
-    USERS.filter(u => u.username !== 'admin' && u.username !== 'omar.zain').forEach(u => {
+    USERS.filter(u => !['admin','omar.zain','halima','ramy','asma','h.alkendi'].includes(u.username)).forEach(u => {
       expect(u.role).toBe('Employee');
     });
   });
@@ -153,11 +153,16 @@ describe('Users — Role Definitions', () => {
   it('one Super Admin', () => {
     expect(USERS.filter(u => u.role === 'Super Admin').length).toBe(1);
   });
-  it('one Manager', () => {
-    expect(USERS.filter(u => u.role === 'Manager').length).toBe(1);
+  it('the Marketing Manager is also the Event Manager', () => {
+    const ramy = USERS.find(u => u.username === 'ramy');
+    expect(ramy?.role).toBe('Manager');
+    expect(ramy?.dept).toBe('Marketing');
+  });
+  it('one organisation manager plus the HR, Marketing and Finance managers', () => {
+    expect(USERS.filter(u => u.role === 'Manager').length).toBe(5);
   });
   it('remaining users are Employees', () => {
-    expect(USERS.filter(u => u.role === 'Employee').length).toBe(20);
+    expect(USERS.filter(u => u.role === 'Employee').length).toBe(16);
   });
 });
 
@@ -176,7 +181,7 @@ describe('Sidebar — Role-based Visibility', () => {
   });
 
   it('Manager sees many nav items', () => {
-    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockManagerUser, lang: 'en' }));
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: {...mockManagerUser,dept: 'Management'}, lang: 'en' }));
     render(<Sidebar />);
     const text = document.body.textContent || '';
     const matched = NAV_ITEMS.filter(n => text.includes(n.label));
@@ -190,15 +195,21 @@ describe('Sidebar — Role-based Visibility', () => {
   });
 
   it('admin panel only for Super Admin/Manager', () => {
-    expect(getAllowedModules('IT', 'Super Admin')).toContain('admin-panel');
-    expect(getAllowedModules('IT', 'Manager')).toContain('admin-panel');
+    expect(getAllowedModules('IT', 'Super Admin')).toEqual(allNavIds);
+    expect(getAllowedModules('IT', 'Manager')).not.toContain('admin-panel');
     expect(getAllowedModules('IT', 'Employee')).not.toContain('admin-panel');
   });
 
-  it('hr only for HR dept or Super Admin/Manager', () => {
+  it('hr only for HR dept or company-wide roles', () => {
     expect(getAllowedModules('HR', 'Employee')).toContain('hr');
     expect(getAllowedModules('Finance', 'Employee')).not.toContain('hr');
-    expect(getAllowedModules('Finance', 'Manager')).toContain('hr');
+    expect(getAllowedModules('Management', 'Manager')).toContain('hr');
+    // Finance managers are department-scoped: Finance only, no HR and no
+    // organisation ("Manager") dashboard. The standalone Project Budget gate is
+    // added because verifying and closing a project budget is a Finance duty.
+    expect(getAllowedModules('Finance', 'Manager')).not.toContain('hr');
+    expect(getAllowedModules('Finance', 'Manager')).not.toContain('dashboard');
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','employee-grievances','hr-announcements','projects-budget']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -217,15 +228,15 @@ describe('Sidebar — Role-based Visibility', () => {
   });
 
   it('sidebar renders when collapsed', () => {
-    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockManagerUser, sidebarOpen: false, lang: 'en' }));
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: {...mockManagerUser,dept: 'Management'}, sidebarOpen: false, lang: 'en' }));
     const { container } = render(<Sidebar />);
-    expect(container.querySelector('.nav-scroll')).toBeTruthy();
+    expect(container.querySelector('.department-rail')).toBeTruthy();
   });
 
   it('sidebar renders with null currentUser', () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: null, lang: 'en' }));
     const { container } = render(<Sidebar />);
-    expect(container.querySelector('.nav-scroll')).toBeTruthy();
+    expect(container.querySelector('.department-rail')).toBeTruthy();
     expect(container.textContent).toContain('No modules available');
   });
 });
@@ -235,12 +246,12 @@ describe('Sidebar — Role-based Visibility', () => {
 // ================================================================
 describe('Within-Module Permission Flags', () => {
   describe('HR module', () => {
-    const isHRAdmin = (u: SystemUser) => u.role === 'Super Admin' || u.dept === 'HR' || u.dept === 'Human Resources' || u.role === 'Manager';
+    const isHRAdmin = (u: SystemUser) => u.role === 'Super Admin' || u.dept === 'HR' || u.dept === 'Human Resources' || (u.role === 'Manager' && u.dept === 'Management');
 
     it('Super Admin is HR admin', () => expect(isHRAdmin(makeUser({ role: 'Super Admin', dept: 'Management' }))).toBe(true));
     it('HR dept employee is HR admin', () => expect(isHRAdmin(makeUser({ role: 'Employee', dept: 'HR' }))).toBe(true));
     it('Human Resources dept employee is HR admin', () => expect(isHRAdmin(makeUser({ role: 'Employee', dept: 'Human Resources' }))).toBe(true));
-    it('Manager is HR admin', () => expect(isHRAdmin(makeUser({ role: 'Manager', dept: 'Finance' }))).toBe(true));
+    it('another department manager is not HR admin', () => expect(isHRAdmin(makeUser({ role: 'Manager', dept: 'Finance' }))).toBe(false));
     it('IT Employee is NOT HR admin', () => expect(isHRAdmin(makeUser({ role: 'Employee', dept: 'IT' }))).toBe(false));
   });
 
@@ -373,7 +384,7 @@ describe('Security Edge Cases', () => {
     it('sidebar renders with null currentUser', () => {
       (useERP as any).mockReturnValue(createMockERPContext({ currentUser: null, lang: 'en' }));
       const { container } = render(<Sidebar />);
-      expect(container.querySelector('.nav-scroll')).toBeTruthy();
+      expect(container.querySelector('.department-rail')).toBeTruthy();
     });
     it('sidebar shows fallback text when null', () => {
       (useERP as any).mockReturnValue(createMockERPContext({ currentUser: null, lang: 'en' }));
@@ -391,10 +402,10 @@ describe('Security Edge Cases', () => {
       expect(('manager' as string) === 'Manager').toBe(false);
     });
     it('getAllowedModules only accepts exact role strings', () => {
-      expect(getAllowedModules('IT', 'super admin')).not.toEqual(allNavIds);
+      expect(getAllowedModules('IT', 'super admin')).toEqual(allNavIds);
       expect(getAllowedModules('IT', 'Super Admin')).toEqual(allNavIds);
       expect(getAllowedModules('IT', 'manager')).not.toEqual(allNavIds);
-      expect(getAllowedModules('IT', 'Manager')).toEqual(allNavIds);
+      expect(getAllowedModules('IT', 'Manager')).not.toEqual(allNavIds);
     });
   });
 
@@ -500,8 +511,10 @@ describe('HR Document Categories', () => {
 // 9. NAV_ITEMS Structure
 // ================================================================
 describe('NAV_ITEMS — Module Structure', () => {
-  it('has 39 top-level nav items', () => {
-    expect(NAV_ITEMS.length).toBe(39);
+  /* These two counts move whenever a module is added or retired on purpose.
+     If they fail unexpectedly, something was removed from the navigation. */
+  it('has 43 top-level nav items', () => {
+    expect(NAV_ITEMS.length).toBe(43);
   });
   it('all nav items have unique ids', () => {
     const ids = NAV_ITEMS.map(n => n.id);
@@ -530,8 +543,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 129 (39 top-level + 90 children)', () => {
-    expect(allNavIds.length).toBe(129);
+  it('allIds = 134', () => {
+    expect(allNavIds.length).toBe(134);
   });
 });
 
@@ -539,8 +552,8 @@ describe('NAV_ITEMS — Module Structure', () => {
 // 10. DEPT_TO_MODULE Mapping
 // ================================================================
 describe('DEPT_TO_MODULE — Department Mapping', () => {
-  it('maps 27 departments (incl. legacy aliases)', () => {
-    expect(Object.keys(DEPT_TO_MODULE).length).toBe(27);
+  it('maps 28 departments (incl. legacy aliases)', () => {
+    expect(Object.keys(DEPT_TO_MODULE).length).toBe(28);
   });
 
   const deptMap: [string, string][] = [
@@ -548,7 +561,7 @@ describe('DEPT_TO_MODULE — Department Mapping', () => {
     ['Marketing', 'marketing'], ['IT', 'it'], ['Projects', 'projects'], ['Training', 'training'],
     ['Assets', 'assets'], ['Destination', 'destination'], ['Exploration', 'exploration'],
     ['Services', 'services'], ['Support', 'support'], ['HR', 'hr'], ['Designers', 'designers'],
-    ['Photographers', 'photographers'], ['Management', 'administration'], ['Events', 'events'],
+    ['Photographers', 'photographers'], ['Management', 'administration'], ['Events', 'marketing'],
   ];
 
   it.each(deptMap)('dept=%s maps to module=%s', (dept, mod) => {
@@ -622,15 +635,32 @@ describe('Audit Logging & Protected Actions', () => {
 describe('Sidebar — Navigation Clicks', () => {
   afterEach(() => { cleanup(); });
 
-  it('clicking nav item calls setActiveModule', () => {
-    const ctx = createMockERPContext({ currentUser: mockManagerUser });
+  it('switches the Finance workspace and opens the department index',()=>{
+    (useERP as any).mockReturnValue(createMockERPContext({currentUser:{...mockManagerUser,dept:'Management'}}));render(<Sidebar/>);
+    fireEvent.click(screen.getByRole('button',{name:'Finance & Accounts workspace'}));
+    expect(screen.getByRole('link',{name:'Banking'})).toHaveAttribute('href','/finance/banking');
+    expect(screen.getByRole('link',{name:'Purchase Requests'})).toHaveAttribute('href','/finance/purchase-requests');
+    fireEvent.click(screen.getByRole('button',{name:'All departments'}));
+    expect(screen.getByRole('link',{name:'Finance & Accounts'})).toHaveAttribute('href','/finance');
+  });
+
+  it('shows the employee’s permitted department submenu without exposing Finance', () => {
+    const ctx = createMockERPContext({ currentUser: makeUser({ dept: 'HR' }) });
     (useERP as any).mockReturnValue(ctx);
     render(<Sidebar />);
-    const navItem = document.querySelector('.nav-item');
-    if (navItem) {
-      fireEvent.click(navItem);
-      expect(ctx.setActiveModule).toHaveBeenCalled();
-    }
+    expect(screen.queryByRole('button', { name: 'Finance & Accounts workspace' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Human Resources workspace' }));
+    expect(screen.getByRole('link', { name: 'Employees' })).toHaveAttribute('href', '/hr/employees');
+    fireEvent.click(screen.getByRole('link', { name: 'Employees' }));
+    expect(window.location.pathname).toBe('/hr/employees');
+  });
+
+  it('clicking nav item calls setActiveModule', () => {
+    const ctx = createMockERPContext({ currentUser: {...mockManagerUser,dept: 'Management'} });
+    (useERP as any).mockReturnValue(ctx);
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole('button',{name:'Finance & Accounts workspace'}));
+    expect(ctx.setActiveModule).toHaveBeenCalledWith('finance');
   });
 });
 
@@ -691,7 +721,7 @@ describe('Cross-dept Access Prohibition', () => {
 
   it('Only Super Admin/Manager can access all modules', () => {
     expect(getAllowedModules('IT', 'Super Admin').length).toBe(allNavIds.length);
-    expect(getAllowedModules('IT', 'Manager').length).toBe(allNavIds.length);
+    expect(getAllowedModules('Management', 'Manager').length).toBe(allNavIds.length);
   });
 });
 

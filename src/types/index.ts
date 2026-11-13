@@ -1,6 +1,8 @@
 export type AccessLevel = 'admin' | 'edit' | 'view' | 'none';
 
 export interface Employee {
+  avatar?: string;
+  probationEnd?: string;
   id: string;
   name: string;
   dept: string;
@@ -126,6 +128,8 @@ export interface Project {
 
 export interface ProjectTask {
   id: string;
+  assignmentVersion?: number;
+  assigneeEmployeeId?: string;
   projectId: string;
   task: string;
   title: string;
@@ -240,6 +244,7 @@ export interface Course {
 }
 
 export interface LPO {
+  budgetChoice?: import('@/components/modules/RequestBudgetChoice').RequestBudgetChoice;
   id: string;
   supplier: string;
   description: string;
@@ -259,6 +264,28 @@ export interface LPO {
   paymentStatus: 'Pending' | 'Processing' | 'Paid';
   closedDate: string;
   files?: { name: string; size: number; type: string }[];
+  /**
+   * LPO document fields owned by the LPO screen (the single LPO store).
+   * Rows created before that screen existed only carry the fields above, so
+   * every one of these is optional and derived on read.
+   */
+  lpoNumber?: string;
+  requestId?: string;
+  requestTitle?: string;
+  docStatus?: 'Draft' | 'Generated' | 'Uploaded';
+  vat?: number;
+  totalAmount?: number;
+  attachmentName?: string;
+  attachmentData?: string;
+  attachmentType?: string;
+  createdByName?: string;
+  createdDate?: string;
+  generatedBy?: string;
+  generatedDate?: string;
+  uploadedBy?: string;
+  uploadedDate?: string;
+  notes?: string;
+  requestSubmittedBy?: string;
 }
 
 export interface BudgetItem {
@@ -542,6 +569,7 @@ export type ModuleId =
   | 'projects'
   | 'projects-myprojects'
   | 'projects-mytasks'
+  | 'projects-budget'
   | 'projects-approvals'
   | 'projects-audit'
   | 'documents'
@@ -550,6 +578,8 @@ export type ModuleId =
   | 'adventure'
   | 'services'
   | 'admin'
+  | 'employee-grievances'
+  | 'hr-announcements'
   | 'employee-strategy'
   | 'designers'
   | 'photographers'
@@ -576,6 +606,7 @@ export type ModuleId =
   | 'payroll'
   | 'vat'
   | 'notifications-center'
+  | 'approvals-inbox'
   /* HRMS sub-navigation */
   | 'hr-dashboard'
   | 'hr-employees'
@@ -637,6 +668,11 @@ export interface SharedFile {
 }
 
 export interface PettyCashEntry {
+  voucherReference?: string;
+  ledgerPosted?: boolean;
+  fromVoucher?: boolean;
+  ledgerAccountId?: string;
+  id?: string;
   type: 'topup' | 'expense';
   amount: number;
   description: string;
@@ -644,7 +680,32 @@ export interface PettyCashEntry {
   category: string;
   receiptNo: string;
   department?: string;
-  files?: { name: string; size: number; type: string }[];
+  files?: { name: string; size: number; type: string; data?: string }[];
+  /** Expense approval state. Legacy rows without a value count as Approved. */
+  status?: 'Pending Approval' | 'Approved' | 'Rejected';
+  /** Float holder named on a replenishment (and the person reimbursed). */
+  custodian?: string;
+  /** Where the float came from. */
+  source?: 'Bank replenishment' | 'Custodian reimbursement';
+  submittedBy?: string;
+  approvedBy?: string;
+  approvedDate?: string;
+  rejectionReason?: string;
+  /** Fingerprint of the receipt (number/amount/file) used for duplicate checks. */
+  receiptHash?: string;
+}
+
+/** Month-end physical count signed off against the petty-cash ledger. */
+export interface PettyCashReconciliation {
+  id?: string;
+  /** YYYY-MM */
+  month: string;
+  countedCash: number;
+  systemBalance: number;
+  difference: number;
+  signedOffBy?: string;
+  signedOffDate?: string;
+  notes?: string;
 }
 
 export interface LPOAttachment {
@@ -661,9 +722,10 @@ export interface FinanceBudget {
   fiscalMonth: number;
   totalAllocated: number;
   usedAmount: number;
+  purchasePostingVersion?: number;
   remainingAmount: number;
   pendingAmount: number;
-  status: 'Active' | 'Frozen' | 'Closed';
+  status: 'Draft' | 'Active' | 'Frozen' | 'Closed' | 'Rejected';
   description: string;
   attachmentName: string;
   attachmentData: string;
@@ -681,9 +743,14 @@ export interface BudgetHistoryEntry {
   requestId: string;
   amount: number;
   department: string;
-  action: 'Allocation' | 'Deduction' | 'Adjustment' | 'Rollover';
+  action: 'Allocation' | 'Deduction' | 'Adjustment' | 'Rollover' | 'Commitment';
   description: string;
   approvedBy: string;
+  actualInvoiceId?: string;
+  actualInvoiceNo?: string;
+  actualAmount?: number;
+  actualDate?: string;
+  actualBy?: string;
 }
 
 export interface FinanceActivity {
@@ -698,6 +765,7 @@ export interface FinanceActivity {
 }
 
 export interface FinanceCalendarEvent {
+  description?:string;
   id: string;
   title: string;
   date: string;
@@ -714,6 +782,7 @@ export interface PurchaseAttachment {
 
 export interface PurchaseRequest {
   id: string;
+  facRef?: string;
   itemName: string;
   description: string;
   quantity: number;
@@ -726,6 +795,9 @@ export interface PurchaseRequest {
   requestedDate: string;
   approvedBy: string;
   approvedDate: string;
+  budgetId?: string;
+  budgetFiscalYear?: number;
+  budgetFiscalMonth?: number;
   attachments: PurchaseAttachment[];
   notes: string;
   files?: { name: string; size: number; type: string }[];
@@ -1052,6 +1124,7 @@ export interface AdminDocument {
   status: string;
   description: string;
   tags: string[];
+  attachments?: AdminAttachment[];
 }
 
 export interface AdminTask {
@@ -1091,6 +1164,25 @@ export interface EmpLeaveBalance {
   sick: { total: number; used: number; pending: number };
   emergency: { total: number; used: number; pending: number };
   unpaid: { total: number; used: number; pending: number };
+}
+
+/**
+ * One employee's entitlements as the `leave_balances` table holds them: the
+ * buckets are JSON columns, so a row read back can carry them as objects or as
+ * the text sql.js stored. `used` and `pending` belong to the leave ledger;
+ * `total` is the entitlement HR administration grants.
+ */
+export interface LeaveBalanceRow {
+  id: string;
+  empId: string;
+  empName?: string;
+  dept?: string;
+  year?: string;
+  annual?: EmpLeaveBalance['annual'] | string | null;
+  sick?: EmpLeaveBalance['sick'] | string | null;
+  emergency?: EmpLeaveBalance['emergency'] | string | null;
+  unpaid?: EmpLeaveBalance['unpaid'] | string | null;
+  updatedAt?: string;
 }
 
 export interface LeaveRequest {
@@ -1230,7 +1322,8 @@ export interface HRCalendarEvent {
   id: string;
   title: string;
   date: string;
-  type: 'Leave' | 'Birthday' | 'Contract Renewal' | 'Interview' | 'Training';
+  /** HR's own calendar offers these plus anything an editor types by hand. */
+  type: 'Leave' | 'Birthday' | 'Contract Renewal' | 'Interview' | 'Training' | 'Review' | 'Meeting';
   empId: string;
   empName: string;
   details: string;
@@ -1525,8 +1618,24 @@ export interface Quote {
 /* ─────────────────────────── VAT (UAE) ─────────────────────────── */
 
 export type VATRate = 0 | 5;
+export type VATCode = 'STANDARD' | 'ZERO' | 'EXEMPT' | 'OUTSIDE' | 'RCM' | 'IMPORT' | 'IMPORT_ADJUSTMENT' | 'TOURIST_REFUND';
 
 export interface VATTransaction {
+  taxCode?: VATCode;
+  emirate?: string;
+  recoverablePercent?: number;
+  recoverableVAT?: number;
+  adjustment?: number;
+  sourceTable?: string;
+  sourceId?: string;
+  invoiceId?: string;
+  sourceDate?: string;
+  currency?: string;
+  reviewRequired?: boolean; metadataVersion?: number;
+  issues?: string[];
+  evidenceReference?: string;
+  partyTRN?: string;
+
   id: string;
   date: string;
   type: 'Sale' | 'Purchase';
@@ -1556,7 +1665,7 @@ export interface VATReturn {
   outputVAT: number;
   inputVAT: number;
   netVAT: number;
-  status: 'Draft' | 'Filed';
+  status: 'Draft' | 'In Review' | 'Approved' | 'Filed';
   trn?: string;
   summary?: string;
   filedAt?: string;
@@ -1568,6 +1677,7 @@ export interface VATReturn {
 /* ─────────────────────────── Accounting ─────────────────────────── */
 
 export type AccountType = 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
+export type AccountUsage = 'Posting' | 'Group';
 
 export interface ChartOfAccount {
   id: string;
@@ -1575,9 +1685,33 @@ export interface ChartOfAccount {
   name: string;
   nameAr?: string;
   type: AccountType;
+  parentId?: string;
+  usageType?: AccountUsage;
   openingBalance: number;
+  currency?: string;
   description?: string;
   isActive?: boolean;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/**
+ * Operational ledger. Journal entries post here, never to the chart of
+ * accounts. Each ledger is linked to one chart-of-accounts classification.
+ */
+export interface Ledger {
+  id: string;
+  code: string;
+  name: string;
+  nameAr?: string;
+  type: AccountType;
+  chartOfAccountId: string;
+  currency?: string;
+  description?: string;
+  openingBalance: number;
+  isActive?: boolean;
+  createdBy?: string;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1592,6 +1726,7 @@ export interface JournalLine {
 }
 
 export interface JournalEntry {
+  voucherKind?: import('@/lib/document-number').FacVoucherKind;
   id: string;
   entryNo?: string;
   date: string;
