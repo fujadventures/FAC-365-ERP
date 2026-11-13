@@ -1,0 +1,45 @@
+/** Organisation authority is a role AND department decision. A department manager is not a system administrator. */
+export interface AccessActor {role?:string|null;dept?:string|null;username?:string;name?:string}
+export const normalizeAccess=(value:unknown)=>String(value||'').trim().toLowerCase();
+export const isSystemAdministrator=(user?:AccessActor|null)=>!!user&&['super admin','admin'].includes(normalizeAccess(user.role));
+export const isOrganizationManager=(user?:AccessActor|null)=>!!user&&normalizeAccess(user.role)==='manager'&&normalizeAccess(user.dept)==='management';
+export const hasOrganizationAccess=(user?:AccessActor|null)=>isSystemAdministrator(user)||isOrganizationManager(user);
+export const inDepartment=(user:AccessActor|undefined|null,...departments:string[])=>!!user&&departments.map(normalizeAccess).includes(normalizeAccess(user.dept));
+/** The event chain names the seat that signs, not just any manager. */
+export const isMarketingManager=(user?:AccessActor|null)=>!!user&&normalizeAccess(user.role)==='manager'&&inDepartment(user,'Marketing','Marketing Management');
+export const isGeneralManager=(user?:AccessActor|null)=>isOrganizationManager(user);
+/** Personal HR services retain their own row-level guards; these are department administration routes. */
+export const hasCrossDepartmentProjectReview = (actor?: AccessActor | null) =>
+  inDepartment(actor, 'Finance', 'Strategy', 'Strategy & Innovation');
+
+export function departmentApiDenial(user:AccessActor,path:string):string|null{
+ if(hasOrganizationAccess(user))return null;
+ const route=path.replace(/\/$/,'');
+ // Shared requisitions retain their existing requester/assigned-officer controls.
+ if(route==='/api/finance/workflow'||route==='/api/finance/event-finance')return null;
+ if(route==='/api/projects/workspace')return null;
+ if(route==='/api/projects/budget' && inDepartment(user, 'Finance', 'Accounting'))return null;
+ // Checking, verifying and releasing a project budget is a Finance duty, so this
+ // Projects route must not be locked to the Projects department.
+ if(route==='/api/projects/finance' && inDepartment(user, 'Finance', 'Accounting'))return null;
+ if(route==='/api/projects/review')return null;
+ const rules:[RegExp,string[]][]=[
+  [/^\/api\/(?:finance|ar|ap|bank|accounting|vat)(?:\/|$)/,['Finance','Accounting','Procurement']],
+  [/^\/api\/(?:assets|fixed-assets)(?:\/|$)/,['Assets','Asset Management','Maintenance','Finance','Accounting']],
+  [/^\/api\/it(?:\/|$)/,['IT','ICT','IT & System Admin']],
+  [/^\/api\/events(?:\/|$)/,['Events','Event Management','Event','Marketing','Marketing Management']],
+  [/^\/api\/destination(?:\/|$)/,['Destination','Destination Admin','Rangers']],
+  [/^\/api\/projects(?:\/|$)/,['Projects','Project Management']],
+  [/^\/api\/crm(?:\/|$)/,['Marketing','Customer Experience']],
+  [/^\/api\/hr\/(?:settings|hire|onboarding)(?:\/|$)/,['HR','Human Resources']],
+  [/^\/api\/attendance(?:\/|$)/,['HR','Human Resources']],
+  [/^\/api\/work-reports\/(?:config|reminders)(?:\/|$)/,['Administration']],
+ ];
+ if(/^\/api\/(?:admin(?:\/|$)|seed$|dashboard\/manager$)/.test(route))return 'Organisation-wide administration is not available to department accounts.';
+ const owner=rules.find(([pattern])=>pattern.test(route));
+ return owner&&!inDepartment(user,...owner[1])?'This service is restricted to its department.':null;
+}
+
+export function canApproveDepartmentWorkflow(user:AccessActor,row:Record<string,unknown>){
+ return normalizeAccess(user.role)==='manager'&&!!user.dept&&inDepartment(user,String(row.dept||row.department||row.submittedDept||''));
+}

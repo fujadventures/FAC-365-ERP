@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import type { AuthResult } from '@/lib/auth';
 import { getDb, queryAll, queryById, saveDb, tableColumns, upsert } from '@/lib/db';
-import { eventFinanceSnapshot } from '@/lib/event-finance';
+import { coordinatesEvent, eventFinanceSnapshot, eventAccounts, nextApprover } from '@/lib/event-finance';
+import { isMarketingManager, isSystemAdministrator } from '@/lib/access-policy';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
 import { randomUUID } from 'node:crypto';
@@ -205,6 +206,62 @@ interface ApproveBody {
   eventTitle?: string;
 }
 
+/**
+ * Submit an event for approval. The stage, not the browser, decides who must
+ * act next, and the alert is addressed to a real Marketing Manager account.
+ */
+async function submitEvent(req: NextRequest, auth: AuthResult) {
+  let body: { id?: string; comments?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body' }, { status: 400 }); }
+  const id = String(body.id || '');
+  if (!id) return NextResponse.json({ error: 'Event id is required' }, { status: 400 });
+
+  const db = await getDb();
+  const event = queryById(db, 'events', id);
+  if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+  const actor = { ...auth.user, username: auth.username };
+  if (!(coordinatesEvent(actor, event) || isSystemAdministrator(auth.user))) {
+    return NextResponse.json({ error: 'Only the event manager or coordinator submits an event for approval' }, { status: 403 });
+  }
+  if (Number(event.softDeleted || 0)) return NextResponse.json({ error: 'This event has been removed' }, { status: 409 });
+  if (String(event.approvalStatus || '') === 'Pending Review') {
+    return NextResponse.json({ error: 'This event is already awaiting approval' }, { status: 409 });
+  }
+  if (!['Draft', 'Proposal in Preparation'].includes(String(event.status || ''))) {
+    return NextResponse.json({ error: 'Only a draft or returned event can be submitted' }, { status: 409 });
+  }
+
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const nonce = randomUUID();
+  const marketing = nextApprover(db, 'Marketing Manager', [auth.username]);
+  db.run('BEGIN');
+  try {
+    if (!upsert(db, 'events', {
+      id, status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Marketing Review', updatedDate: now,
+    })) throw new Error('event write failed');
+    upsert(db, 'event_audit_log', {
+      id: `EAUD-${nonce}`, action: 'events submitted', entity: 'events', entityId: id,
+      user: auth.user.name || auth.username, date: now,
+      details: `Submitted for Marketing review; approver: ${marketing || 'Marketing Manager'}`,
+    });
+    upsert(db, 'event_notifications', {
+      id: `EN-${nonce}`, dedupeKey: `submit|events|${id}|${now}`, category: 'Approvals',
+      title: `Event awaiting approval: ${String(event.title || id)}`,
+      message: `${String(event.title || id)} was submitted for approval. ${String(body.comments || '').slice(0, 200)}`,
+      recordRef: id, recordType: 'events', priority: 'High', read: 0, channel: 'in-app',
+      createdDate: now, createdBy: auth.username, recipient: marketing, recipientRole: 'Marketing Manager',
+    });
+    db.run('COMMIT');
+  } catch (error) {
+    db.run('ROLLBACK');
+    console.error('Event submission failed', error);
+    return NextResponse.json({ error: 'Could not submit this event.' }, { status: 500 });
+  }
+  saveDb();
+  bumpDataStamp('events', 'event_audit_log', 'event_notifications');
+  return NextResponse.json({ ok: true, id, approvalStage: 'Marketing Review', recipient: marketing });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
@@ -213,6 +270,7 @@ export async function POST(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get('action');
   if (action === 'convert-request') return convertRequest(req, auth);
+  if (action === 'submit') return submitEvent(req, auth as AuthResult);
   if (action !== 'approve') {
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
   }
@@ -234,6 +292,15 @@ export async function POST(req: NextRequest) {
   if (!isApprover(auth as AuthResult)) {
     return NextResponse.json({ error: 'Forbidden — your role cannot approve event records' }, { status: 403 });
   }
+  /* An event is reviewed by the Marketing Manager first. Finance prepares the
+     budget and the General Manager releases it, both inside Event Finance, so
+     approving here does not silently finish the chain. An administrator can act
+     in Marketing's seat so the workflow cannot dead-end while the post is empty. */
+  if (table === 'events' && !(isMarketingManager(user) || isSystemAdministrator(user))) {
+    return NextResponse.json({
+      error: 'The Marketing Manager reviews event approvals. Finance prepares the budget and the General Manager releases it in Event Finance.',
+    }, { status: 403 });
+  }
 
   const db = await getDb();
   const record = queryById(db, table, id);
@@ -246,8 +313,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Segregation of duties: you cannot approve a record you created or own' }, { status: 403 });
   }
 
-  if (table === 'events' && (Number(record.softDeleted || 0) !== 0 || record.approvalStatus !== 'Pending Review')) {
-    return NextResponse.json({ error: 'This event is no longer awaiting approval. Refresh to see the current decision.' }, { status: 409 });
+  if (table === 'events' && (Number(record.softDeleted || 0) !== 0 || record.approvalStatus !== 'Pending Review' ||
+      ['Finance Review', 'Approved'].includes(String(record.approvalStage || '')))) {
+    return NextResponse.json({ error: 'This event is no longer awaiting your approval. Refresh to see the current decision.' }, { status: 409 });
   }
 
   if (table === 'event_requests' && !['Submitted', 'Under Review'].includes(String(record.status))) {
@@ -268,12 +336,17 @@ export async function POST(req: NextRequest) {
   if (cols.includes('updatedDate')) clean.updatedDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
   if (table === 'events') {
-    clean.approvalStatus = decision;
-    clean.status = decision === 'Rejected' ? 'Draft'
-      : decision === 'Returned for Revision' ? 'Proposal in Preparation' : 'Planning';
-    if (decision !== 'Approved') {
+    if (decision === 'Approved') {
+      /* Marketing has signed the event; the money is not approved until
+         Finance allocates and the General Manager releases. */
+      clean.approvalStatus = 'Pending Review';
+      clean.approvalStage = 'Finance Review';
       delete clean.approvedBy;
       delete clean.approvedDate;
+    } else {
+      clean.approvalStatus = decision;
+      clean.approvalStage = '';
+      clean.status = decision === 'Rejected' ? 'Draft' : 'Proposal in Preparation';
     }
   }
 
@@ -308,6 +381,16 @@ export async function POST(req: NextRequest) {
     details: `Previous: ${previousStatus} → ${newStatus}${body.comments ? ` · ${body.comments}` : ''}`,
   };
 
+  /* Address the alert to a real account: the next approver in the chain, or
+     the officer who submitted it when the answer is no. Without this the
+     "Addressed to me" filter had nothing to match. */
+  const submitterAccount = eventAccounts(db).find(row =>
+    row.name === submittedBy || row.username === submittedBy || row.name === record.eventManager);
+  const addressedTo = decision === 'Approved' && table === 'events'
+    ? nextApprover(db, 'Finance Manager', [username])
+    : submitterAccount?.username || '';
+  const addressedRole = decision === 'Approved' && table === 'events' ? 'Finance Manager' : '';
+
   const notification = {
     id: `EN-${nonce}`,
     dedupeKey: `approval|${table}|${id}|${decision}|${Date.now()}`,
@@ -321,18 +404,13 @@ export async function POST(req: NextRequest) {
     channel: 'in-app',
     createdDate: now,
     createdBy: username,
+    recipient: addressedTo,
+    recipientRole: addressedRole,
   };
 
-  const milestones = table === 'events' && decision === 'Approved' &&
-    !db.exec('SELECT 1 FROM event_milestones WHERE eventId = ? LIMIT 1', [id]).length
-    ? EVENT_MILESTONE_TEMPLATE.map(({ title, offset }, index) => ({
-        id: `MS-${id}-${index + 1}`, eventId: id, title,
-        dueDate: eventMilestoneDate(String(record.startDate || ''), offset),
-        status: index === 0 ? 'Completed' : 'Pending',
-        owner: String(record.eventManager || me || username),
-        notes: '', createdBy: username, createdDate: now,
-      }))
-    : [];
+  /* Milestones belong to the released event, not to Marketing's first yes: they
+     are the plan the team executes once the budget exists. */
+  const milestones: never[] = [];
 
   db.run('BEGIN');
   try {

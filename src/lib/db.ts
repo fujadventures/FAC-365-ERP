@@ -1,9 +1,11 @@
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import fs from 'fs';
 import path from 'path';
+import { issueDocumentNumber, backfillDocumentNumbers } from '@/lib/document-number';
+import { operationalNumbers, operationalSeries, operationalDocumentDate } from '@/lib/operational-numbering';
+import { DATA_DIR, DB_PATH } from '@/lib/data-paths';
 
-const DB_DIR = path.join(process.cwd(), 'data');
-const DB_PATH = path.join(DB_DIR, 'erp.db');
+const DB_DIR = DATA_DIR;
 
 /*
  * One database instance per Node process, shared by every route bundle.
@@ -113,6 +115,10 @@ export function getDb(): Promise<SqlJsDatabase> {
             try { ensureHRSchema(_state.db); } catch (e) { console.error('[db] HR schema migration failed', e); }
             try { ensureITSchema(_state.db); } catch (e) { console.error('[db] IT schema migration failed', e); }
             try { ensureEventsSchema(_state.db); } catch (e) { console.error("[db] Events schema migration failed", e); }
+            try { addColumnIfMissing(_state.db, 'event_finance_advances', 'facRef', 'TEXT'); } catch {}
+            try { addColumnIfMissing(_state.db, 'event_finance_bills', 'facRef', 'TEXT'); } catch {}
+            try { addColumnIfMissing(_state.db, 'purchase_requests', 'facRef', 'TEXT'); } catch {}
+            try { backfillDocumentNumbers(_state.db); } catch (e) { console.error('[db] document reference backfill failed', e); }
             try { ensureDestinationSchema(_state.db); } catch (e) { console.error("[db] Destination schema migration failed", e); }
             try { ensureTrainingSchema(_state.db); } catch (e) { console.error("[db] Training schema migration failed", e); }
             saveDb();
@@ -379,7 +385,16 @@ function addColumnIfMissing(db: SqlJsDatabase, table: string, column: string, ty
   }
 }
 
-function ensureProjectSchema(db: SqlJsDatabase) {
+export function ensureProjectSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS project_workspace_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, recordId TEXT NOT NULL, projectId TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL
+  )`);
+  db.run(`CREATE TABLE IF NOT EXISTS project_workspace_files (
+    id TEXT PRIMARY KEY, projectId TEXT NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS project_workspace_records_project ON project_workspace_records(projectId)');
+  db.run('CREATE INDEX IF NOT EXISTS project_workspace_files_project ON project_workspace_files(projectId)');
   const ddl = [
     `CREATE TABLE IF NOT EXISTS project_costs (
       id TEXT PRIMARY KEY, projectId TEXT, description TEXT, category TEXT,
@@ -414,6 +429,30 @@ function ensureProjectSchema(db: SqlJsDatabase) {
       decidedBy TEXT, decidedAt TEXT, decisionReason TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_project_change_requests_project ON project_change_requests(projectId);`,
+    // Project finance gate: Finance proposes, verifies and releases a ceiling taken
+    // from a real finance_budgets row. Amounts are whole cents, like event finance.
+    `CREATE TABLE IF NOT EXISTS project_finance_allocations (
+      projectId TEXT PRIMARY KEY NOT NULL, budgetId TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0),
+      status TEXT NOT NULL DEFAULT 'Proposed', remarks TEXT NOT NULL DEFAULT '',
+      verifiedBy TEXT NOT NULL DEFAULT '', verifiedDate TEXT NOT NULL DEFAULT '',
+      releasedBy TEXT NOT NULL DEFAULT '', releasedDate TEXT NOT NULL DEFAULT '',
+      settlementStatus TEXT NOT NULL DEFAULT 'Open', closedBy TEXT NOT NULL DEFAULT '',
+      closedDate TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE TABLE IF NOT EXISTS project_finance_allocation_versions (
+      id TEXT PRIMARY KEY NOT NULL, projectId TEXT NOT NULL, revisionNo INTEGER NOT NULL,
+      budgetId TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Proposed', remarks TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL DEFAULT '', createdBy TEXT NOT NULL DEFAULT '', createdDate TEXT NOT NULL DEFAULT '',
+      verifiedBy TEXT NOT NULL DEFAULT '', releasedBy TEXT NOT NULL DEFAULT '', releasedDate TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_pfav_project ON project_finance_allocation_versions(projectId);`,
+    // An LPO belongs to one module: the key is shared with event_finance_lpos, so a
+    // purchase can never be counted against both an event and a project.
+    `CREATE TABLE IF NOT EXISTS project_finance_lpos (
+      lpoKey TEXT PRIMARY KEY NOT NULL, projectId TEXT NOT NULL, linkedBy TEXT NOT NULL DEFAULT '', linkedAt TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_pflpo_project ON project_finance_lpos(projectId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] project schema DDL failed:', e); }
@@ -509,6 +548,17 @@ function ensureProjectSchema(db: SqlJsDatabase) {
   // Extend project_tasks so rich task fields survive server persistence.
   addColumnIfMissing(db, 'project_tasks', 'title', 'TEXT');
   addColumnIfMissing(db, 'project_tasks', 'description', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'dueDate', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'assigneeUsername', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'assigneeEmployeeId', 'TEXT');
+  addColumnIfMissing(db, 'project_tasks', 'assignmentVersion', 'INTEGER DEFAULT 0');
+  addColumnIfMissing(db, 'project_tasks', 'isDeleted', 'INTEGER DEFAULT 0');
+  // The back-fill needs both columns; a database without project_tasks must still
+  // receive the columns and finance-gate tables below.
+  const taskColumns = tableColumns(db, 'project_tasks');
+  if (taskColumns.includes('dueDate') && taskColumns.includes('endDate')) {
+    db.run("UPDATE project_tasks SET dueDate = endDate WHERE dueDate IS NULL AND endDate IS NOT NULL");
+  }
   addColumnIfMissing(db, 'project_tasks', 'task', 'TEXT');
   addColumnIfMissing(db, 'project_tasks', 'estimatedHrs', 'REAL');
   addColumnIfMissing(db, 'project_tasks', 'actualHrs', 'REAL');
@@ -742,6 +792,62 @@ function runMigrations(db: SqlJsDatabase) {
     estCost REAL, dept TEXT, requester TEXT, date TEXT, priority TEXT,
     status TEXT, budgetRef TEXT, notes TEXT, attachments TEXT
   );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS finance_purchase_postings (
+    id TEXT PRIMARY KEY, requestId TEXT UNIQUE NOT NULL, budgetId TEXT NOT NULL,
+    date TEXT, amount REAL, department TEXT, action TEXT, description TEXT, approvedBy TEXT
+  );`);
+
+  addColumnIfMissing(db, 'finance_purchase_postings', 'projectId', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'projectLinkedBy', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'projectLinkedAt', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'actualInvoiceId', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'actualInvoiceNo', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'actualAmount', 'REAL');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'actualDate', 'TEXT');
+  addColumnIfMissing(db, 'finance_purchase_postings', 'actualBy', 'TEXT');
+  db.run('CREATE UNIQUE INDEX IF NOT EXISTS finance_purchase_actual_invoice ON finance_purchase_postings(actualInvoiceId)');
+
+  db.run(`CREATE TABLE IF NOT EXISTS finance_petty_cash (
+    id TEXT PRIMARY KEY, type TEXT, amount REAL, description TEXT, date TEXT,
+    category TEXT, receiptNo TEXT, dept TEXT, files TEXT, createdBy TEXT,
+    isDeleted INTEGER DEFAULT 0
+  );`);
+  // Approval state, custodian, source and sign-off travel in the JSON blob.
+  addColumnIfMissing(db, 'finance_petty_cash', 'data', 'TEXT');
+
+  db.run(`CREATE TABLE IF NOT EXISTS finance_petty_reconciliations (
+    id TEXT PRIMARY KEY, month TEXT UNIQUE, countedCash REAL, systemBalance REAL,
+    difference REAL, signedOffBy TEXT, signedOffDate TEXT, notes TEXT,
+    isDeleted INTEGER DEFAULT 0
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS finance_calendar (
+    id TEXT PRIMARY KEY, title TEXT, date TEXT, type TEXT, dept TEXT,
+    amount REAL, status TEXT, isDeleted INTEGER DEFAULT 0
+  );`);
+
+  // The ERP screens carry more fields than these tables have columns, so the
+  // full record travels as JSON alongside the headline columns the Admin Panel
+  // and cross-module readers (department pulse, reports) query directly.
+  addColumnIfMissing(db, 'finance_calendar', 'description', 'TEXT');
+  addColumnIfMissing(db, 'finance_budgets', 'data', 'TEXT');
+  db.run("CREATE TABLE IF NOT EXISTS finance_workflow_records (id TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL, updatedAt TEXT NOT NULL)");
+
+  addColumnIfMissing(db, 'finance_budgets', 'isDeleted', 'INTEGER DEFAULT 0');
+  addColumnIfMissing(db, 'purchase_requests', 'data', 'TEXT');
+  addColumnIfMissing(db, 'purchase_requests', 'isDeleted', 'INTEGER DEFAULT 0');
+  addColumnIfMissing(db, 'finance_activities', 'isDeleted', 'INTEGER DEFAULT 0');
+  db.run("CREATE TABLE IF NOT EXISTS receipts (id TEXT PRIMARY KEY, receiptNo TEXT UNIQUE, customerId TEXT, date TEXT, amount REAL, currency TEXT DEFAULT 'AED', paymentMethod TEXT, reference TEXT, allocatedAmount REAL DEFAULT 0, status TEXT DEFAULT 'Unallocated', createdBy TEXT, createdAt TEXT)");
+  addColumnIfMissing(db, 'receipts', 'bankAccountId', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'data', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'isDeleted', 'INTEGER DEFAULT 0');
+  // Columns the LPO ledger screens and the manager dashboards read directly.
+  addColumnIfMissing(db, 'lpos', 'managerApproval', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'invoiceNo', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'paymentStatus', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'priority', 'TEXT');
+  addColumnIfMissing(db, 'lpos', 'closedDate', 'TEXT');
 
   // HR
   db.run(`CREATE TABLE IF NOT EXISTS leave_requests (
@@ -1030,20 +1136,56 @@ export function tableColumns(db: SqlJsDatabase, table: string): string[] {
 }
 
 export function upsert(db: SqlJsDatabase, table: string, data: Record<string, unknown>): boolean {
+  let numbering = false;
   try {
-    // sql.js refuses to bind `undefined` (and objects); coalesce undefined to
-    // null and keep only the columns the caller actually supplied so a single
-    // stray field cannot fail the whole row.
-    const keys = Object.keys(data).filter(k => data[k] !== undefined);
+    if (!data || data.id === undefined || data.id === null || data.id === '') return false;
+    const cols = tableColumns(db, table);
+    if (!cols.length) return false;
+    const rule = operationalNumbers[table];
+    if (rule) {
+      const [series, column = 'facRef'] = rule;
+      const existing = queryById(db, table, String(data.id));
+      if (existing && existing[column]) {
+        data = { ...data, [column]: existing[column] };
+      } else if (!existing) {
+        db.run('SAVEPOINT operational_number');
+        numbering = true;
+        if (!cols.includes(column)) {
+          db.run(`ALTER TABLE "${table}" ADD COLUMN "${column}" TEXT`);
+          cols.push(column);
+        }
+        const number = issueDocumentNumber(db, operationalSeries(table, series, data),
+          operationalDocumentDate(data), table + ':' + data.id);
+        data = { ...data, [column]: number };
+      } else if (column === 'facRef') {
+        data = { ...data, facRef: null };
+      }
+    }
+    // Keep only real columns: one field the table does not have used to fail the
+    // whole INSERT, which the sync bridge silently swallowed.
+    const keys = Object.keys(data).filter(k => data[k] !== undefined && cols.includes(k));
     if (!keys.length) return false;
-    const values = keys.map(k => data[k]) as (string | number | null | Uint8Array)[];
+    // sql.js binds primitives only, so nested values are stored as JSON text.
+    const values = keys.map(k => {
+      const v = data[k];
+      if (v === null) return null;
+      const t = typeof v;
+      if (t === 'string' || t === 'number') return v as string | number;
+      if (t === 'boolean') return v ? 1 : 0;
+      if (v instanceof Uint8Array) return v;
+      return JSON.stringify(v);
+    }) as (string | number | null | Uint8Array)[];
     const placeholders = keys.map(() => '?').join(',');
     const updates = keys.map(k => `"${k}"=excluded."${k}"`).join(',');
 
     db.run(`INSERT INTO "${table}" (${keys.map(k => `"${k}"`).join(',')}) VALUES (${placeholders})
       ON CONFLICT(id) DO UPDATE SET ${updates}`, values);
+    if (numbering) db.run('RELEASE operational_number');
     return true;
-  } catch { return false; }
+  } catch {
+    if (numbering) db.run('ROLLBACK TO operational_number; RELEASE operational_number');
+    return false;
+  }
 }
 
 export function remove(db: SqlJsDatabase, table: string, id: string): boolean {
@@ -1061,13 +1203,23 @@ export function remove(db: SqlJsDatabase, table: string, id: string): boolean {
 function ensureAccountingSchema(db: SqlJsDatabase) {
   const ddl = [
     `CREATE TABLE IF NOT EXISTS chart_of_accounts (
-      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, type TEXT,
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, nameAr TEXT, type TEXT,
       parentId TEXT, currency TEXT, description TEXT,
       openingBalance REAL DEFAULT 0, isControlAccount INTEGER DEFAULT 0,
       isActive INTEGER DEFAULT 1, createdAt TEXT, updatedAt TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_coa_code ON chart_of_accounts(code);`,
     `CREATE INDEX IF NOT EXISTS idx_coa_type ON chart_of_accounts(type);`,
+    // Operational ledgers are what receive journal postings. Every ledger links
+    // to one chart-of-accounts classification; the chart itself is a list only.
+    `CREATE TABLE IF NOT EXISTS ledgers (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE, name TEXT, nameAr TEXT, type TEXT,
+      chartOfAccountId TEXT, currency TEXT, description TEXT,
+      openingBalance REAL DEFAULT 0, isActive INTEGER DEFAULT 1,
+      createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ledger_code ON ledgers(code);`,
+    `CREATE INDEX IF NOT EXISTS idx_ledger_coa ON ledgers(chartOfAccountId);`,
     `CREATE TABLE IF NOT EXISTS journal_entries (
       id TEXT PRIMARY KEY, entryNo TEXT UNIQUE, date TEXT, reference TEXT,
       description TEXT, lines TEXT, status TEXT, reversalOf TEXT,
@@ -1080,7 +1232,66 @@ function ensureAccountingSchema(db: SqlJsDatabase) {
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] accounting DDL failed:', e); }
   }
+  addColumnIfMissing(db, 'journal_entries', 'attachments', "TEXT DEFAULT '[]'");
+  addColumnIfMissing(db, 'journal_entries', 'postedBy', 'TEXT');
+  addColumnIfMissing(db, 'journal_entries', 'voucherKind', 'TEXT');
+  // Ledger account classification and provenance. Posting accounts receive
+  // journal lines; group accounts only organise the hierarchy.
+  addColumnIfMissing(db, 'chart_of_accounts', 'usageType', "TEXT DEFAULT 'Posting'");
+  addColumnIfMissing(db, 'chart_of_accounts', 'createdBy', 'TEXT');
+  addColumnIfMissing(db, 'chart_of_accounts', 'nameAr', 'TEXT');
+  try {
+    db.run("UPDATE chart_of_accounts SET usageType = 'Posting' WHERE usageType IS NULL OR usageType = ''");
+    // Any legacy account already used as a parent is a group account by definition.
+    db.run(`UPDATE chart_of_accounts SET usageType = 'Group'
+      WHERE id IN (SELECT DISTINCT parentId FROM chart_of_accounts WHERE parentId IS NOT NULL AND parentId <> '')`);
+  } catch (e) { console.error('[db] accounting account classification failed:', e); }
   seedChartOfAccounts(db);
+  seedLedgers(db);
+}
+
+/**
+ * Back-fill the operational ledger list from existing posting accounts.
+ *
+ * Before ledgers existed the chart-of-accounts rows themselves received
+ * postings. Reusing their ids keeps every historical journal line valid while
+ * the chart becomes a pure classification list. New ledgers get their own id
+ * and link back through chartOfAccountId.
+ */
+function seedLedgers(db: SqlJsDatabase) {
+  const now = new Date().toISOString();
+  let accounts: Record<string, unknown>[] = [];
+  try {
+    const result = db.exec('SELECT id, code, name, nameAr, type, parentId, usageType, description, openingBalance, isActive FROM chart_of_accounts');
+    if (!result.length) return;
+    const { columns, values } = result[0];
+    accounts = values.map(row => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+  } catch (e) {
+    console.error('[db] ledger source lookup failed:', e);
+    return;
+  }
+  const parentIds = new Set(accounts.map(account => String(account.parentId || '')).filter(Boolean));
+  for (const account of accounts) {
+    const id = String(account.id || '');
+    const code = String(account.code || '');
+    if (!id || !code) continue;
+    // Group accounts organise the chart; only posting leaves become ledgers.
+    if (String(account.usageType || 'Posting') === 'Group') continue;
+    if (parentIds.has(id)) continue;
+    try {
+      db.run(
+        `INSERT INTO ledgers (id, code, name, nameAr, type, chartOfAccountId, currency, description, openingBalance, isActive, createdBy, createdAt, updatedAt)
+         SELECT ?, ?, ?, ?, ?, ?, 'AED', ?, ?, ?, '', ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM ledgers WHERE chartOfAccountId = ? OR code = ?)`,
+        [
+          id, code, String(account.name || ''), String(account.nameAr || ''),
+          String(account.type || 'Asset'), id, String(account.description || ''),
+          Number(account.openingBalance) || 0, Number(account.isActive ?? 1) || 1,
+          now, now, id, code,
+        ],
+      );
+    } catch (e) { console.error('[db] Ledger seed failed for', code, e); }
+  }
 }
 
 /**
@@ -1091,6 +1302,8 @@ function ensureAccountingSchema(db: SqlJsDatabase) {
  */
 const DEFAULT_COA: [code: string, name: string, type: string][] = [
   ['1000', 'Cash & Bank', 'Asset'],
+  ['1010', 'Bank Account', 'Asset'],
+  ['1050', 'Petty Cash', 'Asset'],
   ['1100', 'Accounts Receivable', 'Asset'],
   ['1200', 'Inventory', 'Asset'],
   ['1300', 'Fixed Assets', 'Asset'],
@@ -1195,6 +1408,28 @@ function ensureHRSchema(db: SqlJsDatabase) {
 
     `CREATE INDEX IF NOT EXISTS idx_attendance_emp_date ON attendance(empId, date);`,
     `CREATE INDEX IF NOT EXISTS idx_leave_emp ON leave_requests(empId);`,
+
+    /* Entitlement ledger, HR activity feed and HR calendar. These three lived
+       only in one browser's localStorage, so two HR desks — or the same person
+       on another machine — saw different remaining leave. One row per employee,
+       with the four buckets as JSON text ({ total, used, pending }). */
+    `CREATE TABLE IF NOT EXISTS leave_balances (
+      id TEXT PRIMARY KEY, empId TEXT, empName TEXT, dept TEXT, year TEXT,
+      annual TEXT, sick TEXT, emergency TEXT, unpaid TEXT, updatedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_leavebal_emp ON leave_balances(empId);`,
+
+    `CREATE TABLE IF NOT EXISTS hr_activities (
+      id TEXT PRIMARY KEY, type TEXT, description TEXT, user TEXT,
+      details TEXT, date TEXT, empId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_hract_date ON hr_activities(date);`,
+
+    `CREATE TABLE IF NOT EXISTS hr_calendar_events (
+      id TEXT PRIMARY KEY, title TEXT, date TEXT, type TEXT,
+      empId TEXT, empName TEXT, details TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_hrcal_date ON hr_calendar_events(date);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] HR DDL failed:', e); }
@@ -1225,6 +1460,7 @@ function ensureHRSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'leave_requests', 'dept', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'from', 'TEXT');  // quoted — SQL keyword
   addColumnIfMissing(db, 'leave_requests', 'to', 'TEXT');    // quoted — SQL keyword
+  addColumnIfMissing(db, 'employees', 'probationEnd', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'description', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'managerApproval', 'TEXT'); // JSON { by, date }
   addColumnIfMissing(db, 'leave_requests', 'hrReview', 'TEXT');        // JSON { by, date }
@@ -1258,6 +1494,11 @@ function ensureHRSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'job_postings', 'experience', 'TEXT');
   addColumnIfMissing(db, 'job_postings', 'openings', 'INTEGER');
   addColumnIfMissing(db, 'job_postings', 'postedBy', 'TEXT');
+  // The original DDL used dept/desc; the domain type (and every form) writes
+  // department/description, so those writes were being dropped silently.
+  addColumnIfMissing(db, 'job_postings', 'department', 'TEXT');
+  addColumnIfMissing(db, 'job_postings', 'description', 'TEXT');
+  addColumnIfMissing(db, 'job_postings', 'files', 'TEXT'); // JSON: Attachment[]
   // candidates: align with the Candidate domain type
   addColumnIfMissing(db, 'candidates', 'jobId', 'TEXT');
   addColumnIfMissing(db, 'candidates', 'cvName', 'TEXT');
@@ -1435,6 +1676,7 @@ export function ensureITSchema(db: SqlJsDatabase) {
   }
 
   /* ── Alignment: existing shared tables get the IT detail columns (additive) ── */
+  addColumnIfMissing(db, 'it_change_requests', 'projectRef', 'TEXT');
   // tickets (legacy core table): SLA + detail fields for the service desk
   addColumnIfMissing(db, 'tickets', 'subcategory', 'TEXT');
   addColumnIfMissing(db, 'tickets', 'impact', 'TEXT');
@@ -1496,6 +1738,35 @@ export function ensureITSchema(db: SqlJsDatabase) {
 
 export function ensureEventsSchema(db: SqlJsDatabase) {
   const ddl = [
+    `CREATE TABLE IF NOT EXISTS event_finance_allocations (
+      eventId TEXT PRIMARY KEY NOT NULL, budgetId TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0),
+      lpoAllocation INTEGER NOT NULL DEFAULT 0, advanceAllocation INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Approved', remarks TEXT NOT NULL DEFAULT '',
+      reviewedBy TEXT NOT NULL DEFAULT '', reviewDate TEXT NOT NULL DEFAULT '',
+      settlementStatus TEXT NOT NULL DEFAULT 'Open', closedBy TEXT NOT NULL DEFAULT '',
+      closedDate TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE TABLE IF NOT EXISTS event_finance_allocation_versions (
+      id TEXT PRIMARY KEY NOT NULL, eventId TEXT NOT NULL, revisionNo INTEGER NOT NULL,
+      budgetId TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
+      lpoAllocation INTEGER NOT NULL DEFAULT 0, advanceAllocation INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'Pending', remarks TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+      createdBy TEXT NOT NULL DEFAULT '', createdDate TEXT NOT NULL DEFAULT '',
+      reviewedBy TEXT NOT NULL DEFAULT '', reviewDate TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE TABLE IF NOT EXISTS event_finance_lpos (
+      lpoKey TEXT PRIMARY KEY NOT NULL, eventId TEXT NOT NULL
+    );`,
+    `CREATE TABLE IF NOT EXISTS event_finance_advances (
+      id TEXT PRIMARY KEY NOT NULL, eventId TEXT NOT NULL, requester TEXT NOT NULL,
+      purpose TEXT NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), status TEXT NOT NULL,
+      returned INTEGER NOT NULL DEFAULT 0, cashAccount TEXT NOT NULL DEFAULT '', advanceAccount TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE TABLE IF NOT EXISTS event_finance_bills (
+      id TEXT PRIMARY KEY NOT NULL, advanceId TEXT NOT NULL, description TEXT NOT NULL,
+      amount INTEGER NOT NULL CHECK (amount > 0), status TEXT NOT NULL,
+      fileName TEXT NOT NULL, mime TEXT NOT NULL, fileData TEXT NOT NULL
+    );`,
     `CREATE TABLE IF NOT EXISTS events (
       id TEXT PRIMARY KEY, eventNo TEXT, title TEXT, code TEXT, type TEXT,
       category TEXT, description TEXT, objectives TEXT, organizer TEXT, owner TEXT,
@@ -1753,6 +2024,41 @@ export function ensureEventsSchema(db: SqlJsDatabase) {
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] Events DDL failed:', e); }
   }
+  // Public document references for event money movements.
+  addColumnIfMissing(db, 'event_finance_advances', 'facRef', 'TEXT');
+  addColumnIfMissing(db, 'event_finance_bills', 'facRef', 'TEXT');
+  // Category pools (Workflow D) and the released / closed state of the event budget.
+  addColumnIfMissing(db, 'event_finance_allocations', 'lpoAllocation', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing(db, 'event_finance_allocations', 'advanceAllocation', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing(db, 'event_finance_allocations', 'status', `TEXT NOT NULL DEFAULT 'Approved'`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'settlementStatus', `TEXT NOT NULL DEFAULT 'Open'`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'remarks', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'reviewedBy', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'reviewDate', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'closedBy', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_allocations', 'closedDate', `TEXT NOT NULL DEFAULT ''`);
+  // Section 12: alerts name the account that must act next, and every
+  // rejection or return carries the reason it was decided on.
+  addColumnIfMissing(db, 'event_notifications', 'recipient', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_notifications', 'recipientRole', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_advances', 'reason', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_advances', 'decisionBy', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_advances', 'decisionDate', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'reason', `TEXT NOT NULL DEFAULT ''`);
+  /* Event approval is a chain, not a switch: Marketing reviews the event,
+     Finance prepares the budget from the department plan, the General Manager
+     releases it. The stage records who has signed off, while approvalStatus
+     keeps its coarse meaning for every existing screen. An invoice names the
+     person who uploaded it and the person who verified it, and operational
+     completion is recorded apart from financial closure. */
+  addColumnIfMissing(db, 'events', 'approvalStage', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'events', 'operationalStatus', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'invoiceNo', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'lpoKey', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'uploadedBy', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'uploadedAt', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'verifiedBy', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'verifiedAt', `TEXT NOT NULL DEFAULT ''`);
 }
 
 
@@ -2295,7 +2601,7 @@ export function ensureARBankFASchema(db: SqlJsDatabase) {
     `CREATE TABLE IF NOT EXISTS receipts (
       id TEXT PRIMARY KEY, receiptNo TEXT UNIQUE, customerId TEXT,
       date TEXT, amount REAL, currency TEXT DEFAULT 'AED',
-      paymentMethod TEXT, reference TEXT, allocatedAmount REAL DEFAULT 0,
+      paymentMethod TEXT, bankAccountId TEXT, reference TEXT, allocatedAmount REAL DEFAULT 0,
       status TEXT DEFAULT 'Unallocated', createdBy TEXT, createdAt TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_rcpt_customer ON receipts(customerId);`,
@@ -2450,7 +2756,7 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
       id TEXT PRIMARY KEY, invoiceNo TEXT UNIQUE, supplierId TEXT,
       date TEXT, dueDate TEXT, currency TEXT DEFAULT 'AED',
       subtotal REAL, vatAmount REAL, totalAmount REAL, paidAmount REAL DEFAULT 0,
-      status TEXT DEFAULT 'Draft', reference TEXT, notes TEXT,
+      status TEXT DEFAULT 'Draft', reference TEXT, notes TEXT, supplierInvoiceNo TEXT,
       createdBy TEXT, createdAt TEXT, updatedAt TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_sinv_supplier ON supplier_invoices(supplierId);`,
@@ -2469,7 +2775,7 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
       date TEXT, amount REAL, currency TEXT DEFAULT 'AED',
       paymentMethod TEXT, bankAccountId TEXT, reference TEXT,
       allocatedAmount REAL DEFAULT 0, status TEXT DEFAULT 'Unallocated',
-      createdBy TEXT, createdAt TEXT
+      createdBy TEXT, createdAt TEXT, approvedBy TEXT, approvedAt TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_spay_supplier ON supplier_payments(supplierId);`,
     `CREATE INDEX IF NOT EXISTS idx_spay_date ON supplier_payments(date);`,
@@ -2501,6 +2807,9 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
       startDate TEXT, endDate TEXT, status TEXT DEFAULT 'Open',
       closedAt TEXT, closedBy TEXT, journalEntryId TEXT, createdAt TEXT
     );`,
+    `CREATE TABLE IF NOT EXISTS finance_close_checklist (
+      id TEXT PRIMARY KEY, periodId TEXT NOT NULL, task TEXT NOT NULL, checkedBy TEXT, checkedAt TEXT
+    );`,
     `CREATE INDEX IF NOT EXISTS idx_fp_status ON fiscal_periods(status);`,
 
     /* -- Dunning ----------------------------------------------------------- */
@@ -2514,6 +2823,11 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] finance phase-2 schema DDL failed:', e); }
   }
+  addColumnIfMissing(db, 'supplier_invoices', 'supplierInvoiceNo', 'TEXT');
+  // Two-person rule for supplier payments: preparer creates, a second
+  // Finance manager approves before the GL money movement.
+  addColumnIfMissing(db, 'supplier_payments', 'approvedBy', 'TEXT');
+  addColumnIfMissing(db, 'supplier_payments', 'approvedAt', 'TEXT');
 }
 /* ═════════════════════════════════════════════════════════════════════════════════
    CRM SCHEMA

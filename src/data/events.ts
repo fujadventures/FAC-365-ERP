@@ -56,6 +56,10 @@ export interface EventRecord {
   template: string;
   status: string;
   approvalStatus: string;
+  /** Where the event stands in the Marketing → Finance → General Manager chain. */
+  approvalStage?: string;
+  /** Field work finished, recorded apart from financial closure. */
+  operationalStatus?: string;
   startDate: string;
   startTime: string;
   endDate: string;
@@ -736,6 +740,9 @@ export interface EventNotification {
   channel: string;
   createdDate: string;
   createdBy: string;
+  /** Event finance alerts name the account that must act next. */
+  recipient?: string;
+  recipientRole?: string;
 }
 
 /* ─── color helpers ─── */

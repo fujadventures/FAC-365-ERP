@@ -4,6 +4,9 @@
  * approval decisions go through the server-enforced /api/events endpoint.
  */
 'use client';
+import { EventOverviewFinanceCards } from '../EventFinance';
+import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
+import { apiFetch } from '@/lib/api-client';
 import React, { useMemo, useState } from 'react';
 import {
   useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, Panel, useDecision,
@@ -28,6 +31,7 @@ const FIELDS = [
   { key: 'budget', label: 'Planned budget (AED)', type: 'money' as const },
   { key: 'budgetOwner', label: 'Budget owner', type: 'text' as const },
   { key: 'eventManager', label: 'Event manager', type: 'text' as const },
+  { key: 'coordinators', label: 'Coordinator usernames (comma separated)', type: 'list' as const },
   { key: 'dept', label: 'Department', type: 'text' as const },
   { key: 'organizer', label: 'Organizer', type: 'text' as const },
   { key: 'priority', label: 'Priority', type: 'select' as const, options: EVENT_PRIORITIES },
@@ -65,24 +69,6 @@ const NEXT: Record<string, string[]> = {
   'Cancelled': ['Draft'],
 };
 
-const DEFAULT_MILESTONES: { title: string; offset: number }[] = [
-  { title: 'Proposal approved', offset: -45 },
-  { title: 'Venue confirmed', offset: -35 },
-  { title: 'Vendors contracted', offset: -25 },
-  { title: 'Permits & insurance approved', offset: -18 },
-  { title: 'Registration closed', offset: -7 },
-  { title: 'Run sheet finalised', offset: -3 },
-  { title: 'Event execution', offset: 0 },
-  { title: 'Post-event report', offset: 7 },
-];
-
-function offsetDate(base: string, days: number): string {
-  const d = base ? new Date(base) : new Date();
-  if (Number.isNaN(d.getTime())) return '';
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 export default function AllEventsView() {
   const ctx = useEvents();
   const ev = ctx.datasets.events;
@@ -96,6 +82,7 @@ export default function AllEventsView() {
   const [type, setType] = useState('');
   const [includeDeleted, setIncludeDeleted] = useState(false);
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const [layout, setLayout] = useState<'list' | 'pipeline'>('list');
   const [detailId, setDetailId] = useState('');
   const [decisionFor, setDecisionFor] = useState<{ ev: EventRecord; action: 'Approved' | 'Rejected' | 'Returned for Revision' } | null>(null);
   const [comment, setComment] = useState('');
@@ -128,7 +115,7 @@ export default function AllEventsView() {
       status: String(base.status || 'Draft'),
       approvalStatus: String(base.approvalStatus || 'Not Submitted'),
       milestones: Array.isArray(base.milestones) ? base.milestones : [],
-      coordinators: Array.isArray(base.coordinators) ? base.coordinators : [],
+      coordinators: Array.isArray(data.coordinators) ? data.coordinators : (Array.isArray(base.coordinators) ? base.coordinators : []),
       responsibleTeams: Array.isArray(base.responsibleTeams) ? base.responsibleTeams : [],
       dependencies: Array.isArray(base.dependencies) ? base.dependencies : [],
       vendors: Array.isArray(base.vendors) ? base.vendors : [],
@@ -158,16 +145,27 @@ export default function AllEventsView() {
     }
     const patch: Partial<EventRecord> = { status: next, updatedDate: nowStr(), updatedBy: ctx.currentUser?.name || '' };
     if (next === 'Submitted for Approval') {
-      patch.approvalStatus = 'Pending Review';
-      const pending = {
-        id: `EAP-${uid()}`, approvalNo: '', eventId: rec.id, eventTitle: rec.title,
-        approver: '', approverRole: '', decision: 'Pending', comments: '',
-        timestamp: nowStr(), previousStatus: rec.approvalStatus || 'Not Submitted',
-        newStatus: 'Pending Review', createdBy: ctx.currentUser?.username || '', createdDate: nowStr(),
-      };
-      ctx.datasets.approvals.setRows(prev => [pending, ...prev]);
-      ctx.datasets.approvals.pushRow(pending);
-      ctx.notify('Approvals', 'Event submitted for approval', `${rec.title} awaits approval.`, rec.id, 'events', 'High');
+      /* Submitting is a server decision: it fixes which stage the event is at
+         and addresses the alert to a real Marketing Manager account. The list
+         only changes once the server has accepted it. */
+      apiFetch('/api/events?action=submit', { method: 'POST', body: JSON.stringify({ id: rec.id }) })
+        .then(async response => {
+          if (!response.ok) {
+            const refused = await response.json().catch(() => ({ error: 'Could not submit this event.' }));
+            ctx.toast(String(refused.error || 'Could not submit this event.'));
+            return;
+          }
+          const accepted: Partial<EventRecord> = {
+            status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Marketing Review',
+            updatedDate: nowStr(), updatedBy: ctx.currentUser?.name || '',
+          };
+          ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...accepted } : x));
+          ev.pushRow({ ...rec, ...accepted });
+          ctx.audit('Event status → Submitted for Approval', 'events', rec.id, rec.title);
+          ctx.toast('Submitted for Marketing approval.');
+        })
+        .catch(() => ctx.toast('Could not reach the server. Nothing was submitted.'));
+      return;
     }
     ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
     ev.pushRow({ ...rec, ...patch });
@@ -176,10 +174,10 @@ export default function AllEventsView() {
       // Generate the standard planning milestones (only if none exist yet).
       const existing = milestones.rows.filter(m => m.eventId === rec.id);
       if (existing.length === 0) {
-        DEFAULT_MILESTONES.forEach((m, i) => {
+        EVENT_MILESTONE_TEMPLATE.forEach((m, i) => {
           const row = {
             id: `MS-${uid()}-${i}`, eventId: rec.id, title: m.title,
-            dueDate: offsetDate(rec.startDate, m.offset), status: 'Pending',
+            dueDate: eventMilestoneDate(rec.startDate, m.offset), status: 'Pending',
             owner: rec.eventManager || ctx.currentUser?.name || '', notes: '',
           };
           milestones.setRows(prev => [...prev, row]);
@@ -216,37 +214,11 @@ export default function AllEventsView() {
   const applyDecision = (rec: EventRecord, action: 'Approved' | 'Rejected' | 'Returned for Revision') => {
     if (!ctx.canApprove) { ctx.toast('Your role cannot approve events.'); return; }
     const prevStatus = rec.approvalStatus || 'Pending Review';
-    let nextApproval = 'Approved';
-    let nextStatus = rec.status;
-    if (action === 'Rejected') { nextApproval = 'Rejected'; nextStatus = 'Draft'; }
-    if (action === 'Returned for Revision') { nextApproval = 'Returned for Revision'; nextStatus = 'Proposal in Preparation'; }
-    if (action === 'Approved') nextStatus = rec.status === 'Submitted for Approval' ? 'Planning' : rec.status;
-
     const ok = decide({
       table: 'events', id: rec.id,
-      patch: { approvalStatus: nextApproval, status: nextStatus },
       entity: 'Event', entityId: rec.id, eventId: rec.id, eventTitle: rec.title,
-      decision: action, previousStatus: prevStatus, newStatus: nextApproval,
+      decision: action, previousStatus: prevStatus, newStatus: action,
       comments: comment, submittedBy: rec.createdBy,
-      apply: () => {
-        const patch = { approvalStatus: nextApproval, status: nextStatus, updatedDate: nowStr() };
-        ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
-        if (action === 'Approved' && nextStatus === 'Planning') {
-          const existing = milestones.rows.filter(m => m.eventId === rec.id);
-          if (existing.length === 0) {
-            DEFAULT_MILESTONES.forEach((m, i) => {
-              const row = {
-                id: `MS-${uid()}-${i}`, eventId: rec.id, title: m.title,
-                dueDate: offsetDate(rec.startDate, m.offset), status: 'Pending',
-                owner: rec.eventManager || ctx.currentUser?.name || '', notes: '',
-              };
-              milestones.setRows(prev => [...prev, row]);
-              milestones.pushRow(row);
-            });
-          }
-        }
-        ctx.audit(`Event ${action.toLowerCase()}`, 'events', rec.id, comment);
-      },
     });
     if (ok) { setDecisionFor(null); setComment(''); }
   };
@@ -254,13 +226,14 @@ export default function AllEventsView() {
   const pendingApprovalCount = ev.rows.filter(e => e.approvalStatus === 'Pending Review' && !e.softDeleted).length;
   const active = ev.rows.filter(e => !e.softDeleted && !['Closed', 'Cancelled', 'Completed'].includes(e.status));
   const totalBudget = sum(active as unknown as Record<string, unknown>[], 'budget');
+  const stages = Array.from(new Set([...EVENT_STATUSES, ...rows.map(event => event.status || 'Unassigned')]));
   const next30 = active.filter(e => { const d = daysUntil(e.startDate); return d !== null && d >= 0 && d <= 30; });
 
   return (
     <div>
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
-          <div className="card-title" style={{ marginBottom: 2 }}>Event Portfolio</div>
+          <div className="card-title" style={{ marginBottom: 2 }}>{ctx.selectedEventId ? 'Event Overview' : 'Event Portfolio'}</div>
           <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Full event lifecycle — create, approve, plan, execute and close. {pendingApprovalCount > 0 ? `${pendingApprovalCount} awaiting approval.` : 'No events awaiting approval.'}</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -270,10 +243,15 @@ export default function AllEventsView() {
               Approval: r.approvalStatus, Start: r.startDate, End: r.endDate, Venue: r.venue,
               Manager: r.eventManager, Budget: r.budget, Dept: r.dept,
             }))}>Export CSV</button>
-          {ctx.isEventsAdmin && <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({})}>+ New Event</button>}
+          {ctx.isEventsAdmin && !ctx.selectedEventId && <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({})}>+ New Event</button>}
         </div>
       </div>
 
+      {!ctx.selectedEventId && <>
+      <div role="group" aria-label="Event portfolio layout" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <button type="button" className="btn-sm btn-outline" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}>List</button>
+        <button type="button" className="btn-sm btn-outline" aria-pressed={layout === 'pipeline'} onClick={() => setLayout('pipeline')}>Pipeline</button>
+      </div>
       <div className="stat-grid-4" style={{ marginBottom: 12 }}>
         <Kpi label="Total events" value={ev.rows.filter(e => !e.softDeleted).length} onClick={() => setStatus('')} />
         <Kpi label="Active / upcoming" value={active.length} />
@@ -298,6 +276,30 @@ export default function AllEventsView() {
         <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} record(s)</span>
       </Toolbar>
 
+      </>}
+
+      {layout === 'pipeline' && !ctx.selectedEventId ? (
+        rows.length === 0 ? <p role="status">No events match the current filters.</p> : (
+          <div aria-label="Event pipeline" style={{ display: 'flex', overflowX: 'auto', gap: 12, paddingBottom: 8 }}>
+            {stages.map(stage => {
+              const stageEvents = rows.filter(event => (event.status || 'Unassigned') === stage);
+              if (!stageEvents.length) return null;
+              return <section key={stage} aria-label={stage} style={{ flex: '0 0 235px', padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+                <h3>{stage} ({stageEvents.length})</h3>
+                {stageEvents.map(event => (
+                  <button type="button" key={event.id} className="btn-sm btn-outline"
+                    style={{ display: 'block', width: '100%', height: 'auto', textAlign: 'left', marginBottom: 8, padding: 8 }}
+                    onClick={() => event.softDeleted || !ctx.openEvent ? setDetailId(event.id) : ctx.openEvent(event.id)}>
+                    <strong>{event.title}</strong><br />
+                    <span>{event.startDate || 'Date TBC'} · {event.venue || 'Venue TBC'}</span><br />
+                    <span>{event.eventManager || 'Unassigned'}</span>
+                  </button>
+                ))}
+              </section>;
+            })}
+          </div>
+        )
+      ) : (
       <div className="table-wrap">
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -312,14 +314,24 @@ export default function AllEventsView() {
                 <tr key={e.id} style={{ cursor: 'pointer', opacity: e.softDeleted ? 0.55 : 1 }} onClick={() => setDetailId(e.id)}>
                   <td style={tdStyle}><strong>{e.eventNo || e.id}</strong></td>
                   <td style={tdStyle}>
-                    <div style={{ fontWeight: 600 }}>{e.title}</div>
+                    {ctx.openEvent && !ctx.selectedEventId && !e.softDeleted
+                      ? <button type="button" className="btn-sm btn-outline" onClick={event => {
+                          event.stopPropagation();
+                          ctx.openEvent?.(e.id);
+                        }}>{e.title}</button>
+                      : <div style={{ fontWeight: 600 }}>{e.title}</div>}
                     <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{e.category}{e.dept ? ` · ${e.dept}` : ''}</div>
                   </td>
                   <td style={tdStyle}>{e.type}</td>
                   <td style={tdStyle}>{e.startDate || '—'}{e.endDate && e.endDate !== e.startDate ? <><br /><span style={{ fontSize: 10, color: 'var(--text-sub)' }}>to {e.endDate}</span></> : null}</td>
                   <td style={tdStyle}>{e.venue || '—'}</td>
                   <td style={tdStyle}><span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: eventStatusColor(e.status) }} /><EvBadge s={e.status} /></span></td>
-                  <td style={tdStyle}><EvBadge s={e.approvalStatus || 'Not Submitted'} /></td>
+                  <td style={tdStyle}>
+                    <EvBadge s={e.approvalStatus || 'Not Submitted'} />
+                    {/* Marketing has said yes; the money is still being prepared. */}
+                    {e.approvalStatus === 'Pending Review' && e.approvalStage && e.approvalStage !== 'Marketing Review'
+                      ? <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{e.approvalStage}</div> : null}
+                  </td>
                   <td style={tdStyle}>{formatMoney(Number(e.budget) || 0)}</td>
                   <td style={tdStyle}>{e.eventManager || '—'}</td>
                 </tr>
@@ -329,9 +341,12 @@ export default function AllEventsView() {
         </div>
       </div>
 
+      )}
+
       {detail && (
         <Modal title={`${detail.eventNo} · ${detail.title}`} onClose={() => setDetailId('')} width={860}
           footer={<>
+            {ctx.openEvent && !ctx.selectedEventId && !detail.softDeleted && <button type="button" className="btn-primary" onClick={() => ctx.openEvent?.(detail.id)}>Open event workspace</button>}
             {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => { setEditing(detail as unknown as Record<string, unknown>); setDetailId(''); }}>Edit</button>}
             {ctx.isEventsAdmin && !detail.softDeleted && <button className="btn-danger" onClick={() => softDelete(detail)}>Soft delete</button>}
             {ctx.isEventsAdmin && detail.softDeleted && <button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => restore(detail)}>Restore</button>}
@@ -342,6 +357,7 @@ export default function AllEventsView() {
             {detail.softDeleted ? <span className="badge badge-red">Deleted</span> : null}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 8, fontSize: 11, marginBottom: 12 }}>
+            <div style={{ gridColumn: '1 / -1' }}>{!detail.softDeleted && <EventOverviewFinanceCards eventId={detail.id} />}</div>
             <div><strong>Type</strong><br />{detail.type} / {detail.category}</div>
             <div><strong>Dates</strong><br />{detail.startDate} {detail.startTime} → {detail.endDate} {detail.endTime}</div>
             <div><strong>Venue</strong><br />{detail.venue || '—'} ({detail.format || 'Physical'})</div>
@@ -386,6 +402,11 @@ export default function AllEventsView() {
           fields={FIELDS}
           initial={{
             ...editing,
+            /* The creator is the Event Manager by default, so coordinator
+               rights (LPO / cash advance) follow the event automatically. */
+            eventManager: String(editing.eventManager || ctx.currentUser?.name || ''),
+            owner: String(editing.owner || ctx.currentUser?.name || ''),
+            dept: String(editing.dept || ctx.currentUser?.dept || ''),
             equipment: Array.isArray(editing.equipment) ? (editing.equipment as string[]).join(', ') : String(editing.equipment || ''),
             requiredPermits: Array.isArray(editing.requiredPermits) ? (editing.requiredPermits as string[]).join(', ') : String(editing.requiredPermits || ''),
           }}

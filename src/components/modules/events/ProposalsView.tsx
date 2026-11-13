@@ -5,6 +5,7 @@
  */
 'use client';
 import React, { useMemo, useState } from 'react';
+import { apiFetch } from '@/lib/api-client';
 import {
   useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, useDecision,
   thStyle, tdStyle, formatMoney, nextRef, uid, nowStr, daysUntil,
@@ -84,37 +85,29 @@ export default function ProposalsView() {
   };
 
   const submit = (rec: EventRecord) => {
-    const patch = { status: 'Submitted for Approval', approvalStatus: 'Pending Review', updatedDate: nowStr() };
-    ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
-    ev.pushRow({ ...rec, ...patch });
-    const pending = {
-      id: `EAP-${uid()}`, approvalNo: '', eventId: rec.id, eventTitle: rec.title,
-      approver: '', approverRole: '', decision: 'Pending', comments: '',
-      timestamp: nowStr(), previousStatus: rec.approvalStatus || 'Not Submitted',
-      newStatus: 'Pending Review', createdBy: ctx.currentUser?.username || '', createdDate: nowStr(),
-    };
-    approvals.setRows(prev => [pending, ...prev]); approvals.pushRow(pending);
-    ctx.audit('Proposal submitted for approval', 'events', rec.id, rec.title);
-    ctx.notify('Approvals', 'Proposal submitted', `${rec.title} is awaiting approval.`, rec.id, 'events', 'High');
-    ctx.toast('Proposal submitted for approval.');
+    /* One submission path: the server sets the stage and tells Marketing. */
+    apiFetch('/api/events?action=submit', { method: 'POST', body: JSON.stringify({ id: rec.id }) })
+      .then(async (response: Response) => {
+        if (!response.ok) {
+          const refused = await response.json().catch(() => ({ error: 'Could not submit this proposal.' }));
+          ctx.toast(String(refused.error || 'Could not submit this proposal.'));
+          return;
+        }
+        const patch = { status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Marketing Review', updatedDate: nowStr() };
+        ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
+        ev.pushRow({ ...rec, ...patch });
+        ctx.audit('Proposal submitted for approval', 'events', rec.id, rec.title);
+        ctx.toast('Proposal submitted for Marketing approval.');
+      })
+      .catch(() => ctx.toast('Could not reach the server. Nothing was submitted.'));
   };
 
   const decideProposal = (rec: EventRecord, action: 'Approved' | 'Rejected' | 'Returned for Revision') => {
-    let nextStatus = 'Planning';
-    let nextApproval = action;
-    if (action === 'Rejected') { nextStatus = 'Draft'; }
-    if (action === 'Returned for Revision') { nextStatus = 'Proposal in Preparation'; }
     const ok = decide({
       table: 'events', id: rec.id,
-      patch: { status: nextStatus, approvalStatus: nextApproval },
       entity: 'Proposal', entityId: rec.id, eventId: rec.id, eventTitle: rec.title,
-      decision: action, previousStatus: rec.approvalStatus || 'Pending Review', newStatus: nextApproval,
+      decision: action, previousStatus: rec.approvalStatus || 'Pending Review', newStatus: action,
       comments: comment, submittedBy: rec.createdBy,
-      apply: () => {
-        const patch = { status: nextStatus, approvalStatus: nextApproval, updatedDate: nowStr() };
-        ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
-        ctx.audit(`Proposal ${action.toLowerCase()}`, 'events', rec.id, comment);
-      },
     });
     if (ok) { setDecisionFor(null); setComment(''); setDetail(null); }
   };
