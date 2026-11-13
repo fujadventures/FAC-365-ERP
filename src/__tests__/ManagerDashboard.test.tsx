@@ -5,9 +5,11 @@ import ManagerDashboard from '@/components/modules/ManagerDashboard';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
 import { MANAGER_VIEWER, managerSnapshot } from './helpers/dashboardFixtures';
+import { downloadReportTable } from '@/lib/report-export';
 
 vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 vi.mock('@/lib/api-client', () => ({ apiFetch: vi.fn() }));
+vi.mock('@/lib/report-export', () => ({ downloadReportTable: vi.fn().mockResolvedValue(undefined) }));
 
 const navigate = vi.fn();
 
@@ -63,22 +65,26 @@ describe('ManagerDashboard', () => {
     expect(tiles[1]).toHaveTextContent('Pending approvals');
   });
 
-  it('renders all sixteen additional indicators without dropping icons', async () => {
+  it('renders the recorded indicators of every section it authorizes', async () => {
     renderDashboard();
     await screen.findByText('Departments needing attention');
-    const region = screen.getByRole('region', { name: 'Additional organization KPIs' });
-    expect(region.querySelectorAll('button')).toHaveLength(16);
-    expect(region.querySelectorAll('.metric-icon svg')).toHaveLength(16);
-    expect(within(region).getByText('Total Employees')).toBeInTheDocument();
-    expect(within(region).getByText('42')).toBeInTheDocument();
+    /* The single KPI wall was replaced by per-section summaries: the same
+       numbers, each next to the work it describes. */
+    const summaries = document.querySelectorAll('.summary-grid');
+    expect(summaries.length).toBeGreaterThan(3);
+    expect(screen.getAllByText('Employees').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('42').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Approved budget').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Total projects').length).toBeGreaterThan(0);
   });
 
-  it('shows the recorded note and unit for a metric', async () => {
+  it('shows a recorded percentage with its unit, not as a bare number', async () => {
     renderDashboard();
     await screen.findByText('Departments needing attention');
-    const region = screen.getByRole('region', { name: 'Additional organization KPIs' });
-    expect(within(region).getByText('Actual expenditure against budget')).toBeInTheDocument();
-    expect(within(region).getByText('62.5%')).toBeInTheDocument();
+    /* 62.5 is a utilization figure: dropping the unit would let it read as a
+       dirham amount. */
+    expect(screen.getAllByText('Budget used').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('62.5%').length).toBeGreaterThan(0);
   });
 
   it('renders the prioritized department summary and comparison table', async () => {
@@ -178,12 +184,15 @@ describe('ManagerDashboard', () => {
     expect(screen.getByText(/Performance status rules/)).toBeInTheDocument();
   });
 
-  it('exports the department comparison as CSV only after data loads', async () => {
+  it('downloads the department comparison as Excel and PDF once data loads', async () => {
     renderDashboard();
     await screen.findByText('Departments needing attention');
-    fireEvent.click(screen.getByRole('button', { name: /Export/ }));
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
-    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: /Excel/ }));
+    await waitFor(() => expect(downloadReportTable).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'FAC 360 · Department comparison' }), 'xlsx', 'Manager Dashboard'));
+    fireEvent.click(screen.getByRole('button', { name: /PDF/ }));
+    await waitFor(() => expect(downloadReportTable).toHaveBeenCalledWith(
+      expect.anything(), 'pdf', 'Manager Dashboard'));
   });
 
   it('lets permitted administrators change and save performance thresholds', async () => {

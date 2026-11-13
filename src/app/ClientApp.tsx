@@ -138,7 +138,7 @@ function LoginOverlay() {
                       {!usersLoading && !users.length && <option value="">No users available</option>}
                       {users.map(u => (
                         <option key={u.username} value={u.username}>
-                          {u.name}{u.role ? ` — ${u.role}` : ''}{u.dept ? ` (${u.dept})` : ''}
+                          {u.name}
                         </option>
                       ))}
                     </select>
@@ -146,7 +146,6 @@ function LoginOverlay() {
                   <div className="field">
                     <label>Password</label>
                     <input type="password" placeholder="Enter password" value={password} onChange={e => setPassword(e.target.value)} />
-                    <div style={{ fontSize: 11, color: '#9c9683', marginTop: 6 }}>Default password: <strong>123</strong></div>
                   </div>
                   <div className="login-row">
                     <label className="remember"><input type="checkbox" /> Remember me</label>

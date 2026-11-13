@@ -32,14 +32,17 @@ afterEach(() => {
 });
 
 describe('Integration - Cross-Dashboard Data Consistency', () => {
-  it('uses one manager snapshot for the hero, metrics and department table', async () => {
+  it('uses one manager snapshot for the hero, the department table and the summaries', async () => {
     asManager();
     render(<ManagerDashboard />);
     await screen.findByText('Departments needing attention');
     expect(screen.getByText(MANAGER_VIEWER.name)).toBeInTheDocument();
     expect(screen.getByText('2 departments')).toBeInTheDocument();
     expect(screen.getByText('View all 2')).toBeInTheDocument();
-    expect(document.querySelectorAll('.metric-grid .metric')).toHaveLength(22);
+    /* The retired card grid was replaced by the comparison table: one row per
+       department the snapshot authorized, and nothing fetched twice. */
+    expect(document.querySelectorAll('.comparison-panel tbody tr')).toHaveLength(2);
+    expect(apiFetch).toHaveBeenCalledTimes(1);
   });
 
   it('shows the same department count in the toolbar and the summary', async () => {
@@ -89,22 +92,27 @@ describe('Integration - Context Updates', () => {
 });
 
 describe('Integration - Module Navigation', () => {
-  it('navigates to the module behind each metric', async () => {
+  it('reaches the module behind a record from the dashboard', async () => {
     asManager();
     render(<ManagerDashboard />);
     await screen.findByText('Departments needing attention');
-    const extra = screen.getByRole('region', { name: 'Additional organization KPIs' });
 
-    fireEvent.click(within(extra).getByRole('button', { name: /Active projects/ }));
+    /* The approval centre lists what is waiting; deciding still happens in the
+       module that owns the request. */
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }));
     let dialog = screen.getAllByRole('dialog').find(d => d.hasAttribute('open'))!;
-    fireEvent.click(within(dialog.querySelector('.dialog-actions') as HTMLElement).getByRole('button', { name: /Open existing module/ }));
-    expect(navigate).toHaveBeenLastCalledWith('projects');
+    /* The dialog offers the module twice: once for the record, once for the
+       dashboard context. Either reaches the same workflow. */
+    fireEvent.click(within(dialog).getAllByRole('button', { name: /Open existing module/ })[0]);
+    expect(navigate).toHaveBeenLastCalledWith('requests');
     dialog.dispatchEvent(new Event('close'));
 
-    fireEvent.click(within(extra).getByRole('button', { name: /Total Employees/ }));
+    /* The comparison table drills into a department the same way. */
+    fireEvent.click(screen.getByRole('button', { name: 'Open Finance department' }));
     dialog = screen.getAllByRole('dialog').find(d => d.hasAttribute('open'))!;
-    fireEvent.click(within(dialog.querySelector('.dialog-actions') as HTMLElement).getByRole('button', { name: /Open existing module/ }));
-    expect(navigate).toHaveBeenLastCalledWith('hr');
+    const action = within(dialog.querySelector('.dialog-actions') as HTMLElement).getByRole('button', { name: /Open existing module/ });
+    fireEvent.click(action);
+    expect(navigate).toHaveBeenLastCalledWith('finance');
   });
 
   it('applies a department chosen in the record dialog to the dashboard filters', async () => {

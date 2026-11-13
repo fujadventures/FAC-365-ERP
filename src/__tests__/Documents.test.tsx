@@ -671,15 +671,25 @@ describe('FileUpload Component', () => {
     render(<FileUpload files={[]} setFiles={() => {}} />);
     expect(screen.getByText(/Attachments \(0\/10\)/)).toBeInTheDocument();
   });
-  it('rejects files over 1 MB with an alert', () => {
+  it('rejects a file above the limit with an alert, and honours a tighter limit', () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const setFiles = vi.fn();
     render(<FileUpload files={[]} setFiles={setFiles} />);
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
-    const big = new File([new ArrayBuffer(1048577)], 'big.pdf', { type: 'application/pdf' });
+    /* The shared default is 5 MB - the same ceiling the finance receipts use. */
+    const big = new File([new ArrayBuffer(5 * 1024 * 1024 + 1)], 'big.pdf', { type: 'application/pdf' });
     fireEvent.change(input, { target: { files: [big] } });
-    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('Max size: 1 MB'));
+    expect(alertSpy).toHaveBeenCalledWith(expect.stringContaining('Max size: 5 MB'));
     expect(setFiles).not.toHaveBeenCalled();
+
+    const strict = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const kept = vi.fn();
+    const { unmount } = render(<FileUpload files={[]} setFiles={kept} maxSizeMb={1} />);
+    const smallInput = document.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
+    fireEvent.change(smallInput, { target: { files: [new File([new ArrayBuffer(1048577)], 'one.pdf', { type: 'application/pdf' })] } });
+    expect(strict).toHaveBeenCalledWith(expect.stringContaining('Max size: 1 MB'));
+    expect(kept).not.toHaveBeenCalled();
+    unmount();
   });
   it('rejects a file when the 10-file cap is reached', () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});

@@ -41,7 +41,8 @@ describe('ManagerDashboard - Widget Elements', () => {
     render(<ManagerDashboard />);
     await screen.findByText('Departments needing attention');
     expect(screen.getByRole('button', { name: 'Refresh dashboard' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Export/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Excel/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /PDF/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Configure performance rules' })).toBeInTheDocument();
   });
 
@@ -100,16 +101,23 @@ describe('ManagerDashboard - Widget Elements', () => {
     expect(container.querySelector('.pulse-section')).toBeNull();
   });
 
-  it('renders the priority KPI grid with the canonical tile markup', async () => {
+  it('renders each section summary as a label and a formatted value', async () => {
     asManager();
     render(<ManagerDashboard />);
     await screen.findByText('Departments needing attention');
-    const tiles = document.querySelectorAll('.metric-grid .metric');
-    expect(tiles.length).toBe(22);
-    tiles.forEach(tile => {
-      expect(tile.querySelector('.metric-icon svg')).not.toBeNull();
-      expect(tile.querySelector('.metric-value')).not.toBeNull();
-      expect(tile.querySelector('.metric-label')).not.toBeNull();
+    /* The 22-tile KPI wall was retired: the same figures now sit inside the
+       section they belong to. Every one still arrives as label + value. */
+    const cells = [...document.querySelectorAll('.summary-grid > div')];
+    expect(cells.length).toBeGreaterThanOrEqual(20);
+    cells.forEach(cell => {
+      expect(cell.querySelector('span')).not.toBeNull();
+      expect(cell.querySelector('strong')).not.toBeNull();
+    });
+    /* Every chart keeps its heading and an icon, so nothing renders as an
+       empty frame. */
+    document.querySelectorAll('.chart-panel').forEach(panel => {
+      expect(panel.querySelector('h3')).not.toBeNull();
+      expect(panel.querySelector('svg')).not.toBeNull();
     });
   });
 });
