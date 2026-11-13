@@ -1,5 +1,6 @@
 'use client';
 
+import { canReviewOfficialLetter, canViewConfidential } from '@/lib/letter-filters';
 import { useState, useMemo, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { USERS, getManager, getDeptHead } from '@/data/users';
@@ -8,6 +9,9 @@ import { SUPPLIERS } from '@/data/finance';
 import type { ERPRequest } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { filterByQuery } from '@/lib/search-filter';
 import { ApprovalChainWidget } from '@/components/approval/ApprovalChain';
 import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
 
@@ -87,6 +91,7 @@ export default function Requests() {
     if (canViewRequest(req)) setViewReq(req);
   };
   const [filterStatus, setFilterStatus] = useState('');
+  const [query, setQuery] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
   const [filterDept, setFilterDept] = useState('');
   const [commentText, setCommentText] = useState('');
@@ -104,18 +109,18 @@ export default function Requests() {
         try {
           const letters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
           const found = letters.find((l: any) => l.id === letterId);
-          setLinkedLetter(found || null);
+          setLinkedLetter(found && (!found.isConfidential || canViewConfidential(currentUser?.role)) ? found : null);
         } catch { setLinkedLetter(null); }
       } else setLinkedLetter(null);
     } else setLinkedLetter(null);
-  }, [viewReq]);
+  }, [viewReq, currentUser?.role]);
   useEffect(() => {
     const cached = (() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } })();
     if (cached) { setLetterheadLogo(cached); return; }
     (async () => {
       try {
         const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
         const res = await fetch('/letterhead.pdf');
         if (!res.ok) return;
         const arrayBuffer = await res.arrayBuffer();
@@ -291,7 +296,6 @@ export default function Requests() {
   });
 
   const clearAction = () => { setActionNote(''); setActionFile(''); };
-
   const baseFiltered = tab === 'mine' ? myRequests : tab === 'assigned' ? assignedToMe : tab === 'approvals' ? pendingApprovals : tab === 'dept' ? deptRequests : tab === 'progress' ? inProgressReqs : tab === 'onhold' ? onHoldReqs : tab === 'completed' ? completedReqs : tab === 'closed' ? closedReqs : [];
   const filtered = baseFiltered.filter(r => {
     if (filterStatus && r.status !== filterStatus) return false;
@@ -302,6 +306,14 @@ export default function Requests() {
     }
     return true;
   });
+  /* The bar's search drives the list on screen and its download. The finance
+     tab owns its own register, so it keeps the download it already registers. */
+  const shown = filterByQuery(filtered, query);
+  useFinanceReport(() => financeReport('Requests', shown, [
+    ['Reference', 'id'], ['Title', 'title'], ['Category', 'category'], ['Priority', 'priority'],
+    ['Status', 'status'], ['Requester', 'submittedName'], ['Department', r => DEPT_MAP[r.targetDept] || r.targetDept],
+    ['Submitted', 'date'], ['Due', 'dueDate'],
+  ]), tab !== 'finance');
 
   const myNotifs = notifications.filter(n => n.user === currentUser?.username && !n.read);
   const userList = USERS.filter(u => u.username !== currentUser?.username);
@@ -345,7 +357,7 @@ export default function Requests() {
     try {
       const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
       const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1) return;
+      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
       allLetters[idx] = { ...allLetters[idx], status: 'Approved', approvedBy: currentUser?.name, approvalDate: now() };
       localStorage.setItem('adv_letters', JSON.stringify(allLetters));
       updateRequest(req.id, { status: 'Approved', managerApproval: 'Approved', deptHeadApproval: 'Approved', resolvedDate: now() } as any);
@@ -363,7 +375,7 @@ export default function Requests() {
     try {
       const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
       const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1) return;
+      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
       allLetters[idx] = { ...allLetters[idx], status: 'Rejected', rejectionReason: reason.trim() };
       localStorage.setItem('adv_letters', JSON.stringify(allLetters));
       updateRequest(req.id, { status: 'Rejected', managerApproval: 'Rejected', resolvedDate: now() } as any);
@@ -379,7 +391,7 @@ export default function Requests() {
     try {
       const allLetters = JSON.parse(localStorage.getItem('adv_letters') || '[]');
       const idx = allLetters.findIndex((l: any) => l.id === letterId);
-      if (idx === -1) return;
+      if (idx === -1 || !canReviewOfficialLetter(allLetters[idx], currentUser)) return;
       allLetters[idx] = { ...allLetters[idx], status: 'Returned for Correction', revisionComment: comment.trim(), requestedBy: currentUser?.name };
       localStorage.setItem('adv_letters', JSON.stringify(allLetters));
       updateRequest(req.id, { status: 'Returned for Correction' } as any);
@@ -566,38 +578,22 @@ export default function Requests() {
     clearAction();
   };
 
-  const routeFinanceRequest = (req: ERPRequest) => {
-    if (req.targetDept !== 'finance') return;
-    try {
-      const cat = req.category;
-      if (cat === 'LPO Request') {
-        const lpos = JSON.parse(localStorage.getItem('fin_lpos_v2') || '[]');
-        lpos.unshift({ id: `LPO-${Date.now()}`, supplier: '', description: req.title, amount: 0, status: 'Manager Approval', date: now().slice(0,10), dept: req.submittedDept || '', category: 'Procurement', invoiceNo: '', priority: 'Medium', attachments: [], createdBy: req.submittedName, approvedByManager: '', approvedByFinance: '', managerApproval: 'Pending', financeApproval: 'Pending', paymentStatus: 'Pending', closedDate: '', files: [] });
-        localStorage.setItem('fin_lpos_v2', JSON.stringify(lpos));
-      } else if (cat === 'Purchase Requisition' || cat === 'Service Purchase Request' || cat === 'Asset Purchase Request') {
-        const prs = JSON.parse(localStorage.getItem('procurement_v1') || '[]');
-        prs.unshift({ id: `PR-${Date.now()}`, dept: req.submittedDept, requester: req.submittedBy, requesterName: req.submittedName, date: now().slice(0,10), items: [{ name: req.title, description: req.description || '', qty: 1, unitPrice: 0 }], totalEstimated: 0, requiredDate: '', priority: 'Medium', justification: req.description || '', status: 'Quotations Pending', quotations: [], singleSourceJustification: '', singleSourceApproved: false, mgrApproval: 'Pending', mgrApprovedBy: '', mgrComment: '', selectedVendor: '', finApproval: 'Pending', finApprovedBy: '', finComment: '', lpoNumber: '', lpoDate: '', lpoTotal: 0, deliveryNote: '', grnRef: '', goodsStatus: '', invoiceNumber: '', invoiceDate: '', invoiceAmount: 0, invoiceVat: 0, invoiceFile: '', invoiceVerified: false, paymentVoucher: '', paymentDate: '', paymentMethod: '', paymentRef: '', paidAmount: 0, closedDate: '', attachments: [] });
-        localStorage.setItem('procurement_v1', JSON.stringify(prs));
-      } else if (cat === 'Payment Request' || cat === 'Expense Reimbursement' || cat === 'Advance Payment Request') {
-        const pc = JSON.parse(localStorage.getItem('fin_petty_v3') || '[]');
-        pc.unshift({ type: 'expense', amount: 0, description: req.title, date: now().slice(0,10), category: 'Other', receiptNo: '', department: req.submittedDept, files: [] });
-        localStorage.setItem('fin_petty_v3', JSON.stringify(pc));
-      } else if (cat === 'Budget Request' || cat === 'Budget Transfer' || cat === 'Budget Approval') {
-        const budgets = JSON.parse(localStorage.getItem('fin_budgets_v2') || '[]');
-        const existing = budgets.find((b: any) => b.department === req.submittedDept);
-        if (!existing) { budgets.unshift({ id: `BGT-${Date.now()}`, department: req.submittedDept, fiscalYear: new Date().getFullYear(), fiscalMonth: new Date().getMonth() + 1, totalAllocated: 0, usedAmount: 0, remainingAmount: 0, pendingAmount: 0, status: 'Active', description: req.title, attachmentName: '', attachmentData: '', createdBy: req.submittedName, createdAt: now().slice(0,10), approvedBy: '', approvedAt: '', files: [] }); }
-        localStorage.setItem('fin_budgets_v2', JSON.stringify(budgets));
-      } else if (cat === 'Supplier Invoice') {
-        const invs = JSON.parse(localStorage.getItem('fin_invoices_v1') || '[]');
-        invs.unshift({ id: `INV-${Date.now()}`, supplier: '', invoiceNo: `INV-${Date.now()}`, date: now().slice(0,10), amount: 0, vat: 0, lpoRef: '', status: 'Pending Verification', dept: req.submittedDept, submittedBy: req.submittedName, attachment: '' });
-        localStorage.setItem('fin_invoices_v1', JSON.stringify(invs));
-      } else if (cat === 'Petty Cash Request') {
-        const pc = JSON.parse(localStorage.getItem('fin_petty_v3') || '[]');
-        pc.unshift({ type: 'topup', amount: 0, description: req.title, date: now().slice(0,10), category: 'Top Up', receiptNo: '', department: req.submittedDept, files: [] });
-        localStorage.setItem('fin_petty_v3', JSON.stringify(pc));
-      }
-    } catch (e) { console.error('Finance routing failed:', e); }
-  };
+  /* Finance acts on the request itself, in its own registers.
+   *
+   * This function used to fabricate an empty LPO, purchase requisition, petty
+   * cash entry, budget line or supplier invoice in this browser's localStorage
+   * whenever a request was approved. Those records had no amount, were visible
+   * only to the person who approved, and duplicated the real documents Finance
+   * raises in Procurement, LPO Documents, Petty Cash and Budgets. Deleting the
+   * fabrication changes nothing a user could see working; it stops a second,
+   * invisible set of finance records from being created.
+   *
+   * Raising the document automatically from here is deliberately NOT done yet:
+   * the Requests screen still keeps its own LPO form (handleSaveLpo), and the
+   * two must be merged in one reviewed change rather than half-migrated in the
+   * dark. See docs/erp-professional-audit.md, item R-1.
+   */
+  const routeFinanceRequest = (_req: ERPRequest) => {};
 
   // ─── Finance Workflow Handlers ───
   const isFinance = currentUser?.dept === 'Finance' || currentUser?.role === 'Super Admin';
@@ -1328,30 +1324,27 @@ export default function Requests() {
 
       
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
-        <button className="btn-primary" onClick={openReqModal}>+ New Request</button>
-      </div>
-
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <select className="form-input" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ flex: 1, minWidth: 130, padding: '8px 10px', fontSize: 12 }}>
+      <PageActionBar>
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search reference, title, requester…" />
+        <select className="form-select pa-filter" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} aria-label="Filter requests by status">
           <option value="">All Statuses</option>
           {STATUS_FLOW.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select className="form-input" value={filterPriority} onChange={e => setFilterPriority(e.target.value)} style={{ flex: 1, minWidth: 110, padding: '8px 10px', fontSize: 12 }}>
+        <select className="form-select pa-filter" value={filterPriority} onChange={e => setFilterPriority(e.target.value)} aria-label="Filter requests by priority">
           <option value="">All Priorities</option>
           {['Low', 'Medium', 'High', 'Urgent'].map(p => <option key={p} value={p}>{p}</option>)}
         </select>
-        <select className="form-input" value={filterDept} onChange={e => setFilterDept(e.target.value)} style={{ flex: 1, minWidth: 150, padding: '8px 10px', fontSize: 12 }}>
+        <select className="form-select pa-filter" value={filterDept} onChange={e => setFilterDept(e.target.value)} aria-label="Filter requests by department">
           <option value="">All Departments</option>
           {Object.entries(DEPT_MAP).map(([k, v]) => <option key={k} value={v}>{v}</option>)}
         </select>
         {(filterStatus || filterPriority || filterDept) && (
-          <button className="btn-sm" style={{ background: '#fee2e2', color: '#C53030', padding: '8px 12px', alignSelf: 'flex-end' }} onClick={() => { setFilterStatus(''); setFilterPriority(''); setFilterDept(''); }}>Clear</button>
+          <button className="btn-sm btn-outline" onClick={() => { setFilterStatus(''); setFilterPriority(''); setFilterDept(''); }}>Clear</button>
         )}
-      </div>
+        <button className="btn-primary btn-sm" onClick={openReqModal}>+ New Request</button>
+      </PageActionBar>
 
-      {filtered.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="empty-state">
           <div className="empty-icon">📭</div>
           <div className="empty-title">
@@ -1370,7 +1363,7 @@ export default function Requests() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map(req => (
+          {shown.map(req => (
             <div key={req.id} className="card-sm" style={{ cursor: 'pointer' }} onClick={() => openViewReq(req)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 160 }}>
@@ -1855,7 +1848,7 @@ export default function Requests() {
                 const letterId = viewReq.notes?.replace('LINKED_LETTER:', '');
                 let ll: any = null;
                 if (letterId) { try { const all = JSON.parse(localStorage.getItem('adv_letters') || '[]'); ll = all.find((a: any) => a.id === letterId); } catch {} }
-                if (!ll) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {letterId})</div>;
+                if (!ll || (ll.isConfidential && !canViewConfidential(currentUser?.role))) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 11, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {letterId})</div>;
                 const dp = { enRef: { top: 155, left: 30, width: 200 }, enDate: { top: 180, left: 30, width: 140 }, arRef: { top: 155, right: 30, width: 200 }, arDate: { top: 180, right: 30, width: 200 }, body: { top: 260, left: 30, right: 30, width: 500, height: 300 } };
                 const fp: Record<string, any> = (() => { try { const s = JSON.parse(localStorage.getItem('adv_field_pos') || 'null'); if (s) { for (const k of Object.keys(dp)) { if (!(k in s)) s[k] = dp[k as keyof typeof dp]; } return s; } return dp; } catch { return dp; } })();
                 const isArabic = !!ll.arRef || !!ll.arDate;
@@ -1965,14 +1958,14 @@ export default function Requests() {
                     {ll.attachments?.length > 0 && (
                       <div style={{ marginTop: 12, fontSize: 10, borderTop: '1px solid var(--border)', paddingTop: 8 }}>{ll.attachments.map((a: any, i: number) => <div key={i}>📎 {a.name}</div>)}</div>
                     )}
-                    {ll.status === 'Pending Manager Approval' && isManager && (
+                    {canReviewOfficialLetter(ll, currentUser) && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
                         <button className="btn-submit" style={{ background: '#2E6B4F', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) approveLinkedLetter(viewReq); }}>✓ Approve</button>
                         <button className="btn-danger" style={{ padding: '8px 24px' }} onClick={() => { const r = window.prompt('Reason for rejection (required):'); if (r) rejectLinkedLetter(viewReq, r); }}>✕ Reject</button>
                         <button className="btn-submit" style={{ background: '#7A3B15', padding: '8px 24px' }} onClick={() => { const c = window.prompt('Comments for changes (required):'); if (c) requestLetterChanges(viewReq, c); }}>↩ Request Changes</button>
                       </div>
                     )}
-                    {ll.status === 'Pending Manager Approval' && !isManager && (
+                    {ll.status === 'Pending Manager Approval' && !canReviewOfficialLetter(ll, currentUser) && (
                       <div style={{ marginTop: 14, fontSize: 11, color: 'var(--muted)', fontStyle: 'italic', textAlign: 'center' }}>⏳ Awaiting manager's review</div>
                     )}
                     {ll.status !== 'Pending Manager Approval' && (
