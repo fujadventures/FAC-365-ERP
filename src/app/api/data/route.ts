@@ -71,6 +71,11 @@ export async function POST(req: NextRequest) {
        Finance. */
     if(['finance_activities','finance_petty_cash','finance_calendar','finance_petty_reconciliations','finance_budget_history','lpos'].includes(table) && !isFinanceStaff(auth.user))return NextResponse.json({error:'Only Finance staff may change these financial records.'},{status:403});
     if(table==='finance_petty_cash')return NextResponse.json({error:'Record petty cash through its controlled posting endpoint.'},{status:409});
+    /* event_budgets and event_expenses are the two registers the Events screens
+       used to keep their own money in, beside the Finance records that money
+       actually moves. They are kept readable as history and closed to writes,
+       so an event cannot have a budget line here and an allocation there. */
+    if(table==='event_budgets'||table==='event_expenses')return NextResponse.json({error:'Event money is recorded through Event Finance - the allocation, LPO, advance and invoice flow. This register is history only.'},{status:409});
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
     const list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
@@ -339,6 +344,11 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }
   if (table === 'tickets') return NextResponse.json({ error: 'Close or cancel this ticket through IT.' }, { status: 409 });
+  /* History is not deleted to make a screen tidy; it is corrected by the flow
+     that owns the money. */
+  if (table === 'event_budgets' || table === 'event_expenses') {
+    return NextResponse.json({ error: 'Event money is recorded through Event Finance. This history register cannot be deleted.' }, { status: 409 });
+  }
   const deleteDenial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'delete')
     || (HR_TABLES.includes(table)
       ? hrTableDenial(await resolveHrScope({ ...auth.user, username: auth.username }), table, 'delete')

@@ -139,7 +139,7 @@ export default function BudgetView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Budget</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Line-item planning with committed, actual and paid tracking. Approved lines feed the event P&L.</div>
+          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Historic budget lines. Event money is planned, committed and spent in Event Finance, so the event keeps one financial summary.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -147,7 +147,7 @@ export default function BudgetView() {
               Ref: b.budgetNo, Event: b.eventTitle, Category: b.category, Planned: b.planned, Revised: b.revised,
               Committed: b.committed, Actual: b.actual, Paid: b.paid, Outstanding: b.outstanding, Owner: b.budgetOwner, Status: b.status,
             }))}>Export CSV</button>
-          <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', category: BUDGET_CATEGORIES[0], status: 'Draft', budgetOwner: ctx.currentUser?.name || '' })}>+ New Budget Line</button>
+          <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => ctx.goto('all')}>Open Event Finance</button>
         </div>
       </div>
 
@@ -196,17 +196,11 @@ export default function BudgetView() {
                       <td style={tdStyle}>{formatMoney(Number(b.paid) || 0)}</td>
                       <td style={tdStyle}><EvBadge s={b.status} /></td>
                       <td style={tdStyle}>
-                        <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          {(b.status === 'Draft' || b.status === 'Rejected') && (ctx.isEventsAdmin || b.createdBy === ctx.currentUser?.name) && (
-                            <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => submit(b)}>Submit</button>
-                          )}
-                          {b.status === 'Submitted' && ctx.canApprove && <>
-                            <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideBudget(b, 'Approved')}>Approve</button>
-                            <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideBudget(b, 'Rejected')}>Reject</button>
-                          </>}
-                          {b.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => revise(b)}>Revise</button>}
-                          {b.status !== 'Approved' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(b as unknown as Record<string, unknown>)}>Edit</button>}
-                        </div>
+                        {/* The line is a record of how this event was planned at
+                            the time. Changing event money happens in Event
+                            Finance, against the Finance budget it was drawn
+                            from, so nothing here is editable. */}
+                        <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>History only</span>
                         {b.revisionReason && <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 2 }}>Revision: {b.revisionReason}</div>}
                       </td>
                     </tr>

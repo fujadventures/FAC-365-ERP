@@ -139,7 +139,7 @@ export default function ExpensesView() {
               Amount: e.amount, Paid: e.paidAmount, PaymentStatus: e.paymentStatus, Invoice: e.invoiceRef,
               ApprovedBy: e.approvedBy, Date: e.paymentDate,
             }))}>Export CSV</button>
-          <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', category: BUDGET_CATEGORIES[0], paymentStatus: 'Pending' })}>+ Record Expense</button>
+          <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => ctx.goto('all')}>Open Event Finance</button>
         </div>
       </div>
 
@@ -187,14 +187,10 @@ export default function ExpensesView() {
                     <td style={tdStyle}>{e.approvedBy ? <EvBadge s="Approved" /> : <EvBadge s="Pending" />}</td>
                     <td style={tdStyle}>{e.invoiceRef || '—'}</td>
                     <td style={tdStyle}>
-                      <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {!e.approvedBy && ctx.canApprove && <>
-                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideExpense(e, 'Approved')}>Approve</button>
-                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideExpense(e, 'Rejected')}>Reject</button>
-                        </>}
-                        {e.approvedBy && e.paymentStatus !== 'Paid' && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => { setPayFor(e); setPayAmount(String(Math.max(0, (Number(e.amount) || 0) - (Number(e.paidAmount) || 0)))); setInvoice(e.invoiceRef || ''); }}>Record payment</button>}
-                        {!e.approvedBy && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(e as unknown as Record<string, unknown>)}>Edit</button>}
-                      </div>
+                      {/* Spending is verified, paid and settled in Event Finance,
+                          where an invoice cannot be counted against both an LPO
+                          and an advance. These rows are history. */}
+                      <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>History only</span>
                     </td>
                   </tr>
                 );

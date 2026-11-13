@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import type { AuthResult } from '@/lib/auth';
-import { getDb, tableColumns } from '@/lib/db';
-import { createOrUpdate, getById, bumpDataStamp } from '@/app/api/sync/store';
+import { getDb, queryAll, queryById, saveDb, tableColumns, upsert } from '@/lib/db';
+import { eventFinanceSnapshot } from '@/lib/event-finance';
+import { bumpDataStamp } from '@/app/api/sync/store';
+import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
+import { randomUUID } from 'node:crypto';
 
 /**
  * Event Management service routes.
@@ -80,14 +83,26 @@ export async function GET(req: NextRequest) {
   s.overdueTasks = num(db, `SELECT COUNT(*) FROM event_tasks WHERE dueDate IS NOT NULL AND dueDate != '' AND dueDate < '${today}' AND status NOT IN ('Completed','Cancelled')`);
   s.runSheetActivities = num(db, `SELECT COUNT(*) FROM event_run_sheets`);
 
-  /* Budget & expenses */
-  s.plannedBudget = num(db, `SELECT COALESCE(SUM(COALESCE(NULLIF(revised,0),planned)),0) FROM event_budgets WHERE status != 'Rejected'`);
-  s.committedBudget = num(db, `SELECT COALESCE(SUM(committed),0) FROM event_budgets WHERE status != 'Rejected'`);
-  s.actualSpend = num(db, `SELECT COALESCE(SUM(actual),0) FROM event_budgets WHERE status != 'Rejected'`);
-  s.paidSpend = num(db, `SELECT COALESCE(SUM(paidAmount),0) FROM event_expenses`);
-  s.pendingExpenseAmount = num(db, `SELECT COALESCE(SUM(amount - COALESCE(paidAmount,0)),0) FROM event_expenses WHERE paymentStatus != 'Paid'`);
-  s.pendingExpenses = num(db, `SELECT COUNT(*) FROM event_expenses WHERE paymentStatus != 'Paid'`);
-  s.pendingBudgets = num(db, `SELECT COUNT(*) FROM event_budgets WHERE status = 'Submitted'`);
+  /* Budget & expenses.
+   *
+   * These figures used to be summed from event_budgets and event_expenses,
+   * registers the Events screens wrote to while the money actually lived in
+   * Finance. That gave the dashboard one number and the event record another.
+   * The Event Finance snapshot is the single money model, so the dashboard now
+   * reads it too; the two registers stay readable as history and no longer
+   * accept writes. */
+  const finance = eventFinanceSnapshot(db);
+  const liveEventIds = queryAll(db, 'events').filter(event => !Number(event.softDeleted)).map(event => String(event.id));
+  const eventTotals = liveEventIds.map(id => finance.detail(id).totals);
+  const totalOf = (pick: (totals: (typeof eventTotals)[number]) => number) =>
+    eventTotals.reduce((sum, totals) => sum + pick(totals), 0);
+  s.plannedBudget = totalOf(totals => totals.budget);
+  s.committedBudget = totalOf(totals => totals.committed);
+  s.actualSpend = totalOf(totals => totals.actual);
+  s.paidSpend = totalOf(totals => totals.actual);
+  s.pendingExpenseAmount = totalOf(totals => totals.reserved);
+  s.pendingExpenses = num(db, `SELECT COUNT(*) FROM event_finance_advances WHERE status IN ('Requested','Verified','Approved','Issued')`);
+  s.pendingBudgets = num(db, `SELECT COUNT(*) FROM event_finance_allocations WHERE status = 'Pending'`);
   s.pendingPrs = num(db, `SELECT COUNT(*) FROM event_purchase_requests WHERE status IN ('Submitted','Approved')`);
   s.pendingPoValue = num(db, `SELECT COALESCE(SUM(estimatedCost),0) FROM event_purchase_requests WHERE status = 'Approved'`);
 
@@ -145,6 +160,39 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(s);
 }
 
+async function convertRequest(req: NextRequest, auth: AuthResult) {
+  if (!isApprover(auth)) return NextResponse.json({ error: 'Event administrator access is required.' }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  if (typeof body?.id !== 'string' || typeof body?.event?.id !== 'string' || !body.event.id) {
+    return NextResponse.json({ error: 'Invalid event conversion.' }, { status: 400 });
+  }
+  const db = await getDb();
+  const request = queryById(db, 'event_requests', body.id);
+  if (request?.status === 'Converted' && request.convertedEventId === body.event.id) return NextResponse.json({ ok: true });
+  if (!request || request.status !== 'Approved' || request.decision !== 'Approved' || request.convertedEventId ||
+      queryById(db, 'events', body.event.id)) {
+    return NextResponse.json({ error: 'Only an approved, unconverted request can become an event.' }, { status: 409 });
+  }
+  const now = new Date().toISOString();
+  db.run('BEGIN');
+  try {
+    const record = { ...body.event, title: request.title, owner: request.requestedBy, dept: request.dept,
+      status: 'Draft', approvalStatus: 'Not Submitted', eventManager: auth.user.name,
+      createdBy: auth.user.name, createdDate: now, updatedDate: now, softDeleted: 0 };
+    if (!upsert(db, 'events', record) || !upsert(db, 'event_requests', {
+      id: body.id, status: 'Converted', convertedEventId: record.id, updatedDate: now,
+    })) throw new Error('Conversion write failed');
+    db.run('COMMIT');
+  } catch (error) {
+    db.run('ROLLBACK');
+    console.error('Event conversion failed', error);
+    return NextResponse.json({ error: 'Could not convert this event request.' }, { status: 500 });
+  }
+  saveDb();
+  bumpDataStamp('events', 'event_requests');
+  return NextResponse.json({ ok: true });
+}
+
 interface ApproveBody {
   table?: string;
   id?: string;
@@ -163,7 +211,9 @@ export async function POST(req: NextRequest) {
   const { user, username } = auth as AuthResult;
 
   const { searchParams } = new URL(req.url);
-  if ((searchParams.get('action') || '') !== 'approve') {
+  const action = searchParams.get('action');
+  if (action === 'convert-request') return convertRequest(req, auth);
+  if (action !== 'approve') {
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
   }
 
@@ -185,7 +235,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Forbidden — your role cannot approve event records' }, { status: 403 });
   }
 
-  const record = await getById(table, id) as Record<string, unknown> | null;
+  const db = await getDb();
+  const record = queryById(db, table, id);
   if (!record) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
 
   /* Segregation of duties — server is the authority (UI mirrors this). */
@@ -195,24 +246,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Segregation of duties: you cannot approve a record you created or own' }, { status: 403 });
   }
 
-  const db = await getDb();
+  if (table === 'events' && (Number(record.softDeleted || 0) !== 0 || record.approvalStatus !== 'Pending Review')) {
+    return NextResponse.json({ error: 'This event is no longer awaiting approval. Refresh to see the current decision.' }, { status: 409 });
+  }
+
+  if (table === 'event_requests' && !['Submitted', 'Under Review'].includes(String(record.status))) {
+    return NextResponse.json({ error: 'This request is no longer awaiting review.' }, { status: 409 });
+  }
+
   const cols = tableColumns(db, table);
   const clean: Record<string, unknown> = { id };
-  Object.entries(body.patch || {}).forEach(([k, v]) => {
+  if (table !== 'events' && table !== 'event_requests') Object.entries(body.patch || {}).forEach(([k, v]) => {
     if (cols.includes(k) && k !== 'id') clean[k] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
+  });
+  if (table === 'event_requests') Object.assign(clean, {
+    status: decision, decision, reviewedBy: me || username, reviewedDate: new Date().toISOString(),
+    comments: String(body.comments || ''),
   });
   if (cols.includes('approvedBy')) clean.approvedBy = me || username;
   if (cols.includes('approvedDate')) clean.approvedDate = new Date().toISOString().slice(0, 10);
   if (cols.includes('updatedDate')) clean.updatedDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
-  await createOrUpdate(table, clean);
+  if (table === 'events') {
+    clean.approvalStatus = decision;
+    clean.status = decision === 'Rejected' ? 'Draft'
+      : decision === 'Returned for Revision' ? 'Proposal in Preparation' : 'Planning';
+    if (decision !== 'Approved') {
+      delete clean.approvedBy;
+      delete clean.approvedDate;
+    }
+  }
 
   const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
-  const eventId = String(body.eventId || record.eventId || (table === 'events' ? id : ''));
-  const eventTitle = String(body.eventTitle || record.eventTitle || record.title || '');
+  const nonce = randomUUID();
+  const eventId = table === 'events' ? id : String(record.eventId || body.eventId || '');
+  const eventTitle = String(record.eventTitle || record.title || body.eventTitle || '');
+  const previousStatus = String(table === 'events' ? record.approvalStatus : body.previousStatus || '');
+  const newStatus = String(table === 'events' ? decision : body.newStatus || decision);
 
-  await createOrUpdate('event_approvals', {
+  const approval = {
     id: `EAP-${nonce}`,
     approvalNo: `APR-${nonce.slice(-6)}`,
     eventId, eventTitle,
@@ -221,23 +293,22 @@ export async function POST(req: NextRequest) {
     decision,
     comments: String(body.comments || ''),
     timestamp: now,
-    previousStatus: String(body.previousStatus || ''),
-    newStatus: String(body.newStatus || decision),
+    previousStatus, newStatus,
     createdBy: username,
     createdDate: now,
-  });
+  };
 
-  await createOrUpdate('event_audit_log', {
+  const audit = {
     id: `EAUD-${nonce}`,
     action: `${table} ${decision.toLowerCase()}`,
     entity: table,
     entityId: id,
     user: me || username,
     date: now,
-    details: `Previous: ${String(body.previousStatus || '')} → ${String(body.newStatus || decision)}${body.comments ? ` · ${body.comments}` : ''}`,
-  });
+    details: `Previous: ${previousStatus} → ${newStatus}${body.comments ? ` · ${body.comments}` : ''}`,
+  };
 
-  await createOrUpdate('event_notifications', {
+  const notification = {
     id: `EN-${nonce}`,
     dedupeKey: `approval|${table}|${id}|${decision}|${Date.now()}`,
     category: 'Approvals',
@@ -250,8 +321,36 @@ export async function POST(req: NextRequest) {
     channel: 'in-app',
     createdDate: now,
     createdBy: username,
-  });
+  };
 
-  bumpDataStamp(table, 'event_approvals', 'event_audit_log', 'event_notifications');
-  return NextResponse.json({ ok: true, decision, table, id });
+  const milestones = table === 'events' && decision === 'Approved' &&
+    !db.exec('SELECT 1 FROM event_milestones WHERE eventId = ? LIMIT 1', [id]).length
+    ? EVENT_MILESTONE_TEMPLATE.map(({ title, offset }, index) => ({
+        id: `MS-${id}-${index + 1}`, eventId: id, title,
+        dueDate: eventMilestoneDate(String(record.startDate || ''), offset),
+        status: index === 0 ? 'Completed' : 'Pending',
+        owner: String(record.eventManager || me || username),
+        notes: '', createdBy: username, createdDate: now,
+      }))
+    : [];
+
+  db.run('BEGIN');
+  try {
+    const persist = (target: string, row: Record<string, unknown>) => {
+      if (!upsert(db, target, row)) throw new Error('Event approval write failed: ' + target);
+    };
+    persist(table, clean);
+    persist('event_approvals', approval);
+    persist('event_audit_log', audit);
+    persist('event_notifications', notification);
+    for (const milestone of milestones) persist('event_milestones', milestone);
+    db.run('COMMIT');
+  } catch (error) {
+    db.run('ROLLBACK');
+    console.error('Event approval failed', error);
+    return NextResponse.json({ error: 'The approval could not be saved.' }, { status: 500 });
+  }
+  saveDb();
+  bumpDataStamp(table, 'event_approvals', 'event_audit_log', 'event_notifications', ...(milestones.length ? ['event_milestones'] : []));
+  return NextResponse.json({ ok: true, decision, table, id, record: clean, approval, notification, milestones });
 }
