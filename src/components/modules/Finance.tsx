@@ -1,16 +1,31 @@
 'use client';
 
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import { FinanceReportScope, financeReport } from '@/components/reports/FinanceReportDownloads';
+import { lpoToRecord } from '@/lib/lpo-store';
+import { canApprovePurchase, canProcessPurchase, purchaseStorage, selectFinanceBudget } from '@/lib/finance-purchase-posting';
+import { apiJson } from '@/lib/api-client';
+import { nextFacRequestNo, shortRequestRef } from '@/lib/request-number';
+import { dubaiDate } from '@/lib/department-kpis';
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import { FINANCE_VIEWS as VIEWS, FINANCE_VIEW_ALIAS, type FinanceView as View } from '@/data/finance-navigation';
+import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
+import { useModuleView } from '@/lib/use-module-view';
+
+import FinanceOverview from './FinanceOverview';
+import EventFinance from './EventFinance';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
+import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
 import LPOSystem from '@/components/modules/LPOSystem';
 import Procurement from '@/components/modules/Procurement';
 import Accounting from '@/components/modules/Accounting';
+import VATCompliance from '@/components/modules/VATCompliance';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
 import PayablesCenter from '@/components/modules/PayablesCenter';
 import BankingCenter from '@/components/modules/BankingCenter';
@@ -28,46 +43,24 @@ import { useAdminDeptNames } from '@/hooks/useAdminDepts';
 import type {
   FinanceBudget, BudgetHistoryEntry,
   FinanceActivity, FinanceCalendarEvent, PurchaseRequest,
-  PettyCashEntry,
+  PettyCashEntry, PettyCashReconciliation,
 } from '@/types';
 import { sanitizeRichHtml } from '@/lib/crypto';
-import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { withPrintReportDashboard } from '@/lib/print-report-dashboard';
+import { useServerDataset } from '@/lib/use-server-dataset';
+import { ProjectFinanceQueue } from '@/components/projects/ProjectFinanceQueue';
+import {
+  FIN_TABLES, activityCodec, budgetCodec, calendarCodec, purchaseCodec, reconCodec,
+} from '@/lib/finance-datasets';
+import {
+  PETTY_CATEGORIES, PETTY_CATEGORY_LIMITS, PETTY_TRANSACTION_LIMIT,
+  findPettyDuplicate, pettyCountsInBalance, pettyLimitFor, pettyMonthOf, pettyStatus,
+} from '@/lib/petty-cash-policy';
+import { USERS } from '@/data/users';
+import { PETTY_CASH_CODE, PETTY_BANK_CODE } from '@/lib/finance-codes';
+import { DashboardMetricGrid, DashboardStat } from "@/components/ui/DashboardPrimitives";
+import DataTable, { type DataTableColumn } from '@/components/ui/DataTable';
 
-
-type View = 'dashboard' | 'budget' | 'lpos' | 'lpo-mgmt' | 'purchases' | 'procurement' | 'pettycash' | 'calendar' | 'activity' | 'finreq'
-  | 'receivables' | 'payables' | 'banking' | 'fixedassets' | 'statements' | 'accounting';
-
-/* Task-based navigation: 9 entries. Related screens live in tabs. */
-const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>' },
-  { id: 'budget', label: 'Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2.5 5.5A1.5 1.5 0 014 4h4.59a1.5 1.5 0 011.06.44l1.35 1.35a1.5 1.5 0 001.06.44H16a1.5 1.5 0 011.5 1.5v8.27A1.5 1.5 0 0116 17.5H4A1.5 1.5 0 012.5 16V5.5z"/></svg>' },
-  { id: 'lpos', label: 'LPO System', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4.5 3A1.5 1.5 0 016 1.5h5.59a1.5 1.5 0 011.06.44l3.41 3.41a1.5 1.5 0 01.44 1.06V17A1.5 1.5 0 0115 18.5H6A1.5 1.5 0 014.5 17V3z"/><path d="M6.5 8.5h7M6.5 11.5h7M6.5 14.5h4"/></svg>' },
-  { id: 'lpo-mgmt', label: 'LPO Management', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 4h14M3 10h14M3 16h14"/><path d="M7 4v12M13 4v12"/></svg>' },
-  { id: 'purchases', label: 'Purchase Requests', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M6 15l-4-4 4-4M14 15l4-4-4-4M2 11h16"/></svg>' },
-  { id: 'procurement', label: 'Procurement', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 2.5h2l1.6 8.2a1.5 1.5 0 001.47 1.2h7.1a1.5 1.5 0 001.46-1.13L17 6H5"/><circle cx="8" cy="16.5" r="1.2"/><circle cx="14.5" cy="16.5" r="1.2"/></svg>' },
-  { id: 'pettycash', label: 'Petty Cash', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2 17h16M6 13V7M10 13V4M14 13V9M18 13V5"/></svg>' },
-  { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2.5" y="4.5" width="15" height="13" rx="2"/><path d="M2.5 8.5h15M6 2v4M14 2v4"/></svg>' },
-  { id: 'activity', label: 'Activity Log', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7.5"/><path d="M10 6.5V10l3 2"/></svg>' },
-  { id: 'finreq', label: 'Finance Requests', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/><path d="M14 2v6h6"/></svg>' },
-  { id: 'receivables', label: 'Receivables', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 17V9M8 17V4M13 17v-6M18 17V7"/></svg>' },
-  { id: 'payables', label: 'Payables', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 4h12v12H4z"/><path d="M7 8h6M7 12h4"/></svg>' },
-  { id: 'banking', label: 'Banking', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M2.5 8L10 3.5 17.5 8M4 8v7M8 8v7M12 8v7M16 8v7M2.5 16.5h15"/></svg>' },
-  { id: 'fixedassets', label: 'Fixed Assets', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="6" width="14" height="10" rx="1.5"/><path d="M7 6V4.5A1.5 1.5 0 018.5 3h3A1.5 1.5 0 0113 4.5V6"/></svg>' },
-  { id: 'statements', label: 'Statements', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M5 2.5h10v15H5z"/><path d="M8 6.5h4M8 10h4M8 13.5h2"/></svg>' },
-  { id: 'accounting', label: 'Accounting', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 3.5h12v13H4z"/><path d="M4 7h12M8 7v9.5M7 7v9.5"/></svg>' },
-];
-
-/* Screens grouped as tabs inside one sidebar entry. */
-const VIEW_TABS: Partial<Record<View, { id: View; label: string }[]>> = {
-  dashboard: [{ id: 'dashboard', label: 'Overview' }, { id: 'calendar', label: 'Calendar' }],
-  purchases: [{ id: 'purchases', label: 'Purchase Requests' }, { id: 'lpo-mgmt', label: 'LPO Management' }],
-  receivables: [{ id: 'receivables', label: 'Receivables' }, { id: 'payables', label: 'Payables' }, { id: 'banking', label: 'Banking' }, { id: 'statements', label: 'Statements' }],
-};
-
-const VIEW_PARENT: Partial<Record<View, View>> = {
-  calendar: 'dashboard', 'lpo-mgmt': 'purchases',
-  payables: 'receivables', banking: 'receivables', statements: 'receivables',
-};
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
@@ -78,7 +71,7 @@ const savePersisted = (key: string, data: unknown) => {
   try { localStorage.setItem(key, JSON.stringify(data)); } catch {} // prettier-ignore
 };
 
-const LS = { BUDGETS: 'fin_budgets_v2', HISTORY: 'fin_history_v2', ACTIVITIES: 'fin_activities_v2', CALENDAR: 'fin_calendar_v2', PURCHASES: 'fin_purchases_v2', PETTY: 'fin_petty_v3' };
+const LS = { BUDGETS: purchaseStorage.budgets, HISTORY: purchaseStorage.history, ACTIVITIES: 'fin_activities_v2', CALENDAR: 'fin_calendar_v2', PURCHASES: purchaseStorage.requests, PETTY: 'fin_petty_v3', PETTY_RECON: 'fin_petty_recons_v1' };
 
 // Preserve existing budget records; cleanup requires an explicit migration.
 
@@ -110,7 +103,7 @@ const printContent = (title: string, bodyHtml: string) => {
       @media print { body { padding: 20px; } .no-print { display: none !important; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="sub">${title}</div></div>
-    ${sanitizeRichHtml(bodyHtml)}
+    ${withPrintReportDashboard(sanitizeRichHtml(bodyHtml), title)}
     <div class="footer">Generated on ${now()} · Fujairah Adventures Centre ERP System</div>
     <script>window.print();</script>
     </body></html>`);
@@ -130,8 +123,121 @@ const statusBadge = (s: string) => {
     Completed: 'badge-green', Overdue: 'badge-red',
     Pending: 'badge-gold', Processing: 'badge-blue',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`}>{s}</span>;
 };
+
+/* ─── Screen scaffold ───
+   Every Finance tab opens with the same title row, keeps its actions in one
+   right-aligned cluster, and puts filters in their own row above the register. */
+function FinHead({ title, count, children }: { title: string; count?: number; children?: React.ReactNode }) {
+  return <PageActionBar title={title} count={count}>{children}</PageActionBar>;
+}
+
+function FinQueueNote({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <div className="fin-note" role="status">
+      <span>{label}</span>
+      <div className="fin-actions"><button type="button" className="btn-sm fin-chip" onClick={onClear}>Show all</button></div>
+    </div>
+  );
+}
+
+const priorityTag = (p: string) => <span className="fin-priority" data-priority={p}>{p}</span>;
+
+const signedAmount = (amount: number, positive: boolean) => (
+  <span className={positive ? 'fin-in' : 'fin-out'}>{positive ? '+' : '-'}{formatCurrency(amount)}</span>
+);
+
+/* The four numbers every budget card and the budget print-out show. */
+const funds = (budget?: FinanceBudget) => ({
+  allocated: budget?.totalAllocated || 0,
+  used: budget?.usedAmount || 0,
+  available: budget?.remainingAmount || 0,
+  committed: budget?.pendingAmount || 0,
+  pct: budget && budget.totalAllocated > 0 ? Math.min((budget.usedAmount / budget.totalAllocated) * 100, 100) : 0,
+});
+
+/* Procurement rows are merged into the Finance register and keep their own
+   status vocabulary, so the row type widens status and adds the source. */
+type PurchaseRow = Omit<PurchaseRequest, 'status'> & { source: string; status: string };
+
+/* One status vocabulary for the purchase register: the chips, the KPI cards and
+   the deep links (?queue=) all read from the same map. */
+const FILTER_STATUSES: Record<string, string[]> = {
+  draft: ['Draft'],
+  pending: ['Pending Manager Approval', 'Quotations Pending', 'Manager Approval', 'Finance Review', 'Finance Approval', 'Pending'],
+  approved: ['Approved'],
+  ordered: ['Ordered', 'LPO Generated'],
+  received: ['Received', 'Goods Received', 'Invoice Submitted', 'Invoice Verified', 'Paid', 'Closed'],
+  rejected: ['Rejected'], returned: ['Returned'],
+};
+const PURCHASE_FILTERS: [string, string][] = [
+  ['all', 'All'], ['draft', 'Draft'], ['pending', 'Pending Approval'], ['approved', 'Approved'],
+  ['ordered', 'Ordered'], ['received', 'Received'], ['returned', 'Returned'],
+  ['rejected', 'Rejected'], ['urgent', 'High / Urgent'],
+];
+const PURCHASE_QUEUES = [
+  { key: 'pending', label: 'Awaiting approval' },
+  { key: 'approved', label: 'Awaiting order' },
+  { key: 'ordered', label: 'Ordered' },
+  { key: 'received', label: 'Received / later stages' },
+];
+
+/* The distribution bar reads the same status map as the select, in the order
+   a request travels through the pipeline. */
+const PURCHASE_SEGMENTS: { key: string; short: string; tone: string }[] = [
+  { key: 'draft', short: 'Draft', tone: 'flat' },
+  { key: 'pending', short: 'To approve', tone: 'watch' },
+  { key: 'approved', short: 'Approved', tone: 'ok' },
+  { key: 'ordered', short: 'Ordered', tone: 'soft' },
+  { key: 'received', short: 'Paid', tone: 'done' },
+  { key: 'rejected', short: 'Rejected', tone: 'crit' },
+];
+
+/* Requested dates arrive as dd-mm-yyyy or ISO depending on where they were saved. */
+const parseDate = (value?: string): number => {
+  if (!value) return 0;
+  const dmy = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(value.trim());
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+  const t = Date.parse(value);
+  return Number.isNaN(t) ? 0 : t;
+};
+const PERIODS: [string, string][] = [
+  ['', 'All time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['ytd', 'This year'],
+];
+const inPeriod = (value: string | undefined, period: string): boolean => {
+  if (!period) return true;
+  const t = parseDate(value);
+  if (!t) return false;
+  if (period === 'ytd') return new Date(t).getFullYear() === new Date().getFullYear();
+  return Date.now() - t <= Number(period) * 86400000;
+};
+
+/* Approval timeline in the request drawer. */
+const stepState = (done: boolean, current: boolean, blocked: boolean) =>
+  blocked ? 'blocked' : done ? 'done' : current ? 'current' : 'pending';
+function purchaseTimeline(p: PurchaseRow, commitment?: BudgetHistoryEntry) {
+  const s = p.status;
+  const received = FILTER_STATUSES.received.includes(s);
+  const ordered = FILTER_STATUSES.ordered.includes(s);
+  const rejected = s === 'Rejected' || s === 'Returned';
+  const approved = s === 'Approved' || ordered || received;
+  const submitted = s !== 'Draft';
+  return [
+    { state: stepState(submitted, !submitted, false), title: 'Request submitted',
+      meta: `${p.requestedBy || '—'} · ${p.requestedDate || '—'}` },
+    { state: stepState(approved, submitted && !approved && !rejected, rejected), title: 'Manager approval',
+      meta: approved ? `${p.approvedBy || 'Approved'} · ${p.approvedDate || '—'}` : rejected ? 'Returned to requester' : 'Awaiting decision' },
+    { state: stepState(!!commitment, approved && !commitment && !received, false), title: 'Finance commitment',
+      meta: commitment ? (commitment.actualInvoiceId
+        ? `Invoice ${commitment.actualInvoiceNo} · ${formatCurrency(commitment.actualAmount ?? 0)}`
+        : `Committed ${formatCurrency(commitment.amount)}`) : approved ? 'Budget ring-fenced on approval' : '—' },
+    { state: stepState(ordered || received, approved && !ordered && !received, false), title: 'Order placed',
+      meta: ordered || received ? 'Supplier engaged' : approved ? 'Ready to order' : '—' },
+    { state: stepState(received, ordered, false), title: 'Received / later stages',
+      meta: received ? 'Closed' : ordered ? 'Awaiting goods and invoice' : '—' },
+  ];
+}
 
 const defaultBudget = (dept: string): FinanceBudget => ({
   id: '', department: dept, fiscalYear: new Date().getFullYear(), fiscalMonth: new Date().getMonth() + 1,
@@ -141,24 +247,78 @@ const defaultBudget = (dept: string): FinanceBudget => ({
 });
 
 export default function Finance() {
-  const { currentUser, syncDeptBudgets, syncBudgetHistory } = useERP();
+  const { currentUser, syncDeptBudgets, syncBudgetHistory, lpoData } = useERP();
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
-  const [view, setView] = useState<View>('dashboard');
-  const [budgets, setBudgets] = useState<FinanceBudget[]>(() => loadPersisted(LS.BUDGETS, INITIAL_FINANCE_BUDGETS));
+  const [view, , viewHref] = useModuleView<View>('finance', 'dashboard', VIEWS, FINANCE_VIEW_ALIAS);
+  const { rows: budgets, setRows: setBudgets, acceptServerRow: acceptBudget } = useServerDataset<FinanceBudget>(
+    FIN_TABLES.BUDGETS, LS.BUDGETS, INITIAL_FINANCE_BUDGETS, budgetCodec);
   const [budgetHistory, setBudgetHistory] = useState<BudgetHistoryEntry[]>(() => loadPersisted(LS.HISTORY, INITIAL_BUDGET_HISTORY));
-  const [activities, setActivities] = useState<FinanceActivity[]>(() => {
-    const loaded = loadPersisted<FinanceActivity[]>(LS.ACTIVITIES, INITIAL_FINANCE_ACTIVITIES);
-    const seen = new Set<string>(); return loaded.filter(a => { if (seen.has(a.id)) return false; seen.add(a.id); return true; });
-  });
-  const [calendarEvents, setCalendarEvents] = useState<FinanceCalendarEvent[]>(() => loadPersisted(LS.CALENDAR, INITIAL_FINANCE_CALENDAR_EVENTS));
-  const [purchaseReqs, setPurchaseReqs] = useState<PurchaseRequest[]>(() => loadPersisted(LS.PURCHASES, INITIAL_PURCHASE_REQUESTS));
-  const [pettyCashBalance, setPettyCashBalance] = useState(() => {
-    const saved = loadPersisted<PettyCashEntry[]>(LS.PETTY, INITIAL_PETTY_CASH);
-    const expenses = saved.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
-    return 15000 - expenses;
-  });
-  const [pettyCashHistory, setPettyCashHistory] = useState<PettyCashEntry[]>(() => loadPersisted(LS.PETTY, INITIAL_PETTY_CASH));
+  const { rows: recordedActivities, setRows: setActivities } = useServerDataset<FinanceActivity>(
+    FIN_TABLES.ACTIVITIES, LS.ACTIVITIES, INITIAL_FINANCE_ACTIVITIES, activityCodec);
+  const [auditActivities, setAuditActivities] = useState<FinanceActivity[]>([]);
+  const [auditError, setAuditError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { apiJson<FinanceActivity[]>('/api/finance/activity').then(rows => { if (active && Array.isArray(rows)) {setAuditActivities(rows);setAuditError(false);} }).catch(() => {if(active)setAuditError(true);}); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('finance-records-changed', refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('finance-records-changed', refresh); };
+  }, []);
+  const activities = useMemo(() => {
+    const merged = new Map(auditActivities.map(row => [row.id, row]));
+    recordedActivities.forEach(row => merged.set(row.id, row));
+    return [...merged.values()].sort((a,b) => b.date.localeCompare(a.date));
+  }, [auditActivities, recordedActivities]);
 
+  /* Keeps the Finance calendar register mirrored to the server. */
+  const {rows:calendarEvents,setRows:setCalendarEvents,hydrated:calendarReady}=useServerDataset<FinanceCalendarEvent>(
+    FIN_TABLES.CALENDAR, LS.CALENDAR, INITIAL_FINANCE_CALENDAR_EVENTS, calendarCodec);
+  useEffect(()=>{
+    if(!calendarReady)return;
+    try{
+      const old=JSON.parse(localStorage.getItem('fin_calendar')||'[]') as FinanceCalendarEvent[];
+      const missing=old.filter(e=>e.id&&!calendarEvents.some(c=>c.id===e.id));
+      if(missing.length)setCalendarEvents(current=>[...current,...missing]);
+    }catch{}
+  },[calendarReady,calendarEvents,setCalendarEvents]);
+  const { rows: purchaseReqs, acceptServerRow: acceptPurchase } = useServerDataset<PurchaseRequest>(
+    FIN_TABLES.PURCHASES, LS.PURCHASES, INITIAL_PURCHASE_REQUESTS, purchaseCodec);
+  const [pettyCashHistory,setPettyCashHistory]=useState<PettyCashEntry[]>([]);
+  const [pettyLedger, setPettyLedger] = useState({ openingBalance: 0, balance: 0 });
+  const pettyLoadVersion = useRef(0);
+  const [pettyLoadError,setPettyLoadError]=useState('');
+  const [legacyPetty]=useState<PettyCashEntry[]>(()=>loadPersisted<PettyCashEntry[]>('fin_petty_v3',[]));
+  const { rows: pettyRecons, setRows: setPettyRecons } = useServerDataset<PettyCashReconciliation>(
+    FIN_TABLES.PETTY_RECON, LS.PETTY_RECON, [], reconCodec);
+  const canApprovePetty = canProcessPurchase(currentUser);
+
+  const reloadPetty = useCallback(async () => {
+    const version = ++pettyLoadVersion.current;
+    try {
+      const result = await apiJson<{ entries: PettyCashEntry[]; openingBalance: number; balance: number }>('/api/finance/petty-cash');
+      if (version !== pettyLoadVersion.current) return;
+      setPettyCashHistory(result.entries);
+      setPettyLedger({ openingBalance: result.openingBalance, balance: result.balance });
+      setPettyLoadError('');
+    } catch (error) {
+      if (version === pettyLoadVersion.current) setPettyLoadError(error instanceof Error ? error.message : 'Could not load petty cash.');
+    }
+  }, []);
+  useEffect(() => {
+    const refresh = () => { void reloadPetty(); };
+    refresh();
+    window.addEventListener('finance-records-changed', refresh);
+    window.addEventListener('focus', refresh);
+    const timer = view === 'pettycash' ? window.setInterval(refresh, 15000) : undefined;
+    return () => {
+      pettyLoadVersion.current += 1;
+      window.removeEventListener('finance-records-changed', refresh);
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, [reloadPetty, view]);
   const [showForm, setShowForm] = useState<'budget' | 'purchase' | 'petty-topup' | 'petty-expense' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [budgetFormDept, setBudgetFormDept] = useState<string | null>(null);
@@ -168,17 +328,70 @@ export default function Finance() {
   const [pettyDetail, setPettyDetail] = useState<PettyCashEntry | null>(null);
   const [pettyMonthFilter, setPettyMonthFilter] = useState<string | null>(null);
   const [budgetDeptFilter, setBudgetDeptFilter] = useState<string | null>(null);
-  const [purchaseFilter, setPurchaseFilter] = useState('');
+  const [queue, setQueue] = useState('');
+  const purchaseFilter = view === 'purchases' ? queue : '';
+  const [prDept, setPrDept] = useState('');
+  const [prRequestor, setPrRequestor] = useState('');
+  const [prPeriod, setPrPeriod] = useState('');
+  const [prQuery, setPrQuery] = useState('');
+  const [prDetail, setPrDetail] = useState<PurchaseRow | null>(null);
+  useEffect(() => {
+    const syncQueue = () => setQueue(new URLSearchParams(window.location.search).get('queue') || '');
+    syncQueue();
+    return subscribeToNavigation(syncQueue);
+  }, []);
+  const [purchaseError, setPurchaseError] = useState('');
+  const [budgetError, setBudgetError] = useState('');
+  const [postingPurchase, setPostingPurchase] = useState(false);
 
-  useEffect(() => { savePersisted(LS.BUDGETS, budgets); syncDeptBudgets(budgets); }, [budgets, syncDeptBudgets]);
-  useEffect(() => { savePersisted(LS.HISTORY, budgetHistory); syncBudgetHistory(budgetHistory); }, [budgetHistory, syncBudgetHistory]);
-  useEffect(() => { savePersisted(LS.ACTIVITIES, activities); }, [activities]);
-  useEffect(() => { savePersisted(LS.CALENDAR, calendarEvents); }, [calendarEvents]);
-  useEffect(() => { savePersisted(LS.PURCHASES, purchaseReqs); }, [purchaseReqs]);
-  useEffect(() => { savePersisted(LS.PETTY, pettyCashHistory); }, [pettyCashHistory]);
+  useEffect(() => { syncDeptBudgets(budgets); }, [budgets, syncDeptBudgets]);
+  /* Budget history is an audit trail: localStorage stays the fast cache, but
+     every revision is also written to finance_budget_history so a cleared
+     browser cannot erase it. */
+  const historySynced = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    savePersisted(LS.HISTORY, budgetHistory);
+    syncBudgetHistory(budgetHistory);
+    const unsynced = budgetHistory.filter(entry => entry.id && !historySynced.current.has(entry.id));
+    if (!unsynced.length) return;
+    unsynced.forEach(entry => historySynced.current.add(entry.id));
+    void apiJson('/api/data', {
+      method: 'POST',
+      body: JSON.stringify({ table: 'finance_budget_history', data: unsynced }),
+    }).catch(() => { unsynced.forEach(entry => historySynced.current.delete(entry.id)); });
+  }, [budgetHistory, syncBudgetHistory]);
+  useEffect(() => {
+    let active = true;
+    void apiJson<BudgetHistoryEntry[]>('/api/data?table=finance_budget_history').then(saved => {
+      if (!active || !Array.isArray(saved)) return;
+      saved.forEach(entry => historySynced.current.add(entry.id));
+      setBudgetHistory(current => [...saved, ...current.filter(entry => !saved.some(row => row.id === entry.id))]);
+    }).catch(() => {});
+    void apiJson<BudgetHistoryEntry[]>('/api/data?table=finance_purchase_postings').then(postings => {
+      if (!active || !Array.isArray(postings)) return;
+      postings.forEach(entry => historySynced.current.add(entry.id));
+      setBudgetHistory(current => [...postings, ...current.filter(entry => !postings.some(posting => posting.id === entry.id))]);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const isFinanceAdmin = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
-  const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
+  const isManager = canApprovePurchase(currentUser);
+  const canOrderOrReceive = canProcessPurchase(currentUser);
+
+  /* One role gate for the purchase register: the row menu and the drawer CTA
+     ask the same question so they can never offer different actions. */
+  const purchaseActions = (p: PurchaseRow) => {
+    const to = (status: Parameters<typeof changePurchaseStatus>[1], label: string, variant: string) =>
+      ({ label, variant, run: () => changePurchaseStatus(p.id, status) });
+    if (p.source === 'Procurement') return [];
+    if (p.status === 'Draft') return [to('Pending Manager Approval', 'Submit for Approval', 'secondary')];
+    if (p.status === 'Pending Manager Approval' && isManager)
+      return [to('Approved', 'Approve', 'primary'), to('Rejected', 'Reject', 'danger')];
+    if (p.status === 'Approved' && canOrderOrReceive) return [to('Ordered', 'Mark Ordered', 'secondary')];
+    if (p.status === 'Ordered' && canOrderOrReceive) return [to('Received', 'Mark Received', 'secondary')];
+    return [];
+  };
 
   const actCounterRef = useRef(0);
   const addActivity = useCallback((type: FinanceActivity['type'], desc: string, dept: string, amount: number, details: string) => {
@@ -186,347 +399,784 @@ export default function Finance() {
     setActivities(prev => [{ id: `FA-${Date.now()}-${actCounterRef.current}`, date: today(), type, description: desc, department: dept, amount, user: currentUser?.name || '', details }, ...prev]);
   }, [currentUser]);
 
-  const deductBudget = useCallback((dept: string, amount: number, requestId: string, desc: string, approvedBy: string) => {
-    setBudgets(prev => prev.map(b => b.department === dept ? {
-      ...b, usedAmount: b.usedAmount + amount, remainingAmount: b.totalAllocated - (b.usedAmount + amount) - b.pendingAmount,
-    } : b));
-    setBudgetHistory(prev => [{
-      id: `BH-${Date.now()}`, budgetId: budgets.find(b => b.department === dept)?.id || '', date: today(),
-      requestId, amount, department: dept, action: 'Deduction', description: desc, approvedBy,
-    }, ...prev]);
-    addActivity('Budget', `Budget deduction: ${desc}`, dept, amount, `AED ${amount.toLocaleString()} deducted from ${dept} budget`);
-  }, [budgets, addActivity]);
+  const saveBudget = (budget: FinanceBudget | null, id: string) => {
+    const previous = budgets.find(item => item.id === id);
+    if (!budget && budgetHistory.some(entry => entry.budgetId === id && entry.action === 'Commitment' && !entry.actualInvoiceId)) {
+      setPurchaseError('This budget has an open purchase commitment.');
+      return;
+    }
+    /* Approval is server-owned: a preparer's line starts as Draft and only a
+       Finance manager can activate it (see /api/finance/budgets/approve). */
+    const approval: Pick<FinanceBudget, 'status' | 'approvedBy' | 'approvedAt' | 'createdBy' | 'createdAt'> = previous
+      ? {
+        status: !isManager && previous.status !== 'Draft' ? previous.status : (budget?.status ?? previous.status),
+        approvedBy: previous.approvedBy,
+        approvedAt: previous.approvedAt,
+        createdBy: previous.createdBy,
+        createdAt: previous.createdAt,
+      }
+      : {
+        status: isManager ? (budget?.status ?? 'Active') : 'Draft',
+        approvedBy: isManager ? (currentUser?.name || '') : '',
+        approvedAt: isManager ? new Date().toISOString() : '',
+        createdBy: currentUser?.username || '',
+        createdAt: today(),
+      };
+    setBudgets(current => previous
+      ? current.flatMap(item => item.id !== id ? [item] : budget ? [{
+        ...budget, ...approval, usedAmount: item.usedAmount, pendingAmount: item.pendingAmount,
+        purchasePostingVersion: item.purchasePostingVersion,
+        remainingAmount: budget.totalAllocated - item.usedAmount - item.pendingAmount,
+      }] : [])
+      : budget ? [{ ...budget, ...approval, id }, ...current] : current);
+    setBudgetHistory(current => [{
+      id: 'BH-' + crypto.randomUUID(), budgetId: id, date: today(), requestId: '',
+      amount: budget?.totalAllocated ?? previous?.totalAllocated ?? 0,
+      department: budget?.department ?? previous?.department ?? '',
+      action: !budget ? 'Deduction' : previous ? 'Adjustment' : 'Allocation',
+      description: !budget ? 'Budget deleted' : previous ? 'Budget updated' : (`Budget created${approval.status === 'Draft' ? ' (awaiting approval)' : ''}`),
+      approvedBy: currentUser?.name || '',
+    }, ...current]);
+    setEditId(null); setShowForm(null); setBudgetFormDept(null);
+  };
 
+  const decideBudget = async (budget: FinanceBudget, action: 'approve' | 'reject', reason = '') => {
+    setBudgetError('');
+    try {
+      const result = await apiJson<{ budget: FinanceBudget }>('/api/finance/budgets/approve', {
+        method: 'POST',
+        body: JSON.stringify({ id: budget.id, action, reason }),
+      });
+      acceptBudget(result.budget);
+      setBudgetHistory(current => [{
+        id: 'BH-' + crypto.randomUUID(), budgetId: budget.id, date: today(), requestId: '',
+        amount: budget.totalAllocated, department: budget.department,
+        action: action === 'approve' ? 'Allocation' : 'Adjustment',
+        description: action === 'approve'
+          ? `Budget approved by ${currentUser?.name || currentUser?.username || ''}`
+          : `Budget returned: ${reason || 'no reason given'}`,
+        approvedBy: currentUser?.name || '',
+      }, ...current]);
+    } catch (error) {
+      setBudgetError((error as Error).message || 'Budget approval failed.');
+    }
+  };
+  const [budgetDecision, setBudgetDecision] = useState<FinanceBudget | null>(null);
+
+  const [eventHolds, setEventHolds] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (view !== 'budget' && view !== 'dashboard') return;
+    const controller = new AbortController();
+    const refreshHolds = () => void apiJson<{ holds: Record<string, number> }>('/api/finance/event-finance?budgetHolds=1',
+      { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted) setEventHolds(result.holds || {});
+    }).catch(() => {});
+    refreshHolds();
+    const timer = window.setInterval(refreshHolds, 15000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [view, budgets]);
+  // These copies are for display only. Finance saves the original budget rows.
+  const displayedBudgets = budgets.map(budget => ({
+    ...budget,
+    remainingAmount: Math.round((budget.remainingAmount - (eventHolds[budget.id] || 0)) * 100) / 100,
+    pendingAmount: Math.round(((budget.pendingAmount || 0) + (eventHolds[budget.id] || 0)) * 100) / 100,
+  }));
   const totalBudget = budgets.reduce((s, b) => s + b.totalAllocated, 0);
   const totalUsed = budgets.reduce((s, b) => s + b.usedAmount, 0);
-  const totalPending = budgets.reduce((s, b) => s + b.pendingAmount, 0);
-  const totalRemaining = budgets.reduce((s, b) => s + b.remainingAmount, 0);
-  const alertBudgets = budgets.filter(b => b.totalAllocated > 0 && b.usedAmount / b.totalAllocated > 0.7);
+  const totalPending = displayedBudgets.reduce((s, b) => s + (b.pendingAmount || 0), 0);
+  const totalRemaining = displayedBudgets.reduce((s, b) => s + b.remainingAmount, 0);
 
+  const {rows:sharedProcurement}=useFinanceWorkflow<{id:string;items?:{name:string;qty:number}[];dept:string;requester?:string;totalEstimated?:number;priority?:PurchaseRequest['priority'];status:string;requesterName?:string;date?:string;justification?:string}>('procurement','procurement_v1');
   const procPRs = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('procurement_v1');
-      if (!raw) return [];
-      const prs = JSON.parse(raw);
-      return prs.map((p: any) => ({
-        id: p.id, itemName: p.items?.[0]?.name || 'Multiple Items', description: p.justification || '',
-        quantity: p.items?.reduce((s: number, i: any) => s + i.qty, 0) || 0,
-        estimatedCost: p.totalEstimated || 0, totalCost: p.totalEstimated || 0,
-        department: p.dept, priority: p.priority || 'Medium',
-        status: p.status === 'Draft' ? 'Draft' : p.status === 'Quotations Pending' ? 'Pending Manager Approval' : p.status === 'Manager Approval' ? 'Pending Manager Approval' : p.status === 'Finance Review' ? 'Pending Manager Approval' : p.status === 'LPO Generated' ? 'Approved' : p.status === 'Goods Received' ? 'Received' : p.status === 'Paid' || p.status === 'Closed' ? 'Received' : p.status === 'Rejected' ? 'Rejected' : 'Draft',
-        requestedBy: p.requesterName || '', requestedDate: p.date || '',
-        approvedBy: p.finApprovedBy || p.mgrApprovedBy || '', approvedDate: '',
-        attachments: [], notes: p.justification || '', files: [],
-      }));
-    } catch { return []; }
-  }, []);
+    if (view !== 'purchases' && view !== 'dashboard') return [];
+    const requests=sharedProcurement;
+    return requests.filter(request => isFinanceAdmin || isManager || request.requester === currentUser?.username)
+      .map(request => {
+        const quantity = request.items?.reduce((sum, item) => sum + item.qty, 0) || 0;
+        return {
+          id: request.id, source: 'Procurement', itemName: request.items?.[0]?.name || 'Multiple items',
+          description: request.justification || '', department: request.dept,
+          quantity, totalCost: request.totalEstimated || 0,
+          estimatedCost: quantity ? (request.totalEstimated || 0) / quantity : 0,
+          priority: request.priority || 'Medium', status: request.status,
+          requestedBy: request.requesterName || '', requestedDate: request.date || '',
+          approvedBy: '', approvedDate: '', attachments: [], notes: '',
+        };
+      });
+  }, [view, isFinanceAdmin, isManager, currentUser?.username, sharedProcurement]);
 
-  const allPurchaseReqs = [...procPRs, ...purchaseReqs];
+  const commitments = new Map(budgetHistory.filter(entry => entry.action === 'Commitment')
+    .map(entry => [entry.requestId, entry]));
+  const register: PurchaseRow[] = [...purchaseReqs.map(request => ({ ...request, source: 'Finance' })), ...procPRs];
+  /* The three toolbar selects narrow the register before the status split, so
+     the KPI cards, the distribution bar and the table always agree. */
+  const scopedRegister = register.filter(request =>
+    (!prDept || request.department === prDept)
+    && (!prRequestor || request.requestedBy === prRequestor)
+    && inPeriod(request.requestedDate, prPeriod));
+  const purchasesFor = (key: string): PurchaseRow[] => key === 'urgent'
+    ? scopedRegister.filter(request => request.priority === 'Urgent' || request.priority === 'High')
+    : FILTER_STATUSES[key] ? scopedRegister.filter(request => FILTER_STATUSES[key].includes(request.status)) : scopedRegister;
+  const visiblePurchases = purchasesFor(purchaseFilter);
+  const purchaseFacets = {
+    departments: [...new Set(register.map(r => r.department).filter(Boolean))].sort(),
+    requestors: [...new Set(register.map(r => r.requestedBy).filter(Boolean))].sort(),
+  };
+  /* The drawer follows the live row, so approving from it updates the timeline. */
+  const detailRow = prDetail
+    ? scopedRegister.find(p => p.source === prDetail.source && p.id === prDetail.id) ?? null
+    : null;
+  const visibleBudgets = queue === 'frozen' ? displayedBudgets.filter(budget => budget.status === 'Frozen') : displayedBudgets;
+  const budgetRows = queue === 'frozen'
+    ? visibleBudgets.map(budget => ({ department: budget.department, budget }))
+    : [...visibleBudgets.map(budget=>({department:budget.department,budget})), ...ORG_DEPARTMENTS_FINANCE.filter(department=>!visibleBudgets.some(b=>b.department===department)).map(department=>({department,budget:undefined}))];
+  const utilPct = totalBudget > 0 ? Math.round((totalUsed / totalBudget) * 100) : 0;
+  const historyRows = budgetDeptFilter ? budgetHistory.filter(h => h.department === budgetDeptFilter) : budgetHistory;
+  const historyAllocated = historyRows.reduce((s, h) => s + (h.action === 'Allocation' || h.action === 'Adjustment' ? h.amount : 0), 0);
+  const historyDeducted = historyRows.reduce((s, h) => s + (h.action === 'Deduction' ? h.amount : h.actualAmount ?? 0), 0);
+
+  /* Filters apply to the register. The balance always comes from ledger 1050. */
+  const approvedPetty = pettyCashHistory.filter(pettyCountsInBalance);
+  const pendingPetty = pettyCashHistory.filter(e => pettyStatus(e) === 'Pending Approval');
+  const pettyCashBalance = pettyLedger.balance;
+  const visiblePetty = queue === 'expenses' ? pettyCashHistory.filter(entry => entry.type === 'expense') : pettyCashHistory;
+  const monthKey = (date: string) => { const p = date.split('-'); return p[0].length === 4 ? `${p[0]}-${p[1]}` : `${p[2]}-${p[1]}`; };
+  const pettyMonths = [...new Set(pettyCashHistory.map(e => monthKey(e.date)))].sort().reverse();
+  const pettyRows = visiblePetty.filter(e => (!pettyMonthFilter || monthKey(e.date) === pettyMonthFilter)
+    && (!selectedDate || e.date === selectedDate || e.date.split('-').reverse().join('-') === selectedDate));
+  const pettyTopUps = approvedPetty.filter(e => e.type === 'topup').reduce((s, e) => s + e.amount, 0);
+  const pettyExpenses = approvedPetty.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
+  const lastPettyTopUp = approvedPetty.filter(e => e.type === 'topup').sort((a, b) => b.date.localeCompare(a.date))[0];
+  const pettyNet = pettyRows.filter(pettyCountsInBalance).reduce((s, e) => s + (e.type === 'topup' ? e.amount : -e.amount), 0);
+  const pettyCustodian = approvedPetty.filter(e => e.type === 'topup' && e.custodian)
+    .sort((a, b) => b.date.localeCompare(a.date))[0]?.custodian || '—';
+  const reconciledMonths = new Set(pettyRecons.filter(r => r.signedOffBy && r.signedOffBy.trim()).map(r => r.month));
+
+  const overviewDate = dubaiDate();
+  const currentFiscalYear = Number(overviewDate.slice(0, 4));
+  const [overviewYear, setOverviewYear] = useState<number | null>(null);
+  const overviewYears = [...new Set([currentFiscalYear, ...budgets.map(budget => budget.fiscalYear).filter(Number.isFinite)])].sort((a, b) => b - a);
+  const selectedYear = overviewYear !== null && overviewYears.includes(overviewYear) ? overviewYear
+    : overviewYears.find(year => year <= currentFiscalYear && budgets.some(budget => budget.fiscalYear === year)) ?? currentFiscalYear;
+  const overviewBudgets = displayedBudgets.filter(budget => budget.fiscalYear === selectedYear);
+
+  const changePurchaseStatus = async (id: string, status: PurchaseRequest['status']) => {
+    if (postingPurchase || ((status === 'Ordered' || status === 'Received') && !canOrderOrReceive) ||
+      ((status === 'Approved' || status === 'Rejected') && !isManager)) return;
+    setPostingPurchase(true);
+    setPurchaseError('');
+    try {
+      const result = await apiJson<{
+        request: PurchaseRequest; budget?: FinanceBudget; history?: BudgetHistoryEntry; posted?: boolean;
+      }>('/api/finance/purchase-requests', {
+        method: 'POST', body: JSON.stringify({ id, status }),
+      });
+      acceptPurchase(result.request);
+      if (result.budget) acceptBudget(result.budget);
+      const history = result.history;
+      if (history) setBudgetHistory(current => [history, ...current.filter(entry => entry.id !== history.id)]);
+      if (result.posted) addActivity('Budget', 'Funds committed: ' + result.request.itemName,
+        result.request.department, result.request.totalCost, id + ' reserved by ' + currentUser?.name);
+    } catch (error) {
+      setPurchaseError(error instanceof Error ? error.message : 'Unable to save this purchase.');
+    } finally {
+      setPostingPurchase(false);
+    }
+  };
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
-  const navView: View = VIEW_PARENT[view] ?? view;
-  const groupTabs = VIEW_TABS[view] ?? VIEW_TABS[navView] ?? [];
+
+  const buildFinanceReport = () => {
+    if (view === 'dashboard' || view === 'budget') {
+      const reportBudgets = view === 'dashboard'
+        ? overviewBudgets
+        : budgetDeptFilter ? visibleBudgets.filter(budget => budget.department === budgetDeptFilter) : visibleBudgets;
+      const rows = reportBudgets.map(budget => ({
+        ...budget,
+        allocatedLabel: formatCurrency(budget.totalAllocated),
+        spentLabel: formatCurrency(budget.usedAmount),
+        committedLabel: formatCurrency(budget.pendingAmount),
+        availableLabel: formatCurrency(budget.remainingAmount),
+      }));
+      const allocated = reportBudgets.reduce((sum, budget) => sum + budget.totalAllocated, 0);
+      const spent = reportBudgets.reduce((sum, budget) => sum + budget.usedAmount, 0);
+      const committed = reportBudgets.reduce((sum, budget) => sum + budget.pendingAmount, 0);
+      const available = reportBudgets.reduce((sum, budget) => sum + budget.remainingAmount, 0);
+      const utilisation = allocated > 0 ? Math.round((spent / allocated) * 100) : 0;
+      return financeReport(
+        view === 'dashboard' ? `Budget Report — ${selectedYear}` : 'Department Budgets Report',
+        rows,
+        [
+          ['Department', 'department'], ['Year', 'fiscalYear'], ['Period', 'fiscalMonth'],
+          ['Allocated', 'allocatedLabel'], ['Spent', 'spentLabel'], ['Committed', 'committedLabel'],
+          ['Available', 'availableLabel'], ['Status', 'status'],
+        ],
+        {
+          subtitle: `Fujairah Adventures Centre · Finance · Fiscal year ${selectedYear}`,
+          meta: [
+            { label: 'Fiscal year', value: String(selectedYear) },
+            { label: 'Scope', value: view === 'dashboard' ? 'All departments' : budgetDeptFilter || 'All departments' },
+            { label: 'Budget lines', value: String(reportBudgets.length) },
+            { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+            { label: 'Generated', value: today() },
+            { label: 'Currency', value: 'AED' },
+          ],
+          summary: [
+            { label: 'Total allocated', value: formatCurrency(allocated) },
+            { label: 'Spent', value: formatCurrency(spent) },
+            { label: 'Committed', value: formatCurrency(committed) },
+            { label: 'Available', value: formatCurrency(available) },
+            { label: 'Utilisation', value: `${utilisation}%` },
+          ],
+          totals: [
+            'TOTAL', '', '',
+            formatCurrency(allocated), formatCurrency(spent), formatCurrency(committed), formatCurrency(available), '',
+          ],
+          notes: [
+            'Committed amounts are approved requests that are still waiting for a supplier invoice.',
+            'Available = allocated − spent − committed. A negative available balance is flagged in the register.',
+          ],
+          signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+          orientation: 'landscape',
+          columnWidths: [16, 7, 8, 12, 12, 12, 12, 10],
+          aligns: ['left', 'center', 'center', 'right', 'right', 'right', 'right', 'left'],
+          generatedBy: currentUser?.name || currentUser?.username || '',
+        },
+      );
+    }
+    if (view === 'purchases') {
+      const rows = visiblePurchases.map(request => ({
+        ...request,
+        requestLabel: String((request as { facRef?: string }).facRef || request.id || ''),
+        totalLabel: formatCurrency(request.totalCost),
+      }));
+      const totalValue = visiblePurchases.reduce((sum, request) => sum + request.totalCost, 0);
+      const pending = visiblePurchases.filter(request => /draft|pending|approval/i.test(request.status)).length;
+      const ordered = visiblePurchases.filter(request => /approved|ordered|lpo/i.test(request.status)).length;
+      const received = visiblePurchases.filter(request => /received|paid|closed|completed/i.test(request.status)).length;
+      const scope = [
+        prDept || 'All departments',
+        prRequestor || 'Anyone',
+        prPeriod || 'All time',
+        purchaseFilter || 'All statuses',
+      ].join(' · ');
+      return financeReport('Purchase Requests Report', rows, [
+        ['Request', 'requestLabel'], ['Source', 'source'], ['Item', 'itemName'], ['Department', 'department'],
+        ['Qty', 'quantity'], ['Total', 'totalLabel'], ['Requested', 'requestedDate'],
+        ['Priority', 'priority'], ['Status', 'status'],
+      ], {
+        subtitle: `Fujairah Adventures Centre · Finance · ${scope}`,
+        meta: [
+          { label: 'Department', value: prDept || 'All departments' },
+          { label: 'Requested by', value: prRequestor || 'Anyone' },
+          { label: 'Period', value: prPeriod || 'All time' },
+          { label: 'Status filter', value: purchaseFilter || 'All statuses' },
+          { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+          { label: 'Generated', value: today() },
+        ],
+        summary: [
+          { label: 'Requests', value: String(visiblePurchases.length) },
+          { label: 'Pending approval', value: String(pending) },
+          { label: 'Approved / ordered', value: String(ordered) },
+          { label: 'Received / closed', value: String(received) },
+          { label: 'Total value', value: formatCurrency(totalValue) },
+        ],
+        totals: ['TOTAL', '', '', '', '', formatCurrency(totalValue), '', '', ''],
+        notes: [
+          'Requests raised in Procurement and Finance are merged by reference; duplicates are suppressed.',
+          'Budget commitment is shown on screen and is deducted when a request is approved.',
+        ],
+        signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+        orientation: 'landscape',
+        columnWidths: [16, 9, 22, 11, 6, 10, 9, 8, 13],
+        aligns: ['left', 'left', 'left', 'left', 'right', 'right', 'left', 'left', 'left'],
+        generatedBy: currentUser?.name || currentUser?.username || '',
+      });
+    }
+    if (view === 'pettycash') {
+      const reportMonth = pettyMonthFilter || pettyMonthOf(today());
+      const periodLabel = pettyMonthFilter || (selectedDate ? selectedDate : 'All time');
+      const reconciliation = pettyRecons.find(item => item.month === reportMonth);
+      const pendingTotal = pendingPetty.reduce((sum, entry) => sum + entry.amount, 0);
+      const reportRows = pettyRows.map(entry => ({
+        ...entry,
+        reference: entry.voucherReference || entry.id || '',
+        typeLabel: pettyMovementLabel(entry),
+        statusLabel: pettyDisplayStatus(entry),
+        amountLabel: `${entry.type === 'topup' ? '+' : '-'} ${formatCurrency(entry.amount)}`,
+        approvalLabel: entry.approvedBy
+          ? `${entry.approvedBy}${entry.approvedDate ? ' · ' + entry.approvedDate : ''}`
+          : pettyStatus(entry) === 'Pending Approval' ? 'Awaiting approval' : '—',
+      }));
+      return financeReport('Petty Cash Report', reportRows, [
+        ['Date', 'date'], ['Reference', 'reference'], ['Type', 'typeLabel'], ['Status', 'statusLabel'],
+        ['Description', 'description'], ['Category', 'category'], ['Department', 'department'],
+        ['Custodian', 'custodian'], ['Receipt #', 'receiptNo'], ['Amount', 'amountLabel'],
+        ['Approved By', 'approvalLabel'],
+      ], {
+        subtitle: `Fujairah Adventures Centre · Finance · ${periodLabel}`,
+        meta: [
+          { label: 'Reporting period', value: periodLabel },
+          { label: 'Custodian', value: pettyCustodian },
+          { label: 'Entries', value: String(pettyRows.length) },
+          { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+          { label: 'Generated', value: today() },
+          { label: 'Currency', value: 'AED' },
+        ],
+        summary: [
+          { label: 'Current balance', value: formatCurrency(pettyCashBalance) },
+          { label: 'Total cash in', value: formatCurrency(pettyTopUps) },
+          { label: 'Total cash out', value: formatCurrency(pettyExpenses) },
+          { label: 'Pending approval', value: `${pendingPetty.length} · ${formatCurrency(pendingTotal)}` },
+          { label: 'Reconciliation', value: reconciliation?.signedOffBy ? 'Signed off' : 'Open' },
+        ],
+        totals: [
+          'TOTAL', '', '', '', '', '', '', '', '',
+          `${pettyNet >= 0 ? '+' : '-'} ${formatCurrency(Math.abs(pettyNet))}`, '',
+        ],
+        notes: [
+          'The balance includes the ledger opening balance and all posted debits and credits to account 1050.',
+          reconciliation?.signedOffBy
+            ? `Month-end reconciliation ${reconciliation.month}: counted ${formatCurrency(reconciliation.countedCash)}, book ${formatCurrency(reconciliation.systemBalance)}, variance ${formatCurrency(reconciliation.difference)} — signed by ${reconciliation.signedOffBy} on ${reconciliation.signedOffDate}.`
+            : 'This period has not yet been reconciled and signed off.',
+          'Receipts and supporting documents are retained with each entry in the ERP.',
+        ],
+        signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+        orientation: 'landscape',
+        columnWidths: [9, 17, 8, 10, 22, 11, 11, 12, 9, 10, 13],
+        aligns: ['left', 'left', 'left', 'left', 'left', 'left', 'left', 'left', 'left', 'right', 'left'],
+        generatedBy: currentUser?.name || currentUser?.username || '',
+      });
+    }
+    if (view === 'activity') return financeReport('Finance Activity Log', activities, [
+      ['Date', 'date'], ['Activity', 'type'], ['Description', 'description'], ['Department', 'department'],
+      ['Amount', 'amount'], ['User', 'user'], ['Details', 'details'],
+    ]);
+    if (view === 'lpos' || view === 'lpo-mgmt') {
+      const orders = new Map<string, {
+        number: string; request: string; title: string; supplier: string; department: string; date: string;
+        total: number; status: string; invoice?: string; payment?: string;
+      }>(lpoData.map(order => {
+        const document = lpoToRecord(order);
+        return [document.lpoNumber, {
+          number: document.lpoNumber, request: document.requestId, title: document.requestTitle,
+          supplier: document.supplier, department: document.dept, date: document.createdDate,
+          total: document.totalAmount, status: view === 'lpos' ? document.status : order.status,
+          invoice: order.invoiceNo, payment: order.paymentStatus,
+        }] as const;
+      }));
+      if (view === 'lpo-mgmt') {
+        const workflow = loadPersisted<{
+          lpoNumber: string; id: string; title: string; vendorName: string; dept: string; lpoCreatedDate?: string;
+          date: string; estimatedAmount: number; status: string; invoiceNumber: string;
+        }[]>('fin_wf_reqs_v2', []);
+        for (const row of workflow) {
+          if (!row.lpoNumber) continue;
+          orders.set(row.lpoNumber, {
+            number: row.lpoNumber, request: row.id, title: row.title, supplier: row.vendorName,
+            department: row.dept, date: row.lpoCreatedDate || row.date, total: row.estimatedAmount,
+            status: row.status,
+            invoice: row.invoiceNumber, payment: ['Payment Completed', 'Completed'].includes(row.status)
+              ? 'Paid' : row.status === 'Payment Processing' ? 'Processing' : 'Pending',
+          });
+        }
+      }
+      const lpoRows = [...orders.values()].map(order => ({
+        ...order,
+        totalLabel: formatCurrency(order.total),
+      }));
+      const totalValue = lpoRows.reduce((sum, order) => sum + order.total, 0);
+      const paid = lpoRows.filter(order => order.payment === 'Paid').length;
+      const pendingPayment = lpoRows.filter(order => order.payment !== 'Paid').length;
+      const invoices = lpoRows.filter(order => Boolean(order.invoice)).length;
+      const title = view === 'lpos' ? 'LPO Documents Report' : 'LPO Ledger Report';
+      return financeReport(title, lpoRows, [
+        ['Order', 'number'], ['Request', 'request'], ['Title', 'title'], ['Supplier', 'supplier'],
+        ['Department', 'department'], ['Date', 'date'], ['Total', 'totalLabel'],
+        ['Status', 'status'], ['Invoice', 'invoice'], ['Payment Status', 'payment'],
+      ], {
+        subtitle: `Fujairah Adventures Centre · Finance · ${view === 'lpos' ? 'LPO documents' : 'LPO ledger'}`,
+        meta: [
+          { label: 'Register', value: view === 'lpos' ? 'LPO documents' : 'LPO ledger' },
+          { label: 'Orders', value: String(lpoRows.length) },
+          { label: 'Period', value: 'All time' },
+          { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+          { label: 'Generated', value: today() },
+          { label: 'Currency', value: 'AED' },
+        ],
+        summary: [
+          { label: 'Total LPOs', value: String(lpoRows.length) },
+          { label: 'Total value', value: formatCurrency(totalValue) },
+          { label: 'Paid', value: String(paid) },
+          { label: 'Payment pending', value: String(pendingPayment) },
+          { label: 'Invoices linked', value: String(invoices) },
+        ],
+        totals: ['TOTAL', '', '', '', '', '', formatCurrency(totalValue), '', '', ''],
+        notes: [
+          'Issued LPOs are retained for audit and cannot be deleted.',
+          'Payment status follows the linked invoice and payment records in the ledger.',
+        ],
+        signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+        orientation: 'landscape',
+        columnWidths: [13, 13, 20, 14, 11, 9, 10, 12, 11, 10],
+        aligns: ['left', 'left', 'left', 'left', 'left', 'left', 'right', 'left', 'left', 'left'],
+        generatedBy: currentUser?.name || currentUser?.username || '',
+      });
+    }
+    return null;
+  };
+
+  /* ── Petty-cash approval + month-end reconciliation ── */
+  const [pettyDecision, setPettyDecision] = useState<PettyCashEntry | null>(null);
+  const [pettyError, setPettyError] = useState('');
+
+  const approvePetty = async (entry: PettyCashEntry) => {
+    setPettyError('');
+    try {
+      await apiJson('/api/finance/petty-cash', {
+        method: 'POST', body: JSON.stringify({ action: 'approve', id: entry.id }),
+      });
+      await reloadPetty();
+      const budgetRows = await apiJson<Record<string, unknown>[]>('/api/data?table=finance_budgets');
+      setBudgets(budgetRows.filter(r => !r.isDeleted).map(budgetCodec.fromRow));
+      addActivity('Budget', `Petty cash approved: ${entry.description}`, entry.department || 'Finance', entry.amount, `Approved by ${currentUser?.name || ''}`);
+    } catch (error) {
+      setPettyError(error instanceof Error ? error.message : 'The expense could not be approved.');
+    }
+  };
+
+  const rejectPetty = async (entry: PettyCashEntry, reason: string) => {
+    setPettyError('');
+    try {
+      await apiJson('/api/finance/petty-cash', {
+        method: 'POST', body: JSON.stringify({ action: 'reject', id: entry.id, reason }),
+      });
+      await reloadPetty();
+    } catch (error) {
+      setPettyError(error instanceof Error ? error.message : 'The expense could not be rejected.');
+    }
+  };
+
+  const signOffMonth = (month: string, countedCash: number, notes: string) => {
+    const systemBalance = pettyLedger.openingBalance + approvedPetty
+      .filter(e => pettyMonthOf(e.date) <= month)
+      .reduce((sum, e) => sum + (e.type === 'topup' ? e.amount : -e.amount), 0);
+    const record: PettyCashReconciliation = {
+      id: 'PCR-' + month,
+      month,
+      countedCash,
+      systemBalance,
+      difference: Math.round((countedCash - systemBalance) * 100) / 100,
+      signedOffBy: currentUser?.name || currentUser?.username || '',
+      signedOffDate: today(),
+      notes,
+    };
+    setPettyRecons(current => [record, ...current.filter(item => item.month !== month)]);
+  };
+
+  const reopenMonth = (month: string) => {
+    if (!window.confirm(`Reopen ${month}? Entries dated in this month become editable again.`)) return;
+    setPettyRecons(current => current.filter(item => item.month !== month));
+  };
 
   return (
     <div>
       <ModuleHeader moduleId="finance" />
 
-      <div style={{ display: 'flex', gap: 20 }}>
-        <nav className="module-nav">
-          <div className="mn-label">Finance</div>
-          {VIEWS.map(v => (
-            <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)}>
-              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-              <span style={{flex:1}}>{v.label}</span>
-            </div>
-          ))}
-        </nav>
-
-        <div style={{ flex: 1, minWidth: 0 }}>
-          
+      <div>
+          <FinanceReportScope key={view} fallback={buildFinanceReport}>
+          {purchaseError && view !== 'purchases' && <p role="alert">{purchaseError}</p>}
+          {budgetError && (view === 'budget' || view === 'dashboard') && <p className="fin-note" role="alert">{budgetError}</p>}
           {/* ─── DASHBOARD ─── */}
           {view === 'dashboard' && (
-            <DashboardSurface><>
-
-
-              {/* ── KPI Cards ── */}
-              <DepartmentKpiDeck department="Finance" sources={{budgets,purchases:purchaseReqs,pettyExpenses:pettyCashHistory.filter(r=>r.type==='expense')}}/>
-
-              {/* ── Department chart: budget utilisation ── */}
-              {budgets.length > 0 && (
-                <DashboardPanel className="panel" style={{marginTop:4}}>
-                  <div className="panel-head"><div><div className="panel-title">Budget vs Expense</div><div className="panel-sub">Allocated budget compared with recorded spend by department</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('budget')}>Open budgets</button></div>
-                  <div className="bar-chart" style={{height:130, gap:5, padding:'8px 0'}}>
-                    {budgets.slice(0,8).map(b => { const maxA = Math.max(b.totalAllocated, ...budgets.map(x=>x.totalAllocated), 1); const aH = (b.totalAllocated/maxA)*100; const uH = (b.usedAmount/maxA)*100; return (
-                      <div key={b.id} className="bar-group">
-                        <div className="bar-pair"><div className="bar" style={{height:aH,background:'var(--teal)',opacity:0.45,borderRadius:'3px 3px 0 0',flex:1}} /><div className="bar" style={{height:uH,background:'var(--rust)',borderRadius:'3px 3px 0 0',flex:1}} /></div>
-                        <div className="bar-label" style={{fontSize:7.5,transform:'rotate(-35deg)',whiteSpace:'nowrap',marginTop:2}}>{b.department.length>7?b.department.slice(0,7)+'…':b.department}</div>
-                      </div>
-                    );})}
-                  </div>
-                  <div className="chart-legend"><span className="legend-dot" style={{background:'var(--teal)',opacity:0.45}} /><span className="legend-text">Allocated</span><span className="legend-dot" style={{background:'var(--rust)'}} /><span className="legend-text">Actual Spend</span></div>
-                </DashboardPanel>
-              )}
-
-              {(activities.length > 0 || alertBudgets.length > 0) && (
-                <MoreAnalysis>
-                  <div className="bottom-row" style={{gridTemplateColumns: activities.length > 0 && alertBudgets.length > 0 ? '1fr 1fr' : '1fr'}}>
-                    {activities.length > 0 && (
-                      <DashboardPanel className="panel">
-                        <div className="panel-head"><div><div className="panel-title">Recent Activity</div><div className="panel-sub">Latest finance actions</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('activity')}>Open activity</button></div>
-                        {activities.slice(0,5).map(a => (
-                          <div key={a.id} className="list-item" style={{padding:'7px 0'}}>
-                            <div className="list-icon" style={{background:'var(--sand-soft)'}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg></div>
-                            <div style={{flex:1,minWidth:0}}><div className="list-title" style={{fontSize:11.5}}>{a.description.slice(0,40)}</div><div className="list-meta" style={{fontSize:10}}>{a.date} · {a.department}</div></div>
-                            <div style={{textAlign:'right'}}><div style={{fontSize:11,fontWeight:700}}>{a.amount > 0 ? formatCurrency(a.amount) : ''}</div><span className={`badge ${a.type === 'Budget' ? 'badge-blue' : a.type === 'Payment' ? 'badge-green' : 'badge-gray'}`} style={{fontSize:8}}>{a.type}</span></div>
-                          </div>
-                        ))}
-                      </DashboardPanel>
-                    )}
-                    {alertBudgets.length > 0 && (
-                      <DashboardPanel className="panel">
-                        <div className="panel-head"><div><div className="panel-title">Budget Alerts</div><div className="panel-sub">Departments near or over their limit</div></div><button className="btn-sm btn-ghost" onClick={()=>setView('budget')}>Review budgets</button></div>
-                        <div style={{display:'flex',flexDirection:'column',gap:5}}>
-                          {alertBudgets.slice(0,4).map(b=>{const pct=(b.usedAmount/b.totalAllocated)*100;const over=pct>100;return (
-                            <div key={b.id} className="alert-item" style={over?{background:'#FDECEA',border:'1px solid #FECACA',padding:'6px 10px'}:{padding:'6px 10px'}}>
-                              <div style={{flex:1}}>
-                                <div className="flex-between"><span style={{fontSize:11,fontWeight:600}}>{b.department}</span><span className="status-tag" style={{background:over||pct>90?'#FDECEA':'#F7EFDD',color:over||pct>90?'var(--danger)':'var(--warning)',fontSize:8.5}}>{over?'Exceeded':`${pct.toFixed(0)}%`}</span></div>
-                                <div style={{fontSize:9.5,color:'var(--text-soft)',marginTop:1}}>{formatCurrency(b.usedAmount)} / {formatCurrency(b.totalAllocated)}</div>
-                              </div>
-                            </div>
-                          )})}
-                        </div>
-                      </DashboardPanel>
-                    )}
-                  </div>
-                </MoreAnalysis>
-              )}
-            </></DashboardSurface>
+            <FinanceOverview year={selectedYear} years={overviewYears} setYear={setOverviewYear}
+              budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
+              pending={register.filter(row => FILTER_STATUSES.pending.includes(row.status)).length}
+              readyToOrder={register.filter(row => FILTER_STATUSES.approved.includes(row.status)).length}
+              links={{
+                budget: viewHref('budget'), approvals: viewHref('purchases') + '?queue=pending',
+                ordering: viewHref('purchases') + '?queue=approved', payables: viewHref('payables') + '?tab=aging',
+                receivables: viewHref('receivables') + '?tab=aging', close: viewHref('statements') + '?tab=periods',
+              }} />
           )}
 
           {/* ─── BUDGET ─── */}
           {view === 'budget' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Budget Management — All Departments</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    const allDepts = ORG_DEPARTMENTS_FINANCE.map(dept => {
-                      const b = budgets.find(x => x.department === dept);
-                      return b || { department: dept, totalAllocated: 0, usedAmount: 0, remainingAmount: 0, pendingAmount: 0 };
-                    });
-                    printContent('Budget Overview — All Departments',
-                      `<table><thead><tr><th>Department</th><th>Allocated</th><th>Used</th><th>Remaining</th><th>Pending</th><th>Utilization</th></tr></thead>
-                      <tbody>${allDepts.map(b => `<tr><td>${b.department}</td><td>${formatCurrency(b.totalAllocated)}</td><td>${formatCurrency(b.usedAmount)}</td><td>${formatCurrency(b.remainingAmount)}</td><td>${formatCurrency(b.pendingAmount)}</td><td>${b.totalAllocated > 0 ? ((b.usedAmount / b.totalAllocated) * 100).toFixed(0) : 0}%</td></tr>`).join('')}</tbody></table>
-                      <div class="section"><h3>Summary</h3><p style="font-size:13px">Total Allocated: ${formatCurrency(totalBudget)} · Total Used: ${formatCurrency(totalUsed)} · Total Remaining: ${formatCurrency(totalRemaining)} · Pending: ${formatCurrency(totalPending)}</p></div>`);
-                  }}></button>
-                  {isFinanceAdmin && <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</button>}
-                </div>
-              </div>
+              <FinHead title="Budgets">
+                <button type="button" className="btn-sm btn-outline" onClick={() => printContent('Budget Overview — All Departments',
+                  `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
+                  <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
+                  <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`)}>
+                  Print
+                </button>
+                {isFinanceAdmin && <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</button>}
+              </FinHead>
 
-              {/* Summary Bar */}
-              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
-                <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
-                  <div data-metric-value className="stat-val" style={{ color: '#005172' }}>15</div>
-                  <div data-metric-label className="stat-lbl">Total Departments</div>
-                </DashboardMetric>
-                <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #2E6B4F' }}>
-                  <div data-metric-value className="stat-val" style={{ color: '#2E6B4F' }}>{formatCurrency(totalBudget)}</div>
-                  <div data-metric-label className="stat-lbl">Total Allocated</div>
-                </DashboardMetric>
-                <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #A32A22' }}>
-                  <div data-metric-value className="stat-val" style={{ color: '#A32A22' }}>{formatCurrency(totalUsed)}</div>
-                  <div data-metric-label className="stat-lbl">Total Used ({totalBudget > 0 ? ((totalUsed / totalBudget) * 100).toFixed(0) : 0}%)</div>
-                </DashboardMetric>
-                <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #C46A35' }}>
-                  <div data-metric-value className="stat-val" style={{ color: '#C46A35' }}>{formatCurrency(totalRemaining)}</div>
-                  <div data-metric-label className="stat-lbl">Total Remaining</div>
-                </DashboardMetric>
+              {queue === 'frozen' && <FinQueueNote label="Showing frozen budget lines" onClear={() => navigateTo(viewHref('budget'))} />}
+
+              <DashboardMetricGrid>
+                <DashboardStat label="Committed" value={formatCurrency(totalPending)} hint="Open purchase commitments and funds allocated to events" />
+                <DashboardStat label="Total Allocated" value={formatCurrency(totalBudget)} />
+                <DashboardStat label="Actual Spending" value={formatCurrency(totalUsed)} caption={`${utilPct}% of allocation`} />
+                <DashboardStat label="Available" value={formatCurrency(totalRemaining)} warn={totalRemaining < 0} />
               </DashboardMetricGrid>
 
-              {/* All Department Cards — Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
-                {ORG_DEPARTMENTS_FINANCE.map(dept => {
-                  const b = budgets.find(x => x.department === dept);
-                  const allocated = b?.totalAllocated || 0;
-                  const used = b?.usedAmount || 0;
-                  const remaining = b?.remainingAmount || 0;
-                  const pending = b?.pendingAmount || 0;
-                  const pct = allocated > 0 ? Math.min((used / allocated) * 100, 100) : 0;
-                  const topColor = !b ? '#D1D5DB' : pct > 90 ? '#A32A22' : pct > 70 ? '#C46A35' : '#2E6B4F';
-                  return (
-                    <div key={dept} className="card-sm" style={{ borderTop: `3px solid ${topColor}`, opacity: b ? 1 : 0.65, cursor: 'pointer' }} onClick={() => setBudgetDeptFilter(budgetDeptFilter === dept ? null : dept)}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>{dept}</div>
-                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                          {b ? statusBadge(b.status) : <span className="badge badge-gray" style={{ fontSize: 8 }}>No Budget</span>}
-                          {isFinanceAdmin && (
-                            <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', cursor: 'pointer' }}
-                              onClick={(e) => { e.stopPropagation(); setEditId(b?.id || null); setBudgetFormDept(b ? '' : dept); setShowForm('budget'); }}>
-                              {b ? 'Edit' : 'Create'}
-                            </button>
-                          )}
-                          {isFinanceAdmin && b && (
-                            <button className="btn-sm" style={{ fontSize: 9, padding: '2px 8px', cursor: 'pointer', color: '#A32A22' }}
-                              onClick={(e) => { e.stopPropagation(); if (confirm('Delete this budget?')) { setBudgets(prev => { const next = prev.filter(x => x.id !== b.id); savePersisted(LS.BUDGETS, next); return next; }); setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: b.id, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Deduction', description: 'Budget deleted', approvedBy: currentUser?.name || '' }, ...prev]); } }}>
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {b && (
-                        <>
-                          <div style={{ height: 10, background: 'var(--border)', borderRadius: 6, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#A32A22' : pct > 70 ? '#C46A35' : '#2E6B4F', borderRadius: 6, transition: 'width .3s' }} />
-                            {pending > 0 && <div style={{ position: 'absolute', top: 0, left: `${pct}%`, height: '100%', width: `${Math.min((pending / allocated) * 100, 100 - pct)}%`, background: '#FCD34D', opacity: 0.5, borderRadius: 6 }} />}
-                          </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, fontSize: 11 }}>
-                            <span style={{ color: 'var(--text-sub)' }}>Allocated</span>
-                            <span style={{ fontWeight: 600, textAlign: 'right' }}>{formatCurrency(allocated)}</span>
-                            <span style={{ color: 'var(--text-sub)' }}>Used</span>
-                            <span style={{ fontWeight: 600, textAlign: 'right', color: pct > 90 ? '#A32A22' : 'var(--text-main)' }}>{formatCurrency(used)} ({pct.toFixed(0)}%)</span>
-                            <span style={{ color: 'var(--text-sub)' }}>Remaining</span>
-                            <span style={{ fontWeight: 600, textAlign: 'right', color: remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatCurrency(remaining)}</span>
-                            {pending > 0 && <><span style={{ color: 'var(--text-sub)' }}>Pending</span><span style={{ fontWeight: 600, textAlign: 'right', color: '#C46A35' }}>{formatCurrency(pending)}</span></>}
-                          </div>
-                          {b.description && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 4 }}>{b.description}</div>}
-                          <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 4 }}> {b.createdAt} ·  {b.createdBy || '—'}{b.approvedBy ? ` ·  ${b.approvedBy}` : ''}</div>
-                        </>
-                      )}
-                      {!b && <div style={{ textAlign: 'center', padding: 14, fontSize: 11, color: 'var(--muted)' }}>No budget. Click  to create.</div>}
-                    </div>
-                  );
-                })}
-              </div>
+              <DataTable
+                title="Department Budgets" ariaLabel="Department budgets" exportName="Department Budgets"
+                rows={budgetRows} rowKey={row=>row.budget?.id||row.department} toolsInPageBar={false} defaultDense
+                onRowClick={row=>setBudgetDeptFilter(budgetDeptFilter===row.department?null:row.department)}
+                footerNote={budgetDeptFilter?`History filtered to ${budgetDeptFilter}`:'Select a department to filter its history'}
+                columns={[
+                  {key:'department',label:'Department'},
+                  {key:'period',label:'Period',value:r=>r.budget?`${r.budget.fiscalMonth?monthNames[r.budget.fiscalMonth-1]+' ':''}${r.budget.fiscalYear}`:'—'},
+                  {key:'allocated',label:'Allocated (AED)',numeric:true,value:r=>r.budget?funds(r.budget).allocated:null,render:(_,r)=>r.budget?formatCurrency(funds(r.budget).allocated):'—'},
+                  {key:'spent',label:'Spent (AED)',numeric:true,value:r=>r.budget?funds(r.budget).used:null,render:(_,r)=>r.budget?formatCurrency(funds(r.budget).used):'—'},
+                  {key:'available',label:'Available (AED)',numeric:true,value:r=>r.budget?funds(r.budget).available:null,render:(_,r)=>r.budget?formatCurrency(funds(r.budget).available):'—'},
+                  {key:'committed',label:'Committed (AED)',numeric:true,value:r=>r.budget?funds(r.budget).committed:null,render:(_,r)=>r.budget?formatCurrency(funds(r.budget).committed):'—'},
+                  {key:'status',label:'Status',value:r=>r.budget?.status||'Not allocated',render:(_,r)=>r.budget?statusBadge(r.budget.status):<span className="badge badge-gray">Not allocated</span>},
+                  {key:'description',label:'Notes',hidden:true,value:r=>r.budget?.description||''},
+                  {key:'actions',label:'Actions',sortable:false,render:(_,r)=>{const draft=r.budget?.status==='Draft';return isFinanceAdmin||draft?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{isFinanceAdmin&&<button type="button" className="btn-xs btn-outline" onClick={e=>{e.stopPropagation();setEditId(r.budget?.id||null);setBudgetFormDept(r.budget?'':r.department);setShowForm('budget');}}>{r.budget?'Edit':'Create'}</button>}{draft&&isManager&&<><button type="button" className="btn-xs btn-primary" onClick={e=>{e.stopPropagation();void decideBudget(r.budget!,'approve');}}>Approve</button><button type="button" className="btn-xs btn-danger" onClick={e=>{e.stopPropagation();setBudgetDecision(r.budget!);}}>Return</button></>}{r.budget&&isFinanceAdmin&&<button type="button" className="btn-xs btn-danger" onClick={e=>{e.stopPropagation();if(confirm('Delete this budget?'))void saveBudget(null,r.budget!.id);}}>Delete</button>}</div>:null}},
+                ]}
+              />
 
-              {/* Budget History */}
-              <div className="card" style={{ marginTop: 16 }}>
-                <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span> Budget History {budgetDeptFilter && <span style={{ fontSize: 11, color: 'var(--text-sub)', fontWeight: 400 }}>— <strong>{budgetDeptFilter}</strong></span>}</span>
-                  {budgetDeptFilter && <button className="btn-sm" style={{ fontSize: 10, padding: '2px 8px' }} onClick={() => setBudgetDeptFilter(null)}> Clear Filter</button>}
-                </div>
-                {budgetDeptFilter && (
-                  <div style={{ marginBottom: 10, display: 'flex', gap: 10, fontSize: 11, flexWrap: 'wrap' }}>
-                    {(() => { const d = budgetHistory.filter(h => h.department === budgetDeptFilter); const alloc = d.reduce((s, x) => s + (x.action === 'Allocation' || x.action === 'Adjustment' ? x.amount : 0), 0); const ded = d.reduce((s, x) => s + (x.action === 'Deduction' ? x.amount : 0), 0); return <><span> Total Allocated: <strong style={{ color: '#2E6B4F' }}>{formatCurrency(alloc)}</strong></span><span> Total Deducted: <strong style={{ color: '#A32A22' }}>{formatCurrency(ded)}</strong></span><span> Entries: <strong>{d.length}</strong></span></>; })()}
-                  </div>
-                )}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {(budgetDeptFilter ? budgetHistory.filter(h => h.department === budgetDeptFilter) : budgetHistory).length === 0
-                  ? <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>No budget history yet</div>
-                  : (budgetDeptFilter ? budgetHistory.filter(h => h.department === budgetDeptFilter) : budgetHistory).map(h => (
-                    <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderRadius: 6, background: 'var(--row-hover)', marginBottom: 4, fontSize: 11 }}>
-                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                        <span style={{ fontSize: 14 }}>{h.action === 'Allocation' ? '' : h.action === 'Deduction' ? '' : h.action === 'Adjustment' ? '' : ''}</span>
-                        <div>
-                          <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{h.action}</span>
-                          <span style={{ color: 'var(--text-sub)', marginLeft: 6 }}>{h.description}</span>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                        <span style={{ color: h.action === 'Deduction' ? '#A32A22' : '#2E6B4F', fontWeight: 600 }}>{h.action === 'Deduction' ? '-' : '+'}{formatCurrency(h.amount)}</span>
-                        <span style={{ color: 'var(--text-sub)' }}>{h.department}</span>
-                        <span style={{ color: 'var(--muted)' }}>{h.date}</span>
-                        <span style={{ color: 'var(--muted)' }}>by {h.approvedBy}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <DataTable
+                title="Budget History"
+                toolsInPageBar={false}
+                ownDownloads
+                ariaLabel="Budget history"
+                exportName={`budget-history${budgetDeptFilter ? '-' + budgetDeptFilter.toLowerCase().replace(/\s+/g, '-') : ''}`}
+                columns={[
+                  { key: 'date', label: 'Date', width: 100 },
+                  { key: 'action', label: 'Action', width: 110 },
+                  { key: 'department', label: 'Department', width: 130 },
+                  { key: 'description', label: 'Description' },
+                  {
+                    key: 'amount', label: 'Amount', numeric: true, align: 'right', width: 130,
+                    value: h => h.amount,
+                    render: (_, h) => signedAmount(h.amount, h.action !== 'Deduction'),
+                  },
+                  {
+                    key: 'settled', label: 'Settled by', width: 170,
+                    value: h => h.actualInvoiceNo || '',
+                    csv: h => h.actualInvoiceNo || '',
+                    render: (_, h) => h.actualInvoiceId
+                      ? <>Invoice {h.actualInvoiceNo} · <span className="fin-out">{formatCurrency(h.actualAmount ?? 0)}</span></>
+                      : '—',
+                  },
+                  { key: 'approvedBy', label: 'Approved by', width: 130, hidden: true },
+                ] satisfies DataTableColumn<BudgetHistoryEntry>[]
+                }
+                rows={historyRows}
+                totals={{
+                  amount: <span className={historyDeducted > historyAllocated ? 'fin-out' : 'fin-in'}>
+                    {formatCurrency(historyAllocated)} in · {formatCurrency(historyDeducted)} out
+                  </span>,
+                }}
+                footerNote={budgetDeptFilter ? ` · filtered to ${budgetDeptFilter}` : undefined}
+                emptyMessage="No budget history yet"
+              />
             </>
           )}
 
           {/* ─── PURCHASE REQUESTS ─── */}
           {view === 'purchases' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Purchase Requests ({allPurchaseReqs.length})</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    if (!allPurchaseReqs.length) return;
-                    printContent('Purchase Requests',
-                      `<table><thead><tr><th>ID</th><th>Item</th><th>Dept</th><th>Qty</th><th>Total Cost</th><th>Priority</th><th>Status</th></tr></thead>
-                      <tbody>${allPurchaseReqs.map((p: any) => `<tr><td>${p.id}</td><td>${p.itemName}</td><td>${p.department}</td><td>${p.quantity}</td><td>${formatCurrency(p.totalCost)}</td><td>${p.priority}</td><td><span class="badge badge-${p.status === 'Approved'||p.status==='Received' ? 'green' : p.status==='Rejected' ? 'red' : p.status==='Pending Manager Approval' ? 'gold' : 'gray'}">${p.status}</span></td></tr>`).join('')}</tbody></table>`);
-                  }}></button>
-                  <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('purchase'); }}>+ New Request</button>
+              <FinHead title="Purchase Requests" count={visiblePurchases.length}>
+                <ActionSearch value={prQuery} onChange={setPrQuery} placeholder="Search requests, items or people…" />
+                <select className="form-select pa-filter" aria-label="Filter purchase requests by status" value={purchaseFilter || 'all'}
+                  onChange={e => navigateTo(viewHref('purchases') + (e.target.value === 'all' ? '' : '?queue=' + e.target.value))}>
+                  {PURCHASE_FILTERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+                <select className="form-select pa-filter" aria-label="Filter purchase requests by department" value={prDept} onChange={e => setPrDept(e.target.value)}>
+                  <option value="">All departments</option>
+                  {purchaseFacets.departments.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <select className="form-select pa-filter" aria-label="Filter purchase requests by requestor" value={prRequestor} onChange={e => setPrRequestor(e.target.value)}>
+                  <option value="">Anyone</option>
+                  {purchaseFacets.requestors.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <select className="form-select pa-filter" aria-label="Filter purchase requests by period" value={prPeriod} onChange={e => setPrPeriod(e.target.value)}>
+                  {PERIODS.map(([value, label]) => <option key={value || 'all'} value={value}>{label}</option>)}
+                </select>
+                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                  if (!visiblePurchases.length) return;
+                  printContent('Purchase Requests',
+                    `<table><thead><tr><th>ID</th><th>Source</th><th>Item</th><th>Dept</th><th>Qty</th><th>Total Cost</th><th>Priority</th><th>Status</th></tr></thead>
+                    <tbody>${visiblePurchases.map(p => `<tr><td>${p.id}</td><td>${p.source}</td><td>${p.itemName}</td><td>${p.department}</td><td>${p.quantity}</td><td>${formatCurrency(p.totalCost)}</td><td>${p.priority}</td><td>${p.status}</td></tr>`).join('')}</tbody></table>`);
+                }}>Print</button>
+                <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('purchase'); }}>+ New Purchase Request</button>
+              </FinHead>
+
+              <DashboardMetricGrid>
+                {PURCHASE_QUEUES.map(queueDef => {
+                  const rows = purchasesFor(queueDef.key);
+                  return (
+                    <DashboardStat key={queueDef.key} label={queueDef.label} value={rows.length}
+                      caption={formatCurrency(rows.reduce((sum, row) => sum + row.totalCost, 0))}
+                      onClick={() => navigateTo(viewHref('purchases') + '?queue=' + queueDef.key)} />
+                  );
+                })}
+              </DashboardMetricGrid>
+
+              {visiblePurchases.length > 0 && (
+              <div className="fin-bar-card">
+                <div className="fin-bar" role="img"
+                  aria-label={`Requests by status: ${PURCHASE_SEGMENTS.map(seg => `${seg.short} ${purchasesFor(seg.key).length}`).join(', ')}`}>
+                  {PURCHASE_SEGMENTS.map(seg => {
+                    const n = purchasesFor(seg.key).length;
+                    const share = visiblePurchases.length ? n / visiblePurchases.length : 0;
+                    return n > 0 && (
+                      <div key={seg.key} className="fin-bar-seg" data-tone={seg.tone}
+                        style={{ flexBasis: `${share * 100}%` }} title={`${seg.short}: ${n}`}>
+                        {share >= 0.1 ? `${seg.short} ${n}` : ''}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="fin-bar-total">
+                  <div className="fin-drawer-title">Requests by status</div>
+                  <strong>{visiblePurchases.length}</strong>
                 </div>
               </div>
+              )}
 
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                {[['all','All'],['draft','Draft'],['pending','Pending Approval'],['approved','Approved'],['ordered','Ordered'],['received','Received']].map(([k,l]) => (
-                  <button key={k} className="btn-sm" style={{ background: purchaseFilter === k ? 'var(--burnt-lt)' : 'transparent', color: purchaseFilter === k ? 'var(--burnt)' : 'var(--text-sub)', fontWeight: purchaseFilter === k ? 700 : 400 }}
-                    onClick={() => setPurchaseFilter(purchaseFilter === k ? '' : k)}>{l}</button>
-                ))}
-              </div>
+              {purchaseError && <p className="fin-note" role="alert">{purchaseError}</p>}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {purchaseReqs.filter(p => {
-                  if (!purchaseFilter || ['all','draft','pending','approved','ordered','received'].includes(purchaseFilter) === false) return true;
-                  if (purchaseFilter === 'draft') return p.status === 'Draft';
-                  if (purchaseFilter === 'pending') return p.status === 'Pending Manager Approval';
-                  if (purchaseFilter === 'approved') return p.status === 'Approved';
-                  if (purchaseFilter === 'ordered') return p.status === 'Ordered';
-                  if (purchaseFilter === 'received') return p.status === 'Received';
-                  return true;
-                }).length === 0 ? <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No purchase requests</div></div>
-                : purchaseReqs.filter(p => {
-                    if (!purchaseFilter || ['all','draft','pending','approved','ordered','received'].includes(purchaseFilter) === false) return true;
-                    if (purchaseFilter === 'draft') return p.status === 'Draft';
-                    if (purchaseFilter === 'pending') return p.status === 'Pending Manager Approval';
-                    if (purchaseFilter === 'approved') return p.status === 'Approved';
-                    if (purchaseFilter === 'ordered') return p.status === 'Ordered';
-                    if (purchaseFilter === 'received') return p.status === 'Received';
-                    return true;
-                  }).map(p => (
-                  <div key={p.id} className="card" style={{ borderLeft: `4px solid ${p.priority === 'Urgent' ? '#A32A22' : p.priority === 'High' ? '#C46A35' : p.priority === 'Medium' ? '#7A3B15' : '#6B7280'}` }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>{p.id}</span>
-                          <span style={{ fontSize: 13, fontWeight: 600 }}>{p.itemName}</span>
-                          {p.priority === 'Urgent' && <span className="badge" style={{ background: '#A32A22', color: '#fff', fontSize: 8, padding: '1px 6px' }}>URGENT</span>}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{p.description}</div>
-                        <div style={{ display: 'flex', gap: 12, fontSize: 11, color: 'var(--text-sub)', flexWrap: 'wrap', marginBottom: 4 }}>
-                          <span> {p.department}</span>
-                          <span> Qty: {p.quantity}</span>
-                          <span> {formatCurrency(p.totalCost)} ({formatCurrency(p.estimatedCost)}/unit)</span>
-                          <span> {p.requestedDate}</span>
-                          <span> {p.requestedBy}</span>
-                        </div>
-                        {p.attachments.length > 0 && (
-                          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 4 }}>
-                            {p.attachments.map((a, i) => <span key={i} className="badge badge-blue" style={{ fontSize: 9, padding: '2px 8px' }}> {a.name}</span>)}
+              <div className={detailRow ? 'fin-with-drawer' : undefined}>
+              <DataTable<PurchaseRow>
+                title="Purchase Requests"
+                reportOverride={buildFinanceReport}
+                ariaLabel="Purchase requests"
+                rowKey={p => p.source + ':' + p.id}
+                exportName={`purchase-requests${purchaseFilter ? '-' + purchaseFilter : ''}`}
+                searchPlaceholder="Search requests, items or people…"
+                query={prQuery}
+                onQueryChange={setPrQuery}
+                searchInToolbar={false}
+                initialSort={{ key: 'requestedDate', dir: 'desc' }}
+                stickyFirstColumn
+                onRowClick={p => setPrDetail(p)}
+                columns={[
+                  { key: 'id', label: 'Request', width: 110,
+                    render: (_value, row) => (
+                      <span title={row.facRef || row.id} style={{ fontVariantNumeric: 'tabular-nums' }}>{shortRequestRef(row.facRef || row.id)}</span>
+                    ) },
+                  { key: 'itemName', label: 'Item' },
+                  { key: 'source', label: 'Source', width: 110 },
+                  { key: 'department', label: 'Department', width: 130 },
+                  { key: 'quantity', label: 'Qty', numeric: true, align: 'right', width: 70 },
+                  { key: 'estimatedCost', label: 'Unit cost', numeric: true, align: 'right', width: 110, hidden: true,
+                    render: (_, p) => formatCurrency(p.estimatedCost) },
+                  { key: 'totalCost', label: 'Total', numeric: true, align: 'right', width: 120,
+                    render: (_, p) => <strong>{formatCurrency(p.totalCost)}</strong> },
+                  { key: 'priority', label: 'Priority', width: 100, render: (_, p) => priorityTag(p.priority) },
+                  { key: 'status', label: 'Status', width: 170, render: (_, p) => statusBadge(p.status) },
+                  { key: 'requestedDate', label: 'Requested', width: 105 },
+                  { key: 'requestedBy', label: 'By', width: 130, hidden: true },
+                  { key: 'description', label: 'Justification', hidden: true },
+                  { key: 'notes', label: 'Notes', hidden: true },
+                  { key: 'approvedBy', label: 'Approval', width: 160, hidden: true,
+                    value: p => p.approvedBy,
+                    render: (_, p) => p.approvedBy ? <>Approved by {p.approvedBy}<span className="fin-sub">{p.approvedDate}</span></> : '—' },
+                  { key: 'attachments', label: 'Files', width: 70, align: 'right',
+                    value: p => p.attachments.length,
+                    csv: p => p.attachments.length,
+                    render: (_, p) => p.attachments.length || '—' },
+                  { key: 'commitment', label: 'Budget commitment', width: 200,
+                    value: p => { const c = p.source === 'Finance' ? commitments.get(p.id) : undefined; return c ? (c.actualInvoiceId ? `Invoice ${c.actualInvoiceNo}` : `Committed ${c.amount}`) : ''; },
+                    csv: p => { const c = p.source === 'Finance' ? commitments.get(p.id) : undefined; return c ? (c.actualInvoiceId ? `${c.actualInvoiceNo} · ${c.actualAmount ?? 0}` : `${c.amount} committed`) : ''; },
+                    render: (_, p) => {
+                      const c = p.source === 'Finance' ? commitments.get(p.id) : undefined;
+                      if (!c) return '—';
+                      return c.actualInvoiceId
+                        ? <>Spent {formatCurrency(c.actualAmount ?? 0)}<span className="fin-sub">Invoice {c.actualInvoiceNo}</span></>
+                        : <><span className="fin-committed">Committed {formatCurrency(c.amount)}</span><span className="fin-sub">Awaiting supplier invoice</span></>;
+                    } },
+                  { key: 'actions', label: '', width: 52, align: 'right', sortable: false,
+                    value: () => '', csv: () => '',
+                    render: (_, p) => {
+                      const actions = purchaseActions(p);
+                      return (
+                        <details className="fin-menu" onClick={e => e.stopPropagation()}>
+                          <summary aria-label={`Actions for ${p.id}`}>⋯</summary>
+                          <div className="fin-menu-panel">
+                            <button type="button" className="btn-sm btn-outline" onClick={() => setPrDetail(p)}>View details</button>
+                            {p.source === 'Procurement' ? (
+                              <a className="btn-sm btn-outline" href={viewHref('procurement') + '?request=' + encodeURIComponent(p.id)}>Open in Procurement</a>
+                            ) : actions.length
+                              ? actions.map(a => (
+                                <button key={a.label} type="button" className={`btn-sm btn-${a.variant}`}
+                                  disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</button>
+                              ))
+                              : <span className="fin-sub fin-menu-empty">No action for your role</span>}
                           </div>
-                        )}
-                        {p.notes && <div style={{ fontSize: 10, color: 'var(--text-sub)', fontStyle: 'italic' }}> {p.notes}</div>}
-                        {p.approvedBy && <div style={{ fontSize: 10, color: '#2E6B4F', marginTop: 2 }}> Approved by {p.approvedBy} on {p.approvedDate}</div>}
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', marginLeft: 12 }}>
-                        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-main)' }}>{formatCurrency(p.totalCost)}</div>
-                        {statusBadge(p.status)}
-                      </div>
+                        </details>
+                      );
+                    } },
+                ]}
+                rows={visiblePurchases}
+                totals={{ totalCost: <strong>{formatCurrency(visiblePurchases.reduce((sum, p) => sum + p.totalCost, 0))}</strong> }}
+                emptyMessage="No purchase requests"
+              />
+              {detailRow && (() => {
+                const commitment = detailRow.source === 'Finance' ? commitments.get(detailRow.id) : undefined;
+                const actions = purchaseActions(detailRow);
+                return (
+                  <aside className="fin-drawer" aria-label={`Request ${detailRow.id}`}>
+                    <div className="fin-drawer-head">
+                      <span className="fin-drawer-title">Request</span>
+                      <button type="button" className="fin-close" aria-label="Close details" onClick={() => setPrDetail(null)}>×</button>
                     </div>
-                    {/* Actions */}
-                    <div style={{ display: 'flex', gap: 6, marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
-                      {p.status === 'Pending Manager Approval' && isManager && (
+                    <div className="fin-drawer-ref">{detailRow.id}</div>
+                    <div className="fin-drawer-status">{statusBadge(detailRow.status)}{priorityTag(detailRow.priority)}</div>
+
+                    <div className="fin-kv fin-drawer-kv">
+                      <span>Item</span><strong>{detailRow.itemName}</strong>
+                      <span>Department</span><strong>{detailRow.department}</strong>
+                      <span>Quantity</span><strong>{detailRow.quantity}</strong>
+                      <span>Unit cost</span><strong>{formatCurrency(detailRow.estimatedCost)}</strong>
+                      <span>Total</span><strong>{formatCurrency(detailRow.totalCost)}</strong>
+                      <span>Source</span><strong>{detailRow.source}</strong>
+                      <span>Requestor</span><strong>{detailRow.requestedBy || '—'}</strong>
+                      <span>Requested</span><strong>{detailRow.requestedDate || '—'}</strong>
+                      <span>Files</span><strong>{detailRow.attachments.length || '—'}</strong>
+                    </div>
+
+                    {(detailRow.description || detailRow.notes) && (
+                      <div className="fin-drawer-notes">
+                        {detailRow.description && <p className="fin-sub">{detailRow.description}</p>}
+                        {detailRow.notes && <p className="fin-sub">Notes: {detailRow.notes}</p>}
+                      </div>
+                    )}
+
+                    <div className="fin-timeline">
+                      {purchaseTimeline(detailRow, commitment).map(step => (
+                        <div key={step.title} className="fin-step" data-state={step.state}>
+                          <div className="fin-step-title">{step.title}</div>
+                          <div className="fin-step-meta">{step.meta}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="fin-actions fin-drawer-cta">
+                      {detailRow.source === 'Procurement' ? (
+                        <a className="btn btn-primary" href={viewHref('procurement') + '?request=' + encodeURIComponent(detailRow.id)}>Open in Procurement</a>
+                      ) : (
                         <>
-                          <button className="btn-submit" style={{ fontSize: 10, padding: '4px 12px' }} onClick={() => {
-                            setPurchaseReqs(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Approved', approvedBy: currentUser?.name || '', approvedDate: today() } : x));
-                            deductBudget(p.department, p.totalCost, p.id, `Purchase: ${p.itemName}`, currentUser?.name || '');
-                            addActivity('Budget', `Purchase approved: ${p.itemName}`, p.department, p.totalCost, `${p.id} approved by ${currentUser?.name}`);
-                          }}> Approve</button>
-                          <button className="btn-danger" style={{ fontSize: 10, padding: '4px 12px' }} onClick={() => {
-                            setPurchaseReqs(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Rejected' } : x));
-                          }}> Reject</button>
+                          <button type="button" className="btn btn-primary"
+                            onClick={() => { setEditId(detailRow.id); setShowForm('purchase'); }}>Open Request</button>
+                          {actions.map(a => (
+                            <button key={a.label} type="button" className={`btn-sm btn-${a.variant}`}
+                              disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</button>
+                          ))}
                         </>
                       )}
-                      {p.status === 'Approved' && <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setPurchaseReqs(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Ordered' } : x))}> Mark Ordered</button>}
-                      {p.status === 'Ordered' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => setPurchaseReqs(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Received' } : x))}> Mark Received</button>}
-                      {p.status === 'Draft' && <button className="btn-sm" onClick={() => setPurchaseReqs(prev => prev.map(x => x.id === p.id ? { ...x, status: 'Pending Manager Approval' } : x))}> Submit for Approval</button>}
                     </div>
-                  </div>
-                ))}
+                  </aside>
+                );
+              })()}
               </div>
             </>
           )}
@@ -534,135 +1184,117 @@ export default function Finance() {
           {/* ─── PETTY CASH ─── */}
           {view === 'pettycash' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Petty Cash Management</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
-                    if (!pettyCashHistory.length) return;
-                    printContent('Petty Cash History',
-                      `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Category</th><th>Amount</th><th>Receipt</th></tr></thead>
-                      <tbody>${pettyCashHistory.map(e => `<tr><td>${e.date}</td><td>${e.type === 'topup' ? 'Top Up' : 'Expense'}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${formatCurrency(e.amount)}</td><td>${e.receiptNo || '—'}</td></tr>`).join('')}</tbody></table>
-                      <div class="section"><h3>Summary</h3><p style="font-size:13px">Current Balance: ${formatCurrency(pettyCashBalance)} · Total Top Ups: ${formatCurrency(pettyCashHistory.filter(e => e.type === 'topup').reduce((s, e) => s + e.amount, 0))} · Total Expenses: ${formatCurrency(pettyCashHistory.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0))}</p></div>`);
-                  }}></button>
-                  {isFinanceAdmin && <button className="btn-primary" style={{ background: '#A85622' }} onClick={() => { setEditId(null); setShowForm('petty-topup'); }}> Top Up</button>}
-                  <button className="btn-primary" style={{ background: '#005172' }} onClick={() => { setEditId(null); setShowForm('petty-expense'); }}> Record Expense</button>
-                </div>
-              </div>
+              <>{pettyLoadError&&<p role="alert">{pettyLoadError}</p>}
+              {!!legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id)).length&&<details><summary>Older browser cash records — retain for reconciliation</summary><p>These recovery records have not been posted again or discarded. Reconcile them against your ledger and opening balance before recording adjustments.</p><DataTable ownDownloads title="Petty cash browser recovery" columns={[{key:'date',label:'Date'},{key:'type',label:'Type'},{key:'description',label:'Description'},{key:'amount',label:'Amount',numeric:true}]} rows={legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id))}/></details>}<p className="fin-sub">Balance and voucher movements come from the Petty Cash ledger (1050).</p></><FinHead title="Petty Cash" count={pettyRows.length}>
+                <select className="form-select pa-filter" aria-label="Filter petty cash transactions by month"
+                  value={pettyMonthFilter || ''} onChange={e => setPettyMonthFilter(e.target.value || null)}>
+                  <option value="">All months</option>
+                  {pettyMonths.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                {pettyMonthFilter && <button type="button" className="btn-sm btn-outline" onClick={() => setPettyMonthFilter(null)}>Clear month</button>}
+                {selectedDate && <button type="button" className="btn-sm btn-outline" onClick={() => setSelectedDate(null)}>Clear {selectedDate}</button>}
+                {(pettyMonthFilter || selectedDate) && (
+                  <span className="pa-note">Net for selection <strong className={pettyNet >= 0 ? 'fin-in' : 'fin-out'}>{formatCurrency(pettyNet)}</strong></span>
+                )}
+                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                  if (!pettyRows.length) return;
+                  printContent('Petty Cash History',
+                    `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Category</th><th>Receipt</th><th>Amount</th></tr></thead>
+                    <tbody>${pettyRows.map(e => `<tr><td>${e.date}</td><td>${pettyMovementLabel(e)}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${e.receiptNo || '—'}</td><td>${formatCurrency(e.amount)}</td></tr>`).join('')}</tbody></table>
+                    <div class="section"><h3>Summary</h3><p style="font-size:13px">Current Balance: ${formatCurrency(pettyCashBalance)} · Total Cash In: ${formatCurrency(pettyTopUps)} · Total Cash Out: ${formatCurrency(pettyExpenses)}</p></div>`);
+                }}>Print</button>
+                {isFinanceAdmin && <button className="btn btn-secondary" onClick={() => { setEditId(null); setShowForm('petty-topup'); }}>+ Replenish Petty Cash</button>}
+                <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('petty-expense'); }}>+ Record Expense</button>
+              </FinHead>
 
-              {/* Petty Cash Dashboard */}
-              {(() => {
-                const totalTopUps = pettyCashHistory.filter(e => e.type === 'topup').reduce((s, e) => s + e.amount, 0);
-                const totalExpenses = pettyCashHistory.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
-                const lastTopup = pettyCashHistory.filter(e => e.type === 'topup').sort((a, b) => b.date.localeCompare(a.date))[0];
-                const months = [...new Set(pettyCashHistory.map(e => {
-                  const p = e.date.split('-');
-                  if (p[0].length === 4) return `${p[0]}-${p[1]}`;
-                  return `${p[2]}-${p[1]}`;
-                }))].sort().reverse();
-                const filterMonth = pettyMonthFilter;
-                const filtered = filterMonth
-                  ? pettyCashHistory.filter(e => {
-                      const p = e.date.split('-');
-                      if (p[0].length === 4) return `${p[0]}-${p[1]}` === filterMonth;
-                      return `${p[2]}-${p[1]}` === filterMonth;
-                    })
-                  : pettyCashHistory;
-                const monthTopUps = filtered.filter(e => e.type === 'topup').reduce((s, e) => s + e.amount, 0);
-                const monthExpenses = filtered.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
-                return <>
-                  {/* Stats Row */}
-                  <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
-                    <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #2E6B4F' }}>
-                      <div className="stat-icon"></div>
-                      <div data-metric-value className="stat-val" style={{ color: '#2E6B4F', fontSize: 22 }}>{formatCurrency(totalTopUps)}</div>
-                      <div data-metric-label className="stat-lbl">Total Top Ups</div>
-                    </DashboardMetric>
-                    <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #A32A22' }}>
-                      <div className="stat-icon"></div>
-                      <div data-metric-value className="stat-val" style={{ color: '#A32A22', fontSize: 22 }}>{formatCurrency(totalExpenses)}</div>
-                      <div data-metric-label className="stat-lbl">Total Expenses</div>
-                    </DashboardMetric>
-                    <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
-                      <div className="stat-icon"></div>
-                      <div data-metric-value className="stat-val" style={{ color: '#005172', fontSize: 22 }}>{lastTopup ? lastTopup.date : '—'}</div>
-                      <div data-metric-label className="stat-lbl">Last Top Up Date</div>
-                    </DashboardMetric>
-                    <DashboardMetric className="stat-tile" style={{ borderTop: `3px solid ${pettyCashBalance < 1000 ? '#A32A22' : '#2E6B4F'}` }}>
-                      <div className="stat-icon"></div>
-                      <div data-metric-value className="stat-val" style={{ color: pettyCashBalance < 1000 ? '#A32A22' : '#2E6B4F', fontSize: 22 }}>{formatCurrency(pettyCashBalance)}</div>
-                      <div data-metric-label className="stat-lbl">Current Balance</div>
-                    </DashboardMetric>
-                  </DashboardMetricGrid>
-                  {pettyCashBalance < 1000 && <div style={{ fontSize: 12, color: '#A32A22', marginBottom: 12, textAlign: 'center' }}> Low balance — Please top up</div>}
-                  {pettyCashBalance < 5000 && pettyCashBalance >= 1000 && <div style={{ fontSize: 11, color: '#C46A35', marginBottom: 12, textAlign: 'center' }}> Balance running low</div>}
+              {queue === 'expenses' && <FinQueueNote label="Showing expense entries" onClear={() => navigateTo(viewHref('pettycash'))} />}
+              <DashboardMetricGrid>
+                <DashboardStat label="Current Balance" value={formatCurrency(pettyCashBalance)}
+                  warn={pettyCashBalance < 1000}
+                  caption={pettyCashBalance < 1000 ? 'Low balance — please top up'
+                    : pettyCashBalance < 5000 ? 'Balance running low'
+                      : `Ledger ${PETTY_CASH_CODE}`} />
+                <DashboardStat label="Pending Approval"
+                  value={pendingPetty.length ? `${pendingPetty.length} · ${formatCurrency(pendingPetty.reduce((s, e) => s + e.amount, 0))}` : '0'}
+                  warn={pendingPetty.length > 0}
+                  caption={pendingPetty.length ? 'Expenses waiting for Finance approval' : 'Nothing waiting'} />
+                <DashboardStat label="Total Cash In" value={formatCurrency(pettyTopUps)} />
+                <DashboardStat label="Total Cash Out" value={formatCurrency(pettyExpenses)} />
+                <DashboardStat label="Custodian" value={pettyCustodian}
+                  caption={lastPettyTopUp ? `Float since ${lastPettyTopUp.date}` : 'No replenishment yet'} />
+              </DashboardMetricGrid>
 
-                  {/* Month Filter */}
-                  <div className="card" style={{ marginBottom: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-sub)' }}>Filter by Month:</span>
-                      <select className="form-select" style={{ width: 180, fontSize: 11 }} value={pettyMonthFilter || ''} onChange={e => setPettyMonthFilter(e.target.value || null)}>
-                        <option value="">All Months</option>
-                        {months.map(m => <option key={m} value={m}>{m}</option>)}
-                      </select>
-                      {filterMonth && (
-                        <div style={{ display: 'flex', gap: 16, fontSize: 11, color: 'var(--text-sub)' }}>
-                          <span>Top Ups: <strong style={{ color: '#2E6B4F' }}>{formatCurrency(monthTopUps)}</strong></span>
-                          <span>Expenses: <strong style={{ color: '#A32A22' }}>{formatCurrency(monthExpenses)}</strong></span>
-                          <span>Net: <strong style={{ color: monthTopUps - monthExpenses >= 0 ? '#2E6B4F' : '#A32A22' }}>{formatCurrency(monthTopUps - monthExpenses)}</strong></span>
-                        </div>
-                      )}
-                      {filterMonth && <button className="btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setPettyMonthFilter(null)}>Clear</button>}
-                    </div>
-                  </div>
-                </>;
-              })()}
+              <PettyReconciliationPanel
+                months={pettyMonths}
+                recons={pettyRecons}
+                canApprove={canApprovePetty}
+                approved={approvedPetty}
+                openingBalance={pettyLedger.openingBalance}
+                onSignOff={signOffMonth}
+                onReopen={reopenMonth}
+              />
 
-              {/* Petty Cash Transaction History */}
-              <div className="card">
-                <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span> Transaction History{selectedDate ? ` · ${selectedDate}` : ''}</span>
-                  {selectedDate && <button className="btn-sm" onClick={() => setSelectedDate(null)}>Clear Filter</button>}
-                </div>
-                {(() => {
-                  const filtered = pettyCashHistory.filter(e => {
-                    if (selectedDate) {
-                      const nd = e.date.split('-').reverse().join('-');
-                      if (e.date !== selectedDate && nd !== selectedDate) return false;
-                    }
-                    if (pettyMonthFilter) {
-                      const p = e.date.split('-');
-                      const em = p[0].length === 4 ? `${p[0]}-${p[1]}` : `${p[2]}-${p[1]}`;
-                      if (em !== pettyMonthFilter) return false;
-                    }
-                    return true;
-                  });
-                  if (filtered.length === 0) return <div style={{ fontSize: 12, color: 'var(--muted)', padding: 16, textAlign: 'center' }}>{selectedDate ? 'No transactions on this date' : 'No transactions yet'}</div>;
-                  return <>
-                    <div style={{ display: 'grid', gridTemplateColumns: '90px 110px 1fr 80px 100px', gap: 8, padding: '8px 12px', background: 'var(--row-hover)', borderRadius: '8px 8px 0 0', fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                      <div>Date</div>
-                      <div>Receipt #</div>
-                      <div>Description</div>
-                      <div>Category</div>
-                      <div style={{ textAlign: 'right' }}>Amount</div>
-                    </div>
-                    <div style={{ maxHeight: 400, overflowY: 'auto' }}>
-                    {filtered.map((e, i) => (
-                      <div key={`${e.date}-${e.amount}-${i}`}
-                        onClick={() => setPettyDetail(e)}
-                        style={{ display: 'grid', gridTemplateColumns: '90px 110px 1fr 80px 100px', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 11, cursor: 'pointer', transition: 'background .1s', alignItems: 'center' }}
-                        onMouseEnter={e => (e.currentTarget.style.background = 'var(--row-hover)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                        <div style={{ color: 'var(--text-sub)' }}>{e.date}</div>
-                        <div style={{ color: 'var(--text-sub)', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.receiptNo || '—'}</div>
-                        <div style={{ fontWeight: 500, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.description}</div>
-                        <div><span className="badge badge-gray" style={{ fontSize: 9 }}>{e.category || '—'}</span></div>
-                        <div style={{ textAlign: 'right', fontWeight: 700, color: e.type === 'topup' ? '#2E6B4F' : '#A32A22' }}>{e.type === 'topup' ? '+' : '-'}{formatCurrency(e.amount)}</div>
+              <DataTable<PettyCashEntry>
+                title="Petty Cash Transactions"
+                reportOverride={buildFinanceReport}
+                ariaLabel="Petty cash transactions"
+                exportName={`petty-cash${pettyMonthFilter ? '-' + pettyMonthFilter : ''}`}
+                rowKey={e => e.id || `${e.date}:${e.receiptNo}:${e.amount}`}
+                onRowClick={e => setPettyDetail(e)}
+                initialSort={{ key: 'date', dir: 'desc' }}
+                columns={[
+                  { key: 'date', label: 'Date', width: 110 },
+                  {
+                    key: 'type', label: 'Type', width: 95,
+                    render: (_, e) => <span className="fin-muted">{pettyMovementLabel(e)}</span>,
+                  },
+                  {
+                    key: 'status', label: 'Status', width: 145,
+                    render: (_, e) => {
+                      const status = pettyDisplayStatus(e);
+                      return <span className={`badge ${status === 'Approved' ? 'badge-green' : status === 'Rejected' ? 'badge-red' : 'badge-gold'}`}>{status}</span>;
+                    },
+                  },
+                  { key: 'description', label: 'Description' },
+                  { key: 'voucherReference', label: 'Voucher Reference', width: 155 },
+                  {
+                    key: 'category', label: 'Category', width: 130,
+                    render: v => v ? <span className="badge badge-gray">{String(v)}</span> : <span className="fin-muted">—</span>,
+                  },
+                  {
+                    key: 'receiptNo', label: 'Receipt #', width: 130,
+                    render: v => v ? String(v) : <span className="fin-muted">—</span>,
+                  },
+                  {
+                    key: 'custodian', label: 'Custodian', width: 140,
+                    render: v => v ? String(v) : <span className="fin-muted">—</span>,
+                  },
+                  {
+                    key: 'amount', label: 'Amount', numeric: true, align: 'right', width: 130,
+                    render: (_, e) => signedAmount(e.amount, e.type === 'topup'),
+                  },
+                  { key: 'department', label: 'Department', width: 130, hidden: true },
+                  {
+                    key: 'files', label: 'Files', width: 70, align: 'center',
+                    value: e => e.files?.length ?? 0, csv: e => e.files?.length ?? 0,
+                    render: (_, e) => e.files?.length || <span className="fin-muted">—</span>,
+                  },
+                  {
+                    key: 'actions', label: '', width: 150, sortable: false,
+                    value: () => '', csv: () => '',
+                    render: (_, e) => pettyStatus(e) === 'Pending Approval' && canApprovePetty ? (
+                      <div style={{ display: 'flex', gap: 4 }} onClick={event => event.stopPropagation()}>
+                        <button type="button" className="btn-sm btn-primary" onClick={() => void approvePetty(e)}>Approve</button>
+                        <button type="button" className="btn-sm btn-danger" onClick={() => setPettyDecision(e)}>Reject</button>
                       </div>
-                    ))}
-                    </div>
-                  </>;
-                })()}
-              </div>
+                    ) : null,
+                  },
+                ] satisfies DataTableColumn<PettyCashEntry>[]
+                }
+                rows={pettyRows}
+                totals={{ amount: signedAmount(Math.abs(pettyNet), pettyNet >= 0) }}
+                emptyMessage={selectedDate ? 'No transactions on this date' : 'No transactions yet'}
+              />
             </>
           )}
 
@@ -671,12 +1303,14 @@ export default function Finance() {
             <CalendarView
               moduleName="Finance"
               lsKey="fin_calendar"
+              events={calendarEvents}
+              onEventsChange={events=>setCalendarEvents(events as FinanceCalendarEvent[])}
               eventTypes={[
-                { type: 'Budget Review', color: '#2E6B4F', icon: '' },
-                { type: 'Payment Due', color: '#C53030', icon: '' },
-                { type: 'Audit', color: '#005172', icon: '' },
-                { type: 'Report', color: '#A85622', icon: '' },
-                { type: 'Petty Cash', color: '#0A3E56', icon: '' },
+                { type: 'Budget Review', color: '#2E6B4F' },
+                { type: 'Payment Due', color: '#A32A22' },
+                { type: 'Audit', color: '#005172' },
+                { type: 'Report', color: '#A85622' },
+                { type: 'Petty Cash', color: '#0A3E56' },
               ]}
               onDateClick={(date) => setSelectedDate(date)}
               extraEvents={pettyCashHistory.map(e => ({
@@ -691,139 +1325,165 @@ export default function Finance() {
           {/* ─── ACTIVITY ─── */}
           {view === 'activity' && (
             <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}> Finance Activity Log ({activities.length})</div>
-                <button className="btn-sm" onClick={() => printContent('Finance Activity Log',
-                  `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Department</th><th>Amount</th><th>User</th></tr></thead>
-                  <tbody>${activities.map(a => `<tr><td>${a.date}</td><td>${a.type}</td><td>${a.description}</td><td>${a.department}</td><td>${formatCurrency(a.amount)}</td><td>${a.user}</td></tr>`).join('')}</tbody></table>`)}></button>
-              </div>
+              {auditError && <p role="alert">The posted accounting and workflow activity could not be refreshed. Existing activity remains visible; refresh this page to retry.</p>}
+              <FinHead title="Finance Activity Log" count={activities.length}>
+                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                  if (!activities.length) return;
+                  printContent('Finance Activity Log',
+                    `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Department</th><th>Amount</th><th>User</th></tr></thead>
+                    <tbody>${activities.map(a => `<tr><td>${a.date}</td><td>${a.type}</td><td>${a.description}</td><td>${a.department}</td><td>${formatCurrency(a.amount)}</td><td>${a.user}</td></tr>`).join('')}</tbody></table>`);
+                }}>Print</button>
+              </FinHead>
 
-              {/* Summary Cards */}
-              <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
-                {[
-                  { icon: '', label: 'LPOs Created', value: activities.filter(a => a.type === 'LPO').length, color: '#005172' },
-                  { icon: '', label: 'Budget Actions', value: activities.filter(a => a.type === 'Budget').length, color: '#2E6B4F' },
-                  { icon: '', label: 'Payments', value: activities.filter(a => a.type === 'Payment').length, color: '#13262D' },
-                  { icon: '', label: 'Other Actions', value: activities.filter(a => !['LPO', 'Budget', 'Payment'].includes(a.type)).length, color: '#7A3B15' },
-                ].map(s => (
-                  <DashboardMetric key={s.label} className="stat-tile" style={{ borderTop: `3px solid ${s.color}` }}>
-                    <div className="stat-icon">{s.icon}</div>
-                    <div data-metric-value className="stat-val" style={{ color: s.color }}>{s.value}</div>
-                    <div data-metric-label className="stat-lbl">{s.label}</div>
-                  </DashboardMetric>
-                ))}
+              <DashboardMetricGrid>
+                <DashboardStat label="LPOs Created" value={activities.filter(a => a.type === 'LPO').length} />
+                <DashboardStat label="Budget Actions" value={activities.filter(a => a.type === 'Budget').length} />
+                <DashboardStat label="Payments" value={activities.filter(a => a.type === 'Payment').length} />
+                <DashboardStat label="Other Actions" value={activities.filter(a => !['LPO', 'Budget', 'Payment'].includes(a.type)).length} />
               </DashboardMetricGrid>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {activities.length === 0 ? <div className="placeholder"><div className="ph-title">No activity recorded yet</div></div>
-                : activities.map((a, i) => (
-                    <div key={`${a.id}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', borderRadius: 8, background: 'var(--row-hover)', border: '1px solid var(--border)', fontSize: 11 }}>
-                      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: 1 }}>
-                        <span style={{ fontSize: 18 }}>{a.type === 'Budget' ? '' : a.type === 'LPO' ? '' : a.type === 'Payment' ? '' : a.type === 'Invoice' ? '' : a.type === 'Subscription' ? '' : ''}</span>
-                        <div>
-                          <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{a.description}</div>
-                          <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{a.details}</div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexShrink: 0 }}>
-                        <span style={{ fontWeight: 700, color: a.type === 'Payment' ? '#2E6B4F' : 'var(--text-main)' }}>{a.amount > 0 ? formatCurrency(a.amount) : '—'}</span>
-                        <span style={{ color: 'var(--muted)' }}>{a.department}</span>
-                        <span style={{ color: 'var(--muted)', fontSize: 10 }}>{a.date}</span>
-                        <span style={{ color: 'var(--muted)', fontSize: 10 }}>{a.user}</span>
-                      </div>
-                    </div>
-                  ))}
-              </div>
+              <DataTable<FinanceActivity>
+                title="Activity Log"
+                ariaLabel="Finance activity log"
+                exportName="finance-activity"
+                initialSort={{ key: 'date', dir: 'desc' }}
+                columns={[
+                  { key: 'date', label: 'Date', width: 110 },
+                  { key: 'type', label: 'Type', width: 120, render: v => <span className="badge badge-gray">{String(v)}</span> },
+                  {
+                    key: 'description', label: 'Description',
+                    render: (_, a) => <>{a.description}{a.details && <div className="fin-sub">{a.details}</div>}</>,
+                  },
+                  { key: 'department', label: 'Department', width: 140 },
+                  {
+                    key: 'amount', label: 'Amount', numeric: true, align: 'right', width: 130,
+                    render: (_, a) => a.amount > 0 ? <strong>{formatCurrency(a.amount)}</strong> : <span className="fin-muted">—</span>,
+                  },
+                  { key: 'user', label: 'Recorded by', width: 150 },
+                ] satisfies DataTableColumn<FinanceActivity>[]
+                }
+                rows={activities}
+                emptyMessage="No activity recorded yet"
+              />
             </>
           )}
+          {view === 'event-finance' && <EventFinance />}
+          {/* Project budgets are prepared here as well as in the project: the
+              same engine, seen from the side that holds the money. */}
+          {view === 'project-budgets' && <ProjectFinanceQueue />}
           {view === 'finreq' && <FinanceRequestWorkflow />}
-          {view === 'lpos' && <LPOSystem />}
+          {view === 'lpos' && <LPOSystem embedded />}
           {view === 'lpo-mgmt' && <LPOManagementSystem />}
           {view === 'procurement' && <Procurement embedded />}
           {view === 'accounting' && <Accounting embedded />}
+          {view === 'vat' && <VATCompliance embedded />}
           {view === 'receivables' && <ReceivablesCenter />}
-          {view === 'payables' && <PayablesCenter />}
+          {view === 'payables' && <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {
+            acceptBudget(budget);
+            setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
+          }} />}
           {view === 'banking' && <BankingCenter />}
           {view === 'fixedassets' && <FixedAssetsCenter />}
           {view === 'statements' && <FinancialStatements />}
-        </div>
+          </FinanceReportScope>
       </div>
 
       {/* ─── FORMS ─── */}
       {showForm === 'budget' && (
-        <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept} onSave={(b) => {
-          if (editId) {
-            setBudgets(prev => prev.map(x => x.id === editId ? b : x));
-            setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: editId, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Adjustment', description: 'Budget updated', approvedBy: currentUser?.name || '' }, ...prev]);
-          } else {
-            const id = `BGT-${Date.now()}`;
-            setBudgets(prev => [{ ...b, id }, ...prev]);
-            setBudgetHistory(prev => [{ id: `BH-${Date.now()}-${prev.length}`, budgetId: id, date: today(), requestId: '', amount: b.totalAllocated, department: b.department, action: 'Allocation', description: 'Budget created', approvedBy: currentUser?.name || '' }, ...prev]);
-          }
-          setEditId(null); setShowForm(null); setBudgetFormDept(null);
-        }} onClose={() => { setShowForm(null); setEditId(null); setBudgetFormDept(null); }} />
+        <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept}
+          onSave={budget => void saveBudget(budget, editId || 'BGT-' + crypto.randomUUID())}
+          onClose={() => { setShowForm(null); setEditId(null); setBudgetFormDept(null); }} />
       )}
 
       {showForm === 'purchase' && (
-        <PurchaseForm editPurchase={editId ? purchaseReqs.find(p => p.id === editId) : null} onSave={(p) => {
-          if (editId) {
-            setPurchaseReqs(prev => prev.map(x => x.id === editId ? p : x));
+        <PurchaseForm editPurchase={editId ? purchaseReqs.find(p => p.id === editId) : null} onSave={async p => {
+          setPurchaseError('');
+          try {
+            const id = editId || nextFacRequestNo([...procPRs, ...purchaseReqs]);
+            const request = { ...p, id, requestedBy: p.requestedBy || currentUser?.name || currentUser?.username || '' };
+            const result = await apiJson<{ success: boolean }>('/api/data', {
+              method: 'POST', body: JSON.stringify({ table: FIN_TABLES.PURCHASES, data: purchaseCodec.toRow(request) }),
+            });
+            if (!result.success) throw new Error('The purchase request could not be saved.');
+            acceptPurchase(request);
             setEditId(null);
-          } else {
-            setPurchaseReqs(prev => [{ ...p, id: `PR-${String(purchaseReqs.length + 1).padStart(3, '0')}` }, ...prev]);
+            setShowForm(null);
+            addActivity('LPO', 'Purchase request saved: ' + p.itemName, p.department, p.totalCost, id + ' for ' + p.quantity + ' units');
+          } catch (error) {
+            setPurchaseError(error instanceof Error ? error.message : 'Unable to save this purchase.');
           }
-          setShowForm(null);
-          addActivity('LPO', `Purchase request created: ${p.itemName}`, p.department, p.totalCost, `${p.id} for ${p.quantity} units`);
         }} onClose={() => { setShowForm(null); setEditId(null); }} />
       )}
 
-      {showForm === 'petty-topup' && (
-        <PettyCashForm mode="topup" onSave={(entry) => {
-          setPettyCashBalance(prev => prev + entry.amount);
-          setPettyCashHistory(prev => [entry, ...prev]);
-          setShowForm(null);
-          addActivity('Budget', `Petty cash top up: ${formatCurrency(entry.amount)}`, 'Finance', entry.amount, `New balance: ${formatCurrency(pettyCashBalance + entry.amount)}`);
-        }} onClose={() => setShowForm(null)} />
-      )}
-
-      {showForm === 'petty-expense' && (
-        <PettyCashForm mode="expense" onSave={(entry) => {
-          if (entry.amount > pettyCashBalance) { alert('Insufficient petty cash balance!'); return; }
-          setPettyCashBalance(prev => prev - entry.amount);
-          setPettyCashHistory(prev => [entry, ...prev]);
-          setShowForm(null);
-          const dept = entry.department || 'Finance';
-          deductBudget(dept, entry.amount, `PC-${Date.now()}`, `Petty Cash: ${entry.description}`, currentUser?.name || '');
-          addActivity('Budget', `Petty cash expense: ${entry.description}`, dept, entry.amount, `Expense: ${entry.category} by ${currentUser?.name}`);
-        }} onClose={() => setShowForm(null)} />
-      )}
-
+      {(showForm==='petty-topup'||showForm==='petty-expense')&&<PettyCashForm
+        mode={showForm==='petty-topup'?'topup':'expense'}
+        existing={pettyCashHistory}
+        reconciledMonths={[...reconciledMonths]}
+        canApprove={canApprovePetty}
+        onSave={async entry=>{
+          await apiJson('/api/finance/petty-cash',{method:'POST',body:JSON.stringify(entry)});
+          const budgetRows=await apiJson<Record<string,unknown>[]>('/api/data?table=finance_budgets');
+          setBudgets(budgetRows.filter(r=>!r.isDeleted).map(budgetCodec.fromRow));
+          setShowForm(null);window.dispatchEvent(new Event('finance-records-changed'));
+        }} onClose={()=>setShowForm(null)}/>}
       {/* Petty Cash Detail */}
       {pettyDetail && (
         <div className="modal-overlay" style={{ cursor: 'default' }} onClick={() => setPettyDetail(null)}>
-          <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
+          <div className="form-window finance-entry-form" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
-              <div className="form-title"> Petty Cash Entry Details</div>
+              <div className="form-title">Petty Cash Entry Details</div>
               <button className="form-close" onClick={() => setPettyDetail(null)}>✕</button>
             </div>
             <div className="form-body">
               <DetailRow label="Date" value={pettyDetail.date} />
-              <DetailRow label="Type" value={pettyDetail.type === 'topup' ? 'Top Up' : 'Expense'} />
+              <DetailRow label="Type" value={pettyMovementLabel(pettyDetail)} />
+              {pettyDetail.voucherReference && <DetailRow label="Voucher Reference" value={pettyDetail.voucherReference} />}
               <DetailRow label="Amount" value={formatCurrency(pettyDetail.amount)} />
               <DetailRow label="Description" value={pettyDetail.description} />
               <DetailRow label="Category" value={pettyDetail.category || '—'} />
               <DetailRow label="Receipt No." value={pettyDetail.receiptNo || '—'} />
               <DetailRow label="Department" value={pettyDetail.department || '—'} />
+              <DetailRow label="Status" value={pettyDisplayStatus(pettyDetail)} />
+              <DetailRow label="Custodian" value={pettyDetail.custodian || '—'} />
+              <DetailRow label="Source" value={pettyDetail.fromVoucher ? 'Accounting voucher' : pettyDetail.source || (pettyDetail.type === 'topup' ? 'Bank replenishment' : '—')} />
+              <DetailRow label="Submitted By" value={pettyDetail.submittedBy || '—'} />
+              {pettyDetail.approvedBy && <DetailRow label="Approved By" value={`${pettyDetail.approvedBy}${pettyDetail.approvedDate ? ` · ${pettyDetail.approvedDate}` : ''}`} />}
+              {pettyDetail.rejectionReason && <DetailRow label="Rejection Reason" value={pettyDetail.rejectionReason} />}
               {pettyDetail.files && pettyDetail.files.length > 0 && (
-                <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: 4 }}>Attachments</div>
-                  {pettyDetail.files.map((f, i) => <div key={i} style={{ fontSize: 11, color: 'var(--text-main)' }}>📎 {f.name}</div>)}
+                <div className="fin-stack">
+                  <div className="form-label" style={{ margin: 0 }}>Attachments</div>
+                  <div className="fin-list">{pettyDetail.files.map((f, i) => <div key={i}>{f.name}</div>)}</div>
                 </div>
               )}
             </div>
           </div>
         </div>
       )}
+      {pettyError && <p className="fin-note" role="alert">{pettyError}</p>}
+      <ReasonDialog
+        open={Boolean(pettyDecision)}
+        title="Reject petty-cash expense"
+        label={`Reason for rejecting ${pettyDecision?.description || 'this expense'}`}
+        confirmLabel="Reject expense"
+        onClose={() => setPettyDecision(null)}
+        onSubmit={reason => {
+          const entry = pettyDecision;
+          setPettyDecision(null);
+          if (entry) void rejectPetty(entry, reason);
+        }}
+      />
+      <ReasonDialog
+        open={Boolean(budgetDecision)}
+        title="Return budget for revision"
+        label={`Why is ${budgetDecision?.department || 'this'} ${budgetDecision?.fiscalYear || ''} budget being returned?`}
+        confirmLabel="Return budget"
+        onClose={() => setBudgetDecision(null)}
+        onSubmit={reason => {
+          const entry = budgetDecision;
+          setBudgetDecision(null);
+          if (entry) void decideBudget(entry, 'reject', reason);
+        }}
+      />
     </div>
   );
 }
@@ -835,31 +1495,29 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
   const [totalAllocated, setTotalAllocated] = useState(String(editBudget?.totalAllocated ?? ''));
   const [description, setDescription] = useState(editBudget?.description || '');
   const [fiscalYear, setFiscalYear] = useState(editBudget?.fiscalYear || new Date().getFullYear());
-  const fiscalMonth = new Date().getMonth() + 1;
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const [filesB, setFilesB] = useState<Attachment[]>([]);
-  const [filesC, setFilesC] = useState<Attachment[]>([]);
+  const fiscalMonth = editBudget?.fiscalMonth ?? new Date().getMonth() + 1;
+  const [files, setFiles] = useState<Attachment[]>(editBudget?.files || []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!department || totalAllocated === '' || Number(totalAllocated) < 0) return;
+    if (!department || totalAllocated === '' || !Number.isFinite(Number(totalAllocated)) || Number(totalAllocated) < 0 || !Number.isInteger(fiscalYear) || fiscalYear < 1900 || fiscalYear > 9999) return;
     const amount = Number(totalAllocated);
     onSave({
       id: editBudget?.id || '', department, fiscalYear, fiscalMonth,
       totalAllocated: amount, usedAmount: editBudget?.usedAmount || 0,
       remainingAmount: amount - (editBudget?.usedAmount || 0) - (editBudget?.pendingAmount || 0),
       pendingAmount: editBudget?.pendingAmount || 0,
-      status: 'Active', description, attachmentName: '', attachmentData: '',
+      status: editBudget?.status || 'Active', description, attachmentName: '', attachmentData: '',
       createdBy: editBudget?.createdBy || '', createdAt: editBudget?.createdAt || today(),
       approvedBy: editBudget?.approvedBy || '', approvedAt: editBudget?.approvedAt || '',
-      files: [...files, ...filesB, ...filesC],
+      files: files,
     });
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editBudget ? ' Edit Budget' : ' Create Budget'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+      <div className="form-window finance-entry-form" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+        <div className="form-head"><div className="form-title">{editBudget ? 'Edit Budget' : 'Create Budget'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Department *</label>
@@ -869,7 +1527,7 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
               </select>
             </div>
             <div className="form-group"><label className="form-label">Total Allocated (AED) *</label>
-              <input className="form-input" type="number" min={0} step={1000} value={totalAllocated} onChange={e => setTotalAllocated(e.target.value)} />
+              <input className="form-input" type="number" min={0} step="0.01" value={totalAllocated} onChange={e => setTotalAllocated(e.target.value)} />
             </div>
           </div>
           <div className="form-row">
@@ -881,8 +1539,6 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
             <textarea className="form-input" value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Budget purpose and notes..." />
           </div>
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
-          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions">
             <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn-submit">{editBudget ? 'Update' : 'Create'} Budget</button>
@@ -904,14 +1560,12 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>(editPurchase?.priority || 'Medium');
   const [notes, setNotes] = useState(editPurchase?.notes || '');
   const [attachName, setAttachName] = useState(editPurchase?.attachments[0]?.name || '');
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const [filesB, setFilesB] = useState<Attachment[]>([]);
-  const [filesC, setFilesC] = useState<Attachment[]>([]);
+  const [files, setFiles] = useState<Attachment[]>(editPurchase?.files || []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!itemName || !quantity || !estimatedCost || !department) return;
-    const attachments = attachName ? [{ name: attachName, dataUrl: '' }] : [];
+    if (!itemName.trim() || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(estimatedCost) || estimatedCost <= 0 || !department) return;
+    const attachments = editPurchase?.attachments?.length ? editPurchase.attachments : attachName ? [{ name: attachName, dataUrl: '' }] : [];
     onSave({
       id: editPurchase?.id || '', itemName, description, quantity, estimatedCost,
       totalCost: quantity * estimatedCost, department, priority,
@@ -920,13 +1574,13 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
       requestedDate: editPurchase?.requestedDate || today(),
       approvedBy: editPurchase?.approvedBy || '',
       approvedDate: editPurchase?.approvedDate || '',
-      attachments, notes, files: [...files, ...filesB, ...filesC],
+      attachments, notes, files: files,
     });
   };
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
         <div className="form-head"><div className="form-title">{editPurchase ? ' Edit Purchase Request' : ' New Purchase Request'}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
@@ -940,7 +1594,7 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
           </div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Quantity *</label><input className="form-input" type="number" min={1} value={quantity} onChange={e => setQuantity(Number(e.target.value))} required /></div>
-            <div className="form-group"><label className="form-label">Est. Cost per Unit (AED) *</label><input className="form-input" type="number" min={0} step={10} value={estimatedCost || ''} onChange={e => setEstimatedCost(Number(e.target.value))} required /></div>
+            <div className="form-group"><label className="form-label">Est. Cost per Unit (AED) *</label><input className="form-input" type="number" min={0} step="0.01" value={estimatedCost || ''} onChange={e => setEstimatedCost(Number(e.target.value))} required /></div>
             <div className="form-group"><label className="form-label">Priority</label>
               <select className="form-select" value={priority} onChange={e => setPriority(e.target.value as any)}>
                 <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option>
@@ -956,8 +1610,6 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
           <div className="form-group"><label className="form-label"> Attachment (Quotation/Spec)</label><input className="form-input" value={attachName} onChange={e => setAttachName(e.target.value)} placeholder="File name..." /></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Justification, delivery address, etc." /></div>
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
-          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editPurchase ? 'Update' : 'Create'} Request</button></div>
         </form>
       </div>
@@ -965,29 +1617,191 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
   );
 }
 
+/* ── Petty Cash month-end reconciliation ── */
+function pettyMovementLabel(entry: PettyCashEntry) {
+  if (entry.fromVoucher) return entry.type === 'topup' ? 'Cash In' : 'Cash Out';
+  return entry.type === 'topup' ? 'Top Up' : 'Expense';
+}
+
+function pettyDisplayStatus(entry: PettyCashEntry) {
+  return entry.ledgerPosted === false && pettyStatus(entry) === 'Approved' ? 'Unposted' : pettyStatus(entry);
+}
+
+function PettyReconciliationPanel({ months, recons, canApprove, approved, openingBalance, onSignOff, onReopen }: {
+  months: string[];
+  recons: PettyCashReconciliation[];
+  canApprove: boolean;
+  approved: PettyCashEntry[];
+  openingBalance: number;
+  onSignOff: (month: string, countedCash: number, notes: string) => void;
+  onReopen: (month: string) => void;
+}) {
+  const [selected, setSelected] = useState(months[0] || today().slice(0, 7));
+  const [counted, setCounted] = useState('');
+  const [notes, setNotes] = useState('');
+  if (!months.length) return null;
+  const month = months.includes(selected) ? selected : months[0];
+  const record = recons.find(item => item.month === month);
+  const signedOff = Boolean(record?.signedOffBy && record.signedOffBy.trim());
+  const bookBalance = openingBalance + approved
+    .filter(entry => pettyMonthOf(entry.date) <= month)
+    .reduce((sum, entry) => sum + (entry.type === 'topup' ? entry.amount : -entry.amount), 0);
+  const countedValue = Number(counted);
+  const variance = counted === '' ? null : Math.round((countedValue - bookBalance) * 100) / 100;
+
+  return (
+    <div className="card-sm" style={{ padding: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: 12 }}>Month-end reconciliation</strong>
+        <select className="form-select pa-filter" style={{ maxWidth: 140 }} aria-label="Reconciliation month"
+          value={month} onChange={event => { setSelected(event.target.value); setCounted(''); setNotes(''); }}>
+          {months.map(item => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <span className={`badge ${signedOff ? 'badge-green' : 'badge-gold'}`}>
+          {signedOff ? `Signed off by ${record?.signedOffBy} · ${record?.signedOffDate}` : 'Open'}
+        </span>
+        <span className="fin-sub">Book balance {formatCurrency(bookBalance)}</span>
+        {signedOff && record && <span className="fin-sub">Counted {formatCurrency(record.countedCash)} · Variance {formatCurrency(record.difference)}</span>}
+        <span style={{ flex: 1 }} />
+        {signedOff && canApprove && (
+          <button type="button" className="btn-sm btn-outline" onClick={() => onReopen(month)}>Reopen month</button>
+        )}
+      </div>
+      {!signedOff && canApprove && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label className="form-label">Counted cash (AED)</label>
+            <input className="form-input" type="number" min={0} step="0.01" style={{ width: 150 }}
+              value={counted} onChange={event => setCounted(event.target.value)} />
+          </div>
+          <div className="form-group" style={{ margin: 0, flex: '1 1 220px' }}>
+            <label className="form-label">Notes</label>
+            <input className="form-input" value={notes} onChange={event => setNotes(event.target.value)} placeholder="Variance explanation (if any)" />
+          </div>
+          {variance !== null && (
+            <span className={`badge ${Math.abs(variance) < 0.01 ? 'badge-green' : 'badge-red'}`}>
+              Variance {formatCurrency(variance)}
+            </span>
+          )}
+          <button type="button" className="btn-sm btn-primary" disabled={counted === ''}
+            onClick={() => { onSignOff(month, countedValue, notes); setCounted(''); setNotes(''); }}>
+            Sign off {month}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Petty Cash Form ── */
-function PettyCashForm({ mode, onSave, onClose }: { mode: 'topup' | 'expense'; onSave: (e: PettyCashEntry) => void; onClose: () => void }) {
+function PettyCashForm({ mode, existing, reconciledMonths, canApprove, onSave, onClose }: {
+  mode: 'topup' | 'expense';
+  existing: PettyCashEntry[];
+  reconciledMonths: string[];
+  canApprove: boolean;
+  onSave: (e: PettyCashEntry) => Promise<void>;
+  onClose: () => void;
+}) {
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
   const [minimized, setMinimized] = useState(false);
   const [amount, setAmount] = useState(0);
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Office Supplies');
+  const [date, setDate] = useState(today());
+  const [custodian, setCustodian] = useState('');
+  const [source, setSource] = useState<'Bank replenishment' | 'Custodian reimbursement'>('Bank replenishment');
+  const [entryId] = useState(() => crypto.randomUUID());
+  const [ledgerAccountId, setLedgerAccountId] = useState('');
+  const [ledgerAccounts, setLedgerAccounts] = useState<{ id: string; code: string; name: string; type: string; isActive: number }[]>([]);
+  const [saveError, setSaveError] = useState(''), [saving, setSaving] = useState(false);
+  useEffect(() => {
+    apiJson<typeof ledgerAccounts>('/api/accounting?table=chart_of_accounts')
+      .then(accounts => {
+        setLedgerAccounts(accounts);
+        // Default the funding account to the bank when it exists, so a normal
+        // replenishment never starts on the petty-cash account itself.
+        if (mode === 'topup') {
+          setLedgerAccountId(previous => previous || accounts.find(a => a.id === PETTY_BANK_CODE && Number(a.isActive) === 1)?.id || '');
+        }
+      })
+      .catch(e => setSaveError(e.message));
+  }, [mode]);
+
   const [receiptNo, setReceiptNo] = useState('');
   const [department, setDepartment] = useState('');
   const [files, setFiles] = useState<Attachment[]>([]);
-  const [filesB, setFilesB] = useState<Attachment[]>([]);
-  const [filesC, setFilesC] = useState<Attachment[]>([]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const receiptFile = files[files.length - 1];
+  const receiptHash = receiptFile
+    ? `${String(receiptFile.name || '').toLowerCase()}|${receiptFile.size || 0}|${String(receiptFile.type || '').toLowerCase()}`
+    : '';
+  const monthClosed = reconciledMonths.includes(date.slice(0, 7));
+  const limit = mode === 'expense' ? pettyLimitFor(category) : PETTY_TRANSACTION_LIMIT;
+
+  /* Receipt capture: use the browser text detector when available (Chromium
+     Shape Detection), otherwise read a receipt number from the file name.
+     Either way the operator can always type/correct the number. */
+  useEffect(() => {
+    if (mode !== 'expense') return;
+    const file = files[files.length - 1];
+    if (!file) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const Detector = (window as unknown as { TextDetector?: new () => { detect: (source: CanvasImageSource) => Promise<{ rawValue?: string }[]> } }).TextDetector;
+        if (Detector && file.data) {
+          const image = new Image();
+          image.src = file.data;
+          await image.decode();
+          const blocks = await new Detector().detect(image);
+          const text = (blocks || []).map(block => block.rawValue || '').join(' ');
+          const match = /(?:receipt|invoice|inv|no\.?)[^\d]{0,8}(\d{3,10})/i.exec(text) || /\b(\d{4,10})\b/.exec(text);
+          if (match && !cancelled) setReceiptNo(previous => previous || match[1]);
+          return;
+        }
+        const match = /(\d{3,10})/.exec(String(file.name || ''));
+        if (match && !cancelled) setReceiptNo(previous => previous || match[1]);
+      } catch { /* detector unavailable — manual entry */ }
+    })();
+    return () => { cancelled = true; };
+  }, [files, mode]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError('');
     if (!amount || !description) return;
-    if (mode === 'expense' && !department) { alert('Please select a department'); return; }
-    onSave({ type: mode, amount, description, date: today(), category: mode === 'topup' ? 'Top Up' : category, receiptNo, department: mode === 'expense' ? department : undefined, files: [...files, ...filesB, ...filesC] });
+    if (mode === 'expense' && !department) { setSaveError('Please select a department.'); return; }
+    if (mode === 'topup' && !custodian.trim()) { setSaveError('Please name the custodian holding the float.'); return; }
+    if (date > today()) { setSaveError('The date cannot be in the future.'); return; }
+    if (monthClosed) { setSaveError('This month is reconciled and signed off. Reopen it before adding entries.'); return; }
+    if (mode === 'expense' && amount > limit) {
+      setSaveError(`This category is limited to AED ${limit.toLocaleString()} per transaction.`);
+      return;
+    }
+    if (mode === 'expense') {
+      const duplicate = findPettyDuplicate(existing, { id: entryId, type: 'expense', receiptNo, amount, receiptHash });
+      if (duplicate) {
+        setSaveError(`Duplicate receipt: already recorded on ${duplicate.date} as "${duplicate.description}".`);
+        return;
+      }
+    }
+    setSaving(true);
+    try {
+      await onSave({
+        id: entryId, ledgerAccountId, type: mode, amount, description, date,
+        category: mode === 'topup' ? 'Top Up' : category,
+        receiptNo, receiptHash: receiptHash || undefined,
+        department: mode === 'expense' ? department : undefined,
+        custodian: custodian.trim() || undefined,
+        source: mode === 'topup' ? source : undefined,
+        files,
+      });
+    } catch (e) { setSaveError((e as Error).message); } finally { setSaving(false); }
   };
 
   return (
     <div className="modal-overlay" style={{ cursor: 'default' }}>
-      <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
         <div className="form-head"><div className="form-title">{mode === 'topup' ? ' Petty Cash Top Up' : ' Record Expense'}</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
@@ -996,31 +1810,68 @@ function PettyCashForm({ mode, onSave, onClose }: { mode: 'topup' | 'expense'; o
         </div>
         {!minimized && (
         <form className="form-body" onSubmit={handleSubmit}>
-          <div className="form-group"><label className="form-label">Amount (AED) *</label><input className="form-input" type="number" min={1} step={10} value={amount || ''} onChange={e => setAmount(Number(e.target.value))} required /></div>
+          {saveError && <p role="alert">{saveError}</p>}
+          {monthClosed && <p role="alert">This month is reconciled and signed off. Reopen it before adding entries.</p>}
+          <div className="form-row">
+            <div className="form-group"><label className="form-label">Date *</label><input className="form-input" type="date" max={today()} value={date} onChange={e => setDate(e.target.value)} required /></div>
+            <div className="form-group"><label className="form-label">Amount (AED) *</label><input className="form-input" type="number" min={0.01} step="0.01" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} required /></div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">{mode === 'expense' ? 'Expense ledger account' : 'Funding account (bank or opening equity)'}</label>
+            <select required className="form-select" value={ledgerAccountId} onChange={e => setLedgerAccountId(e.target.value)}>
+              <option value="">Select ledger account</option>
+              {ledgerAccounts
+                .filter(a => Number(a.isActive) === 1
+                  && a.id !== PETTY_CASH_CODE
+                  && (mode === 'expense' ? a.type === 'Expense' : ['Asset', 'Equity'].includes(a.type)))
+                .map(a => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
+            </select>
+            <div className="fin-sub">
+              {mode === 'topup'
+                ? 'Use 1010 — Bank Account for a normal replenishment (or an equity account for an opening float). The petty-cash account 1050 cannot fund itself.'
+                : 'Expenses post to an expense account. Add accounts in Accounting → Chart of Accounts.'}
+            </div>
+          </div>
           <div className="form-group"><label className="form-label">Description *</label><input className="form-input" value={description} onChange={e => setDescription(e.target.value)} required placeholder={mode === 'topup' ? 'Source of funds' : 'What was purchased?'} /></div>
-          {mode === 'expense' && (
-            <div className="form-row">
+          <div className="form-row">
+            <div className="form-group"><label className="form-label">Custodian {mode === 'topup' ? '*' : ''}</label>
+              <input className="form-input" list="petty-custodian-list" value={custodian} onChange={e => setCustodian(e.target.value)} placeholder="Float holder" />
+              <datalist id="petty-custodian-list">{USERS.map(user => <option key={user.username} value={user.name} />)}</datalist>
+            </div>
+            {mode === 'topup' ? (
+              <div className="form-group"><label className="form-label">Source</label>
+                <select className="form-select" value={source} onChange={e => setSource(e.target.value as typeof source)}>
+                  <option value="Bank replenishment">Bank replenishment</option>
+                  <option value="Custodian reimbursement">Custodian reimbursement</option>
+                </select>
+              </div>
+            ) : (
               <div className="form-group"><label className="form-label">Department *</label>
                 <select className="form-select" value={department} onChange={e => setDepartment(e.target.value)} required>
                   <option value="">Select Dept</option>
                   {ORG_DEPARTMENTS_FINANCE.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
-              <div className="form-group"><label className="form-label">Category</label>
-                <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
-                  <option value="Office Supplies">Office Supplies</option><option value="Transport">Transport</option>
-                  <option value="Meals">Meals</option><option value="Maintenance">Maintenance</option><option value="Other">Other</option>
-                </select>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
           {mode === 'expense' && (
-            <div className="form-group"><label className="form-label">Receipt No.</label><input className="form-input" value={receiptNo} onChange={e => setReceiptNo(e.target.value)} /></div>
+            <>
+              <div className="form-row">
+                <div className="form-group"><label className="form-label">Category</label>
+                  <select className="form-select" value={category} onChange={e => setCategory(e.target.value)}>
+                    {PETTY_CATEGORIES.map(item => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                  <div className="fin-sub">Limit AED {PETTY_CATEGORY_LIMITS[category].toLocaleString()} · max AED {PETTY_TRANSACTION_LIMIT.toLocaleString()} per transaction</div>
+                </div>
+                <div className="form-group"><label className="form-label">Receipt No.</label><input className="form-input" value={receiptNo} onChange={e => setReceiptNo(e.target.value)} placeholder="Scanned or typed" /></div>
+              </div>
+              <div className="fin-sub" style={{ marginBottom: 8 }}>
+                {canApprove ? 'You can approve this expense immediately.' : 'This expense will be sent to a Finance manager for approval.'}
+              </div>
+            </>
           )}
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <FileUpload files={filesB} setFiles={setFilesB} color="#005172" />
-          <FileUpload files={filesC} setFiles={setFilesC} color="#005172" />
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{mode === 'topup' ? 'Top Up' : 'Record Expense'}</button></div>
+          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" disabled={saving || monthClosed} className="btn-submit">{mode === 'topup' ? 'Top Up' : (canApprove ? 'Record Expense' : 'Submit for Approval')}</button></div>
         </form>
         )}
       </div>
