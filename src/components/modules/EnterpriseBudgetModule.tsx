@@ -1,11 +1,20 @@
-﻿'use client';
+'use client';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { DataTable } from '@/components/ui/DataTable';
 import { Badge } from '@/components/ui/Badge';
 import { BackButton } from '@/components/ui/Breadcrumbs';
 import { sanitizeRichHtml } from '@/lib/crypto';
-import type { FinanceBudget } from '@/types';
+import { useServerDataset } from '@/lib/use-server-dataset';
+import { hasOrganizationAccess, inDepartment } from '@/lib/access-policy';
+import { FIN_TABLES } from '@/lib/finance-datasets';
+import {
+  BUDGET_PLAN_LS_KEY, budgetPlanCodec, canonicalBudgetDept,
+  type BudgetPlan, type BudgetPlanApproval, type BudgetPlanItem,
+} from '@/lib/budget-plan';
 
 const fc = (n: number) => 'AED ' + n.toLocaleString('en-AE');
 const uid = () => `BGT-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -17,52 +26,12 @@ const BUDGET_TYPES = ['Annual Budget', 'Operational Budget', 'Capital (CAPEX)', 
 const PERIODS = ['Monthly', 'Quarterly', 'Half-Yearly', 'Annual'];
 const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP'];
 
-interface BudgetItem {
-  id: string;
-  code: string;
-  category: string;
-  name: string;
-  description: string;
-  quantity: number;
-  unit: string;
-  unitPrice: number;
-  totalAmount: number;
-  priority: 'Low' | 'Medium' | 'High' | 'Critical';
-}
-
-interface ApprovalLog {
-  step: string;
-  approver: string;
-  action: 'Pending' | 'Approved' | 'Rejected' | 'Returned';
-  comment: string;
-  date: string;
-}
-
-interface EnterpriseBudget {
-  id: string;
-  title: string;
-  year: number;
-  type: string;
-  department: string;
-  costCenter: string;
-  employeeName: string;
-  employeeId: string;
-  manager: string;
-  period: string;
-  currency: string;
-  status: 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Returned';
-  items: BudgetItem[];
-  justification: string;
-  documents: { name: string; data: string; type: string }[];
-  approvalLog: ApprovalLog[];
-  createdAt: string;
-  updatedAt: string;
-  submittedAt?: string;
-}
-
-const LS_KEY = 'enterprise_budgets';
-const load = (): EnterpriseBudget[] => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch { return []; } };
-const save = (d: EnterpriseBudget[]) => { try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch {} };
+/* The plan shape belongs to src/lib/budget-plan.ts, because that is exactly
+   what the server keeps in finance_budgets.data. Aliasing the old names here
+   keeps the screen honest about the stored record instead of inventing its own. */
+type BudgetItem = BudgetPlanItem;
+type ApprovalLog = BudgetPlanApproval;
+type EnterpriseBudget = BudgetPlan;
 
 const GLASS_CARD = {
   borderRadius: 4,
@@ -74,49 +43,20 @@ const GLASS_CARD = {
 
 const sc = (s: string) => s === 'Approved' ? '#2E6B4F' : s === 'Rejected' ? '#A32A22' : s === 'Submitted' ? '#C98A1B' : s === 'Returned' ? '#C46A35' : '#6B7280';
 
-const FINANCE_BUDGETS_KEY = 'fin_budgets_v2';
-const syncToFinanceBudget = (b: EnterpriseBudget) => {
-  const total = b.items.reduce((s, i) => s + i.totalAmount, 0);
-  const existing: FinanceBudget[] = JSON.parse(localStorage.getItem(FINANCE_BUDGETS_KEY) || '[]');
-  const idx = existing.findIndex(fb => fb.id === b.id);
-  const entry: FinanceBudget = {
-    id: b.id,
-    department: b.department,
-    fiscalYear: b.year,
-    fiscalMonth: new Date().getMonth() + 1,
-    totalAllocated: total,
-    usedAmount: existing[idx]?.usedAmount || 0,
-    remainingAmount: total - (existing[idx]?.usedAmount || 0),
-    pendingAmount: existing[idx]?.pendingAmount || 0,
-    status: b.status === 'Approved' ? 'Active' : 'Frozen',
-    description: b.title,
-    createdBy: b.employeeName,
-    createdAt: b.submittedAt || b.createdAt,
-    approvedBy: b.status === 'Approved' ? (b.approvalLog.find(l => l.action === 'Approved')?.approver || '') : '',
-    approvedAt: b.status === 'Approved' ? now() : '',
-    attachmentName: '',
-    attachmentData: '',
-  };
-  if (idx >= 0) existing[idx] = entry;
-  else existing.unshift(entry);
-  try { localStorage.setItem(FINANCE_BUDGETS_KEY, JSON.stringify(existing)); } catch {}
-};
-
 /* statusBadge â†’ shared ui/Badge (single status-color map) */
 const statusBadge = (s: string) => <Badge status={s} />;
 
 const approvalSteps = ['Employee', 'Line Manager', 'Department Head', 'Finance', 'CEO / Director'];
 
-export default function EnterpriseBudgetModule({ noHeader, department }: { noHeader?: boolean; department?: string }) {
+export default function EnterpriseBudgetModule({ noHeader, department, listTable = false }: { noHeader?: boolean; department?: string; listTable?: boolean }) {
   const { currentUser } = useERP();
-  const [budgets, setBudgets] = useState<EnterpriseBudget[]>(load);
+  const { rows: budgets, setRows: setBudgets, syncError } = useServerDataset<EnterpriseBudget>(
+    FIN_TABLES.BUDGETS, BUDGET_PLAN_LS_KEY, [], budgetPlanCodec);
   const [view, setView] = useState<'list' | 'form' | 'detail'>('list');
   const [current, setCurrent] = useState<EnterpriseBudget | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-
-  useEffect(() => { save(budgets); }, [budgets]);
 
   /* â”€â”€â”€ Form state â”€â”€â”€ */
   const [title, setTitle] = useState('');
@@ -143,12 +83,19 @@ export default function EnterpriseBudgetModule({ noHeader, department }: { noHea
   const [itemPrice, setItemPrice] = useState(0);
 
 
-  const dept = department || currentUser?.dept || '';
+  /* One department vocabulary for the whole register: the screen is opened as
+     "Event Management" or "Asset Management", but the rows are filed under the
+     department the staff records use, so Events reads its own budget back. */
+  const dept = canonicalBudgetDept(department || currentUser?.dept || '');
+  /* An embedded department screen stays on that department's plans even when
+     Finance opens it; only the central register widens to the whole company. */
+  const seesEveryDepartment = !department
+    && (hasOrganizationAccess(currentUser) || inDepartment(currentUser, 'Finance', 'Accounting'));
   const costCenters: Record<string, string> = {
-    Finance: 'CC-FIN', Marketing: 'CC-MKT', 'Human Resources': 'CC-HR', IT: 'CC-IT',
-    'Asset Management': 'CC-AST', Projects: 'CC-PRJ', Training: 'CC-TRN',
+    Finance: 'CC-FIN', Marketing: 'CC-MKT', HR: 'CC-HR', IT: 'CC-IT',
+    Assets: 'CC-AST', Projects: 'CC-PRJ', Training: 'CC-TRN',
     Administration: 'CC-ADM', Strategy: 'CC-STR', Exploration: 'CC-EXP',
-    Destination: 'CC-DEST', Services: 'CC-SRV',
+    Destination: 'CC-DEST', Services: 'CC-SRV', Events: 'CC-EVT',
   };
   const costCenter = costCenters[dept] || 'CC-GEN';
 
@@ -259,7 +206,6 @@ export default function EnterpriseBudgetModule({ noHeader, department }: { noHea
     };
     if (editId) setBudgets(prev => prev.map(b => b.id === editId ? budget : b));
     else setBudgets(prev => [budget, ...prev]);
-    syncToFinanceBudget(budget);
     setView('list');
   };
 
@@ -277,12 +223,7 @@ export default function EnterpriseBudgetModule({ noHeader, department }: { noHea
     else if (action === 'Returned') newStatus = 'Returned';
     else if (approvedCount >= approvalSteps.length - 1) newStatus = 'Approved';
     else newStatus = 'Submitted';
-    setBudgets(prev => {
-      const updated = prev.map(x => x.id === budgetId ? { ...x, status: newStatus, approvalLog: newLog, updatedAt: now() } : x);
-      const target = updated.find(x => x.id === budgetId);
-      if (target) syncToFinanceBudget(target);
-      return updated;
-    });
+    setBudgets(prev => prev.map(x => x.id === budgetId ? { ...x, status: newStatus, approvalLog: newLog, updatedAt: now() } : x));
   };
 
   /* â”€â”€â”€ Formatted rich text helpers â”€â”€â”€ */
@@ -293,33 +234,45 @@ export default function EnterpriseBudgetModule({ noHeader, department }: { noHea
 
   /* â”€â”€â”€ Filtered budget list â”€â”€â”€ */
   const filtered = useMemo(() => {
-    let list = budgets.filter(b => b.department === dept);
+    /* A department prepares its own plan; Finance and the organisation manager
+       read the whole register, because signing budgets off is their job. */
+    let list = seesEveryDepartment ? budgets : budgets.filter(b => b.department === dept);
     if (search) list = list.filter(b => b.title.toLowerCase().includes(search.toLowerCase()) || b.id.toLowerCase().includes(search.toLowerCase()));
     if (filterStatus) list = list.filter(b => b.status === filterStatus);
     return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [budgets, dept, search, filterStatus]);
+  }, [budgets, dept, search, filterStatus, seesEveryDepartment]);
 
   {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• RENDER â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+
+  useFinanceReport(() => {
+    if (view === 'detail' && current) return financeReport('Budget ' + current.title, current.items, [
+      ['Code', 'code'], ['Item', 'name'], ['Category', 'category'], ['Quantity', 'quantity'],
+      ['Unit', 'unit'], ['Unit Price', 'unitPrice'], ['Total', 'totalAmount'], ['Priority', 'priority'],
+    ]);
+    return financeReport('Department Budget Requests', filtered, [
+      ['Budget', 'id'], ['Title', 'title'], ['Year', 'year'], ['Department', 'department'], ['Period', 'period'],
+      ['Currency', 'currency'], ['Amount', row => row.items.reduce((sum, item) => sum + item.totalAmount, 0)], ['Status', 'status'],
+    ]);
+  });
 
   if (view === 'list') {
     return (
       <div className="module-content">
         {!noHeader && <ModuleHeader moduleId="budget-management" />}
-        <div style={{ ...GLASS_CARD, marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>Enterprise Budget</div>
-              <div style={{ fontSize: 10, color: '#8A8670' }}>Create and manage departmental budgets</div>
-            </div>
-            <button className="btn-sm btn-primary" onClick={handleNew}>+ New Budget</button>
+        {syncError && (
+          <div className="badge badge-red" style={{ display: 'block', padding: 8, marginBottom: 12, textAlign: 'left', fontWeight: 400 }}>
+            The server refused this budget: {syncError}. The plan stays in this browser until Finance accepts it.
           </div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <input className="form-input" style={{ flex: 1, padding: '6px 10px', fontSize: 11 }} placeholder="Search by title or number..." value={search} onChange={e => setSearch(e.target.value)} />
-            <select className="form-select" style={{ width: 140, padding: '6px 8px', fontSize: 11 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+        )}
+        <div style={{ ...GLASS_CARD, marginBottom: 16 }}>
+          <PageActionBar title="Enterprise Budget" count={filtered.length}>
+            <ActionSearch value={search} onChange={setSearch} placeholder="Search title or number…" />
+            <select className="form-select pa-filter" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} aria-label="Filter budgets by status">
               <option value="">All Status</option>
               {['Draft', 'Submitted', 'Approved', 'Rejected', 'Returned'].map(s => <option key={s}>{s}</option>)}
             </select>
-          </div>
+            <button className="btn-primary btn-sm" onClick={handleNew}>+ New Budget</button>
+          </PageActionBar>
           {/* Summary Stats */}
           {filtered.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 14 }}>
@@ -336,7 +289,27 @@ export default function EnterpriseBudgetModule({ noHeader, department }: { noHea
               ))}
             </div>
           )}
-          {filtered.length === 0 ? (
+          {listTable ? <DataTable
+            title="Budget Register"
+            rows={filtered}
+            columns={[
+              { key: 'id', label: 'Budget ID' },
+              { key: 'title', label: 'Title', render: (_, row) => <button className="btn-sm btn-ghost" onClick={() => handleView(row)}>{row.title}</button> },
+              { key: 'year', label: 'Year' },
+              { key: 'period', label: 'Period' },
+              { key: 'type', label: 'Type' },
+              { key: 'itemCount', label: 'Items', value: row => row.items.length, numeric: true, align: 'right' },
+              { key: 'grandTotal', label: 'Total (AED)', value: grandTotalOf, render: (_, row) => fc(grandTotalOf(row)), numeric: true, align: 'right' },
+              { key: 'status', label: 'Status', render: (_, row) => statusBadge(row.status) },
+              { key: 'actions', label: 'Actions', sortable: false, render: (_, row) => (
+                <button className="btn-sm" onClick={() => handleEdit(row)}>Edit</button>
+              ) },
+            ]}
+            searchable={false}
+            defaultDense
+            exportSection="Services Portal"
+            emptyMessage={search || filterStatus ? 'No matching budgets found.' : 'No budgets yet. Use New Budget to create one.'}
+          /> : filtered.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px 0', fontSize: 12, color: '#8A8670' }}>
               {search || filterStatus ? 'No matching budgets found.' : 'No budgets yet. Click "+ New Budget" to create one.'}
             </div>
