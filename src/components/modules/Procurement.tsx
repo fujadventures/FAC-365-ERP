@@ -1,14 +1,22 @@
 'use client';
+import WorkflowPaymentForm from '@/components/modules/WorkflowPaymentForm';
+import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
+import { financeReport, useFinanceReport, ReportDownloads } from '@/components/reports/FinanceReportDownloads';
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import { useState, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
+import { nextFacRequestNo } from '@/lib/request-number';
 import { SUPPLIERS, ORG_DEPARTMENTS_FINANCE as STATIC_ORG_DEPARTMENTS_FINANCE } from '@/data/finance';
 import { useAdminDeptNames } from '@/hooks/useAdminDepts';
 import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { ModuleSubNav } from '@/components/ui/ModuleSubNav';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { ReasonDialog } from '@/components/ui/ReasonDialog';
+import { filterByQuery } from '@/lib/search-filter';
 
 
 interface Quotation {
@@ -30,6 +38,7 @@ interface LineItem {
 }
 
 interface PR {
+  bankAccountId?: string;
   id: string;
   dept: string;
   requester: string;
@@ -54,6 +63,14 @@ interface PR {
   lpoNumber: string;
   lpoDate: string;
   lpoTotal: number;
+  /* The signed order Finance uploaded, so the person who asked for the purchase
+     can read exactly what the vendor was told. */
+  lpoAttachment?: string;
+  lpoAttachmentName?: string;
+  lpoUploadedBy?: string;
+  lpoUploadedDate?: string;
+  lpoSentTo?: string;
+  lpoSentAt?: string;
   deliveryNote: string;
   grnRef: string;
   goodsStatus: string;
@@ -75,17 +92,9 @@ interface PR {
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 
-const LS_KEY = 'procurement_v1';
-
-const load = (): PR[] => {
-  if (typeof window === 'undefined') return [];
-  try { const d = localStorage.getItem(LS_KEY); return d ? JSON.parse(d) : []; } catch { return []; }
-};
-const save = (d: PR[]) => {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch (e) { console.error('Procurement save failed:', e); alert('Storage full. Remove old attachments or limit file sizes.'); }
-};
-
-const fc = (n: number) => 'AED ' + n.toLocaleString('en-AE');
+/* localStorage is only the recovery mirror: useFinanceWorkflow owns the read,
+   the write and the server sync, so dropped legacy migrations are safe. */
+const fc = (n: number) => Number.isFinite(n) ? 'AED ' + n.toLocaleString('en-AE') : '—';
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
@@ -106,14 +115,26 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
   const isFinance = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
   const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
-  const [data, setData] = useState<PR[]>(load);
+  const {rows:data,setRows:setData,error:storageError,refresh:refreshWorkflow}=useFinanceWorkflow<PR>('procurement','procurement_v1');
   const [tab, setTab] = useState('dashboard');
+  const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState<'' | 'new' | 'quotations' | 'lpo' | 'invoice'>('');
   const [editId, setEditId] = useState<string | null>(null);
-  const [viewId, setViewId] = useState<string | null>(null);
+  const [paymentTarget,setPaymentTarget]=useState<string|null>(null);
+  const [viewId, setViewId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const id = new URLSearchParams(window.location.search).get('request');
+    return data.some(request => request.id === id &&
+      (isManager || isFinance || request.requester === currentUser?.username)) ? id : null;
+  });
   const [detailTab, setDetailTab] = useState('info');
+  const [actionError, setActionError] = useState('');
+  const [reasonPrompt, setReasonPrompt] = useState<{
+    title: string; label: string; confirmLabel: string; tone?: 'primary' | 'danger';
+    onSubmit: (value: string) => void;
+  } | null>(null);
 
-  const persist = (d: PR[]) => { setData(d); save(d); };
+  const persist = (d: PR[]) => { setData(d); };
 
   const updatePR = (id: string, upd: Partial<PR>) => persist(data.map(p => p.id === id ? { ...p, ...upd } : p));
 
@@ -123,6 +144,14 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
   const pendingLpo = useMemo(() => data.filter(p => p.status === 'LPO Generated'), [data]);
   const pendingInvoice = useMemo(() => data.filter(p => p.status === 'Invoice Submitted' && !p.invoiceVerified), [data]);
   const pendingPayment = useMemo(() => data.filter(p => p.status === 'Invoice Verified'), [data]);
+
+  /* One search box on the action line filters the queue on screen and its export. */
+  const shownMyReqs = useMemo(() => filterByQuery(myReqs, query), [myReqs, query]);
+  const shownMgr = useMemo(() => filterByQuery(pendingMgr, query), [pendingMgr, query]);
+  const shownFin = useMemo(() => filterByQuery(pendingFin, query), [pendingFin, query]);
+  const shownLpos = useMemo(() => filterByQuery(data.filter(p => p.lpoNumber), query), [data, query]);
+  const shownInvoices = useMemo(() => filterByQuery(data.filter(p => p.status === 'Invoice Submitted' || p.status === 'Invoice Verified'), query), [data, query]);
+  const shownPayments = useMemo(() => filterByQuery(data.filter(p => p.status === 'Paid' || p.status === 'Closed'), query), [data, query]);
 
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: '' },
@@ -146,26 +175,34 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
   ];
   const navTab = financeTabs.some(t => t.id === tab) ? 'finance' : tab;
 
+  useFinanceReport(() => {
+    const queues = { myreqs: shownMyReqs, approvals: shownMgr, finreview: shownFin, lpos: shownLpos, invoices: shownInvoices, payments: shownPayments };
+    const queue = queues[tab as keyof typeof queues] ?? filterByQuery(isFinance || isManager ? data : myReqs, query);
+    return financeReport('Procurement - ' + (tabs.find(item => item.id === tab)?.label.split(' (')[0] || 'Requests'), queue, [
+      ['Request', 'id'], ['Department', 'dept'], ['Requester', 'requesterName'], ['Date', 'date'],
+      ['Items', row => row.items?.map(item => item.name).join(', ')], ['Estimated', 'totalEstimated'],
+      ['Priority', 'priority'], ['Status', 'status'],
+    ]);
+  }, tab !== 'my-budget');
+
   const viewReq = data.find(p => p.id === viewId);
 
   return (
     <div className={embedded ? '' : 'module-content'}>
       {!embedded && <ModuleHeader moduleId="procurement" />}
-      <nav className="module-nav module-tabs">
-        {tabs.map(t => (
-          <button key={t.id} className={`module-nav-btn${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </nav>
-      
+      <ModuleSubNav label="Procurement screens" tabs={tabs} active={tab}
+        onSelect={id => setTab(id as typeof tab)} />
+      <>{storageError && <p role="alert">{storageError} <button className="btn-sm" onClick={()=>void refreshWorkflow()}>Refresh records</button></p>}<PageActionBar>
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search requests, dept, requester…" />
+        <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('new'); }}>+ New Purchase Requisition</button>
+      </PageActionBar></>
+
       <div id="module-body">
 
         {/* ─── DASHBOARD ─── */}
         {tab === 'dashboard' && (
           <DashboardSurface><div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <DepartmentKpiDeck department="Procurement" sources={{requests:isManager||isFinance?data:myReqs}}/>
-            <button className="btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => { setEditId(null); setShowForm('new'); }}> + New Purchase Requisition</button>
             {data.length > 0 && <MoreAnalysis summary="More analysis">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {data.slice(0, 10).map(p => (
@@ -195,12 +232,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {/* ─── MY REQUESTS ─── */}
         {tab === 'myreqs' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="flex-between">
-              <div className="section-label"> My Purchase Requisitions</div>
-              <button className="btn-primary btn-sm" onClick={() => { setEditId(null); setShowForm('new'); }}> + New</button>
-            </div>
-            {myReqs.length === 0 && <div className="empty-state"><div className="empty-title">No requests yet</div></div>}
-            {myReqs.map(p => (
+            {shownMyReqs.length === 0 && <div className="empty-state"><div className="empty-title">No requests yet</div></div>}
+            {shownMyReqs.map(p => (
               <div key={p.id} className="card-sm" style={{ cursor: 'pointer', fontSize: 12 }} onClick={() => setViewId(p.id)}>
                 <div className="flex-between">
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -226,8 +259,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {tab === 'approvals' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="section-label"> Pending Manager Approval</div>
-            {pendingMgr.length === 0 && <div className="empty-state"><div className="empty-title">No pending approvals</div></div>}
-            {pendingMgr.map(p => (
+            {shownMgr.length === 0 && <div className="empty-state"><div className="empty-title">No pending approvals</div></div>}
+            {shownMgr.map(p => (
               <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
                 <div className="flex-between">
                   <div><strong>{p.id}</strong> · {p.dept} · {p.requesterName} · {fc(p.totalEstimated)}</div>
@@ -243,8 +276,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 </div>
                 <div className="flex-between" style={{ marginTop: 8 }}>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { const sel = p.quotations.find(q => q.selected); if (!sel) { alert('Select a preferred quotation'); return; } updatePR(p.id, { status: 'Finance Review', mgrApproval: 'Approved', mgrApprovedBy: currentUser?.name || '', mgrComment: '' }); }}>Approve</button>
-                    <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => { const c = prompt('Rejection reason:'); if (c !== null) updatePR(p.id, { status: 'Rejected', mgrApproval: 'Rejected', mgrComment: c || '' }); }}>Reject</button>
+                    <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { const sel = p.quotations.find(q => q.selected); if (!sel) { setActionError(`Select a preferred quotation for ${p.id} before approving.`); return; } setActionError(''); updatePR(p.id, { status: 'Finance Review', mgrApproval: 'Approved', mgrApprovedBy: currentUser?.name || '', mgrComment: '' }); }}>Approve</button>
+                    <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject request', label: `Why is ${p.id} being rejected?`, confirmLabel: 'Reject', onSubmit: c => updatePR(p.id, { status: 'Rejected', mgrApproval: 'Rejected', mgrComment: c }) })}>Reject</button>
                   </div>
                   <select className="form-select" style={{ fontSize: 10, padding: '2px 6px' }} value={p.quotations.find(q => q.selected)?.id || ''} onChange={e => { const qid = e.target.value; updatePR(p.id, { quotations: p.quotations.map(q => ({ ...q, selected: q.id === qid })), selectedVendor: p.quotations.find(q => q.id === qid)?.vendor || '' }); }}>
                     <option value="">Select vendor...</option>
@@ -260,8 +293,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {tab === 'finreview' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="section-label"> Finance Review</div>
-            {pendingFin.length === 0 && <div className="empty-state"><div className="empty-title">No items pending finance review</div></div>}
-            {pendingFin.map(p => (
+            {shownFin.length === 0 && <div className="empty-state"><div className="empty-title">No items pending finance review</div></div>}
+            {shownFin.map(p => (
               <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
                 <div className="flex-between">
                   <div><strong>{p.id}</strong> · {p.dept} · {p.requesterName} · Selected: {p.selectedVendor || '—'} · {fc(p.totalEstimated)}</div>
@@ -270,8 +303,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.justification.slice(0, 120)}</div>
                 <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
                   <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('lpo'); }}>Generate LPO</button>
-                  <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => { const c = prompt('Reason:'); if (c !== null) updatePR(p.id, { status: 'Rejected', finApproval: 'Rejected', finComment: c || '' }); }}>Reject</button>
-                  <button className="btn-sm" onClick={() => { const c = prompt('Request more info:'); if (c !== null) updatePR(p.id, { status: 'Manager Approval', finComment: c || '' }); }}>Request Revision</button>
+                  <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject request', label: `Why is ${p.id} being rejected?`, confirmLabel: 'Reject', onSubmit: c => updatePR(p.id, { status: 'Rejected', finApproval: 'Rejected', finComment: c }) })}>Reject</button>
+                  <button className="btn-sm" onClick={() => setReasonPrompt({ title: 'Request revision', label: `What does ${p.id} need before Finance can proceed?`, confirmLabel: 'Send back', tone: 'primary', onSubmit: c => updatePR(p.id, { status: 'Manager Approval', finComment: c }) })}>Request Revision</button>
                 </div>
               </div>
             ))}
@@ -282,8 +315,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {tab === 'lpos' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="section-label"> LPO Management</div>
-            {data.filter(p => p.lpoNumber).length === 0 && <div className="empty-state"><div className="empty-title">No LPOs generated yet</div></div>}
-            {data.filter(p => p.lpoNumber).map(p => (
+            {shownLpos.length === 0 && <div className="empty-state"><div className="empty-title">No LPOs generated yet</div></div>}
+            {shownLpos.map(p => (
               <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
                 <div className="flex-between">
                   <div><strong>{p.lpoNumber}</strong> · {p.dept} · {p.selectedVendor} · {fc(p.lpoTotal)}</div>
@@ -295,7 +328,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 {p.status === 'LPO Generated' && (
                   <div className="flex-between" style={{ marginTop: 8 }}>
                     <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Awaiting goods receipt</span>
-                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => { const dn = prompt('Delivery Note/GRN ref:'); if (dn) updatePR(p.id, { status: 'Goods Received', deliveryNote: dn, grnRef: dn }); }}>Confirm Goods Received</button>
+                    <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Confirm goods received', label: 'Delivery note / GRN reference', confirmLabel: 'Confirm receipt', tone: 'primary', onSubmit: dn => updatePR(p.id, { status: 'Goods Received', deliveryNote: dn, grnRef: dn }) })}>Confirm Goods Received</button>
                   </div>
                 )}
                 {p.status === 'Goods Received' && (
@@ -313,8 +346,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {tab === 'invoices' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="section-label"> Invoice Verification</div>
-            {data.filter(p => p.status === 'Invoice Submitted' || p.status === 'Invoice Verified').length === 0 && <div className="empty-state"><div className="empty-title">No invoices to verify</div></div>}
-            {data.filter(p => p.status === 'Invoice Submitted' || p.status === 'Invoice Verified').map(p => (
+            {shownInvoices.length === 0 && <div className="empty-state"><div className="empty-title">No invoices to verify</div></div>}
+            {shownInvoices.map(p => (
               <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
                 <div className="flex-between">
                   <div><strong>{p.lpoNumber}</strong> · {p.selectedVendor} · Invoice: {p.invoiceNumber} · {fc(p.invoiceAmount + p.invoiceVat)}</div>
@@ -326,17 +359,14 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 {p.status === 'Invoice Submitted' && (
                   <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
                     <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => updatePR(p.id, { status: 'Invoice Verified', invoiceVerified: true })}>Verify & Approve Payment</button>
-                    <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => { const c = prompt('Reason:'); if (c !== null) updatePR(p.id, { status: 'Goods Received', finComment: c || '' }); }}>Reject Invoice</button>
+                    <button className="btn-sm" style={{ background: '#A32A22', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject invoice', label: `Why is invoice ${p.invoiceNumber || ''} being rejected?`, confirmLabel: 'Reject invoice', onSubmit: c => updatePR(p.id, { status: 'Goods Received', finComment: c }) })}>Reject Invoice</button>
                   </div>
                 )}
                 {p.status === 'Invoice Verified' && (
                   <div className="flex-between" style={{ marginTop: 8 }}>
                     <span style={{ fontSize: 11, color: '#2E6B4F' }}>Invoice verified — ready for payment</span>
                     <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => {
-                      const pv = prompt('Payment Voucher:'); if (!pv) return;
-                      const pm = prompt('Payment Method (Bank Transfer/Cheque/Cash):') || 'Bank Transfer';
-                      const ref = prompt('Transaction Reference:') || '—';
-                      updatePR(p.id, { status: 'Paid', paymentVoucher: pv, paymentDate: today(), paymentMethod: pm, paymentRef: ref, paidAmount: p.invoiceAmount + p.invoiceVat, closedDate: today() });
+                      setPaymentTarget(p.id);
                     }}>Record Payment</button>
                   </div>
                 )}
@@ -349,8 +379,8 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         {tab === 'payments' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div className="section-label"> Payment History</div>
-            {data.filter(p => p.status === 'Paid' || p.status === 'Closed').length === 0 && <div className="empty-state"><div className="empty-title">No payments recorded</div></div>}
-            {data.filter(p => p.status === 'Paid' || p.status === 'Closed').map(p => (
+            {shownPayments.length === 0 && <div className="empty-state"><div className="empty-title">No payments recorded</div></div>}
+            {shownPayments.map(p => (
               <div key={p.id} className="card-sm" style={{ fontSize: 12 }}>
                 <div className="flex-between">
                   <div><strong>{p.lpoNumber}</strong> · {p.selectedVendor} · Voucher: {p.paymentVoucher}</div>
@@ -373,17 +403,15 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
       {/* ─── DETAIL MODAL ─── */}
       {viewId && viewReq && (
         <div className="modal-overlay" onClick={() => setViewId(null)}>
-          <div className="form-window" style={{ width: 700, maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
+          <div className="form-window finance-entry-form" style={{ width: 700, maxHeight: '90vh' }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title"> {viewReq.id} — {viewReq.dept}</div>
               <button className="form-close" onClick={() => setViewId(null)}>✕</button>
             </div>
             <div className="form-body">
-              <nav className="module-nav module-tabs" style={{ marginBottom: 12 }}>
-                {['info', 'quotations', 'lpo', 'tracking'].map(t => (
-                  <button key={t} className={`module-nav-btn${detailTab === t ? ' active' : ''}`} style={{ fontSize: 11 }} onClick={() => setDetailTab(t)}>{t}</button>
-                ))}
-              </nav>
+              <ModuleSubNav label="Request detail screens"
+                tabs={[{ id: 'info', label: 'Info' }, { id: 'quotations', label: 'Quotations' }, { id: 'lpo', label: 'LPO' }, { id: 'tracking', label: 'Tracking' }]}
+                active={detailTab} onSelect={id => setDetailTab(id as typeof detailTab)} />
               {detailTab === 'info' && (
                 <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div className="flex-between"><strong>Requester:</strong> <span>{viewReq.requesterName}</span></div>
@@ -426,6 +454,22 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                     <div className="flex-between"><strong>Total:</strong> <span style={{ fontWeight: 700 }}>{fc(viewReq.lpoTotal)}</span></div>
                     <div className="flex-between"><strong>Delivery Note:</strong> <span>{viewReq.deliveryNote || '—'}</span></div>
                     <div className="flex-between"><strong>GRN Ref:</strong> <span>{viewReq.grnRef || '—'}</span></div>
+                    {viewReq.lpoAttachment ? (
+                      <div className="flex-between" style={{ alignItems: 'center' }}>
+                        <strong>Signed LPO</strong>
+                        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <a className="btn btn-sm btn-outline" href={viewReq.lpoAttachment} download={viewReq.lpoAttachmentName || `${viewReq.lpoNumber}.pdf`}>Download</a>
+                          <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+                            uploaded by {viewReq.lpoUploadedBy || '—'} on {viewReq.lpoUploadedDate || '—'}
+                          </span>
+                        </span>
+                      </div>
+                    ) : <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>The signed LPO has not been uploaded by Finance yet.</div>}
+                    {viewReq.lpoSentTo ? (
+                      <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+                        Issued to the supplier at <strong>{viewReq.lpoSentTo}</strong> on {viewReq.lpoSentAt}.
+                      </div>
+                    ) : null}
                   </> : <div className="empty-title">LPO not yet generated</div>}
                 </div>
               )}
@@ -461,9 +505,13 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
       )}
 
       {/* ─── NEW REQUISITION FORM ─── */}
+      {paymentTarget&&<WorkflowPaymentForm onClose={()=>setPaymentTarget(null)} onSave={payment=>{
+        const record=data.find(p=>p.id===paymentTarget);if(!record)return;
+        updatePR(record.id,{...payment,status:'Paid',paidAmount:record.invoiceAmount+record.invoiceVat,closedDate:today()});setPaymentTarget(null);
+      }}/>}
       {showForm === 'new' && <NewRequisitionForm editPR={editId ? data.find(p => p.id === editId) : null} onSave={(pr) => {
         if (editId) { persist(data.map(p => p.id === editId ? pr : p)); }
-        else { persist([{ ...pr, id: `PR-${Date.now()}`, status: 'Draft', quotations: [], singleSourceJustification: '', singleSourceApproved: false, mgrApproval: 'Pending', mgrApprovedBy: '', mgrComment: '', selectedVendor: '', finApproval: 'Pending', finApprovedBy: '', finComment: '', lpoNumber: '', lpoDate: '', lpoTotal: 0, deliveryNote: '', grnRef: '', goodsStatus: '', invoiceNumber: '', invoiceDate: '', invoiceAmount: 0, invoiceVat: 0, invoiceFile: '', invoiceVerified: false, paymentVoucher: '', paymentDate: '', paymentMethod: '', paymentRef: '', paidAmount: 0, closedDate: '', attachments: [] }, ...data]); }
+        else { persist([{ ...pr, id: nextFacRequestNo(data), status: 'Draft', quotations: [], singleSourceJustification: '', singleSourceApproved: false, mgrApproval: 'Pending', mgrApprovedBy: '', mgrComment: '', selectedVendor: '', finApproval: 'Pending', finApprovedBy: '', finComment: '', lpoNumber: '', lpoDate: '', lpoTotal: 0, deliveryNote: '', grnRef: '', goodsStatus: '', invoiceNumber: '', invoiceDate: '', invoiceAmount: 0, invoiceVat: 0, invoiceFile: '', invoiceVerified: false, paymentVoucher: '', paymentDate: '', paymentMethod: '', paymentRef: '', paidAmount: 0, closedDate: '', attachments: [] }, ...data]); }
         setShowForm(''); setEditId(null);
       }} onClose={() => { setShowForm(''); setEditId(null); }} />}
 
@@ -484,6 +532,20 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
         updatePR(editId, { status: 'Invoice Submitted', invoiceNumber: invNo, invoiceDate: today(), invoiceAmount: invAmt, invoiceVat: vat });
         setShowForm(''); setEditId(null);
       }} onClose={() => { setShowForm(''); setEditId(null); }} />}
+      {actionError && <p role="alert" className="fin-note">{actionError}</p>}
+      <ReasonDialog
+        open={Boolean(reasonPrompt)}
+        title={reasonPrompt?.title || 'Confirm'}
+        label={reasonPrompt?.label || 'Reason'}
+        confirmLabel={reasonPrompt?.confirmLabel || 'Confirm'}
+        tone={reasonPrompt?.tone || 'danger'}
+        onClose={() => setReasonPrompt(null)}
+        onSubmit={value => {
+          const cb = reasonPrompt?.onSubmit;
+          setReasonPrompt(null);
+          cb?.(value);
+        }}
+      />
     </div>
   );
 }
@@ -503,7 +565,7 @@ function NewRequisitionForm({ editPR, onSave, onClose }: { editPR?: PR | null; o
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!dept || !requiredDate || !justification || items.some(i => !i.name)) return;
+    if (!dept || !requiredDate || !justification.trim() || !items.length || items.some(i => !i.name.trim() || !Number.isFinite(i.qty) || i.qty <= 0 || !Number.isFinite(i.unitPrice) || i.unitPrice < 0)) return;
     const nowStr = now();
     onSave({
       id: editPR?.id || '', dept, requester: currentUser?.username || '', requesterName: currentUser?.name || '',
@@ -534,7 +596,7 @@ function NewRequisitionForm({ editPR, onSave, onClose }: { editPR?: PR | null; o
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
         <div className="form-head">
           <div className="form-title">{editPR ? ' Edit Requisition' : ' New Purchase Requisition'}</div>
           <button className="form-close" onClick={onClose}>✕</button>
@@ -577,8 +639,8 @@ function NewRequisitionForm({ editPR, onSave, onClose }: { editPR?: PR | null; o
               <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <input className="form-input" style={{ width: 140, fontSize: 11 }} placeholder="Item name" value={it.name} onChange={e => updateItem(i, { name: e.target.value })} required />
                 <input className="form-input" style={{ width: 120, fontSize: 11 }} placeholder="Description" value={it.description} onChange={e => updateItem(i, { description: e.target.value })} />
-                <input type="number" min={1} className="form-input" style={{ width: 60, fontSize: 11 }} placeholder="Qty" value={it.qty || ''} onChange={e => updateItem(i, { qty: Number(e.target.value) || 0 })} />
-                <input type="number" min={0} step={10} className="form-input" style={{ width: 100, fontSize: 11 }} placeholder="Unit price" value={it.unitPrice || ''} onChange={e => updateItem(i, { unitPrice: Number(e.target.value) || 0 })} />
+                <input type="number" min={1} className="form-input" style={{ width: 60, fontSize: 11 }} placeholder="Qty" required value={it.qty || ''} onChange={e => updateItem(i, { qty: Number(e.target.value) || 0 })} />
+                <input type="number" min={0} step="0.01" className="form-input" style={{ width: 100, fontSize: 11 }} placeholder="Unit price" required value={it.unitPrice || ''} onChange={e => updateItem(i, { unitPrice: Number(e.target.value) || 0 })} />
                 <span style={{ fontSize: 11, fontWeight: 600 }}>{fc(it.qty * it.unitPrice)}</span>
                 {items.length > 1 && <button type="button" style={{ background: 'none', border: 'none', color: '#A32A22', cursor: 'pointer', fontSize: 14 }} onClick={() => setItems(prev => prev.filter((_, j) => j !== i))}>✕</button>}
               </div>
@@ -614,7 +676,7 @@ function QuotationsForm({ pr, onSave, onClose }: { pr: PR; onSave: (q: Quotation
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 640 }} onClick={e => e.stopPropagation()}>
         <div className="form-head"><div className="form-title"> Upload Quotations — {pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <div className="form-body">
           <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 12 }}>Upload at least 3 supplier quotations. Requirement: {filled}/3</div>
@@ -678,7 +740,7 @@ function LPOGenerateForm({ pr, onSave, onClose }: { pr: PR; onSave: (lpoNum: str
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 600 }} onClick={e => e.stopPropagation()}>
         <div className="form-head"><div className="form-title"> Generate LPO — {pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <div className="form-body">
           <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -713,7 +775,7 @@ function LPOGenerateForm({ pr, onSave, onClose }: { pr: PR; onSave: (lpoNum: str
           </div>
           <div className="form-actions">
             <button className="btn-cancel" onClick={onClose}>Cancel</button>
-            <button className="btn-submit" onClick={() => onSave(lpoNum, grandTotal)}> Generate LPO & Send to Supplier</button>
+            <button className="btn-submit" onClick={() => onSave(lpoNum, grandTotal)}> Generate LPO</button>
           </div>
         </div>
       </div>
@@ -729,7 +791,7 @@ function InvoiceForm({ pr, onSave, onClose }: { pr: PR; onSave: (invNo: string, 
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="form-window" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
+      <div className="form-window finance-entry-form" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
         <div className="form-head"><div className="form-title"> Submit Invoice — {pr.lpoNumber || pr.id}</div><button className="form-close" onClick={onClose}>✕</button></div>
         <div className="form-body">
           <div className="form-group"><label className="form-label">LPO Reference</label><div style={{ padding: '6px 0', fontWeight: 600 }}>{pr.lpoNumber || '—'}</div></div>

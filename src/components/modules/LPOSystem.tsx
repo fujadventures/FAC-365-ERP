@@ -78,6 +78,10 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<{ name: string; data: string; type: string } | null>(null);
+  /* One busy flag and one message for the two document actions, so a slow
+     email cannot be double-clicked and a refusal is shown where it happened. */
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [createForm, setCreateForm] = useState({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' });
   const counterRef = useRef(0);
   const [loading, setLoading] = useState(false);
@@ -180,29 +184,57 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
     }catch(e){setCreateError((e as Error).message);}finally{setLoading(false);}
   };
 
-  const handleUpload = () => {
+  /* One server call records the document on the LPO, on the requisition that
+     raised it - Request Management or Procurement - and brings the Finance
+     approval stamp onto the order. Doing it here in three places was how the
+     requisition ended up saying "no LPO attached" under an uploaded order. */
+  const handleUpload = async () => {
     if (!selected || !uploadFile || !currentUser) return;
-    const updated: LPORecord = {
-      ...selected,
-      status: 'Uploaded',
-      attachmentName: uploadFile.name,
-      attachmentData: uploadFile.data,
-      attachmentType: uploadFile.type,
-      uploadedBy: currentUser.name,
-      uploadedDate: now(),
-    };
-    const list = records.map(r => r.id === selected.id ? updated : r);
-    write(list);
-    updateWorkflowRequest(selected.requestId, {
-      lpoAttachment: uploadFile.data,
-      lpoAttachmentName: uploadFile.name,
-      lpoUploadedBy: currentUser.name,
-      lpoUploadedDate: now(),
-      status: 'LPO Available for Download',
-    });
-    addNotification({ message: `Signed LPO "${uploadFile.name}" uploaded for "${selected.requestTitle}" — awaiting supplier invoice from employee`, user: currentUser.username, read: false, date: now(), requestId: selected.requestId });
-    notifyEmployee(`LPO uploaded for "${selected.requestTitle}" — please upload supplier invoice`, selected.requestSubmittedBy, selected.requestId);
-    setUploadFile(null);
+    setBusy(true); setActionError('');
+    try {
+      const saved = await apiJson<{
+        lpoNumber: string; financeApproval: string;
+        requisition: { kind: string; id: string } | null;
+      }>('/api/finance/lpo/document', {
+        method: 'POST',
+        body: JSON.stringify({ lpoId: selected.id, file: uploadFile }),
+      });
+      await refreshWorkflow();
+      addNotification({
+        message: `Signed LPO "${uploadFile.name}" attached to ${saved.lpoNumber}`
+          + (saved.requisition ? ` and to its ${saved.requisition.kind === 'procurement' ? 'procurement requisition' : 'request'}` : '')
+          + ` — Finance approval: ${saved.financeApproval}.`,
+        user: currentUser.username, read: false, date: now(), requestId: selected.requestId,
+      });
+      notifyEmployee(`LPO uploaded for "${selected.requestTitle}" — you can download it and please upload the supplier invoice`, selected.requestSubmittedBy, selected.requestId);
+      addAuditLog({ user: currentUser.username, action: 'LPO Document Uploaded', module: 'LPO', ip: '127.0.0.1' });
+      setUploadFile(null);
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /* The vendor is sent the order by Finance, to the address registered in
+     Payables - never to a typed-in address. */
+  const handleSendToSupplier = async () => {
+    if (!selected) return;
+    setBusy(true); setActionError('');
+    try {
+      const sent = await apiJson<{ lpoNumber: string; sentTo: string; sentAt: string }>(
+        '/api/finance/lpo/send', { method: 'POST', body: JSON.stringify({ lpoId: selected.id }) },
+      );
+      await refreshWorkflow();
+      addNotification({
+        message: `Purchase order ${sent.lpoNumber} was emailed to the supplier (${sent.sentTo}) on ${sent.sentAt}.`,
+        user: currentUser?.username || '', read: false, date: now(), requestId: selected.requestId,
+      });
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const notifyEmployee = (msg: string, username: string, reqId: string) => {
@@ -398,8 +430,32 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                       reader.onload = () => setUploadFile({ name: f.name, data: reader.result as string, type: f.type });
                       reader.readAsDataURL(f);
                     }} />
-                    <button className="btn btn-sm btn-primary" disabled={!uploadFile} onClick={handleUpload}>Upload Signed LPO</button>
+                    <button className="btn btn-sm btn-primary" disabled={!uploadFile || busy} onClick={handleUpload}>{busy ? 'Saving…' : 'Upload Signed LPO'}</button>
                   </div>
+                )}
+
+                {/* Issued to the vendor: recorded against the supplier's Payables
+                    address, and visible here so nobody re-sends it by hand. */}
+                {selected.sentTo ? (
+                  <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-sub)' }}>
+                    Sent to supplier <strong>{selected.sentTo}</strong> on {selected.sentAt} by {selected.sentBy}
+                    {isFinance && (
+                      <button className="btn btn-sm btn-ghost" style={{ marginLeft: 8 }} disabled={busy} onClick={handleSendToSupplier}>
+                        {busy ? 'Sending…' : 'Send again'}
+                      </button>
+                    )}
+                  </div>
+                ) : isFinance && selected.attachmentData ? (
+                  <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button className="btn btn-sm btn-primary" disabled={busy} onClick={handleSendToSupplier}>
+                      {busy ? 'Sending…' : `Send LPO to ${selected.supplier || 'supplier'}`}
+                    </button>
+                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Emails the signed order to the supplier address held in Payables.</span>
+                  </div>
+                ) : null}
+
+                {!!actionError && (
+                  <div className="badge badge-red" style={{ display: 'block', marginTop: 10, padding: 8, textAlign: 'left', fontWeight: 400 }}>{actionError}</div>
                 )}
               </div>
 

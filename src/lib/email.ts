@@ -5,12 +5,20 @@ function decodePassword(encoded: string): string {
   try { return decodeURIComponent(encoded); } catch { return encoded; }
 }
 
+export interface EmailAttachment {
+  filename: string;
+  /** base64 data URL or raw base64 content. */
+  content: string;
+  contentType?: string;
+}
+
 export interface EmailPayload {
   to: string[];
   subject: string;
   html: string;
   cc?: string[];
   bcc?: string[];
+  attachments?: EmailAttachment[];
 }
 
 const config = {
@@ -57,6 +65,7 @@ export async function sendEmail(payload: EmailPayload): Promise<{ success: boole
       bcc: payload.bcc?.join(', '),
       subject: payload.subject,
       html: payload.html,
+      ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
     });
     return { success: true };
   } catch (err: any) {

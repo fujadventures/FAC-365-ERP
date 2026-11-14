@@ -286,6 +286,7 @@ export interface LPO {
   uploadedDate?: string;
   notes?: string;
   requestSubmittedBy?: string;
+  lpoSentTo?: string; lpoSentAt?: string; lpoSentBy?: string; sentTo?: string; sentAt?: string; sentBy?: string;
 }
 
 export interface BudgetItem {
