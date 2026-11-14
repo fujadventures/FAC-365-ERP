@@ -1,39 +1,23 @@
 'use client';
+import {apiJson} from '@/lib/api-client';
+import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { BudgetChoiceSummary, type RequestBudgetChoice } from '@/components/modules/RequestBudgetChoice';
 import type { LPO } from '@/types';
 import { DashboardMetric, DashboardMetricGrid } from "@/components/ui/DashboardPrimitives";
-
-
-interface LPORecord {
-  id: string;
-  lpoNumber: string;
-  requestId: string;
-  requestTitle: string;
-  supplier: string;
-  amount: number;
-  vat: number;
-  totalAmount: number;
-  status: 'Draft' | 'Generated' | 'Uploaded';
-  attachmentName: string;
-  attachmentData: string;
-  attachmentType: string;
-  createdBy: string;
-  createdByName: string;
-  createdDate: string;
-  generatedBy: string;
-  generatedDate: string;
-  uploadedBy: string;
-  uploadedDate: string;
-  notes: string;
-  dept: string;
-  requestSubmittedBy: string;
-}
+import type { LPORecord } from '@/lib/lpo-store';
+import { lpoToRecord, recordToLPO } from '@/lib/lpo-store';
+import { ReportDownloads, financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 
 interface FinWfRequest {
+  _version?:number;
+  lpoGeneratedBy?:string; lpoGeneratedDate?:string; lpoAttachment?:string; lpoAttachmentName?:string; lpoUploadedBy?:string; lpoUploadedDate?:string;
+  budgetChoice?: RequestBudgetChoice;
   id: string;
   type: string;
   title: string;
@@ -44,6 +28,7 @@ interface FinWfRequest {
   dept: string;
   supplier: string;
   supplierCompany: string;
+  vendorName?: string;
   estimatedAmount: number;
   lpoNumber: string;
   lastUpdated: string;
@@ -53,64 +38,43 @@ interface FinWfRequest {
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 
-const LS_KEY = 'fin_lpo_system_v1';
 const WF_KEY = 'fin_wf_reqs_v2';
-const LEGACY_LS_KEY = 'fin_lpos_v2';
-
-const load = (): LPORecord[] => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch { return []; } };
-const save = (d: LPORecord[]) => { try { localStorage.setItem(LS_KEY, JSON.stringify(d)); } catch {} };
+/** The LPO screen used to keep its own browser-only list before the shared store. */
+const PREVIOUS_LS_KEY = 'fin_lpo_system_v1';
 
 const loadWorkflowReqs = (): FinWfRequest[] => { try { return JSON.parse(localStorage.getItem(WF_KEY) || '[]'); } catch { return []; } };
 const saveWorkflowReqs = (d: FinWfRequest[]) => { try { localStorage.setItem(WF_KEY, JSON.stringify(d)); } catch {} };
 
-const loadLegacy = (): LPO[] => { try { return JSON.parse(localStorage.getItem(LEGACY_LS_KEY) || '[]'); } catch { return []; } };
-const saveLegacy = (d: LPO[]) => { try { localStorage.setItem(LEGACY_LS_KEY, JSON.stringify(d)); } catch {} };
+const loadPreviousRecords = (): LPORecord[] => {
+  try {
+    const raw = localStorage.getItem(PREVIOUS_LS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as LPORecord[]) : [];
+  } catch { return []; }
+};
 
-const legacyToRecord = (l: LPO): LPORecord => ({
-  id: `legacy-${l.id}`,
-  lpoNumber: l.id,
-  requestId: l.id,
-  requestTitle: l.description || l.category || l.id,
-  supplier: l.supplier,
-  amount: l.amount,
-  vat: 0,
-  totalAmount: l.amount,
-  status: l.paymentStatus === 'Paid' ? 'Uploaded' : (l.status === 'Approved' ? 'Generated' : l.status === 'Rejected' ? 'Generated' : 'Draft'),
-  attachmentName: l.attachments?.[0]?.name || (l.files?.[0]?.name ?? ''),
-  attachmentData: l.attachments?.[0]?.dataUrl || '',
-  attachmentType: '',
-  createdBy: l.createdBy || '',
-  createdByName: l.createdBy || '',
-  createdDate: l.date,
-  generatedBy: l.approvedByManager || '',
-  generatedDate: '',
-  uploadedBy: l.approvedByFinance || '',
-  uploadedDate: l.closedDate,
-  notes: `Manager: ${l.managerApproval} | Finance: ${l.financeApproval} | Payment: ${l.paymentStatus}`,
-  dept: l.dept,
-  requestSubmittedBy: '',
-});
-
-const fc = (n: number) => 'AED ' + n.toLocaleString('en-AE');
+/* Records reach this screen from the LPO store, the Requests module and the
+   procurement workflow, and none of them guarantees a number. A missing amount
+   reads as zero here rather than taking the page down. */
+const fc = (n: number | null | undefined) => 'AED ' + (Number.isFinite(Number(n)) ? Number(n) : 0).toLocaleString('en-AE');
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = { Draft: 'badge-gray', Generated: 'badge-blue', Uploaded: 'badge-green' };
   return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
 };
 
-export default function LPOSystem() {
-  const { currentUser, addNotification, addAuditLog } = useERP();
+export default function LPOSystem({ embedded }: { embedded?: boolean }) {
+  const { currentUser, addNotification, addAuditLog, lpoData, adminSet, deleteLPO } = useERP();
   const isFinance = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
-  const [records, setRecords] = useState<LPORecord[]>(() => {
-    const newRecs = load();
-    const legacyRecs = loadLegacy().map(legacyToRecord);
-    const existingIds = new Set(newRecs.map(r => r.id));
-    return [...newRecs, ...legacyRecs.filter(r => !existingIds.has(r.id))];
-  });
+  // One store for every LPO screen: the server-backed lpos table (context
+  // dataset), with the LPO document fields carried alongside the ledger ones.
+  const {rows:sharedRequests,setRows:setSharedRequests,error:workflowError,refresh:refreshWorkflow}=useFinanceWorkflow<FinWfRequest>('requests',WF_KEY);
+  const records = useMemo(() => lpoData.map(lpoToRecord), [lpoData]);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'all' | 'generated' | 'uploaded'>('all');
   const [statusFilter, setStatusFilter] = useState('');
-  const [selected, setSelected] = useState<LPORecord | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<{ name: string; data: string; type: string } | null>(null);
@@ -118,11 +82,34 @@ export default function LPOSystem() {
   const counterRef = useRef(0);
   const [loading, setLoading] = useState(false);
 
+  const selected = useMemo(() => records.find(r => r.id === selectedId) ?? null, [records, selectedId]);
+
+  const write = (next: LPORecord[]) => {
+    const byId = new Map(lpoData.map(l => [l.id, l]));
+    adminSet('lpoData', next.map(r => recordToLPO(r, byId.get(r.id))));
+  };
+
+  // Records created while the screen was browser-only move into the shared
+  // store; the old key is cleared once every one of them exists there.
+  useEffect(() => {
+    const previous = loadPreviousRecords();
+    if (!previous.length) return;
+    const known = new Set(lpoData.map(l => l.id));
+    const missing = previous.filter(r => !known.has(r.id));
+    if (!missing.length) { try { localStorage.removeItem(PREVIOUS_LS_KEY); } catch {} return; }
+    const byId = new Map(lpoData.map(l => [l.id, l]));
+    adminSet('lpoData', [
+      ...missing.map(r => recordToLPO(r, byId.get(r.id))),
+      ...lpoData,
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lpoData]);
+
   const workflowReqs = useMemo(() => {
-    const all = loadWorkflowReqs();
-    const existingLpoRefs = new Set(records.filter(r => !r.id.startsWith('legacy-')).map(r => r.requestId));
+    const all = sharedRequests;
+    const existingLpoRefs = new Set(records.map(r => r.requestId));
     return all.filter(r => r.status === 'Approved' && !existingLpoRefs.has(r.id));
-  }, [records]);
+  }, [records, sharedRequests]);
 
   const filtered = useMemo(() => {
     let list = records;
@@ -133,47 +120,64 @@ export default function LPOSystem() {
     return list.sort((a, b) => b.createdDate.localeCompare(a.createdDate));
   }, [records, tab, search, statusFilter]);
 
-  const updateWorkflowRequest = (requestId: string, updates: Record<string, any>) => {
-    const wfReqs = loadWorkflowReqs();
-    const idx = wfReqs.findIndex(r => r.id === requestId);
-    if (idx === -1) return;
-    const updated = { ...wfReqs[idx], ...updates, lastUpdated: now() };
-    updated.history = [{ action: 'LPO Generated from LPO System', user: currentUser?.username || '', userName: currentUser?.name || '', date: now(), details: `LPO ${updates.lpoNumber} created and uploaded` }, ...updated.history];
-    wfReqs[idx] = updated;
-    saveWorkflowReqs(wfReqs);
+  /* Downloading exports the rows on screen, not the whole register. */
+  useFinanceReport(() => {
+    const rows = filtered.map(row => ({
+      ...row,
+      amountLabel: fc(Number(row.amount || 0)),
+      vatLabel: fc(Number(row.vat || 0)),
+      totalLabel: fc(Number(row.totalAmount || 0)),
+    }));
+    const totalValue = filtered.reduce((sum, row) => sum + Number(row.totalAmount || 0), 0);
+    const uploaded = filtered.filter(row => Boolean(row.attachmentName)).length;
+    return financeReport('LPO Documents Report', rows, [
+      ['LPO No', 'lpoNumber'], ['Request', 'requestTitle'], ['Supplier', 'supplier'],
+      ['Amount', 'amountLabel'], ['VAT', 'vatLabel'], ['Total', 'totalLabel'], ['Status', 'status'],
+      ['Created By', 'createdByName'], ['Date', 'createdDate'], ['Document', 'attachmentName'],
+    ], {
+      subtitle: 'Fujairah Adventures Centre · Finance · LPO documents',
+      meta: [
+        { label: 'Register', value: 'LPO documents' },
+        { label: 'Documents', value: String(filtered.length) },
+        { label: 'Period', value: 'All time' },
+        { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+        { label: 'Generated', value: today() },
+        { label: 'Currency', value: 'AED' },
+      ],
+      summary: [
+        { label: 'Documents', value: String(filtered.length) },
+        { label: 'Total value', value: fc(totalValue) },
+        { label: 'Signed copies', value: String(uploaded) },
+        { label: 'Pending upload', value: String(filtered.length - uploaded) },
+        { label: 'Scope', value: tab || 'All documents' },
+      ],
+      totals: ['TOTAL', '', '', '', '', fc(totalValue), '', '', '', ''],
+      notes: [
+        'Only LPOs generated from an approved workflow request can appear here.',
+        'Signed documents are stored with the record and retained for audit.',
+      ],
+      signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+      orientation: 'landscape',
+      columnWidths: [12, 20, 14, 10, 8, 10, 12, 13, 10, 14],
+      aligns: ['left', 'left', 'left', 'right', 'right', 'right', 'left', 'left', 'left', 'left'],
+      generatedBy: currentUser?.name || currentUser?.username || '',
+    });
+  });
+
+  const updateWorkflowRequest=(requestId:string,updates:Partial<FinWfRequest>)=>{
+    setSharedRequests(current=>current.map(r=>r.id===requestId?{...r,...updates,lastUpdated:now()}:r));
   };
 
-  const handleCreate = () => {
-    if (!createForm.requestId || !currentUser) return;
-    const wfReq = loadWorkflowReqs().find(r => r.id === createForm.requestId);
-    if (!wfReq) return;
-    const lpoNum = `LPO-${Date.now()}-${++counterRef.current}`;
-    const rec: LPORecord = {
-      id: `LPOS-${Date.now()}-${counterRef.current}`,
-      lpoNumber: lpoNum,
-      requestId: wfReq.id,
-      requestTitle: wfReq.title,
-      supplier: createForm.supplier || wfReq.supplierCompany,
-      amount: createForm.amount || wfReq.estimatedAmount,
-      vat: createForm.vat,
-      totalAmount: (createForm.amount || wfReq.estimatedAmount) + createForm.vat,
-      status: 'Generated',
-      attachmentName: '', attachmentData: '', attachmentType: '',
-      createdBy: currentUser.username, createdByName: currentUser.name, createdDate: now(),
-      generatedBy: currentUser.name, generatedDate: now(),
-      uploadedBy: '', uploadedDate: '',
-      notes: createForm.notes,
-      dept: wfReq.dept,
-      requestSubmittedBy: wfReq.submittedBy,
-    };
-    const updated = [rec, ...records];
-    setRecords(updated);
-    save(updated);
-    updateWorkflowRequest(wfReq.id, { lpoNumber: lpoNum, lpoGeneratedBy: currentUser.name, lpoGeneratedDate: now(), status: 'LPO Created' });
-    addNotification({ message: `LPO ${lpoNum} generated for "${wfReq.title}"`, user: currentUser.username, read: false, date: now(), requestId: wfReq.id });
-    addAuditLog({ user: currentUser.username, action: 'Generate LPO', module: 'LPO System', ip: '127.0.0.1' });
-    setShowCreateModal(false);
-    setCreateForm({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' });
+  const [createError,setCreateError]=useState('');
+  const handleCreate=async()=>{
+    const record=sharedRequests.find(r=>r.id===createForm.requestId);
+    if(!record||!createForm.supplier.trim()||createForm.amount<=0)return;
+    setLoading(true);setCreateError('');
+    try{
+      const saved=await apiJson<FinWfRequest>('/api/finance/workflow?kind=requests',{method:'POST',body:JSON.stringify({data:{...record,status:'LPO Created',vendorName:createForm.supplier,estimatedAmount:createForm.amount,lpoNumber:'PENDING',lpoCreatedBy:currentUser?.name,lpoCreatedDate:now()},version:record._version||0})});
+      await refreshWorkflow();setShowCreateModal(false);
+      addNotification({message:'LPO '+saved.lpoNumber+' created for '+record.title,user:currentUser?.username||'',read:false,date:now(),requestId:record.id});
+    }catch(e){setCreateError((e as Error).message);}finally{setLoading(false);}
   };
 
   const handleUpload = () => {
@@ -188,9 +192,7 @@ export default function LPOSystem() {
       uploadedDate: now(),
     };
     const list = records.map(r => r.id === selected.id ? updated : r);
-    setRecords(list);
-    save(list);
-    setSelected(updated);
+    write(list);
     updateWorkflowRequest(selected.requestId, {
       lpoAttachment: uploadFile.data,
       lpoAttachmentName: uploadFile.name,
@@ -208,19 +210,10 @@ export default function LPOSystem() {
   };
 
   const handleDelete = (id: string) => {
-    const rec = records.find(r => r.id === id);
-    if (!rec) return;
-    const isLegacy = id.startsWith('legacy-');
-    if (isLegacy) {
-      const legacyId = id.replace('legacy-', '');
-      const legacyList = loadLegacy().filter(l => l.id !== legacyId);
-      saveLegacy(legacyList);
-    }
-    const list = records.filter(r => r.id !== id);
-    setRecords(list);
-    save(list.filter(r => !r.id.startsWith('legacy-')));
+    if (!records.some(r => r.id === id)) return;
+    deleteLPO(id);
     setShowDeleteConfirm(null);
-    if (selected?.id === id) setSelected(null);
+    if (selectedId === id) setSelectedId(null);
     addAuditLog({ user: currentUser?.username || '', action: 'Delete LPO', module: 'LPO System', ip: '127.0.0.1' });
   };
 
@@ -230,39 +223,51 @@ export default function LPOSystem() {
     uploaded: records.filter(r => r.status === 'Uploaded').length,
   }), [records]);
 
+  const createButton = isFinance && (
+    <button className="btn-primary btn-sm" onClick={() => {
+      setCreateForm({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' });
+      setShowCreateModal(true);
+    }}>+ Create LPO</button>
+  );
+
+  /* One line: the views, then search and status, then the actions. */
+  const tabControls = (
+    <div className="tab-bar tab-bar--inline" role="group" aria-label="LPO document views">
+      {([['all', 'All LPOs'], ['generated', 'Generated'], ['uploaded', 'Uploaded']] as const).map(([id, label]) => (
+        <button key={id} type="button" aria-current={tab === id ? 'page' : undefined}
+          className={`tab-item${tab === id ? ' active' : ''}`} onClick={() => setTab(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const filterControls = <>
+    {tabControls}
+    <ActionSearch value={search} onChange={setSearch} placeholder="Search LPOs, suppliers, requests…" />
+    <select className="form-select pa-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} aria-label="Filter LPOs by status">
+      <option value="">All Status</option>
+      <option value="Draft">Draft</option>
+      <option value="Generated">Generated</option>
+      <option value="Uploaded">Uploaded</option>
+    </select>
+  </>;
+
   return (
-    <div>
-      <ModuleHeader moduleId="lpo-system">
-        {isFinance && (
-          <button className="btn btn-primary" onClick={() => {
-            setCreateForm({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' });
-            setShowCreateModal(true);
-          }}>+ Create LPO</button>
-        )}
-      </ModuleHeader>
+    <div data-lpo-workspace>
+      {(workflowError || createError) && <p role="alert">{workflowError || createError}</p>}
+      {/* Finance renders its own header; only the standalone route needs one. */}
+      {embedded ? (
+        <PageActionBar title="LPO Documents">
+          <span className="pa-note">Purchase orders raised from approved Finance requests</span>
+          {filterControls}
+          {createButton}
+        </PageActionBar>
+      ) : (
+        <ModuleHeader moduleId="lpo-system">{filterControls}{createButton}<ReportDownloads /></ModuleHeader>
+      )}
 
       {/* Stats */}
       <DepartmentKpiDeck department="LPO" sources={{orders:records,draftOrders:records.filter(r=>r.status==='Draft'),generatedOrders:records.filter(r=>r.status==='Generated'),uploadedOrders:records.filter(r=>r.status==='Uploaded')}}/>
-
-      {/* Tabs */}
-      <div className="tab-bar" style={{ display: 'flex', gap: 0, marginBottom: 10 }}>
-        {(['all', 'generated', 'uploaded'] as const).map(t => (
-          <button key={t} className={`tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)} style={{ padding: '6px 16px', fontSize: 12 }}>
-            {t === 'all' ? 'All LPOs' : t === 'generated' ? 'Generated' : 'Uploaded'}
-          </button>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
-        <input className="form-input" style={{ width: 240, padding: '6px 10px', fontSize: 12 }} placeholder="Search LPOs..." value={search} onChange={e => setSearch(e.target.value)} />
-        <select className="form-select" style={{ width: 140, padding: '6px 10px', fontSize: 12 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-          <option value="">All Status</option>
-          <option value="Draft">Draft</option>
-          <option value="Generated">Generated</option>
-          <option value="Uploaded">Uploaded</option>
-        </select>
-      </div>
 
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
@@ -292,7 +297,7 @@ export default function LPOSystem() {
                   style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.1s' }}
                   onMouseEnter={e => e.currentTarget.style.background = '#f0f7ff'}
                   onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
-                  onClick={() => setSelected(selected?.id === rec.id ? null : rec)}>
+                  onClick={() => setSelectedId(selectedId === rec.id ? null : rec.id)}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: '#005172', fontSize: 11, fontFamily: 'monospace' }}>{rec.lpoNumber}</td>
                   <td style={{ padding: '10px 12px', fontWeight: 500, color: '#111827' }}>{rec.requestTitle}</td>
                   <td style={{ padding: '10px 12px' }}>
@@ -311,7 +316,7 @@ export default function LPOSystem() {
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
-                      <button className="btn btn-sm btn-ghost" onClick={e => { e.stopPropagation(); setSelected(selected?.id === rec.id ? null : rec); }}>View</button>
+                      <button className="btn btn-sm btn-ghost" onClick={e => { e.stopPropagation(); setSelectedId(selectedId === rec.id ? null : rec.id); }}>View</button>
                       {rec.attachmentData && <a href={rec.attachmentData} download={rec.attachmentName} onClick={e => e.stopPropagation()}><button className="btn btn-sm btn-ghost">Download</button></a>}
                       {isFinance && <button className="btn btn-sm btn-danger" onClick={e => { e.stopPropagation(); setShowDeleteConfirm(rec.id); }}>Delete</button>}
                     </div>
@@ -325,15 +330,15 @@ export default function LPOSystem() {
 
       {/* Detail Modal */}
       {selected && (
-        <div className="modal-overlay" onClick={() => setSelected(null)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 640, maxHeight: '92vh' }}>
+        <div className="modal-overlay" onClick={() => setSelectedId(null)}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 640, maxHeight: '92vh' }}>
             <div className="form-head">
               <div className="form-title">{selected.lpoNumber}</div>
-              <button className="form-close" onClick={() => setSelected(null)}>✕</button>
+              <button className="form-close" onClick={() => setSelectedId(null)}>✕</button>
             </div>
             <div className="form-body" style={{ maxHeight: 'calc(92vh - 60px)', overflowY: 'auto' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16, fontSize: 12 }}>
-                <div><strong>LPO Number:</strong> {selected.lpoNumber}</div>
+                <div style={{gridColumn: '1 / -1'}}><BudgetChoiceSummary choice={selected.budgetChoice || sharedRequests.find(r => r.id === selected.requestId)?.budgetChoice} amount={selected.totalAmount} /></div><div><strong>LPO Number:</strong> {selected.lpoNumber}</div>
                 <div><strong>Status:</strong> {statusBadge(selected.status)}</div>
                 <div><strong>Request:</strong> {selected.requestTitle}</div>
                 <div><strong>Request ID:</strong> {selected.requestId}</div>
@@ -407,7 +412,7 @@ export default function LPOSystem() {
                 {isFinance && (
                   <button className="btn btn-sm btn-danger" onClick={() => { setShowDeleteConfirm(selected.id); }}>Delete LPO</button>
                 )}
-                <button className="btn btn-sm btn-ghost" onClick={() => setSelected(null)}>Close</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => setSelectedId(null)}>Close</button>
               </div>
             </div>
           </div>
@@ -417,7 +422,7 @@ export default function LPOSystem() {
       {/* Create LPO Modal */}
       {showCreateModal && (
         <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 560 }}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 560 }}>
             <div className="form-head">
               <div className="form-title">Create LPO from Approved Request</div>
               <button className="form-close" onClick={() => setShowCreateModal(false)}>✕</button>
@@ -427,11 +432,11 @@ export default function LPOSystem() {
                 <label className="form-label">Select Approved Request *</label>
                 <select className="form-select" value={createForm.requestId} onChange={e => {
                   const wf = loadWorkflowReqs().find(r => r.id === e.target.value);
-                  setCreateForm(f => ({ ...f, requestId: e.target.value, supplier: wf?.supplierCompany || '', amount: wf?.estimatedAmount || 0 }));
+                  setCreateForm(f => ({ ...f, requestId: e.target.value, supplier: (wf?.vendorName || wf?.supplierCompany) || '', amount: wf?.estimatedAmount || 0 }));
                 }}>
                   <option value="">— Select —</option>
                   {workflowReqs.map(wf => (
-                    <option key={wf.id} value={wf.id}>{wf.id} — {wf.title} ({wf.supplierCompany || 'No supplier'}) — {fc(wf.estimatedAmount)}</option>
+                    <option key={wf.id} value={wf.id}>{wf.id} — {wf.title} ({wf.vendorName || wf.supplierCompany || 'No supplier'}) — {fc(wf.estimatedAmount)}</option>
                   ))}
                 </select>
                 {workflowReqs.length === 0 && <div style={{ fontSize: 11, color: '#D97706', marginTop: 4 }}>No approved requests pending LPO generation.</div>}
@@ -462,7 +467,7 @@ export default function LPOSystem() {
               </div>
               <div className="form-actions">
                 <button className="btn-cancel" onClick={() => setShowCreateModal(false)}>Cancel</button>
-                <button className="btn-submit" disabled={!createForm.requestId} onClick={handleCreate}>Generate LPO</button>
+                <button className="btn-submit" disabled={loading || !createForm.requestId || !createForm.supplier.trim() || !Number.isFinite(createForm.amount) || createForm.amount <= 0 || !Number.isFinite(createForm.vat) || createForm.vat < 0} onClick={handleCreate}>Generate LPO</button>
               </div>
             </div>
           </div>
@@ -472,7 +477,7 @@ export default function LPOSystem() {
       {/* Delete Confirmation */}
       {showDeleteConfirm && (
         <div className="modal-overlay" onClick={() => setShowDeleteConfirm(null)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 400 }}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 400 }}>
             <div className="form-head">
               <div className="form-title">Confirm Delete</div>
               <button className="form-close" onClick={() => setShowDeleteConfirm(null)}>✕</button>
