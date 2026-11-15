@@ -5,14 +5,19 @@
  * counters and hosts the department budget view.
  */
 'use client';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import { isMarketingManager, isSystemAdministrator } from '@/lib/access-policy';
+import { EVENT_WORKSPACE_GROUPS } from '@/data/event-workspace-navigation';
+import { useModuleView } from '@/lib/use-module-view';
+import { EventFinanceDetail, endpoint as financeEndpoint, useEventFinance } from './EventFinance';
+import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
 import {
-  EventsContext, makeDataset, VIEWS, VIEW_MAP, VIEW_GROUPS, GROUPED_VIEW_PARENT, downloadCsv, uid, today, nowStr,
-  countPendingApprovals,
+  EventsContext, makeDataset, VIEWS, VIEW_MAP, downloadCsv, uid, today, nowStr,
 } from './events/shared';
 import type { EventsCtx, EventsDatasets, View } from './events/shared';
 import type {
@@ -49,17 +54,32 @@ import NotificationsView from './events/NotificationsView';
 import ReportsView from './events/ReportsView';
 import SettingsView from './events/SettingsView';
 
+const getEventSearch = () => window.location.search;
+const getServerSearch = () => '';
+
 export default function EventManagement() {
   const ctx = useERP();
   const user = ctx.currentUser;
   const dept = String(user?.dept || '').toLowerCase();
   const role = String(user?.role || '');
 
+  const eventFinance = useEventFinance<import('./EventFinance').FinancePortfolio>(financeEndpoint);
+
   /* ── Permissions (UI mirrors the server gate in /api/events) ── */
   const isEventsAdmin = role === 'Super Admin' || role === 'Manager'
     || role === 'Event Manager' || role === 'Events Manager'
     || dept === 'events' || dept === 'event management' || dept === 'event';
   const canApprove = isEventsAdmin;
+  /* Running events is not the same as signing them off. The event itself is
+     reviewed by the Marketing Manager seat - never by the department that
+     created it - and an administrator may act in that seat so the chain cannot
+     dead-end while the post is empty. Mirrors /api/events exactly. */
+  /* An administrator may stand in for the Marketing seat only while nobody
+     holds it - otherwise technical access would decide an event. The server
+     makes the same decision; this only hides a button that would be refused. */
+  const canApproveEvent = isMarketingManager(user)
+    || (isSystemAdministrator(user) && !eventFinance.data?.events
+      .some(event => String(event.approvalStage || '') === 'Marketing Review'));
 
   /* ── Datasets ── */
   const events = makeDataset<EventRecord>('events');
@@ -125,16 +145,30 @@ export default function EventManagement() {
   }, [user?.name]);
 
   /* ── Notifications (dedupe: category|record|day) ── */
-  const notify = useCallback((category: string, title: string, message: string, recordRef: string, recordType: string, priority = 'Normal') => {
+  /* The bell matches accounts, not names: resolve a person through the staff
+     directory, whose address is the account they sign in with. */
+  const staffAccount = useCallback((name?: string) => {
+    if (!name) return '';
+    const match = ctx.employees.find(employee => employee.name === name && employee.email);
+    return match ? String(match.email).split('@')[0] : '';
+  }, [ctx.employees]);
+
+  /* An alert with no recipient reaches nobody, so every one written here is
+     addressed - to the person named, or to the actor when the alert is a note
+     on their own action. Alerts that must cross a desk come from the server,
+     which resolves the seat to a real account. */
+  const notify = useCallback((category: string, title: string, message: string, recordRef: string, recordType: string, priority = 'Normal', recipient?: string) => {
     const dedupeKey = `${category}|${title}|${recordRef}|${today()}`;
+    const addressed = staffAccount(recipient) || recipient || staffAccount(user?.name || '') || user?.username || '';
     const row: EventNotification = {
       id: `EN-${uid()}`, dedupeKey, category, title, message, recordRef, recordType,
       priority, read: 0, channel: 'in-app', createdDate: nowStr(), createdBy: user?.username || '',
+      recipient: addressed, recipientRole: addressed === user?.username ? String(user?.role || '') : '',
     };
     notifs.setRows(prev => prev.some(n => (n.dedupeKey || '') === dedupeKey) ? prev : [row, ...prev]);
     apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table: 'event_notifications', data: row }) })
       .catch(() => { /* offline → next action retries */ });
-  }, [notifs, user?.username]);
+  }, [notifs, user?.username, user?.name, user?.role, staffAccount]);
 
   /* ── Approval decision (server-enforced SoD + immutable trail) ── */
   const recordApproval = useCallback((p: {
@@ -152,26 +186,36 @@ export default function EventManagement() {
         patch: p.patch || {}, eventId: p.eventId, eventTitle: p.eventTitle,
       }),
     }).then(async r => {
-      const d = await r.json().catch(() => ({})) as { error?: string };
-      if (!r.ok) { toast(d.error || 'Approval was rejected by the server'); return; }
-      const row: EventApproval = {
-        id: `EAP-${uid()}`, approvalNo: '', eventId: p.eventId || '', eventTitle: p.eventTitle || '',
-        approver: user?.name || '', approverRole: user?.role || '', decision: p.decision,
-        comments: p.comments || '', timestamp: nowStr(), previousStatus: p.previousStatus,
-        newStatus: p.newStatus, createdBy: user?.username || '', createdDate: nowStr(),
+      const result = await r.json().catch(() => ({})) as {
+        error?: string; record?: EventRecord; approval?: EventApproval;
+        notification?: EventNotification; milestones?: EventMilestone[];
       };
-      approvals.setRows(prev => [row, ...prev]);
-      notifs.setRows(prev => [{
-        id: `EN-${uid()}`, dedupeKey: `approval|${p.entityId}|${Date.now()}`, category: 'Approvals',
-        title: `Approval ${p.decision}: ${p.eventTitle || p.entityId}`,
-        message: `${p.entity} ${p.entityId} was ${p.decision.toLowerCase()}.`,
-        recordRef: p.entityId, recordType: p.table, priority: p.decision === 'Rejected' ? 'High' : 'Normal',
-        read: 0, channel: 'in-app', createdDate: nowStr(), createdBy: user?.username || '',
-      }, ...prev]);
+      if (!r.ok) { toast(result.error || 'Approval was rejected by the server'); return; }
       p.onSuccess?.();
+      if (p.table === 'events' && result.record) {
+        const updated = result.record;
+        events.setRows(prev => prev.map(event => event.id === p.id ? { ...event, ...updated } : event));
+      }
+      const savedMilestones = result.milestones;
+      if (savedMilestones?.length) {
+        milestones.setRows(prev => [...prev.filter(row => !savedMilestones.some(saved => saved.id === row.id)), ...savedMilestones]);
+      }
+      const savedApproval = result.approval;
+      if (savedApproval) approvals.setRows(prev => [savedApproval, ...prev.filter(row => row.id !== savedApproval.id)]);
+      const savedNotification = result.notification;
+      if (savedNotification) notifs.setRows(prev => [savedNotification, ...prev.filter(row => row.id !== savedNotification.id)]);
       toast(`Record ${p.decision.toLowerCase()}.`);
     }).catch(() => toast('Could not reach the approval service'));
-  }, [approvals, notifs, toast, user?.name, user?.role, user?.username]);
+  }, [approvals, events, milestones, notifs, toast]);
+
+  /* The event's own sign-off is the Marketing Manager seat, and a marketing
+     manager is not an events administrator - so it needs its own decision
+     helper rather than reusing canDecide. Same rule as the server. */
+  const canDecideEvent = useCallback((submittedBy: string | undefined): boolean => {
+    if (!canApproveEvent) return false;
+    if (!submittedBy) return true;
+    return submittedBy !== (user?.name || '') && submittedBy !== (user?.username || '');
+  }, [canApproveEvent, user?.name, user?.username]);
 
   const canDecide = useCallback((submittedBy: string | undefined): boolean => {
     if (!canApprove) return false;
@@ -195,29 +239,70 @@ export default function EventManagement() {
   [events.rows]);
 
   /* ── Navigation ── */
-  const [view, setView] = useState<View>(() => VIEW_MAP[ctx.activeModule as string] || 'dashboard');
-  useEffect(() => {
-    const mapped = VIEW_MAP[ctx.activeModule as string];
-    if (mapped) setView(mapped);
-  }, [ctx.activeModule]);
+  const [view, setView, viewHref] = useModuleView<View>('events', 'dashboard', VIEWS, undefined, VIEW_MAP[ctx.activeModule as string] || 'dashboard', VIEW_MAP);
 
-  const unread = notifs.rows.filter(n => !n.read).length;
-  const pendingProposals = events.rows.filter(e => e.approvalStatus === 'Pending Review').length;
-  const pendingRequests = requests.rows.filter(r => ['Submitted', 'Under Review'].includes(r.status)).length;
-  const pendingApprovalRows = countPendingApprovals(datasets);
-  const overdueTasks = tasks.rows.filter(t => t.dueDate && t.dueDate < today() && !['Completed', 'Cancelled'].includes(t.status)).length;
+  const search = useSyncExternalStore(subscribeToNavigation, getEventSearch, getServerSearch);
+  const requestedEventId = new URLSearchParams(search).get('event') || '';
+  const selectedEvent = eventOptions.find(event => event.id === requestedEventId);
+  const eventScope = selectedEvent?.id;
+  const workspaceView = EVENT_WORKSPACE_GROUPS.some(group => group.views.some(item => item === view));
+  const scoped = Boolean(eventScope && (workspaceView || view === 'all'));
+  const goto = useCallback((next: View) => {
+    if (eventScope && (next === 'all' || EVENT_WORKSPACE_GROUPS.some(group => group.views.some(item => item === next)))) {
+      navigateTo(viewHref(next) + '?event=' + encodeURIComponent(eventScope));
+    } else setView(next);
+  }, [eventScope, setView, viewHref]);
+  const openEvent = useCallback((id: string) => navigateTo(viewHref('all') + '?event=' + encodeURIComponent(id)), [viewHref]);
+
+  const scopedDatasets = useMemo<EventsDatasets>(() => {
+    if (!scoped || !eventScope) return datasets;
+    const eventRows = <T extends { eventId?: string },>(dataset: { rows: T[] }) =>
+      dataset.rows.filter(row => row.eventId === eventScope);
+    return {
+      ...datasets,
+      events: { ...datasets.events, rows: datasets.events.rows.filter(row => row.id === eventScope) },
+      milestones: { ...datasets.milestones, rows: eventRows(datasets.milestones) },
+      tasks: { ...datasets.tasks, rows: eventRows(datasets.tasks) },
+      runSheets: { ...datasets.runSheets, rows: eventRows(datasets.runSheets) },
+      bookings: { ...datasets.bookings, rows: eventRows(datasets.bookings) },
+      attendees: { ...datasets.attendees, rows: eventRows(datasets.attendees) },
+      tickets: { ...datasets.tickets, rows: eventRows(datasets.tickets) },
+      checkins: { ...datasets.checkins, rows: eventRows(datasets.checkins) },
+      contracts: { ...datasets.contracts, rows: eventRows(datasets.contracts) },
+      quotations: { ...datasets.quotations, rows: eventRows(datasets.quotations) },
+      allocations: { ...datasets.allocations, rows: eventRows(datasets.allocations) },
+      logistics: { ...datasets.logistics, rows: eventRows(datasets.logistics) },
+      budgets: { ...datasets.budgets, rows: eventRows(datasets.budgets) },
+      expenses: { ...datasets.expenses, rows: eventRows(datasets.expenses) },
+      purchaseRequests: { ...datasets.purchaseRequests, rows: eventRows(datasets.purchaseRequests) },
+      sponsorships: { ...datasets.sponsorships, rows: eventRows(datasets.sponsorships) },
+      risks: { ...datasets.risks, rows: eventRows(datasets.risks) },
+      permits: { ...datasets.permits, rows: eventRows(datasets.permits) },
+      incidents: { ...datasets.incidents, rows: eventRows(datasets.incidents) },
+      safety: { ...datasets.safety, rows: eventRows(datasets.safety) },
+      documents: { ...datasets.documents, rows: eventRows(datasets.documents) },
+      feedback: { ...datasets.feedback, rows: eventRows(datasets.feedback) },
+      evaluations: { ...datasets.evaluations, rows: eventRows(datasets.evaluations) },
+      approvals: { ...datasets.approvals, rows: eventRows(datasets.approvals) },
+    };
+  }, [datasets, eventScope, scoped]);
 
   const icontext = useMemo<EventsCtx>(() => ({
     currentUser: user ? { username: user.username, name: user.name, role: user.role, dept: user.dept } : null,
     isEventsAdmin,
     canApprove,
+    canApproveEvent,
+    canDecideEvent,
+    eventFinance,
     staff,
-    eventOptions,
-    datasets,
+    eventOptions: scoped && selectedEvent ? [selectedEvent] : eventOptions,
+    datasets: scopedDatasets,
+    selectedEventId: scoped ? eventScope : undefined,
     notifications: notifs.rows,
     setNotifications: notifs.setRows,
     notifsHydrated: true,
-    goto: (v: View) => setView(v),
+    goto,
+    openEvent,
     audit,
     notify,
     canDecide,
@@ -226,14 +311,23 @@ export default function EventManagement() {
     exportCsv: <T,>(name: string, rows: T[], map: (row: T) => Record<string, string | number>) => {
       downloadCsv(name, rows.map(r => Object.values(map(r))));
     },
-  }), [user, isEventsAdmin, canApprove, staff, eventOptions, datasets, notifs.rows, notifs.setRows,
-    audit, notify, canDecide, recordApproval, toast]);
+  }), [user, isEventsAdmin, canApprove, canApproveEvent, canDecideEvent, eventFinance, staff, eventOptions, scopedDatasets, scoped, selectedEvent, eventScope, notifs.rows, notifs.setRows,
+    audit, notify, canDecide, recordApproval, toast, goto, openEvent]);
 
-  /* Screens grouped under one sidebar entry render as tabs above the content. */
-  const groupTabs = VIEW_GROUPS.find(g => g.tabs.some(t => t.id === view))?.tabs ?? [];
-
-  /* Highlight the sidebar entry that owns the current tab. */
-  const navView: View = GROUPED_VIEW_PARENT[view] ?? (view === 'department-budget' ? 'budget' : view);
+  const pageLabel = (id: View) => VIEWS.find(item => item.id === id)?.label || id;
+  const sectionLink = (id: View, label = pageLabel(id)) => (
+    <a key={id} className={view === id ? 'btn-sm btn-primary' : 'btn-sm btn-outline'}
+      href={viewHref(id) + (scoped && eventScope ? '?event=' + encodeURIComponent(eventScope) : '')}
+      aria-current={view === id ? 'page' : undefined}
+      onClick={event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        goto(id);
+      }}>{label}</a>
+  );
+  const portfolio = ['all', 'proposals', 'calendar', 'department-budget'].includes(view) || workspaceView;
+  const currentGroup = EVENT_WORKSPACE_GROUPS.find(group => group.views.some(item => item === view));
+  const navStyle = { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 } as const;
 
   return (
     <EventsContext.Provider value={icontext}>
@@ -241,27 +335,56 @@ export default function EventManagement() {
         <ModuleHeader moduleId="events" />
 
         <div style={{ display: 'flex', flex: 1, gap: 20, minHeight: 0 }}>
-          <nav className="module-nav" aria-label="Event Management navigation">
-            <div className="mn-label">Events Module</div>
-            {VIEWS.map(v => {
-              const badge = v.id === 'all' ? pendingProposals + pendingRequests
-                : v.id === 'approvals' ? pendingApprovalRows + unread
-                : v.id === 'tasks' ? overdueTasks : 0;
-              return (
-                <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} title={v.label}>
-                  <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-                  <span style={{ flex: 1 }}>{v.label}</span>
-                  {badge > 0 && (
-                    <span className={`badge ${v.id === 'tasks' ? 'badge-red' : 'badge-gold'}`} style={{ fontSize: 9, padding: '1px 6px' }}>{badge}</span>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+
 
           <div style={{ flex: 1, minWidth: 0 }}>
+            {requestedEventId && !events.hydrated && <p role="status">Loading event…</p>}
+            {requestedEventId && !selectedEvent && events.hydrated && (
+              <p role="status">This event is unavailable. <a href={viewHref('all')}>Open All Events</a></p>
+            )}
+            {scoped && selectedEvent && (
+              <section aria-label="Selected event" style={{ marginBottom: 14 }}>
+                <a className="btn-sm btn-outline" href={viewHref('all')} onClick={event => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  event.preventDefault();
+                  setView('all');
+                }}>Back to All Events</a>
+                <h2>{selectedEvent.title}</h2>
+                <p>{[selectedEvent.status, selectedEvent.startDate].filter(Boolean).join(' · ')}</p>
+                {view === 'all' && <EventFinanceDetail key={selectedEvent.id} eventId={selectedEvent.id} embedded />}
+                <nav aria-label="Event workspace" style={navStyle}>
+                  {sectionLink('all', 'Overview')}
+                  {EVENT_WORKSPACE_GROUPS.map(group => sectionLink(
+                    group.views.find(item => item === view) || group.views[0], group.label
+                  ))}
+                </nav>
+                {currentGroup && currentGroup.views.length > 1 && (
+                  <nav aria-label={currentGroup.label} style={navStyle}>{currentGroup.views.map(id => sectionLink(id))}</nav>
+                )}
+              </section>
+            )}
+            {!scoped && portfolio && (
+              <nav aria-label="Event portfolio views" style={navStyle}>
+                {sectionLink('all', 'Event list')}{sectionLink('proposals', 'Proposals')}{sectionLink('calendar', 'Calendar')}
+                <details className="fac-extra-reports">
+                  <summary>Event tools</summary>
+                  <div className="fac-register-menu" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+                    {EVENT_WORKSPACE_GROUPS.flatMap(group => group.views.map(id => sectionLink(id)))}
+                    {sectionLink('department-budget')}
+                  </div>
+                </details>
+              </nav>
+            )}
+            {['approvals', 'notifications'].includes(view) && <nav aria-label="Approvals and alerts" style={navStyle}>
+              {sectionLink('approvals')}{sectionLink('notifications', 'Alerts')}
+            </nav>}
+            {['reports', 'feedback'].includes(view) && !scoped && <nav aria-label="Event reports" style={navStyle}>
+              {sectionLink('reports')}{sectionLink('feedback')}
+            </nav>}
             
 
+            {(!requestedEventId || selectedEvent) && (
+              <React.Fragment key={eventScope || 'portfolio'}>
             {view === 'dashboard' && <DashboardView />}
             {view === 'all' && <AllEventsView />}
             {view === 'proposals' && <ProposalsView />}
@@ -287,7 +410,9 @@ export default function EventManagement() {
             {view === 'notifications' && <NotificationsView />}
             {view === 'reports' && <ReportsView />}
             {view === 'settings' && <SettingsView />}
-            {view === 'department-budget' && <EnterpriseBudgetModule department="Event Management" />}
+            {view === 'department-budget' && <EnterpriseBudgetModule noHeader department="Event Management" />}
+              </React.Fragment>
+            )}
           </div>
         </div>
 

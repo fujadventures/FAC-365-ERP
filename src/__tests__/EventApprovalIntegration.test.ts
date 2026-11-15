@@ -99,3 +99,31 @@ it('a rejection closes the stage and sends the reason back', async () => {
   const row = state.db!.exec('SELECT previousStatus, newStatus, comments FROM event_approvals')[0].values[0];
   expect(row).toEqual(['Pending Review', 'Rejected', 'Outside the 2026 calendar']);
 });
+
+/* Taking a submission back before anybody has decided on it. */
+function withdraw(username = 'owner', comments = '') {
+  actor(username);
+  return POST(new NextRequest('http://localhost/api/events?action=withdraw', {
+    method: 'POST', body: JSON.stringify({ id: 'EV1', comments }),
+  }));
+}
+
+it('withdraws a submission that is still awaiting Marketing', async () => {
+  state.db!.run("UPDATE events SET approvalStage = 'Marketing Review'");
+  expect((await withdraw('someone-else')).status).toBe(403);
+  const res = await withdraw('owner', 'Venue not confirmed yet');
+  expect(res.status).toBe(200);
+  const row = (state.db!.exec("SELECT status, approvalStatus, approvalStage FROM events WHERE id='EV1'")[0].values[0] as string[]);
+  expect(row).toEqual(['Draft', 'Not Submitted', '']);
+  const audit = state.db!.exec("SELECT details FROM event_audit_log WHERE action = 'events withdrawn'")[0].values[0][0];
+  expect(String(audit)).toContain('Venue not confirmed yet');
+  const alert = state.db!.exec("SELECT recipient, recipientRole FROM event_notifications WHERE category = 'Approvals' ORDER BY createdDate DESC LIMIT 1")[0].values[0];
+  expect(alert).toEqual(['marketing', 'Marketing Manager']);
+});
+
+it('will not withdraw an event Marketing has already passed on', async () => {
+  expect((await approve()).status).toBe(200);
+  const after = await withdraw('owner');
+  expect(after.status).toBe(409);
+  expect(String((await after.json()).error)).toMatch(/no longer awaiting a submission/i);
+});

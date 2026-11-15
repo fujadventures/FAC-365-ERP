@@ -10,6 +10,7 @@ import { apiFetch } from '@/lib/api-client';
 import { uid, today, nowStr, decodeRows } from '@/data/events';
 import type { EventApproval, EventNotification } from '@/data/events';
 import { DashboardMetric, DashboardPanel } from "@/components/ui/DashboardPrimitives";
+import type { FinancePortfolio } from '../EventFinance';
 
 
 /* Re-export the whole domain surface so views import from one place. */
@@ -152,6 +153,7 @@ export function useEventsDataset<T extends { id: string }>(table: string, initia
 }
 
 export interface Dataset<T extends { id: string }> {
+  hydrated?: boolean;
   rows: T[];
   setRows: React.Dispatch<React.SetStateAction<T[]>>;
   pushRow: (row: T) => void;
@@ -165,7 +167,7 @@ export function makeDataset<T extends { id: string }>(table: string): Dataset<T>
     const row = ds.rows.find(r => (r as { id: string }).id === id);
     if (row) ds.pushRow({ ...row, ...patch });
   }, [ds]);
-  return { rows: ds.rows, setRows: ds.setRows, pushRow: ds.pushRow, mutateField };
+  return { hydrated: ds.hydrated, rows: ds.rows, setRows: ds.setRows, pushRow: ds.pushRow, mutateField };
 }
 
 /** Single settings entry persisted as { id, key, value } rows in event_settings. */
@@ -229,6 +231,12 @@ export interface EventsCtx {
   currentUser: { username?: string; name?: string; role?: string; dept?: string } | null;
   isEventsAdmin: boolean;      // Super Admin/Manager/Event Manager or Events dept
   canApprove: boolean;         // may decide on approvals
+  /** The Marketing Manager seat (or an administrator in it) for event sign-off. */
+  canApproveEvent: boolean;
+  /** The Finance portfolio, read from the same service Finance works in. */
+  eventFinance: { url?: string; data?: FinancePortfolio; error?: string };
+  /** True only for that seat and never for the person who submitted the event. */
+  canDecideEvent: (submittedBy: string | undefined) => boolean;
   staff: string[];             // employee + team names for assignment pickers
   eventOptions: { id: string; title: string; status: string; startDate: string }[];
   datasets: EventsDatasets;
@@ -236,8 +244,11 @@ export interface EventsCtx {
   setNotifications: React.Dispatch<React.SetStateAction<EventNotification[]>>;
   notifsHydrated: boolean;
   goto: (view: View) => void;
+  openEvent?: (id: string) => void;
+  selectedEventId?: string;
   audit: (action: string, entity: string, entityId: string, details?: string) => void;
-  notify: (category: string, title: string, message: string, recordRef: string, recordType: string, priority?: string) => void;
+  /** recipient is a name or an account; without one the alert goes to the actor. */
+  notify: (category: string, title: string, message: string, recordRef: string, recordType: string, priority?: string, recipient?: string) => void;
   /** Segregation of duties: creator / owner may never approve their own record. */
   canDecide: (submittedBy: string | undefined) => boolean;
   /** Server-enforced decision. Applies to local state only after the server accepts. */
@@ -250,6 +261,27 @@ export interface EventsCtx {
   }) => void;
   toast: (msg: string) => void;
   exportCsv: <T>(name: string, rows: T[], map: (row: T) => Record<string, string | number>) => void;
+}
+
+/**
+ * The name the company's own workflow uses for where an event stands. Nothing
+ * is renamed in the database - status, approvalStatus and approvalStage keep
+ * their stored values, because reports, filters and history read them - this
+ * only says the same thing the way the procedure says it.
+ */
+export function eventStageName(event: { status?: string; approvalStatus?: string; approvalStage?: string; operationalStatus?: string },
+  money: { allocationStatus?: string; closed?: boolean } = {}): string {
+  if (money.closed) return 'Closed';
+  if (event.approvalStatus === 'Rejected') return 'Rejected';
+  if (event.approvalStatus === 'Returned for Revision') return 'Returned to Events Department';
+  if (money.allocationStatus === 'Pending') return 'Pending GM Approval';
+  if (event.approvalStage === 'Finance Review') return 'Pending Finance Review';
+  if (event.approvalStatus === 'Pending Review') return 'Pending Marketing Approval';
+  if (event.operationalStatus === 'Completed' && money.allocationStatus === 'Approved') {
+    return 'Event completed - pending financial reconciliation';
+  }
+  if (event.approvalStatus === 'Approved') return 'Approved';
+  return event.status || 'Draft';
 }
 
 export const EventsContext = React.createContext<EventsCtx | null>(null);
@@ -283,6 +315,7 @@ const BADGE_MAP: Record<string, string> = {
   Paid: 'badge-green', 'Objectives Met': 'badge-green', Available: 'badge-green', 'On Track': 'badge-green',
   Registered: 'badge-blue', Planning: 'badge-blue', 'In Progress': 'badge-blue', 'Registration Open': 'badge-blue',
   'Ready for Execution': 'badge-blue', 'In Use': 'badge-blue', Allocated: 'badge-blue', Issued: 'badge-blue',
+  Verified: 'badge-blue',
   Pending: 'badge-gold', 'Pending Review': 'badge-gold', Submitted: 'badge-gold', Requested: 'badge-gold',
   'Pending Approval': 'badge-gold', Warning: 'badge-gold', 'Proposal in Preparation': 'badge-gold',
   Draft: 'badge-gray', Closed: 'badge-gray', Cancelled: 'badge-gray', Inactive: 'badge-gray',
@@ -364,7 +397,7 @@ export function RecordForm({ title, fields, initial, onSubmit, onClose, submitLa
     <Modal title={title} onClose={onClose} width={width}
       footer={<><button className="btn-cancel" onClick={onClose}>Cancel</button><button className="btn-submit" onClick={submit}>{submitLabel}</button></>}>
       {err && <div className="badge badge-red" style={{ display: 'block', padding: 6, marginBottom: 10 }}>{err}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div className="form-grid">
         {fields.map(f => (
           <div key={f.key} className="form-group" style={{ margin: 0, gridColumn: (f.span === 2 || f.type === 'textarea') ? '1 / -1' : undefined }}>
             <label className="form-label">{f.label}{f.required ? ' *' : ''}</label>
@@ -462,7 +495,7 @@ export function useDecision() {
     entity: string; entityId: string; eventId?: string; eventTitle?: string;
     decision: 'Approved' | 'Rejected' | 'Returned for Revision';
     previousStatus: string; newStatus: string; comments?: string; submittedBy?: string;
-    apply: () => void;
+    apply?: () => void;
   }): boolean => {
     if (!ctx.canDecide(p.submittedBy)) {
       ctx.toast('Segregation of duties: you cannot approve a record you created or own.');

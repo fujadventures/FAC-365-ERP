@@ -9,7 +9,7 @@ import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workfl
 import { apiFetch } from '@/lib/api-client';
 import React, { useMemo, useState } from 'react';
 import {
-  useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, Panel, useDecision,
+  useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, Panel, useDecision, eventStageName,
   thStyle, tdStyle, formatMoney, nextRef, uid, today, nowStr, sum, daysUntil,
   EVENT_TYPES, EVENT_CATEGORIES, EVENT_PRIORITIES, EVENT_CONFIDENTIALITY,
   EVENT_STATUSES, EVENT_APPROVAL_STATUSES, eventStatusColor,
@@ -18,6 +18,7 @@ import type { EventRecord } from './shared';
 
 const FIELDS = [
   { key: 'title', label: 'Event title', type: 'text' as const, required: true, span: 2 as const },
+  { key: 'titleAr', label: 'Event title (Arabic)', type: 'text' as const, span: 2 as const },
   { key: 'type', label: 'Event type', type: 'select' as const, options: EVENT_TYPES, required: true },
   { key: 'category', label: 'Category', type: 'select' as const, options: EVENT_CATEGORIES },
   { key: 'startDate', label: 'Start date', type: 'date' as const, required: true },
@@ -69,6 +70,47 @@ const NEXT: Record<string, string[]> = {
   'Cancelled': ['Draft'],
 };
 
+/**
+ * Where the event stands and every decision it has had. The chain is the
+ * company's own: the event team submits, Marketing reviews, Finance prepares
+ * the budget, the General Manager releases the money.
+ */
+const CHAIN = ['Submitted by the event team', 'Marketing review', 'Finance budget', 'General Manager release'];
+
+function ApprovalTrail({ event, approvals }: {
+  event: EventRecord;
+  approvals: { id: string; approver: string; approverRole: string; decision: string; comments: string; timestamp: string }[];
+}) {
+  const stage = String(event.approvalStage || '');
+  const reached = event.approvalStatus === 'Approved' ? 3
+    : stage === 'Finance Review' ? 2
+      : event.approvalStatus === 'Pending Review' ? 1
+        : 0;
+  return <Panel title="Approval workflow" action={`${approvals.length} decision(s)`}>
+    <div style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 6px' }}>
+      Current stage: <strong>{eventStageName(event)}</strong>
+    </div>
+    <ol style={{ display: 'flex', flexWrap: 'wrap', gap: 6, listStyle: 'none', margin: '0 0 8px', padding: 0 }}>
+      {CHAIN.map((label, position) => <li key={label} style={{
+        fontSize: 10, padding: '3px 8px', borderRadius: 10,
+        background: position < reached ? 'rgba(0,81,114,0.10)' : position === reached ? 'var(--accent-lt)' : 'var(--input-bg)',
+        color: position === reached ? 'var(--desert-sunset)' : 'var(--text-sub)',
+        fontWeight: position === reached ? 700 : 400,
+      }}>{label}</li>)}
+    </ol>
+    {!approvals.length && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+      {event.approvalStatus === 'Not Submitted'
+        ? 'Not submitted yet - submit the event to start the chain.'
+        : `Awaiting the ${stage || 'Marketing'} decision.`}
+    </div>}
+    {approvals.map(row => <div key={row.id} style={{ borderBottom: '1px solid var(--border)', padding: '5px 0', fontSize: 11 }}>
+      <EvBadge s={row.decision} /> <strong>{row.approver}</strong>
+      {row.approverRole ? ` (${row.approverRole})` : ''} · {row.timestamp}
+      {row.comments && <div style={{ color: 'var(--text-sub)' }}>“{row.comments}”</div>}
+    </div>)}
+  </Panel>;
+}
+
 export default function AllEventsView() {
   const ctx = useEvents();
   const ev = ctx.datasets.events;
@@ -86,6 +128,29 @@ export default function AllEventsView() {
   const [detailId, setDetailId] = useState('');
   const [decisionFor, setDecisionFor] = useState<{ ev: EventRecord; action: 'Approved' | 'Rejected' | 'Returned for Revision' } | null>(null);
   const [comment, setComment] = useState('');
+
+  /* Submitting is a server decision: it fixes which stage the event is at and
+     addresses the alert to a real Marketing Manager account. The list only
+     changes once the server has accepted it. */
+  const submitForApproval = (rec: EventRecord) => {
+    apiFetch('/api/events?action=submit', { method: 'POST', body: JSON.stringify({ id: rec.id }) })
+      .then(async response => {
+        if (!response.ok) {
+          const refused = await response.json().catch(() => ({ error: 'Could not submit this event.' }));
+          ctx.toast(String(refused.error || 'Could not submit this event.'));
+          return;
+        }
+        const accepted: Partial<EventRecord> = {
+          status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Marketing Review',
+          updatedDate: nowStr(), updatedBy: ctx.currentUser?.name || '',
+        };
+        ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...accepted } : x));
+        ev.pushRow({ ...rec, ...accepted });
+        ctx.audit('Event status → Submitted for Approval', 'events', rec.id, rec.title);
+        ctx.toast('Submitted - the Marketing Manager has the decision.');
+      })
+      .catch(() => ctx.toast('Could not reach the server. Nothing was submitted.'));
+  };
 
   const rows = useMemo(() => ev.rows
     .filter(e => includeDeleted || Number(e.softDeleted || 0) === 0)
@@ -133,9 +198,42 @@ export default function AllEventsView() {
     else ev.setRows(prev => prev.map(x => x.id === rec.id ? rec : x));
     ev.pushRow(rec);
     ctx.audit(isNew ? 'Event created' : 'Event updated', 'events', rec.id, rec.title);
-    if (isNew) ctx.notify('Events', 'New event created', `${rec.title} was created as a draft.`, rec.id, 'events');
+    if (isNew) ctx.notify('Events', 'New event created',
+      `${rec.title} was submitted for Marketing approval.`,
+      rec.id, 'events', 'Normal', rec.eventManager || ctx.currentUser?.name);
     ctx.toast(isNew ? 'Event created.' : 'Event updated.');
     setEditing(null);
+    /* Creating an event starts the chain rather than leaving a draft to be
+       found later. If it should stay a draft, open it and withdraw the
+       submission - that returns it to Draft and tells Marketing. */
+    if (isNew) submitForApproval(rec);
+  };
+
+  /* Taking the submission back is the server's call: it checks who raised it
+     and whether Marketing has already decided. */
+  const withdraw = (rec: EventRecord) => {
+    apiFetch('/api/events?action=withdraw', { method: 'POST', body: JSON.stringify({ id: rec.id }) })
+      .then(async response => {
+        const result = await response.json().catch(() => ({}) as { error?: string });
+        if (!response.ok) { ctx.toast(String(result.error || 'Could not withdraw this event.')); return; }
+        const patch: Partial<EventRecord> = { status: 'Draft', approvalStatus: 'Not Submitted', approvalStage: '', updatedDate: nowStr() };
+        ev.setRows(prev => prev.map(x => x.id === rec.id ? { ...x, ...patch } : x));
+        ev.pushRow({ ...rec, ...patch });
+        ctx.audit('Event submission withdrawn', 'events', rec.id, rec.title);
+        ctx.toast('Submission withdrawn - the event is a draft again.');
+      })
+      .catch(() => ctx.toast('Could not reach the server. Nothing was withdrawn.'));
+  };
+
+  /* A repeat event is a fresh draft carrying the plan, never the history. */
+  const duplicate = (rec: EventRecord) => {
+    setEditing({
+      ...rec, id: '', eventNo: '', code: '', title: `${rec.title} (copy)`,
+      status: 'Draft', approvalStatus: 'Not Submitted', approvalStage: '',
+      softDeleted: 0, createdBy: ctx.currentUser?.name || '', createdDate: today(),
+      updatedDate: '', approvedBy: '', approvedDate: '',
+    } as unknown as Record<string, unknown>);
+    setDetailId('');
   };
 
   const transition = (rec: EventRecord, next: string) => {
@@ -212,7 +310,9 @@ export default function AllEventsView() {
   };
 
   const applyDecision = (rec: EventRecord, action: 'Approved' | 'Rejected' | 'Returned for Revision') => {
-    if (!ctx.canApprove) { ctx.toast('Your role cannot approve events.'); return; }
+    if (!ctx.canDecideEvent(rec.createdBy || rec.eventManager)) {
+      ctx.toast('The Marketing Manager decides on an event.'); return;
+    }
     const prevStatus = rec.approvalStatus || 'Pending Review';
     const ok = decide({
       table: 'events', id: rec.id,
@@ -350,6 +450,15 @@ export default function AllEventsView() {
             {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => { setEditing(detail as unknown as Record<string, unknown>); setDetailId(''); }}>Edit</button>}
             {ctx.isEventsAdmin && !detail.softDeleted && <button className="btn-danger" onClick={() => softDelete(detail)}>Soft delete</button>}
             {ctx.isEventsAdmin && detail.softDeleted && <button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => restore(detail)}>Restore</button>}
+            {(ctx.isEventsAdmin || detail.createdBy === ctx.currentUser?.name) && !detail.softDeleted && (
+              <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
+                onClick={() => duplicate(detail)}>Duplicate as draft</button>
+            )}
+            {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review'
+              && detail.approvalStage !== 'Finance Review' && (ctx.isEventsAdmin || detail.createdBy === ctx.currentUser?.name) && (
+              <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
+                onClick={() => withdraw(detail)}>Withdraw submission</button>
+            )}
             <button className="btn-cancel" onClick={() => setDetailId('')}>Close</button>
           </>}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
@@ -381,16 +490,29 @@ export default function AllEventsView() {
             </Panel>
           </div>
 
+          <ApprovalTrail event={detail} approvals={ctx.datasets.approvals.rows
+            .filter(row => row.eventId === detail.id)
+            .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)))} />
+
           <div style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {(ctx.isEventsAdmin || detail.createdBy === ctx.currentUser?.name) && (NEXT[detail.status] || []).map(n => (
-              <button key={n} className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => transition(detail, n)}>→ {n}</button>
-            ))}
-            {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review' && ctx.canApprove && (
-              <>
-                <button className="btn-submit" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
-                <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
-                <button className="btn-sm" style={{ background: 'var(--accent-lt)', color: 'var(--desert-sunset)' }} onClick={() => setDecisionFor({ ev: detail, action: 'Returned for Revision' })}>Return for revision</button>
-              </>
+            {/* While Marketing still has to decide, the lifecycle cannot move
+                forward - the server refuses it, so it is not offered here. */}
+            {(ctx.isEventsAdmin || detail.createdBy === ctx.currentUser?.name) && (NEXT[detail.status] || [])
+              .filter(next => !(detail.approvalStatus === 'Pending Review' && next === 'Planning'))
+              .map(n => (
+                <button key={n} className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => transition(detail, n)}>→ {n}</button>
+              ))}
+            {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review' && (
+              ctx.canDecideEvent(detail.createdBy || detail.eventManager) ? (
+                <>
+                  <button className="btn-submit" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
+                  <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
+                  <button className="btn-sm" style={{ background: 'var(--accent-lt)', color: 'var(--desert-sunset)' }} onClick={() => setDecisionFor({ ev: detail, action: 'Returned for Revision' })}>Return for revision</button>
+                </>
+              ) : <span style={{ fontSize: 11, color: 'var(--text-sub)', alignSelf: 'center' }}>
+                {ctx.canApproveEvent ? 'You submitted this event - the Marketing Manager decides on it.'
+                  : 'Awaiting the Marketing Manager’s decision.'}
+              </span>
             )}
           </div>
         </Modal>

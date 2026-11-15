@@ -13,7 +13,8 @@ import {
   PERMIT_STATUSES, INCIDENT_SEVERITIES, DOCUMENT_CATEGORIES,
 } from '@/data/events';
 import { NAV_ITEMS } from '@/data/constants';
-import { VIEW_MAP, VIEWS, VIEW_GROUPS, countPendingApprovals } from '@/components/modules/events/shared';
+import { VIEW_MAP, VIEWS, VIEW_GROUPS, countPendingApprovals, eventStageName } from '@/components/modules/events/shared';
+import { financeReport } from '@/components/modules/events/ReportsView';
 import type { EventsDatasets } from '@/components/modules/events/shared';
 
 const EVENT_CHILD_IDS = [
@@ -166,5 +167,74 @@ describe('countPendingApprovals', () => {
     // 1 event + 2 requests + 1 budget + 1 expense + 1 PR + 1 booking + 1 quote
     // + 1 allocation + 1 evaluation = 10 (soft-deleted event excluded).
     expect(countPendingApprovals(d)).toBe(10);
+  });
+});
+
+/* The procedure's names, without renaming anything the database stores. */
+describe('eventStageName', () => {
+  const stage = eventStageName;
+  it('names each step of the chain the way the procedure does', () => {
+    expect(stage({ status: 'Draft', approvalStatus: 'Not Submitted' })).toBe('Draft');
+    expect(stage({ status: 'Submitted for Approval', approvalStatus: 'Pending Review' })).toBe('Pending Marketing Approval');
+    expect(stage({ status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Finance Review' }))
+      .toBe('Pending Finance Review');
+    expect(stage({ status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Finance Review' },
+      { allocationStatus: 'Pending' })).toBe('Pending GM Approval');
+    expect(stage({ status: 'Planning', approvalStatus: 'Approved' }, { allocationStatus: 'Approved' })).toBe('Approved');
+    expect(stage({ status: 'Draft', approvalStatus: 'Rejected' })).toBe('Rejected');
+    expect(stage({ status: 'Proposal in Preparation', approvalStatus: 'Returned for Revision' }))
+      .toBe('Returned to Events Department');
+    expect(stage({ status: 'Post-Event Review', approvalStatus: 'Approved', operationalStatus: 'Completed' },
+      { allocationStatus: 'Approved' })).toBe('Event completed - pending financial reconciliation');
+    expect(stage({ status: 'Completed', approvalStatus: 'Approved' }, { allocationStatus: 'Approved', closed: true }))
+      .toBe('Closed');
+  });
+});
+
+/* The financial reports read Finance's own snapshot, not a second figure. */
+describe('financeReport', () => {
+  const totals = { budget: 20000, actual: 3200, committed: 0, reserved: 0, available: 16800 };
+  const events = [{
+    id: 'EV1', title: 'Test Event', coordinator: 'a.alkeilani', date: '2026-12-15', status: 'Completed',
+    approvalStatus: 'Pending Review', approvalStage: 'Finance Review', operationalStatus: 'Completed',
+    allocationStatus: 'Approved', closed: false, totals,
+    settlement: { utilisation: 16, variance: 16800, paymentsMade: 3200, outstandingLiability: 150,
+      blockers: ['1 LPO(s) remain unpaid'], closed: false, overdueAdvances: 1 },
+    reports: {
+      lpos: [{ event: 'Test Event', number: 'FAC-LPO-2026-00003', supplier: 'Stage Ltd', amount: 3000,
+        status: 'LPO Generated', payment: 'Pending', invoiced: 2850, outstanding: 150, voided: false }],
+      advances: [{ event: 'Test Event', ref: 'FAC-ECA-1', purpose: 'Petty', requester: 'a.alkeilani',
+        amount: 500, approved: 350, returned: 0, outstanding: 150, due: '2026-11-01', status: 'Issued', overdue: true }],
+      bills: [{ event: 'Test Event', link: 'FAC-LPO-2026-00003', ref: 'FAC-EBL-1', invoiceNo: 'INV-1',
+        supplier: 'Stage Ltd', date: '2026-11-10', amount: 2850, vat: 500, status: 'Approved',
+        by: 'a.alkeilani', verifiedBy: 'h.alkendi' }],
+    },
+  }];
+  const rowsOf = (id: string) => financeReport(id, events as never);
+
+  it('lists what is awaiting a decision and names the stage the procedure uses', () => {
+    expect(rowsOf('pending').rows[0]).toEqual(['Test Event', 'EV1', 'Pending Finance Review', 'a.alkeilani', '2026-12-15']);
+  });
+
+  it('reports the money without adding its stages together', () => {
+    const budget = rowsOf('budget').rows[0];
+    expect(budget).toContain('AED 20,000.00');
+    expect(budget).toContain('16.0%');
+    expect(budget).toContain('AED 16,800.00');
+  });
+
+  it('carries the LPO, advance and invoice detail', () => {
+    expect(rowsOf('lpo').rows[0][1]).toBe('FAC-LPO-2026-00003');
+    expect(rowsOf('advance').rows[0]).toContain('Overdue');
+    expect(rowsOf('outstanding').rows).toHaveLength(1);
+    expect(rowsOf('invoice').rows[0]).toContain('INV-1');
+    expect(rowsOf('supplier').rows[0][0]).toBe('Stage Ltd');
+  });
+
+  it('shows what still blocks closure and says so when nothing does', () => {
+    expect(rowsOf('closure').rows[0]).toContain('1 LPO(s) remain unpaid');
+    expect(rowsOf('reconciliation').rows[0]).toContain('AED 150.00');
+    expect(financeReport('pending', [{ ...events[0], approvalStatus: 'Approved' } as never]).rows).toEqual([]);
+    expect(financeReport('pending', []).note).toMatch(/No event is awaiting/);
   });
 });

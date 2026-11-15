@@ -4,6 +4,7 @@ import type { AuthResult } from '@/lib/auth';
 import { getDb, queryAll, queryById, saveDb, tableColumns, upsert } from '@/lib/db';
 import { coordinatesEvent, eventFinanceSnapshot, eventAccounts, nextApprover } from '@/lib/event-finance';
 import { isMarketingManager, isSystemAdministrator } from '@/lib/access-policy';
+import { emailAlert } from '@/lib/event-alerts';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
 import { randomUUID } from 'node:crypto';
@@ -220,7 +221,10 @@ async function submitEvent(req: NextRequest, auth: AuthResult) {
   const event = queryById(db, 'events', id);
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
   const actor = { ...auth.user, username: auth.username };
-  if (!(coordinatesEvent(actor, event) || isSystemAdministrator(auth.user))) {
+  /* The person who raised the event submits it; so does the coordinator and an
+     administrator working on their behalf. */
+  if (!(coordinatesEvent(actor, event) || isSystemAdministrator(auth.user)
+    || String(event.createdBy || '') === String(auth.user.name || '') || String(event.createdBy || '') === auth.username)) {
     return NextResponse.json({ error: 'Only the event manager or coordinator submits an event for approval' }, { status: 403 });
   }
   if (Number(event.softDeleted || 0)) return NextResponse.json({ error: 'This event has been removed' }, { status: 409 });
@@ -259,7 +263,65 @@ async function submitEvent(req: NextRequest, auth: AuthResult) {
   }
   saveDb();
   bumpDataStamp('events', 'event_audit_log', 'event_notifications');
+  void emailAlert(db, marketing, `Event awaiting approval: ${String(event.title || id)}`,
+    `${String(event.title || id)} was submitted for approval and awaits the Marketing Manager.`);
   return NextResponse.json({ ok: true, id, approvalStage: 'Marketing Review', recipient: marketing });
+}
+
+/**
+ * Taking a submission back. Only the person who sent it, and only while
+ * Marketing has not yet decided - once a decision exists it is history and the
+ * event goes back through revision, not withdrawal. Marketing is told the queue
+ * entry is dead, so nobody sits waiting on it.
+ */
+async function withdrawEvent(req: NextRequest, auth: AuthResult) {
+  let body: { id?: string; comments?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request body' }, { status: 400 }); }
+  const id = String(body.id || '');
+  if (!id) return NextResponse.json({ error: 'Event id is required' }, { status: 400 });
+
+  const db = await getDb();
+  const event = queryById(db, 'events', id);
+  if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+  const actor = { ...auth.user, username: auth.username };
+  const raisedBy = String(event.createdBy || '');
+  if (!(coordinatesEvent(actor, event) || raisedBy === auth.user.name || raisedBy === auth.username
+    || isSystemAdministrator(auth.user))) {
+    return NextResponse.json({ error: 'Only the person who submitted the event can withdraw it' }, { status: 403 });
+  }
+  if (String(event.approvalStatus || '') !== 'Pending Review' || String(event.approvalStage || '') !== 'Marketing Review') {
+    return NextResponse.json({ error: 'This event is no longer awaiting a submission to withdraw.' }, { status: 409 });
+  }
+
+  const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const nonce = randomUUID();
+  const marketing = nextApprover(db, 'Marketing Manager', [auth.username]);
+  db.run('BEGIN');
+  try {
+    if (!upsert(db, 'events', {
+      ...event, status: 'Draft', approvalStatus: 'Not Submitted', approvalStage: '', updatedDate: now,
+    })) throw new Error('event write failed');
+    upsert(db, 'event_audit_log', {
+      id: `EAUD-${nonce}`, action: 'events withdrawn', entity: 'events', entityId: id,
+      user: auth.user.name || auth.username, date: now,
+      details: `Submission withdrawn before the Marketing decision. ${String(body.comments || '').slice(0, 200)}`.trim(),
+    });
+    if (marketing) upsert(db, 'event_notifications', {
+      id: `EN-${nonce}`, dedupeKey: `withdraw|events|${id}|${now}`, category: 'Approvals',
+      title: `Event submission withdrawn: ${String(event.title || id)}`,
+      message: `${String(event.title || id)} was taken back to Draft. Nothing is awaiting your decision.`,
+      recordRef: id, recordType: 'events', priority: 'Normal', read: 0, channel: 'in-app',
+      createdDate: now, createdBy: auth.username, recipient: marketing, recipientRole: 'Marketing Manager',
+    });
+    db.run('COMMIT');
+  } catch (error) {
+    db.run('ROLLBACK');
+    console.error('Event withdrawal failed', error);
+    return NextResponse.json({ error: 'Could not withdraw this event.' }, { status: 500 });
+  }
+  saveDb();
+  bumpDataStamp('events', 'event_audit_log', 'event_notifications');
+  return NextResponse.json({ ok: true, id });
 }
 
 export async function POST(req: NextRequest) {
@@ -271,6 +333,7 @@ export async function POST(req: NextRequest) {
   const action = searchParams.get('action');
   if (action === 'convert-request') return convertRequest(req, auth);
   if (action === 'submit') return submitEvent(req, auth as AuthResult);
+  if (action === 'withdraw') return withdrawEvent(req, auth as AuthResult);
   if (action !== 'approve') {
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
   }

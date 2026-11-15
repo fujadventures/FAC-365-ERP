@@ -40,6 +40,7 @@ const SETTINGS: { group: string; items: SettingDef[] }[] = [
     group: 'Controls & compliance',
     items: [
       { key: 'approval_threshold', label: 'Approval threshold (AED)', hint: 'Budget value above which senior approval is expected.', fallback: '50000', type: 'number' },
+      { key: 'lpo_threshold', label: 'LPO threshold (AED)', hint: 'A purchase above this value must be committed through an LPO, never split into smaller advances.', fallback: '1000', type: 'number' },
       { key: 'budget_warning_pct', label: 'Budget warning threshold (%)', hint: 'Warn when committed spend exceeds this share of plan.', fallback: '90', type: 'number' },
       { key: 'require_permits', label: 'Require approved permits before execution', hint: 'Blocks execution readiness while permits are outstanding.', fallback: 'Yes', type: 'select', options: ['Yes', 'No'].map(v => ({ value: v, label: v })) },
       { key: 'require_safety_checklist', label: 'Require completed safety checklist', hint: 'Mandatory pre-event safety sign-off.', fallback: 'Yes', type: 'select', options: ['Yes', 'No'].map(v => ({ value: v, label: v })) },
