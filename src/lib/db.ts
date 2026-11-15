@@ -2059,6 +2059,34 @@ export function ensureEventsSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'event_finance_bills', 'uploadedAt', `TEXT NOT NULL DEFAULT ''`);
   addColumnIfMissing(db, 'event_finance_bills', 'verifiedBy', `TEXT NOT NULL DEFAULT ''`);
   addColumnIfMissing(db, 'event_finance_bills', 'verifiedAt', `TEXT NOT NULL DEFAULT ''`);
+  /* The LPO threshold is judged on the total transaction value, so the tax is
+     kept apart from the net commitment instead of being folded into it, and a
+     requisition names the supplier it is asking for. */
+  addColumnIfMissing(db, 'event_finance_advances', 'vat', `REAL NOT NULL DEFAULT 0`);
+  addColumnIfMissing(db, 'event_finance_advances', 'category', `TEXT NOT NULL DEFAULT ''`);
+  /* The request date was never kept, so a purchase could not be compared with
+     the others raised around it. Split detection needs it. */
+  addColumnIfMissing(db, 'event_finance_advances', 'date', `TEXT NOT NULL DEFAULT ''`);
+  /* An advance is borrowed money: it needs the date by which the receipts and
+     the remaining cash are due back, or nothing ever makes it overdue. */
+  addColumnIfMissing(db, 'event_finance_advances', 'settlementDue', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'vat', `REAL NOT NULL DEFAULT 0`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'supplier', `TEXT NOT NULL DEFAULT ''`);
+  /* The requisition carries the procurement detail Finance needs to raise the
+     LPO without asking the event team for it again by email. */
+  addColumnIfMissing(db, 'event_purchase_requests', 'quantity', `REAL NOT NULL DEFAULT 0`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'unitPrice', `REAL NOT NULL DEFAULT 0`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'deliveryDate', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'justification', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'budgetId', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_purchase_requests', 'attachments', `TEXT NOT NULL DEFAULT '[]'`);
+  /* A supplier invoice is an accounting document: who issued it, on what date,
+     under which TRN and with how much tax in it. */
+  addColumnIfMissing(db, 'event_finance_bills', 'supplier', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'supplierTrn', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'invoiceDate', `TEXT NOT NULL DEFAULT ''`);
+  addColumnIfMissing(db, 'event_finance_bills', 'vat', `REAL NOT NULL DEFAULT 0`);
+  addColumnIfMissing(db, 'event_finance_bills', 'category', `TEXT NOT NULL DEFAULT ''`);
 }
 
 

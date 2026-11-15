@@ -5,17 +5,38 @@ import { apiFetch, apiJson } from '@/lib/api-client';
 import { DashboardMetricGrid, DashboardStat } from '@/components/ui/DashboardPrimitives';
 import FileUpload, { type Attachment } from '@/components/ui/FileUpload';
 import { EmptyRow, EvBadge, Modal, Panel, tdStyle, thStyle } from '@/components/modules/events/shared';
+import { advanceStageName } from '@/lib/event-finance';
 import type { EventAdvance, EventBill, EventBucket, EventFinanceTotals, EventLpo, EventAllocation, EventAllocationVersion, EventSettlement } from '@/lib/event-finance';
 
-const endpoint = '/api/finance/event-finance';
+export const endpoint = '/api/finance/event-finance';
 const currency = new Intl.NumberFormat('en-AE', { style: 'currency', currency: 'AED' });
 const format = (amount: number) => currency.format(amount);
 
 interface EventRow {
   id: string; title: string; coordinator: string; date: string; status: string; totals: EventFinanceTotals;
+  settlement?: EventSettlement;
+  /** What the Finance queue is filed by. */
+  approvalStatus?: string; approvalStage?: string; operationalStatus?: string;
+  allocationStatus?: string; closed?: boolean;
 }
+
+/** The queues Finance works, in the order a desk takes them. */
+const QUEUES = [
+  { id: 'all', label: 'All events', test: () => true },
+  { id: 'review', label: 'Awaiting Finance review',
+    test: (e: EventRow) => e.approvalStage === 'Finance Review' && !e.allocationStatus },
+  { id: 'release', label: 'Awaiting budget release', test: (e: EventRow) => e.allocationStatus === 'Pending' },
+  { id: 'settle', label: 'Pending settlement checks',
+    test: (e: EventRow) => !!e.settlement && !e.settlement.closed && e.settlement.blockers.length > 0 },
+  { id: 'active', label: 'Approved budgets', test: (e: EventRow) => e.allocationStatus === 'Approved' && !e.closed },
+  { id: 'closure', label: 'Awaiting financial closure',
+    test: (e: EventRow) => e.operationalStatus === 'Completed' && !e.closed && !!e.allocationStatus },
+  { id: 'closed', label: 'Closed', test: (e: EventRow) => !!e.closed },
+] as const;
 interface Advance extends Omit<EventAdvance, 'cashAccount' | 'advanceAccount'> {
   approved: number; outstanding: number; receipts: EventBill[]; mine: boolean;
+  /** Cash handed out whose settlement date has gone by. */
+  overdue: boolean;
 }
 interface Detail extends EventRow {
   allocation?: EventAllocation;
@@ -31,17 +52,24 @@ interface Detail extends EventRow {
   /** Where the event stands in its approval chain, and whether the field work is done. */
   approvalStage?: string;
   operationalStatus?: string;
-  lpos: EventLpo[];
+  lpos: (EventLpo & { bills: EventBill[] })[];
   eventAdvances: Advance[];
   availableLpos: EventLpo[];
+  /** Purchases above this value must be committed through an LPO. */
+  lpoThreshold: number;
+  /** Purchase requests the event has raised and Finance has not answered yet. */
+  lpoRequests: { id: string; prNo: string; description: string; category: string; estimatedCost: number;
+    requestedBy: string; requestedDate: string; status: string; quotation?: string }[];
   budgets: { id: string; label: string; active: boolean; unallocated: number }[];
   ledgers: { id: string; code: string; name: string; type: string }[];
 }
 type Values = Record<string, string>;
-type Field = { name: string; label: string; type?: 'amount' | 'file'; min?: string; initial?: string; options?: { value: string; label: string }[] };
+type Field = { name: string; label: string; type?: 'amount' | 'file' | 'date'; min?: string; initial?: string; options?: { value: string; label: string }[];
+  /** Only the fields the server truly needs are required; the rest may stay blank. */
+  optional?: boolean };
 type Action = { action: string; title: string; fields?: Field[]; values?: Values };
 
-function useEventFinance<T>(url: string) {
+export function useEventFinance<T>(url: string) {
   const [result, setResult] = useState<{ url: string; data?: T; error?: string }>();
   const [version, setVersion] = useState(0);
 
@@ -71,13 +99,25 @@ function useEventFinance<T>(url: string) {
   return { ...(result?.url === url ? result : {}), refresh: () => setVersion(value => value + 1) };
 }
 
-function Cards({ totals }: { totals: EventFinanceTotals }) {
+/*
+ * One deck, one set of definitions, all of it from the server's snapshot: a
+ * commitment is not an expense and an expense is not a payment - they are
+ * stages of the same money and are never added together.
+ */
+function Cards({ totals, settlement }: { totals: EventFinanceTotals; settlement?: EventSettlement }) {
   return <DashboardMetricGrid>
     <DashboardStat label="Total Budget" value={format(totals.budget)} />
     <DashboardStat label="Actual Spent" value={format(totals.actual)} />
     <DashboardStat label="LPO Committed" value={format(totals.committed)} />
     <DashboardStat label="Reserved for advances" value={format(totals.reserved)} />
     <DashboardStat label="Available Balance" value={format(totals.available)} warn={totals.available < 0} />
+    {settlement && <>
+      <DashboardStat label="Payments made" value={format(settlement.paymentsMade)}
+        hint={`Supplier payments ${format(settlement.supplierPayments)} · cash handed out ${format(settlement.cashDisbursed)}`} />
+      <DashboardStat label="Budget utilisation" value={`${settlement.utilisation.toFixed(1)}%`}
+        warn={settlement.utilisation >= 90} />
+      <DashboardStat label="Variance to budget" value={format(settlement.variance)} warn={settlement.variance < 0} />
+    </>}
   </DashboardMetricGrid>;
 }
 
@@ -211,17 +251,20 @@ function ActionForm({ command, eventId, onClose, onSaved }: {
         ? <div key={field.name}><FileUpload files={files} setFiles={setFiles} maxFiles={1} /><small>PDF, JPEG or PNG up to 5 MB.</small></div>
         : <label key={field.name} className="form-group" style={{ display: 'block' }}>
           <span className="form-label">{field.label}</span>
-          {field.options ? <select className="form-input" name={field.name} defaultValue={field.initial || ''} required>
+          {field.options ? <select className="form-input" name={field.name} defaultValue={field.initial || ''} required={!field.optional}>
             <option value="">Select…</option>
             {field.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select> : <input className="form-input" name={field.name} defaultValue={field.initial} required
-            type={field.type === 'amount' ? 'number' : 'text'} min={field.type === 'amount' ? field.min ?? '0.01' : undefined}
+          </select> : <input className="form-input" name={field.name} defaultValue={field.initial} required={!field.optional}
+            type={field.type === 'amount' ? 'number' : field.type === 'date' ? 'date' : 'text'} min={field.type === 'amount' ? field.min ?? '0.01' : undefined}
             step={field.type === 'amount' ? '0.01' : undefined} maxLength={field.type === 'amount' ? undefined : 500} />}
         </label>)}
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
         <button type="button" className="btn-cancel" disabled={pending} onClick={onClose}>Cancel</button>
-        <button className="btn-submit" disabled={pending || (command.fields?.some(field => field.type === 'file') && !files.length)}>
+        {/* A quotation may be attached later; a receipt proves money already
+            spent, so that one must come with the entry. */}
+        <button className="btn-submit" disabled={pending
+          || (command.fields?.some(field => field.type === 'file' && !field.optional) && !files.length)}>
           {pending ? 'Saving…' : command.title}
         </button>
       </div>
@@ -238,14 +281,49 @@ function EventTable({ columns, children, label }: { columns: string[]; children:
   </div>;
 }
 
+/**
+ * One invoice form for both buckets, because it is one document: the supplier
+ * paper behind a purchase or behind cash handed out. The total is what the
+ * company owes and the VAT is a part of it, not something added afterwards.
+ */
+const invoiceForm = (supplier = ''): Field[] => [
+  { name: 'invoiceNo', label: 'Supplier invoice number' },
+  { name: 'supplier', label: 'Supplier', optional: true },
+  { name: 'supplierTrn', label: 'Supplier TRN (15 digits)', optional: true },
+  { name: 'invoiceDate', label: 'Invoice date', type: 'date', optional: true },
+  amountField('Total (AED, including VAT)'),
+  { name: 'vat', label: 'of which VAT (AED)', type: 'amount', min: '0', optional: true },
+  { name: 'category', label: 'Expense category', optional: true },
+  { name: 'description', label: 'Description' },
+  { name: 'attachment', label: 'Invoice', type: 'file' },
+];
+
 const button = (title: string, click: () => void) => <button type="button" className="btn-sm btn-outline" onClick={click}>{title}</button>;
+
+/** What the financial reports read: the same snapshot the desk works from. */
+export type FinancePortfolio = { events: EventRow[] };
 
 export function EventFinanceDetail({ eventId, embedded = false }: { eventId: string; embedded?: boolean }) {
   const url = endpoint + '?eventId=' + encodeURIComponent(eventId);
   const { data, error, refresh } = useEventFinance<Detail>(url);
   const [command, setCommand] = useState<Action>();
   const [downloadError, setDownloadError] = useState('');
-  const [addEntryOpen, setAddEntryOpen] = useState(false);
+
+  async function downloadQuotation(request: Detail['lpoRequests'][number]) {
+    setDownloadError('');
+    try {
+      const response = await apiFetch(url + '&quotation=' + encodeURIComponent(request.id));
+      if (!response.ok) throw new Error('Could not open this quotation.');
+      const blob = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = blob;
+      link.download = request.quotation || 'quotation';
+      link.click();
+      URL.revokeObjectURL(blob);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Could not open this quotation.');
+    }
+  }
 
   async function download(bill: EventBill) {
     setDownloadError('');
@@ -291,6 +369,21 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
     : !released ? held('link an LPO')
     : headroom(data.totals.lpo) > 0 ? (!data.availableLpos.length ? 'Create an LPO in Finance → LPO Documents first' : undefined)
     : exhausted('LPO');
+  const requestLpoHint = closed ? 'The event is financially closed.'
+    : !allocation ? 'Allocate a budget first'
+    : !released ? held('request an LPO')
+    : data.status === 'Cancelled' ? 'This event is cancelled'
+    : headroom(data.totals.lpo) > 0 ? undefined : exhausted('LPO');
+  /* The same purchase may be invoiced on paper before Accounts Payable posts
+     it, so the room left is the LPO value minus whatever is already recorded. */
+  const lpoRoom = (order: EventLpo & { bills: EventBill[] }) => {
+    const recorded = Math.max(order.actual, order.bills
+      .filter(bill => bill.status === 'Approved').reduce((sum, bill) => sum + bill.amount, 0));
+    const pending = order.bills
+      .filter(bill => bill.status === 'Submitted').reduce((sum, bill) => sum + bill.amount, 0);
+    return Math.round(order.amount * 100) - recorded - pending;
+  };
+  const canFileInvoice = (data.finance || data.coordinatorAccess) && released && !closed && data.status !== 'Cancelled';
 
   const entries = [
     ...data.lpos.map(lpo => ({
@@ -308,26 +401,115 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
     <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', margin: '0 0 8px' }}>
       {[data.title, data.coordinator, data.date, data.status].filter(Boolean).join(' · ')}
     </p>
-    <Cards totals={data.totals} />
+    <Cards totals={data.totals} settlement={data.settlement} />
     {allocation && <AllocationSplit totals={data.totals} />}
     <BudgetApproval allocation={allocation} revision={data.revision} history={data.history}
       canDecide={data.mainManager} show={show} />
 
-    {!embedded && <>
-      <Panel title="Event LPOs"
-        action={data.finance ? <button type="button" className="btn-sm btn-primary"
-          disabled={!!linkHint}
-          title={linkHint}
-          onClick={() => show('linkLpo', 'Link existing LPO', [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({
-            value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · '),
-          })) }])}>Link existing LPO</button> : undefined}>
-        <EventTable label="Event LPOs" columns={['LPO', 'Supplier', 'Amount', 'Status', 'Payment status']}>
-          {!data.lpos.length && <EmptyRow colSpan={5} msg="No linked LPOs." />}
-          {data.lpos.map((lpo, index) => <tr key={lpo.key} style={{ borderBottom: '1px solid var(--border)', background: index % 2 ? 'rgba(0,0,0,0.015)' : 'transparent' }}>
+    {/* The event's own Finance tab is where its money is planned, committed and
+        invoiced, so the purchase panels appear there exactly as in the
+        standalone screen - one event, one financial summary. */}
+    <Panel title="Event LPOs"
+        action={<div style={{ display: 'flex', gap: 6 }}>
+          {/* The event team asks for the purchase; Finance raises the LPO in
+              the one LPO system the company already runs and attaches it here. */}
+          {(data.finance || data.coordinatorAccess) && <button type="button" className="btn-sm"
+            disabled={!!requestLpoHint} title={requestLpoHint}
+            onClick={() => show('requestLpo', 'Request LPO', [
+              { name: 'description', label: 'What is being purchased' },
+              { name: 'supplier', label: 'Supplier', optional: true },
+              { name: 'category', label: 'Expense category', optional: true },
+              { name: 'quantity', label: 'Quantity', type: 'amount', min: '0', optional: true },
+              { name: 'unitPrice', label: 'Unit price (AED)', type: 'amount', min: '0', optional: true },
+              { ...amountField('Total (AED, including VAT)'), optional: true },
+              { name: 'vat', label: 'of which VAT (AED)', type: 'amount', min: '0', optional: true },
+              { name: 'deliveryDate', label: 'Required delivery date', type: 'date', optional: true },
+              { name: 'justification', label: 'Justification', optional: true },
+              { name: 'attachment', label: 'Supporting quotation', type: 'file', optional: true },
+            ])}>Request LPO</button>}
+          {data.finance && <button type="button" className="btn-sm btn-primary"
+            disabled={!!linkHint}
+            title={linkHint}
+            onClick={() => show('linkLpo', 'Link existing LPO', [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({
+              value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · '),
+            })) }])}>Link existing LPO</button>}
+        </div>}>
+        {!!data.lpoRequests.length && <>
+          <EventTable label="Purchase requests awaiting an LPO"
+            columns={['Ref', 'Purchase', 'Amount', 'Requested by', 'Quotation', 'Status', 'Actions']}>
+            {data.lpoRequests.map(request => <tr key={request.id} style={{ borderBottom: '1px solid var(--border)' }}>
+              <td style={{ ...tdStyle, fontWeight: 600 }}>{request.prNo}</td>
+              <td style={tdStyle}>{request.description}{request.category &&
+                <div style={{ fontSize: 10, color: 'var(--muted)' }}>{request.category}</div>}</td>
+              <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(request.estimatedCost)}</td>
+              <td style={tdStyle}>{request.requestedBy}</td>
+              <td style={tdStyle}>{request.quotation
+                ? button(request.quotation, () => void downloadQuotation(request))
+                : <span style={{ fontSize: 10, color: 'var(--muted)' }}>none</span>}</td>
+              <td style={tdStyle}><EvBadge s={request.status} /></td>
+              <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
+                {data.finance
+                  ? data.availableLpos.length && button('Attach LPO', () => show('attachLpo', 'Attach the LPO raised for this request',
+                    [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({
+                      value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · '),
+                    })) }], { prId: request.id }))
+                  : <span style={{ fontSize: 10, color: 'var(--muted)' }}>Finance raises this in Finance → LPO Documents.</span>}
+              </td>
+            </tr>)}
+          </EventTable>
+          <p style={{ fontSize: 11, color: 'var(--muted)', margin: '8px 0 0' }}>
+            A request reserves nothing on its own — the LPO allocation is consumed when the purchase is attached.
+            Purchases above the LPO threshold of {format(data.lpoThreshold)} must go through an LPO.
+          </p>
+        </>}
+        <EventTable label="Event LPOs" columns={['LPO', 'Supplier', 'Amount', 'Status', 'Invoiced', 'Outstanding', 'Payment status', 'Invoices', 'Actions']}>
+          {!data.lpos.length && <EmptyRow colSpan={9} msg="No linked LPOs." />}
+          {data.lpos.map((lpo, index) => {
+            /* What has been invoiced is the greater of the posted supplier bill
+               and the invoices filed here - the same paper is never counted
+               twice - and what is left is what the LPO still owes. */
+            const invoiced = Math.max(lpo.actual, lpo.bills
+              .filter(bill => bill.status === 'Approved').reduce((sum, bill) => sum + bill.amount, 0)) / 100;
+            return <tr key={lpo.key} style={{ borderBottom: '1px solid var(--border)', background: index % 2 ? 'rgba(0,0,0,0.015)' : 'transparent' }}>
             <td style={{ ...tdStyle, fontWeight: 600 }}>{lpo.number}</td><td style={tdStyle}>{lpo.supplier}</td><td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(lpo.amount)}</td>
-            <td style={tdStyle}>{lpo.status}</td><td style={tdStyle}>{lpo.paymentStatus}</td>
-          </tr>)}
+            <td style={tdStyle}>{lpo.status}</td>
+            <td style={{ ...tdStyle, textAlign: 'right' }}>{format(invoiced)}</td>
+            <td style={{ ...tdStyle, textAlign: 'right', fontWeight: invoiced < lpo.amount ? 600 : 400 }}>{format(Math.max(0, lpo.amount - invoiced))}</td>
+            <td style={tdStyle}>{lpo.paymentStatus}</td>
+            <td style={tdStyle}>{lpo.bills.length
+              ? `${lpo.bills.filter(bill => bill.status === 'Approved').length} of ${lpo.bills.length} verified`
+              : <span style={{ color: 'var(--muted)' }}>none filed</span>}</td>
+            <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
+              {canFileInvoice && lpoRoom(lpo) > 0 && button('Upload invoice', () => show('submitBill', 'Upload LPO invoice', [
+                ...invoiceForm(lpo.supplier),
+              ], { lpoKey: lpo.key }))}
+            </td>
+          </tr>; })}
         </EventTable>
+        {data.lpos.map(lpo => lpo.bills.length > 0 && <div key={lpo.key + '-bills'} style={{ marginTop: 14 }}>
+          <EventTable label={'Invoices for ' + lpo.number} columns={['Reference', 'Invoice', 'Supplier', 'Date', 'Total', 'VAT', 'Status', 'File', 'Review']}>
+            {lpo.bills.map((bill, index) => <tr key={bill.id} style={{ borderBottom: '1px solid var(--border)', background: index % 2 ? 'rgba(0,0,0,0.015)' : 'transparent' }}>
+              <td style={{ ...tdStyle, fontWeight: 600 }}>{bill.facRef || bill.id}</td>
+              <td style={tdStyle}>{bill.invoiceNo || bill.description}</td>
+              <td style={tdStyle}>{bill.supplier || '—'}{bill.supplierTrn &&
+                <div style={{ fontSize: 9.5, color: 'var(--muted)' }}>TRN {bill.supplierTrn}</div>}</td>
+              <td style={tdStyle}>{bill.invoiceDate || '—'}</td>
+              <td style={{ ...tdStyle, textAlign: 'right' }}>{format(bill.amount / 100)}</td>
+              <td style={{ ...tdStyle, textAlign: 'right' }}>{bill.vat ? format(bill.vat) : '—'}</td>
+              <td style={tdStyle}>{bill.status}{bill.status === 'Rejected' && bill.reason
+                ? <div style={{ fontSize: 10, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
+              <td style={tdStyle}>{data.finance
+                ? button(bill.fileName, () => void download(bill))
+                : <span style={{ fontSize: 10, color: 'var(--muted)' }}>{bill.fileName}</span>}</td>
+              {/* The officer who filed the paper never verifies it; the server
+                  enforces that and the screen only offers it to somebody else. */}
+              <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{data.finance && bill.status === 'Submitted' && <>
+                {button('Verify invoice', () => show('verifyBill', 'Approve invoice', [], { lpoKey: lpo.key, billId: bill.id }))}
+                {button('Reject invoice', () => show('rejectBill', 'Reject invoice', [reasonField], { lpoKey: lpo.key, billId: bill.id }))}
+              </>}</td>
+            </tr>)}
+          </EventTable>
+        </div>)}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11, color: 'var(--muted)' }}>
             {data.finance
@@ -336,8 +518,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
           </span>
           <strong style={{ fontSize: 11 }}>Total committed: {format(data.lpos.reduce((sum, lpo) => sum + (lpo.committed || lpo.amount || 0), 0))}</strong>
         </div>
-      </Panel>
-    </>}
+    </Panel>
 
     {(!embedded || data.coordinatorAccess || data.eventAdvances.length > 0) &&
       <Panel title="Cash Advance & Bills"
@@ -356,13 +537,18 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
           <button type="button" className="btn-sm btn-primary"
             disabled={!canRequest || headroom(data.totals.advance) <= 0}
             title={requestHint}
-            onClick={() => show('request', 'Request advance', [amountField(), { name: 'purpose', label: 'Purpose' }])}>Request advance</button>
+            onClick={() => show('request', 'Request advance', [
+              amountField('Total (AED, including VAT)'), { name: 'purpose', label: 'Purpose' },
+              { name: 'category', label: 'Expense category', optional: true },
+              { name: 'vat', label: 'of which VAT (AED)', type: 'amount', min: '0', optional: true },
+              { name: 'settlementDue', label: 'Settle the cash by', type: 'date', optional: true },
+            ])}>Request advance</button>
         </div>}>
         {downloadError && <p role="alert">{downloadError}</p>}
         {data.finance && data.eventAdvances.some(advance => advance.status === 'Approved') && !ledgers('Advance').length &&
           <p>Set up an active AED staff advance asset ledger in Accounting before issuing cash.</p>}
         <EventTable label="Cash advances"
-          columns={['Reference', 'Purpose', 'Requester', 'Advance', 'Approved bills', 'Returned', 'Outstanding', 'Status', 'Actions']}>
+          columns={['Reference', 'Purpose', 'Requester', 'Advance', 'Approved bills', 'Returned', 'Outstanding', 'Settlement due', 'Status', 'Actions']}>
           {!data.eventAdvances.length && <EmptyRow colSpan={9} msg="No cash advances to display." />}
           {data.eventAdvances.map((advance, index) => {
             const values = { advanceId: advance.id };
@@ -379,7 +565,9 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               <td style={{ ...tdStyle, textAlign: 'right' }}>{format(advance.approved / 100)}</td>
               <td style={{ ...tdStyle, textAlign: 'right' }}>{format(advance.returned / 100)}</td>
               <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(advance.outstanding / 100)}</td>
-              <td style={tdStyle}><EvBadge s={advance.status} />
+              <td style={tdStyle}>{advance.settlementDue || '—'}
+                {advance.overdue && <div style={{ fontSize: 9.5, color: '#A32A22' }}>past {advance.settlementDue}</div>}</td>
+              <td style={tdStyle}><EvBadge s={advanceStageName(advance)} />
                 {advance.status === 'Rejected' && advance.reason && <div style={{ fontSize: 10, color: 'var(--muted)' }}>
                   Reason: {advance.reason}{advance.decisionBy ? ` — ${advance.decisionBy}` : ''}
                 </div>}
@@ -404,10 +592,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                     officer who ran the event. Verification is always somebody
                     else, so an invoice cannot clear itself. */}
                 {open && (canProcess || canRequest) && advance.outstanding > 0 &&
-                  button('Upload bill', () => show('submitBill', 'Upload bill', [
-                    { name: 'invoiceNo', label: 'Supplier invoice number' },
-                    amountField(), { name: 'description', label: 'Description' }, { name: 'attachment', label: 'Receipt', type: 'file' },
-                  ], values))}
+                  button('Upload bill', () => show('submitBill', 'Upload bill', invoiceForm(), values))}
                 {open && canProcess && !hasPending && (advance.outstanding > 0
                   ? button('Record return', () => show('returnCash', 'Record cash return', [
                     amountField('Cash returned (AED)', String(advance.outstanding / 100)),
@@ -456,7 +641,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
       </div>}>
       <EventTable label="Settlement verification"
         columns={['Actual LPO expense', 'Actual cash expense', 'Total actual expense', 'Cash to return',
-          'Open advances', 'Bills to verify', 'Unpaid LPOs', 'Status']}>
+          'Open advances', 'Bills to verify', 'Unpaid LPOs', 'Overdue advances', 'Status']}>
         <tr>
           <td style={{ ...tdStyle, textAlign: 'right' }}>{format(data.settlement.actualLpo)}</td>
           <td style={{ ...tdStyle, textAlign: 'right' }}>{format(data.settlement.actualCash)}</td>
@@ -465,6 +650,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
           <td style={tdStyle}>{data.settlement.openAdvances}</td>
           <td style={tdStyle}>{data.settlement.pendingBills}</td>
           <td style={tdStyle}>{data.settlement.unpaidLpos}</td>
+          <td style={tdStyle}>{data.settlement.overdueAdvances || 0}</td>
           <td style={tdStyle}><EvBadge s={data.settlement.closed ? 'Closed' : 'Open'} /></td>
         </tr>
       </EventTable>
@@ -478,26 +664,6 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
     </Panel>}
 
 
-    {addEntryOpen && <Modal title="Add entry" onClose={() => setAddEntryOpen(false)} width={440}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>Choose the entry type. LPOs are created in Finance → LPO Documents first; cash advances need a budget allocation and the event coordinator.</p>
-        <button type="button" className="btn-primary"
-          disabled={!data.finance || !!linkHint}
-          title={!data.finance ? 'Finance access required' : linkHint}
-          onClick={() => { setAddEntryOpen(false); show('linkLpo', 'Link existing LPO', [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({ value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · ') })) }]); }}>
-          Link existing LPO
-        </button>
-        <button type="button" className="btn-outline"
-          disabled={!canRequest || headroom(data.totals.advance) <= 0}
-          title={requestHint}
-          onClick={() => { setAddEntryOpen(false); show('request', 'Request advance', [amountField(), { name: 'purpose', label: 'Purpose' }]); }}>
-          Request cash advance
-        </button>
-        <div className="form-actions">
-          <button type="button" className="btn-cancel" onClick={() => setAddEntryOpen(false)}>Cancel</button>
-        </div>
-      </div>
-    </Modal>}
 
     {command && <ActionForm command={command} eventId={eventId} onClose={() => setCommand(undefined)} onSaved={() => {
       setCommand(undefined);
@@ -509,9 +675,11 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
 export default function EventFinance() {
   const [selected, setSelected] = useState<EventRow>();
   const [search, setSearch] = useState('');
+  const [queue, setQueue] = useState<string>('all');
   const { data, error, refresh } = useEventFinance<{ events: EventRow[] }>(endpoint);
-  const rows = data?.events.filter(event => [event.title, event.coordinator, event.status]
+  const matched = data?.events.filter(event => [event.title, event.coordinator, event.status]
     .some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()))) || [];
+  const rows = matched.filter(event => (QUEUES.find(item => item.id === queue) || QUEUES[0]).test(event));
 
   if (selected) return <>
     {button('Back to all events', () => { setSelected(undefined); refresh(); })}
@@ -521,14 +689,23 @@ export default function EventFinance() {
 
   return <Panel title="Event Finance" action={<input className="form-input" placeholder="Find an event" aria-label="Find an event"
     value={search} onChange={event => setSearch(event.target.value)} />}>
+    <div role="group" aria-label="Event finance queues" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+      {QUEUES.map(item => {
+        const count = matched.filter(item.test).length;
+        return <button key={item.id} type="button" className={queue === item.id ? 'btn-sm btn-primary' : 'btn-sm'}
+          aria-pressed={queue === item.id} onClick={() => setQueue(item.id)}>{item.label} ({count})</button>;
+      })}
+    </div>
     {error && <p role="alert">{error}</p>}
-    <EventTable label="All events" columns={['Event', 'Coordinator', 'Date', 'Total Budget', 'Actual Spent', 'LPO Committed', 'Available Balance', 'Status', 'Details']}>
-      {!rows.length && <EmptyRow colSpan={9} msg={data ? 'No events found.' : error ? 'Events unavailable.' : 'Loading events…'} />}
+    <EventTable label="All events" columns={['Event', 'Coordinator', 'Date', 'Total Budget', 'Actual Spent', 'LPO Committed', 'Available Balance', 'Status', 'Still owed', 'Details']}>
+      {!rows.length && <EmptyRow colSpan={10} msg={data ? 'No events found.' : error ? 'Events unavailable.' : 'Loading events…'} />}
       {rows.map(event => <tr key={event.id}>
         <td style={tdStyle}>{event.title}</td><td style={tdStyle}>{event.coordinator || '—'}</td><td style={tdStyle}>{event.date || '—'}</td>
         <td style={tdStyle}>{format(event.totals.budget)}</td><td style={tdStyle}>{format(event.totals.actual)}</td>
         <td style={tdStyle}>{format(event.totals.committed)}</td><td style={tdStyle}>{format(event.totals.available)}</td>
-        <td style={tdStyle}><EvBadge s={event.status} /></td><td style={tdStyle}>{button('View details', () => setSelected(event))}</td>
+        <td style={tdStyle}><EvBadge s={event.status} /></td>
+        <td style={tdStyle}>{event.settlement ? format(event.settlement.outstandingLiability) : '—'}</td>
+        <td style={tdStyle}>{button('View details', () => setSelected(event))}</td>
       </tr>)}
     </EventTable>
   </Panel>;

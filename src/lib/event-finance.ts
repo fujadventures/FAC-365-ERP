@@ -5,6 +5,10 @@ import { budgetCodec } from '@/lib/finance-datasets';
 import { ensureWorkflowStore } from '@/lib/finance-workflow-storage';
 import { USERS } from '@/data/users';
 
+/** Today in the office's own timezone, so a deadline is not judged by the server's clock. */
+const todayInDubai = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
 export type FinanceRow = Record<string, unknown>;
 export const cents = (value: unknown) => Math.round((Number(value) || 0) * 100);
 export const money = (value: number) => value / 100;
@@ -65,6 +69,8 @@ export interface EventAllocationVersion {
 }
 export interface EventAdvance {
   id: string; eventId: string; requester: string; purpose: string; amount: number; facRef?: string;
+  /** When the receipts and any cash left over are due back. */
+  date?: string; settlementDue?: string; category?: string;
   status: 'Requested' | 'Verified' | 'Approved' | 'Issued' | 'Rejected' | 'Settled';
   returned: number; cashAccount: string; advanceAccount: string;
   /** Section 12: a rejection is never silent, so its reason and author travel with the record. */
@@ -75,6 +81,8 @@ export interface EventBill {
   status: 'Submitted' | 'Approved' | 'Rejected'; fileName: string; facRef?: string; reason: string;
   /** The supplier document this receipt proves, and the two people who handled it. */
   invoiceNo?: string; lpoKey?: string; uploadedBy?: string; uploadedAt?: string;
+  /** The supplier paper: who issued it, under which TRN, on what date. */
+  supplier?: string; supplierTrn?: string; invoiceDate?: string; vat?: number; category?: string;
   verifiedBy?: string; verifiedAt?: string;
 }
 /** Workflow F: what Finance verifies before the event can be closed financially. */
@@ -82,6 +90,18 @@ export interface EventSettlement {
   closed: boolean; closedBy: string; closedDate: string;
   actualLpo: number; actualCash: number; totalActual: number; outstandingCash: number;
   openAdvances: number; pendingBills: number; unpaidLpos: number; unpostedLpos: number;
+  /** Cash that has really left: supplier payments on the event's LPOs plus the
+      advance money handed out, net of what came back. Kept apart from
+      expenditure, because a commitment is not a payment. */
+  supplierPayments: number; cashDisbursed: number; paymentsMade: number;
+  /** Share of the approved budget recognised as spent, and what is left of it. */
+  utilisation: number; variance: number;
+  /** Advances whose receipts are due back and have not arrived. */
+  overdueAdvances: number;
+  /** Cash that has been handed to staff and not yet proved by a verified bill. */
+  unprovedCash: number;
+  /** The money that still has to leave the till: unpaid paper and unproved cash. */
+  outstandingLiability: number;
   blockers: string[];
 }
 
@@ -100,12 +120,32 @@ export function ownsEventRequest(actor: AccessActor, request: FinanceRow): boole
   return matches(actor, request.createdBy, request.requestedBy);
 }
 
+/**
+ * The procedure's names for the life of a cash advance. The stored status is
+ * untouched - reports, history and the settlement rules read it - this only
+ * tells a person where the money is right now.
+ */
+export function advanceStageName(advance: { status: string; outstanding?: number; approved?: number; overdue?: boolean }): string {
+  if (advance.overdue) return 'Overdue';
+  if (advance.status === 'Requested') return 'Pending Finance Review';
+  if (advance.status === 'Verified') return 'Pending Additional Approval';
+  if (advance.status === 'Approved') return 'Ready for Collection';
+  if (advance.status === 'Issued') {
+    if (!advance.approved) return 'Disbursed';
+    return advance.outstanding ? 'Partially settled' : 'Pending settlement verification';
+  }
+  return advance.status;
+}
+
 /** Finance Manager verifies; the Main Manager gives the final approval. */
 export const isFinanceManager = (actor: AccessActor) =>
   inDepartment(actor, 'Finance', 'Accounting') && normalizeAccess(actor.role) === 'manager';
 export const isMainManager = (actor: AccessActor) => hasOrganizationAccess(actor);
 /** An administrator may prepare the budget on Finance's behalf. */
-export const isBudgetOfficer = (actor: AccessActor) => isFinanceManager(actor) || isSystemAdministrator(actor);
+/* Preparing an event budget is the Finance Manager's duty. A clerk cannot
+   commit the department's money, and an organisation administrator is not a
+   budget officer merely by holding technical administration. */
+export const isBudgetOfficer = (actor: AccessActor) => isFinanceManager(actor);
 /** Finance Operations executes what the two approval levels have already cleared. */
 export const isFinanceOperator = (actor: AccessActor) =>
   inDepartment(actor, 'Finance', 'Accounting') && normalizeAccess(actor.role) !== 'manager';
@@ -195,6 +235,8 @@ export function eventLpos(db: Database) {
     const actual = posted ? cents(invoice.totalAmount) : paid ? (row.invoiceAmount ? cents(row.invoiceAmount) + cents(row.invoiceVat) : amount) : 0;
     return { key, number: String(row.number), supplier: String(row.supplier || '—'), amount: money(amount),
       status, paymentStatus, actual, committed: !actual && approved ? amount : 0,
+      /* What Accounts Payable has actually paid against the supplier bill. */
+      paid: voided ? 0 : cents(invoice?.paidAmount), voided,
       invoiceRefs: [invoice?.invoiceNo, row.invoiceNo, row.invoiceNumber].map(normalizeAccess).filter(Boolean),
       requestId: String(row.requestId || ''), budgetId: posting?.budgetId, covered: posting ? cents(posted ? posting.actualAmount : posting.actualInvoiceId ? 0 : posting.amount) : 0,
     };
@@ -208,7 +250,7 @@ export function eventFinanceSnapshot(db: Database) {
   const versions = selectRows<EventAllocationVersion>(db, 'SELECT * FROM event_finance_allocation_versions');
   const links = selectRows<{eventId: string; lpoKey: string}>(db, 'SELECT * FROM event_finance_lpos');
   const advances = selectRows<EventAdvance>(db, 'SELECT * FROM event_finance_advances');
-  const bills = selectRows<EventBill>(db, 'SELECT id, advanceId, description, amount, status, fileName, facRef, reason, invoiceNo, lpoKey, uploadedBy, uploadedAt, verifiedBy, verifiedAt FROM event_finance_bills');
+  const bills = selectRows<EventBill>(db, 'SELECT id, advanceId, description, amount, status, fileName, facRef, reason, invoiceNo, lpoKey, uploadedBy, uploadedAt, verifiedBy, verifiedAt, supplier, supplierTrn, invoiceDate, vat, category FROM event_finance_bills');
   const orders = eventLpos(db);
   const expenses = queryAll(db, 'event_expenses');
   const budgets = queryAll(db, 'finance_budgets').filter(row => !row.isDeleted).map(budgetCodec.fromRow);
@@ -223,13 +265,26 @@ export function eventFinanceSnapshot(db: Database) {
       reference: normalizeAccess(row.invoiceRef), amount: cents(row.paidAmount || (row.paymentStatus === 'Paid' ? row.amount : 0)),
     }));
     const matchedExpenses = new Set<typeof paidExpenses[number]>();
+    /* An invoice filed against an LPO is the supplier paper for that purchase.
+       Where Finance has already posted an invoice or the expense is reconciled,
+       that figure stays the record - the upload never counts a second time. */
+    const filedByLpo = new Map<string, EventBill[]>();
+    for (const bill of bills) {
+      if (!bill.lpoKey || !orderKeys.includes(bill.lpoKey)) continue;
+      const list = filedByLpo.get(bill.lpoKey) || [];
+      list.push(bill);
+      filedByLpo.set(bill.lpoKey, list);
+    }
     const lpos = orders.filter(order => orderKeys.includes(order.key)).map(order => {
       const matched = paidExpenses.filter(expense => expense.amount > 0 && order.invoiceRefs.includes(expense.reference) &&
         !matchedExpenses.has(expense));
       for (const expense of matched) matchedExpenses.add(expense);
-      const actual = order.actual || matched.reduce((sum, expense) => sum + expense.amount, 0);
-      return { ...order, actual, committed: actual ? 0 : order.committed };
+      const filed = filedByLpo.get(order.key) || [];
+      const actual = order.actual || matched.reduce((sum, expense) => sum + expense.amount, 0)
+        || filed.filter(bill => bill.status === 'Approved').reduce((sum, bill) => sum + bill.amount, 0);
+      return { ...order, actual, committed: actual ? 0 : order.committed, bills: filed };
     });
+    const today = todayInDubai();
     const eventAdvances = advances.filter(row => row.eventId === eventId).map(advance => {
       const receipts = bills.filter(bill => bill.advanceId === advance.id);
       const approved = receipts.filter(bill => bill.status === 'Approved').reduce((sum, bill) => sum + bill.amount, 0);
@@ -240,7 +295,11 @@ export function eventFinanceSnapshot(db: Database) {
         : advance.status === 'Requested' || advance.status === 'Verified' || advance.status === 'Approved'
           ? advance.amount : outstanding;
       const consumed = advance.status === 'Rejected' ? 0 : Math.max(0, advance.amount - advance.returned);
-      return { ...advance, receipts, approved, outstanding, reservation, consumed };
+      /* Issued money past its settlement date is overdue whether or not some
+         receipts have already come in. */
+      const overdue = ['Issued', 'Approved'].includes(advance.status) && !!advance.settlementDue
+        && String(advance.settlementDue) < today && outstanding > 0;
+      return { ...advance, receipts, approved, outstanding, reservation, consumed, overdue };
     });
     const reserved = eventAdvances.reduce((sum, advance) => sum + advance.reservation, 0);
     const otherExpenses = paidExpenses.filter(expense => !matchedExpenses.has(expense))
@@ -255,7 +314,8 @@ export function eventFinanceSnapshot(db: Database) {
       ({ allocated: money(allocated), consumed: money(used), available: money(allocated - used) });
     const settled = ['Settled', 'Rejected'];
     const openAdvances = eventAdvances.filter(advance => !settled.includes(advance.status));
-    const pendingBills = eventAdvances.flatMap(advance => advance.receipts).filter(bill => bill.status === 'Submitted');
+    const pendingBills = [...eventAdvances.flatMap(advance => advance.receipts), ...lpos.flatMap(order => order.bills)]
+      .filter(bill => bill.status === 'Submitted');
     const paidStatuses = ['Paid', 'Payment Completed', 'Completed'];
     const settlement: EventSettlement = {
       closed: allocation?.settlementStatus === 'Closed',
@@ -264,12 +324,37 @@ export function eventFinanceSnapshot(db: Database) {
       actualCash: money(otherExpenses + smallBills),
       totalActual: money(actual),
       outstandingCash: money(openAdvances.reduce((sum, advance) => sum + Math.max(0, advance.outstanding), 0)),
+      supplierPayments: money(lpos.reduce((sum, order) => sum + order.paid, 0)),
+      cashDisbursed: money(eventAdvances
+        .filter(advance => ['Issued', 'Settled'].includes(advance.status))
+        .reduce((sum, advance) => sum + Math.max(0, advance.amount - advance.returned), 0)),
+      paymentsMade: 0,
+      utilisation: allocation && int(allocation.amount) > 0
+        ? Math.min(999, Math.round((actual / int(allocation.amount)) * 10000) / 100) : 0,
+      variance: money(int(allocation?.amount || 0) - actual),
       openAdvances: openAdvances.length, pendingBills: pendingBills.length,
-      unpaidLpos: lpos.filter(order => !paidStatuses.includes(String(order.paymentStatus))).length,
-      unpostedLpos: lpos.filter(order => !order.actual && order.committed > 0).length,
+      overdueAdvances: eventAdvances.filter(advance => advance.overdue).length,
+      unprovedCash: 0,
+      outstandingLiability: 0,
+      /* A cancelled purchase is not an unpaid liability: it blocks closure
+          forever if it is counted as one. */
+      unpaidLpos: lpos.filter(order => !order.voided && !paidStatuses.includes(String(order.paymentStatus))).length,
+      unpostedLpos: lpos.filter(order => !order.voided && !order.actual && order.committed > 0).length,
       blockers: [],
     };
+    /* Both figures are already dirhams - adding them is not a conversion. */
+    settlement.paymentsMade = Math.round((settlement.supplierPayments + settlement.cashDisbursed) * 100) / 100;
+    /* Cash handed out that no verified receipt has yet explained is still a
+       liability of the officer, and an unpaid supplier bill is a liability of
+       the company. Both belong in "what is still owed", neither in expenditure. */
+    settlement.unprovedCash = money(eventAdvances
+      .filter(advance => ['Issued', 'Settled'].includes(advance.status))
+      .reduce((sum, advance) => sum + Math.max(0, advance.amount - advance.approved - advance.returned), 0));
+    settlement.outstandingLiability = Math.round(
+      (lpos.reduce((sum, order) => sum + Math.max(0, order.amount - money(order.paid)), 0)
+        + settlement.unprovedCash) * 100) / 100;
     if (settlement.openAdvances) settlement.blockers.push(`${settlement.openAdvances} cash advance(s) are not settled`);
+    if (settlement.overdueAdvances) settlement.blockers.push(`${settlement.overdueAdvances} cash advance(s) are past their settlement deadline`);
     if (settlement.pendingBills) settlement.blockers.push(`${settlement.pendingBills} bill(s) await Finance verification`);
     if (settlement.unpostedLpos) settlement.blockers.push(`${settlement.unpostedLpos} LPO(s) have no supplier invoice recorded`);
     if (settlement.unpaidLpos) settlement.blockers.push(`${settlement.unpaidLpos} LPO(s) remain unpaid`);

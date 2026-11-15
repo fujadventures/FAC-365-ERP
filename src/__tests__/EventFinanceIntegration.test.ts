@@ -67,6 +67,12 @@ beforeEach(async () => {
     INSERT INTO lpos VALUES ('stage','LPO-1','Stage Ltd',10000,'Issued','{}','Pending'),
       ('equipment','LPO-2','Equipment Ltd',3500,'Issued','{}','Pending');
   `);
+  /* These scenarios exist to prove the money mechanics - buckets, holds,
+     postings, settlement - and they commit thousands of dirhams at a time.
+     The AED 1,000 LPO threshold has its own tests in
+     EventPurchaseThreshold.test.ts; here it is lifted so a 3,000 advance is
+     not refused before the mechanic under test is reached. */
+  upsert(db, 'event_settings', { id: 'lpo-threshold', key: 'lpo_threshold', value: '50000', updatedBy: 'finance', updatedDate: '2026-11-15' });
   upsert(db, 'events', { id: 'event-1', title: 'Adventure Connect', eventManager: 'coordinator', approvalStatus: 'Approved', status: 'Planning' });
   upsert(db, 'event_requests', { id: 'request-1', requestedBy: 'employee', status: 'Converted', decision: 'Approved', convertedEventId: 'event-1' });
 });
@@ -424,3 +430,81 @@ it('converts an approved request once and exposes the same finance totals throug
   expect(await totals('requestId=new-request')).toMatchObject({ budget: 25000, available: 25000 });
 });
 
+
+/* Marketing signs the event and hands it to Finance; the General Manager's
+   release is the step that follows. Finance must be able to prepare the budget
+   at that moment - the screen used to keep its button disabled until the whole
+   chain was already finished. */
+it('lets Finance prepare the budget as soon as Marketing hands the event on', async () => {
+  upsert(state.db!, 'events', {
+    id: 'event-1', title: 'Adventure Connect', eventManager: 'coordinator',
+    status: 'Submitted for Approval', approvalStatus: 'Pending Review', approvalStage: 'Finance Review',
+  });
+  actor('asma', 'Finance', 'Manager');
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000', lpoAmount: '15000', advanceAmount: '10000' })).status).toBe(200);
+  const view = await (await GET(new NextRequest(path + '?eventId=event-1'))).json();
+  expect(view.approved).toBe(true);
+  expect(view.allocation).toMatchObject({ status: 'Pending', amount: 2500000 });
+
+  // Nobody has signed this one off yet, so the same step is refused.
+  state.db!.run("DELETE FROM event_requests; UPDATE events SET approvalStatus='Not Submitted', approvalStage=''");
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000' })).status).toBe(409);
+  const refused = await (await GET(new NextRequest(path + '?eventId=event-1'))).json();
+  expect(refused.approved).toBe(false);
+});
+
+/*
+ * Technical administration is not authority over public money. An
+ * administrator may still see the figures, and may still stand in for the
+ * Marketing seat on the event itself, but committing, disbursing, verifying
+ * and closing belong to the Finance department.
+ */
+it('refuses every financial action to an administrator who is not Finance', async () => {
+  actor('root', 'Management', 'Super Admin');
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000', lpoAmount: '0', advanceAmount: '0' })).status).toBe(403);
+  expect((await action('linkLpo', { lpoKey: 'lpo-1' })).status).toBe(403);
+  expect((await action('attachLpo', { prId: randomUUID(), lpoKey: 'lpo-1' })).status).toBe(403);
+  expect((await action('submitBill', { operationId: randomUUID(), lpoKey: 'lpo-1', invoiceNo: 'ADM-1',
+    amount: '100', description: 'x', fileName: 'x.pdf',
+    fileData: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.7 x').toString('base64') })).status).toBe(403);
+  console.log('DEBUG', 'allocate', (await action('allocate', { budgetId: 'annual', amount: '25000' })).status,
+    'link', (await action('linkLpo', { lpoKey: 'lpo-1' })).status,
+    'attach', (await action('attachLpo', { prId: randomUUID(), lpoKey: 'lpo-1' })).status,
+    'bill', (await action('submitBill', { operationId: randomUUID(), lpoKey: 'lpo-1', invoiceNo: 'ADM-9',
+      amount: '100', description: 'x', fileName: 'x.pdf', fileData: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.7 x').toString('base64') })).status,
+    'verify', (await action('verifyBill', { billId: randomUUID() })).status,
+    'close', (await action('closeEvent')).status);
+
+  /* Closure has no allocation to refuse against, so the gate is the first
+     thing the request meets. */
+  expect((await action('closeEvent')).status).toBe(403);
+
+  // Reading the portfolio is still theirs - seeing is not signing.
+  const view = await (await GET(new NextRequest(path + '?eventId=event-1'))).json();
+  expect(view.finance).toBe(true);
+});
+
+/*
+ * The emergency exception: a real deadline may not wait for Marketing, but it
+ * may not be taken quietly either - only the Finance Manager may use it, it
+ * must say why, the reason is kept, and the Main Manager is told.
+ */
+it('allows an emergency allocation only with a stated reason from the Finance Manager', async () => {
+  state.db!.run("DELETE FROM event_requests; UPDATE events SET approvalStatus='Not Submitted', approvalStage='', status='Draft'");
+  actor('finance', 'Finance');
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000', lpoAmount: '0', advanceAmount: '0' })).status).toBe(403);
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000', lpoAmount: '0', advanceAmount: '0',
+    exceptionReason: 'Permit issued this morning' })).status).toBe(403);
+  actor('asma', 'Finance', 'Manager');
+  expect((await action('allocate', { budgetId: 'annual', amount: '25000', lpoAmount: '15000', advanceAmount: '10000',
+    exceptionReason: 'Permit issued this morning; the event is in nine days' })).status).toBe(200);
+  const revision = queryAll(state.db!, 'event_finance_allocation_versions')[0];
+  expect(String(revision.reason)).toContain('Permit issued this morning');
+  expect(String(queryAll(state.db!, 'event_finance_allocations')[0].remarks)).toContain('EMERGENCY');
+  const alert = queryAll(state.db!, 'event_notifications').find(row => String(row.title).startsWith('Emergency budget'));
+  expect(String(alert?.recipient)).toBeTruthy();
+  expect(alert).toMatchObject({ recipientRole: 'Main Manager', priority: 'High' });
+  /* The exception prepares the budget; it does not release the money. */
+  actor('coordinator', 'Events');
+  expect((await action('request', { operationId: randomUUID(), amount: '500', purpose: 'Tea' })).status).toBe(409);
+});

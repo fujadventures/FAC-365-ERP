@@ -11,6 +11,11 @@ import { PETTY_CASH_CODE } from '@/lib/finance-codes';
 import { isFinancePostingLocked } from '@/lib/finance-close';
 import { cents, coordinatesEvent, coveredByPurchases, eventAccounts, eventFinanceSnapshot, financeTotals, int, isBudgetOfficer, isFinanceManager, isMainManager, money, nextApprover, ownsEventRequest, selectRows, type AllocationStatus, type ApprovalStage } from '@/lib/event-finance';
 import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
+import { emailAlert, sweepOnceToday } from '@/lib/event-alerts';
+import {
+  isPastOrToday, isSupplierTrn, readLpoThreshold, requiresLpo, splitPurchaseTotal, thresholdMessage, splitMessage, vatWithin,
+  type PurchaseLine,
+} from '@/lib/event-purchase-policy';
 
 type DB = Awaited<ReturnType<typeof getDb>>;
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -38,6 +43,67 @@ function isApproved(db: DB, id: string, approval: unknown) {
     "SELECT id FROM event_requests WHERE convertedEventId = ? AND decision = 'Approved' AND status = 'Converted'", [id]).length > 0;
 }
 
+/** Every live purchase commitment of the event, in dirhams, for split detection. */
+function purchaseHistory(db: DB, eventId: string): PurchaseLine[] {
+  return [
+    ...queryAll(db, 'event_finance_advances').filter(row => row.eventId === eventId).map(row => ({
+      amount: money(int(row.amount)), vat: Number(row.vat || 0), date: String(row.date || ''),
+      requester: String(row.requester || ''), category: String(row.category || ''), status: String(row.status || ''),
+    })),
+    ...queryAll(db, 'event_purchase_requests').filter(row => row.eventId === eventId).map(row => ({
+      amount: Number(row.estimatedCost || 0), vat: Number(row.vat || 0), date: String(row.requestedDate || ''),
+      requester: String(row.requestedBy || ''), category: String(row.category || ''),
+      supplier: String(row.supplier || ''), status: String(row.status || ''),
+    })),
+  ];
+}
+
+/**
+ * The supplier paper every invoice carries, whoever filed it and whether it
+ * proves an advance or a purchase. The tax is a part of the total, never an
+ * addition to it, and the invoice cannot be dated into the future.
+ */
+function invoiceFields(body: Record<string, unknown>, totalCents: number, defaultSupplier: string) {
+  const invoiceNo = clean(body.invoiceNo).toUpperCase();
+  requireAction(invoiceNo && invoiceNo.length <= 60, 'Enter the supplier invoice number.', 400);
+  const vat = Number(body.vat || 0);
+  requireAction(vatWithin(money(totalCents), vat), 'The VAT cannot be more than the invoice total.', 400);
+  const supplierTrn = clean(body.supplierTrn).replace(/\s/g, '');
+  requireAction(!supplierTrn || isSupplierTrn(supplierTrn), 'A supplier TRN is 15 digits.', 400);
+  const invoiceDate = clean(body.invoiceDate).slice(0, 10);
+  /* The screen asks for the date; older records without one stay readable, so
+     it is validated when present rather than demanded from a legacy row. */
+  requireAction(!invoiceDate || isPastOrToday(invoiceDate, dubaiDate()),
+    'The invoice date is not valid - it cannot be in the future.', 400);
+  return {
+    invoiceNo, vat, invoiceDate,
+    supplier: (clean(body.supplier).slice(0, 120) || defaultSupplier).slice(0, 120),
+    supplierTrn: supplierTrn.slice(0, 20),
+    category: clean(body.category).slice(0, 80),
+  };
+}
+
+/** Every invoice already filed against the event, in either bucket. */
+function invoiceClaimed(detail: ReturnType<ReturnType<typeof eventFinanceSnapshot>['detail']>, invoiceNo: string) {
+  return detail.lpos.some(order => (order.bills || []).some(bill =>
+    String(bill.invoiceNo || '').toUpperCase() === invoiceNo))
+    || detail.eventAdvances.some(advance => (advance.receipts || []).some(bill =>
+      String(bill.invoiceNo || '').toUpperCase() === invoiceNo));
+}
+
+/** A download name cannot carry quotes or a line break. */
+function quotationFileName(name: string): string {
+  return name.replace(/[^A-Za-z0-9._ -]/g, '').slice(0, 120);
+}
+
+/** Only the file name - the quotation itself is fetched on demand. */
+function quotationName(value: unknown): string {
+  try {
+    const stored = JSON.parse(String(value || '[]'));
+    return Array.isArray(stored) ? String(stored[0]?.name || '') : '';
+  } catch { return ''; }
+}
+
 function eventHeader(event: Record<string, unknown>) {
   return { id: event.id, title: event.title, coordinator: event.eventManager || event.owner,
     date: event.startDate, status: event.status };
@@ -55,13 +121,57 @@ export async function GET(req: NextRequest) {
   const eventId = params.get('eventId');
 
   if (!requestId && !eventId) {
-    if (!finance) return fail('Finance access is required.', 403);
+    /* Finance sees the whole portfolio. The event team sees the same figures
+       for the events they run - the procedure grants them the financial
+       summary of their own event, not the company's money. */
+    const ownEvent = (row: Record<string, unknown>) => coordinatesEvent(actor, row)
+      || String(row.createdBy || '') === String(user.name || '')
+      || String(row.createdBy || '') === username;
+    if (!finance && !inDepartment(user, 'Events', 'Event Management', 'Event')) {
+      return fail('Finance access is required.', 403);
+    }
     const snapshot = eventFinanceSnapshot(db);
+    /* Budget holds belong to the Finance budget screen, not to an event team
+       reading its own portfolio. */
+    if (params.get('budgetHolds') === '1' && !finance) return fail('Finance access is required.', 403);
     if (params.get('budgetHolds') === '1') return NextResponse.json({
       holds: Object.fromEntries(snapshot.budgets.map(budget => [budget.id, money(snapshot.held(budget.id))])),
     });
-    return NextResponse.json({ events: queryAll(db, 'events').filter(event => !Number(event.softDeleted))
-      .map(event => ({ ...eventHeader(event), totals: snapshot.detail(String(event.id)).totals })) });
+    /* The Finance desk works a queue, not a list: what is waiting for a
+       budget, what is waiting for the General Manager, what is waiting to be
+       closed. Every row carries what the queue needs, from the same snapshot. */
+    return NextResponse.json({ events: queryAll(db, 'events')
+      .filter((event: Record<string, unknown>) => !Number(event.softDeleted) && (finance || ownEvent(event)))
+      .map(event => {
+        const detail = snapshot.detail(String(event.id));
+        /* The financial reports read the same snapshot the desk works from, so
+           a number can never disagree between the two. */
+        const title = String(event.title || '');
+        return { ...eventHeader(event), totals: detail.totals, settlement: detail.settlement,
+          reports: {
+            lpos: detail.lpos.map(order => ({ event: title, number: order.number, supplier: order.supplier,
+              amount: order.amount, status: order.status, payment: order.paymentStatus,
+              invoiced: money(order.actual), outstanding: Math.max(0, order.amount - money(order.paid)),
+              voided: !!order.voided })),
+            advances: detail.eventAdvances.map(row => ({ event: title, ref: row.facRef || row.id,
+              purpose: row.purpose, requester: row.requester, amount: money(row.amount), approved: money(row.approved),
+              returned: money(row.returned), outstanding: money(Math.max(0, row.outstanding)),
+              due: row.settlementDue || '', status: row.status, overdue: !!row.overdue })),
+            bills: [
+              ...detail.lpos.flatMap(order => order.bills.map(bill => ({ event: title, link: order.number,
+                ref: bill.facRef || bill.id, invoiceNo: bill.invoiceNo || '', supplier: bill.supplier || order.supplier,
+                date: bill.invoiceDate || '', amount: money(bill.amount), vat: Number(bill.vat || 0),
+                status: bill.status, by: bill.uploadedBy || '', verifiedBy: bill.verifiedBy || '' }))),
+              ...detail.eventAdvances.flatMap(row => row.receipts.map(bill => ({ event: title, link: row.facRef || row.id,
+                ref: bill.facRef || bill.id, invoiceNo: bill.invoiceNo || '', supplier: bill.supplier || '',
+                date: bill.invoiceDate || '', amount: money(bill.amount), vat: Number(bill.vat || 0),
+                status: bill.status, by: bill.uploadedBy || '', verifiedBy: bill.verifiedBy || '' }))),
+            ],
+          },
+          approvalStatus: String(event.approvalStatus || ''), approvalStage: String(event.approvalStage || ''),
+          operationalStatus: String(event.operationalStatus || ''),
+          allocationStatus: detail.allocation?.status || '', closed: !!detail.settlement.closed };
+      }) });
   }
 
   const request = requestId ? queryById(db, 'event_requests', requestId) : null;
@@ -84,10 +194,32 @@ export async function GET(req: NextRequest) {
   }
 
   const advances = detail.eventAdvances.filter(advance => finance || advance.requester === username);
+  /* The quotation behind a purchase request: the officer who raised it and
+     Finance both need to read it. */
+  const quotationOf = params.get('quotation');
+  if (quotationOf) {
+    const requisition = queryById(db, 'event_purchase_requests', quotationOf);
+    if (!requisition || String(requisition.eventId) !== event.id) return fail('Purchase request could not be found.', 404);
+    const raised = String(requisition.requestedBy || '') === String(user.name || '')
+      || String(requisition.createdBy || '') === username;
+    if (!finance && !coordinator && !raised) return fail('This quotation belongs to the event team and Finance.', 403);
+    let stored: unknown = [];
+    try { stored = JSON.parse(String(requisition.attachments || '[]')); } catch { stored = []; }
+    const file = Array.isArray(stored) ? stored[0] as Record<string, unknown> : undefined;
+    if (!file || !signatures.has(String(file.mime))) return fail('No quotation is attached to this request.', 404);
+    return new NextResponse(new Uint8Array(Buffer.from(String(file.data), 'base64')), {
+      headers: {
+        'Content-Type': String(file.mime),
+        'Content-Disposition': 'attachment; filename="' + quotationFileName(String(file.name)) + '"',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  }
   const billId = params.get('bill');
   if (billId) {
     if (!finance) return fail('Finance access is required to download receipts.', 403);
-    if (!advances.some(advance => advance.receipts.some(bill => bill.id === billId))) return fail('Receipt could not be found.', 404);
+    if (!advances.some(advance => advance.receipts.some(bill => bill.id === billId))
+      && !detail.lpos.some(order => order.bills.some(bill => bill.id === billId))) return fail('Receipt could not be found.', 404);
     const file = queryById(db, 'event_finance_bills', billId);
     if (!file || !signatures.has(String(file.mime))) return fail('Receipt could not be found.', 404);
     return new NextResponse(new Uint8Array(Buffer.from(String(file.fileData), 'base64')), {
@@ -95,14 +227,36 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  if (finance) {
+    /* Nothing in this ERP runs on a clock, so the daily alerts - advances past
+       their settlement date and buckets nearly gone - are produced the first
+       time Finance opens an event's money that day. */
+    if (sweepOnceToday(db, username)) { saveDb(); bumpDataStamp('event_notifications'); }
+  }
+
   return NextResponse.json({
-    ...eventHeader(event), finance, coordinatorAccess: coordinator, approved: isApproved(db, String(event.id), event.approvalStatus),
+    ...eventHeader(event), finance, coordinatorAccess: coordinator,
+    /* "Approved" here means Marketing has signed the event off - the same
+       condition the allocation gate below accepts. The General Manager
+       releasing the money is a later step and does not gate Finance preparing
+       the budget. */
+    approved: isApproved(db, String(event.id), event.approvalStatus)
+      || String(event.approvalStage || '') === 'Finance Review',
     /* Where the event stands in its approval chain, and whether the field work
        is finished - the two answers a financial closure needs separately. */
     approvalStage: String(event.approvalStage || ''), operationalStatus: String(event.operationalStatus || ''),
     financeManager: isFinanceManager(actor), mainManager: isMainManager(actor), budgetOfficer: isBudgetOfficer(actor),
     allocation: detail.allocation, revision: detail.revision, history: detail.history,
     settlement: detail.settlement, totals: detail.totals, lpos: detail.lpos,
+    lpoThreshold: readLpoThreshold(db),
+    /* What the event team has asked Finance to buy, and what is still waiting
+       for an LPO number. */
+    lpoRequests: queryAll(db, 'event_purchase_requests')
+      .filter(row => row.eventId === event.id && !row.poRef && String(row.status) !== 'Rejected')
+      .map(row => ({ id: String(row.id), prNo: String(row.prNo || ''), description: String(row.description || ''),
+        category: String(row.category || ''), estimatedCost: Number(row.estimatedCost || 0),
+        requestedBy: String(row.requestedBy || ''), requestedDate: String(row.requestedDate || ''), status: String(row.status),
+        quotation: quotationName(row.attachments) })),
     eventAdvances: advances.map(({ cashAccount, advanceAccount, receipts, ...advance }) => ({
       ...advance, receipts: finance ? receipts : [], mine: advance.requester === username,
     })),
@@ -155,6 +309,10 @@ const actions = {
   verify: 'Advance verified by Finance', approve: 'Advance approved',
   rejectAdvance: 'Advance rejected', issue: 'Advance issued', submitBill: 'Bill uploaded', verifyBill: 'Bill approved',
   rejectBill: 'Bill rejected', returnCash: 'Cash return recorded', settle: 'Advance settled',
+  /* The event team asks for a purchase; Finance raises the LPO and attaches it.
+     Nothing here creates a second LPO system - it hands work to the one Finance
+     already runs and records which requisition it answered. */
+  requestLpo: 'LPO requested for the event', attachLpo: 'LPO attached to the event request',
   completeOperations: 'Event operationally completed',
   closeEvent: 'Event closed financially by Finance',
 } as const;
@@ -181,14 +339,18 @@ export async function POST(req: NextRequest) {
   /* Invoices are uploaded by the people who ran the event as well as by
      Finance - the organiser holds the receipts. Whoever uploaded an invoice is
      still never the person who verifies it. */
+  /* Finance *department* accounts perform the money actions. An organisation
+     administrator is deliberately not one of them: technical administration is
+     not authority to commit, disburse, verify or close public money. */
+  const financeActor = inDepartment(user, 'Finance', 'Accounting');
   const allowed = coordinatorAction ? coordinatesEvent(actor, event)
-    : action === 'submitBill' ? (isFinanceStaff(user) || coordinatesEvent(actor, event))
+    : action === 'submitBill' || action === 'requestLpo' ? ((isFinanceStaff(user) && financeActor) || coordinatesEvent(actor, event))
     : action === 'allocate' ? isBudgetOfficer(actor)
     : action === 'verify' ? isFinanceManager(actor)
     : action === 'approve' || action === 'releaseAllocation' || action === 'returnAllocation' ? isMainManager(actor)
     : action === 'rejectAdvance' ? isFinanceManager(actor) || isMainManager(actor)
     : action === 'closeEvent' ? isFinanceManager(actor)
-    : isFinanceStaff(user);
+    : financeActor;
   if (!allowed) return fail('You cannot perform this event finance action.', 403);
 
   const operationId = clean(body.operationId);
@@ -211,6 +373,13 @@ export async function POST(req: NextRequest) {
     requireAction(action === 'closeEvent' || detail.allocation?.settlementStatus !== 'Closed',
       'The event is financially closed.');
     const advance = detail.eventAdvances.find(row => row.id === body.advanceId);
+    /* An invoice may prove a cash advance or a purchase. The LPO key routes it
+       to the purchase, so one document is never filed twice. */
+    const lpoKey = String(body.lpoKey || '').trim().toLowerCase();
+    const isLpoBill = ['submitBill', 'verifyBill', 'rejectBill'].includes(action) && !!lpoKey;
+    /* The event requisition is named by its own key: `requestId` is the
+       Finance workflow reference and must not be reused. */
+    const prId = clean(body.prId);
     const eventLabel = (kind: string) => 'Event · ' + String(event.title) + ' · ' + kind;
     const post = (suffix: string, debit: string, credit: string, value: number, reference: string) => {
       const date = dubaiDate();
@@ -240,9 +409,18 @@ export async function POST(req: NextRequest) {
       /* Marketing signs the event; Finance then prepares the money. An event
          approved before this chain existed is still allocatable. */
       requireAction(event.status !== 'Cancelled', 'This event is cancelled.');
+      /* The emergency exception exists so a real deadline is not missed, not so
+         a review can be skipped: only the Finance Manager may use it, it must
+         say why, the reason is kept on the revision, and the Main Manager is
+         told before any money is released. */
+      const exception = clean(body.exceptionReason).slice(0, 500);
+      const emergency = exception.length > 0 && isFinanceManager(actor)
+        && String(event.approvalStage || '') !== 'Finance Review'
+        && !isApproved(db, eventId, event.approvalStatus);
       requireAction(String(event.approvalStage || '') === 'Finance Review'
-        || isApproved(db, eventId, event.approvalStatus),
-      'The Marketing Manager must approve the event before Finance prepares its budget.');
+        || isApproved(db, eventId, event.approvalStatus) || (isFinanceManager(actor) && exception.length > 0),
+      'The Marketing Manager must approve the event before Finance prepares its budget. '
+        + 'An emergency allocation needs the Finance Manager to state why.');
       const budget = snapshot.budgets.find(row => row.id === body.budgetId && row.status === 'Active');
       requireAction(budget, 'Select an active Finance budget.');
       const value = amount(body.amount);
@@ -257,7 +435,8 @@ export async function POST(req: NextRequest) {
       const unallocated = cents(budget.remainingAmount) - snapshot.held(budget.id, eventId);
       requireAction(Math.max(0, value - covered) <= unallocated, 'This Finance budget has insufficient unallocated funds.');
       const now = new Date().toISOString();
-      const remarks = clean(body.remarks).slice(0, 500);
+      const remarks = [clean(body.remarks).slice(0, 400), exception && 'EMERGENCY: ' + exception]
+        .filter(Boolean).join(' · ');
       const inForce = detail.allocation?.status === 'Approved';
       if (!inForce) {
         db.run('INSERT INTO event_finance_allocations (eventId, budgetId, amount, lpoAllocation, advanceAllocation, status, remarks, reviewedBy, reviewDate) ' +
@@ -281,7 +460,18 @@ export async function POST(req: NextRequest) {
         db.run('UPDATE event_finance_allocation_versions SET budgetId=?, amount=?, lpoAllocation=?, advanceAllocation=?, remarks=?, ' +
           'createdBy=?, createdDate=?, reason=? WHERE id=?',
         [proposal.budgetId, value, lpoValue, advanceValue, remarks, username, now, '', detail.revision.id]);
-      } else save('Pending', proposal, revisionNo);
+      } else save('Pending', proposal, revisionNo, exception ? { user: '', date: '', reason: exception } : undefined);
+      if (emergency) {
+        const stamp = new Date().toISOString();
+        upsert(db, 'event_notifications', {
+          id: 'EF-EX-' + auditId, dedupeKey: 'EF-EX-' + auditId, category: 'Finance',
+          title: 'Emergency budget allocation without Marketing approval',
+          message: `${String(event.title)}: ${exception}`,
+          recordRef: eventId, recordType: 'events', priority: 'High', read: 0, channel: 'in-app',
+          createdDate: stamp, createdBy: username,
+          recipient: nextApprover(db, 'Main Manager', [username]), recipientRole: 'Main Manager',
+        });
+      }
     } else if (action === 'releaseAllocation' || action === 'returnAllocation') {
       requireAction(detail.allocation, 'Finance must allocate a budget before it can be decided.');
       requireAction(detail.revision || detail.allocation.status === 'Pending', 'This budget does not await a Main Manager decision.');
@@ -392,17 +582,130 @@ export async function POST(req: NextRequest) {
         'This LPO already belongs to a project.');
       requireAction(order.actual + order.committed <= availableIn(detail.totals.lpo), 'The LPO exceeds the available LPO allocation.');
       db.run('INSERT INTO event_finance_lpos VALUES (?, ?)', [order.key, eventId]);
+    } else if (action === 'requestLpo') {
+      /* The requisition is a work item for Finance, not a money movement: the
+         event's LPO bucket is only consumed when the purchase is attached. */
+      requireAction(detail.allocation, 'Allocate an event budget before requesting an LPO.');
+      released();
+      requireAction(event.status !== 'Cancelled', 'This event is cancelled.');
+      const unit = Number(body.unitPrice || 0);
+      const quantity = Number(body.quantity || 0);
+      const derived = Math.round(unit * quantity * 100) / 100;
+      /* Quantity and unit price are the detail Finance needs; the total stays
+         the figure of record and the two must agree. */
+      const value = clean(body.amount) ? amount(body.amount) : cents(derived);
+      requireAction(value > 0, 'Enter a total, or a quantity and unit price.', 400);
+      requireAction(!unit || !quantity || cents(derived) === value,
+        'Quantity × unit price does not match the total.', 400);
+      const vat = Number(body.vat || 0);
+      requireAction(vatWithin(money(value), vat), 'The VAT cannot be more than the total.', 400);
+      requireAction(value <= availableIn(detail.totals.lpo),
+        'The request exceeds the available LPO allocation for this event.');
+      const description = clean(body.description);
+      requireAction(description && description.length <= 500, 'Describe what is being purchased.', 400);
+      const stamp = new Date().toISOString();
+      // The requisition reference is issued by the company document series.
+      requireAction(upsert(db, 'event_purchase_requests', {
+        id: randomUUID(),
+        eventId, eventTitle: String(event.title || ''), description,
+        category: clean(body.category).slice(0, 80), supplier: clean(body.supplier).slice(0, 120),
+        quantity, unitPrice: unit, deliveryDate: clean(body.deliveryDate).slice(0, 10),
+        justification: clean(body.justification).slice(0, 500),
+        budgetId: clean(body.budgetId),
+        /* The quotation the event team worked from travels with the request, so
+           Finance prices it without asking for it again by email. */
+        attachments: JSON.stringify(clean(body.fileName) ? [verifyFile(body)] : []),
+        estimatedCost: money(value), vat,
+        budgetAvailable: money(availableIn(detail.totals.lpo)), status: 'Submitted',
+        requestedBy: String(user.name || username), requestedDate: dubaiDate(),
+        approvedBy: '', approvedDate: '', poRef: '', notes: clean(body.notes).slice(0, 500),
+        createdBy: username, createdDate: stamp, updatedDate: stamp,
+      }), 'The purchase request could not be saved.', 500);
+    } else if (action === 'attachLpo') {
+      requireAction(detail.allocation, 'Allocate an event budget before linking an LPO.');
+      released();
+      const order = snapshot.orders.find(row => row.key === lpoKey);
+      requireAction(order && !snapshot.links.some(link => link.lpoKey === order.key), 'Select an LPO that is not already linked.');
+      requireAction(!queryAll(db, 'project_finance_lpos').some(row => row.lpoKey === order.key),
+        'This LPO already belongs to a project.');
+      requireAction(order.actual + order.committed <= availableIn(detail.totals.lpo), 'The LPO exceeds the available LPO allocation.');
+      const requisition = queryAll(db, 'event_purchase_requests')
+        .find(row => row.id === prId && row.eventId === eventId);
+      requireAction(requisition, 'The purchase request could not be found.', 404);
+      requireAction(!String(requisition.poRef || ''), 'This purchase request already has an LPO.');
+      db.run('INSERT INTO event_finance_lpos VALUES (?, ?)', [order.key, eventId]);
+      db.run('UPDATE event_purchase_requests SET poRef=?, status=?, approvedBy=?, approvedDate=?, updatedDate=? WHERE id=?',
+        [order.number, 'PO Created', username, dubaiDate(), new Date().toISOString(), String(requisition.id)]);
     } else if (action === 'request') {
       requireAction(detail.allocation, 'Allocate an event budget before requesting an advance.');
       released();
       requireAction(event.status !== 'Cancelled', 'This event is cancelled.');
       const value = amount(body.amount);
-      requireAction(value <= availableIn(detail.totals.advance), 'The advance exceeds the available cash advance allocation.');
+      const category = clean(body.category).slice(0, 80);
+      /* Cash is for the small things. Above the threshold the commitment has to
+         go through an LPO, and several advances must not add up to a purchase
+         that was cut to dodge it. */
+      const threshold = readLpoThreshold(db);
+      const vat = Number(body.vat || 0);
+      requireAction(vatWithin(money(value), vat), 'The VAT cannot be more than the total requested.', 400);
+      requireAction(!requiresLpo(money(value), threshold), thresholdMessage(threshold));
+      const combined = splitPurchaseTotal({
+        amount: money(value), date: dubaiDate(), requester: username, category,
+      }, purchaseHistory(db, eventId), threshold, dubaiDate());
+      requireAction(!combined, splitMessage(threshold, combined));
+      requireAction(value <= availableIn(detail.totals.advance),
+        'The advance exceeds the available cash advance allocation.');
       const purpose = clean(body.purpose);
       requireAction(purpose && purpose.length <= 500, 'Enter an advance purpose up to 500 characters.', 400);
+      /* Cash handed out is due back. Without a settlement date an advance can
+         never become overdue, so the deadline is taken when the request is
+         made and cannot be dated in the past. */
+      const settlementDue = clean(body.settlementDue).slice(0, 10);
+      requireAction(!settlementDue || settlementDue >= dubaiDate(),
+        'The settlement date cannot be in the past.', 400);
       requireAction(upsert(db, 'event_finance_advances', {
-        id: operationId, eventId, requester: username, purpose, amount: value, status: 'Requested', date: dubaiDate(),
+        id: operationId, eventId, requester: username, purpose, category,
+        amount: value, vat, status: 'Requested', date: dubaiDate(), settlementDue,
       }), 'The advance could not be saved.', 500);
+    } else if (isLpoBill) {
+      /* Workflow D's other half: the supplier invoice for a purchase. It is
+         filed by the officer who ran the event or by Finance, and verified by
+         somebody else. The ledger entry for an LPO is made by Accounts Payable
+         when the supplier bill is posted, so verifying here records the paper,
+         not a second journal. */
+      const order = detail.lpos.find(row => row.key === lpoKey);
+      requireAction(order, 'Select an LPO that is linked to this event.', 400);
+      released();
+      if (action === 'submitBill') {
+        const value = amount(body.amount);
+        const description = clean(body.description);
+        requireAction(description && description.length <= 500, 'Enter a bill description up to 500 characters.', 400);
+        const paper = invoiceFields(body, value, order.supplier);
+        /* One supplier invoice may be claimed once by the event, whichever
+           bucket it lands in - that is how a bill becomes two expenses. */
+        requireAction(!invoiceClaimed(detail, paper.invoiceNo),
+          `Invoice ${paper.invoiceNo} is already recorded against this event.`);
+        const recorded = Math.max(int(order.actual),
+          order.bills.filter(bill => bill.status === 'Approved').reduce((sum, bill) => sum + bill.amount, 0));
+        const pending = order.bills.filter(bill => bill.status === 'Submitted').reduce((sum, bill) => sum + bill.amount, 0);
+        requireAction(value <= cents(order.amount) - recorded - pending,
+          `The invoice exceeds the remaining ${order.number} amount.`);
+        const file = verifyFile(body);
+        requireAction(upsert(db, 'event_finance_bills', {
+          id: operationId, advanceId: '', lpoKey: order.key, description, amount: value,
+          status: 'Submitted', fileName: file.name, mime: file.mime, fileData: file.data,
+          ...paper, uploadedBy: username, uploadedAt: dubaiDate(), verifiedBy: '', verifiedAt: '',
+        }), 'The invoice could not be saved.', 500);
+      } else {
+        const bill = order.bills.find(row => row.id === body.billId);
+        requireAction(bill?.status === 'Submitted', 'The invoice is no longer awaiting verification.');
+        requireAction(action !== 'rejectBill' || reason, 'Enter the reason for rejecting this invoice.', 400);
+        requireAction(String(bill.uploadedBy || '') !== username,
+          'Another Finance officer must verify this invoice.', 403);
+        db.run('UPDATE event_finance_bills SET status=?, reason=?, verifiedBy=?, verifiedAt=? WHERE id=?',
+          [action === 'verifyBill' ? 'Approved' : 'Rejected', action === 'verifyBill' ? '' : reason,
+            action === 'verifyBill' ? username : '', action === 'verifyBill' ? dubaiDate() : '', bill.id]);
+      }
     } else {
       requireAction(advance, 'Cash advance could not be found.', 404);
       if (action === 'submitBill') {
@@ -419,18 +722,16 @@ export async function POST(req: NextRequest) {
         requireAction(value <= unaccounted - pending, 'Bills exceed the outstanding advance.');
         const description = clean(body.description);
         requireAction(description && description.length <= 500, 'Enter a bill description up to 500 characters.', 400);
-        const invoiceNo = clean(body.invoiceNo).toUpperCase();
-        requireAction(invoiceNo && invoiceNo.length <= 60, 'Enter the supplier invoice number.', 400);
+        const paper = invoiceFields(body, value, '');
         /* The same supplier invoice may not be posted twice against the event,
-           which is how one bill becomes two expenses. */
-        const alreadyClaimed = snapshot.detail(eventId).eventAdvances.some(row =>
-          (row.receipts || []).some(bill => String(bill.invoiceNo || '').toUpperCase() === invoiceNo));
-        requireAction(!alreadyClaimed, `Invoice ${invoiceNo} is already recorded against this event.`);
+           whichever bucket it is filed under. */
+        requireAction(!invoiceClaimed(detail, paper.invoiceNo),
+          `Invoice ${paper.invoiceNo} is already recorded against this event.`);
         const file = verifyFile(body);
         requireAction(upsert(db, 'event_finance_bills', {
           id: operationId, advanceId: advance.id, description, amount: value,
           status: 'Submitted', fileName: file.name, mime: file.mime, fileData: file.data,
-          invoiceNo, lpoKey: clean(body.lpoKey), uploadedBy: username, uploadedAt: dubaiDate(),
+          ...paper, lpoKey: '', uploadedBy: username, uploadedAt: dubaiDate(),
           verifiedBy: '', verifiedAt: '',
         }), 'The bill could not be saved.', 500);
       } else {
@@ -466,6 +767,18 @@ export async function POST(req: NextRequest) {
           post('issue:' + advance.id, asset, cash, advance.amount,
             advance.facRef || eventLabel('Advance issue'));
           db.run("UPDATE event_finance_advances SET status='Issued',cashAccount=?,advanceAccount=? WHERE id=?", [cash, asset, advance.id]);
+          /* The money is in the till: the officer who asked for it is told it
+             is ready, and when it has to come back. */
+          const collectionId = 'EF-COL-' + advance.id;
+          const recipient = eventAccounts(db).find(row => row.username === advance.requester || row.name === advance.requester);
+          upsert(db, 'event_notifications', {
+            id: collectionId, dedupeKey: collectionId, category: 'Finance', title: 'Cash ready for collection',
+            message: `${eventLabel('Advance')} · ${money(advance.amount).toFixed(2)} AED has been disbursed.`
+              + (advance.settlementDue ? ` Settle it by ${advance.settlementDue}.` : ''),
+            recordRef: eventId, recordType: 'events', priority: 'Normal', read: 0, channel: 'in-app',
+            createdDate: new Date().toISOString(), createdBy: username,
+            recipient: recipient?.username || advance.requester, recipientRole: 'Event Coordinator',
+          });
         } else {
           requireAction(advance.status === 'Issued', 'This advance is not open for settlement.');
           if (action === 'verifyBill' || action === 'rejectBill') {
@@ -505,7 +818,7 @@ export async function POST(req: NextRequest) {
       entityId: eventId, user: username, date: now, details: JSON.stringify({
         advanceId: advance?.id || (action === 'request' ? operationId : undefined),
         billId: body.billId || (action === 'submitBill' ? operationId : undefined),
-        budgetId: body.budgetId, lpoKey: body.lpoKey, amount: body.amount, reason: reason || undefined,
+        budgetId: body.budgetId, lpoKey: body.lpoKey, prId: prId || undefined, amount: body.amount, reason: reason || undefined,
       }) }), 'The audit record could not be saved.', 500);
     // The alert names the account that must act next, so a request never waits
     // on a role nobody owns; the level is always recorded even if unresolved.
@@ -524,9 +837,9 @@ export async function POST(req: NextRequest) {
         };
         /* Releasing hands the money to Finance to execute; the event officer
            is told separately below. */
-        case 'releaseAllocation': case 'linkLpo': case 'verifyBill':
+        case 'releaseAllocation': case 'linkLpo': case 'attachLpo': case 'verifyBill':
           return { recipient: runner(), role: 'Finance Operations' };
-        case 'request': case 'submitBill': case 'returnCash': case 'settle':
+        case 'request': case 'requestLpo': case 'submitBill': case 'returnCash': case 'settle':
           return { recipient: nextApprover(db, 'Finance Manager', [username]), role: 'Finance Manager' };
         case 'verify': return { recipient: nextApprover(db, 'Main Manager', [username]), role: 'Main Manager' };
         case 'approve': return { recipient: runner(), role: 'Finance Operations' };
@@ -534,13 +847,17 @@ export async function POST(req: NextRequest) {
       }
     })();
     const rejected = ['rejectAdvance', 'rejectBill', 'returnAllocation'].includes(action);
+    const alertMessage = [String(event.title), actions[action], reason && 'Reason: ' + reason]
+      .filter(Boolean).join(' · ');
     requireAction(upsert(db, 'event_notifications', { id: 'EF-' + auditId, dedupeKey: auditId, category: 'Finance',
-      title: actions[action], message: [String(event.title), actions[action], reason && 'Reason: ' + reason]
-        .filter(Boolean).join(' · '),
+      title: actions[action], message: alertMessage,
       recordRef: eventId, recordType: 'events', priority: rejected ? 'High' : 'Normal', read: 0, channel: 'in-app',
       createdDate: now, createdBy: username, recipient: target.recipient, recipientRole: target.role }),
     'The notification could not be saved.', 500);
     db.run('COMMIT');
+    /* A copy by post to the account that must act, when this server can send
+       it. The in-app alert above is the record; the mail is a courtesy. */
+    void emailAlert(db, target.recipient, actions[action], alertMessage);
   } catch (error) {
     db.run('ROLLBACK');
     if (error instanceof ActionError) return fail(error.message, error.status);
