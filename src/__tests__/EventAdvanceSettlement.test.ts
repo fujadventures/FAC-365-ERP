@@ -181,7 +181,7 @@ it('reports payments, utilisation and variance from the same records', async () 
 
 /* The procedure's names for the life of an advance; the stored status stays. */
 it('names each stage of a cash advance the way the procedure does', async () => {
-  const { advanceStageName } = await import('@/lib/event-finance');
+  const { advanceStageName } = await import('@/components/modules/events/shared');
   expect(advanceStageName({ status: 'Requested' })).toBe('Pending Finance Review');
   expect(advanceStageName({ status: 'Verified' })).toBe('Pending Additional Approval');
   expect(advanceStageName({ status: 'Approved' })).toBe('Ready for Collection');

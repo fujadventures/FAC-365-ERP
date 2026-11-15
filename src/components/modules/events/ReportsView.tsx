@@ -8,9 +8,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   useEvents, Kpi, Panel, Toolbar, BarRow, EmptyRow,
-  thStyle, tdStyle, formatMoney, today, daysUntil, sum, eventStageName,
+  thStyle, tdStyle, formatMoney, today, daysUntil, sum, eventStageName, advanceStageName,
 } from './shared';
-import { advanceStageName } from '@/lib/event-finance';
 
 /*
  * The financial reports the procedure names. They read the same Finance

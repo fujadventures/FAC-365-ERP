@@ -4,8 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { apiFetch, apiJson } from '@/lib/api-client';
 import { DashboardMetricGrid, DashboardStat } from '@/components/ui/DashboardPrimitives';
 import FileUpload, { type Attachment } from '@/components/ui/FileUpload';
-import { EmptyRow, EvBadge, Modal, Panel, tdStyle, thStyle } from '@/components/modules/events/shared';
-import { advanceStageName } from '@/lib/event-finance';
+import { EmptyRow, EvBadge, Modal, Panel, advanceStageName, tdStyle, thStyle } from '@/components/modules/events/shared';
 import type { EventAdvance, EventBill, EventBucket, EventFinanceTotals, EventLpo, EventAllocation, EventAllocationVersion, EventSettlement } from '@/lib/event-finance';
 
 export const endpoint = '/api/finance/event-finance';

@@ -120,23 +120,6 @@ export function ownsEventRequest(actor: AccessActor, request: FinanceRow): boole
   return matches(actor, request.createdBy, request.requestedBy);
 }
 
-/**
- * The procedure's names for the life of a cash advance. The stored status is
- * untouched - reports, history and the settlement rules read it - this only
- * tells a person where the money is right now.
- */
-export function advanceStageName(advance: { status: string; outstanding?: number; approved?: number; overdue?: boolean }): string {
-  if (advance.overdue) return 'Overdue';
-  if (advance.status === 'Requested') return 'Pending Finance Review';
-  if (advance.status === 'Verified') return 'Pending Additional Approval';
-  if (advance.status === 'Approved') return 'Ready for Collection';
-  if (advance.status === 'Issued') {
-    if (!advance.approved) return 'Disbursed';
-    return advance.outstanding ? 'Partially settled' : 'Pending settlement verification';
-  }
-  return advance.status;
-}
-
 /** Finance Manager verifies; the Main Manager gives the final approval. */
 export const isFinanceManager = (actor: AccessActor) =>
   inDepartment(actor, 'Finance', 'Accounting') && normalizeAccess(actor.role) === 'manager';
