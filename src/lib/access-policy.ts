@@ -23,11 +23,14 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  // Projects route must not be locked to the Projects department.
  if(route==='/api/projects/finance' && inDepartment(user, 'Finance', 'Accounting'))return null;
  if(route==='/api/projects/review')return null;
+ // The event chain names the Marketing Manager as a signer, so that one seat
+ // reaches the event service without owning the Event workspace.
+ if(/^\/api\/events(?:\/|$)/.test(route)&&isMarketingManager(user))return null;
  const rules:[RegExp,string[]][]=[
   [/^\/api\/(?:finance|ar|ap|bank|accounting|vat)(?:\/|$)/,['Finance','Accounting','Procurement']],
   [/^\/api\/(?:assets|fixed-assets)(?:\/|$)/,['Assets','Asset Management','Maintenance','Finance','Accounting']],
   [/^\/api\/it(?:\/|$)/,['IT','ICT','IT & System Admin']],
-  [/^\/api\/events(?:\/|$)/,['Events','Event Management','Event','Marketing','Marketing Management']],
+  [/^\/api\/events(?:\/|$)/,['Events','Event Management','Event']],
   [/^\/api\/destination(?:\/|$)/,['Destination','Destination Admin','Rangers']],
   [/^\/api\/projects(?:\/|$)/,['Projects','Project Management']],
   [/^\/api\/crm(?:\/|$)/,['Marketing','Customer Experience']],

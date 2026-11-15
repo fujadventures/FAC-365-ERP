@@ -1,4 +1,4 @@
-import { hasCrossDepartmentProjectReview, hasOrganizationAccess } from '@/lib/access-policy';
+import { hasCrossDepartmentProjectReview, hasOrganizationAccess, isMarketingManager } from '@/lib/access-policy';
 import type { NavItem } from '@/types';
 
 const S = {
@@ -234,9 +234,10 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   Procurement: 'procurement',
   Accounting: 'accounting',
   'Customer Experience': 'client-experience',
-  /* Event Management is a section of the Marketing workspace, not its own door. */
-  Events: 'marketing',
-  'Event Management': 'marketing',
+  /* Event staff open their own Event Management door - never Marketing. */
+  Events: 'events',
+  'Event Management': 'events',
+  'Event Coordination': 'events',
 };
 
 // Personal workspace: available to every employee regardless of department.
@@ -285,9 +286,10 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // screen must be reachable for a Finance manager too (mirrors canSee() on
   // /api/projects/finance).
   if (!modules.includes('projects-budget') && ['Finance', 'Accounting'].includes(dept)) modules.push('projects-budget');
-  if (modules.includes('marketing')) {
-    /* Event Management is a section of the Marketing workspace, so everyone
-       who opens Marketing also gets the event screens. */
+  if (modules.includes('events') || isMarketingManager({ role, dept })) {
+    /* Event Management belongs to the event department. Marketing is not an
+       event workspace: its manager is reached only because the event approval
+       chain names the Marketing Manager as a signing seat. */
     if (!modules.includes('events')) modules.push('events');
     const eventsParent = NAV_ITEMS.find(n => n.id === 'events');
     for (const c of eventsParent?.children ?? []) if (!modules.includes(c.id)) modules.push(c.id);

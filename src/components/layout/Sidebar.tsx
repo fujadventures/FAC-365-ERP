@@ -228,7 +228,7 @@ function departmentPages(module: string, views: readonly {id:string; label:strin
   }));
 }
 
-/** Event Management lives inside Marketing Management, not as its own door. */
+/** Marketing runs the events, so Event Management is a section of its door. */
 const eventManagementGroup: SidebarLink = {
   id: 'events',
   label: 'Events Dashboard',
@@ -438,8 +438,11 @@ export function Sidebar() {
   };
 
   const departmentLinks = navItems.filter(item => item.group === 'main' && item.id !== 'dashboard').map(toLink);
-  /* Event Management is a section inside Marketing, so it is not a door of its own. */
-  const departments = departmentLinks.filter(link => link.id !== 'events');
+  /* Event Management is a section of Marketing for anyone who opens Marketing.
+     The event team, who have no Marketing door, get it as a door of its own. */
+  const departments = departmentLinks.some(link => link.id === 'marketing')
+    ? departmentLinks.filter(link => link.id !== 'events')
+    : departmentLinks;
   const home=navItems.find(item=>item.id==='dashboard');
   const toolLinks = navItems.filter(item => item.group === 'system').map(toLink);
   if (visible('projects-approvals') && !departmentLinks.some(link => link.id === 'projects')) {
@@ -492,6 +495,8 @@ export function Sidebar() {
     (link.id !== 'projects-workflow' || currentUser?.role === 'Super Admin') &&
     link.label.toLowerCase().includes(menuQuery.toLowerCase()));
 
+  /* Inside Marketing, the event screens stay together under their own heading
+     rather than mixing into the campaign list. */
   const marketingEventLinks = currentDepartment?.id === 'marketing'
     ? shown.filter(link => hrefMatches('/events', link.href))
     : [];

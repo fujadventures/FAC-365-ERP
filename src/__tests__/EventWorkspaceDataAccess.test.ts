@@ -40,6 +40,19 @@ describe('event and marketing workspace tables', () => {
     expect(tableAccessDenial(hrEmployee, 'marketing_budgets', 'read')).toBeTruthy();
   });
 
+  it('keeps the event and marketing registers apart', () => {
+    const eventsEmployee = person('Employee', 'Events', 'a.alkeilani');
+    const marketingEmployee = person('Employee', 'Marketing', 'ramy');
+    /* An event employee never reads the marketing registers, and a marketing
+       employee only reaches the event tables through the approval chain. */
+    expect(tableAccessDenial(eventsEmployee, 'marketing_budgets', 'read')).toBeTruthy();
+    expect(tableAccessDenial(eventsEmployee, 'marketing_expenses', 'write')).toBeTruthy();
+    expect(tableAccessDenial(eventsEmployee, 'events', 'write')).toBeNull();
+    expect(tableAccessDenial(marketingEmployee, 'marketing_budgets', 'read')).toBeNull();
+    expect(tableAccessDenial(marketingEmployee, 'event_budgets', 'read')).toBeTruthy();
+    expect(tableAccessDenial(person('Manager', 'Marketing', 'ramy'), 'event_budgets', 'read')).toBeNull();
+  });
+
   it('reserves deletion for a system administrator, except audit rows', () => {
     const admin = person('Super Admin', 'Management', 'admin');
     const eventsManager = person('Manager', 'Events', 'a.alkeilani');

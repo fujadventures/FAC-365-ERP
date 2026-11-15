@@ -1,5 +1,5 @@
 import { IT_DATA_TABLES, IT_SECURITY_TABLES, canReadItSecurity, isItStaff } from './it-workflow';
-import {hasOrganizationAccess,isSystemAdministrator,isOrganizationManager,inDepartment} from '@/lib/access-policy';
+import {hasOrganizationAccess,isSystemAdministrator,isOrganizationManager,inDepartment,isMarketingManager} from '@/lib/access-policy';
 /**
  * Table-level access policy for the generic `/api/data` bridge.
  *
@@ -223,13 +223,26 @@ export function tableAccessDenial(actor: TableActor, table: string, action: Data
     if (!allowed || action === 'delete') return 'IT data access is restricted.';
     return null;
   }
-  if (EVENT_DATA_TABLES.includes(table) || MARKETING_DATA_TABLES.includes(table)) {
+  /* The two workspaces are separate doors now: an event employee reaches the
+     event registers, a marketing employee reaches the marketing registers, and
+     marketing only touches the event tables because the approval chain names
+     it as a signing seat. */
+  if (EVENT_DATA_TABLES.includes(table)) {
     const workspaceStaff = hasOrganizationAccess(actor)
-      || inDepartment(actor, 'Events', 'Event Management', 'Event', 'Marketing', 'Marketing Management');
+      || inDepartment(actor, 'Events', 'Event Management', 'Event')
+      /* Marketing is not an event workspace. Its manager is here because the
+         event approval chain names the Marketing Manager as a signing seat. */
+      || isMarketingManager(actor);
     /* Deleting is limited to a system administrator: a mistyped event or venue
        could previously only be cancelled, never removed. Audit rows stay. */
     return workspaceDenial(actor, table, action, workspaceStaff, 'event_audit_log',
-      'Event and Marketing workspace access is required.');
+      'Event workspace access is required.');
+  }
+  if (MARKETING_DATA_TABLES.includes(table)) {
+    const marketingStaff = hasOrganizationAccess(actor)
+      || inDepartment(actor, 'Marketing', 'Marketing Management');
+    return workspaceDenial(actor, table, action, marketingStaff, '',
+      'Marketing workspace access is required.');
   }
   if (DESTINATION_DATA_TABLES.includes(table)) {
     const staff = hasOrganizationAccess(actor)
