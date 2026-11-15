@@ -270,3 +270,23 @@ it('shows the event team their own events, and only Finance the portfolio', asyn
   expect(((await (await list()).json()).events as unknown[]).length).toBe(1);
   expect((await GET(new NextRequest(path + '?budgetHolds=1'))).status).toBe(200);
 });
+
+/* A supplier invoice is often more than one page. */
+it('files every page of one invoice and serves each of them', async () => {
+  actor('finance', 'Finance');
+  expect((await action('linkLpo', { lpoKey: 'lpo-1' })).status).toBe(200);
+  actor('coordinator', 'Events');
+  const pages = ['invoice page one', 'invoice page two'].map((marker, index) => ({
+    name: `invoice-${index + 1}.pdf`, type: 'application/pdf',
+    data: 'data:application/pdf;base64,' + Buffer.from(`%PDF-1.7 ${marker}`).toString('base64'),
+  }));
+  expect((await action('submitBill', { operationId: randomUUID(), lpoKey: 'lpo-1', invoiceNo: 'MULTI-1',
+    amount: '6000', description: 'Stage invoice, two pages', attachments: pages })).status).toBe(200);
+
+  const view = await detail();
+  expect(view.lpos[0].bills[0]).toMatchObject({ fileName: 'invoice-1.pdf', documents: 2 });
+
+  const second = await GET(new NextRequest(`${path}?eventId=event-1&bill=${String(view.lpos[0].bills[0].id)}&part=1`));
+  expect(second.status).toBe(200);
+  expect(Buffer.from(await second.arrayBuffer()).toString()).toContain('invoice page two');
+});

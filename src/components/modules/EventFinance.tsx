@@ -58,7 +58,7 @@ interface Detail extends EventRow {
   lpoThreshold: number;
   /** Purchase requests the event has raised and Finance has not answered yet. */
   lpoRequests: { id: string; prNo: string; description: string; category: string; estimatedCost: number;
-    requestedBy: string; requestedDate: string; status: string; quotation?: string }[];
+    requestedBy: string; requestedDate: string; status: string; quotation?: string[] }[];
   budgets: { id: string; label: string; active: boolean; unallocated: number }[];
   ledgers: { id: string; code: string; name: string; type: string }[];
 }
@@ -66,7 +66,9 @@ type Values = Record<string, string>;
 type Field = { name: string; label: string; type?: 'amount' | 'file' | 'date'; min?: string; initial?: string; options?: { value: string; label: string }[];
   /** Only the fields the server truly needs are required; the rest may stay blank. */
   optional?: boolean };
-type Action = { action: string; title: string; fields?: Field[]; values?: Values };
+type Action = { action: string; title: string; fields?: Field[]; values?: Values;
+  /** How many documents one entry may carry; one invoice can run to pages. */
+  maxFiles?: number };
 
 export function useEventFinance<T>(url: string) {
   const [result, setResult] = useState<{ url: string; data?: T; error?: string }>();
@@ -219,6 +221,7 @@ function ActionForm({ command, eventId, onClose, onSaved }: {
   command: Action; eventId: string; onClose: () => void; onSaved: () => void;
 }) {
   const [files, setFiles] = useState<Attachment[]>([]);
+  const maxFiles = command.maxFiles ?? 1;
   // The same form may be retried after a lost response. Keep its operation ID.
   const [operationId] = useState(() => {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -235,7 +238,11 @@ function ActionForm({ command, eventId, onClose, onSaved }: {
     setError('');
     try {
       await apiJson(endpoint, { method: 'POST', body: JSON.stringify({
-        ...data, ...command.values, eventId, operationId, action: command.action, fileName: files[0]?.name, fileData: files[0]?.data,
+        ...data, ...command.values, eventId, operationId, action: command.action,
+        /* Every document that belongs to the entry travels with it, in the
+           order it was added; the first is the one the row names. */
+        attachments: files.map(file => ({ name: file.name, type: file.type, data: file.data })),
+        fileName: files[0]?.name, fileData: files[0]?.data,
       }) });
       onSaved();
     } catch (err) {
@@ -247,7 +254,10 @@ function ActionForm({ command, eventId, onClose, onSaved }: {
   return <Modal title={command.title} onClose={() => { if (!pending) onClose(); }} width={540}>
     <form onSubmit={submit}>
       {command.fields?.map(field => field.type === 'file'
-        ? <div key={field.name}><FileUpload files={files} setFiles={setFiles} maxFiles={1} /><small>PDF, JPEG or PNG up to 5 MB.</small></div>
+        ? <div key={field.name}>
+          <FileUpload files={files} setFiles={setFiles} maxFiles={maxFiles} />
+          <small>PDF, JPEG or PNG up to 5 MB each{maxFiles > 1 ? ` - up to ${maxFiles} documents` : ''}.</small>
+        </div>
         : <label key={field.name} className="form-group" style={{ display: 'block' }}>
           <span className="form-label">{field.label}</span>
           {field.options ? <select className="form-input" name={field.name} defaultValue={field.initial || ''} required={!field.optional}>
@@ -297,6 +307,22 @@ const invoiceForm = (supplier = ''): Field[] => [
   { name: 'attachment', label: 'Invoice', type: 'file' },
 ];
 
+/**
+ * A supplier document is often several pages, and a purchase has quotation,
+ * comparison and delivery notes with it. Every filed page gets its own link.
+ */
+const documentLinks = (bill: EventBill, open: (part: number) => void) => {
+  const total = bill.documents || 1;
+  if (total <= 1) return button(bill.fileName, () => open(0));
+  return <>
+    {Array.from({ length: total }, (_, part) => (
+      <span key={part} style={{ marginRight: 4 }}>
+        {button(`${bill.fileName} (${part + 1}/${total})`, () => open(part))}
+      </span>
+    ))}
+  </>;
+};
+
 const button = (title: string, click: () => void) => <button type="button" className="btn-sm btn-outline" onClick={click}>{title}</button>;
 
 /** What the financial reports read: the same snapshot the desk works from. */
@@ -308,15 +334,16 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
   const [command, setCommand] = useState<Action>();
   const [downloadError, setDownloadError] = useState('');
 
-  async function downloadQuotation(request: Detail['lpoRequests'][number]) {
+  async function downloadQuotation(request: Detail['lpoRequests'][number], part = 0) {
     setDownloadError('');
     try {
-      const response = await apiFetch(url + '&quotation=' + encodeURIComponent(request.id));
+      const response = await apiFetch(url + '&quotation=' + encodeURIComponent(request.id)
+        + (part ? '&part=' + part : ''));
       if (!response.ok) throw new Error('Could not open this quotation.');
       const blob = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = blob;
-      link.download = request.quotation || 'quotation';
+      link.download = request.quotation?.[part] || 'quotation';
       link.click();
       URL.revokeObjectURL(blob);
     } catch (err) {
@@ -324,10 +351,11 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
     }
   }
 
-  async function download(bill: EventBill) {
+  async function download(bill: EventBill, part = 0) {
     setDownloadError('');
     try {
-      const response = await apiFetch(url + '&bill=' + encodeURIComponent(bill.id));
+      const response = await apiFetch(url + '&bill=' + encodeURIComponent(bill.id)
+        + (part ? '&part=' + part : ''));
       if (!response.ok) throw new Error('Could not download this receipt.');
       const blob = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
@@ -345,7 +373,8 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
   const allocation = data.allocation;
   const closed = data.settlement?.closed;
   const budget = data.budgets.find(item => item.id === allocation?.budgetId);
-  const show = (action: string, title: string, fields?: Field[], values?: Values) => setCommand({ action, title, fields, values });
+  const show = (action: string, title: string, fields?: Field[], values?: Values, maxFiles = 1) =>
+    setCommand({ action, title, fields, values, maxFiles });
   const ledgers = (type: string) => data.ledgers.filter(row => row.type === type)
     .map(row => ({ value: row.id, label: row.code + ' · ' + row.name }));
   const canAllocate = data.budgetOfficer && data.approved && !closed && data.status !== 'Cancelled';
@@ -425,7 +454,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               { name: 'deliveryDate', label: 'Required delivery date', type: 'date', optional: true },
               { name: 'justification', label: 'Justification', optional: true },
               { name: 'attachment', label: 'Supporting quotation', type: 'file', optional: true },
-            ])}>Request LPO</button>}
+            ], undefined, 5)}>Request LPO</button>}
           {data.finance && <button type="button" className="btn-sm btn-primary"
             disabled={!!linkHint}
             title={linkHint}
@@ -442,9 +471,15 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                 <div style={{ fontSize: 10, color: 'var(--muted)' }}>{request.category}</div>}</td>
               <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(request.estimatedCost)}</td>
               <td style={tdStyle}>{request.requestedBy}</td>
-              <td style={tdStyle}>{request.quotation
-                ? button(request.quotation, () => void downloadQuotation(request))
-                : <span style={{ fontSize: 10, color: 'var(--muted)' }}>none</span>}</td>
+              <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{(() => {
+                const papers = request.quotation || [];
+                return papers.length
+                  ? papers.map((name, part) => <span key={part} style={{ marginRight: 4 }}>
+                    {button(papers.length > 1 ? `${name} (${part + 1}/${papers.length})` : name,
+                      () => void downloadQuotation(request, part))}
+                  </span>)
+                  : <span style={{ fontSize: 10, color: 'var(--muted)' }}>none</span>;
+              })()}</td>
               <td style={tdStyle}><EvBadge s={request.status} /></td>
               <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
                 {data.finance
@@ -481,7 +516,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
             <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
               {canFileInvoice && lpoRoom(lpo) > 0 && button('Upload invoice', () => show('submitBill', 'Upload LPO invoice', [
                 ...invoiceForm(lpo.supplier),
-              ], { lpoKey: lpo.key }))}
+              ], { lpoKey: lpo.key }, 3))}
             </td>
           </tr>; })}
         </EventTable>
@@ -497,8 +532,8 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               <td style={{ ...tdStyle, textAlign: 'right' }}>{bill.vat ? format(bill.vat) : '—'}</td>
               <td style={tdStyle}>{bill.status}{bill.status === 'Rejected' && bill.reason
                 ? <div style={{ fontSize: 10, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
-              <td style={tdStyle}>{data.finance
-                ? button(bill.fileName, () => void download(bill))
+              <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{data.finance
+                ? documentLinks(bill, part => void download(bill, part))
                 : <span style={{ fontSize: 10, color: 'var(--muted)' }}>{bill.fileName}</span>}</td>
               {/* The officer who filed the paper never verifies it; the server
                   enforces that and the screen only offers it to somebody else. */}
@@ -591,7 +626,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                     officer who ran the event. Verification is always somebody
                     else, so an invoice cannot clear itself. */}
                 {open && (canProcess || canRequest) && advance.outstanding > 0 &&
-                  button('Upload bill', () => show('submitBill', 'Upload bill', invoiceForm(), values))}
+                  button('Upload bill', () => show('submitBill', 'Upload bill', invoiceForm(), values, 3))}
                 {open && canProcess && !hasPending && (advance.outstanding > 0
                   ? button('Record return', () => show('returnCash', 'Record cash return', [
                     amountField('Cash returned (AED)', String(advance.outstanding / 100)),
@@ -612,7 +647,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                 <td style={tdStyle}>{bill.description}</td><td style={{ ...tdStyle, textAlign: 'right' }}>{format(bill.amount / 100)}</td>
                 <td style={tdStyle}>{bill.status}{bill.status === 'Rejected' && bill.reason
                   ? <div style={{ fontSize: 10, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
-                <td style={tdStyle}>{button(bill.fileName, () => void download(bill))}</td>
+                <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{documentLinks(bill, part => void download(bill, part))}</td>
                 <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{canProcess && open && bill.status === 'Submitted' && <>
                   {button('Verify bill', () => show('verifyBill', 'Approve bill', [
                     { name: 'expenseAccount', label: 'Expense ledger', options: ledgers('Expense') },

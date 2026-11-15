@@ -16,6 +16,7 @@ import {
   isPastOrToday, isSupplierTrn, readLpoThreshold, requiresLpo, splitPurchaseTotal, thresholdMessage, splitMessage, vatWithin,
   type PurchaseLine,
 } from '@/lib/event-purchase-policy';
+import { documentAt, documentNames } from '@/lib/event-finance';
 
 type DB = Awaited<ReturnType<typeof getDb>>;
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -91,17 +92,14 @@ function invoiceClaimed(detail: ReturnType<ReturnType<typeof eventFinanceSnapsho
       String(bill.invoiceNo || '').toUpperCase() === invoiceNo));
 }
 
-/** A download name cannot carry quotes or a line break. */
-function quotationFileName(name: string): string {
-  return name.replace(/[^A-Za-z0-9._ -]/g, '').slice(0, 120);
+/** Only the file names - the documents themselves are fetched on demand. */
+function quotationNames(value: unknown): string[] {
+  return documentNames(value).map(file => file.name);
 }
 
-/** Only the file name - the quotation itself is fetched on demand. */
-function quotationName(value: unknown): string {
-  try {
-    const stored = JSON.parse(String(value || '[]'));
-    return Array.isArray(stored) ? String(stored[0]?.name || '') : '';
-  } catch { return ''; }
+/** A download name cannot carry quotes or a line break. */
+function downloadName(value: string): string {
+  return value.replace(/[^A-Za-z0-9._ -]/g, '').slice(0, 120);
 }
 
 function eventHeader(event: Record<string, unknown>) {
@@ -203,27 +201,38 @@ export async function GET(req: NextRequest) {
     const raised = String(requisition.requestedBy || '') === String(user.name || '')
       || String(requisition.createdBy || '') === username;
     if (!finance && !coordinator && !raised) return fail('This quotation belongs to the event team and Finance.', 403);
-    let stored: unknown = [];
-    try { stored = JSON.parse(String(requisition.attachments || '[]')); } catch { stored = []; }
-    const file = Array.isArray(stored) ? stored[0] as Record<string, unknown> : undefined;
+    const quotationPart = Math.max(0, Number(params.get('part') || 0));
+    const file = documentAt(requisition.attachments, {}, quotationPart) as Record<string, unknown> | null;
     if (!file || !signatures.has(String(file.mime))) return fail('No quotation is attached to this request.', 404);
     return new NextResponse(new Uint8Array(Buffer.from(String(file.data), 'base64')), {
       headers: {
         'Content-Type': String(file.mime),
-        'Content-Disposition': 'attachment; filename="' + quotationFileName(String(file.name)) + '"',
+        'Content-Disposition': 'attachment; filename="' + downloadName(String(file.name)) + '"',
         'Cache-Control': 'private, no-store',
       },
     });
   }
   const billId = params.get('bill');
   if (billId) {
-    if (!finance) return fail('Finance access is required to download receipts.', 403);
     if (!advances.some(advance => advance.receipts.some(bill => bill.id === billId))
       && !detail.lpos.some(order => order.bills.some(bill => bill.id === billId))) return fail('Receipt could not be found.', 404);
     const file = queryById(db, 'event_finance_bills', billId);
-    if (!file || !signatures.has(String(file.mime))) return fail('Receipt could not be found.', 404);
-    return new NextResponse(new Uint8Array(Buffer.from(String(file.fileData), 'base64')), {
-      headers: { 'Content-Type': String(file.mime), 'Content-Disposition': 'attachment', 'Cache-Control': 'private, no-store' },
+    /* Finance verifies the paper, so Finance reads it; so does the officer who
+       filed it. Nobody else may pull a supplier document out of the system. */
+    if (!finance && String(file?.uploadedBy || '') !== String(user.name || '')
+      && String(file?.uploadedBy || '') !== username) {
+      return fail('Finance verifies the receipts; the officer who filed one may read it back.', 403);
+    }
+    /* A supplier document can be several pages: `part` picks which one. */
+    const part = Math.max(0, Number(params.get('part') || 0));
+    const document = documentAt(file?.attachments, { name: file?.fileName, mime: file?.mime, data: file?.fileData }, part);
+    if (!document || !signatures.has(String(document.mime))) return fail('Receipt could not be found.', 404);
+    return new NextResponse(new Uint8Array(Buffer.from(String(document.data), 'base64')), {
+      headers: {
+        'Content-Type': String(document.mime),
+        'Content-Disposition': 'attachment; filename="' + downloadName(String(document.name || 'document')) + '"',
+        'Cache-Control': 'private, no-store',
+      },
     });
   }
 
@@ -256,7 +265,7 @@ export async function GET(req: NextRequest) {
       .map(row => ({ id: String(row.id), prNo: String(row.prNo || ''), description: String(row.description || ''),
         category: String(row.category || ''), estimatedCost: Number(row.estimatedCost || 0),
         requestedBy: String(row.requestedBy || ''), requestedDate: String(row.requestedDate || ''), status: String(row.status),
-        quotation: quotationName(row.attachments) })),
+        quotation: quotationNames(row.attachments) })),
     eventAdvances: advances.map(({ cashAccount, advanceAccount, receipts, ...advance }) => ({
       ...advance, receipts: finance ? receipts : [], mine: advance.requester === username,
     })),
@@ -290,6 +299,23 @@ function splitAmount(value: unknown) {
   const raw = String(value ?? '');
   requireAction(/^\d{1,10}(\.\d{1,2})?$/.test(raw), 'Enter an allocation amount with up to two decimals.', 400);
   return cents(raw);
+}
+
+/** How many documents one entry may carry. */
+const MAX_DOCUMENTS = { request: 5, bill: 3 } as const;
+
+/**
+ * Every document attached to an entry, each one checked the same way: a real
+ * PDF, JPEG or PNG inside 5 MB. The first is the document the row names.
+ */
+function storedFiles(body: Record<string, unknown>, limit: number) {
+  const incoming = Array.isArray(body.attachments) ? body.attachments as Record<string, unknown>[] : [];
+  /* The dialog sends an array; a direct call may still name one document. */
+  const source = incoming.length
+    ? incoming.map(item => ({ fileName: item.name, fileData: item.data }))
+    : clean(body.fileName) ? [body] : [];
+  requireAction(source.length <= limit, `Attach up to ${limit} documents.`, 400);
+  return source.map(item => verifyFile(item as Record<string, unknown>));
 }
 
 function verifyFile(body: Record<string, unknown>) {
@@ -614,7 +640,7 @@ export async function POST(req: NextRequest) {
         budgetId: clean(body.budgetId),
         /* The quotation the event team worked from travels with the request, so
            Finance prices it without asking for it again by email. */
-        attachments: JSON.stringify(clean(body.fileName) ? [verifyFile(body)] : []),
+        attachments: JSON.stringify(storedFiles(body, MAX_DOCUMENTS.request)),
         estimatedCost: money(value), vat,
         budgetAvailable: money(availableIn(detail.totals.lpo)), status: 'Submitted',
         requestedBy: String(user.name || username), requestedDate: dubaiDate(),
@@ -690,9 +716,11 @@ export async function POST(req: NextRequest) {
         const pending = order.bills.filter(bill => bill.status === 'Submitted').reduce((sum, bill) => sum + bill.amount, 0);
         requireAction(value <= cents(order.amount) - recorded - pending,
           `The invoice exceeds the remaining ${order.number} amount.`);
-        const file = verifyFile(body);
+        const [primary, ...rest] = storedFiles(body, MAX_DOCUMENTS.bill);
+        const file = primary;
         requireAction(upsert(db, 'event_finance_bills', {
           id: operationId, advanceId: '', lpoKey: order.key, description, amount: value,
+          attachments: JSON.stringify([file, ...rest]),
           status: 'Submitted', fileName: file.name, mime: file.mime, fileData: file.data,
           ...paper, uploadedBy: username, uploadedAt: dubaiDate(), verifiedBy: '', verifiedAt: '',
         }), 'The invoice could not be saved.', 500);
@@ -727,9 +755,11 @@ export async function POST(req: NextRequest) {
            whichever bucket it is filed under. */
         requireAction(!invoiceClaimed(detail, paper.invoiceNo),
           `Invoice ${paper.invoiceNo} is already recorded against this event.`);
-        const file = verifyFile(body);
+        const [primary, ...rest] = storedFiles(body, MAX_DOCUMENTS.bill);
+        const file = primary;
         requireAction(upsert(db, 'event_finance_bills', {
           id: operationId, advanceId: advance.id, description, amount: value,
+          attachments: JSON.stringify([file, ...rest]),
           status: 'Submitted', fileName: file.name, mime: file.mime, fileData: file.data,
           ...paper, lpoKey: '', uploadedBy: username, uploadedAt: dubaiDate(),
           verifiedBy: '', verifiedAt: '',

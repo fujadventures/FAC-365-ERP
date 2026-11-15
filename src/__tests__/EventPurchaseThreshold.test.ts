@@ -163,7 +163,7 @@ it('carries the supporting quotation with the request', async () => {
   const request = queryAll(state.db!, 'event_purchase_requests')[0];
   expect(String(request.attachments)).toContain('quotation.pdf');
   const view = await (await GET(new NextRequest(path + '?eventId=event-1'))).json();
-  expect(view.lpoRequests[0]).toMatchObject({ quotation: 'quotation.pdf' });
+  expect(view.lpoRequests[0]).toMatchObject({ quotation: ['quotation.pdf'] });
 
   const file = await GET(new NextRequest(path + '?eventId=event-1&quotation=' + String(request.id)));
   expect(file.status).toBe(200);
@@ -180,4 +180,33 @@ it('refuses a file that is not the document it claims to be', async () => {
   const fake = 'data:application/pdf;base64,' + Buffer.from('not a pdf at all').toString('base64');
   expect((await lpo('1200', { fileName: 'fake.pdf', fileData: fake })).status).toBe(400);
   expect(queryAll(state.db!, 'event_purchase_requests')).toEqual([]);
+});
+
+/* A purchase does not come with one piece of paper. */
+it('carries every document filed with a purchase request', async () => {
+  const pdf = (marker: string) => 'data:application/pdf;base64,' + Buffer.from('%PDF-1.7 ' + marker).toString('base64');
+  const attachments = [
+    { name: 'quotation.pdf', type: 'application/pdf', data: pdf('quotation') },
+    { name: 'comparison.pdf', type: 'application/pdf', data: pdf('comparison') },
+    { name: 'delivery-note.pdf', type: 'application/pdf', data: pdf('delivery') },
+  ];
+  expect((await lpo('4000', { supplier: 'Fujairah Stage Trading', attachments })).status).toBe(200);
+  const request = queryAll(state.db!, 'event_purchase_requests')[0];
+  expect(JSON.parse(String(request.attachments)).map((file: { name: string }) => file.name))
+    .toEqual(['quotation.pdf', 'comparison.pdf', 'delivery-note.pdf']);
+
+  const view = await (await GET(new NextRequest(path + '?eventId=event-1'))).json();
+  expect(view.lpoRequests[0].quotation).toEqual(['quotation.pdf', 'comparison.pdf', 'delivery-note.pdf']);
+
+  const second = await GET(new NextRequest(`${path}?eventId=event-1&quotation=${String(request.id)}&part=1`));
+  expect(second.status).toBe(200);
+  expect(second.headers.get('content-disposition')).toContain('comparison.pdf');
+  expect(Buffer.from(await second.arrayBuffer()).toString()).toContain('%PDF-1.7 comparison');
+
+  /* More than five documents is refused, and nothing is half-saved. */
+  const before = queryAll(state.db!, 'event_purchase_requests').length;
+  const tooMany = await lpo('4000', { description: 'Too many papers', amount: '4000',
+    attachments: Array.from({ length: 6 }, (_, index) => ({ ...attachments[0], name: `page-${index}.pdf` })) });
+  expect(tooMany.status).toBe(400);
+  expect(queryAll(state.db!, 'event_purchase_requests')).toHaveLength(before);
 });

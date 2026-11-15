@@ -2087,6 +2087,9 @@ export function ensureEventsSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'event_finance_bills', 'invoiceDate', `TEXT NOT NULL DEFAULT ''`);
   addColumnIfMissing(db, 'event_finance_bills', 'vat', `REAL NOT NULL DEFAULT 0`);
   addColumnIfMissing(db, 'event_finance_bills', 'category', `TEXT NOT NULL DEFAULT ''`);
+  /* One supplier invoice is often several pages, and a purchase has quotation,
+     comparison and delivery notes with it. */
+  addColumnIfMissing(db, 'event_finance_bills', 'attachments', `TEXT NOT NULL DEFAULT '[]'`);
 }
 
 

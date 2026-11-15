@@ -81,6 +81,8 @@ export interface EventBill {
   status: 'Submitted' | 'Approved' | 'Rejected'; fileName: string; facRef?: string; reason: string;
   /** The supplier document this receipt proves, and the two people who handled it. */
   invoiceNo?: string; lpoKey?: string; uploadedBy?: string; uploadedAt?: string;
+  /** How many pages or files were filed with this document. */
+  documents?: number;
   /** The supplier paper: who issued it, under which TRN, on what date. */
   supplier?: string; supplierTrn?: string; invoiceDate?: string; vat?: number; category?: string;
   verifiedBy?: string; verifiedAt?: string;
@@ -171,6 +173,25 @@ export function nextApprover(db: Database, stage: ApprovalStage, exclude: string
   return candidates.sort((a, b) => rank(a) - rank(b) || a.username.localeCompare(b.username))[0]?.username || '';
 }
 
+/** The files filed with a document, in the order they were added. */
+export function documentNames(value: unknown): { name: string; mime: string }[] {
+  try {
+    const stored = JSON.parse(String(value || '[]'));
+    return Array.isArray(stored) ? stored.map((file: Record<string, unknown>) => ({
+      name: String(file.name || 'document'), mime: String(file.mime || ''),
+    })) : [];
+  } catch { return []; }
+}
+
+/** One file's bytes, by position, for download. */
+export function documentAt(value: unknown, fallback: { name?: unknown; mime?: unknown; data?: unknown }, part = 0) {
+  try {
+    const stored = JSON.parse(String(value || '[]'));
+    if (Array.isArray(stored) && stored[part]) return stored[part] as Record<string, unknown>;
+  } catch { /* an older row keeps its single document in the columns */ }
+  return part === 0 ? { name: fallback.name, mime: fallback.mime, data: fallback.data } : null;
+}
+
 export function eventLpos(db: Database) {
   ensureWorkflowStore(db);
   const orders = new Map<string, FinanceRow>();
@@ -233,7 +254,12 @@ export function eventFinanceSnapshot(db: Database) {
   const versions = selectRows<EventAllocationVersion>(db, 'SELECT * FROM event_finance_allocation_versions');
   const links = selectRows<{eventId: string; lpoKey: string}>(db, 'SELECT * FROM event_finance_lpos');
   const advances = selectRows<EventAdvance>(db, 'SELECT * FROM event_finance_advances');
-  const bills = selectRows<EventBill>(db, 'SELECT id, advanceId, description, amount, status, fileName, facRef, reason, invoiceNo, lpoKey, uploadedBy, uploadedAt, verifiedBy, verifiedAt, supplier, supplierTrn, invoiceDate, vat, category FROM event_finance_bills');
+  /* The documents themselves stay in the table; the list carries their names
+     and count, so a screen never ships a stack of scans to show a row. */
+  const billRows = selectRows<EventBill & { attachments?: string }>(db, 'SELECT id, advanceId, description, amount, status, fileName, facRef, reason, invoiceNo, lpoKey, uploadedBy, uploadedAt, verifiedBy, verifiedAt, supplier, supplierTrn, invoiceDate, vat, category, attachments FROM event_finance_bills');
+  const bills = billRows.map(({ attachments, ...bill }) => ({
+    ...bill, documents: Math.max(1, documentNames(attachments).length),
+  }));
   const orders = eventLpos(db);
   const expenses = queryAll(db, 'event_expenses');
   const budgets = queryAll(db, 'finance_budgets').filter(row => !row.isDeleted).map(budgetCodec.fromRow);
