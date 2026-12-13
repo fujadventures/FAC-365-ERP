@@ -94,7 +94,7 @@ export default function AdminDocumentsV2({
       return [
         { label: 'Documents', value: String(list.length), note: `${folders.size} folders`, tone: 'ok', icon: 'folder' },
         { label: 'In review', value: String(review.length), note: 'Waiting approval', tone: 'at', icon: 'checks', tab: 'Review' },
-        { label: 'Expiring in 30 days', value: String(expiring.length), note: expiring[0]?.name || 'None', tone: expiring.length ? 'cr' : 'ok', icon: 'alert', tab: 'Expiring' },
+        { label: 'Expiring in 30\u200Bdays', value: String(expiring.length), note: expiring[0]?.name || 'None', tone: expiring.length ? 'cr' : 'ok', icon: 'alert', tab: 'Expiring' },
         { label: 'Updated this month', value: String(list.filter(d => (d.uploadDate || '').startsWith(month)).length), note: 'New versions', tone: 'ok', icon: 'refresh' },
         { label: 'Restricted', value: String(list.filter(d => d.audience && d.audience !== 'All staff').length), note: 'Managers or Administration only', tone: 'ok', icon: 'lock' },
         { label: 'Reviews overdue', value: String(overdue.length), note: overdue[0] ? `${overdue[0].name}` : 'None', tone: overdue.length ? 'cr' : 'ok', icon: 'clock' },

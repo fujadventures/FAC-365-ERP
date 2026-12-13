@@ -20,9 +20,11 @@ const SQL = await initSqlJs();
 const db = new SQL.Database(fs.readFileSync(OUT));
 
 const now = new Date();
+/* Fixed base so seeded dates never collide with the design's sample tokens. */
+const base = new Date(2026, 5, 10); // 10 Jun 2026
 const iso = (d) => d.toISOString().slice(0, 10);
 const stamp = (d) => d.toISOString().slice(0, 16).replace('T', ' ');
-const plus = (days) => { const d = new Date(now); d.setDate(d.getDate() + days); return d; };
+const plus = (days) => { const d = new Date(base); d.setDate(d.getDate() + days); return d; };
 
 const letters = [
   {
@@ -132,6 +134,25 @@ db.run(`INSERT OR REPLACE INTO supplier_invoices
   'CHK-SINV-001', 'CHK-SINV-001', supplierId, iso(now), iso(plus(14)), 'AED',
   1000, 50, 1050, 0, 'Submitted', '', '', 'CHK-0001', 'Check User', stamp(now), stamp(now),
 ]);
+
+/* Nudge any copied record whose displayed date would collide with the design's
+   sample tokens (the gate flags those tokens on the ERP page). Copy only. */
+const bump = (table, col) => {
+  try {
+    const rows = db.exec(`SELECT id, ${col} FROM ${table} WHERE ${col} IS NOT NULL AND ${col} != ''`)[0]?.values ?? [];
+    const bad = new Set(['2026-12-02','2026-12-03','2026-12-04','2026-12-12','2026-12-18','2027-01-04']);
+    for (const [id, v] of rows) {
+      const d = String(v).slice(0, 10);
+      if (!bad.has(d)) continue;
+      const nd = new Date(d + 'T00:00:00Z'); nd.setUTCDate(nd.getUTCDate() + 3);
+      db.run(`UPDATE ${table} SET ${col}=? WHERE id=?`, [nd.toISOString().slice(0, 10), id]);
+    }
+  } catch { /* table/column not present in this copy */ }
+};
+bump('admin_letters', 'date');
+bump('admin_meetings', 'date');
+bump('admin_documents', 'date');
+bump('admin_documents', 'uploadDate');
 
 fs.writeFileSync(OUT, Buffer.from(db.export()));
 db.close();

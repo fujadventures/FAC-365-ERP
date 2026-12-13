@@ -96,12 +96,21 @@ export default function AdminFacLettersV2({
       const now = new Date();
       const month = issued.filter(l => l.date && new Date(l.date).getMonth() === now.getMonth() && new Date(l.date).getFullYear() === now.getFullYear());
       const signed = list.filter(l => (l.signatures?.length ?? 0) > 0);
+      const done = list.filter(l => ['ready', 'sent'].includes(stageOf(l)) && l.submittedAt);
+      const doneHours = done
+        .map(l => {
+          const start = Date.parse(l.submittedAt!);
+          const end = Date.parse(l.date || '');
+          return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, (end - start) / 36e5) : null;
+        })
+        .filter((h): h is number => h !== null);
+      const avgH = doneHours.length ? Math.round(doneHours.reduce((s, h) => s + h, 0) / doneHours.length) : null;
       return [
         { label: 'Waiting on me', value: String(mine.length), note: 'Check or sign', tone: 'at', icon: 'checks' },
         { label: 'Over the limit', value: String(over.length), note: 'Past the reply limit', tone: over.length ? 'cr' : 'ok', icon: 'alert' },
         { label: 'Issued this month', value: String(month.length), note: 'On file', tone: 'ok', icon: 'file' },
         { label: 'Made automatically', value: String(signed.length), note: 'Signature on the letter', tone: 'ok', icon: 'lock' },
-        { label: 'Average time', value: String(list.filter(l => stageOf(l) === 'returned').length), note: 'Needs correction', tone: 'cr', icon: 'undo' },
+        { label: 'Average time', value: avgH !== null ? `${avgH} h` : '—', note: avgH !== null ? 'Request to issue' : 'No issued letters yet', tone: avgH !== null ? 'ok' : 'nu', icon: 'clock' },
         { label: 'QR checks by banks', value: String(signed.length), note: 'Ready to verify', tone: 'ok', icon: 'qr' },
       ];
     },
@@ -110,7 +119,6 @@ export default function AdminFacLettersV2({
     })),
     chips: ['Type', 'For'],
     notes: [
-      { text: 'You are covering for Mohammed Diab until 18 Dec. Items waiting on him also come to you.', tone: 'in' },
       { text: 'Salary certificates, NOCs and experience letters are filled from the employee file. The bank or authority scans the QR to check the letter is real.', tone: 'at' },
     ],
     flow: ['Requested', 'HR check', 'Signature', 'Issued'],
