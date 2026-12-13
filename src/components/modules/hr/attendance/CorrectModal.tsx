@@ -50,29 +50,29 @@ export function CorrectModal({ detail, onClose, onSaved }: {
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(19,38,45,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80 }}>
       <div className="card" style={{ width: 380, maxWidth: '92vw', padding: 16 }}>
         <div className="card-title">Correct attendance — {detail.name} ({detail.empId})</div>
-        <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}>{detail.date} · current status: {detail.displayStatus || '—'}</div>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>{detail.date} · current status: {detail.displayStatus || '—'}</div>
         <div style={{ display: 'grid', gap: 8 }}>
-          <label style={{ fontSize: 11 }}>Check-in (HH:mm)
+          <label style={{ fontSize: 12 }}>Check-in (HH:mm)
             <input className="form-input" value={checkIn} onChange={e => setCheckIn(e.target.value)} placeholder="e.g. 08:05" style={{ marginTop: 2 }} />
           </label>
-          <label style={{ fontSize: 11 }}>Check-out (HH:mm; cross-midnight shifts supported)
+          <label style={{ fontSize: 12 }}>Check-out (HH:mm; cross-midnight shifts supported)
             <input className="form-input" value={checkOut} onChange={e => setCheckOut(e.target.value)} placeholder="e.g. 16:30 or 01:30" style={{ marginTop: 2 }} />
           </label>
-          <label style={{ fontSize: 11 }}>Status override
+          <label style={{ fontSize: 12 }}>Status override
             <select className="form-input" value={status} onChange={e => setStatus(e.target.value)} style={{ marginTop: 2 }}>
               <option value="">Recompute from punches</option>
               {['Present', 'Late', 'Half Day', 'Absent'].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
-          <label style={{ fontSize: 11 }}>Reason (required, audited)
+          <label style={{ fontSize: 12 }}>Reason (required, audited)
             <textarea className="form-input" rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. Missing checkout punch — employee confirmed 16:25 exit" style={{ marginTop: 2 }} />
           </label>
-          {err ? <div style={{ fontSize: 11, color: '#A32A22' }}>{err}</div> : null}
+          {err ? <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{err}</div> : null}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button className="btn-secondary" onClick={onClose} disabled={busy}>Cancel</button>
             <button className="btn-primary" onClick={submit} disabled={busy}>{busy ? 'Saving…' : 'Save correction'}</button>
           </div>
-          <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Stored with user, timestamp, old and new values in the audit trail (module hr.attendance). Summaries recalculate on the next view refresh.
           </div>
         </div>

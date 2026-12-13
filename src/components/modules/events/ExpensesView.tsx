@@ -130,7 +130,7 @@ export default function ExpensesView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Expenses</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Expense ledger with approval and payment reconciliation. Approved expenses post to the event budget.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Expense ledger with approval and payment reconciliation. Approved expenses post to the event budget.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -178,8 +178,8 @@ export default function ExpensesView() {
                 const over = e.paymentStatus !== 'Paid' && e.createdDate && e.createdDate.slice(0, 10) < today();
                 return (
                   <tr key={e.id} style={{ background: over ? 'rgba(184,48,48,0.04)' : undefined }}>
-                    <td style={tdStyle}><strong>{e.expenseNo}</strong><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{e.createdDate?.slice(0, 10)}</div></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{e.description}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{e.category} · {e.vendorName || '—'}</div></td>
+                    <td style={tdStyle}><strong>{e.expenseNo}</strong><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.createdDate?.slice(0, 10)}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{e.description}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.category} · {e.vendorName || '—'}</div></td>
                     <td style={tdStyle}>{e.eventTitle || eventTitle(e.eventId)}</td>
                     <td style={tdStyle}>{formatMoney(Number(e.amount) || 0)}</td>
                     <td style={tdStyle}>{formatMoney(Number(e.paidAmount) || 0)}</td>
@@ -190,7 +190,7 @@ export default function ExpensesView() {
                       {/* Spending is verified, paid and settled in Event Finance,
                           where an invoice cannot be counted against both an LPO
                           and an advance. These rows are history. */}
-                      <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>History only</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>History only</span>
                     </td>
                   </tr>
                 );
@@ -202,7 +202,7 @@ export default function ExpensesView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Expense controls">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Approval is blocked for the expense creator (segregation of duties). Payment is only recorded against an invoice/receipt reference —
             the ERP does not simulate payment gateways. Approved amounts roll into the matching budget line's actual spend.
           </div>
@@ -224,7 +224,7 @@ export default function ExpensesView() {
       {payFor && (
         <Modal title={`Record payment — ${payFor.expenseNo}`} onClose={() => setPayFor(null)} width={430}
           footer={<><button className="btn-cancel" onClick={() => setPayFor(null)}>Cancel</button><button className="btn-submit" onClick={recordPayment}>Record payment</button></>}>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>
             Amount: {formatMoney(Number(payFor.amount) || 0)} · Already paid: {formatMoney(Number(payFor.paidAmount) || 0)} · Vendor: {payFor.vendorName || '—'}
           </div>
           <label className="form-label">Payment amount (AED)</label>

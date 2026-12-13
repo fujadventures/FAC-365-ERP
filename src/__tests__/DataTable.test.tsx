@@ -105,4 +105,25 @@ describe('Shared DataTable', () => {
     rerender(<DataTable columns={[{ key: 'name', label: 'Name' }]} rows={[]} emptyMessage="No records found." />);
     expect(screen.getByText('No records found.')).toBeTruthy();
   });
+
+  it('wraps string status cells in a pill and leaves others alone', () => {
+    const { container } = render(
+      <DataTable
+        columns={[{ key: 'status', label: 'Status' }]}
+        rows={[{ id: 'a', status: 'Approved' }, { id: 'b', status: 3 }, { id: 'c', status: null }]}
+      />,
+    );
+    const cells = container.querySelectorAll('tbody td');
+    expect(cells[0].querySelector('[data-tone="ok"]')).toBeTruthy();
+    expect(cells[1].querySelector('[data-tone]')).toBeNull();
+    expect(cells[2].querySelector('[data-tone]')).toBeNull();
+
+    const custom = render(
+      <DataTable
+        columns={[{ key: 'status', label: 'Status', render: (v: unknown) => <b>{String(v)}</b> }]}
+        rows={[{ id: 'a', status: 'Approved' }]}
+      />,
+    );
+    expect(custom.container.querySelector('[data-tone]')).toBeNull();
+  });
 });

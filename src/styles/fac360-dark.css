@@ -1,0 +1,83 @@
+/* ==================================================================
+   GLOBAL DARK PASS
+   The shell and page chrome were authored light-only (white canvas,
+   glass bars, white cards). These rules give every screen a dark
+   counterpart under body.dark. Loaded after fac360.css.
+   ================================================================== */
+
+body.dark #app,
+body.dark #app.fac-premium { background: #0B1A20 !important; }
+body.dark #app::before { background: rgba(0, 77, 114, .22); }
+body.dark #app::after { background: rgba(211, 209, 197, .08); }
+
+/* sidebar */
+body.dark #app .sidebar.department-shell,
+body.dark #app.fac-premium #sidebar.department-shell {
+  background: linear-gradient(180deg, #112329, #0E1E24) !important;
+  border-color: #1E3740 !important;
+  box-shadow: 0 18px 40px -26px rgba(0, 0, 0, .7) !important;
+}
+body.dark #app .sidebar.department-shell .sand-brand-text strong { color: #E9EFF0 !important; }
+body.dark #app .sidebar.department-shell .sand-brand-text small { color: #A8BFCB !important; }
+body.dark #app .sidebar.department-shell .sand-search { background: #14262c !important; border-color: #2C4B56 !important; color: #A8BFCB !important; }
+body.dark #app .sidebar.department-shell .sand-search input { color: #E9EFF0 !important; }
+body.dark #app .sidebar.department-shell .sand-tile,
+body.dark #app .sidebar.department-shell .sand-dept-tile { background: #14262c !important; border-color: #1E3740 !important; color: #C6D4D9 !important; }
+body.dark #app .sidebar.department-shell .sand-dept-tile.active { background: var(--f360-ocean, #004D72) !important; color: #fff !important; }
+body.dark #app .sidebar.department-shell .sand-section-head { color: #9FB4BC !important; }
+body.dark #app .sidebar.department-shell .sand-pages-card { background: #112329 !important; border-color: #1E3740 !important; }
+body.dark #app .sidebar.department-shell .sand-pages-head strong { color: #E9EFF0 !important; }
+body.dark #app .sidebar.department-shell .rail-page-link { color: #C6D4D9 !important; }
+body.dark #app .sidebar.department-shell .rail-page-link:hover { background: #173038 !important; color: #fff !important; }
+body.dark #app .sidebar.department-shell .sand-mini { background: #14262c !important; border-color: #1E3740 !important; color: #C6D4D9 !important; }
+body.dark #app .sidebar.department-shell .sand-user { background: #14262c !important; }
+body.dark #app .sidebar.department-shell .sand-user-text strong { color: #E9EFF0 !important; }
+body.dark #app .sidebar.department-shell .sand-user-text small,
+body.dark #app .sidebar.department-shell .sand-everyone .sand-section-head { color: #9FB4BC !important; }
+body.dark #app .sidebar.department-shell .rail-collapse { background: #14262c !important; border-color: #2C4B56 !important; color: #A8BFCB !important; }
+
+/* top bar */
+body.dark #app #main .topbar button[aria-label^="Open global search"] { background: #14262c !important; border-color: #2C4B56 !important; color: #A8BFCB !important; }
+body.dark #app .topbar .icon-btn,
+body.dark #app .topbar .lang-select { background: #14262c !important; border-color: #2C4B56 !important; }
+body.dark #app .topbar .icon-btn { color: #BFE0EC !important; }
+body.dark #app .topbar .lang-select { color: #E9EFF0 !important; }
+body.dark #app .topbar .topbar-name { color: #E9EFF0 !important; }
+
+/* page chrome */
+body.dark #app #content .page-action-bar--bare { background: rgba(17, 35, 41, .85) !important; border-color: #1E3740 !important; }
+body.dark #app #content .page-action-bar .page-action-title { color: #E9EFF0 !important; }
+body.dark #app #content .page-action-bar .page-action-icon { background: #14262c !important; color: #BFE0EC !important; }
+body.dark #app #content .module-nav { background: #112329 !important; border-color: #1E3740 !important; }
+body.dark #app #content .module-nav .mn-item { color: #C6D4D9; }
+body.dark #app #content .module-nav .mn-item.active { color: #F0C9A6; }
+body.dark #app #content .tab-bar { background: #112329 !important; border-color: #1E3740 !important; }
+body.dark #app #content .tab-bar .tab-item { color: #C6D4D9; }
+
+/* tables, cards, forms */
+body.dark #app #content table thead th,
+body.dark #app #content table th { background: #12262d !important; color: #A8BFCB !important; border-color: #1E3740 !important; }
+body.dark #app #content table tbody td { background: transparent !important; color: #DDE7EA !important; border-color: #1A3038 !important; }
+body.dark #app #content table tbody tr:hover td { background: #173038 !important; }
+body.dark #app #content :is(.card, .card-sm, .panel, .table-wrap) { background: #112329 !important; border-color: #1E3740 !important; }
+body.dark #app #content :is(.card-title, .panel-title) { color: #E9EFF0 !important; }
+body.dark #app #content :is(.card-sub, .panel-sub) { color: #A8BFCB !important; }
+body.dark #app #content :is(.form-input, .form-select, input[type="text"], input[type="search"], input[type="date"], input[type="number"], select) {
+  background: #14262c !important; border-color: #2C4B56 !important; color: #E9EFF0 !important;
+}
+body.dark #app #content .section-label { color: #9FB4BC !important; }
+body.dark #app #content .fac-module-heading__text h1 { color: #E9EFF0 !important; }
+body.dark #app #content .fac-module-heading__subtitle { color: #A8BFCB !important; }
+
+/* f360 primitives */
+body.dark #app #content .f360-kpi,
+body.dark #app #content .f360-pane,
+body.dark #app #content .f360-head-icon { background: #112329 !important; border-color: #1E3740 !important; }
+body.dark #app #content :is(.f360-kpi-label, .f360-kpi-foot, .f360-list-text small) { color: #A8BFCB !important; }
+body.dark #app #content :is(.f360-kpi-value, .f360-list-text strong, .f360-pane-head h3) { color: #E9EFF0 !important; }
+
+/* contrast fixes found in the dark screenshot */
+body.dark #app #content .module-crumbs a { color: #9FD3E8 !important; }
+body.dark #app #content .module-crumbs { color: #A8BFCB !important; }
+body.dark #app .sidebar.department-shell .sand-assistant { background: linear-gradient(90deg, rgba(167,86,35,.22), rgba(0,77,114,.28)) !important; color: #D8E8F0 !important; border-color: rgba(159,211,232,.25) !important; }
+body.dark #app .sidebar.department-shell .sand-search input::placeholder { color: #7F9AA4 !important; }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { rows, num, type SqlJsDatabase } from '@/lib/finance-store';
 

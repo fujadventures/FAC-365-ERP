@@ -602,6 +602,7 @@ export type ModuleId =
   | 'document-management'
   | 'official-letters'
   | 'admin-panel'
+  | 'outgoing'
   | 'my-work-reports'
   | 'crm'
   | 'payroll'
@@ -639,7 +640,13 @@ export type ModuleId =
   | 'it-notifications'
   | 'it-budget'
   | 'it-reports'
-  | 'it-settings';
+  | 'it-settings'
+  /* Administration sub-navigation */
+  | 'outgoing-letters'
+  | 'incoming'
+  | 'calendar'
+  | 'fac-official'
+  | 'approvals';
 
 export interface NavItemChild {
   id: ModuleId;
@@ -1126,6 +1133,25 @@ export interface AdminDocument {
   description: string;
   tags: string[];
   attachments?: AdminAttachment[];
+}
+
+/** One class in the Administration file plan (Records & Retention). */
+export interface AdminRecordClass {
+  id: string;
+  code: string;
+  name: string;
+  examples: string;
+  keepFor: string;
+  /** Archive, Destroy, Review or Keep for ever. */
+  keepThen: string;
+  itemsDue: number;
+  owner: string;
+  status: 'Active' | 'Disposal review' | 'On legal hold' | 'Draft' | 'Archived';
+  notes?: string;
+  certificateNo?: string;
+  hold?: { by: string; at: string; reason: string };
+  history?: { id: string; action: string; user: string; date: string; details: string }[];
+  updatedAt?: string;
 }
 
 export interface AdminTask {

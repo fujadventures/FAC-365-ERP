@@ -197,7 +197,7 @@ export default function ModificationsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Modifications & Improvement Projects</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Technical, safety, environmental, budget and handover workflow with milestone tracking.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Technical, safety, environmental, budget and handover workflow with milestone tracking.</div>
         </div>
         <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Modification</button>
       </div>
@@ -222,22 +222,21 @@ export default function ModificationsView() {
             <option value="">All statuses</option>
             {MODIFICATION_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('modification-projects', rows, m => ({ Project: m.modNo, Destination: m.destName, Status: m.status, Progress: m.progress, Budget: toNum(m.estimatedBudget), Actual: toNum(m.actualCost), Manager: m.projectManager }))}>Export CSV</button>
         </Toolbar>
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Project', 'Destination', 'Proposed work', 'Manager', 'Budget', 'Actual', 'Progress', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Project', 'Destination', 'Proposed work', 'Manager', 'Budget', 'Actual', 'Progress', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(m => (
-                <tr key={m.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(m)}>
-                  <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{m.modNo}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{m.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11, maxWidth: 230 }}>{String(m.proposedWork || '').slice(0, 80)}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{m.projectManager}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(m.estimatedBudget))}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(m.actualCost))}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{m.progress || 0}%</td>
+                <tr key={m.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(m)}>
+                  <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{m.modNo}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{m.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12, maxWidth: 230 }}>{String(m.proposedWork || '').slice(0, 80)}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{m.projectManager}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(m.estimatedBudget))}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(m.actualCost))}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{m.progress || 0}%</td>
                   <td style={{ padding: 6 }}><EvBadge s={m.status} /></td>
                   <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     {m.status === 'Draft' && <button className="btn-sm" onClick={() => submit(m)}>Submit</button>}{' '}
@@ -279,29 +278,29 @@ export default function ModificationsView() {
         <Modal title={`${detail.modNo} · ${detail.destName}`} onClose={() => setDetail(null)} width={900}
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit project</button></>}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-            <EvBadge s={detail.status} /><span style={{ fontSize: 10.5 }}>{detail.progress || 0}% · {formatMoney(toNum(detail.estimatedBudget))} budget · {formatMoney(toNum(detail.actualCost))} actual</span>
-            {detail.assetUpdated ? <span className="badge badge-green" style={{ fontSize: 9 }}>Asset register updated</span> : null}
+            <EvBadge s={detail.status} /><span style={{ fontSize: 12 }}>{detail.progress || 0}% · {formatMoney(toNum(detail.estimatedBudget))} budget · {formatMoney(toNum(detail.actualCost))} actual</span>
+            {detail.assetUpdated ? <span className="badge badge-green" style={{ fontSize: 12 }}>Asset register updated</span> : null}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div>{[['Existing condition', detail.existingCondition], ['Reason', detail.reasonForModification], ['Proposed work', detail.proposedWork], ['Expected benefits', detail.expectedBenefits], ['Technical drawings', detail.technicalDrawings], ['Before photos', detail.beforePhotos]].map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>)}</div>
-            <div>{[['Funding source', detail.fundingSource], ['Project manager', detail.projectManager], ['Contractor', detail.contractor], ['Schedule', detail.projectSchedule], ['Required permits', detail.requiredPermits], ['Safety assessment', detail.safetyAssessment], ['Environmental assessment', detail.environmentalAssessment], ['Supporting documents', detail.supportingDocuments]].map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>)}</div>
+            <div>{[['Existing condition', detail.existingCondition], ['Reason', detail.reasonForModification], ['Proposed work', detail.proposedWork], ['Expected benefits', detail.expectedBenefits], ['Technical drawings', detail.technicalDrawings], ['Before photos', detail.beforePhotos]].map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>)}</div>
+            <div>{[['Funding source', detail.fundingSource], ['Project manager', detail.projectManager], ['Contractor', detail.contractor], ['Schedule', detail.projectSchedule], ['Required permits', detail.requiredPermits], ['Safety assessment', detail.safetyAssessment], ['Environmental assessment', detail.environmentalAssessment], ['Supporting documents', detail.supportingDocuments]].map(([k, v]) => <div key={k} style={{ marginBottom: 6 }}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>)}</div>
           </div>
           <div style={{ marginTop: 8 }}>
             <Panel title={`Milestones (${detailMilestones.length})`} action={<button className="btn-sm" onClick={() => setMilestoneForm(detail)}>+ Add milestone</button>}>
               {detailMilestones.map(m => (
-                <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                   <span style={{ flex: 1 }}>{m.title} · due {m.dueDate} · {m.owner}</span>
                   <EvBadge s={m.status} />
                   {m.status !== 'Completed' && <button className="btn-sm" onClick={() => completeMilestone(m)}>Complete</button>}
                 </div>
               ))}
-              {!detailMilestones.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No milestones defined.</div>}
+              {!detailMilestones.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No milestones defined.</div>}
             </Panel>
           </div>
           <div style={{ marginTop: 10 }}>
             <Panel title="Activity & audit history">
-              {detailAudit.map(a => <div key={a.id} style={{ fontSize: 10.5, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>)}
-              {!detailAudit.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries.</div>}
+              {detailAudit.map(a => <div key={a.id} style={{ fontSize: 12, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>)}
+              {!detailAudit.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries.</div>}
             </Panel>
           </div>
         </Modal>

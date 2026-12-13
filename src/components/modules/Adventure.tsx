@@ -1,6 +1,7 @@
 'use client';
 
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard from '@/components/ui/EnterpriseDashboard';
+import { ClipboardList, ShieldCheck } from 'lucide-react';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
@@ -10,6 +11,7 @@ import CalendarView from '@/components/ui/CalendarView';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import { sanitizeRichHtml } from '@/lib/crypto';
+import { withPrintReportDashboard } from '@/lib/print-report-dashboard';
 import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, DashboardStat, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
 
 
@@ -67,7 +69,7 @@ const statusBadge = (s: string) => {
     Valid: 'badge-green', Expired: 'badge-red',
     Low: 'badge-gray', Medium: 'badge-blue', High: 'badge-gold', Urgent: 'badge-red',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 const subcatIcon: Record<string, string> = {
@@ -100,7 +102,7 @@ const printContent = (title: string, bodyHtml: string) => {
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
-    ${sanitizeRichHtml(bodyHtml)}
+    ${withPrintReportDashboard(sanitizeRichHtml(bodyHtml), title)}
     <script>window.print()</script></body></html>`);
   w.document.close();
 };
@@ -190,14 +192,22 @@ export default function Adventure() {
           {view === 'dashboard' && (
             <DashboardSurface><>
               <DeptEmployees dept="Adventure" />
-              <DepartmentKpiDeck department="Adventure" sources={{assets:items,requests,inspections,issuedRequests:requests.filter(r=>r.status==='ISSUED')}}/>
+              <EnterpriseDashboard
+                department="Adventure"
+                description="Adventure equipment register, issue requests and safety inspections."
+                sources={{assets:items,requests,inspections,issuedRequests:requests.filter(r=>r.status==='ISSUED')}}
+                quickActions={[
+                  { label: 'Requests', icon: <ClipboardList size={16} />, onClick: () => setView('requests') },
+                  { label: 'Inspections', icon: <ShieldCheck size={16} />, onClick: () => setView('inspections') },
+                ]}
+              />
 
               {(attentionItems.length > 0 || safetyDue.length > 0 || pendingRequests.length > 0) && <MoreAnalysis>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 12 }}>
                   {attentionItems.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Equipment needing attention ({attentionItems.length})</div>
                     {attentionItems.slice(0, 6).map(i => (
-                      <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{i.name}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{i.location}</span></span>
                         <span style={{ color: '#C46A35', fontWeight: 600, whiteSpace: 'nowrap' }}>{i.status === 'In Maintenance' ? i.status : i.condition}</span>
                       </div>
@@ -206,7 +216,7 @@ export default function Adventure() {
                   {safetyDue.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Safety certification due ({safetyDue.length})</div>
                     {safetyDue.slice(0, 6).map(i => (
-                      <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{i.name}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{i.cat}</span></span>
                         <span style={{ color: (i.safetyExpiry ?? '') < today() ? '#A32A22' : '#A85622', fontWeight: 600, whiteSpace: 'nowrap' }}>{i.safetyExpiry}</span>
                       </div>
@@ -215,9 +225,9 @@ export default function Adventure() {
                   {pendingRequests.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Requests awaiting approval ({pendingRequests.length})</div>
                     {pendingRequests.slice(0, 6).map(r => (
-                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{r.assetType}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{r.empName}</span></span>
-                        <span style={{ color: '#A85622', fontWeight: 600, whiteSpace: 'nowrap' }}>{r.requiredDate || r.status}</span>
+                        <span style={{ color: 'var(--fac-accent)', fontWeight: 600, whiteSpace: 'nowrap' }}>{r.requiredDate || r.status}</span>
                       </div>
                     ))}
                   </div>}
@@ -256,9 +266,9 @@ export default function Adventure() {
                         return (
                           <div key={sc} className="card-sm" style={{ padding: '6px 10px', minWidth: 100 }}>
                             <div style={{ fontSize: 16 }}>{subcatIcon[sc] || ''}</div>
-                            <div style={{ fontSize: 10, fontWeight: 600 }}>{sc}</div>
+                            <div style={{ fontSize: 12, fontWeight: 600 }}>{sc}</div>
                             <div style={{ fontSize: 14, fontWeight: 700, color: '#2E6B4F' }}>{total}</div>
-                            <div style={{ fontSize: 9, color: 'var(--muted)' }}>{avail} available</div>
+                            <div style={{ fontSize: 12, color: 'var(--muted)' }}>{avail} available</div>
                           </div>
                         );
                       })}
@@ -267,7 +277,7 @@ export default function Adventure() {
                     {/* Items Table */}
                     <div className="card" style={{ padding: 0, overflow: 'auto' }}>
                       <div style={{ minWidth: 1200 }}>
-                        <div style={{ display: 'grid', gridTemplateColumns: '70px 1.5fr 140px 120px 50px 80px 80px 100px 110px 100px 110px 80px', gap: 8, padding: '8px 12px', background: 'var(--row-hover)', fontSize: 9, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--border)' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '70px 1.5fr 140px 120px 50px 80px 80px 100px 110px 100px 110px 80px', gap: 8, padding: '8px 12px', background: 'var(--row-hover)', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid var(--border)' }}>
                           <div>ID</div>
                           <div>Name</div>
                           <div>Subcategory</div>
@@ -283,24 +293,24 @@ export default function Adventure() {
                         </div>
                         {catItems.map(a => (
                           <div key={a.id} onClick={() => setDetailItem(detailItem?.id === a.id ? null : a)}
-                            style={{ display: 'grid', gridTemplateColumns: '70px 1.5fr 140px 120px 50px 80px 80px 100px 110px 100px 110px 80px', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 10, cursor: 'pointer', alignItems: 'center', transition: 'background .1s', background: detailItem?.id === a.id ? 'var(--row-hover)' : '' }}
+                            style={{ display: 'grid', gridTemplateColumns: '70px 1.5fr 140px 120px 50px 80px 80px 100px 110px 100px 110px 80px', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: 12, cursor: 'pointer', alignItems: 'center', transition: 'background .1s', background: detailItem?.id === a.id ? 'var(--row-hover)' : '' }}
                             onMouseEnter={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = 'var(--row-hover)'; }}
                             onMouseLeave={e => { if (detailItem?.id !== a.id) e.currentTarget.style.background = ''; }}>
-                            <div style={{ color: 'var(--muted)', fontSize: 9 }}>{a.id}</div>
+                            <div style={{ color: 'var(--muted)', fontSize: 12 }}>{a.id}</div>
                             <div>
-                              <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: 11 }}>{a.name}</div>
-                              <div style={{ fontSize: 9, color: 'var(--muted)' }}>{a.assignedEmp ? ` ${a.assignedEmp}` : ''}</div>
+                              <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: 12 }}>{a.name}</div>
+                              <div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.assignedEmp ? ` ${a.assignedEmp}` : ''}</div>
                             </div>
-                            <div style={{ color: 'var(--text-sub)', fontSize: 9 }}>{a.subcat}</div>
-                            <div style={{ fontSize: 9 }}>{a.location}</div>
+                            <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{a.subcat}</div>
+                            <div style={{ fontSize: 12 }}>{a.location}</div>
                             <div style={{ fontWeight: 600 }}>{a.qty}</div>
                             <div>{statusBadge(a.condition)}</div>
                             <div>{statusBadge(a.status)}</div>
-                            <div style={{ color: 'var(--text-sub)', fontSize: 9 }}>{a.purchaseDate || '—'}</div>
+                            <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{a.purchaseDate || '—'}</div>
                             <div style={{ color: 'var(--text-sub)' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</div>
                             <div style={{ fontWeight: 600 }}>{a.value ? formatCurrency(a.value) : '—'}</div>
-                            <div style={{ fontSize: 9 }}>{a.supplier || '—'}</div>
-                            <div style={{ fontSize: 9, color: a.safetyExpiry && a.safetyExpiry < today() ? '#A32A22' : '#2E6B4F' }}>{a.safetyExpiry || '—'}</div>
+                            <div style={{ fontSize: 12 }}>{a.supplier || '—'}</div>
+                            <div style={{ fontSize: 12, color: a.safetyExpiry && a.safetyExpiry < today() ? '#A32A22' : '#2E6B4F' }}>{a.safetyExpiry || '—'}</div>
                           </div>
                         ))}
                       </div>
@@ -310,11 +320,11 @@ export default function Adventure() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                           <div style={{ fontWeight: 700, fontSize: 13 }}>{detailItem.name} — Details</div>
                           <div style={{ display: 'flex', gap: 4 }}>
-                            <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setEditId(detailItem.id); setShowForm('item'); }}> Edit</button>
-                            <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => { setShowForm('inspection'); setEditId(detailItem.id); }}> Inspect</button>
+                            <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => { setEditId(detailItem.id); setShowForm('item'); }}> Edit</button>
+                            <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => { setShowForm('inspection'); setEditId(detailItem.id); }}> Inspect</button>
                           </div>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, fontSize: 11 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, fontSize: 12 }}>
                           <div><span style={{ color: 'var(--text-sub)' }}>ID:</span> {detailItem.id}</div>
                           <div><span style={{ color: 'var(--text-sub)' }}>Category:</span> {detailItem.cat}</div>
                           <div><span style={{ color: 'var(--text-sub)' }}>Subcategory:</span> {detailItem.subcat}</div>
@@ -372,26 +382,26 @@ export default function Adventure() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, fontSize: 12 }}>{r.empName} — {r.assetCat} › {r.assetType} × {r.quantity}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{r.dept} ·  {r.purpose}{r.tripName ? ` ·  ${r.tripName}` : ''} · {statusBadge(r.priority)}</div>
-                        <div style={{ fontSize: 10, color: 'var(--muted)' }}> {r.requiredDate}{r.returnDate ? ` → ${r.returnDate}` : ''}</div>
-                        <div style={{ fontSize: 9, color: 'var(--muted)' }}>{r.deptHead ? `Dept Head: ${r.deptHead}` : ''}{r.finalManager ? ` · Final Mgr: ${r.finalManager}` : ''}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.dept} ·  {r.purpose}{r.tripName ? ` ·  ${r.tripName}` : ''} · {statusBadge(r.priority)}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}> {r.requiredDate}{r.returnDate ? ` → ${r.returnDate}` : ''}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{r.deptHead ? `Dept Head: ${r.deptHead}` : ''}{r.finalManager ? ` · Final Mgr: ${r.finalManager}` : ''}</div>
                       </div>
                       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                         {statusBadge(r.status)}
                         {r.status === 'PEND_DEPT' && isAdmin && (
                           <>
-                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 9 }}
+                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 12 }}
                               onClick={() => { setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'APPROVED' } : x)); }}></button>
-                            <button className="btn-sm" style={{ background: '#fee2e2', color: '#A32A22', fontSize: 9 }}
+                            <button className="btn-sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)', fontSize: 12 }}
                               onClick={() => setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'DEPT_REJ' } : x))}></button>
                           </>
                         )}
                         {r.status === 'APPROVED' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 9 }}
+                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 12 }}
                             onClick={() => { setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'ISSUED', issuedDate: today() } : x)); }}> Issue</button>
                         )}
                         {r.status === 'ISSUED' && (
-                          <button className="btn-sm" style={{ fontSize: 9 }}
+                          <button className="btn-sm" style={{ fontSize: 12 }}
                             onClick={() => { setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'RETURNED', returnedDate: today() } : x)); }}> Return</button>
                         )}
                       </div>
@@ -413,9 +423,9 @@ export default function Adventure() {
                 <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('inspection'); }}>+ New Inspection</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Passed</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Needs Repair</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #A32A22' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#A32A22' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 11, color: 'var(--text-sub)' }}>Failed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Passed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Needs Repair</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: 'var(--fac-danger)' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Failed</div></div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {inspections.map(i => (
@@ -423,9 +433,9 @@ export default function Adventure() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, fontSize: 12 }}>{i.assetName}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-sub)' }}> {i.inspector} · {i.date} · Condition: {statusBadge(i.condition)}</div>
-                        <div style={{ fontSize: 10, color: 'var(--muted)' }}>{i.findings}</div>
-                        <div style={{ fontSize: 10, color: 'var(--muted)' }}>Action: {i.action} · Next: {i.nextInspection}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}> {i.inspector} · {i.date} · Condition: {statusBadge(i.condition)}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{i.findings}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>Action: {i.action} · Next: {i.nextInspection}</div>
                       </div>
                       <div>{statusBadge(i.status)}</div>
                     </div>

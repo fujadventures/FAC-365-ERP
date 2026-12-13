@@ -14,8 +14,6 @@ function setup(overrides: Partial<Omit<React.ComponentProps<typeof FilterToolbar
       onChange={onChange}
       departments={['HR', 'Finance']}
       employees={['Sara Khan', 'Omar Zain']}
-      resultCount={3}
-      totalCount={10}
       {...overrides}
     />,
   );
@@ -28,12 +26,6 @@ describe('FilterToolbar', () => {
     expect(screen.getByLabelText('Search letters')).toBeInTheDocument();
     expect(screen.getByLabelText('Date range')).toBeInTheDocument();
     expect(screen.getByLabelText('Status')).toBeInTheDocument();
-  });
-
-  it('shows the result/total summary', () => {
-    setup();
-    expect(screen.getByText(/Showing/)).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
   });
 
   it('reports search text changes upward', () => {
@@ -56,20 +48,20 @@ describe('FilterToolbar', () => {
 
   it('hides the direction control by default and shows it when asked', () => {
     const { unmount } = render(
-      <FilterToolbar filters={base} onChange={vi.fn()} departments={[]} employees={[]} resultCount={0} totalCount={0} />,
+      <FilterToolbar filters={base} onChange={vi.fn()} departments={[]} employees={[]} />,
     );
-    expect(screen.queryByLabelText('Letter type')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Letter direction')).not.toBeInTheDocument();
     unmount();
 
     render(
-      <FilterToolbar filters={base} onChange={vi.fn()} departments={[]} employees={[]} showDirection resultCount={0} totalCount={0} />,
+      <FilterToolbar filters={base} onChange={vi.fn()} departments={[]} employees={[]} showDirection />,
     );
-    expect(screen.getByLabelText('Letter type')).toBeInTheDocument();
+    expect(screen.getByLabelText('Letter direction')).toBeInTheDocument();
   });
 
   it('reports direction changes', () => {
     const { onChange } = setup({ showDirection: true });
-    fireEvent.change(screen.getByLabelText('Letter type'), { target: { value: 'Incoming' } });
+    fireEvent.change(screen.getByLabelText('Letter direction'), { target: { value: 'Incoming' } });
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ direction: 'Incoming' }));
   });
 

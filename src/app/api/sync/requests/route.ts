@@ -1,12 +1,13 @@
+import {canAccessDepartmentRequest,requestIdentityDenial} from '@/lib/request-access';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
-import { getAllRequests, saveRequest } from '../store';
+import { getAllRequests, saveRequest, getRequestById } from '../store';
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
   const data = await getAllRequests();
-  return NextResponse.json(data);
+  return NextResponse.json(data.filter(row=>canAccessDepartmentRequest({...auth.user,username:auth.username},row)));
 }
 
 export async function POST(req: NextRequest) {
@@ -21,6 +22,9 @@ export async function POST(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ ok: false, error: 'Missing id' }, { status: 400 });
     }
+    const existing=await getRequestById(id);const actor={...auth.user,username:auth.username};
+    if(existing&&!canAccessDepartmentRequest(actor,existing))return NextResponse.json({error:'Request access denied.'},{status:403});
+    const denial=requestIdentityDenial(actor,body,existing);if(denial)return NextResponse.json({error:denial},{status:403});
     await saveRequest(id, body);
     return NextResponse.json({ ok: true });
   } catch {

@@ -65,10 +65,21 @@ export async function attachLpoDocument(input: {
   if (!name || !data) return { ok: false, error: 'Choose the signed LPO document first.', status: 400 };
   /* The same magic-byte rule the upload screen applies, enforced here as well
      so no caller can store a document the preview would refuse to open. */
-  if (!/^data:(application\/pdf|image\/jpeg|image\/png|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z]+);base64,/.test(data)) {
+  const match = /^data:(application\/pdf|image\/jpeg|image\/png|application\/msword|application\/vnd\.openxmlformats-officedocument\.[a-z]+);base64,([A-Za-z0-9+/=]+)$/.exec(data);
+  if (!match) {
     return { ok: false, error: 'The signed LPO must be a PDF, Word document or image.', status: 400 };
   }
   if (data.length > 7 * 1024 * 1024) return { ok: false, error: 'The signed LPO is larger than 5 MB.', status: 400 };
+  const bytes = Buffer.from(match[2], 'base64');
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) return { ok: false, error: 'The signed LPO is larger than 5 MB.', status: 400 };
+  const sig = bytes.subarray(0, 8).toString('hex');
+  const mime = match[1];
+  const okSig = mime === 'application/pdf' ? sig.startsWith('25504446')
+    : mime === 'image/jpeg' ? sig.startsWith('ffd8ff')
+    : mime === 'image/png' ? sig.startsWith('89504e470d0a1a0a')
+    : mime === 'application/msword' ? sig.startsWith('d0cf11e0a1b11ae1')
+    : sig.startsWith('504b0304'); // docx/xlsx-like OOXML zip container
+  if (!okSig) return { ok: false, error: 'The uploaded file content does not match its type.', status: 400 };
 
   const requestId = asText(blob.requestId);
   const requisition = await findRequisition(requestId);

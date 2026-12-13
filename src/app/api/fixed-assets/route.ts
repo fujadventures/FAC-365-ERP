@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import {authenticateFinance as authenticate,authenticateFinanceCsrf as authenticateCsrf} from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { round2 } from '@/lib/accounting';
 import {
@@ -45,7 +45,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Asset number already exists' }, { status: 409 });
     }
 
-    const purchaseCost = num(body.purchaseCost);
+    const purchaseCost = Number(body.purchaseCost), salvageValue = Number(body.salvageValue ?? 0), usefulLife = Number(body.usefulLife ?? 5);
+    if (!String(body.name || '').trim() || !Number.isFinite(purchaseCost) || purchaseCost <= 0 || !Number.isFinite(salvageValue) || salvageValue < 0 || salvageValue > purchaseCost || !Number.isFinite(usefulLife) || usefulLife <= 0) return NextResponse.json({ error: 'Provide a positive purchase cost and useful life; salvage value must be between zero and purchase cost.' }, { status: 400 });
     const asset = {
       id: newId('FA'),
       assetNo,

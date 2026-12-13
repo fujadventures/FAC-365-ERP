@@ -143,14 +143,14 @@ export default function SettingsView() {
   const renderGroup = (defs: SettingDef[], groupName: string) => (
     <div>
       {defs.map(def => (
-        <div key={def.key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+        <div key={def.key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 600 }}>{def.label}</div>
-            {def.hint && <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{def.hint}</div>}
-            <div style={{ fontSize: 9, color: 'var(--text-sub)', fontFamily: 'monospace' }}>{def.key}</div>
+            <div style={{ fontSize: 12, fontWeight: 600 }}>{def.label}</div>
+            {def.hint && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{def.hint}</div>}
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', fontFamily: 'monospace' }}>{def.key}</div>
           </div>
           {def.type === 'bool' && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 10.5 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 12 }}>
               <input type="checkbox" checked={getBool(def)} onChange={e => setVal(def.key, e.target.checked ? 'true' : 'false')} />
               {getBool(def) ? 'Enabled' : 'Disabled'}
             </label>
@@ -158,7 +158,7 @@ export default function SettingsView() {
           {def.type === 'number' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <input className="form-input" type="number" value={getVal(def)} onChange={e => setVal(def.key, e.target.value)} style={{ width: 100, textAlign: 'right' }} />
-              <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{def.suffix}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{def.suffix}</span>
             </div>
           )}
           {def.type === 'text' && (
@@ -175,7 +175,7 @@ export default function SettingsView() {
         <button className="btn-submit" onClick={() => persistGroup(defs, groupName)}>Save {groupName.toLowerCase()}</button>
         <button className="btn-sm" onClick={() => resetGroup(defs, groupName)}>Reset to defaults</button>
       </div>
-      <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 6 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
         Values are persisted in the ERP database (`destination_settings`) and applied by the module's workflow guards.
       </div>
     </div>
@@ -251,7 +251,7 @@ export default function SettingsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Workflow rules, financial thresholds, notification policy, permissions and the immutable governance trail.
           </div>
         </div>
@@ -293,11 +293,11 @@ export default function SettingsView() {
               ['Unapproved costs', d.costs.rows.filter(c => !c.approvedBy).length],
               ['Invoices awaiting validation', d.invoices.rows.filter(i => i.status === 'Pending').length],
             ].map(([label, value], i) => (
-              <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+              <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                 <span>{label}</span><strong>{i < 5 ? formatMoney(toNum(value)) : value}</strong>
               </div>
             ))}
-            <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 6 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
               Thresholds above drive the 75/90/100% alerts in My Budget and Finance. They do not alter ledger values.
             </div>
           </Panel>
@@ -308,12 +308,12 @@ export default function SettingsView() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 10 }}>
           <Panel title="Delivery policy">{renderGroup(NOTIFY_SETTINGS, 'Notification policy')}</Panel>
           <Panel title="Categories">
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 6 }}>Disable a category to stop new notifications of that type. Existing alerts are retained for audit.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>Disable a category to stop new notifications of that type. Existing alerts are retained for audit.</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {NOTIFICATION_CATEGORIES.map(c => {
                 const on = notifyCategories.includes(c);
                 return (
-                  <label key={c} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10.5, padding: '3px 8px', border: `1px solid ${on ? '#006B97' : 'var(--border-color, #e2e8f0)'}`, borderRadius: 12, cursor: 'pointer', background: on ? 'rgba(43,108,176,0.08)' : undefined }}>
+                  <label key={c} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '3px 8px', border: `1px solid ${on ? '#006B97' : 'var(--border-color, #e2e8f0)'}`, borderRadius: 14, cursor: 'pointer', background: on ? 'rgba(43,108,176,0.08)' : undefined }}>
                     <input type="checkbox" checked={on} onChange={() => toggleCategory(c)} style={{ display: 'none' }} />
                     {on ? '✓' : '＋'} {c}
                   </label>
@@ -328,19 +328,19 @@ export default function SettingsView() {
       {tab === 'permissions' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 10 }}>
           <Panel title="Your permissions">
-            <div style={{ fontSize: 10.5, marginBottom: 8 }}>
+            <div style={{ fontSize: 12, marginBottom: 8 }}>
               Signed in as <strong>{ctx.currentUser?.name || '—'}</strong> ({ctx.currentUser?.role || '—'}, {ctx.currentUser?.dept || '—'}).
               Permissions mirror the server checks in `/api/destination`; the server remains the authority.
             </div>
             {permissionRows.map(p => (
-              <div key={p.area} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-                <span style={{ flex: 1, fontSize: 11 }}>{p.area}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{p.note}</div></span>
+              <div key={p.area} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
+                <span style={{ flex: 1, fontSize: 12 }}>{p.area}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.note}</div></span>
                 <EvBadge s={p.allowed ? 'Available' : 'Restricted'} />
               </div>
             ))}
           </Panel>
           <Panel title="Role model">
-            <div style={{ fontSize: 10.5 }}>
+            <div style={{ fontSize: 12 }}>
               <strong>Approvers:</strong> Super Admin, Manager, Department Head, Destination Administrator/Manager, Regional Manager, Maintenance Manager, Safety Officer, Finance Manager.<br /><br />
               <strong>Finance authority:</strong> Super Admin, Manager, Destination Administrator, Finance Manager, Finance Officer, Accountant.<br /><br />
               <strong>Safety authority:</strong> Super Admin, Manager, Destination Administrator, Safety Officer, Field Supervisor, Ranger.<br /><br />
@@ -348,12 +348,12 @@ export default function SettingsView() {
             </div>
           </Panel>
           <Panel title="Destination-level access">
-            <div style={{ fontSize: 10.5 }}>
+            <div style={{ fontSize: 12 }}>
               Destination records carry a destination reference. Staff assigned to a destination (ranger teams, managers) operate
               against those destination identifiers. The module never widens access beyond the authenticated ERP session, and
               every record is fetched through the authenticated `/api/data` endpoint.
             </div>
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
               Destination scoping is configured in the ERP access model. This module enforces the record-level references and the approval gates.
             </div>
           </Panel>
@@ -369,10 +369,6 @@ export default function SettingsView() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
               <strong style={{ fontSize: 12 }}>Approval register ({approvals.length})</strong>
               <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn-sm" onClick={() => ctx.exportCsv('destination-approvals', approvals, a => ({
-                  Approval: a.approvalNo, Destination: a.destName, Approver: a.approver, Role: a.approverRole,
-                  Decision: a.decision, From: a.previousStatus, To: a.newStatus, Timestamp: a.timestamp, Comments: a.comments,
-                }))}>Export CSV</button>
               </div>
             </div>
             <Toolbar>
@@ -384,18 +380,18 @@ export default function SettingsView() {
             </Toolbar>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Approval', 'Destination', 'Approver', 'Role', 'Decision', 'Transition', 'When', 'Comments'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Approval', 'Destination', 'Approver', 'Role', 'Decision', 'Transition', 'When', 'Comments'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {approvals.slice(askip, askip + asz).map(a => (
-                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 10.5, fontWeight: 600 }}>{a.approvalNo || a.id}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.destName || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.approver}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.approverRole}</td>
+                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.approvalNo || a.id}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.destName || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.approver}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.approverRole}</td>
                       <td style={{ padding: 6 }}><EvBadge s={a.decision} /></td>
-                      <td style={{ padding: 6, fontSize: 10 }}>{a.previousStatus || '—'} → {a.newStatus || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 10 }}>{a.timestamp}</td>
-                      <td style={{ padding: 6, fontSize: 10, color: 'var(--text-sub)', maxWidth: 220 }}>{a.comments || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.previousStatus || '—'} → {a.newStatus || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.timestamp}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: 'var(--text-sub)', maxWidth: 220 }}>{a.comments || '—'}</td>
                     </tr>
                   ))}
                   {!approvals.length && <EmptyRow colSpan={8} msg="No approval decisions recorded yet." />}
@@ -418,16 +414,16 @@ export default function SettingsView() {
             </Toolbar>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['When', 'User', 'Action', 'Entity', 'Record', 'Details'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['When', 'User', 'Action', 'Entity', 'Record', 'Details'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {auditRows.slice(lskip, lskip + lsz).map(a => (
-                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 10 }}>{a.date}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.user}</td>
-                      <td style={{ padding: 6, fontSize: 10.5, fontWeight: 600 }}>{a.action}</td>
-                      <td style={{ padding: 6, fontSize: 10 }}>{a.entity}</td>
-                      <td style={{ padding: 6, fontSize: 10, fontFamily: 'monospace' }}>{a.entityId}</td>
-                      <td style={{ padding: 6, fontSize: 10, color: 'var(--text-sub)' }}>{a.details || '—'}</td>
+                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.date}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.user}</td>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.action}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.entity}</td>
+                      <td style={{ padding: 6, fontSize: 12, fontFamily: 'monospace' }}>{a.entityId}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: 'var(--text-sub)' }}>{a.details || '—'}</td>
                     </tr>
                   ))}
                   {!auditRows.length && <EmptyRow colSpan={6} msg="No audit entries match the filters." />}
@@ -435,7 +431,7 @@ export default function SettingsView() {
               </table>
             </div>
             <Pager page={lp} size={lsz} total={auditRows.length} setPage={setLp} />
-            <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 4 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
               Audit rows are append-only. Retention is {getNum(GOVERNANCE_SETTINGS[3])} year(s) per policy above.
             </div>
           </div>
@@ -446,24 +442,24 @@ export default function SettingsView() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 10 }}>
           <Panel title="Record inventory">
             {counts.map(([label, value]) => (
-              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '3px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+              <div key={label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                 <span>{label}</span><strong>{value}</strong>
               </div>
             ))}
           </Panel>
           <Panel title="Schema & storage">
-            <div style={{ fontSize: 10.5 }}>
+            <div style={{ fontSize: 12 }}>
               All destination tables are created and upgraded automatically on database open (`ensureDestinationSchema`).
               Data is persisted in the shared ERP SQLite database, not browser storage. Soft-deleted records are excluded
               from operational views but retained for audit.
             </div>
-            <div style={{ marginTop: 8, fontSize: 10.5 }}>
+            <div style={{ marginTop: 8, fontSize: 12 }}>
               <div>• 19 modules share one server data service (`/api/data`).</div>
               <div>• Approvals use a dedicated server endpoint with role and SoD enforcement.</div>
               <div>• Document binaries stay in secure storage; only metadata and references are in the database.</div>
               <div>• Shared registers (employees, suppliers, assets, inventory) are read from the core ERP and never duplicated.</div>
             </div>
-            <div style={{ marginTop: 10, fontSize: 10.5 }}>
+            <div style={{ marginTop: 10, fontSize: 12 }}>
               <div>Destinations created: {d.destinations.rows.length}</div>
               <div>Last record update: {(() => {
                 const dates = [...d.destinations.rows, ...d.workOrders.rows, ...d.warnings.rows].map(x => String((x as { updatedDate?: string }).updatedDate || '')).filter(Boolean).sort();
@@ -482,7 +478,7 @@ export default function SettingsView() {
                 { label: 'Documents expiring within 30 days', count: d.documents.rows.filter(x => x.expiryDate && (daysUntil(x.expiryDate) ?? 999) <= 30).length, view: 'documents' },
               ];
               return checks.map(c => (
-                <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10.5, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+                <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                   <span style={{ flex: 1 }}>{c.label}</span>
                   <strong style={{ color: c.count ? '#A32A22' : '#2E6B4F' }}>{c.count}</strong>
                   {c.count > 0 && <button className="btn-sm" onClick={() => ctx.goto(c.view)}>Review</button>}

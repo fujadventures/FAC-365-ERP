@@ -49,14 +49,14 @@
 /* ── Stat tile (canonical V1 anatomy) ─────────────────────────── */
 .stat-tile { position: relative; }
 .stat-chip {
-  font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   white-space: nowrap; height: fit-content;
 }
 
 /* ── Module hero (single sanctioned banner; module color via
       style={{ '--fac-mod': color, '--fac-mod-tint': tint }}) ──── */
 .module-hero {
-  border-radius: var(--fac-r-lg, 24px);
+  border-radius: var(--fac-r-lg, 20px);
   padding: 22px 26px; color: #fff; position: relative; overflow: hidden;
   background: linear-gradient(150deg, var(--hero, #0A3E56), var(--hero-2, #06526F));
   box-shadow: 0 12px 34px rgba(10, 62, 86, .22);
@@ -85,7 +85,7 @@
 .modal-head {
   padding: 14px 20px; border-bottom: 1px solid var(--border);
   display: flex; justify-content: space-between; align-items: center;
-  background: var(--row-hover); border-radius: 26px 26px 0 0;
+  background: var(--row-hover); border-radius: 20px 20px 0 0;
 }
 .modal-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 .modal-body { padding: 18px 20px; overflow-y: auto; }
@@ -118,7 +118,7 @@
 .crumb-link {
   background: none; border: none; padding: 2px 4px; cursor: pointer;
   color: var(--fac-primary, #005172); font-size: 12px; font-weight: 600;
-  font-family: inherit; border-radius: 4px;
+  font-family: inherit; border-radius: 6px;
 }
 .crumb-link:hover { text-decoration: underline; }
 .crumb-current { color: var(--fac-text-sub, #4D5F64); font-weight: 600; padding: 2px 4px; }

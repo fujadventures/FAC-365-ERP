@@ -128,10 +128,9 @@ export default function BudgetView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>My Budget</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Allocation, revisions, commitments and utilisation with 75% / 90% / 100% alerts.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Allocation, revisions, commitments and utilisation with 75% / 90% / 100% alerts.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('destination-budget', rows, b => ({ Budget: b.budgetNo, Destination: b.destName, Category: b.category, Planned: toNum(b.planned), Revised: toNum(b.revised), Committed: toNum(b.committed), Actual: toNum(b.actual), Paid: toNum(b.paid), Outstanding: toNum(b.outstanding), Status: b.status, Utilisation: util(b) }))}>Export CSV</button>
           <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Budget Line</button>
         </div>
       </div>
@@ -153,14 +152,14 @@ export default function BudgetView() {
           {alerts.map(b => {
             const t = threshold(b)!;
             return (
-              <div key={b.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+              <div key={b.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                 <span style={{ flex: 1 }}>{b.destName} · {b.category} — {util(b)}% utilised</span>
                 <span style={{ color: t.color, fontWeight: 600 }}>{t.label}</span>
-                <span className="badge badge-gray" style={{ fontSize: 9 }}>{formatMoney(toNum(b.revised || b.planned))}</span>
+                <span className="badge badge-gray" style={{ fontSize: 12 }}>{formatMoney(toNum(b.revised || b.planned))}</span>
               </div>
             );
           })}
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>Rates are calculated on actual + committed spend against the approved allocation.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>Rates are calculated on actual + committed spend against the approved allocation.</div>
         </div>
       )}
 
@@ -179,22 +178,22 @@ export default function BudgetView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Budget', 'Destination', 'Category', 'Allocation', 'Committed', 'Actual', 'Paid', 'Outstanding', 'Utilisation', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Budget', 'Destination', 'Category', 'Allocation', 'Committed', 'Actual', 'Paid', 'Outstanding', 'Utilisation', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(b => {
                 const t = threshold(b);
                 return (
-                  <tr key={b.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                    <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{b.budgetNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{b.costCenter || '—'}</div></td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{b.destName}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{b.category}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(b.revised || b.planned))}{toNum(b.revised) > 0 && <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>orig. {formatMoney(toNum(b.planned))}</div>}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(b.committed))}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(b.actual))}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(b.paid))}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(b.outstanding))}</td>
-                    <td style={{ padding: 6, fontSize: 11, color: t?.color }}>
-                      {util(b)}%{t && <div style={{ fontSize: 9 }}>{t.label}</div>}
+                  <tr key={b.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                    <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{b.budgetNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{b.costCenter || '—'}</div></td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{b.destName}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{b.category}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(b.revised || b.planned))}{toNum(b.revised) > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>orig. {formatMoney(toNum(b.planned))}</div>}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(b.committed))}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(b.actual))}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(b.paid))}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(b.outstanding))}</td>
+                    <td style={{ padding: 6, fontSize: 12, color: t?.color }}>
+                      {util(b)}%{t && <div style={{ fontSize: 12 }}>{t.label}</div>}
                     </td>
                     <td style={{ padding: 6 }}><EvBadge s={b.status} /></td>
                     <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
@@ -222,17 +221,17 @@ export default function BudgetView() {
           const p = pct(spend, alloc);
           return (
             <div key={x.id} style={{ marginBottom: 6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                 <span>{x.name}</span>
                 <span>{formatMoney(spend)} / {formatMoney(alloc)} · {p}%</span>
               </div>
-              <div style={{ height: 8, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
+              <div style={{ height: 8, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
                 <div style={{ width: `${Math.min(100, p)}%`, height: '100%', background: p >= 100 ? '#A32A22' : p >= 90 ? '#C46A35' : p >= 75 ? '#C2A96B' : '#2E6B4F' }} />
               </div>
             </div>
           );
         })}
-        {!dests.some(x => rows.some(b => b.destId === x.id)) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No budget lines yet.</div>}
+        {!dests.some(x => rows.some(b => b.destId === x.id)) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No budget lines yet.</div>}
       </Panel>
 
       {form && <RecordForm title={form.mode === 'edit' ? `Edit ${form.row?.budgetNo}` : 'New budget line'} fields={fields}

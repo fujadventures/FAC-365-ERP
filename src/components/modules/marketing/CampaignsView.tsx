@@ -192,7 +192,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
   const detailActivity = detail ? m.activity.filter(a => a.refId === detail.id) : [];
 
   const th = (key: string, label: string, align: 'left' | 'right' = 'left') => (
-    <th style={{ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.3, color: '#4D5F64', cursor: 'pointer', borderBottom: '1px solid #E2E8F0', textAlign: align, whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC', zIndex: 1 }}
+    <th style={{ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.3, color: 'var(--fac-text-sub)', cursor: 'pointer', borderBottom: '1px solid var(--fac-line)', textAlign: align, whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: 'var(--fac-surface-2)', zIndex: 1 }}
       onClick={() => setSort(s => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }))}>
       {label} {sort.key === key ? (sort.dir === 'asc' ? '▲' : '▼') : ''}
     </th>
@@ -205,7 +205,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
       <div className="page-toolbar">
         <div style={{ minWidth: 0 }}>
           <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Campaigns</h2>
-          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>Marketing · {listing.length} campaigns</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Marketing · {listing.length} campaigns</div>
         </div>
         <div className="page-toolbar-actions">
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-campaigns', CAMPAIGN_CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Campaign list exported'); }}>Export CSV</button>
@@ -223,25 +223,25 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           <select value={statusF} onChange={e => setStatusF(e.target.value)} style={selStyle}><option value="all">All Statuses</option>{CAMPAIGN_STATUSES.map(s => <option key={s}>{s}</option>)}</select>
           <input type="date" value={fromF} onChange={e => setFromF(e.target.value)} title="Ends on/after" style={{ ...selStyle, width: 148 }} />
           <input type="date" value={toF} onChange={e => setToF(e.target.value)} title="Starts on/before" style={{ ...selStyle, width: 148 }} />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 600, color: 'var(--text-sub)' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--text-sub)' }}>
             <input type="checkbox" checked={archivedF} onChange={e => setArchivedF(e.target.checked)} /> Show archived
           </label>
         </div>
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--card)', borderRadius: 16, border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(19,38,45,0.03), 0 8px 24px rgba(19,38,45,0.05)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
+      <div style={{ background: 'var(--card)', borderRadius: 14, border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(19,38,45,0.03), 0 8px 24px rgba(19,38,45,0.05)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
         {pageRows.length ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr>{th('id', 'Campaign ID')}{th('name', 'Name')}{th('type', 'Type')}{th('channels', 'Channel')}{th('owner', 'Owner')}{th('startDate', 'Start')}{th('endDate', 'End')}{th('status', 'Status')}{th('plannedBudget', 'Planned', 'right')}{th('spent', 'Spent', 'right')}{th('leads', 'Perf', 'right')}<th style={thPlain()}>Actions</th></tr>
             </thead>
             <tbody>
               {pageRows.map(c => (
                 <tr key={c.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                  <td style={td()}><span style={{ fontFamily: 'monospace', color: '#4D5F64' }}>{c.id}</span></td>
+                  <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{c.id}</span></td>
                   <td style={td()}>
-                    <span onClick={() => { setDetailId(c.id); setTab('overview'); }} style={{ fontWeight: 600, color: '#0F172A', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{c.name}</span>
+                    <span onClick={() => { setDetailId(c.id); setTab('overview'); }} style={{ fontWeight: 600, color: 'var(--fac-text)', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{c.name}</span>
                     {isEndingSoon(c.endDate) && c.status === 'Active' && <span style={{ marginLeft: 6 }}><Badge status="Expiring" /></span>}
                   </td>
                   <td style={td()}>{c.type}</td>
@@ -270,7 +270,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
       {pages > 1 && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 10 }}>
           <button className="btn-ghost btn-xs" disabled={page <= 1} onClick={() => setPage(p => p - 1)} style={{ opacity: page <= 1 ? 0.4 : 1 }}>← Prev</button>
-          <span style={{ fontSize: 11, color: '#4D5F64' }}>Page {page} of {pages}</span>
+          <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Page {page} of {pages}</span>
           <button className="btn-ghost btn-xs" disabled={page >= pages} onClick={() => setPage(p => p + 1)} style={{ opacity: page >= pages ? 0.4 : 1 }}>Next →</button>
         </div>
       )}
@@ -330,11 +330,11 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           </>
         }>
           {/* Status header strip */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#F8FAFC', border: '1px solid #EDF1F7', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
-            <span style={{ fontSize: 11, color: '#475569' }}>Owner: <b>{detail.owner || '—'}</b></span>
-            <span style={{ fontSize: 11, color: '#475569' }}>{fmtDate(detail.startDate)} → {fmtDate(detail.endDate)}</span>
-            <span style={{ fontSize: 11, color: '#475569' }}>Budget: <b>{fmtMoney(detail.plannedBudget, m.settings.currency)}</b>{detail.approvedBudget ? <> · Approved <b>{fmtMoney(detail.approvedBudget, m.settings.currency)}</b></> : null}</span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Owner: <b>{detail.owner || '—'}</b></span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{fmtDate(detail.startDate)} → {fmtDate(detail.endDate)}</span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Budget: <b>{fmtMoney(detail.plannedBudget, m.settings.currency)}</b>{detail.approvedBudget ? <> · Approved <b>{fmtMoney(detail.approvedBudget, m.settings.currency)}</b></> : null}</span>
             {isOverdue(detail.endDate) && ['Active', 'Approved'].includes(detail.status) && <Badge status="Overdue" />}
           </div>
 
@@ -342,7 +342,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EDF1F7', marginBottom: 12, flexWrap: 'wrap' }}>
             {(['overview', 'objectives', 'channels', 'social', 'budget', 'documents', 'approvals', 'history'] as Tab[]).map(t => (
               <button key={t} onClick={() => setTab(t)} style={{
-                padding: '7px 12px', fontSize: 11.5, fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer',
+                padding: '7px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer',
                 color: tab === t ? '#005172' : '#4D5F64', borderBottom: tab === t ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
               }}>{t === 'budget' ? 'Budget & Expenses' : t === 'social' ? 'Social Posts' : t === 'objectives' ? 'Objectives & Targets' : t[0].toUpperCase() + t.slice(1)}</button>
             ))}
@@ -350,23 +350,23 @@ export default function CampaignsView({ m }: { m: Ctx }) {
 
           {tab === 'overview' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <Fieldk label="Description"><p style={{ fontSize: 11.5, color: '#475569', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.desc || '—'}</p></Fieldk>
-              <Fieldk label="Business Objective"><p style={{ fontSize: 11.5, color: '#475569', margin: 0 }}>{detail.objective || '—'}</p></Fieldk>
-              <Fieldk label="Type / Category"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.type} · {detail.category}</p></Fieldk>
+              <Fieldk label="Description"><p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.desc || '—'}</p></Fieldk>
+              <Fieldk label="Business Objective"><p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: 0 }}>{detail.objective || '—'}</p></Fieldk>
+              <Fieldk label="Type / Category"><p style={{ fontSize: 12, margin: 0 }}>{detail.type} · {detail.category}</p></Fieldk>
               <Fieldk label="Priority"><Badge status={detail.priority} /></Fieldk>
-              <Fieldk label="Target Audience"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.audience || '—'}</p></Fieldk>
-              <Fieldk label="Target Market / Region"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.market || '—'}</p></Fieldk>
-              <Fieldk label="Team"><p style={{ fontSize: 11.5, margin: 0 }}>{(detail.team || []).join(', ') || '—'}</p></Fieldk>
-              <Fieldk label="Ledger"><p style={{ fontSize: 11.5, margin: 0 }}>Spent {fmtMoney(detail.spent, m.settings.currency)} of {fmtMoney(detail.plannedBudget, m.settings.currency)}</p>
+              <Fieldk label="Target Audience"><p style={{ fontSize: 12, margin: 0 }}>{detail.audience || '—'}</p></Fieldk>
+              <Fieldk label="Target Market / Region"><p style={{ fontSize: 12, margin: 0 }}>{detail.market || '—'}</p></Fieldk>
+              <Fieldk label="Team"><p style={{ fontSize: 12, margin: 0 }}>{(detail.team || []).join(', ') || '—'}</p></Fieldk>
+              <Fieldk label="Ledger"><p style={{ fontSize: 12, margin: 0 }}>Spent {fmtMoney(detail.spent, m.settings.currency)} of {fmtMoney(detail.plannedBudget, m.settings.currency)}</p>
                 <ProgressBar label="Budget used" value={detail.plannedBudget ? Math.min(100, Math.round((detail.spent / detail.plannedBudget) * 100)) : 0} color="#005172" />
               </Fieldk>
-              <div style={{ gridColumn: '1 / -1' }}><Fieldk label="Internal Notes"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.notes || '—'}</p></Fieldk></div>
+              <div style={{ gridColumn: '1 / -1' }}><Fieldk label="Internal Notes"><p style={{ fontSize: 12, margin: 0 }}>{detail.notes || '—'}</p></Fieldk></div>
             </div>
           )}
 
           {tab === 'objectives' && (
             (detail.targets || []).length ? (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th style={thP()}>Metric</th><th style={thP(true)}>Target</th><th style={thP(true)}>Actual</th><th style={thP(true)}>Achievement</th></tr></thead>
                 <tbody>
                   {detail.targets.map((t, i) => (
@@ -386,7 +386,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
             (detail.channels || []).length ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {detail.channels.map(ch => (
-                  <span key={ch} style={{ padding: '5px 12px', background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 14, fontSize: 11, fontWeight: 600, color: '#005172' }}>{ch}</span>
+                  <span key={ch} style={{ padding: '5px 12px', background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 14, fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>{ch}</span>
                 ))}
               </div>
             ) : <Empty text="No channels selected — edit the campaign to add marketing channels" />
@@ -394,7 +394,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
 
           {tab === 'social' && (
             detailPosts.length ? (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th style={thP()}>Post</th><th style={thP()}>Platform</th><th style={thP()}>Scheduled</th><th style={thP()}>Status</th></tr></thead>
                 <tbody>{detailPosts.map(p => (
                   <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -410,9 +410,9 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           {tab === 'budget' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Budget Lines</div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Budget Lines</div>
                 {detailBudgets.length ? (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead><tr><th style={thP()}>ID</th><th style={thP()}>Category</th><th style={thP(true)}>Approved</th><th style={thP()}>Status</th></tr></thead>
                     <tbody>{detailBudgets.map(b => (
                       <tr key={b.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -425,9 +425,9 @@ export default function CampaignsView({ m }: { m: Ctx }) {
                 ) : <Empty text="No budget lines linked — request budget from the Marketing Budget page" />}
               </div>
               <div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, marginBottom: 6 }}>Expenses</div>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Expenses</div>
                 {detailExpenses.length ? (
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead><tr><th style={thP()}>ID</th><th style={thP()}>Category</th><th style={thP(true)}>Total</th><th style={thP()}>Status</th></tr></thead>
                     <tbody>{detailExpenses.map(e => (
                       <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -446,7 +446,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
 
           {tab === 'approvals' && (
             detailApprovals.length ? (
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th style={thP()}>Date</th><th style={thP()}>Stage</th><th style={thP()}>Decision</th><th style={thP()}>Actor</th><th style={thP()}>Reason</th></tr></thead>
                 <tbody>{detailApprovals.map(a => (
                   <tr key={a.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -463,9 +463,9 @@ export default function CampaignsView({ m }: { m: Ctx }) {
             (detail.history || []).concat(detailActivity.map(a => ({ time: `${a.date} (activity)`, user: a.user, action: a.action, details: a.details }))).length ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflow: 'auto' }}>
                 {[...(detail.history || [])].reverse().map((h, i) => (
-                  <div key={i} style={{ fontSize: 11, padding: '6px 8px', background: '#F8FAFC', borderRadius: 6 }}>
-                    <span style={{ fontWeight: 700 }}>{h.user}</span> · <span>{h.action}</span>{h.details ? <span style={{ color: '#4D5F64' }}> — {h.details}</span> : null}
-                    <span style={{ color: '#94A3B8' }}> · {h.time}</span>
+                  <div key={i} style={{ fontSize: 12, padding: '6px 8px', background: 'var(--fac-surface-2)', borderRadius: 6 }}>
+                    <span style={{ fontWeight: 700 }}>{h.user}</span> · <span>{h.action}</span>{h.details ? <span style={{ color: 'var(--fac-text-sub)' }}> — {h.details}</span> : null}
+                    <span style={{ color: 'var(--fac-text-mute)' }}> · {h.time}</span>
                   </div>
                 ))}
               </div>
@@ -516,7 +516,7 @@ function FormSections({ form, setForm, files, setFiles, teamText, setTeamText, c
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
       <Section title="Basic Information">
         <div style={grid2}>
-          {S('id', 'Campaign ID (auto)', undefined, <input value={form.id} readOnly style={{ ...inpK, background: '#F8FAFC', color: '#4D5F64' }} />)}
+          {S('id', 'Campaign ID (auto)', undefined, <input value={form.id} readOnly style={{ ...inpK, background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} />)}
           {S('name', 'Campaign Name *')}
           {S('desc', 'Description', { gridColumn: '1 / -1' }, <textarea rows={2} value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} style={{ ...inpK, resize: 'vertical' }} />)}
           {S('category', 'Category', undefined, Sel(form.category, CAMPAIGN_CATEGORIES, v => setForm(f => ({ ...f, category: v }))))}
@@ -550,7 +550,7 @@ function FormSections({ form, setForm, files, setFiles, teamText, setTeamText, c
             <label style={lblK}>Performance Targets</label>
             <button type="button" className="btn-ghost btn-xs" onClick={() => setTargets(t => [...t, { metric: '', target: '', actual: '' }])}>+ Add Target</button>
           </div>
-          {targets.length === 0 && <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No targets added — e.g. Leads, Impressions</div>}
+          {targets.length === 0 && <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No targets added — e.g. Leads, Impressions</div>}
           {targets.map((t, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr auto', gap: 6, marginBottom: 6 }}>
               <input placeholder="Metric (e.g. Leads)" value={t.metric} onChange={e => setTargets(a => a.map((x, j) => j === i ? { ...x, metric: e.target.value } : x))} style={inpK} />
@@ -568,7 +568,7 @@ function FormSections({ form, setForm, files, setFiles, teamText, setTeamText, c
           {S('spent', 'Actual Spending', undefined, <input type="number" min={0} value={form.spent || ''} onChange={e => setForm(f => ({ ...f, spent: Number(e.target.value) || 0 }))} style={inpK} />)}
           {S('leads', 'Leads (metrics)', undefined, <input type="number" min={0} value={form.leads || ''} onChange={e => setForm(f => ({ ...f, leads: Number(e.target.value) || 0 }))} style={inpK} />)}
         </div>
-        <div style={{ fontSize: 10, color: '#94A3B8' }}>Actual spending should be reconciled with Marketing Expenses; the Approved Budget is set automatically when the campaign is approved.</div>
+        <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Actual spending should be reconciled with Marketing Expenses; the Approved Budget is set automatically when the campaign is approved.</div>
       </Section>
       <Section title="Resources">
         <FileField files={files} setFiles={setFiles} />
@@ -585,8 +585,8 @@ const grid2: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 
 const grid4: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 10 };
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ border: '1px solid #EDF1F7', borderRadius: 8, padding: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 10 }}>{title}</div>
+    <div style={{ border: '1px solid #EDF1F7', borderRadius: 10, padding: 12 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 10 }}>{title}</div>
       {children}
     </div>
   );
@@ -599,7 +599,7 @@ function Sel(value: string, opts: string[], onChange: (v: string) => void, searc
   );
 }
 export function Fieldk({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div><div style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8', marginBottom: 3, textTransform: 'uppercase' }}>{label}</div>{children}</div>;
+  return <div><div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-mute)', marginBottom: 3, textTransform: 'uppercase' }}>{label}</div>{children}</div>;
 }
 
 export const thP = (right = false): React.CSSProperties => ({ padding: '7px 10px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap' });

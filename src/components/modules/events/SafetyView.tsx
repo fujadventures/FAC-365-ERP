@@ -182,7 +182,7 @@ export default function SafetyView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Safety & Incidents</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Incident register, corrective actions and pre-event safety checklists.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Incident register, corrective actions and pre-event safety checklists.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -222,7 +222,7 @@ export default function SafetyView() {
           {ctx.eventOptions.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
         </select>
         {tab === 'incidents' && <input className="form-input" style={{ maxWidth: 220 }} placeholder="Search incidents…" value={search} onChange={e => setSearch(e.target.value)} />}
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{tab === 'incidents' ? `${rows.length} incident(s)` : `${checklistRows.length} checklist(s)`}</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{tab === 'incidents' ? `${rows.length} incident(s)` : `${checklistRows.length} checklist(s)`}</span>
       </Toolbar>
 
       {tab === 'incidents' && (
@@ -239,18 +239,18 @@ export default function SafetyView() {
                 {rows.map(i => (
                   <tr key={i.id}>
                     <td style={tdStyle}><strong>{i.incidentNo}</strong></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{i.type}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{i.description}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{i.type}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.description}</div></td>
                     <td style={tdStyle}>{i.eventTitle || eventTitle(i.eventId)}</td>
                     <td style={tdStyle}><EvBadge s={i.severity} color={`badge-${i.severity === 'Critical' || i.severity === 'High' ? 'red' : i.severity === 'Medium' ? 'gold' : 'green'}`} /></td>
-                    <td style={tdStyle}>{i.reportedBy || '—'}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.reportedDate}</div></td>
-                    <td style={tdStyle}>{i.correctiveActions || '—'}{i.responsiblePerson ? <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.responsiblePerson}</div> : null}</td>
+                    <td style={tdStyle}>{i.reportedBy || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.reportedDate}</div></td>
+                    <td style={tdStyle}>{i.correctiveActions || '—'}{i.responsiblePerson ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.responsiblePerson}</div> : null}</td>
                     <td style={tdStyle}><EvBadge s={i.status} /></td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {i.status === 'Open' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setIncidentStatus(i, 'Investigating')}>Investigate</button>}
-                        {i.status !== 'Resolved' && i.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => setIncidentStatus(i, 'Resolved')}>Resolve</button>}
-                        {i.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setIncidentStatus(i, 'Closed')}>Close</button>}
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingIncident(i as unknown as Record<string, unknown>)}>Edit</button>
+                        {i.status === 'Open' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setIncidentStatus(i, 'Investigating')}>Investigate</button>}
+                        {i.status !== 'Resolved' && i.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => setIncidentStatus(i, 'Resolved')}>Resolve</button>}
+                        {i.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setIncidentStatus(i, 'Closed')}>Close</button>}
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingIncident(i as unknown as Record<string, unknown>)}>Edit</button>
                       </div>
                     </td>
                   </tr>
@@ -271,7 +271,7 @@ export default function SafetyView() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                   <div>
                     <strong style={{ fontSize: 12 }}>{c.category}</strong>
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{c.eventTitle || eventTitle(c.eventId)}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{c.eventTitle || eventTitle(c.eventId)}</div>
                   </div>
                   <EvBadge s={c.status} />
                 </div>
@@ -279,14 +279,14 @@ export default function SafetyView() {
                   <div style={{ flex: 1, height: 6, background: 'var(--input-bg)', borderRadius: 3, overflow: 'hidden' }}>
                     <div style={{ width: `${pct}%`, height: '100%', background: pct === 100 ? '#1F6E43' : '#005172' }} />
                   </div>
-                  <span style={{ fontSize: 10 }}>{pct}%</span>
+                  <span style={{ fontSize: 12 }}>{pct}%</span>
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                   {(c.items || []).filter(i => i.checked).length} of {(c.items || []).length} items checked
                 </div>
                 <div style={{ display: 'flex', gap: 4, marginTop: 8 }}>
-                  <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => setDetailChecklist(c)}>Open checklist</button>
-                  <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingChecklist(c as unknown as Record<string, unknown>)}>Edit</button>
+                  <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => setDetailChecklist(c)}>Open checklist</button>
+                  <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingChecklist(c as unknown as Record<string, unknown>)}>Edit</button>
                 </div>
               </div>
             );
@@ -301,17 +301,17 @@ export default function SafetyView() {
               <strong>{detailChecklist.category} — {detailChecklist.eventTitle}</strong>
               <button className="btn-sm" onClick={() => setDetailChecklist(null)}>✕</button>
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>
               Each tick is stamped with the user and timestamp; completing every item notifies the events team.
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {(detailChecklist.items || []).map((it, i) => (
-                <label key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 11, padding: '5px 6px', borderRadius: 5, background: it.checked ? 'var(--good-bg)' : 'var(--card-2)' }}>
+                <label key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, padding: '5px 6px', borderRadius: 6, background: it.checked ? 'var(--good-bg)' : 'var(--card-2)' }}>
                   <input type="checkbox" checked={it.checked} onChange={() => {
                     toggleItem(detailChecklist, i);
                     setDetailChecklist(c => c ? { ...c, items: (c.items || []).map((x, j) => j === i ? { ...x, checked: !x.checked, checkedBy: !x.checked ? (ctx.currentUser?.name || '') : '', checkedDate: !x.checked ? nowStr() : '' } : x) } : c);
                   }} />
-                  <span style={{ flex: 1 }}>{it.label}{it.checked && <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{it.checkedBy} · {it.checkedDate}</div>}</span>
+                  <span style={{ flex: 1 }}>{it.label}{it.checked && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{it.checkedBy} · {it.checkedDate}</div>}</span>
                 </label>
               ))}
             </div>

@@ -3,6 +3,13 @@ import '../styles/tokens.css';
 import './globals.css';
 import '../styles/components.css';
 import '../styles/erp-tables.css';
+import '../styles/workspace-layout.css';
+import '../styles/fac-premium.css';
+import '../styles/erp-consistency.css';
+import '../styles/global-consistency.css';
+import '../styles/fac360.css';
+import '../styles/fac360-dark.css';
+import '../styles/dashboard-cards.css';
 import { ERPProvider } from '@/context/ERPContext';
 
 export const metadata: Metadata = {

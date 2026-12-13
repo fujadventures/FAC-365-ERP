@@ -22,7 +22,7 @@ export default function VendorsView() {
   const quotations = ctx.datasets.quotations;
   const decide = useDecision();
 
-  const [tab, setTab] = useState<Tab>('vendors');
+  const [tab, setTab] = useState<Tab>(ctx.selectedEventId ? 'contracts' : 'vendors');
   const [search, setSearch] = useState('');
   const [editingVendor, setEditingVendor] = useState<Record<string, unknown> | null>(null);
   const [editingContract, setEditingContract] = useState<Record<string, unknown> | null>(null);
@@ -162,7 +162,7 @@ export default function VendorsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Vendors & Contracts</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Approved supplier register, contract lifecycle and quotation comparison.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Approved supplier register, contract lifecycle and quotation comparison.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -201,7 +201,7 @@ export default function VendorsView() {
         <>
           <Toolbar>
             <input className="form-input" style={{ maxWidth: 250 }} placeholder="Search vendors…" value={search} onChange={e => setSearch(e.target.value)} />
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} vendor(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} vendor(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -218,18 +218,18 @@ export default function VendorsView() {
                     return (
                       <tr key={v.id}>
                         <td style={tdStyle}><strong>{v.vendorNo}</strong></td>
-                        <td style={tdStyle}><div style={{ fontWeight: 600 }}>{v.name}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{v.email || '—'}</div></td>
+                        <td style={tdStyle}><div style={{ fontWeight: 600 }}>{v.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{v.email || '—'}</div></td>
                         <td style={tdStyle}>{v.serviceCategory}</td>
-                        <td style={tdStyle}>{v.contactPerson || '—'}<div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{v.phone || ''}</div></td>
+                        <td style={tdStyle}>{v.contactPerson || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{v.phone || ''}</div></td>
                         <td style={tdStyle}>{v.performanceRating ? `${v.performanceRating} / 5` : '—'}</td>
                         <td style={tdStyle}>{v.approvedVendor ? <span className="badge badge-green">Yes</span> : <span className="badge badge-gray">No</span>}</td>
-                        <td style={tdStyle}>{v.insuranceExpiry || '—'}{ins !== null && ins <= 30 ? <span style={{ color: ins < 0 ? '#A32A22' : '#B45309', fontSize: 9.5 }}> {ins < 0 ? 'expired' : `${ins}d`}</span> : null}</td>
+                        <td style={tdStyle}>{v.insuranceExpiry || '—'}{ins !== null && ins <= 30 ? <span style={{ color: ins < 0 ? '#A32A22' : '#B45309', fontSize: 12 }}> {ins < 0 ? 'expired' : `${ins}d`}</span> : null}</td>
                         <td style={tdStyle}><EvBadge s={v.status} /></td>
                         <td style={tdStyle}>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                            <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingVendor(v as unknown as Record<string, unknown>)}>Edit</button>
-                            {ctx.isEventsAdmin && !v.approvedVendor && v.status !== 'Blacklisted' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => { const rec = { ...v, approvedVendor: 1 }; vendors.setRows(prev => prev.map(x => x.id === v.id ? rec : x)); vendors.pushRow(rec); ctx.audit('Vendor approved', 'event_vendors', v.id, v.name); ctx.toast('Vendor approved.'); }}>Approve</button>}
-                            {ctx.isEventsAdmin && v.status !== 'Blacklisted' && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => { if (!window.confirm(`Blacklist ${v.name}?`)) return; const rec = { ...v, status: 'Blacklisted', approvedVendor: 0 }; vendors.setRows(prev => prev.map(x => x.id === v.id ? rec : x)); vendors.pushRow(rec); ctx.audit('Vendor blacklisted', 'event_vendors', v.id, v.name); ctx.toast('Vendor blacklisted.'); }}>Blacklist</button>}
+                            <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingVendor(v as unknown as Record<string, unknown>)}>Edit</button>
+                            {ctx.isEventsAdmin && !v.approvedVendor && v.status !== 'Blacklisted' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => { const rec = { ...v, approvedVendor: 1 }; vendors.setRows(prev => prev.map(x => x.id === v.id ? rec : x)); vendors.pushRow(rec); ctx.audit('Vendor approved', 'event_vendors', v.id, v.name); ctx.toast('Vendor approved.'); }}>Approve</button>}
+                            {ctx.isEventsAdmin && v.status !== 'Blacklisted' && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => { if (!window.confirm(`Blacklist ${v.name}?`)) return; const rec = { ...v, status: 'Blacklisted', approvedVendor: 0 }; vendors.setRows(prev => prev.map(x => x.id === v.id ? rec : x)); vendors.pushRow(rec); ctx.audit('Vendor blacklisted', 'event_vendors', v.id, v.name); ctx.toast('Vendor blacklisted.'); }}>Blacklist</button>}
                           </div>
                         </td>
                       </tr>
@@ -261,14 +261,14 @@ export default function VendorsView() {
                       <td style={tdStyle}>{c.vendorName || vendorName(c.vendorId)}</td>
                       <td style={tdStyle}>{c.eventTitle || eventTitle(c.eventId)}</td>
                       <td style={tdStyle}>{formatMoney(Number(c.value) || 0)}</td>
-                      <td style={tdStyle}>{c.startDate} → {c.endDate || '—'}{c.renewalDate ? <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>renewal {c.renewalDate}</div> : null}</td>
+                      <td style={tdStyle}>{c.startDate} → {c.endDate || '—'}{c.renewalDate ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>renewal {c.renewalDate}</div> : null}</td>
                       <td style={tdStyle}>{c.deliverables || '—'}</td>
                       <td style={tdStyle}><EvBadge s={c.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingContract(c as unknown as Record<string, unknown>)}>Edit</button>
-                          {ctX(c.status) && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => activateContract(c)}>Activate</button>}
-                          {c.status === 'Active' && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => terminateContract(c)}>Terminate</button>}
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingContract(c as unknown as Record<string, unknown>)}>Edit</button>
+                          {ctX(c.status) && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => activateContract(c)}>Activate</button>}
+                          {c.status === 'Active' && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => terminateContract(c)}>Terminate</button>}
                         </div>
                       </td>
                     </tr>
@@ -303,10 +303,10 @@ export default function VendorsView() {
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                         {q.status === 'Pending' && ctx.canApprove && <>
-                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideQuote(q, 'Approved')}>Accept</button>
-                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideQuote(q, 'Rejected')}>Reject</button>
+                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => decideQuote(q, 'Approved')}>Accept</button>
+                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => decideQuote(q, 'Rejected')}>Reject</button>
                         </>}
-                        {q.status === 'Pending' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingQuote(q as unknown as Record<string, unknown>)}>Edit</button>}
+                        {q.status === 'Pending' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingQuote(q as unknown as Record<string, unknown>)}>Edit</button>}
                       </div>
                     </td>
                   </tr>

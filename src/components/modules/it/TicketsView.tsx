@@ -14,25 +14,18 @@ import { useIt, ITBadge as B, usePaged, IT_TICKET_TYPES, IT_TICKET_STATUSES, IT_
 import type { ITTicket, ITTicketComment, ITWorkLog, ITSLAPolicy, ITSLAEvent,
   ITProblem, ITKbArticle, ITServiceItem, ITChangeRequest, ITApplication } from './shared';
 
-/* ─── Status transition matrix (permitted upstream/downstream moves) ─── */
-const TRANSITIONS: Record<string, string[]> = {
-  'New': ['Assigned', 'Cancelled', 'In Progress'],
-  'Assigned': ['In Progress', 'Pending User', 'Cancelled'],
-  'In Progress': ['Pending User', 'Pending Vendor', 'Pending Change', 'Resolved', 'Cancelled'],
-  'Pending User': ['In Progress', 'Resolved', 'Cancelled'],
-  'Pending Vendor': ['In Progress', 'Resolved', 'Cancelled'],
-  'Pending Change': ['In Progress', 'Cancelled'],
-  'Resolved': ['Closed', 'In Progress'], // reopen → In Progress (reopenedCount+1)
-  'Closed': [],
-  'Cancelled': [],
-};
+import { useItProjectsSnapshot } from './DashboardView';
+import { useItAssets } from './AssetsView';
+import { TICKET_TRANSITIONS, CHANGE_TRANSITIONS } from '@/lib/it-workflow';
+import { saveNewItRecord, useItRecordId } from './shared';
 
 export default function TicketsView(): React.ReactElement {
   const it = useIt();
   const tickets = it.datasets.tickets;
   const [filters, setFilters] = useState({ q: '', status: '', priority: '', category: '', assignee: '', sla: '' });
-  const [selId, setSelId] = useState<string | null>(null);
-  const [subtab, setSubtab] = useState<'tickets' | 'problems' | 'knowledge' | 'changes'>('tickets');
+  const recordId = useItRecordId();
+  const [selId, setSelId] = useState<string | null>(recordId || null);
+  const [subtab, setSubtab] = useState<'tickets' | 'problems' | 'knowledge'>('tickets');
   const [showTicketForm, setShowTicketForm] = useState(false);
   const pg = usePaged(12);
 
@@ -93,25 +86,18 @@ export default function TicketsView(): React.ReactElement {
   }, [scopedTickets]);
 
   /* ─── Actions ─── */
-  const updateTicket = (id: string, patch: Partial<ITTicket>, slaEvent?: string) => {
-    tickets.setRows(prev => prev.map(t => t.id === id ? { ...t, ...patch, updatedDate: nowStr(), updatedBy: myName } : t));
-    const row = tickets.rows.find(t => t.id === id);
-    if (row) {
-      tickets.pushRow({ ...row, ...patch, updatedDate: nowStr(), updatedBy: myName } as ITTicket);
-      if (slaEvent) {
-        const ev: ITSLAEvent = { id: `ITSLE-${uid()}`, ticketId: id, event: slaEvent, date: nowStr(), details: myName };
-        it.datasets.slaEvents.setRows(prev => [...prev, ev]);
-        it.datasets.slaEvents.pushRow(ev);
-      }
-      it.audit(slaEvent || 'ticket updated', 'tickets', id, JSON.stringify(patch));
-    }
+  const updateTicket = async (id: string, fields: Partial<ITTicket>) => {
+    const row = tickets.rows.find(ticket => ticket.id === id);
+    if (!row) return;
+    const patch = await it.workflow({ kind: 'ticket', id, expected: row.status, action: 'Update ticket', fields });
+    if (patch) tickets.setRows(prev => prev.map(ticket => ticket.id === id ? { ...ticket, ...patch } : ticket));
   };
 
-  const createTicket = (data: {
+  const createTicket = async (data: {
     title: string; desc: string; category: string; subcategory: string; priority: string;
     impact: string; urgency: string; assetRef: string; projectRef: string; location: string; files: Attachment[];
   }) => {
-    const id = nextRef(tickets.rows as unknown as Record<string, unknown>[], 'id', 'TKT-');
+    const id = 'TKT-' + uid().toUpperCase();
     const policy = slaFor(data.priority);
     const businessHours = policy ? policy.businessHoursOnly === 1 : true;
     const responseDue = policy ? slaDueDate(nowStr(), policy.responseHours, businessHours) : '';
@@ -125,8 +111,9 @@ export default function TicketsView(): React.ReactElement {
       slaStatus: 'On Track', files: data.files, createdBy: it.currentUser?.username || myName,
       updatedDate: nowStr(), updatedBy: myName,
     };
+    try { await saveNewItRecord('tickets', t); }
+    catch (error) { it.toast(error instanceof Error ? error.message : 'Could not create the ticket.'); return; }
     tickets.setRows(prev => [t, ...prev]);
-    tickets.pushRow(t);
     const ev: ITSLAEvent = { id: `ITSLE-${uid()}`, ticketId: id, event: 'created', date: nowStr(), details: 'SLA timer started' };
     it.datasets.slaEvents.setRows(prev => [...prev, ev]);
     it.datasets.slaEvents.pushRow(ev);
@@ -142,7 +129,7 @@ export default function TicketsView(): React.ReactElement {
     <div>
       {/* Sub-nav */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
-        {([['tickets', 'Ticket Queue'], ['problems', 'Problems'], ['knowledge', 'Knowledge & Catalogue'], ['changes', 'Change Management']] as const).map(([id, label]) => (
+        {([['tickets', 'Ticket Queue'], ['problems', 'Problems'], ['knowledge', 'Knowledge Base']] as const).map(([id, label]) => (
           <button key={id} className={`btn-sm ${subtab === id ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setSubtab(id)}>{label}</button>
         ))}
       </div>
@@ -155,27 +142,27 @@ export default function TicketsView(): React.ReactElement {
           <div className="kpi-card k3" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.inProgress}</div><div className="kpi-label">In Progress</div></div>
           <div className="kpi-card k4" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.awaitingUser + stats.awaitingVendor}</div><div className="kpi-label">Awaiting User/Vendor</div></div>
           <div className="kpi-card k5" style={{ textAlign: 'center', ...(stats.overdue > 0 ? { border: '2px solid #C46A35' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.overdue > 0 ? '#C46A35' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
-          <div className="kpi-card k6" style={{ textAlign: 'center', ...(stats.breached > 0 ? { border: '2px solid #A32A22' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.breached > 0 ? '#A32A22' : undefined }}>{stats.breached}</div><div className="kpi-label">SLA Breached</div></div>
+          <div className="kpi-card k6" style={{ textAlign: 'center', ...(stats.breached > 0 ? { border: '2px solid var(--fac-danger)' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.breached > 0 ? '#A32A22' : undefined }}>{stats.breached}</div><div className="kpi-label">SLA Breached</div></div>
         </div>
 
         {/* Toolbar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <input className="form-input" style={{ width: 200, fontSize: 11, padding: '4px 8px' }} placeholder="Search #, subject, requester…"
+            <input className="form-input" style={{ width: 200, fontSize: 12, padding: '4px 8px' }} placeholder="Search #, subject, requester…"
               value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))} />
-            <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}>
+            <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.status} onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}>
               <option value="">All Status</option>{IT_TICKET_STATUSES.map(s => <option key={s}>{s}</option>)}
             </select>
-            <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.priority} onChange={e => setFilters(f => ({ ...f, priority: e.target.value }))}>
+            <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.priority} onChange={e => setFilters(f => ({ ...f, priority: e.target.value }))}>
               <option value="">All Priority</option>{IT_PRIORITIES.map(s => <option key={s}>{s}</option>)}
             </select>
-            <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}>
+            <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}>
               <option value="">All Categories</option>{IT_TICKET_TYPES.map(s => <option key={s}>{s}</option>)}
             </select>
-            <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.sla} onChange={e => setFilters(f => ({ ...f, sla: e.target.value }))}>
+            <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.sla} onChange={e => setFilters(f => ({ ...f, sla: e.target.value }))}>
               <option value="">All SLA</option>{['On Track', 'Warning', 'Breached'].map(s => <option key={s}>{s}</option>)}
             </select>
-            {!isEmployeePortal && <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.assignee} onChange={e => setFilters(f => ({ ...f, assignee: e.target.value }))}>
+            {!isEmployeePortal && <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.assignee} onChange={e => setFilters(f => ({ ...f, assignee: e.target.value }))}>
               <option value="">All Technicians</option>
               {Array.from(new Set(tickets.rows.map(t => t.assignee).filter(Boolean))).map(a => <option key={a}>{a}</option>)}
             </select>}
@@ -188,17 +175,17 @@ export default function TicketsView(): React.ReactElement {
         </div>
 
         {/* Listing */}
-        <p style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}>Drag a column border to resize. Double-click to reset its width.</p>
+        <p style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>Drag a column border to resize. Double-click to reset its width.</p>
         <div className="table-wrap"><ResizableTable columns={ticketColumns} data-testid="it-tickets-table">
           <tbody>{sorted.slice(pg.skip, pg.skip + pg.size).map(t => (
             <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(t.id)}>
-              <td style={tdStyle}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 10 }}>{t.id}</span></td>
+              <td style={tdStyle}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{t.id}</span></td>
               <td title={t.title} style={{ ...tdStyle, fontWeight: 600 }}>{t.title}</td>
-              <td title={`${t.requester} · ${t.requesterDept || t.dept || ''}`} style={tdStyle}>{t.requester}<div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{t.requesterDept || t.dept}</div></td>
-              <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ background: itPriorityColor(t.priority) + '18', color: itPriorityColor(t.priority), padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 700 }}>{t.priority}</span></td>
-              <td style={{ ...tdStyle, textAlign: 'center' }}>{t.assignee || <span style={{ color: '#C46A35', fontSize: 10 }}>Unassigned</span>}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{t.createdDate}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: t.dueDate && (daysUntil(t.dueDate) || 0) < 0 && !['Resolved', 'Closed'].includes(t.status) ? '#A32A22' : 'var(--text-main)' }}>{t.dueDate || '—'}</td>
+              <td title={`${t.requester} · ${t.requesterDept || t.dept || ''}`} style={tdStyle}>{t.requester}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.requesterDept || t.dept}</div></td>
+              <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ background: itPriorityColor(t.priority) + '18', color: itPriorityColor(t.priority), padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700 }}>{t.priority}</span></td>
+              <td style={{ ...tdStyle, textAlign: 'center' }}>{t.assignee || <span style={{ color: '#C46A35', fontSize: 12 }}>Unassigned</span>}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{t.createdDate}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: t.dueDate && (daysUntil(t.dueDate) || 0) < 0 && !['Resolved', 'Closed'].includes(t.status) ? '#A32A22' : 'var(--text-main)' }}>{t.dueDate || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 {['Pending User', 'Pending Vendor', 'Pending Change'].includes(t.status)
                   ? <B s="SLA Paused" color="badge-gold" />
@@ -208,14 +195,14 @@ export default function TicketsView(): React.ReactElement {
               {!isEmployeePortal && (
                 <td style={{ ...tdStyle, textAlign: 'center' }}>
                   {!t.assignee && (
-                    <select className="form-select" style={{ padding: '2px 4px', fontSize: 10, width: 110 }} onClick={e => e.stopPropagation()}
-                      value="" onChange={e => { e.stopPropagation(); updateTicket(t.id, { assignee: e.target.value === '' ? t.assignee : e.target.value, status: 'Assigned' }, 'assigned'); it.notify('Ticket Assignments', `Ticket assigned: ${t.id}`, `${e.target.value} — ${t.title}`, t.id, 'tickets'); }}>
+                    <select className="form-select" style={{ padding: '2px 4px', fontSize: 12, width: 110 }} onClick={e => e.stopPropagation()}
+                      value="" onChange={e => { e.stopPropagation(); if (e.target.value) void updateTicket(t.id, { assignee: e.target.value, status: t.status === 'New' ? 'Assigned' : t.status }); }}>
                       <option value="">Assign to…</option>
                       {it.technicians.map(a => <option key={a}>{a}</option>)}
                     </select>
                   )}
                   {t.assignee && t.status === 'New' && (
-                    <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={e => { e.stopPropagation(); updateTicket(t.id, { status: 'Assigned' }, 'assigned'); }}>Start</button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={e => { e.stopPropagation(); void updateTicket(t.id, { status: 'Assigned' }); }}>Start</button>
                   )}
                 </td>
               )}
@@ -237,7 +224,6 @@ export default function TicketsView(): React.ReactElement {
 
       {subtab === 'problems' && <ProblemsPanel />}
       {subtab === 'knowledge' && <KnowledgePanel />}
-      {subtab === 'changes' && <ChangesPanel />}
 
       {/* Ticket detail workspace */}
       {sel && <TicketDetail ticket={sel} onClose={() => setSelId(null)} />}
@@ -257,7 +243,7 @@ export function PaginationBar({ total, page, pageSize, onPage }: { total: number
       {Array.from({ length: pages }, (_, i) => (
         <button key={i} className={`btn-sm ${page + 1 === i + 1 ? 'btn-primary' : 'btn-secondary'}`} style={{ padding: '2px 8px' }} onClick={() => onPage(i)}>{i + 1}</button>
       ))}
-      <span style={{ fontSize: 10, color: 'var(--text-sub)', alignSelf: 'center' }}>{total} records</span>
+      <span style={{ fontSize: 12, color: 'var(--text-sub)', alignSelf: 'center' }}>{total} records</span>
     </div>
   );
 }
@@ -280,15 +266,19 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
   const paused = ['Pending User', 'Pending Vendor', 'Pending Change'].includes(ticket.status);
   const canEscalate = it.isItAdmin && ticket.priority !== 'Critical';
 
-  const nextStates = TRANSITIONS[ticket.status] || [];
+  const linkedRequest = it.datasets.requests.rows.find(request => request.fulfilmentRef === ticket.id);
+  const [rootCause, setRootCause] = useState(ticket.rootCause || '');
+  const [resolutionNotes, setResolutionNotes] = useState(ticket.resolutionNotes || '');
+  const [saving, setSaving] = useState(false);
+  const nextStates = TICKET_TRANSITIONS[ticket.status] || [];
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, padding: 0, borderRadius: 12, maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, padding: 0, borderRadius: 14, maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ background: '#2C3E50', color: '#fff', padding: '12px 16px', borderRadius: '12px 12px 0 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 10 }}>{ticket.id}</span>
+              <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{ticket.id}</span>
               <strong style={{ fontSize: 14 }}>{ticket.title}</strong>
               <B s={ticket.status} />
               <B s={ticket.priority} />
@@ -300,7 +290,7 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
 
         <div style={{ display: 'flex', gap: 4, padding: '8px 16px 0', flexWrap: 'wrap' }}>
           {([['overview', 'Overview'], ['conversation', `Conversation (${comments.length})`], ['worklogs', `Work Logs (${worklogs.length})`], ['sla', 'SLA & Timelines'], ['related', 'Related Records'], ['resolution', 'Resolution'], ['approvals', `Approvals (${relatedChanges.length})`]] as const).map(([id, label]) => (
-            <button key={id} className={`btn-sm ${tab === id ? 'btn-primary' : 'btn-secondary'}`} style={{ fontSize: 10 }} onClick={() => setTab(id)}>{label}</button>
+            <button key={id} className={`btn-sm ${tab === id ? 'btn-primary' : 'btn-secondary'}`} style={{ fontSize: 12 }} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
 
@@ -314,23 +304,23 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               <span style={{ color: 'var(--text-sub)' }}>Created:</span><span>{ticket.createdDate}{ticket.createdBy ? ` by ${ticket.createdBy}` : ''}</span>
               <span style={{ color: 'var(--text-sub)' }}>Due / SLA:</span><span>{ticket.dueDate || '—'} · {ticket.slaStatus || '—'}</span>
               {(ticket.location || ticket.assetRef || ticket.projectRef) && <span style={{ color: 'var(--text-sub)' }}>Links:</span>}
-              {(ticket.location || ticket.assetRef || ticket.projectRef) && <span>{ticket.location || '—'}{ticket.assetRef ? ` · Asset: ${ticket.assetRef}` : ''}{ticket.projectRef ? ` · Project: ${ticket.projectRef}` : ''}</span>}
-              <span style={{ color: 'var(--text-sub)' }}>Description:</span><span style={{ padding: 8, background: 'var(--input-bg)', borderRadius: 8 }}>{ticket.desc}</span>
-              {ticket.files && ticket.files.length > 0 && <><span style={{ color: 'var(--text-sub)' }}>Attachments:</span><span>{ticket.files.map((f, i) => <div key={i} style={{ fontSize: 11 }}>📎 {f.name} ({(f.size / 1024).toFixed(0)} KB)</div>)}</span></>}
+              {(ticket.location || ticket.assetRef || ticket.projectRef) && <span>{ticket.location || '—'}{ticket.assetRef && <> · <a href={'/it/assets?record=' + encodeURIComponent(ticket.assetRef)}>Asset {ticket.assetRef}</a></>}{ticket.projectRef ? ` · Project: ${ticket.projectRef}` : ''}</span>}
+              <span style={{ color: 'var(--text-sub)' }}>Description:</span><span style={{ padding: 8, background: 'var(--input-bg)', borderRadius: 10 }}>{ticket.desc}</span>
+              {ticket.files && ticket.files.length > 0 && <><span style={{ color: 'var(--text-sub)' }}>Attachments:</span><span>{ticket.files.map((f, i) => <div key={i} style={{ fontSize: 12 }}>📎 {f.name} ({(f.size / 1024).toFixed(0)} KB)</div>)}</span></>}
 
               <span style={{ color: 'var(--text-sub)' }}>Assign / Priority:</span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {it.isItAdmin && <>
-                  <select className="form-select" style={{ fontSize: 10, padding: '2px 4px', width: 130 }} value={ticket.assignee}
+                  <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 130 }} value={ticket.assignee}
                     onChange={e => { it.datasets.tickets.mutateField(ticket.id, { assignee: e.target.value, status: ticket.status === 'New' ? 'Assigned' : ticket.status }, 'assigned'); }}>
                     <option value="">— Unassigned —</option>
                     {it.technicians.map(a => <option key={a}>{a}</option>)}
                   </select>
-                  <select className="form-select" style={{ fontSize: 10, padding: '2px 4px', width: 100 }} value={ticket.priority}
+                  <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 100 }} value={ticket.priority}
                     onChange={e => { it.datasets.tickets.mutateField(ticket.id, { priority: e.target.value }, 'priority changed'); }}>
                     {IT_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                   </select>
-                  {canEscalate && <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 9 }} onClick={() => {
+                  {canEscalate && <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12 }} onClick={() => {
                     it.datasets.tickets.mutateField(ticket.id, { priority: 'Critical' }, 'escalated');
                     it.notify('Ticket Updates', `Ticket escalated: ${ticket.id}`, ticket.title, ticket.id, 'tickets');
                   }}>⚠ Escalate</button>}
@@ -340,8 +330,8 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               <span style={{ color: 'var(--text-sub)' }}>Status:</span>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                 {it.isItAdmin ? nextStates.map(s => (
-                  <button key={s} className="btn-sm btn-ghost" style={{ fontSize: 9 }} onClick={() => s === 'Resolved' ? setTab('resolution') : changeStatusFromDetail(ticket, s)}>{s}</button>
-                )) : <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Status changes are handled by the IT team.</span>}
+                  <button key={s} className="btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => s === 'Resolved' ? setTab('resolution') : changeStatusFromDetail(ticket, s)}>{s}</button>
+                )) : <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Status changes are handled by the IT team.</span>}
               </div>
             </div>
           )}
@@ -349,23 +339,23 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
           {tab === 'conversation' && (
             <div>
               {comments.map(c => (
-                <div key={c.id} style={{ marginBottom: 10, padding: 10, borderRadius: 8, border: `1px solid ${c.role === 'internal' ? '#BFDBFE' : '#BBF7D0'}`, background: c.role === 'internal' ? '#EFF6FF' : '#F0FDF4' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                    <strong>{c.author}{c.role !== 'public' && <span style={{ color: '#1e40af', fontSize: 9, fontWeight: 700 }}> · INTERNAL NOTE — not visible to requester</span>}{c.role === 'public' && <span style={{ color: '#2E6B4F', fontSize: 9, fontWeight: 700 }}> · public reply</span>}</strong>
-                    <span style={{ color: 'var(--text-sub)', fontSize: 10 }}>{c.date}</span>
+                <div key={c.id} style={{ marginBottom: 10, padding: 10, borderRadius: 10, border: `1px solid ${c.role === 'internal' ? '#BFDBFE' : '#BBF7D0'}`, background: c.role === 'internal' ? '#EFF6FF' : '#F0FDF4' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                    <strong>{c.author}{c.role !== 'public' && <span style={{ color: '#1e40af', fontSize: 12, fontWeight: 700 }}> · INTERNAL NOTE — not visible to requester</span>}{c.role === 'public' && <span style={{ color: '#2E6B4F', fontSize: 12, fontWeight: 700 }}> · public reply</span>}</strong>
+                    <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>{c.date}</span>
                   </div>
                   <div style={{ fontSize: 12 }}>{c.body}</div>
                 </div>
               ))}
               {comments.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 16 }}>No messages yet.</div>}
               <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-                <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}>
+                <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <input type="checkbox" checked={isInternal} onChange={e => setIsInternal(e.target.checked)} /> Internal note (hide from requester)
                 </label>
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                 <input className="form-input" style={{ flex: 1, fontSize: 12 }} placeholder={isInternal ? 'Internal note…' : 'Public reply to requester…'} value={comment} onChange={e => setComment(e.target.value)} />
-                <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => {
+                <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={() => {
                   if (!comment.trim()) return;
                   const c: ITTicketComment = { id: `ITC-${uid()}`, ticketId: ticket.id, author: myAuthor(), role: isInternal ? 'internal' : 'public', body: comment, date: nowStr() };
                   it.datasets.comments.setRows(prev => [...prev, c]);
@@ -391,9 +381,9 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               </table></div>
               {worklogs.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 12, marginBottom: 8 }}>No work logged yet.</div>}
               {it.isItAdmin && <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <input type="number" min={0.5} step={0.5} value={hours} onChange={e => setHours(Number(e.target.value))} className="form-input" style={{ width: 70, fontSize: 11 }} />
-                <input className="form-input" placeholder="What was done…" style={{ flex: 1, fontSize: 11 }} value={workDesc} onChange={e => setWorkDesc(e.target.value)} />
-                <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => {
+                <input type="number" min={0.5} step={0.5} value={hours} onChange={e => setHours(Number(e.target.value))} className="form-input" style={{ width: 70, fontSize: 12 }} />
+                <input className="form-input" placeholder="What was done…" style={{ flex: 1, fontSize: 12 }} value={workDesc} onChange={e => setWorkDesc(e.target.value)} />
+                <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={() => {
                   if (!workDesc.trim()) return;
                   const w: ITWorkLog = { id: `ITW-${uid()}`, ticketId: ticket.id, technician: myAuthor(), date:today(), hours, description: workDesc };
                   it.datasets.workLogs.setRows(prev => [...prev, w]);
@@ -419,11 +409,11 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               <strong style={{ fontSize: 12 }}>Timeline</strong>
               <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {slaEvents.map(e => (
-                  <div key={e.id} style={{ fontSize: 11, padding: '4px 10px', background: 'var(--input-bg)', borderRadius: 6, display: 'flex', justifyContent: 'space-between' }}>
+                  <div key={e.id} style={{ fontSize: 12, padding: '4px 10px', background: 'var(--input-bg)', borderRadius: 6, display: 'flex', justifyContent: 'space-between' }}>
                     <span>{e.event}</span><span style={{ color: 'var(--text-sub)' }}>{e.date}{e.details ? ` · ${e.details}` : ''}</span>
                   </div>
                 ))}
-                {slaEvents.length === 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No SLA events recorded.</div>}
+                {slaEvents.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No SLA events recorded.</div>}
               </div>
             </div>
           )}
@@ -434,24 +424,25 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
                 <strong style={{ fontSize: 12 }}>Problems linking this ticket</strong>
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {relatedProblems.map((p: ITProblem) => (
-                    <div key={p.id} className="card-sm" style={{ padding: 8, fontSize: 11 }}>
+                    <div key={p.id} className="card-sm" style={{ padding: 8, fontSize: 12 }}>
                       <strong>{p.problemNo}</strong> — {p.title}
                       <div style={{ color: 'var(--text-sub)' }}>{p.status}</div>
                     </div>
                   ))}
-                  {relatedProblems.length === 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Not linked to any problem record.</div>}
+                  {relatedProblems.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Not linked to any problem record.</div>}
                 </div>
               </div>
               <div>
                 <strong style={{ fontSize: 12 }}>Change requests referencing this ticket</strong>
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {relatedChanges.map((c: ITChangeRequest) => (
-                    <div key={c.id} className="card-sm" style={{ padding: 8, fontSize: 11 }}>
+                    <div key={c.id} className="card-sm" style={{ padding: 8, fontSize: 12 }}>
                       <strong>{c.changeNo}</strong> — {c.title}
                       <div style={{ color: 'var(--text-sub)' }}>{c.status}</div>
                     </div>
                   ))}
-                  {relatedChanges.length === 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No linked changes.</div>}
+                  {linkedRequest && <p><a href={'/it/requests?record=' + encodeURIComponent(linkedRequest.id)}>Open request {linkedRequest.requestNo}</a></p>}
+              {relatedChanges.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No linked changes.</div>}
                 </div>
               </div>
             </div>
@@ -461,17 +452,18 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <label className="form-label">Root Cause *</label>
-                <textarea className="form-input" rows={2} style={{ fontSize: 12 }} value={ticket.rootCause || ''} onChange={e => updateTicketRemote(ticket.id, { rootCause: e.target.value })} placeholder="What caused the issue?" />
+                <textarea className="form-input" rows={2} style={{ fontSize: 12 }} value={rootCause} onChange={e => setRootCause(e.target.value)} placeholder="What caused the issue?" />
               </div>
               <div>
                 <label className="form-label">Resolution / prevention notes *</label>
-                <textarea className="form-input" rows={3} style={{ fontSize: 12 }} value={ticket.resolutionNotes || ''} onChange={e => updateTicketRemote(ticket.id, { resolutionNotes: e.target.value })} placeholder="How it was fixed and how to prevent recurrence" />
+                <textarea className="form-input" rows={3} style={{ fontSize: 12 }} value={resolutionNotes} onChange={e => setResolutionNotes(e.target.value)} placeholder="How it was fixed and how to prevent recurrence" />
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+              <button className="btn-sm" disabled={saving} onClick={() => void updateTicketRemote(ticket.id, { rootCause, resolutionNotes })}>Save resolution notes</button>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                 Resolving a ticket requires both fields. Members of the requester side can reopen a resolved ticket.
               </div>
               {it.isItAdmin && (ticket.rootCause || '') && (ticket.resolutionNotes || '') && ticket.status !== 'Resolved' && ticket.status !== 'Closed' && (
-                <button className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: 11 }} onClick={() => changeStatusFromDetail(ticket, 'Resolved')}>✓ Mark Resolved</button>
+                <button className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => changeStatusFromDetail(ticket, 'Resolved')}>✓ Mark Resolved</button>
               )}
             </div>
           )}
@@ -484,7 +476,7 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <strong>{c.changeNo} — {c.title}</strong><B s={c.status} />
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
                     {c.type} · Owner {c.owner} · Planned {c.plannedStart || '—'} → {c.plannedEnd || '—'}
                     {c.approvedBy ? ` · Approved by ${c.approvedBy} (${c.approvedDate})` : ' · Not approved yet'}
                   </div>
@@ -499,33 +491,29 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
 
   /* helpers bound to detail scope */
   function myAuthor(): string { return it.currentUser?.name || 'IT'; }
-  function updateTicketRemote(id: string, patch: Partial<ITTicket>) {
-    it.datasets.tickets.setRows(prev => prev.map(t => t.id === id ? { ...t, ...patch, updatedDate: nowStr(), updatedBy: myAuthor() } : t));
-    const row = it.datasets.tickets.rows.find(t => t.id === id);
-    if (row) it.datasets.tickets.pushRow({ ...row, ...patch, updatedDate: nowStr(), updatedBy: myAuthor() } as ITTicket);
+  async function updateTicketRemote(id: string, fields: Partial<ITTicket>) {
+    setSaving(true);
+    const patch = await it.workflow({ kind: 'ticket', id, expected: ticket.status, action: 'Update ticket', fields });
+    if (patch) it.datasets.tickets.setRows(rows => rows.map(row => row.id === id ? { ...row, ...patch } : row));
+    setSaving(false);
+    return !!patch;
   }
-  function changeStatusFromDetail(t: ITTicket, next: string) {
-    const isResolve = next === 'Resolved';
-    if (isResolve && (!t.resolutionNotes || !t.rootCause)) { it.toast('Resolve requires root cause + resolution notes.'); setTab('resolution'); return; }
-    const reopen = t.status === 'Resolved' && next === 'In Progress';
-    updateTicketRemote(t.id, {
-      status: next,
-      resolvedDate: next === 'Resolved' ? today() : t.resolvedDate,
-      closedDate: next === 'Closed' || next === 'Cancelled' ? today() : t.closedDate,
-      slaStatus: ['Resolved', 'Closed', 'Cancelled'].includes(next) ? 'Met' : t.slaStatus,
-      reopenedCount: reopen ? (t.reopenedCount || 0) + 1 : t.reopenedCount,
-    });
-    const ev: ITSLAEvent = { id: `ITSLE-${uid()}`, ticketId: t.id, event: reopen ? 'reopened' : next, date: nowStr(), details: myAuthor() };
-    it.datasets.slaEvents.setRows(prev => [...prev, ev]);
-    it.datasets.slaEvents.pushRow(ev);
-    it.audit(next === 'Resolved' ? 'ticket resolved' : next === 'Closed' ? 'ticket closed' : 'status change', 'tickets', t.id, `${t.status} → ${next}`);
-    it.notify('Ticket Updates', `Ticket ${next}: ${t.id}`, t.title, t.id, 'tickets');
-    if (['Closed', 'Cancelled'].includes(next)) onClose();
+
+  async function changeStatusFromDetail(t: ITTicket, next: string) {
+    if (saving) return;
+    if (next === 'Resolved' && (!rootCause.trim() || !resolutionNotes.trim())) {
+      it.toast('Add root cause and resolution notes first.');
+      setTab('resolution');
+      return;
+    }
+    const changed = await updateTicketRemote(t.id, { status: next, ...(next === 'Resolved' ? { rootCause, resolutionNotes } : {}) });
+    if (changed && ['Closed', 'Cancelled'].includes(next)) onClose();
   }
 }
 
 /* ═══════════════ New ticket form ═══════════════ */
 function TicketForm({ onSubmit, onClose }: { onSubmit: (d: { title: string; desc: string; category: string; subcategory: string; priority: string; impact: string; urgency: string; assetRef: string; projectRef: string; location: string; files: Attachment[] }) => void; onClose: () => void }) {
+  const assets = useItAssets().rows;
   const [f, setF] = useState({
     title: '', desc: '', priority: 'Medium' as string, impact: 'Individual' as string,
     urgency: 'Medium' as string, category: IT_TICKET_TYPES[0] as string, subcategory: '',
@@ -561,13 +549,14 @@ function TicketForm({ onSubmit, onClose }: { onSubmit: (d: { title: string; desc
           </div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Related asset ref</label>
-              <input className="form-input" value={f.assetRef} onChange={e => setF({ ...f, assetRef: e.target.value })} placeholder="e.g. ITA-001 / asset tag" /></div>
+              <input className="form-input" value={f.assetRef} onChange={e => setF({ ...f, assetRef: e.target.value })} list="it-ticket-asset-options" placeholder="Search the IT Asset Register" />
+              <datalist id="it-ticket-asset-options">{assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name} {asset.assetTag || ''}</option>)}</datalist></div>
             <div className="form-group"><label className="form-label">Related project ref</label>
               <input className="form-input" value={f.projectRef} onChange={e => setF({ ...f, projectRef: e.target.value })} placeholder="Optional" /></div>
           </div>
           <div className="form-group"><label className="form-label">Diagnostic attachments</label>
             <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#13262D" /></div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>The ticket number is generated automatically. SLA response/resolution targets follow the configured policy for the selected priority.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>The ticket number is generated automatically. SLA response/resolution targets follow the configured policy for the selected priority.</div>
           <div className="form-actions">
             <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
             <button type="button" className="btn-submit" disabled={!valid} onClick={() => valid && onSubmit(f)}>Submit Ticket</button>
@@ -621,7 +610,7 @@ function ProblemsPanel(): React.ReactElement {
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
           <div className="section-label" style={{ margin: 0 }}>Problem Management ({ds.rows.length})</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>Recurring incidents analysed into problem records; multiple tickets link to one problem.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Recurring incidents analysed into problem records; multiple tickets link to one problem.</div>
         </div>
         <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Problem</button>
       </div>
@@ -632,17 +621,17 @@ function ProblemsPanel(): React.ReactElement {
             <div key={p.id} className="card" style={{ cursor: 'pointer', borderLeft: `4px solid ${p.knownError ? '#A32A22' : '#005172'}` }} onClick={() => setSel(p)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.problemNo} — {p.title} {p.knownError === 1 && <span className="badge badge-red" style={{ fontSize: 9 }}>Known Error</span>}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Owner: {p.owner} · Since {p.createdDate} · {p.rootCause ? `Root cause: ${p.rootCause}` : 'Root cause pending'}</div>
-                  <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>Impacts: {p.impactedServices || '—'}{p.workaround ? ` · Workaround available` : ''}</div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.problemNo} — {p.title} {p.knownError === 1 && <span className="badge badge-red" style={{ fontSize: 12 }}>Known Error</span>}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Owner: {p.owner} · Since {p.createdDate} · {p.rootCause ? `Root cause: ${p.rootCause}` : 'Root cause pending'}</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Impacts: {p.impactedServices || '—'}{p.workaround ? ` · Workaround available` : ''}</div>
                   <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-                    {linked.map(t => <span key={t.id} className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 9 }}>{t.id}</span>)}
+                    {linked.map(t => <span key={t.id} className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{t.id}</span>)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   <B s={p.status} />
-                  {it.isItAdmin && <button className="btn-sm" style={{ fontSize: 9 }} onClick={e => { e.stopPropagation(); openLinkTicket(p); }}>+ Link Ticket</button>}
-                  {it.isItAdmin && !doneState.includes(p.status) && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', fontSize: 9 }} onClick={e => { e.stopPropagation(); upd(p, { status: 'Fixed', resolutionDate: today(), permanentFix: p.permanentFix || f.rootCause || 'See root cause' }); }}>✓ Fix</button>}
+                  {it.isItAdmin && <button className="btn-sm" style={{ fontSize: 12 }} onClick={e => { e.stopPropagation(); openLinkTicket(p); }}>+ Link Ticket</button>}
+                  {it.isItAdmin && !doneState.includes(p.status) && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', fontSize: 12 }} onClick={e => { e.stopPropagation(); upd(p, { status: 'Fixed', resolutionDate: today(), permanentFix: p.permanentFix || f.rootCause || 'See root cause' }); }}>✓ Fix</button>}
                 </div>
               </div>
             </div>
@@ -658,7 +647,7 @@ function ProblemsPanel(): React.ReactElement {
               <strong>{sel.problemNo} — {sel.title}</strong>
               <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSel(null)}>✕</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 11 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 12 }}>
               <span style={{ color: 'var(--text-sub)' }}>Impacted services:</span><span>{sel.impactedServices || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Workaround:</span><span>{sel.workaround || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Permanent fix:</span><span>{sel.permanentFix || 'Pending'}</span>
@@ -666,15 +655,15 @@ function ProblemsPanel(): React.ReactElement {
             </div>
             {it.isItAdmin && <div style={{ marginTop: 10 }}>
               <label className="form-label">Prevention actions</label>
-              <textarea className="form-input" rows={2} style={{ fontSize: 11 }} defaultValue={sel.prevention}
+              <textarea className="form-input" rows={2} style={{ fontSize: 12 }} defaultValue={sel.prevention}
                 onBlur={e => upd(sel, { prevention: e.target.value })} />
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                {['Open', 'Known Error', 'Fixed', 'Closed'].map(s => <button key={s} className="btn-sm btn-ghost" style={{ fontSize: 9 }}
+                {['Open', 'Known Error', 'Fixed', 'Closed'].map(s => <button key={s} className="btn-sm btn-ghost" style={{ fontSize: 12 }}
                   onClick={() => upd(sel, { status: s, knownError: s === 'Known Error' ? 1 : 0, resolutionDate: s === 'Closed' ? today() : sel.resolutionDate })}>{s}</button>)}
               </div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => openLinkTicket(sel)}>+ Link Ticket</button>
-                {(sel.relatedTickets || []).length > 0 && <button className="btn-sm btn-ghost" style={{ fontSize: 9 }} onClick={() => unlinkFirst(sel)}>Unlink last ticket</button>}
+                <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => openLinkTicket(sel)}>+ Link Ticket</button>
+                {(sel.relatedTickets || []).length > 0 && <button className="btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={() => unlinkFirst(sel)}>Unlink last ticket</button>}
               </div>
             </div>}
           </div>
@@ -708,11 +697,11 @@ function ProblemsPanel(): React.ReactElement {
 }
 
 /* ═══════════════ Knowledge base + service catalogue ═══════════════ */
-function KnowledgePanel(): React.ReactElement {
+export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: boolean }): React.ReactElement {
   const it = useIt();
   const articles = it.datasets.kb.rows as ITKbArticle[];
   const items = it.datasets.catalogue.rows as ITServiceItem[];
-  const [kbTab, setKbTab] = useState<'articles' | 'catalogue'>('articles');
+  const kbTab = catalogueOnly ? 'catalogue' : 'articles';
   const [q, setQ] = useState('');
   const [showArticle, setShowArticle] = useState(false);
   const [showItem, setShowItem] = useState(false);
@@ -734,10 +723,8 @@ function KnowledgePanel(): React.ReactElement {
   return (
     <div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
-        <button className={`btn-sm ${kbTab === 'articles' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setKbTab('articles')}>Knowledge Base</button>
-        <button className={`btn-sm ${kbTab === 'catalogue' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setKbTab('catalogue')}>Service Catalogue</button>
         <div style={{ flex: 1 }} />
-        <input className="form-input" style={{ width: 180, fontSize: 11, padding: '4px 8px' }} placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
+        <input className="form-input" style={{ width: 180, fontSize: 12, padding: '4px 8px' }} placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
         {kbTab === 'articles'
           ? <button className="btn-primary" onClick={() => setShowArticle(true)}>+ New Article</button>
           : it.isItAdmin && <button className="btn-primary" onClick={() => setShowItem(true)}>+ Catalogue Item</button>}
@@ -748,17 +735,17 @@ function KnowledgePanel(): React.ReactElement {
           {articles.filter(a => (!q || `${a.title} ${a.tags} ${a.body}`.toLowerCase().includes(q.toLowerCase()))).map(a => (
             <div key={a.id} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, gap: 6 }}>
-                <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 9 }}>{a.articleNo}</span>
-                <div style={{ display: 'flex', gap: 4 }}><B s={a.status} /><span className="badge badge-gray" style={{ fontSize: 9 }}>v{a.version}</span></div>
+                <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{a.articleNo}</span>
+                <div style={{ display: 'flex', gap: 4 }}><B s={a.status} /><span className="badge badge-gray" style={{ fontSize: 12 }}>v{a.version}</span></div>
               </div>
               <div style={{ fontWeight: 700, fontSize: 13 }}>{a.title}</div>
-              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 6 }}>{a.type} · {a.category}{a.reviewDate ? ` · Review due ${a.reviewDate}` : ''}</div>
-              <div style={{ fontSize: 11, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</div>
-              {a.tags && <div style={{ fontSize: 9, color: 'var(--muted)', marginTop: 6 }}>🏷 {a.tags}</div>}
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>{a.type} · {a.category}{a.reviewDate ? ` · Review due ${a.reviewDate}` : ''}</div>
+              <div style={{ fontSize: 12, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</div>
+              {a.tags && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>🏷 {a.tags}</div>}
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
-                <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>By {a.author} · {a.updatedDate}</span>
+                <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>By {a.author} · {a.updatedDate}</span>
                 {it.isItAdmin && a.status === 'Draft' && (
-                  <button className="btn-sm" style={{ fontSize: 9, background: '#2E6B4F', color: '#fff' }} onClick={() => {
+                  <button className="btn-sm" style={{ fontSize: 12, background: '#2E6B4F', color: '#fff' }} onClick={() => {
                     it.datasets.kb.setRows(prev => prev.map(x => x.id === a.id ? { ...x, status: 'Approved' } : x));
                     it.datasets.kb.pushRow({ ...a, status: 'Approved' } as ITKbArticle);
                   }}>✓ Approve</button>
@@ -841,14 +828,20 @@ function KnowledgePanel(): React.ReactElement {
 }
 
 /* ═══════════════ Change management panel ═══════════════ */
-function ChangesPanel(): React.ReactElement {
+export function ChangesPanel(): React.ReactElement {
   const it = useIt();
   const ds = it.datasets.changes;
   const rows = ds.rows as ITChangeRequest[];
   const apps = it.datasets.apps.rows as ITApplication[];
+  const projects = useItProjectsSnapshot().rows;
   const [showForm, setShowForm] = useState(false);
-  const [sel, setSel] = useState<ITChangeRequest | null>(null);
-  const empty = { title: '', type: 'Normal Change' as string, owner: it.currentUser?.name || '', systems: '', justification: '', riskAssessment: 'Low', impactAssessment: 'Department', plannedStart: '', plannedEnd: '', implementationPlan: '', testingPlan: '', backoutPlan: '' };
+  const recordId = useItRecordId();
+  const [selId, setSelId] = useState(recordId);
+  const sel = rows.find(change => change.id === selId) || null;
+  const [review, setReview] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [windowOverride, setWindowOverride] = useState<{ start: string; end: string } | null>(null);
+  const empty = { title: '', type: 'Normal Change' as string, owner: it.currentUser?.name || '', systems: '', justification: '', riskAssessment: 'Low', impactAssessment: 'Department', plannedStart: '', plannedEnd: '', implementationPlan: '', testingPlan: '', backoutPlan: '', relatedTicket: '', projectRef: '' };
   const [f, setF] = useState(empty);
 
   /* Conflict detection: same affected system window overlap */
@@ -864,33 +857,32 @@ function ChangesPanel(): React.ReactElement {
     ) || null;
   };
 
-  const create = () => {
+  const create = async () => {
     if (!f.title.trim()) return;
     const conflict = conflictWith(f.plannedStart, f.plannedEnd, f.systems);
     if (conflict) {
       if (!window.confirm(`⚠ Window conflict with ${conflict.changeNo} ("${conflict.title}" · ${conflict.plannedStart}–${conflict.plannedEnd}) on overlapping system "${conflict.systems}". Create anyway?`)) return;
     }
     const changeNo = nextRef(rows as unknown as Record<string, unknown>[], 'changeNo', 'CHG-');
+    const { relatedTicket, ...form } = f;
     const row: ITChangeRequest = {
-      id: `ITCHG-${uid()}`, changeNo, ...f, status: 'Submitted', relatedTickets: [], releaseRef: '',
+      id: `ITCHG-${uid()}`, changeNo, ...form, status: 'Submitted', relatedTickets: relatedTicket ? [relatedTicket] : [], releaseRef: '',
       approvals: '', approvedBy: '', approvedDate: '', createdBy: it.currentUser?.username || '',
       createdDate: today(), updatedDate: nowStr(), review: '',
     };
-    ds.setRows(prev => [row, ...prev]); ds.pushRow(row);
+    try { await saveNewItRecord('it_change_requests', row); }
+    catch (error) { it.toast(error instanceof Error ? error.message : 'Could not create the change.'); return; }
+    ds.setRows(prev => [row, ...prev]);
     it.audit('change created', 'it_change_requests', changeNo, `${f.type}: ${f.title}`);
     it.notify('Change Approvals', 'Change pending approval', `${row.changeNo} — ${row.title}`, row.changeNo, 'changes');
     setShowForm(false); setF(empty);
   };
 
-  const advance = (c: ITChangeRequest, next: string) => {
-    const approved = next === 'Scheduled' && !c.approvedBy;
-    ds.setRows(prev => prev.map(x => x.id === c.id ? {
-      ...x, status: next, updatedDate: nowStr(),
-      approvedBy: approved ? (it.currentUser?.name || '') : x.approvedBy,
-      approvedDate: approved ? today() : x.approvedDate,
-    } : x));
-    ds.pushRow({ ...c, status: next, updatedDate: nowStr(), approvedBy: approved ? (it.currentUser?.name || '') : c.approvedBy, approvedDate: approved ? today() : c.approvedDate } as ITChangeRequest);
-    it.audit('change status', 'it_change_requests', c.changeNo, `${c.status} → ${next}`);
+  const advance = async (change: ITChangeRequest, action: string) => {
+    setSaving(true);
+    const patch = await it.workflow({ kind: 'change', id: change.id, expected: change.status, action, review, window: windowOverride });
+    if (patch) ds.setRows(items => items.map(item => item.id === change.id ? { ...item, ...patch } : item));
+    setSaving(false);
   };
 
   const relevantStates = rows.filter(c => !['Closed', 'Cancelled', 'Completed', 'Failed'].includes(c.status));
@@ -905,7 +897,7 @@ function ChangesPanel(): React.ReactElement {
       </div>
 
       {nextWindow.length > 0 && (
-        <div style={{ marginBottom: 12, padding: '8px 12px', background: 'var(--input-bg)', borderRadius: 8, fontSize: 11 }}>
+        <div style={{ marginBottom: 12, padding: '8px 12px', background: 'var(--input-bg)', borderRadius: 10, fontSize: 12 }}>
           <strong>Change calendar (scheduled):</strong>{' '}
           {nextWindow.map(c => <span key={c.id} style={{ marginRight: 10 }}>{c.changeNo} {c.plannedStart} → {c.plannedEnd}</span>)}
         </div>
@@ -913,15 +905,15 @@ function ChangesPanel(): React.ReactElement {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {rows.map(c => (
-          <div key={c.id} className="card" style={{ borderLeft: `4px solid ${c.type === 'Emergency Change' ? '#A32A22' : c.type === 'Standard Change' ? '#2E6B4F' : '#005172'}`, cursor: 'pointer' }} onClick={() => setSel(c)}>
+          <div key={c.id} className="card" style={{ borderLeft: `4px solid ${c.type === 'Emergency Change' ? '#A32A22' : c.type === 'Standard Change' ? '#2E6B4F' : '#005172'}`, cursor: 'pointer' }} onClick={() => { setSelId(c.id); setReview(c.review || ''); setWindowOverride(null); }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{c.changeNo} — {c.title} <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-sub)' }}>({c.type})</span></div>
-                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Owner {c.owner} · Systems {c.systems || '—'} · Planned {c.plannedStart || '—'} → {c.plannedEnd || '—'}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{c.changeNo} — {c.title} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-sub)' }}>({c.type})</span></div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Owner {c.owner} · Systems {c.systems || '—'} · Planned {c.plannedStart || '—'} → {c.plannedEnd || '—'}</div>
               </div>
               <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                 <B s={c.status} />
-                {c.approvedBy && <span style={{ fontSize: 9, color: '#2E6B4F' }}>✓ {c.approvedBy}</span>}
+                {c.approvedBy && <span style={{ fontSize: 12, color: '#2E6B4F' }}>✓ {c.approvedBy}</span>}
               </div>
             </div>
           </div>
@@ -930,20 +922,21 @@ function ChangesPanel(): React.ReactElement {
       </div>
 
       {sel && (
-        <div className="modal-overlay" onClick={() => setSel(null)}>
+        <div className="modal-overlay" onClick={() => setSelId('')}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, padding: 16, maxHeight: '84vh', overflow: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
               <strong>{sel.changeNo} — {sel.title}</strong>
-              <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSel(null)}>✕</button>
+              <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelId('')}>✕</button>
             </div>
             <B s={sel.status} /> <B s={sel.type} />
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 11, margin: '10px 0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 12, margin: '10px 0' }}>
               <span style={{ color: 'var(--text-sub)' }}>Justification:</span><span>{sel.justification || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Risk / Impact:</span><span>{sel.riskAssessment || '—'} · {sel.impactAssessment || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Implementation:</span><span>{sel.implementationPlan || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Testing plan:</span><span>{sel.testingPlan || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Backout plan:</span><span>{sel.backoutPlan || '—'}</span>
-              <span style={{ color: 'var(--text-sub)' }}>Related tickets:</span><span>{(sel.relatedTickets || []).join(', ') || '—'}</span>
+              <span style={{ color: 'var(--text-sub)' }}>Related tickets:</span><span>{(sel.relatedTickets || []).map(id => <a key={id} href={'/it/tickets?record=' + encodeURIComponent(id)}>{id} </a>)}</span>
+              {sel.projectRef && <><span>IT project:</span><a href={'/it/projects?record=' + encodeURIComponent(sel.projectRef)}>{projects.find(project => project.id === sel.projectRef)?.name || sel.projectRef}</a></>}
               <span style={{ color: 'var(--text-sub)' }}>Release ref:</span><span>{sel.releaseRef || '—'}</span>
               {sel.approvedBy && <><span style={{ color: 'var(--text-sub)' }}>Approved by:</span><span>{sel.approvedBy} · {sel.approvedDate}</span></>}
             </div>
@@ -951,8 +944,13 @@ function ChangesPanel(): React.ReactElement {
               <div>
                 <strong style={{ fontSize: 12 }}>Workflow</strong>
                 <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  {IT_CHANGE_STATUSES.filter(s => s !== sel.status).map(s => (
-                    <button key={s} className="btn-sm" style={{ fontSize: 9 }} onClick={e => { e.stopPropagation(); advance(sel, s); }}>{s}</button>
+                  {sel.status === 'Pending Approval' && <div style={{ display: 'flex', gap: 8 }}>
+                    <label>Start <input type="datetime-local" value={windowOverride?.start ?? sel.plannedStart ?? ''} onChange={e => setWindowOverride({ start: e.target.value, end: windowOverride?.end ?? sel.plannedEnd ?? '' })} /></label>
+                    <label>End <input type="datetime-local" value={windowOverride?.end ?? sel.plannedEnd ?? ''} onChange={e => setWindowOverride({ start: windowOverride?.start ?? sel.plannedStart ?? '', end: e.target.value })} /></label>
+                  </div>}
+                  {['Implementation', 'Validation'].includes(sel.status) && <label>Validation or failure result <textarea className="form-input" value={review} onChange={e => setReview(e.target.value)} /></label>}
+                  {(CHANGE_TRANSITIONS[sel.status] || []).map(s => (
+                    <button key={s} className="btn-sm" style={{ fontSize: 12 }} disabled={saving || (s === 'Scheduled' && sel.createdBy === it.currentUser?.username)} onClick={() => void advance(sel, s)}>{s === 'Scheduled' ? 'Approve & schedule' : s}</button>
                   ))}
                 </div>
               </div>
@@ -966,6 +964,14 @@ function ChangesPanel(): React.ReactElement {
           <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()}>
             <div className="form-head"><div className="form-title">New Change Request</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
             <div className="form-body" style={{ maxHeight: '66vh', overflow: 'auto' }}>
+              <label className="form-label">Related support ticket <select className="form-select" value={f.relatedTicket} onChange={e => setF({ ...f, relatedTicket: e.target.value })}>
+                <option value="">None</option>
+                {it.datasets.tickets.rows.map(ticket => <option key={ticket.id} value={ticket.id}>{ticket.id} · {ticket.title}</option>)}
+              </select></label>
+              <label className="form-label">Related IT project <select className="form-select" value={f.projectRef} onChange={e => setF({ ...f, projectRef: e.target.value })}>
+                <option value="">None</option>
+                {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+              </select></label>
               <div className="form-group"><label className="form-label">Change title *</label><input className="form-input" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></div>
               <div className="form-row">
                 <div className="form-group"><label className="form-label">Type</label>

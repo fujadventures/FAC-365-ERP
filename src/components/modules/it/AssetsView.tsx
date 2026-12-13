@@ -10,10 +10,12 @@ import {
   useIt, ITBadge as B, usePaged, useItDataset, formatMoney, daysUntil, thStyle, tdStyle, uid, today, nextRef,
 } from './shared';
 import type { ITLicence } from './shared';
+import { IT_ASSET_FIELDS } from '@/lib/it-workflow';
+import { useItRecordId } from './shared';
 
 export default function AssetsView(): React.ReactElement {
   const it = useIt();
-  const [tab, setTab] = useState<'register' | 'licences'>('register');
+  const [tab, setTab] = useState<'register' | 'licences'>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'licences' ? 'licences' : 'register');
   return (
     <div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
@@ -27,63 +29,51 @@ export default function AssetsView(): React.ReactElement {
 }
 
 /* ═══════════════ Register (read over shared assets store) ═══════════════ */
-interface ItAssetRow {
-  id: string; name: string; cat: string; status: string; condition: string; dept?: string;
+export interface ItAssetRow {
+  id: string; assetTag?: string; name: string; cat: string; status: string; condition: string; dept?: string;
   assignedEmp?: string | null; assignedTo?: string | null; manufacturer?: string | null;
   model?: string | null; serialNo?: string | null; purchaseDate?: string | null;
   purchaseCost?: number | null; warrantyEnd?: string | null; nextMaint?: string | null;
 }
 
+export function useItAssets() {
+  return useItDataset<ItAssetRow>('assets', [], '/api/it?action=assets');
+}
+
 function RegisterSection(): React.ReactElement {
   const it = useIt();
-  /* IT scope over the shared assets store (dept = IT). */
-  const ds = useItDataset<ItAssetRow>('assets', []);
-  const assets = ds.rows.filter(a => String((a as ItAssetRow).dept || '') === 'IT');
+  const ds = useItAssets();
+  const assets = ds.rows;
+  const recordId = useItRecordId();
+  const [editingId, setEditingId] = useState(recordId);
+  const editing = assets.find(row => row.id === editingId);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [status, setStatus] = useState('');
   const pg = usePaged(14);
 
   const cats = Array.from(new Set(assets.map(a => a.cat).filter(Boolean)));
-  const stats = {
-    total: assets.length,
-    assigned: assets.filter(a => a.assignedEmp || a.assignedTo).length,
-    available: assets.filter(a => /Available|In Stock/i.test(a.status)).length,
-    repair: assets.filter(a => /Repair|Maint/i.test(a.status) || a.condition === 'Under Repair').length,
-    retired: assets.filter(a => /Retir|Dispos/i.test(a.status)).length,
-  };
-  const warranty = (d: number) => assets.filter(a => a.warrantyEnd && (daysUntil(a.warrantyEnd) !== null) && (daysUntil(a.warrantyEnd) as number) >= 0 && (daysUntil(a.warrantyEnd) as number) <= d);
-
   const filtered = assets.filter(a =>
     (!cat || a.cat === cat) &&
     (!status || a.status === status) &&
-    (!q || `${a.name} ${a.serialNo || ''} ${a.assignedEmp || ''} ${a.manufacturer || ''} ${a.model || ''}`.toLowerCase().includes(q.toLowerCase())));
+    (!q || `${a.id} ${a.assetTag || ''} ${a.name} ${a.serialNo || ''} ${a.assignedEmp || ''} ${a.manufacturer || ''} ${a.model || ''}`.toLowerCase().includes(q.toLowerCase())));
 
   const sorted = [...filtered].sort((a, b) => a.name.localeCompare(b.name || ''));
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10, marginBottom: 12 }}>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.total}</div><div className="kpi-label">IT Assets</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.assigned}</div><div className="kpi-label">Assigned</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.available}</div><div className="kpi-label">Available</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19, color: stats.repair ? '#C46A35' : undefined }}>{stats.repair}</div><div className="kpi-label">Under Repair</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.retired}</div><div className="kpi-label">Retired</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19, color: warranty(60).length ? '#A32A22' : undefined }}>{warranty(60).length}</div><div className="kpi-label">Warranty ≤ 60d</div></div>
-      </div>
-
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <input className="form-input" style={{ width: 190, fontSize: 11, padding: '4px 8px' }} placeholder="Search name, serial, holder…" value={q} onChange={e => setQ(e.target.value)} />
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={cat} onChange={e => setCat(e.target.value)}>
+          <input className="form-input" style={{ width: 190, fontSize: 12, padding: '4px 8px' }} placeholder="Search name, serial, holder…" value={q} onChange={e => { setQ(e.target.value); pg.setPage(0); }} />
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={cat} onChange={e => { setCat(e.target.value); pg.setPage(0); }}>
             <option value="">All Categories</option>{cats.map(c => <option key={c}>{c}</option>)}
           </select>
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={status} onChange={e => { setStatus(e.target.value); pg.setPage(0); }}>
             <option value="">All Statuses</option>{Array.from(new Set(assets.map(a => a.status).filter(Boolean))).map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
         <button className="btn-sm" onClick={() => it.exportCsv('it-assets', sorted, a => ({
-          Asset: a.id, Name: a.name, Category: a.cat, Manufacturer: a.manufacturer || '', Model: a.model || '',
+          Asset: a.id, Name: a.name, Department: a.dept || '', Category: a.cat, Manufacturer: a.manufacturer || '', Model: a.model || '',
           Serial: a.serialNo || '', AssignedTo: a.assignedEmp || a.assignedTo || '', Status: a.status,
           Condition: a.condition || '', Purchase: a.purchaseDate || '', WarrantyEnd: a.warrantyEnd || '', Value: a.purchaseCost || 0,
         }))}>⇩ Export</button>
@@ -91,39 +81,43 @@ function RegisterSection(): React.ReactElement {
 
       <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
-          <th style={thStyle}>Asset</th><th style={thStyle}>Category</th><th style={thStyle}>Model</th>
+          <th style={thStyle}>Asset</th><th style={thStyle}>Department</th><th style={thStyle}>Category</th><th style={thStyle}>Model</th>
           <th style={thStyle}>Serial</th><th style={thStyle}>Assigned To</th><th style={{ ...thStyle, textAlign: 'center' }}>Status</th>
-          <th style={{ ...thStyle, textAlign: 'center' }}>Warranty</th><th style={{ ...thStyle, textAlign: 'center' }}>Next Maint.</th>
+          <th style={{ ...thStyle, textAlign: 'center' }}>Warranty</th><th style={{ ...thStyle, textAlign: 'center' }}>Next Maint.</th>{it.isItAdmin && <th style={thStyle}>Actions</th>}
         </tr></thead>
         <tbody>{sorted.slice(pg.skip, pg.skip + pg.size).map(a => {
           const wd = a.warrantyEnd ? daysUntil(a.warrantyEnd) : null;
           return (
             <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ ...tdStyle, fontWeight: 600 }}>{a.name}</td>
+              <td style={{ ...tdStyle, fontWeight: 600 }}>{a.name}{a.assetTag && <div>{a.assetTag}</div>}</td>
+              <td style={tdStyle}>{a.dept || '—'}</td>
               <td style={tdStyle}>{a.cat}</td>
               <td style={tdStyle}>{a.manufacturer || ''} {a.model || ''}</td>
-              <td style={{ ...tdStyle, fontSize: 10 }}>{a.serialNo || '—'}</td>
+              <td style={{ ...tdStyle, fontSize: 12 }}>{a.serialNo || '—'}</td>
               <td style={tdStyle}>{a.assignedEmp || a.assignedTo || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={a.status} /></td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: wd !== null && wd < 0 ? '#A32A22' : wd !== null && wd <= 60 ? '#B45309' : undefined }}>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: wd !== null && wd < 0 ? '#A32A22' : wd !== null && wd <= 60 ? '#B45309' : undefined }}>
                 {a.warrantyEnd || '—'}{wd !== null && wd >= 0 && wd <= 60 ? ` (${wd}d)` : ''}
               </td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: a.nextMaint && (daysUntil(a.nextMaint) || 0) < 0 ? '#A32A22' : undefined }}>{a.nextMaint || '—'}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: a.nextMaint && (daysUntil(a.nextMaint) || 0) < 0 ? '#A32A22' : undefined }}>{a.nextMaint || '—'}</td>
+              {it.isItAdmin && <td style={tdStyle}><button className="btn-sm" onClick={() => setEditingId(a.id)}>Edit IT details</button></td>}
             </tr>
           );
         })}</tbody>
       </table></div>
-      {sorted.length === 0 && <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-sub)', fontSize: 12 }}>No IT-scope assets in the shared register.</div>}
+      {sorted.length === 0 && <div style={{ textAlign: 'center', padding: 32, color: 'var(--text-sub)', fontSize: 12 }}>{ds.error || (!ds.hydrated ? 'Loading IT assets…' : assets.length ? 'No assets match these filters.' : 'No IT assets in the shared register.')}</div>}
       {sorted.length > pg.size && (
         <div style={{ display: 'flex', gap: 4, justifyContent: 'center', padding: '10px 0' }}>
-          <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>Page {pg.page + 1} of {Math.ceil(sorted.length / pg.size)}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Page {pg.page + 1} of {Math.ceil(sorted.length / pg.size)}</span>
           <button className="btn-sm" disabled={pg.page === 0} style={{ opacity: pg.page === 0 ? 0.4 : 1 }} onClick={() => pg.setPage(pg.page - 1)}>‹ Prev</button>
           <button className="btn-sm" disabled={pg.skip + pg.size >= sorted.length} style={{ opacity: pg.skip + pg.size >= sorted.length ? 0.4 : 1 }} onClick={() => pg.setPage(pg.page + 1)}>Next ›</button>
         </div>
       )}
-      <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>
-        Assignment, transfer, loss and disposal approvals are handled in the enterprise Assets module — this view reads the same records so history is never duplicated.
-      </div>
+      {editing && it.isItAdmin && <EditItAsset key={editing.id} asset={editing} onClose={() => setEditingId('')} onSaved={patch => {
+        ds.setRows(rows => rows.map(row => row.id === editing.id ? { ...row, ...patch } : row));
+        setEditingId('');
+      }} />}
+
     </div>
   );
 }
@@ -166,9 +160,9 @@ function LicenceSection(): React.ReactElement {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
           {expiring.length > 0 && <span style={{ color: '#B45309' }}>⚠ {expiring.length} licence(s) renew within 30 days. </span>}
-          {overAllocated.length > 0 && <span style={{ color: '#A32A22' }}>⚠ {overAllocated.length} over-allocated. </span>}
+          {overAllocated.length > 0 && <span style={{ color: 'var(--fac-danger)' }}>⚠ {overAllocated.length} over-allocated. </span>}
           {expiring.length === 0 && overAllocated.length === 0 && <span>No licence alerts.</span>}
           {' '}Compliance is verified from recorded seats only — entitlement data from vendors is required for a full compliance statement.
         </div>
@@ -186,11 +180,11 @@ function LicenceSection(): React.ReactElement {
           const rd = l.renewalDate ? daysUntil(l.renewalDate) : null;
           return (
             <tr key={l.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ ...tdStyle, fontWeight: 600 }}>{l.name}{l.notes ? <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{l.notes}</div> : null}</td>
+              <td style={{ ...tdStyle, fontWeight: 600 }}>{l.name}{l.notes ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{l.notes}</div> : null}</td>
               <td style={tdStyle}>{l.licenceType}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 {it.isItAdmin ? (
-                  <input type="number" min={0} className="form-input" style={{ width: 60, fontSize: 10, padding: '1px 4px' }}
+                  <input type="number" min={0} className="form-input" style={{ width: 60, fontSize: 12, padding: '1px 4px' }}
                     defaultValue={l.qtyAllocated} onBlur={e => setAlloc(l, Number(e.target.value) || 0)} />
                 ) : l.qtyAllocated}
                 <span style={{ color: 'var(--text-sub)' }}> / {l.qtyPurchased}</span>
@@ -198,8 +192,8 @@ function LicenceSection(): React.ReactElement {
               <td style={{ ...tdStyle, textAlign: 'center', color: l.qtyAllocated > l.qtyPurchased ? '#A32A22' : '#2E6B4F' }}>
                 {Math.max(0, l.qtyPurchased - l.qtyAllocated)}
               </td>
-              <td style={tdStyle}>{l.vendor || '—'}{l.contractRef ? <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{l.contractRef}</div> : null}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: rd !== null && rd <= 30 ? '#B45309' : undefined }}>
+              <td style={tdStyle}>{l.vendor || '—'}{l.contractRef ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{l.contractRef}</div> : null}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: rd !== null && rd <= 30 ? '#B45309' : undefined }}>
                 {l.renewalDate || '—'}{rd !== null && rd >= 0 && rd <= 30 ? ` (${rd}d)` : ''}
               </td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>{l.subscriptionCost ? formatMoney(l.subscriptionCost) : '—'}</td>
@@ -255,6 +249,50 @@ function LicenceSection(): React.ReactElement {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+
+const assetFieldLabels = {
+  manufacturer: 'Manufacturer', model: 'Model', serialNo: 'Serial number',
+  warrantyEnd: 'Warranty expiry', nextMaint: 'Next maintenance',
+};
+
+function EditItAsset({ asset, onClose, onSaved }: {
+  asset: ItAssetRow;
+  onClose: () => void;
+  onSaved: (patch: Partial<ItAssetRow>) => void;
+}) {
+  const it = useIt();
+  const [fields, setFields] = useState(() => Object.fromEntries(IT_ASSET_FIELDS.map(key => [key, asset[key] || ''])));
+  const [saving, setSaving] = useState(false);
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    const changed = Object.fromEntries(IT_ASSET_FIELDS.filter(key => fields[key] !== (asset[key] || '')).map(key => [key, fields[key]]));
+    const patch = await it.workflow({ kind: 'asset', id: asset.id, action: 'Update IT details', fields: changed, previous: asset });
+    if (patch) { it.toast('Asset Register updated.'); onSaved(patch); }
+    setSaving(false);
+  };
+  return (
+    <div className="modal-overlay" onClick={() => { if (!saving) onClose(); }}>
+      <form className="form-window" style={{ width: 520 }} onClick={event => event.stopPropagation()} onSubmit={save} aria-label="Edit IT asset details">
+        <div className="form-head"><div className="form-title">{asset.name}</div><button className="form-close" type="button" disabled={saving} onClick={onClose} aria-label="Close">×</button></div>
+        <div className="form-body">
+          {IT_ASSET_FIELDS.map(key => (
+            <div className="form-group" key={key}>
+              <label className="form-label" htmlFor={'it-asset-' + key}>{assetFieldLabels[key]}</label>
+              <input id={'it-asset-' + key} className="form-input" maxLength={150} type={key === 'warrantyEnd' || key === 'nextMaint' ? 'date' : 'text'}
+                value={fields[key]} onChange={event => setFields(current => ({ ...current, [key]: event.target.value }))} />
+            </div>
+          ))}
+        </div>
+        <div className="form-footer">
+          <button type="button" className="btn-outline" disabled={saving} onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={saving || IT_ASSET_FIELDS.every(key => fields[key] === (asset[key] || ''))}>Save asset details</button>
+        </div>
+      </form>
     </div>
   );
 }

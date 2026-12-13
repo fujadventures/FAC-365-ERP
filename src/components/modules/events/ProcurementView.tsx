@@ -132,7 +132,7 @@ export default function ProcurementView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Procurement</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Purchase requests, budget checks and PO references. Finance remains the system of record for LPOs.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Purchase requests, budget checks and PO references. Finance remains the system of record for LPOs.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -182,22 +182,22 @@ export default function ProcurementView() {
                 return (
                   <tr key={p.id}>
                     <td style={tdStyle}><strong>{p.prNo}</strong></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{p.description}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{p.category}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{p.description}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.category}</div></td>
                     <td style={tdStyle}>{p.eventTitle || eventTitle(p.eventId)}</td>
                     <td style={tdStyle}>{formatMoney(Number(p.estimatedCost) || 0)}</td>
-                    <td style={tdStyle}>{formatMoney(Number(p.budgetAvailable) || 0)}{overBudget ? <span style={{ color: '#A32A22', fontSize: 9.5 }}> · over budget</span> : null}</td>
-                    <td style={tdStyle}>{p.requestedBy || '—'}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{p.requestedDate}</div></td>
+                    <td style={tdStyle}>{formatMoney(Number(p.budgetAvailable) || 0)}{overBudget ? <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}> · over budget</span> : null}</td>
+                    <td style={tdStyle}>{p.requestedBy || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.requestedDate}</div></td>
                     <td style={tdStyle}>{p.poRef || '—'}</td>
                     <td style={tdStyle}><EvBadge s={p.status} /></td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {(p.status === 'Draft' || p.status === 'Rejected') && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => submit(p)}>Submit</button>}
+                        {(p.status === 'Draft' || p.status === 'Rejected') && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => submit(p)}>Submit</button>}
                         {p.status === 'Submitted' && ctx.canApprove && <>
-                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decidePr(p, 'Approved')}>Approve</button>
-                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decidePr(p, 'Rejected')}>Reject</button>
+                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => decidePr(p, 'Approved')}>Approve</button>
+                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => decidePr(p, 'Rejected')}>Reject</button>
                         </>}
-                        {p.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => createPo(p)}>Create PO</button>}
-                        {p.status !== 'PO Created' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>}
+                        {p.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => createPo(p)}>Create PO</button>}
+                        {p.status !== 'PO Created' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>}
                       </div>
                     </td>
                   </tr>
@@ -210,7 +210,7 @@ export default function ProcurementView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Procurement controls">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)', lineHeight: 1.7 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.7 }}>
             Requests are checked against the approved budget line for the same event/category before submission.
             Approval is server-enforced and blocked for the requester (segregation of duties).
             Raising a PO only records the Finance PO reference — the Events module never creates a second LPO.

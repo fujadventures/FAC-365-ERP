@@ -12,8 +12,9 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ALLOWED_FILE_TYPES, MAX_EMPLOYEE_FILE_BYTES, fileExtension } from '@/lib/employee-docs';
+import { DATA_DIR } from '@/lib/data-paths';
 
-const ROOT = path.join(process.cwd(), 'data', 'employee-files');
+const ROOT = path.join(DATA_DIR, 'employee-files');
 
 export interface StoredEmployeeFile {
   fileName: string;

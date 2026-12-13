@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { computeCpm } from '@/lib/project-cpm';
+import type { ProjectMilestoneRecord } from '@/lib/project-workspace';
 import type { Project, ProjectTask } from '@/types';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -13,11 +15,15 @@ function getProjectColor(index: number): string {
 type ZoomLevel = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 
 export default function ProjectGantt({
-  projects, tasks, filterDept, filterStatus, filterPriority,
+  projects, tasks, milestones = [], filterDept, filterStatus, filterPriority,
 }: {
-  projects: Project[]; tasks: ProjectTask[];
+  projects: Project[]; tasks: ProjectTask[]; milestones?: ProjectMilestoneRecord[];
   filterDept: string; filterStatus: string; filterPriority: string;
 }) {
+  const criticalByProject = useMemo(() => new Map(projects.map(project => {
+    const schedule = computeCpm(tasks.filter(task => task.projectId === project.id));
+    return [project.id, { critical: new Set(schedule.criticalIds), hasCycle: schedule.hasCycle }];
+  })), [projects, tasks]);
   const [zoom, setZoom] = useState<ZoomLevel>('weekly');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const today = new Date();
@@ -102,12 +108,12 @@ export default function ProjectGantt({
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)' }}>Zoom:</span>
         {(['daily', 'weekly', 'monthly', 'quarterly', 'yearly'] as ZoomLevel[]).map(z => (
-          <button key={z} className={zoom === z ? 'btn-primary' : 'btn-sm'} style={{ fontSize: 10, padding: '3px 10px' }}
+          <button key={z} className={zoom === z ? 'btn-primary' : 'btn-sm'} style={{ fontSize: 12, padding: '3px 10px' }}
             onClick={() => setZoom(z)}>
             {z.charAt(0).toUpperCase() + z.slice(1)}
           </button>
         ))}
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 12 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 12 }}>
           {filtered.length} projects · {totalDays} days span
         </span>
       </div>
@@ -115,15 +121,15 @@ export default function ProjectGantt({
       {filtered.length === 0 ? (
         <div className="placeholder"><div className="ph-title">No projects match the current filters</div></div>
       ) : (
-        <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--card)' }}>
+        <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 10, background: 'var(--card)' }}>
           <div style={{ minWidth: Math.max(totalDays * dayWidth + 320, 800), position: 'relative' }}>
             {/* Header */}
             <div style={{ display: 'flex', position: 'sticky', top: 0, zIndex: 5, background: 'var(--card)' }}>
               <div style={{ width: 320, flexShrink: 0, borderRight: '1px solid var(--border)' }}>
-                <div style={{ padding: '8px 12px', fontWeight: 700, fontSize: 12, borderBottom: '1px solid var(--border)', background: '#F9FAFB' }}>Project</div>
+                <div style={{ padding: '8px 12px', fontWeight: 700, fontSize: 12, borderBottom: '1px solid var(--border)', background: 'var(--fac-surface-2)' }}>Project</div>
               </div>
               <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-                <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: '#F9FAFB' }}>
+                <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: 'var(--fac-surface-2)' }}>
                   {headerCells.map((c, i) => (
                     <div key={i} style={{ width: c.width, minWidth: c.width, padding: '8px 0', textAlign: 'center', fontSize: zoom === 'yearly' ? 12 : 9, fontWeight: 600, color: 'var(--text-sub)', borderRight: '1px solid var(--border)' }}>
                       {c.label}
@@ -131,7 +137,7 @@ export default function ProjectGantt({
                   ))}
                 </div>
                 {/* Today line */}
-                    <div style={{ position: 'absolute', top: 0, bottom: 0, left: daysDiff(minDate, today.toISOString ? today.toISOString().slice(0, 10) : String(today)) * dayWidth, width: 2, background: '#A32A22', zIndex: 3, pointerEvents: 'none' }} />
+                    <div style={{ position: 'absolute', top: 0, bottom: 0, left: daysDiff(minDate, today.toISOString ? today.toISOString().slice(0, 10) : String(today)) * dayWidth, width: 2, background: 'var(--fac-danger)', zIndex: 3, pointerEvents: 'none' }} />
               </div>
             </div>
 
@@ -145,18 +151,18 @@ export default function ProjectGantt({
                   {/* Project row */}
                   <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: idx % 2 === 0 ? 'var(--card)' : 'var(--row-hover)' }}>
                     <div style={{ width: 320, flexShrink: 0, borderRight: '1px solid var(--border)', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', border: 'none', cursor: 'pointer' }}
+                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', border: 'none', cursor: 'pointer' }}
                         onClick={() => toggleExpand(project.id)}>
                         {isExpanded ? '▼' : '▶'}
                       </button>
                       <span style={{ width: 10, height: 10, borderRadius: '50%', background: project.color, display: 'inline-block', flexShrink: 0 }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{project.name}</div>
-                        <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{project.code || project.id} · {project.pm}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{project.code || project.id} · {project.pm}</div>
                       </div>
                       <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
-                        <span className="badge" style={{ background: statusColor(project.status), color: '#fff', fontSize: 8, padding: '1px 6px' }}>{project.status}</span>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-main)' }}>{project.completion || project.progress || 0}%</span>
+                        <span className="badge" style={{ background: statusColor(project.status), color: '#fff', fontSize: 12, padding: '1px 6px' }}>{project.status}</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)' }}>{project.completion || project.progress || 0}%</span>
                       </div>
                     </div>
                     {/* Gantt bar area */}
@@ -169,19 +175,19 @@ export default function ProjectGantt({
                         boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
                       }}
                         title={`${project.name}: ${project.startDate} → ${project.endDate} (${project.completion || project.progress || 0}%)`}>
-                        <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {project.name} ({project.completion || project.progress || 0}%)
                         </span>
                       </div>
                       {/* Milestones */}
-                      {projTasks.filter(t => t.status === 'Completed').slice(0, 3).map(t => {
-                        const msPos = daysDiff(minDate, t.startDate || t.dueDate) * dayWidth;
+                      {milestones.filter(milestone => milestone.projectId === project.id && milestone.dueDate).map(milestone => {
+                        const msPos = daysDiff(minDate, milestone.dueDate) * dayWidth;
                         return (
-                          <div key={t.id} style={{
+                          <div key={milestone.id} style={{
                             position: 'absolute', top: 8, left: msPos - 5, width: 0, height: 0,
                             borderLeft: '6px solid transparent', borderRight: '6px solid transparent',
-                            borderBottom: '10px solid #D4A017', zIndex: 3,
-                          }} title={`${t.title}: ${t.startDate || t.dueDate}`} />
+                            borderBottom: milestone.status === 'Completed' ? '10px solid #2E6B4F' : '10px solid #D4A017', zIndex: 3,
+                          }} title={milestone.name + ' · ' + milestone.dueDate} />
                         );
                       })}
                     </div>
@@ -189,28 +195,34 @@ export default function ProjectGantt({
                   {/* Expanded tasks */}
                   {isExpanded && projTasks.map((task, ti) => {
                     const tBar = getBarPosition(task.startDate || project.startDate, task.dueDate || project.endDate);
+                    const critical = criticalByProject.get(project.id);
+                    const isCritical = critical && !critical.hasCycle && critical.critical.has(task.id);
+                    const predecessors = (task.dependencies || []).map(link => tasks.find(item => item.id === link.taskId))
+                      .filter(item => item != null).map(item => item.task || item.title);
                     const tColors = ['#93C5FD', '#86EFAC', '#FDE68A', '#C4B5FD', '#FCA5A5', '#FDBA74'];
                     return (
                       <div key={task.id} style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: '#FAFBFC' }}>
                         <div style={{ width: 320, flexShrink: 0, borderRight: '1px solid var(--border)', padding: '4px 12px 4px 32px', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 10, fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title || task.task}</span>
-                          <span className="badge" style={{ background: statusColor(task.status), color: '#fff', fontSize: 7, padding: '1px 5px' }}>{task.status}</span>
-                          <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{task.progress || 0}%</span>
+                          <span style={{ fontSize: 12, fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title || task.task}</span>
+                          {isCritical && <span className="badge badge-red">Critical</span>}
+                          {predecessors.length > 0 && <span title={'Predecessors: ' + predecessors.join(', ')} aria-label={'Predecessors: ' + predecessors.join(', ')}>↳ {predecessors.length}</span>}
+                          <span className="badge" style={{ background: statusColor(task.status), color: '#fff', fontSize: 12, padding: '1px 5px' }}>{task.status}</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{task.progress || 0}%</span>
                         </div>
                         <div style={{ flex: 1, position: 'relative', minHeight: 28 }}>
                           <div style={{
                             position: 'absolute', top: 4, left: tBar.left, width: tBar.width, height: 18,
-                            borderRadius: 4, background: tColors[ti % tColors.length], opacity: 0.8,
+                            borderRadius: 6, background: tColors[ti % tColors.length], opacity: 0.8,
                             display: 'flex', alignItems: 'center', padding: '0 6px', cursor: 'pointer',
                           }} title={`${task.title || task.task}: ${task.startDate || project.startDate} → ${task.dueDate || project.endDate}`}>
-                            <span style={{ fontSize: 8, fontWeight: 600, color: '#1a1a1a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: '#1a1a1a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {task.progress || 0}%
                             </span>
                           </div>
                           {/* Progress fill */}
                           <div style={{
                             position: 'absolute', top: 4, left: tBar.left, width: tBar.width * ((task.progress || 0) / 100), height: 18,
-                            borderRadius: 4, background: tColors[ti % tColors.length], opacity: 0.4, pointerEvents: 'none',
+                            borderRadius: 6, background: tColors[ti % tColors.length], opacity: 0.4, pointerEvents: 'none',
                           }} />
                         </div>
                       </div>
@@ -224,8 +236,8 @@ export default function ProjectGantt({
       )}
 
       {/* Legend */}
-      <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap', fontSize: 10, color: 'var(--text-sub)' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: '#A32A22', display: 'inline-block' }} /> Today</span>
+      <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--text-sub)' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: 'var(--fac-danger)', display: 'inline-block' }} /> Today</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '8px solid #D4A017', display: 'inline-block' }} /> Milestone</span>
       </div>
     </div>

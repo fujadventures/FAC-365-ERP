@@ -16,6 +16,7 @@ vi.mock('@/components/modals/EmployeeModal', () => ({ EmployeeModal: () => null 
 vi.mock('@/components/modals/ProfileModal', () => ({ ProfileModal: () => null }));
 vi.mock('@/components/modals/RequestFormModal', () => ({ default: () => null }));
 vi.mock('@/components/modules/ManagerDashboard', () => ({ default: () => <div data-testid="manager-dash">Manager Dashboard</div> }));
+vi.mock('@/components/proto/ProtoDashboard', () => ({ default: ({ module }: { module: string }) => <div data-testid={module === 'organization' ? 'manager-dash' : `proto-${module}`}>Prototype {module}</div> }));
 vi.mock('@/components/modules/EmployeeDashboard', () => ({ default: () => <div data-testid="employee-dash">Employee Dashboard</div> }));
 
 describe('ClientApp - Role-based Dashboard Routing', () => {
@@ -36,14 +37,27 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
   });
 
   it('renders ManagerDashboard for Manager role on dashboard', () => {
+    // The organisation command centre is reserved for Management-department
+    // managers; a department manager gets their own (employee) dashboard.
+    (useERP as any).mockReturnValue(createMockERPContext({
+      loggedIn: true,
+      currentUser: { ...mockManagerUser, dept: 'Management' },
+      activeModule: 'dashboard',
+    }));
+    render(<ClientApp />);
+    expect(screen.getByTestId('manager-dash')).toBeInTheDocument();
+    expect(screen.queryByTestId('employee-dash')).toBeNull();
+  });
+
+  it('gives a department manager the employee dashboard, not the command centre', () => {
     (useERP as any).mockReturnValue(createMockERPContext({
       loggedIn: true,
       currentUser: mockManagerUser,
       activeModule: 'dashboard',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('manager-dash')).toBeInTheDocument();
-    expect(screen.queryByTestId('employee-dash')).toBeNull();
+    expect(screen.getByTestId('employee-dash')).toBeInTheDocument();
+    expect(screen.queryByTestId('manager-dash')).toBeNull();
   });
 
   it('renders ManagerDashboard for Super Admin role on dashboard', () => {

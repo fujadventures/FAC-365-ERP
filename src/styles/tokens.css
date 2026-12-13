@@ -1,90 +1,240 @@
 /* ==================================================================
-   FAC 360 — Design Tokens (single source of truth)
-   Brand: Primary #005172 · Secondary #13262D · Neutral #D9D6CA ·
-          Accent #A85622. Government-grade, light, restrained.
-   Loaded BEFORE globals.css. Values alias the Command Center palette.
+   FAC 360 — Design Tokens (the ONLY place colour, type, spacing,
+   radius and elevation values are written).
+
+   Brand (Fujairah Adventures owner palette):
+     Ocean #004D72 · Charcoal ink #252525 · Dune Mist #D3D1C5 ·
+     Desert sunset #A75623 · Olive green #4A4A33 · Cave Stone #5E5555
+   Font: FuturaCyrillic.
+
+   Rules
+   - Components use var(--fac-*) (or the legacy aliases at the bottom).
+   - No text below 12px. No new hex values outside this file.
+   - Dark theme = same names under body.dark.
    ================================================================== */
 
 :root {
   /* ── Brand core ─────────────────────────────────────────────── */
-  --fac-primary: #005172;            /* ocean — info, links, active nav */
-  --fac-primary-deep: #0A3E56;       /* hero gradient start */
-  --fac-primary-mid: #006B97;        /* ocean-mid */
-  --fac-primary-tint: #DDEBF1;       /* ocean-lt — tinted surfaces */
-  --fac-accent: #A85622;             /* desert sunset — primary actions */
-  --fac-accent-mid: #C46A35;         /* sunset-mid — hover/gradient end */
-  --fac-accent-deep: #7A3B15;        /* sunset-dk */
-  --fac-accent-tint: #F5E4D8;        /* sunset-lt */
-  --fac-secondary: #13262D;          /* mountain green — secondary surfaces */
-  --fac-secondary-mid: #7A3B15;
-  --fac-secondary-tint: #F0EED8;
-  --fac-ink: #13262D;                /* headings, body text */
-  --fac-neutral: #D9D6CA;            /* canvas — page background */
-  --fac-neutral-soft: #F4F3EE;       /* card-2 — control surfaces */
-  --fac-neutral-line: #E7E4DA;       /* borders on light surfaces */
+  --fac-primary: #004D72;            /* ocean — links, info, active nav */
+  --fac-primary-deep: #003A56;
+  --fac-primary-mid: #266887;
+  --fac-primary-tint: #E0EAEE;
+  --fac-accent: #A75623;             /* desert sunset — primary actions */
+  --fac-accent-mid: #B46F44;
+  --fac-accent-deep: #7D411A;
+  --fac-accent-tint: #F4EBE5;
+  --fac-green: #4A4A33;              /* olive green — brand, not status */
+  --fac-green-mid: #656552;
+  --fac-green-tint: #E9E9E7;
+  --fac-sand: #C2A96B;               /* desert sand — chart / decorative */
+  --fac-ink: #252525;                /* charcoal ink */
 
-  /* ── Semantics (one meaning per color) ──────────────────────── */
-  --fac-success: #1F6E43;
-  --fac-success-tint: #DFEFE5;
-  --fac-warning: #7E5200;
-  --fac-warning-tint: #F6E8C6;
-  --fac-danger: #A32A22;
-  --fac-danger-tint: #F8DDD9;
-  --fac-info: var(--fac-primary);
-  --fac-info-tint: var(--fac-primary-tint);
+  /* ── Neutrals / surfaces ───────────────────────────────────── */
+  --fac-canvas: #D3D1C5;             /* dune mist — page behind the app shell */
+  --fac-shell: #F3F2ED;              /* app shell */
+  --fac-surface: #FFFFFF;            /* cards, panels, nav rail */
+  --fac-surface-2: #F4F3EE;          /* inputs, secondary rows */
+  --fac-surface-hover: #ECEAE2;      /* row hover */
+  --fac-line: #E7E4DA;               /* 1px borders */
+  --fac-line-strong: #C9C5B6;        /* dividers that must be seen */
 
-  /* ── Text (contrast-checked on white / --fac-neutral-soft) ──── */
-  --fac-text: var(--fac-ink);        /* body, headings */
-  --fac-text-sub: #4C6169;           /* secondary — min for ≤12px text */
-  --fac-text-mute: #6C7B80;          /* muted — 13px+ only, never ≤12px */
+  /* ── Text (contrast ≥ 4.5:1 on surface and surface-2) ──────── */
+  --fac-text: #252525;
+  --fac-text-2: #5E5555;             /* cave stone — secondary text */
+  --fac-text-sub: #4C6169;
+  --fac-text-mute: #5F6F74;          /* darkened from #6C7B80 so 12px passes AA */
+  --fac-text-on-accent: #FFFFFF;
 
-  /* ── Type scale (only these sizes) ──────────────────────────── */
-  --fac-t-micro: 10.5px;
-  --fac-t-cap: 11px;                 /* eyebrow labels, chips */
-  --fac-t-sm: 12px;
-  --fac-t-base: 13px;                /* UI default */
-  --fac-t-body: 14px;
-  --fac-t-h3: 16px;
-  --fac-t-h2: 20px;
-  --fac-t-h1: 22px;
-  --fac-t-display: 27px;             /* heroes only */
+  /* ── Status (one meaning per colour) ───────────────────────── */
+  --fac-success: #1F6E43;  --fac-success-tint: #DFEFE5;
+  --fac-warning: #7E5200;  --fac-warning-tint: #F6E8C6;
+  --fac-danger:  #A32A22;  --fac-danger-tint:  #F8DDD9;
+  --fac-info:    #004D72;  --fac-info-tint:    #E0EAEE;
+  --fac-neutral-status: #4D5F64; --fac-neutral-status-tint: #E7E4DA;
 
-  /* ── Radius scale ───────────────────────────────────────────── */
-  --fac-r-xs: 8px;
-  --fac-r-sm: 12px;
-  --fac-r-md: 16px;                  /* controls */
-  --fac-r-lg: 24px;                  /* cards, panels */
-  --fac-r-pill: 999px;               /* badges, chips, pills, buttons */
+  /* ── Typography ────────────────────────────────────────────── */
+  --fac-font: 'FuturaCyrillic', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --fac-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  /* Type scale — 12px is the floor. */
+  --fac-t-xs: 12px;                  /* captions, chips, table meta */
+  --fac-t-sm: 13px;                  /* UI default, table cells */
+  --fac-t-md: 14px;                  /* body */
+  --fac-t-lg: 16px;                  /* card titles */
+  --fac-t-xl: 20px;                  /* section titles */
+  --fac-t-2xl: 24px;                 /* page title */
+  --fac-t-kpi: 28px;                 /* KPI figures */
+  --fac-lh-tight: 1.25;
+  --fac-lh: 1.5;
+  /* Kept for older rules — mapped onto the scale above. */
+  --fac-t-micro: var(--fac-t-xs);
+  --fac-t-cap: var(--fac-t-xs);
+  --fac-t-base: var(--fac-t-sm);
+  --fac-t-body: var(--fac-t-md);
+  --fac-t-h3: var(--fac-t-lg);
+  --fac-t-h2: var(--fac-t-xl);
+  --fac-t-h1: var(--fac-t-2xl);
+  --fac-t-display: var(--fac-t-kpi);
 
-  /* ── Control sizing (WCAG 2.5.8: ≥24px, aim 36–44) ─────────── */
+  /* ── Spacing (4px grid) ────────────────────────────────────── */
+  --fac-s-1: 4px;  --fac-s-2: 8px;  --fac-s-3: 12px; --fac-s-4: 16px;
+  --fac-s-5: 20px; --fac-s-6: 24px; --fac-s-8: 32px; --fac-s-10: 40px;
+
+  /* ── Radius (only these) ───────────────────────────────────── */
+  --fac-r-xs: 6px;                   /* chips, small tags, checkboxes */
+  --fac-r-sm: 10px;                  /* inputs, buttons, menu items */
+  --fac-r-md: 14px;                  /* cards, panels, tables */
+  --fac-r-lg: 20px;                  /* app shell, large dialogs */
+  --fac-r-pill: 999px;               /* status pills, avatars */
+
+  /* ── Controls (WCAG 2.5.8 ≥ 24px; aim 36–44) ───────────────── */
   --fac-ctl-h: 40px;
-  --fac-ctl-h-sm: 30px;
-  --fac-icon-btn: 42px;
+  --fac-ctl-h-sm: 32px;
+  --fac-icon-btn: 40px;
 
-  /* ── Elevation ──────────────────────────────────────────────── */
+  /* ── Elevation ─────────────────────────────────────────────── */
   --fac-elev-1: 0 1px 2px rgba(19, 38, 45, .04), 0 10px 28px rgba(19, 38, 45, .06);
   --fac-elev-2: 0 2px 4px rgba(19, 38, 45, .05), 0 16px 40px rgba(19, 38, 45, .10);
+  --fac-elev-3: 0 24px 70px rgba(19, 38, 45, .14);
   --fac-elev-primary: 0 2px 10px rgba(168, 86, 34, .25);
-  --fac-ring: 0 0 0 3px rgba(0, 81, 114, .16);
+  --fac-ring: 0 0 0 3px rgba(0, 77, 114, .28);
+  --fac-ring-danger: 0 0 0 3px rgba(163, 42, 34, .22);
 
-  /* ── Module accent (set per-module via style={{--fac-mod:…}}) ── */
+  /* ── Motion ────────────────────────────────────────────────── */
+  --fac-dur-fast: 120ms;
+  --fac-dur: 200ms;
+  --fac-ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* ── Module accent (set per-module via style={{'--fac-mod':…}}) */
   --fac-mod: var(--fac-primary);
   --fac-mod-tint: var(--fac-primary-tint);
+
+  /* ── Glass + control radii ─────────────────────────────────── */
+  --fac-glass-bg: rgba(255, 255, 255, .72);
+  --fac-glass-line: rgba(211, 209, 197, .7);
+  --fac-glass-shadow: 0 8px 24px rgba(37, 37, 37, .06);
+  --fac-radius-control: 10px;
+  --fac-radius-card: 14px;
+  --fac-radius-panel: 22px;
 }
 
-/* Dark theme mirrors (same names, dark values) */
 body.dark {
+  --fac-primary: #4A9BC2;
+  --fac-primary-deep: #0F4660;
+  --fac-primary-mid: #4A9BC2;
+  --fac-primary-tint: #153847;
+  --fac-accent: #E0955F;
+  --fac-accent-mid: #EFA267;
+  --fac-accent-deep: #C46A35;
+  --fac-accent-tint: #3A2518;
+  --fac-green: #3F8A66;
+  --fac-green-mid: #6CCB93;
+  --fac-green-tint: #123424;
+  --fac-sand: #CDB878;
+  --fac-ink: #ECE8E1;
+  --fac-text-2: #B8B0B0;
+
+  --fac-canvas: #04090B;
+  --fac-shell: #091419;
+  --fac-surface: #112329;
+  --fac-surface-2: #0C1D23;
+  --fac-surface-hover: #173038;
+  --fac-line: #1E3740;
+  --fac-line-strong: #35505A;
+
   --fac-text: #E9EFF0;
   --fac-text-sub: #B7C6CA;
-  --fac-text-mute: #8FA3A8;
-  --fac-neutral: #04090B;
-  --fac-neutral-soft: #0C1D23;
-  --fac-neutral-line: #1E3740;
-  --fac-primary-tint: rgba(0, 81, 114, .28);
-  --fac-accent-tint: rgba(168, 86, 34, .28);
-  --fac-success-tint: rgba(31, 110, 67, .25);
-  --fac-warning-tint: rgba(126, 82, 0, .30);
-  --fac-danger-tint: rgba(163, 42, 34, .25);
+  --fac-text-mute: #9DB1B6;
+  --fac-text-on-accent: #0C1D23;
+
+  --fac-success: #6CCB93;  --fac-success-tint: #123424;
+  --fac-warning: #E3B456;  --fac-warning-tint: #3A2D10;
+  --fac-danger:  #F09088;  --fac-danger-tint:  #3E1A17;
+  --fac-info:    #3E9FC4;  --fac-info-tint:    #153847;
+  --fac-neutral-status: #9DB1B6; --fac-neutral-status-tint: #1B3139;
+
+  --fac-elev-1: 0 1px 2px rgba(0, 0, 0, .30), 0 10px 28px rgba(0, 0, 0, .28);
+  --fac-elev-2: 0 2px 4px rgba(0, 0, 0, .40), 0 16px 40px rgba(0, 0, 0, .35);
+  --fac-elev-3: 0 24px 70px rgba(0, 0, 0, .50);
   --fac-elev-primary: 0 2px 10px rgba(0, 0, 0, .5);
-  --fac-ring: 0 0 0 3px rgba(120, 190, 220, .22);
+  --fac-glass-bg: rgba(37, 37, 37, .72);
+  --fac-glass-line: rgba(236, 232, 225, .12);
+  --fac-glass-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  --fac-radius-control: 10px;
+  --fac-radius-card: 14px;
+  --fac-radius-panel: 22px;
+  --fac-ring: 0 0 0 3px rgba(60, 141, 180, .35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --fac-dur-fast: 0ms; --fac-dur: 0ms; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ==================================================================
+   Legacy aliases. Older stylesheets and ~3,000 component uses read
+   these names; they now all resolve to the tokens above, so light
+   and dark both follow from one definition. Do not give them values.
+   Declared on :root AND body.dark so they re-resolve in dark mode.
+   ================================================================== */
+:root, body.dark {
+  /* surfaces */
+  --canvas: var(--fac-canvas); --bg: var(--fac-canvas);
+  --shell: var(--fac-shell);
+  --side: var(--fac-surface); --sidebar-bg: var(--fac-surface);
+  --card: var(--fac-surface); --card-bg: var(--fac-surface); --white: var(--fac-surface);
+  --card-2: var(--fac-surface-2); --sand-soft: var(--fac-surface-2); --input-bg: var(--fac-surface-2); --sand-lt: var(--fac-surface-2);
+  --row-hover: var(--fac-surface-hover); --mist-lt: var(--fac-surface-hover);
+  --border: var(--fac-line); --card-border: var(--fac-line); --line: var(--fac-line); --flat-bg: var(--fac-line);
+  --sand: var(--fac-canvas); --morning-mist: var(--fac-canvas);
+  --sand-dk: var(--fac-line-strong); --mist-dk: var(--fac-line-strong); --s2: var(--fac-line-strong);
+  --header-bg: transparent;
+
+  /* text */
+  --text-main: var(--fac-text); --text-dark: var(--fac-text); --ink: var(--fac-text); --night-sky: var(--fac-ink);
+  --text-sub: var(--fac-text-sub); --text-mid: var(--fac-text-sub); --sidebar-text: var(--fac-text-sub); --slate: var(--fac-text-sub);
+  --text-muted: var(--fac-text-mute); --text-soft: var(--fac-text-mute); --muted: var(--fac-text-mute);
+  --sidebar-text-active: var(--fac-text);
+
+  /* brand */
+  --ocean-blue: var(--fac-primary); --blue: var(--fac-primary); --teal: var(--fac-primary); --s1: var(--fac-primary); --table-head: var(--fac-primary);
+  --ocean-mid: var(--fac-primary-mid); --blue-mid: var(--fac-primary-mid); --teal-light: var(--fac-primary-mid);
+  --ocean-dk: var(--fac-primary-deep); --blue-dk: var(--fac-primary-deep); --teal-dark: var(--fac-primary-deep); --hero: var(--fac-primary-deep);
+  --ocean-lt: var(--fac-primary-tint); --blue-lt: var(--fac-primary-tint); --brand-soft: var(--fac-primary-tint);
+  --desert-sunset: var(--fac-accent); --rust: var(--fac-accent); --burnt: var(--fac-accent); --orange: var(--fac-accent); --primary: var(--fac-accent);
+  --sunset-mid: var(--fac-accent-mid); --rust-light: var(--fac-accent-mid); --accent-mid: var(--fac-accent-mid); --primary-hover: var(--fac-accent-mid);
+  --sunset-dk: var(--fac-accent-deep); --accent-dk: var(--fac-accent-deep);
+  --sunset-lt: var(--fac-accent-tint); --burnt-lt: var(--fac-accent-tint); --accent-lt: var(--fac-accent-tint); --accent-soft: var(--fac-accent-tint);
+  --accent: var(--fac-primary);
+  --mountain-green: var(--fac-green); --green-mid: var(--fac-green-mid); --green-lt: var(--fac-green-tint);
+  --desert-sand: var(--fac-sand);
+  --hero-2: var(--fac-primary-mid);
+  --primary-gradient: linear-gradient(90deg, var(--fac-accent), var(--fac-accent-mid));
+  --accent-gradient: var(--primary-gradient);
+  --brand-gradient: linear-gradient(150deg, var(--fac-primary-deep), var(--fac-primary-mid));
+
+  /* status */
+  --success: var(--fac-success); --good: var(--fac-success); --green: var(--fac-success);
+  --good-bg: var(--fac-success-tint); --green-bg: var(--fac-success-tint);
+  --warning: var(--fac-warning); --warn: var(--fac-warning); --olive: var(--fac-warning);
+  --warn-bg: var(--fac-warning-tint); --olive-lt: var(--fac-warning-tint);
+  --danger: var(--fac-danger); --crit: var(--fac-danger); --red: var(--fac-danger);
+  --crit-bg: var(--fac-danger-tint); --red-lt: var(--fac-danger-tint);
+  --flat: var(--fac-neutral-status);
+
+  /* type */
+  --f-display: var(--fac-font); --f-body: var(--fac-font); --font-sans: var(--fac-font);
+  --f-mono: var(--fac-font-mono); --font-mono: var(--fac-font-mono);
+
+  /* radius */
+  --radius: var(--fac-r-sm);
+  --r-xs: var(--fac-r-xs); --r-sm: var(--fac-r-sm); --r-md: var(--fac-r-md); --r-lg: var(--fac-r-lg); --r-pill: var(--fac-r-pill);
+  --radius-sm: var(--fac-r-sm); --radius-md: var(--fac-r-md); --radius-lg: var(--fac-r-md); --card-radius: var(--fac-r-md);
+
+  /* controls, elevation, focus */
+  --control-h: var(--fac-ctl-h); --control-h-sm: var(--fac-ctl-h-sm); --control-px: 14px;
+  --sh: var(--fac-elev-1); --shadow-sm: var(--fac-elev-1); --card-shadow: var(--fac-elev-1); --elev-1: var(--fac-elev-1); --sh-cc: var(--fac-elev-1);
+  --shadow-md: var(--fac-elev-2); --card-hover-shadow: var(--fac-elev-2); --elev-2: var(--fac-elev-2);
+  --sh-lg: var(--fac-elev-3); --elev-3: var(--fac-elev-3);
+  --elev-primary: var(--fac-elev-primary);
+  --ring: var(--fac-ring); --ring-danger: var(--fac-ring-danger);
 }

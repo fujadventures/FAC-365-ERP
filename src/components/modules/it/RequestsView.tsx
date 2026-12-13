@@ -10,18 +10,24 @@ import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import {
   useIt, ITBadge as B, IT_REQUEST_CATALOGUE, usePaged, thStyle, tdStyle, uid, today, nowStr, nextRef,
 } from './shared';
-import type { ITRequest, ITTicket } from './shared';
-
-const STATUS_FLOW = ['Submitted', 'Under Review', 'Pending Approval', 'Approved', 'Rejected', 'Assigned', 'In Progress', 'Fulfilled', 'Closed'];
+import type { ITRequest } from './shared';
+import { requestActions } from '@/lib/it-workflow';
+import { saveNewItRecord, useItRecordId } from './shared';
+import { useItAssets } from './AssetsView';
+import { KnowledgePanel } from './TicketsView';
 
 export default function RequestsView(): React.ReactElement {
   const it = useIt();
   const ds = it.datasets.requests;
   const rows = ds.rows as ITRequest[];
   const isEmployee = !it.isItAdmin;
-  const [tab, setTab] = useState<'catalogue' | 'my' | 'all'>('catalogue');
+  const recordId = useItRecordId();
+  const [tab, setTab] = useState<'catalogue' | 'my'>(() => recordId || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'queue') ? 'my' : 'catalogue');
+  const [busy, setBusy] = useState(false);
+  const [assignee, setAssignee] = useState('');
+  const [manageCatalogue, setManageCatalogue] = useState(false);
   const [selectedCatalogue, setSelectedCatalogue] = useState<string | null>(null);
-  const [selId, setSelId] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string | null>(recordId || null);
 
   const scoped = useMemo(() => isEmployee
     ? rows.filter(r => r.requester === (it.currentUser?.name || '') || r.createdBy === it.currentUser?.username)
@@ -34,34 +40,24 @@ export default function RequestsView(): React.ReactElement {
     fulfilment: rows.filter(r => ['Approved', 'Assigned'].includes(r.status)).length,
     inProgress: rows.filter(r => r.status === 'In Progress').length,
     done: rows.filter(r => ['Fulfilled', 'Closed'].includes(r.status)).length,
-    overdue: rows.filter(r => r.status !== 'Closed' && r.status !== 'Fulfilled' && r.requiredDate && new Date(r.requiredDate).getTime() < Date.now()).length,
+    overdue: rows.filter(r => !['Closed', 'Fulfilled', 'Cancelled', 'Rejected'].includes(r.status) && r.requiredDate && new Date(r.requiredDate).getTime() < Date.now()).length,
   }), [rows]);
 
   const sel = rows.find(r => r.id === selId) || null;
 
-  /* ─── Fulfilment: approved request creates exactly one ticket ─── */
-  const fulfil = (r: ITRequest) => {
-    if (r.fulfilmentRef) { it.toast('This request has already been fulfilled.'); return; }
-    const tickets = it.datasets.tickets;
-    const id = nextRef(tickets.rows as unknown as Record<string, unknown>[], 'id', 'TKT-');
-    const ticket: ITTicket = {
-      id, title: `${r.type} — service request fulfilment`, desc: `Request ${r.requestNo}: ${r.requiredItem || r.type}\nJustification: ${r.justification}`,
-      category: r.type, priority: 'Medium', status: 'New', requester: r.requester,
-      requesterDept: r.dept, dept: r.dept, assignee: '', createdDate: today(),
-      slaStatus: 'On Track', files: [], createdBy: 'service-catalogue', updatedDate: nowStr(),
-    } as ITTicket;
-    tickets.setRows(p => [ticket, ...p]);
-    tickets.pushRow(ticket);
-    ds.mutateField(r.id, { fulfilmentRef: id, fulfilmentType: 'ticket', status: 'Fulfilled', updatedDate: nowStr() });
-    it.audit('request fulfilled → ticket', 'it_requests', r.requestNo, id);
-    it.notify('IT Request Updates', 'Request fulfilled', `${r.requestNo} → ticket ${id}`, r.requestNo, 'requests');
+  const actions = sel && it.currentUser ? requestActions(it.currentUser, { ...sel }) : [];
+  const linkedTicket = sel?.fulfilmentRef ? it.datasets.tickets.rows.find(ticket => ticket.id === sel.fulfilmentRef) : null;
+  const advance = async (request: ITRequest, action: string) => {
+    setBusy(true);
+    const patch = await it.workflow({ kind: 'request', id: request.id, expected: request.status, action, assignee });
+    if (patch) ds.setRows(rows => rows.map(row => row.id === request.id ? { ...row, ...patch } : row));
+    setBusy(false);
   };
-
-  const updateStatus = (r: ITRequest, next: string) => {
-    ds.mutateField(r.id, { status: next, updatedDate: nowStr() });
-    it.audit('request status', 'it_requests', r.requestNo, `${r.status} → ${next}`);
-    it.notify('IT Request Updates', `Request ${next.toLowerCase()}`, `${r.requestNo} — ${r.type}`, r.requestNo, 'requests');
-  };
+  const catalogueItems = new Map(IT_REQUEST_CATALOGUE.map(name => [name, '']));
+  it.datasets.catalogue.rows.forEach(item => {
+    if (item.active) catalogueItems.set(item.name, item.description || '');
+    else catalogueItems.delete(item.name);
+  });
 
   return (
     <div>
@@ -78,28 +74,28 @@ export default function RequestsView(): React.ReactElement {
       <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
         <button className={`btn-sm ${tab === 'catalogue' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('catalogue')}>Service Catalogue</button>
         <button className={`btn-sm ${tab === 'my' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('my')}>{isEmployee ? 'My Requests' : 'Request Queue'} ({scoped.length})</button>
-        {!isEmployee && <button className={`btn-sm ${tab === 'all' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setTab('all')}>All Requests ({rows.length})</button>}
       </div>
 
       {tab === 'catalogue' && (
         <div>
-          {!isEmployee && <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 10 }}>Catalogue items map to standard request forms; approved requests are fulfilled through ONE generated ticket (dedupe protected).</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-            {IT_REQUEST_CATALOGUE.filter(c => c !== 'Other' || isEmployee).map(cat => (
+          {it.isItAdmin && <button type="button" className="btn-sm" onClick={() => setManageCatalogue(!manageCatalogue)}>{manageCatalogue ? 'Back to request catalogue' : 'Manage catalogue items'}</button>}
+          {manageCatalogue && it.isItAdmin ? <KnowledgePanel catalogueOnly /> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+            {[...catalogueItems].map(([cat, description]) => (
               <div key={cat} className="card" style={{ padding: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
                 onClick={() => { setSelectedCatalogue(cat); }}>
                 <div style={{ fontWeight: 700, fontSize: 12 }}>{cat}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Standard form</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{description}</div>
               </div>
             ))}
-          </div>
+          </div>}
           {selectedCatalogue && (
             <RequestForm
               catalogueItem={selectedCatalogue}
               onClose={() => setSelectedCatalogue(null)}
-              onSubmit={(payload) => {
+              onSubmit={async (payload) => {
+                try { await saveNewItRecord('it_requests', payload); }
+                catch (error) { it.toast(error instanceof Error ? error.message : 'Could not submit the request.'); return; }
                 ds.setRows(p => [payload, ...p]);
-                ds.pushRow(payload);
                 it.audit('IT request submitted', 'it_requests', payload.requestNo, payload.type);
                 it.notify('IT Request Updates', 'Request submitted', `${payload.requestNo} — ${payload.type}`, payload.requestNo, 'requests');
                 it.toast(`Request ${payload.requestNo} submitted — track it under your requests.`);
@@ -110,7 +106,7 @@ export default function RequestsView(): React.ReactElement {
         </div>
       )}
 
-      {(tab === 'my' || tab === 'all') && (
+      {tab === 'my' && (
         <div>
           <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="it-requests-table">
             <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
@@ -120,18 +116,18 @@ export default function RequestsView(): React.ReactElement {
             </tr></thead>
             <tbody>{scoped.map(r => (
               <tr key={r.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(r.id)}>
-                <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 9, marginRight: 6 }}>{r.requestNo}</span>{r.type}</td>
+                <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12, marginRight: 6 }}>{r.requestNo}</span>{r.type}</td>
                 <td style={tdStyle}>{r.dept}</td>
                 <td style={tdStyle}>{r.requester}</td>
-                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: r.requiredDate && new Date(r.requiredDate).getTime() < Date.now() && !['Fulfilled', 'Closed'].includes(r.status) ? '#A32A22' : undefined }}>
+                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: r.requiredDate && new Date(r.requiredDate).getTime() < Date.now() && !['Fulfilled', 'Closed'].includes(r.status) ? '#A32A22' : undefined }}>
                   {r.requiredDate || '—'}
                 </td>
-                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>
+                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
                   {r.managerApproval ? <span style={{ color: '#2E6B4F' }}>Mgr ✓</span> : <span style={{ color: 'var(--text-sub)' }}>Mgr —</span>}
                   {' '}{r.itApproval ? <span style={{ color: '#2E6B4F' }}>IT ✓</span> : <span style={{ color: 'var(--text-sub)' }}>IT —</span>}
                 </td>
                 <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status} /></td>
-                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{r.fulfilmentRef || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
+                <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.fulfilmentRef || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -147,13 +143,13 @@ export default function RequestsView(): React.ReactElement {
               <strong>{sel.requestNo} — {sel.type}</strong>
               <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelId(null)}>✕</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 11.5, marginBottom: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12, marginBottom: 10 }}>
               <span style={{ color: 'var(--text-sub)' }}>Requester:</span><span>{sel.requester} ({sel.dept})</span>
               <span style={{ color: 'var(--text-sub)' }}>Item required:</span><span>{sel.requiredItem || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Justification:</span><span>{sel.justification || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Required date:</span><span>{sel.requiredDate || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Estimated cost:</span><span>{sel.estimatedCost ? `AED ${sel.estimatedCost}` : '—'}</span>
-              <span style={{ color: 'var(--text-sub)' }}>Related app / asset:</span><span>{sel.relatedApp || '—'} / {sel.relatedAsset || '—'}</span>
+              <span style={{ color: 'var(--text-sub)' }}>Related app / asset:</span><span>{sel.relatedApp || '—'} / {sel.relatedAsset ? <a href={'/it/assets?record=' + encodeURIComponent(sel.relatedAsset)}>{sel.relatedAsset}</a> : '—'}</span>
               {sel.fulfilmentRef && <><span style={{ color: 'var(--text-sub)' }}>Fulfilment:</span><span>{sel.fulfilmentType} {sel.fulfilmentRef}</span></>}
             </div>
 
@@ -162,19 +158,23 @@ export default function RequestsView(): React.ReactElement {
               <ApprovalChip label="Manager" value={sel.managerApproval} />
               <ApprovalChip label="IT" value={sel.itApproval} />
             </div>
-            {it.isItAdmin && <>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                <button className="btn-sm" style={{ fontSize: 9, background: '#2E6B4F', color: '#fff' }} onClick={() => { ds.mutateField(sel.id, { itApproval: { by: it.currentUser?.name || '', date: today() }, updatedDate: nowStr() }); it.audit('IT approval granted', 'it_requests', sel.requestNo, 'IT approval'); }}>✓ Grant IT Approval</button>
-                <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => fulfil(sel)} disabled={false}>→ Fulfil (create ticket)</button>
-              </div>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {STATUS_FLOW.filter(s => !['Approved', 'Rejected'].includes(s) && s !== sel.status).map(s => (
-                  <button key={s} className="btn-sm btn-ghost" style={{ fontSize: 9 }} onClick={() => updateStatus(sel, s)}>{s}</button>
-                ))}
-              </div>
-            </>}
+            {sel.fulfilmentRef && <p><a href={'/it/tickets?record=' + encodeURIComponent(sel.fulfilmentRef)}>Open linked ticket {sel.fulfilmentRef}</a>{linkedTicket && <> · {linkedTicket.status}</>}</p>}
+            {actions.includes('Create fulfilment ticket') && (
+              <label>Technician <select className="form-select" value={assignee} onChange={event => setAssignee(event.target.value)}>
+                <option value="">Choose technician</option>
+                {it.technicians.map(name => <option key={name}>{name}</option>)}
+              </select></label>
+            )}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {actions.filter(action => action === 'Cancel request' ? linkedTicket?.status === 'Cancelled' : action !== 'Confirm fulfilment' || linkedTicket?.status !== 'Cancelled').map(action => (
+                <button key={action} className="btn-sm" disabled={busy ||
+                  (action === 'Create fulfilment ticket' && !assignee) ||
+                  (action === 'Confirm fulfilment' && (!linkedTicket || !['Resolved', 'Closed'].includes(linkedTicket.status)))}
+                  onClick={() => void advance(sel, action)}>{action}</button>
+              ))}
+            </div>
             {isEmployee && (sel.status === 'Fulfilled' || sel.status === 'Closed') === false && (
-              <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                 Awaiting IT processing. Recent status history is preserved in the audit trail.
               </div>
             )}
@@ -187,7 +187,7 @@ export default function RequestsView(): React.ReactElement {
 
 function ApprovalChip({ label, value }: { label: string; value: { by: string; date: string } | null }) {
   return (
-    <div style={{ padding: '6px 10px', borderRadius: 8, fontSize: 10, border: `1px solid ${value ? '#BBF7D0' : 'var(--border)'}`, background: value ? '#F0FDF4' : 'var(--input-bg)' }}>
+    <div style={{ padding: '6px 10px', borderRadius: 10, fontSize: 12, border: `1px solid ${value ? '#BBF7D0' : 'var(--border)'}`, background: value ? '#F0FDF4' : 'var(--input-bg)' }}>
       <strong>{label}:</strong> {value ? `approved by ${value.by} · ${value.date}` : 'not granted'}
     </div>
   );
@@ -198,16 +198,20 @@ function ApprovalChip({ label, value }: { label: string; value: { by: string; da
 function RequestForm({ catalogueItem, onClose, onSubmit }: {
   catalogueItem: string;
   onClose: () => void;
-  onSubmit: (r: ITRequest) => void;
+  onSubmit: (r: ITRequest) => Promise<void>;
 }) {
   const it = useIt();
   const [f, setF] = useState({
     justification: '', requiredItem: '', estimatedCost: 0, requiredDate: '',
     relatedApp: '', relatedAsset: '', files: [] as Attachment[],
   });
+  const assets = useItAssets().rows;
+  const [submitting, setSubmitting] = useState(false);
   const valid = f.justification.trim();
 
-  const submit = () => {
+  const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true);
     const requestNo = nextRef((it.datasets.requests.rows as unknown as Record<string, unknown>[]), 'requestNo', 'REQ-');
     const row: ITRequest = {
       id: `ITRQ-${uid()}`, requestNo,
@@ -219,7 +223,7 @@ function RequestForm({ catalogueItem, onClose, onSubmit }: {
       dueDate: f.requiredDate, notes: '',
       createdBy: it.currentUser?.username || '', createdDate: today(), updatedDate: nowStr(),
     };
-    onSubmit(row);
+    try { await onSubmit(row); } finally { setSubmitting(false); }
   };
 
   return (
@@ -241,16 +245,17 @@ function RequestForm({ catalogueItem, onClose, onSubmit }: {
             <div className="form-group"><label className="form-label">Related application</label>
               <input className="form-input" value={f.relatedApp} onChange={e => setF({ ...f, relatedApp: e.target.value })} /></div>
             <div className="form-group"><label className="form-label">Related asset ref</label>
-              <input className="form-input" value={f.relatedAsset} onChange={e => setF({ ...f, relatedAsset: e.target.value })} /></div>
+              <input className="form-input" value={f.relatedAsset} onChange={e => setF({ ...f, relatedAsset: e.target.value })} list="it-request-assets" />
+              <datalist id="it-request-assets">{assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name} {asset.assetTag || ''}</option>)}</datalist></div>
           </div>
           <div className="form-group"><label className="form-label">Attachments</label>
             <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#13262D" /></div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
             Workflow: Submitted → Under Review → Pending Approval → Approved/Rejected → Assigned → In Progress → Fulfilled → Closed. Approved fulfilment generates exactly one tracked ticket.
           </div>
           <div className="form-actions">
             <button className="btn-cancel" onClick={onClose}>Cancel</button>
-            <button className="btn-submit" disabled={!valid} onClick={submit}>Submit Request</button>
+            <button className="btn-submit" disabled={!valid || submitting} onClick={submit}>Submit Request</button>
           </div>
         </div>
       </div>

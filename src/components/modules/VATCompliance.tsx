@@ -1,124 +1,46 @@
 'use client';
-
-import { useState, useEffect } from 'react';
-import { computeVATReturn, makeVATTransaction, computeVATAmount, round2, DEFAULT_VAT_RATE } from '@/lib/vat';
-import type { VATTransaction } from '@/types';
+import {useEffect,useState,type ReactNode} from 'react';
+import {apiJson} from '@/lib/api-client';
+import {EMIRATES,INVOICE_VAT_CODES,VAT_CODES} from '@/lib/vat-codes';
+import type {VATTransaction} from '@/types';
+import type {VATSettings,VATPaper,VATChecks} from '@/lib/vat-workpapers';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import ModuleSubNav from '@/components/ui/ModuleSubNav';
+import PageActionBar,{ActionSearch} from '@/components/ui/PageActionBar';
+import {financeReport,useFinanceReport} from '@/components/reports/FinanceReportDownloads';
+type Report=VATPaper['report'];
+type Bootstrap={settings:VATSettings;transactions:VATTransaction[];returns:VATPaper[];legacyReturns:Record<string,unknown>[];accounts:{id:string;code:string;name:string;type:string}[];canApprove:boolean;provider:{status:string;required:string[]};journals:{id:string;date:string;reference:string}[];audit:{id:string;date:string;actor:string;action:string;target:string}[]};
+const money=(n:number)=>Number.isFinite(n)?n.toLocaleString('en-AE',{minimumFractionDigits:2,maximumFractionDigits:2}):'Unavailable';
+const emptyChecks:VATChecks={sourceDocuments:false,customsAndReverseCharge:false,adjustments:false};
+function Field({label,children}:{label:string;children:ReactNode}){return <label className="form-group"><span className="form-label">{label}</span>{children}</label>}
+export default function VATCompliance({embedded=false}:{embedded?:boolean}={}){
+ const [data,setData]=useState<Bootstrap|null>(null),[settings,setSettings]=useState<VATSettings|null>(null),[tab,setTab]=useState('register'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[query,setQuery]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[report,setReport]=useState<Report|null>(null),[selected,setSelected]=useState(''),[checks,setChecks]=useState<VATChecks>(emptyChecks),[notes,setNotes]=useState(''),[filingReference,setFilingReference]=useState(''),[filedDate,setFiledDate]=useState(''),[edit,setEdit]=useState<VATTransaction|null>(null),[classification,setClassification]=useState({taxCode:'STANDARD',emirate:'',recoverablePercent:100,taxDate:'',evidenceReference:'',reason:''}),[invoiceId,setInvoiceId]=useState('');
+ const [showAdjustment,setShowAdjustment]=useState(false),[adjustment,setAdjustment]=useState({type:'Purchase',taxCode:'RCM',date:'',reference:'',customerSupplier:'',taxableAmount:0,vatRate:5,vatAmount:0,recoverablePercent:100,adjustment:0,emirate:'',journalEntryId:'',evidenceReference:'',reason:''});
+ const paper=data?.returns.find(p=>p.id===selected);
+ const shown=(data?.transactions||[]).filter(t=>JSON.stringify(t).toLowerCase().includes(query.toLowerCase()));
+ useFinanceReport(()=>financeReport('VAT Register',shown,[['Tax date','date'],['Reference','reference'],['Party','customerSupplier'],['Code','taxCode'],['Emirate','emirate'],['Net AED','taxableAmount'],['VAT AED','vatAmount'],['Recoverable VAT AED','recoverableVAT'],['Evidence','evidenceReference'],['Journal','journalEntryId']]),tab==='register');
+ const exportRows=report?[...report.boxes.map(b=>({...b,box:String(b.box)})),...report.emirates.map(e=>({box:'1 detail',label:e.emirate,amount:e.amount,vat:e.vat,adjustment:e.adjustment})),{box:'GL',label:'Posted output VAT',amount:0,vat:report.reconciliation.outputGL,adjustment:report.reconciliation.outputDifference},{box:'GL',label:'Posted recoverable input VAT',amount:0,vat:report.reconciliation.inputGL,adjustment:report.reconciliation.inputDifference}]:[];
+ useFinanceReport(()=>report?financeReport('VAT201 working paper — not an FTA filing',exportRows,[['Box','box'],['Description','label'],['Net AED','amount'],['VAT AED','vat'],['Adjustment / GL difference AED','adjustment']],{subtitle:`${paper?.periodStart||from} to ${paper?.periodEnd||to} · ${paper?.status||'Live preview'}`,meta:[{label:'Organisation',value:report.settings.legalName},{label:'TRN',value:report.settings.trn},{label:'Snapshot hash',value:report.hash}],notes:report.issues.length?report.issues:['Reconciled working paper. External filing is separate.']}):null,tab==='return');
 
-async function api(path: string, init?: RequestInit) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) }, ...init });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  return res.json();
-}
-
-export default function VATCompliance() {
-  const [tab, setTab] = useState<'tx' | 'return'>('tx');
-  const [transactions, setTransactions] = useState<VATTransaction[]>([]);
-  const [periodFrom, setPeriodFrom] = useState(new Date().toISOString().slice(0, 7) + '-01');
-  const [periodTo, setPeriodTo] = useState(new Date().toISOString().slice(0, 10));
-  const [newTx, setNewTx] = useState<Partial<VATTransaction> & { vatRate: number }>({ type: 'Sale', vatRate: DEFAULT_VAT_RATE });
-  const [vatReturn, setVatReturn] = useState<any>(null);
-  const [msg, setMsg] = useState('');
-
-  useEffect(() => { load(); }, []);
-
-  async function load() {
-    try {
-      const txs = await api('/api/vat?action=list&table=vat_transactions');
-      setTransactions(txs || []);
-    } catch { setMsg('Failed to load VAT transactions'); }
-  }
-
-  async function saveTx() {
-    try {
-      const tx = makeVATTransaction({
-        id: `VAT-${Date.now()}`,
-        date: newTx.date || new Date().toISOString().slice(0, 10),
-        type: newTx.type as 'Sale' | 'Purchase',
-        reference: newTx.reference || '',
-        customerSupplier: newTx.customerSupplier || '',
-        taxableAmount: Number(newTx.taxableAmount) || 0,
-        vatRate: newTx.vatRate as 0 | 5,
-      });
-      await api('/api/vat', { method: 'POST', body: JSON.stringify({ action: 'create-transaction', table: 'vat_transactions', data: tx }) });
-      setMsg('Transaction saved');
-      setNewTx({ type: 'Sale', vatRate: DEFAULT_VAT_RATE });
-      load();
-    } catch { setMsg('Failed to save transaction'); }
-  }
-
-  async function computeReturn() {
-    try {
-      const data = await api(`/api/vat?action=compute-return&from=${periodFrom}&to=${periodTo}`);
-      setVatReturn(data);
-    } catch { setMsg('Failed to compute VAT return'); }
-  }
-
-  return (
-    <div className="p-4">
-      <ModuleHeader moduleId="vat" />
-      <div className="flex gap-2 mb-4">
-        <button onClick={() => setTab('tx')} className={`px-4 py-2 rounded border ${tab === 'tx' ? 'bg-blue-600 text-white' : 'bg-gray-100'}`}>Transactions</button>
-        <button onClick={() => setTab('return')} className={`px-4 py-2 rounded border ${tab === 'return' ? 'bg-blue-600 text-white' : 'bg-gray-100'}`}>VAT Return</button>
-      </div>
-      {msg && <div className="mb-3 text-sm text-green-700">{msg}</div>}
-
-      {tab === 'tx' && (
-        <>
-          <h3 className="font-semibold mb-2">VAT Transactions</h3>
-          <div className="grid grid-cols-4 gap-2 mb-4">
-            <select className="border p-2 rounded" value={newTx.type} onChange={e => setNewTx({ ...newTx, type: e.target.value as 'Sale' | 'Purchase' })}>
-              <option value="Sale">Sale</option>
-              <option value="Purchase">Purchase</option>
-            </select>
-            <input className="border p-2 rounded" type="date" value={newTx.date || ''} onChange={e => setNewTx({ ...newTx, date: e.target.value })} />
-            <input className="border p-2 rounded" placeholder="Reference" value={newTx.reference || ''} onChange={e => setNewTx({ ...newTx, reference: e.target.value })} />
-            <input className="border p-2 rounded" placeholder="Customer / Supplier" value={newTx.customerSupplier || ''} onChange={e => setNewTx({ ...newTx, customerSupplier: e.target.value })} />
-            <input className="border p-2 rounded" type="number" placeholder="Taxable amount" value={newTx.taxableAmount || ''} onChange={e => setNewTx({ ...newTx, taxableAmount: Number(e.target.value) })} />
-            <select className="border p-2 rounded" value={newTx.vatRate} onChange={e => setNewTx({ ...newTx, vatRate: Number(e.target.value) as 0 | 5 })}>
-              <option value={5}>5% Standard</option>
-              <option value={0}>0% Zero-rated</option>
-            </select>
-            <button className="bg-green-600 text-white px-4 py-2 rounded" onClick={saveTx}>Add</button>
-          </div>
-          <table className="w-full border-collapse border border-gray-300">
-            <thead><tr className="bg-gray-200"><th className="border p-2">Date</th><th className="border p-2">Type</th><th className="border p-2">Reference</th><th className="border p-2">Party</th><th className="border p-2">Taxable</th><th className="border p-2">VAT</th><th className="border p-2">Total</th></tr></thead>
-            <tbody>
-              {transactions.map(t => (
-                <tr key={t.id}><td className="border p-2">{t.date}</td><td className="border p-2">{t.type}</td><td className="border p-2">{t.reference}</td><td className="border p-2">{t.customerSupplier}</td><td className="border p-2">{t.taxableAmount.toLocaleString()}</td><td className="border p-2">{t.vatAmount.toLocaleString()}</td><td className="border p-2">{t.totalAmount.toLocaleString()}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-
-      {tab === 'return' && (
-        <>
-          <h3 className="font-semibold mb-2">VAT Return</h3>
-          <div className="gap-2 mb-4">
-            <input className="border p-2 rounded" type="date" value={periodFrom} onChange={e => setPeriodFrom(e.target.value)} />
-            <input className="border p-2 rounded" type="date" value={periodTo} onChange={e => setPeriodTo(e.target.value)} />
-            <button className="bg-blue-600 text-white px-4 py-2 rounded" onClick={computeReturn}>Compute Return</button>
-          </div>
-          {vatReturn && (
-            <>
-            <table className="w-full border-collapse border border-gray-300">
-              <tbody>
-                <tr><td className="border p-2 font-semibold">Standard-rated sales</td><td className="border p-2">{vatReturn.standardRatedSales.toLocaleString()}</td></tr>
-                <tr><td className="border p-2 font-semibold">Zero-rated sales</td><td className="border p-2">{vatReturn.zeroRatedSales.toLocaleString()}</td></tr>
-                <tr><td className="border p-2 font-semibold">Total sales</td><td className="border p-2">{vatReturn.totalSales.toLocaleString()}</td></tr>
-                <tr><td className="border p-2 font-semibold">Standard-rated purchases</td><td className="border p-2">{vatReturn.standardRatedPurchases.toLocaleString()}</td></tr>
-                <tr><td className="border p-2 font-semibold">Total purchases</td><td className="border p-2">{vatReturn.totalPurchases.toLocaleString()}</td></tr>
-                <tr className="bg-gray-100"><td className="border p-2 font-semibold">Output VAT</td><td className="border p-2">{vatReturn.outputVAT.toLocaleString()}</td></tr>
-                <tr className="bg-gray-100"><td className="border p-2 font-semibold">Input VAT</td><td className="border p-2">{vatReturn.inputVAT.toLocaleString()}</td></tr>
-                <tr className="bg-green-50"><td className="border p-2 font-semibold">Net VAT payable</td><td className="border p-2 font-bold">{vatReturn.netVAT.toLocaleString()}</td></tr>
-              </tbody>
-            </table>
-            <p className="mt-2 text-sm text-gray-600">{vatReturn.summary}</p>
-            </>
-          )}
-        </>
-      )}
-    </div>
-  );
+ async function load(){const next=await apiJson<Bootstrap>('/api/vat');setData(next);setSettings(next.settings);return next;}
+ useEffect(()=>{load().catch(e=>setError(e.message));},[]);
+ async function run(action:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
+ async function mutate(body:object){await apiJson('/api/vat',{method:'POST',body:JSON.stringify(body)});await load();setNotice('Saved.');}
+ async function workflow(action:string){await mutate({action,id:paper?.id,version:paper?.version,from,to,checks,notes,filingReference,filedDate});const next=await load();const current=paper?next.returns.find(p=>p.id===paper.id):next.returns[0];if(current){setSelected(current.id);setReport(current.report);setChecks(current.checks);}}
+ function openPaper(p:VATPaper){setSelected(p.id);setReport(p.report);setChecks(p.checks);setFrom(p.periodStart);setTo(p.periodEnd);setTab('return');setNotes('');}
+ return <div>{!embedded&&<ModuleHeader moduleId="vat"/>}<ModuleSubNav label="VAT views" tabs={[{id:'register',label:'VAT Register'},{id:'return',label:'VAT201 & Reconciliation'},{id:'history',label:'Return History'},{id:'settings',label:'VAT Settings'},{id:'provider',label:'E-invoicing'}]} active={tab} onSelect={setTab}/>
+ <PageActionBar>{tab==='register'&&<ActionSearch value={query} onChange={setQuery} placeholder="Search invoice, party or tax code"/>}{tab==='register'&&<button className="btn-sm btn-outline" onClick={()=>setShowAdjustment(true)}>Record evidenced adjustment</button>}<button className="btn-sm btn-outline" disabled={busy} onClick={()=>run(async()=>{await load();setNotice('Refreshed.');})}>Refresh</button></PageActionBar>
+ {error&&<p role="alert" style={{color:'#b42318'}}>{error}</p>}{notice&&<p role="status">{notice}</p>}{!data&&!error&&<p>Loading VAT records…</p>}
+ {data&&tab==='register'&&<><p>Posted invoice lines and reviewed adjustments. Receipts, payments and LPOs do not create a second VAT entry.</p><div style={{overflowX:'auto'}}><table className="data-table"><thead><tr>{['Tax date','Reference / party','Tax code','Net AED','VAT AED','Recoverable AED','Review'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{shown.map(t=><tr key={t.id}><td>{t.date}</td><td>{t.reference}<br/><small>{t.customerSupplier}</small></td><td>{t.taxCode||'Needs review'}</td><td>{money(t.taxableAmount)}</td><td>{money(t.vatAmount)}</td><td>{t.type==='Purchase'?money(t.recoverableVAT??0):'—'}</td><td>{t.reviewRequired?'Needs review':'Reviewed'}{!t.id.includes(':REV:')&&(!t.taxCode||INVOICE_VAT_CODES.some(c=>c.value===t.taxCode))&&<button className="btn-sm btn-outline" disabled={busy} onClick={()=>{setEdit(t);setClassification({taxCode:t.taxCode||'STANDARD',emirate:t.emirate||'',recoverablePercent:t.recoverablePercent??100,taxDate:t.date,evidenceReference:t.evidenceReference||'',reason:''});}}>Review tax fields</button>}</td></tr>)}</tbody></table>{!shown.length&&<p>No posted tax transactions match this search.</p>}</div></>}
+ {data&&tab==='return'&&<><div className="fin-filters"><Field label="Period start"><input type="date" className="form-input" value={from} onChange={e=>{setFrom(e.target.value);setSelected('');setReport(null);}}/></Field><Field label="Period end"><input type="date" className="form-input" value={to} onChange={e=>{setTo(e.target.value);setSelected('');setReport(null);}}/></Field><button className="btn-sm btn-outline" disabled={busy||!from||!to} onClick={()=>run(async()=>{setSelected('');setReport(await apiJson<Report>(`/api/vat?action=compute-return&from=${from}&to=${to}`));})}>Reconcile period</button><button className="btn-sm btn-primary" disabled={busy||!from||!to||!!paper} onClick={()=>run(()=>workflow('prepare'))}>Prepare draft</button></div>
+ {report&&<><h3>{paper?`${paper.status} · Version ${paper.version}`:'Live working paper'}</h3><p>Output VAT: AED {money(report.outputVAT)} · Recoverable input VAT: AED {money(report.inputVAT)} · Net: AED {money(report.netVAT)}</p><div style={{overflowX:'auto'}}><table className="data-table"><thead><tr><th>Box</th><th>Description</th><th>Net AED</th><th>VAT AED</th><th>Adjustment AED</th></tr></thead><tbody>{report.boxes.map(b=><tr key={b.box}><td>{b.box}</td><td>{b.label}</td><td>{money(b.amount)}</td><td>{money(b.vat)}</td><td>{money(b.adjustment)}</td></tr>)}</tbody></table></div><h3>Standard-rated supplies by Emirate</h3><table className="data-table"><thead><tr><th>Emirate</th><th>Net AED</th><th>VAT AED</th></tr></thead><tbody>{report.emirates.map(e=><tr key={e.emirate}><td>{e.emirate}</td><td>{money(e.amount)}</td><td>{money(e.vat)}</td></tr>)}</tbody></table><h3>Ledger reconciliation</h3><table className="data-table"><thead><tr><th>Tax account</th><th>Posted ledger AED</th><th>Difference AED</th></tr></thead><tbody><tr><td>Output VAT</td><td>{money(report.reconciliation.outputGL)}</td><td>{money(report.reconciliation.outputDifference)}</td></tr><tr><td>Recoverable input VAT</td><td>{money(report.reconciliation.inputGL)}</td><td>{money(report.reconciliation.inputDifference)}</td></tr></tbody></table>
+ {report.issues.length?<div role="status"><h3>Resolve before approval ({report.issues.length})</h3><ul>{report.issues.map(i=><li key={i}>{i}</li>)}</ul></div>:<p>Ledger amounts reconcile. Complete the evidence review before submitting.</p>}
+ {paper&&<section style={{marginTop:20}}><h3>Review and approval</h3><p>Prepared by {paper.preparedBy}{paper.approvedBy?` · Approved by ${paper.approvedBy}`:''}. Approval requires a different finance manager.</p>{(['sourceDocuments','customsAndReverseCharge','adjustments'] as const).map((key,i)=><label key={key} style={{display:'block',margin:'10px 0'}}><input type="checkbox" disabled={paper.status!=='Draft'||busy} checked={checks[key]} onChange={e=>setChecks({...checks,[key]:e.target.checked})}/> {['Source invoices, tax dates, Emirate allocations and recovery evidence reviewed','Customs imports, reverse charge and tourist refund evidence reviewed (including none applicable)','Adjustments, credit notes, late documents and required separate corrections reviewed'][i]}</label>)}<Field label="Review / reopen reason"><textarea className="form-input" value={notes} onChange={e=>setNotes(e.target.value)}/></Field><div className="fin-filters">{paper.status==='Draft'&&<><button className="btn-sm btn-outline" disabled={busy} onClick={()=>run(()=>workflow('refresh'))}>Refresh source data</button><button className="btn-sm btn-primary" disabled={busy||report.issues.length>0} onClick={()=>run(()=>workflow('submit'))}>Submit for approval</button></>}{paper.status==='In Review'&&data.canApprove&&<button className="btn-sm btn-primary" disabled={busy} onClick={()=>run(()=>workflow('approve'))}>Approve reconciled return</button>}{['In Review','Approved'].includes(paper.status)&&data.canApprove&&<button className="btn-sm btn-outline" disabled={busy} onClick={()=>run(()=>workflow('reopen'))}>Return to draft</button>}</div>{paper.status==='Approved'&&data.canApprove&&<><p>File separately in EmaraTax. This action records evidence of external filing; it does not submit to the FTA.</p><Field label="EmaraTax filing reference"><input className="form-input" value={filingReference} onChange={e=>setFilingReference(e.target.value)}/></Field><Field label="External filing date"><input type="date" className="form-input" value={filedDate} onChange={e=>setFiledDate(e.target.value)}/></Field><button className="btn-sm btn-primary" disabled={busy} onClick={()=>run(()=>workflow('record-filing'))}>Record external filing</button></>}{paper.status==='Filed'&&<p>External filing reference: {paper.filingReference} · {paper.filedDate}. This snapshot is locked.</p>}</section>}</>}
+ {!report&&<p>Select the exact FTA-assigned period, then reconcile. No return period is assumed.</p>}</>}
+ {data&&tab==='history'&&<><table className="data-table"><thead><tr><th>Period</th><th>Status</th><th>Prepared by</th><th>Net AED</th><th>Open</th></tr></thead><tbody>{data.returns.map(p=><tr key={p.id}><td>{p.periodStart} – {p.periodEnd}</td><td>{p.status}</td><td>{p.preparedBy}</td><td>{money(p.report.netVAT)}</td><td><button className="btn-sm btn-outline" onClick={()=>openPaper(p)}>Open workpaper</button></td></tr>)}</tbody></table>{!data.returns.length&&<p>No reviewed VAT workpapers yet.</p>}{data.legacyReturns.length>0&&<><h3>Retained legacy returns</h3><p>Historical records are read-only and do not have the new reconciliation snapshot. Previously filed periods remain locked.</p><table className="data-table"><thead><tr><th>Period</th><th>Status</th><th>Net VAT AED</th><th>Filed date</th></tr></thead><tbody>{data.legacyReturns.map((r,i)=><tr key={String(r.id||i)}><td>{String(r.periodStart||'—')} – {String(r.periodEnd||'—')}</td><td>{String(r.status||'Unknown')}</td><td>{r.netVAT==null?'Unavailable':money(Number(r.netVAT))}</td><td>{String(r.filedAt||'—')}</td></tr>)}</tbody></table></>}<h3>VAT audit trail</h3><table className="data-table"><thead><tr><th>Date</th><th>User</th><th>Action</th></tr></thead><tbody>{data.audit.map(a=><tr key={a.id}><td>{a.date}</td><td>{a.actor}</td><td>{a.action}</td></tr>)}</tbody></table></>}
+ {data&&settings&&tab==='settings'&&<><h3>UAE VAT registration</h3><p>The supplied TRN is prefilled. Verify it against your registration certificate; this screen does not verify FTA registration.</p><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:16}}>{(['legalName','trn','periodStart','periodEnd','dueDate'] as const).map((key,i)=><Field key={key} label={['Legal organisation name','VAT TRN','Assigned period start','Assigned period end','Assigned due date'][i]}><input className="form-input" type={i>=2?'date':'text'} value={settings[key]} onChange={e=>setSettings({...settings,[key]:e.target.value})}/></Field>)}{(['outputAccountId','inputAccountId'] as const).map((key,i)=><Field key={key} label={i===0?'Output VAT ledger account':'Recoverable input VAT ledger account'}><select className="form-select" value={settings[key]} onChange={e=>setSettings({...settings,[key]:e.target.value})}><option value="">Select account</option>{data.accounts.filter(a=>a.type===(i===0?'Liability':'Asset')).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select></Field>)}</div><label style={{display:'block',margin:'12px 0'}}><input type="checkbox" checked={settings.registrationConfirmed} onChange={e=>setSettings({...settings,registrationConfirmed:e.target.checked})}/> Legal name and TRN checked against registration certificate</label><label style={{display:'block',margin:'12px 0'}}><input type="checkbox" checked={settings.periodConfirmed} onChange={e=>setSettings({...settings,periodConfirmed:e.target.checked})}/> Period and due date checked against the assigned EmaraTax return</label><button className="btn-sm btn-primary" disabled={busy||!data.canApprove} onClick={()=>run(()=>mutate({action:'settings',data:settings}))}>Save VAT configuration</button></>}
+ {data&&tab==='provider'&&<><h3>{data.provider.status}</h3><p>Live transmission is disabled. No accredited provider has been selected or connected.</p><ol>{data.provider.required.map(r=><li key={r}>{r}</li>)}</ol><p><a href="https://mof.gov.ae/en/about-us/initiatives/einvoicing/einvoicing-accredited-service-providers-asps/" target="_blank" rel="noreferrer">Official accredited provider list</a></p><Field label="Posted customer invoice"><select className="form-select" value={invoiceId} onChange={e=>setInvoiceId(e.target.value)}><option value="">Select invoice</option>{[...new Map(data.transactions.filter(t=>t.sourceTable==='customer_invoices'&&!t.id.includes(':REV:')).map(t=>[t.invoiceId,t])).values()].map(t=><option key={t.invoiceId} value={t.invoiceId}>{t.reference} · {t.customerSupplier}</option>)}</select></Field><button className="btn-sm btn-outline" disabled={busy||!invoiceId} onClick={()=>run(async()=>{await mutate({action:'stage-invoice',invoiceId});setNotice('Internal preview staged. Nothing was sent to a provider or the FTA.');})}>Stage internal invoice preview</button><p>This preview is not a PINT-AE document or an accredited-provider submission.</p></>}
+ {showAdjustment&&<div className="modal-overlay"><div className="modal finance-entry-form" style={{maxWidth:720,maxHeight:'85vh',overflowY:'auto'}} role="dialog" aria-modal="true" aria-label="Evidenced VAT adjustment"><h3>Record evidenced VAT adjustment</h3>{error&&<p role="alert" style={{color:'#b42318'}}>{error}</p>}<p>Use an existing posted journal for reverse charge, customs or an evidenced correction. This does not create a payment, invoice or accounting journal.</p><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12}}><Field label="Type"><select className="form-select" value={adjustment.type} onChange={e=>setAdjustment({...adjustment,type:e.target.value})}><option>Purchase</option><option>Sale</option></select></Field><Field label="Tax code"><select className="form-select" value={adjustment.taxCode} onChange={e=>setAdjustment({...adjustment,taxCode:e.target.value})}>{VAT_CODES.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></Field>{(['date','reference','customerSupplier','taxableAmount','vatRate','recoverablePercent','adjustment','evidenceReference','reason'] as const).map((key,i)=><Field key={key} label={['Tax date','Unique adjustment reference','Party','Signed net amount AED','VAT rate (0 or 5)','Recoverable input VAT %','VAT201 adjustment column AED (standard-rated only)','Evidence reference','Reason and tax treatment'][i]}><input className="form-input" type={key==='date'?'date':['taxableAmount','vatRate','recoverablePercent','adjustment'].includes(key)?'number':'text'} value={adjustment[key]} onChange={e=>setAdjustment({...adjustment,[key]:['taxableAmount','vatRate','recoverablePercent','adjustment'].includes(key)?Number(e.target.value):e.target.value})}/></Field>)}{adjustment.taxCode==='TOURIST_REFUND'&&<Field label="Negative VAT refund AED"><input className="form-input" type="number" value={adjustment.vatAmount} onChange={e=>setAdjustment({...adjustment,vatAmount:Number(e.target.value)})}/></Field>}<Field label="Supply Emirate"><select className="form-select" value={adjustment.emirate} onChange={e=>setAdjustment({...adjustment,emirate:e.target.value})}><option value="">Select if applicable</option>{EMIRATES.map(e=><option key={e}>{e}</option>)}</select></Field><Field label="Existing posted journal"><select className="form-select" value={adjustment.journalEntryId} onChange={e=>setAdjustment({...adjustment,journalEntryId:e.target.value})}><option value="">Select posted journal</option>{data?.journals.map(j=><option key={j.id} value={j.id}>{j.date} · {j.reference}</option>)}</select></Field></div><div className="fin-filters"><button className="btn-sm btn-primary" disabled={busy} onClick={()=>run(async()=>{await mutate({action:'create-adjustment',data:adjustment});setShowAdjustment(false);setReport(null);})}>Save evidenced adjustment</button><button className="btn-sm btn-outline" disabled={busy} onClick={()=>setShowAdjustment(false)}>Cancel</button></div></div></div>}
+ {edit&&<div className="modal-overlay"><div className="modal finance-entry-form" style={{maxWidth:680}} role="dialog" aria-modal="true" aria-label="Review VAT classification"><h3>Review tax fields · {edit.reference}</h3>{error&&<p role="alert" style={{color:'#b42318'}}>{error}</p>}<p>Amounts remain tied to the posted invoice. Changing input recovery may require a separate posted ledger reclassification before reconciliation can pass.</p><Field label="Tax classification"><select className="form-select" value={classification.taxCode} onChange={e=>setClassification({...classification,taxCode:e.target.value})}>{INVOICE_VAT_CODES.filter(c=>edit.vatRate===5?c.value==='STANDARD':c.value!=='STANDARD').map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></Field><Field label="Tax date"><input type="date" className="form-input" value={classification.taxDate} onChange={e=>setClassification({...classification,taxDate:e.target.value})}/></Field>{edit.type==='Sale'&&<Field label="Supply Emirate"><select className="form-select" value={classification.emirate} onChange={e=>setClassification({...classification,emirate:e.target.value})}><option value="">Select Emirate</option>{EMIRATES.map(e=><option key={e}>{e}</option>)}</select></Field>}{edit.type==='Purchase'&&<Field label="Recoverable VAT %"><input type="number" min="0" max="100" className="form-input" value={classification.recoverablePercent} onChange={e=>setClassification({...classification,recoverablePercent:Number(e.target.value)})}/></Field>}<Field label="Invoice / evidence reference"><input className="form-input" value={classification.evidenceReference} onChange={e=>setClassification({...classification,evidenceReference:e.target.value})}/></Field><Field label="Review reason"><textarea className="form-input" value={classification.reason} onChange={e=>setClassification({...classification,reason:e.target.value})}/></Field><div className="fin-filters"><button className="btn-sm btn-primary" disabled={busy} onClick={()=>run(async()=>{await mutate({action:'classify',id:edit.id,version:edit.metadataVersion||0,data:classification});setEdit(null);setReport(null);})}>Save reviewed classification</button><button className="btn-sm btn-outline" disabled={busy} onClick={()=>setEdit(null)}>Cancel</button></div></div></div>}
+ </div>;
 }

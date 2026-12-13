@@ -93,18 +93,18 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
         title="Yearly Attendance"
         subtitle={`${year} annual report · generated ${new Date().toISOString().slice(0, 10)}${dept ? ` · ${dept}` : ''}${q ? ` · filter "${q}"` : ''} · employee-days`}
       >
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onYearChange(year - 1)}>← {year - 1}</button>
-        <select className="form-input" style={{ width: 90, fontSize: 11, padding: '4px 8px' }} value={year} onChange={e => onYearChange(Number(e.target.value))}>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onYearChange(year - 1)}>← {year - 1}</button>
+        <select className="form-input" style={{ width: 90, fontSize: 12, padding: '4px 8px' }} value={year} onChange={e => onYearChange(Number(e.target.value))}>
           {Array.from({ length: 7 }, (_, i) => new Date().getFullYear() - 6 + i + 1).filter(y => y <= new Date().getFullYear()).map(y => <option key={y} value={y}>{y}</option>)}
         </select>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onYearChange(year + 1)} disabled={year >= new Date().getFullYear()}>Next →</button>
-        <select className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onYearChange(year + 1)} disabled={year >= new Date().getFullYear()}>Next →</button>
+        <select className="form-input" style={{ width: 150, fontSize: 12, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">All departments</option>
           {deptNames.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
-        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('yearly', `${year}-01-01`, `${year}-12-31`))}>⭳ Excel</button>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length}
+        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('yearly', `${year}-01-01`, `${year}-12-31`))}>⭳ Excel</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length}
           onClick={() => { void exportPdf(
             [['Year', 'Year'], ['Generated On', 'Generated On'], ['Employee ID', 'Employee ID'], ['Employee', 'Employee'], ['Department', 'Department'], ['Expected Days', 'Working Days Expected'], ['Present Days', 'Present Days'], ['Late Days', 'Late Days'], ['Absent Days', 'Absent Days'], ['Half Days', 'Half Days'], ['Leave Days', 'Approved Leave Days'], ['Hours', 'Total Working Hours'], ['OT Hours', 'Approved Overtime Hours'], ['Attendance %', 'Attendance %']]
               .map(([h, k]) => ({ header: h, key: k })),
@@ -113,7 +113,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
         </button>
       </ViewHeader>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div className="att-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
         <KpiCard label="Active Employees" value={activeCount} sub="current payroll" tone="ocean" />
         <KpiCard label="Present Employee-Days" value={whole.presentEmployeeDays} tone="teal" />
         <KpiCard label="Late Employee-Days" value={whole.lateEmployeeDays} tone="gold" />
@@ -125,7 +125,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
         <KpiCard label="Annual Attendance %" value={`${whole.attendancePct}%`} sub="of expected employee-days" wide tone="sand" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+      <div className="att-analysis-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">January–December employee-days</div>
           <GroupedBars labels={byMonth.map(m => m.label)} height={170} series={[
@@ -146,7 +146,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
       <div className="card" style={{ padding: 12, marginBottom: 14 }}>
         <div className="card-title">Department-wise annual attendance</div>
         <div className="table-wrap" style={{ boxShadow: 'none' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr style={{ borderBottom: '2px solid var(--border)' }}>{['Department', 'Employees', 'Present+Late', 'Absent', 'Hours', 'OT h', 'Avg Att %'].map(h => <th key={h} style={col}>{h}</th>)}</tr></thead>
             <tbody>
               {byDept.map(d => (
@@ -168,7 +168,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
       <div className="card" style={{ padding: 12, marginBottom: 14 }}>
         <div className="card-title">Annual employee summary — click a row for the full history</div>
         <div className="table-wrap" style={{ boxShadow: 'none' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ borderBottom: '2px solid var(--border)' }}>
                 {['Employee', 'ID', 'Department', 'Expected', 'Present', 'Late', 'Absent', 'Half', 'Leave', 'Hours', 'OT h', 'Att %'].map(h => <th key={h} style={col}>{h}</th>)}
@@ -206,7 +206,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
             <button className="btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setDrill('')}>Close</button>
           </div>
           <div className="table-wrap" style={{ boxShadow: 'none', maxHeight: 360, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ borderBottom: '2px solid var(--border)', position: 'sticky', top: 0, background: 'var(--card)' }}>{['Date', 'Check In', 'Check Out', 'Worked', 'Overtime', 'Status'].map(h => <th key={h} style={col}>{h}</th>)}</tr></thead>
               <tbody>
                 {drillHistory.map(d => (
@@ -227,7 +227,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
       )}
 
       {canCorrect && (
-        <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
           Drill-down shows every stored day of {year} — past days without punches are marked Absent; today and future days never are. Corrections happen in the Daily or Calendar views.
         </div>
       )}

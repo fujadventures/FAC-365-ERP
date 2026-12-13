@@ -41,14 +41,15 @@ describe('Responsive Layout - ManagerDashboard', () => {
     expect(screen.getByTestId('organization-manager-dashboard')).toBeInTheDocument();
   });
 
-  it('keeps the hero, command row and filter panel as the first three surfaces', async () => {
+  it('keeps one action line: filters, refresh and exports inside the same panel', async () => {
     asManager();
     const { container } = render(<ManagerDashboard />);
     await screen.findByText('Departments needing attention');
     const root = screen.getByTestId('organization-manager-dashboard');
     expect(root.querySelector('header.hero')).not.toBeNull();
-    expect(root.querySelector('.command-row .command-actions')).not.toBeNull();
     expect(root.querySelector('section.filter-panel')).not.toBeNull();
+    expect(root.querySelector('section.filter-panel .command-actions')).not.toBeNull();
+    expect(root.querySelector('.command-row')).toBeNull();
     expect(container.querySelectorAll('.filter-panel label').length).toBeGreaterThanOrEqual(2);
   });
 
@@ -59,7 +60,7 @@ describe('Responsive Layout - ManagerDashboard', () => {
     const grid = document.querySelector('.metric-grid.manager-priority-kpis');
     expect(grid).not.toBeNull();
     expect(grid!.querySelectorAll(':scope > button.metric').length).toBe(6);
-    expect(document.querySelector('.metric-grid.secondary-metrics')!.querySelectorAll(':scope > button.metric').length).toBe(16);
+    expect(document.querySelector('.metric-grid.secondary-metrics')!.querySelectorAll(':scope > button.metric').length).toBe(12);
   });
 
   it('lays out the manager summary in two columns inside the first view', async () => {

@@ -147,10 +147,9 @@ export default function RangersView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Rangers & Field Operations</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Reuses ERP employee records. Assign inspections, maintenance, patrols and investigations with field evidence.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Reuses ERP employee records. Assign inspections, maintenance, patrols and investigations with field evidence.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('ranger-workload', rangers, r => ({ Ranger: r.rangerNo, Name: r.name, Designation: r.designation, Region: r.region, Status: r.status, Assignments: assignments.filter(a => a.rangerId === r.id).length, Open: assignments.filter(a => a.rangerId === r.id && ['Assigned', 'Accepted', 'In Progress'].includes(a.status)).length }))}>Export CSV</button>
           {tab === 'rangers' ? <button className="btn-submit" onClick={() => setRangerForm({ mode: 'new' })}>+ New Ranger</button>
             : <button className="btn-submit" onClick={() => setAssignForm({ mode: 'new' })}>+ New Assignment</button>}
         </div>
@@ -183,21 +182,21 @@ export default function RangersView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Ranger', 'Employee', 'Designation', 'Region', 'Certification', 'Schedule', 'Availability', 'Assignments', 'Status', ''].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Ranger', 'Employee', 'Designation', 'Region', 'Certification', 'Schedule', 'Availability', 'Assignments', 'Status', ''].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {rPaged.map(r => {
                     const days = daysUntil(r.certificationExpiry);
                     const own = assignments.filter(a => a.rangerId === r.id);
                     return (
-                      <tr key={r.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                        <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{r.rangerNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{r.name}</div></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{r.empId || '—'}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{r.designation}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{r.region}</td>
-                        <td style={{ padding: 6, fontSize: 11, color: days !== null && days <= 30 ? '#A32A22' : undefined }}>{r.certificationExpiry || '—'}{days !== null && days <= 30 ? ` (${days < 0 ? 'expired' : `${days}d`})` : ''}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{r.workSchedule}</td>
+                      <tr key={r.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                        <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{r.rangerNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.name}</div></td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{r.empId || '—'}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{r.designation}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{r.region}</td>
+                        <td style={{ padding: 6, fontSize: 12, color: days !== null && days <= 30 ? '#A32A22' : undefined }}>{r.certificationExpiry || '—'}{days !== null && days <= 30 ? ` (${days < 0 ? 'expired' : `${days}d`})` : ''}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{r.workSchedule}</td>
                         <td style={{ padding: 6 }}><EvBadge s={r.availability} /></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{own.length} total · {own.filter(a => ['Assigned', 'Accepted', 'In Progress'].includes(a.status)).length} open</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{own.length} total · {own.filter(a => ['Assigned', 'Accepted', 'In Progress'].includes(a.status)).length} open</td>
                         <td style={{ padding: 6 }}><EvBadge s={r.status} /></td>
                         <td style={{ padding: 6, whiteSpace: 'nowrap' }}><button className="btn-sm" onClick={() => setRangerForm({ mode: 'edit', row: r })}>Edit</button></td>
                       </tr>
@@ -215,18 +214,18 @@ export default function RangersView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Assignment', 'Ranger', 'Destination', 'Type', 'Linked record', 'Scheduled', 'Status', 'Labour', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Assignment', 'Ranger', 'Destination', 'Type', 'Linked record', 'Scheduled', 'Status', 'Labour', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {aPaged.map(a => (
-                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{a.assignmentNo}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.rangerName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.type}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.refType ? `${a.refType}: ${a.refId}` : '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.scheduledDate} {a.startTime || ''}</td>
+                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.assignmentNo}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.rangerName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.type}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.refType ? `${a.refType}: ${a.refId}` : '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.scheduledDate} {a.startTime || ''}</td>
                       <td style={{ padding: 6 }}><EvBadge s={a.status} /></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.labourHours || 0}h</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.labourHours || 0}h</td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         {a.status === 'Assigned' && <button className="btn-sm" onClick={() => updateStatus(a, 'Accepted')}>Accept</button>}
                         {a.status === 'Accepted' && <button className="btn-sm" onClick={() => updateStatus(a, 'In Progress')}>Start</button>}

@@ -1,0 +1,420 @@
+'use client';
+
+import { useEffect } from 'react';
+
+export default function MarketingPage() {
+  useEffect(() => {
+    // Load the skill's system scripts
+    const loadScripts = async () => {
+      // Load system.js for nav, tabs, highlights, effects, fragments, moments
+      const systemScript = document.createElement('script');
+      systemScript.type = 'module';
+      systemScript.src = '/assets/system.js';
+      document.body.appendChild(systemScript);
+
+      const motionScript = document.createElement('script');
+      motionScript.type = 'module';
+      motionScript.src = '/assets/motion/motion.js';
+      document.body.appendChild(motionScript);
+
+      const layoutScript = document.createElement('script');
+      layoutScript.type = 'module';
+      layoutScript.src = '/assets/layout/layout.js';
+      document.body.appendChild(layoutScript);
+
+      const diagramsScript = document.createElement('script');
+      diagramsScript.type = 'module';
+      diagramsScript.src = '/assets/diagrams/mount.js';
+      document.body.appendChild(diagramsScript);
+
+      // Add entrance class for hero animation
+      document.documentElement.classList.add('m-enter');
+      setTimeout(() => document.documentElement.classList.add('m-enter-done'), 700);
+
+      // Add moments guard
+      document.documentElement.classList.add('mo-js');
+      setTimeout(() => document.documentElement.classList.add('mo-safe'), 2500);
+    };
+
+    loadScripts();
+
+    return () => {
+      // Cleanup on unmount
+      document.documentElement.classList.remove('m-enter', 'm-enter-done', 'mo-js', 'mo-safe');
+    };
+  }, []);
+
+  return (
+    <html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="arrow" data-motion>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>FAC ERP: Enterprise ERP for Adventure Tourism</title>
+        <meta name="description" content="FAC ERP manages Finance, HR, Assets, Operations and Survey/CX for Fujairah Adventures. Bilingual, Microsoft 365 integrated, runs on your infrastructure." />
+
+        {/* Open Graph */}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="FAC ERP: Enterprise ERP for Adventure Tourism" />
+        <meta property="og:description" content="FAC ERP manages Finance, HR, Assets, Operations and Survey/CX for Fujairah Adventures. Bilingual, Microsoft 365 integrated, runs on your infrastructure." />
+        <meta property="og:image" content="/share.jpg" />
+        <meta name="twitter:card" content="summary_large_image" />
+
+        {/* Icons & Theme */}
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <meta name="theme-color" content="#f7f9f8" />
+        {/* <link rel="canonical" href="https://fac-erp.example/"> */}
+
+        {/* Page type metas */}
+        <meta name="site-kind" content="software" />
+        <meta name="page-type" content="software" />
+
+        {/* Fonts & Stylesheets */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+        <link rel="stylesheet" href="/assets/system.css" />
+        <link rel="stylesheet" href="/assets/ui/cards.css" />
+        <link rel="stylesheet" href="/assets/motion/motion.css" />
+        <link rel="stylesheet" href="/assets/backgrounds/backgrounds.css" />
+        <link rel="stylesheet" href="/assets/layout/layout.css" />
+        <link rel="stylesheet" href="/assets/icons/icon.css" />
+
+        {/* UI Fragment stylesheets - only include what we use */}
+        <link rel="stylesheet" href="/assets/ui/base.css" />
+        <link rel="stylesheet" href="/assets/ui/panel/fragment.css" />
+        <div className="panel" data-fx="grain-gradient" data-fx-seed="21">
+                      <div className="stage stage--fade-b">
+                        <div className="at-rise fit" style={{ '--fit-max': '400px', '--ax': 'max(24px, 50% - 200px)', '--ay': '48px', '--ay-sm': '16px' }} data-ui-loop>
+                          <div className="ui ui-panel ui-chat" data-ui="chat">
+                            <div className="ui-head">
+                              <span className="ui-agent" aria-hidden="true"></span>
+                              <div className="ui-title">Finance Bot</div>
+                              <span className="ui-chat__online">Online</span>
+                              <span className="ui-spacer"></span>
+                            </div>
+                            <div className="ui-chat__body">
+                              <div className="ui-chat__day">Today, 9:41</div>
+                              <div className="ui-msg ui-msg--me" data-chat-q>
+                                <span className="ui-msg__text">Show Q4 variance for Fleet Maintenance</span>
+                              </div>
+                              <div className="ui-msg ui-msg--bot" data-chat-a>
+                                <span className="ui-agent ui-msg__av" aria-hidden="true"></span>
+                                <span className="ui-msg__col">
+                                  <span className="ui-chat__typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                                  <span className="ui-chat__answer">Fleet Maintenance: AED 340K spent vs AED 288K budget (+18%). Top drivers: engine overhauls (3), tyre replacements (12). Want me to draft a reallocation memo?</span>
+                                  <span className="ui-chat__srcs">
+                                    <span className="ui-chat__src">
+                                      <svg className="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>
+                                      Ledger Q4-2026
+                                    </span>
+                                  </span>
+                                </span>
+                              </div>
+                            </div>
+                            <div className="ui-chat__input">
+                              <span className="ui-chat__ph">Write a message</span>
+                              <span className="ui-chat__send" aria-hidden="true">
+                                <svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+
+                  {/* Card 2: HR & Training - with files UI fragment */}
+                  <article className="card card--row card--open span-6">
+                    <h3>Manages people &amp; certifications</h3>
+                    <p>Shift scheduling, leave workflow, training matrix with expiry alerts, bilingual contracts, Emirates ID integration.</p>
+                    <div className="panel">
+                      <div className="ui ui-panel ui-files" data-ui="files" role="img" aria-label="HR documents: contracts, certifications, leave forms">
+                        <div className="ui-head">
+                          <h4>HR Documents</h4>
+                          <span className="ui-files__count">23 files</span>
+                        </div>
+                        <div className="ui-files__list">
+                          <article className="ui-file">
+                            <svg className="ui-file__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>
+                            <div className="ui-file__info">
+                              <span className="ui-file__name">Guide_Certification_Arabic.pdf</span>
+                              <span className="ui-file__meta">Updated 2 hours ago · 2.4 MB</span>
+                            </div>
+                            <span className="ui-file__tag ui-file__tag--valid">Valid</span>
+                          </article>
+                          <article className="ui-file">
+                            <svg className="ui-file__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>
+                            <div className="ui-file__info">
+                              <span className="ui-file__name">Employment_Contract_Template_EN.docx</span>
+                              <span className="ui-file__meta">Updated yesterday · 156 KB</span>
+                            </div>
+                            <span className="ui-file__tag ui-file__tag--draft">Draft</span>
+                          </article>
+                          <article className="ui-file">
+                            <svg className="ui-file__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>
+                            <div className="ui-file__info">
+                              <span className="ui-file__name">First_Aid_Expiry_Report.xlsx</span>
+                              <span className="ui-file__meta">Updated 3 days ago · 48 KB</span>
+                            </div>
+                            <span className="ui-file__tag ui-file__tag--expiring">3 expiring</span>
+                          </article>
+                          <article className="ui-file">
+                            <svg className="ui-file__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>
+                            <div className="ui-file__info">
+                              <span className="ui-file__name">Leave_Balance_Dec2026.xlsx</span>
+                              <span className="ui-file__meta">Updated today · 32 KB</span>
+                            </div>
+                            <span className="ui-file__tag">Current</span>
+                          </article>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+              <div className="grid">
+                {/* Card 3: Destination & Exploration - with kanban UI fragment */}
+                <article className="card card--row card--open span-6">
+                  <h3>Runs destinations &amp; field ops</h3>
+                  <p>Site permits, guide assignments, capacity planning, exploration reports with geotagged photos — all offline-capable.</p>
+                  <div className="panel">
+                    <div className="ui ui-panel ui-kanban" data-ui="kanban" role="img" aria-label="Destination pipeline: Permit Review, Guide Assigned, Ready, Active">
+                      <div className="ui-kanban__cols">
+                        <div className="ui-kanban__col">
+                          <div className="ui-kanban__head"><span>Permit Review</span><span className="ui-kanban__count">4</span></div>
+                          <div className="ui-kanban__cards">
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Jebel Hafeet Trail</span><span className="ui-kanban__meta">Permit pending · 3 days</span></div>
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Wadi Wurayah Access</span><span className="ui-kanban__meta">EIA submitted</span></div>
+                          </div>
+                        </div>
+                        <div className="ui-kanban__col">
+                          <div className="ui-kanban__head"><span>Guide Assigned</span><span className="ui-kanban__count">6</span></div>
+                          <div className="ui-kanban__cards">
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Hajar Mountains Trek</span><span className="ui-kanban__meta">Ahmed · 12 guests</span></div>
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Coastal Kayak Tours</span><span className="ui-kanban__meta">Fatima · 8 guests</span></div>
+                          </div>
+                        </div>
+                        <div className="ui-kanban__col">
+                          <div className="ui-kanban__head"><span>Ready to Launch</span><span className="ui-kanban__count">3</span></div>
+                          <div className="ui-kanban__cards">
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Desert Camping</span><span className="ui-kanban__meta">Permit approved · Jan 15</span></div>
+                          </div>
+                        </div>
+                        <div className="ui-kanban__col">
+                          <div className="ui-kanban__head"><span className="is-on">Active Now</span><span className="ui-kanban__count">2</span></div>
+                          <div className="ui-kanban__cards">
+                            <div className="ui-kanban__card"><span className="ui-kanban__title">Sunrise Hike</span><span className="ui-kanban__meta">Omar · 6/10 capacity</span></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
+                {/* Card 4: Survey & CX - with panel UI fragment */}
+                <article className="card card--row card--open span-6">
+                  <h3>Measures guest experience</h3>
+                  <p>Drag-drop builder, logic branching, multilingual public pages, real-time analytics, PDF reports — zero external dependencies.</p>
+                  <div className="panel panel--inset" role="img" aria-label="Survey builder: question types, logic rules, preview pane">
+                    <div className="stage">
+                      <div className="at-rise fit">
+                        <div className="ui ui-panel" data-ui="panel" aria-hidden="true">
+                          <div className="ui-head">
+                            <h4>Post-Adventure Survey</h4>
+                            <span className="d-chip">Published</span>
+                          </div>
+                          <div className="ui-panel__body">
+                            <div className="d-note__line"><i>✓</i><span>12 questions · 3 logic branches</span></div>
+                            <div className="d-note__line"><i>✓</i><span>En/Ar · RTL support</span></div>
+                            <div className="d-note__line"><i>✓</i><span>247 responses · 4.7/5 avg</span></div>
+                            <div className="d-note__line"><i>✓</i><span>PDF report generated</span></div>
+                            <div className="d-bar" style={{ '--v': '94%', '--d-accent': '#06525c' }}><i></i></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* INTEGRATIONS SECTION - with diagram card */}
+          <section className="section" id="integrations" aria-labelledby="integrations-h">
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="integrations-h">Integrated Where You Work. <span className="muted">Microsoft 365, identity, and your infrastructure.</span></h2>
+              </div>
+              <div className="grid">
+                <article className="card card--row card--open span-8">
+                  <h3>Microsoft 365 native</h3>
+                  <p>Entra ID (Azure AD) authentication, Outlook mail relay, Teams notifications, SharePoint document sync, Excel export — all configured in Super-Admin console.</p>
+                  <div className="panel" data-diagram="hub-lanes" data-diagram-labels='{"hub":"FAC ERP","lanes":["Entra ID","Outlook/Exchange","Teams","SharePoint","Excel/PowerBI"],"pulses":["auth","mail","notify","sync","export"]}' role="img" aria-label="Diagram: FAC ERP hub with five lanes to Microsoft 365 services, pulses showing data flow"></div>
+                </article>
+                <article className="card card--row card--open span-4">
+                  <h3>Self-hosted, your data</h3>
+                  <p>Runs on your Windows/Linux server. SQLite database (sql.js), Node.js runtime. No cloud vendor lock-in. Backup/restore via CLI or scheduled tasks.</p>
+                  <ul style={{marginTop:'12px',lineHeight:'1.8'}}>
+                    <li>🔐 Entra ID / SAML / OIDC</li>
+                    <li>📧 SMTP (Office 365, SendGrid, custom)</li>
+                    <li>💾 SQLite file + automated backups</li>
+                    <li>🐳 Docker or bare-metal</li>
+                    <li>📊 Health endpoint + watchdog</li>
+                  </ul>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* SECURITY SECTION */}
+          <section className="section" id="security" aria-labelledby="security-h">
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="security-h">Security Posture. <span className="muted">Hardened defaults, operator actions documented.</span></h2>
+              </div>
+              <div className="grid">
+                <article className="card card--row card--open span-6">
+                  <h3>Fixed in codebase</h3>
+                  <p className="t-small" style={{lineHeight:'1.9'}}>
+                    ✓ No credentials in client bundles<br/>
+                    ✓ bcrypt hashes server-only<br/>
+                    ✓ RBAC on /api/data (payroll, finance, HR)<br/>
+                    ✓ CSRF tokens bound to account<br/>
+                    ✓ 12h access / 30d refresh tokens<br/>
+                    ✓ DOMPurify on all rich text<br/>
+                    ✓ /api/seed guarded by env flags
+                  </p>
+                </article>
+                <article className="card card--row card--open span-6">
+                  <h3>Operator actions needed</h3>
+                  <p className="t-small" style={{lineHeight:'1.9'}}>
+                    ✓ Rotate default passwords (admin123/123456)<br/>
+                    ✓ Set TOKEN_SECRET, CSRF_SECRET in prod<br/>
+                    ✓ Configure Caddy + TLS (setup-duckdns.ps1)<br/>
+                    ✓ Enable nightly backups (install-scheduled-tasks.ps1)<br/>
+                    ✓ Review localStorage data scope<br/>
+                    ✓ Run npm audit on deploy
+                  </p>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* DEPLOYMENT SECTION */}
+          <section className="section" id="deploy" aria-labelledby="deploy-h">
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="deploy-h">Production Ready. <span className="muted">One command builds, one script runs it.</span></h2>
+              </div>
+              <div className="grid">
+                <article className="card card--row card--open span-6">
+                  <h3>Build &amp; start</h3>
+                  <pre className="ui ui-panel" style={{fontFamily:'var(--font-mono)',fontSize:'13px',lineHeight:'1.7',padding:'16px',overflow:'auto'}}><code>{`npm run build        # Next.js static export
+npm run start        # 0.0.0.0:3404
+# or use the launcher:
+.\run-erp-3404.ps1 -Rebuild`}</code></pre>
+                </article>
+                <article className="card card--row card--open span-6">
+                  <h3>Public HTTPS via Caddy</h3>
+                  <pre className="ui ui-panel" style={{fontFamily:'var(--font-mono)',fontSize:'13px',lineHeight:'1.7',padding:'16px',overflow:'auto'}}><code>{`# Run once (elevated):
+.\setup-duckdns.ps1
+# Installs Caddy on 80/443
+# DuckDNS auto-renewal
+# Port 3404 scoped to LAN`}</code></pre>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* QUOTE-STAT MOMENT SECTION - word-highlight moment */}
+          <section className="section" id="proof" aria-labelledby="proof-h" data-moment="word-highlight">
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="proof-h">What the Operations Director Said.</h2>
+              </div>
+              <div className="grid fill">
+                <figure className="quote span-8">
+                  <blockquote className="mo-word-highlight">
+                    "We used to chase approvals across WhatsApp and Excel.
+                    Now the workflow is in the system, bilingual, auditable.
+                    The Survey module alone saved us three headcount."
+                  </blockquote>
+                  <div className="person">
+                    <img src="/assets/photos/person-omar.jpg" alt="Omar Al Zarooni" width="40" height="40" />
+                    <span>
+                      <span className="person__name">Omar Al Zarooni</span>
+                      <span className="person__role">Operations Director, Fujairah Adventures</span>
+                    </span>
+                  </div>
+                </figure>
+                <div className="stat-aside span-3 start-10">
+                  <p className="t-stat" data-m-count>340+</p>
+                  <p className="t-small muted">Active users across 12 departments</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* LINE-CARRIES-COLOUR MOMENT SECTION */}
+          <section className="section" id="architecture" aria-labelledby="arch-h" data-moment="line-carries-colour">
+            <div className="wrap">
+              <div className="section-head">
+                <h2 id="arch-h">Architecture: Two Apps, One Browser.</h2>
+              </div>
+              <div className="grid">
+                <article className="card card--row card--open span-6">
+                  <h3>Main ERP (/) </h3>
+                  <p>Single-page app driven by ERPContext. Role-based module visibility. LocalStorage for operational data (surveys, marketing, training, assets).</p>
+                </article>
+                <article className="card card--row card--open span-6">
+                  <h3>Super-Admin (/super-admin)</h3>
+                  <p>Separate session, server-authenticated. Manages users, roles, menus, departments, workflows, settings. SQLite on server (data/erp.db).</p>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* FOOTER.CLOSING */}
+          <footer className="footer closing" id="contact" aria-labelledby="close-h">
+            <div className="wrap">
+              <div className="closing__cta close--type">
+                <div className="section-head">
+                  <h2 id="close-h">Start your 30-day free trial</h2>
+                  <p>Deploy on your infrastructure. Full access to all 12 modules. Migration support included.</p>
+                </div>
+                <a className="btn btn--primary btn--xl btn--wide" href="/">Start free trial<svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path className="m-arrow__stem" d="M1 6h8"/><path className="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+              </div>
+              <div className="closing__links">
+                <div className="grid">
+                  <div className="span-4 stack-4">
+                    <a className="nav__logo" href="#top"><span className="mark" data-mark="arc" aria-hidden="true"></span>FAC ERP</a>
+                    <p className="footer__lede">Enterprise ERP for adventure tourism. Built for Fujairah Adventures.</p>
+                  </div>
+                  <div className="span-2 footer__col"><h3>Product</h3><ul><li><a href="#modules">Modules</a></li><li><a href="#integrations">Integrations</a></li><li><a href="#security">Security</a></li><li><a href="#deploy">Deployment</a></li></ul></div>
+                  <div className="span-2 footer__col"><h3>Company</h3><ul><li><a href="/">Fujairah Adventures</a></li><li><a href="#">Careers</a></li><li><a href="#">Press</a></li></ul></div>
+                  <div className="span-2 footer__col"><h3>Resources</h3><ul><li><a href="#">Documentation</a></li><li><a href="#">API Reference</a></li><li><a href="#">Status</a></li></ul></div>
+                  <div className="span-2 footer__col"><h3>Legal</h3><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="#contact">Contact</a></li></ul></div>
+                </div>
+                <div className="footer__legal">
+                  <span>&copy; 2026 Fujairah Adventures &nbsp; <a href="privacy.html">Privacy</a> &nbsp; <a href="terms.html">Terms</a></span>
+                  <div className="socials">
+                    <a href="https://x.com/fujairahadventures" aria-label="X (Twitter)"><svg className="icon-mono" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 9.72H19.76l-5.455-6.29-6.08 6.97H4.613l9.19-10.56L2.25 2.25h3.43l6.31 7.24-2.99 3.43h3.69z"/></svg></a>
+                    <a href="https://linkedin.com/company/fujairah-adventures" aria-label="LinkedIn"><svg className="icon-mono" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
+                  </div>
+                  <a className="credits" href="credits.html">Photographs via Wikimedia Commons, Unsplash</a>
+                </div>
+              </div>
+            </div>
+          </footer>
+        </main>
+
+        {/* Scripts - loaded at end of body */}
+        <script type="module" src="/assets/system.js"></script>
+        <script type="module" src="/assets/motion/motion.js"></script>
+        <script type="module" src="/assets/layout/layout.js"></script>
+        <script type="module" src="/assets/diagrams/mount.js"></script>
+      </body>
+    </html>
+  );
+}

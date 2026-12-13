@@ -13,8 +13,8 @@ import 'server-only';
  * prefers the environment value over the hash below.
  */
 export const LEGACY_PASSWORD_HASHES: Record<string, string> = {
-  admin: '$2b$12$G6pMv/hGIQmmvj.AvpHNlOo3t/3pHGd3OHtyNeDUR92R4QCSJKjNO',
-  'omar.zain': '$2b$12$4pO7Zo3ddBvQQo4DV15Rw.eo4kmxfHaARXSslcWsJgGnDvABdqmPO',
+  admin: '$2b$12$eLKB42HD6Zju0uUfnCQsI.UgbzJauI0hs.T.BBxki0IDm8CjDm7E6',
+  'omar.zain': '$2b$12$eLKB42HD6Zju0uUfnCQsI.UgbzJauI0hs.T.BBxki0IDm8CjDm7E6',
   'mozoun.ak': '$2b$12$XUiMLPKN1RZKYhxgxNeM5eMRQfIWEmKuK6TdlJyz3IFodE48tkkLC',
   shorouq: '$2b$12$S8R3VsWiOQPWof2N4xbmnOajaf3v8xZPfj2XAI2zIudwzHJRcA89a',
   bainah: '$2b$12$XlNK4sBnp4aA1EgeK5wSJuCzZDMOFiR78oFRKh56LJCdTIeCKldTG',

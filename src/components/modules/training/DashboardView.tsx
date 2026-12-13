@@ -1,8 +1,9 @@
 'use client';
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import React from 'react';
 import * as Sh from '../training/shared';
 import { DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { Button } from '@/components/ui/FAC360Buttons';
 
 
 export default function DashboardView({ datasets, setTab }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -17,12 +18,47 @@ export default function DashboardView({ datasets, setTab }: { datasets: Sh.Train
   }, {});
   const nationalityTotal = d.students.rows.length;
 
+  /* ─── Shell attention list + navigation from live records ─── */
+  const pendingItems: PendingItem[] = [
+    ...d.logbook.rows.filter(l => l.status === 'Submitted' || l.status === 'In Review').slice(0, 2).map(l => ({
+      id: `lb-${l.id}`, title: `${l.studentName} · ${l.courseName}`, refNo: l.id,
+      owner: l.studentName, submitted: l.activityDate, status: l.status,
+      onClick: () => setTab('logbook'),
+    })),
+    ...d.certificates.rows.filter(c => c.status === 'Pending').slice(0, 2).map(c => ({
+      id: `cert-${c.id}`, title: `${c.studentName} · ${c.courseName}`, refNo: c.number,
+      owner: c.studentName, due: c.expiryDate, status: c.status,
+      onClick: () => setTab('certificates'),
+    })),
+    ...d.invoices.rows.filter(i => i.outstanding > 0).slice(0, 1).map(i => ({
+      id: `inv-${i.id}`, title: `${i.invoiceNo} · ${i.studentName}`, refNo: i.invoiceNo,
+      owner: i.studentName, due: i.dueDate, status: i.status,
+      onClick: () => setTab('finance'),
+    })),
+  ];
+
+  const quickActions: DashboardAction[] = [
+    { label: 'Courses', onClick: () => setTab('courses'), primary: true, tone: 'teal' },
+    { label: 'Students', onClick: () => setTab('students') },
+    { label: 'Logbook', onClick: () => setTab('logbook'), tone: 'orange' },
+    { label: 'Assessments', onClick: () => setTab('assessments'), tone: 'green' },
+    { label: 'Certificates', onClick: () => setTab('certificates') },
+    { label: 'Reports', onClick: () => setTab('reports') },
+  ];
+
   return (
     <DashboardSurface><div>
-      <DepartmentKpiDeck department="Training" sources={{courses:d.courses.rows,students:d.students.rows,logbook:d.logbook.rows,sessions:[...d.classroom.rows,...d.practical.rows],assessments:d.assessments.rows,invoices:d.invoices.rows,certificates:d.certificates.rows}}/>
+      <EnterpriseDashboard
+        department="Training"
+        sources={{courses:d.courses.rows,students:d.students.rows,logbook:d.logbook.rows,sessions:[...d.classroom.rows,...d.practical.rows],assessments:d.assessments.rows,invoices:d.invoices.rows,certificates:d.certificates.rows}}
+        scope="Current module records"
+        description="Training manages courses, learners, practical logbooks, assessments and certifications. All figures come from the live training datasets."
+        pending={pendingItems}
+        quickActions={quickActions}
+      />
       {(hasCourses || hasLogbook || hasStudents) && <MoreAnalysis>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 12 }}>
-        {hasStudents && <Sh.Panel title="Student nationalities" action={<button className="btn-sm" onClick={() => setTab('reports')}>Full report →</button>}>
+        {hasStudents && <Sh.Panel title="Student nationalities" action={<Button size="sm" onClick={() => setTab('reports')}>Full report →</Button>}>
           {([
             ['Emirati', 'UAE nationals (Emirati)', '#005172'],
             ['GCC', 'GCC nationals', '#006B97'],
@@ -33,7 +69,7 @@ export default function DashboardView({ datasets, setTab }: { datasets: Sh.Train
             const value = nationalityCounts[key] || 0;
             const pct = nationalityTotal ? Math.round((value / nationalityTotal) * 100) : 0;
             return (
-              <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', fontSize: 11 }}>
+              <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', fontSize: 12 }}>
                 <span style={{ flex: 1 }}>{label}</span>
                 <div style={{ width: 70, height: 5, background: 'rgba(0,0,0,0.06)', borderRadius: 3, overflow: 'hidden' }}>
                   <div style={{ width: `${pct}%`, height: '100%', background: color }} />
@@ -42,7 +78,7 @@ export default function DashboardView({ datasets, setTab }: { datasets: Sh.Train
               </div>
             );
           })}
-          <div style={{ borderTop: '1px dashed var(--border)', marginTop: 4, paddingTop: 4, fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ borderTop: '1px dashed var(--border)', marginTop: 4, paddingTop: 4, fontSize: 12, color: 'var(--text-sub)' }}>
             {nationalityTotal} registered students
           </div>
         </Sh.Panel>}
@@ -89,3 +125,4 @@ export default function DashboardView({ datasets, setTab }: { datasets: Sh.Train
     </div></DashboardSurface>
   );
 }
+

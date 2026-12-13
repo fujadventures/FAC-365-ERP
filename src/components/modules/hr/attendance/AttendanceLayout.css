@@ -1,0 +1,33 @@
+/* Attendance-only layout. Punch processing, policy and exports are unchanged. */
+.fac-attendance{min-width:0;display:flex;flex-direction:column;gap:16px}
+.att-navigation-surface{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:12px 14px}
+.att-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.att-navigation .tab-bar{border:0;background:transparent;padding:0;margin:0;flex-wrap:wrap}
+.att-navigation-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.att-navigation-actions>span{order:3;flex-basis:100%;text-align:end}
+.att-view-header{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--border)}
+.att-view-header>.att-view-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 1 auto;min-width:0}
+#content .att-view-header .section-label{border:0;padding:0;margin:0!important;font-size:14px;color:var(--text-main);letter-spacing:0;text-transform:none}
+.att-view-header .section-label::before,.att-view-header .section-label::after{display:none}
+.att-view-controls input,.att-view-controls select{background:var(--card-bg);min-height:36px;max-width:100%}
+#content .fac-attendance .att-summary-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px!important;margin-bottom:0!important}
+.fac-attendance .att-analysis-grid{gap:16px!important;align-items:stretch!important;min-width:0}
+#content .fac-attendance .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px!important;padding:18px!important;box-shadow:0 2px 8px rgb(19 38 45 / 3%);min-width:0;margin-bottom:0!important}
+#content .fac-attendance .card-title{background:none;border:0;box-shadow:none;padding:0;margin:0 0 14px;border-radius:0;font-size:14px;font-weight:600;line-height:1.5}
+.fac-attendance .placeholder{box-shadow:none;border:1px dashed var(--card-border);border-radius:10px;background:var(--card-bg);font-size:12px}
+.fac-attendance .table-wrap{min-width:0;max-width:100%;box-shadow:none!important;border-radius:10px!important}
+.fac-attendance .att-view-controls button{white-space:nowrap}
+@media(max-width:1100px){.att-view-header>.att-view-controls{flex:1 1 100%}.att-navigation-actions{justify-content:flex-start}.att-navigation-actions>span{text-align:start}}
+@media(max-width:720px){
+  #content .fac-attendance .att-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .fac-attendance .att-analysis-grid{grid-template-columns:minmax(0,1fr)!important}
+  .att-navigation{align-items:stretch}.att-navigation .tab-bar{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .att-navigation .tab-item{padding:7px!important;justify-content:center}
+  .att-view-controls input,.att-view-controls select{flex:1 1 140px;width:auto!important;min-width:0}
+  .att-navigation-actions{width:100%}
+  #content .fac-attendance .card{padding:14px!important}
+}
+
+/* Defeat legacy card-title pill styling without affecting other modules. */
+#content .fac-attendance.fac-attendance .card-title{background:transparent!important;border-radius:0!important;box-shadow:none!important;padding:0!important;min-height:0!important}
+#content .fac-attendance .att-navigation .tab-item{min-height:34px;font-size:12px;padding:7px 12px}

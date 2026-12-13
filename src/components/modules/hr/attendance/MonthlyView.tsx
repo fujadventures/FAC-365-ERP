@@ -97,21 +97,21 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
   return (
     <>
       <ViewHeader title="Monthly Attendance" subtitle={`${MONTHS[Number(month.split('-')[1]) - 1]} ${month.split('-')[0]} · employee-days — a single employee working 20 days counts as 20 days, not 1`} >
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onMonthChange(shiftMonth(month, -1))}>← Prev</button>
-        <select className="form-input" style={{ width: 120, fontSize: 11, padding: '4px 8px' }} value={Number(month.split('-')[1])} onChange={e => onMonthChange(isoMonth(new Date(Number(month.split('-')[0]), Number(e.target.value) - 1, 1)))}>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onMonthChange(shiftMonth(month, -1))}>← Prev</button>
+        <select className="form-input" style={{ width: 120, fontSize: 12, padding: '4px 8px' }} value={Number(month.split('-')[1])} onChange={e => onMonthChange(isoMonth(new Date(Number(month.split('-')[0]), Number(e.target.value) - 1, 1)))}>
           {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
-        <select className="form-input" style={{ width: 74, fontSize: 11, padding: '4px 8px' }} value={Number(month.split('-')[0])} onChange={e => onMonthChange(isoMonth(new Date(Number(e.target.value), Number(month.split('-')[1]) - 1, 1)))}>
+        <select className="form-input" style={{ width: 74, fontSize: 12, padding: '4px 8px' }} value={Number(month.split('-')[0])} onChange={e => onMonthChange(isoMonth(new Date(Number(e.target.value), Number(month.split('-')[1]) - 1, 1)))}>
           {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 4 + i).map(y => <option key={y} value={y}>{y}</option>)}
         </select>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onMonthChange(shiftMonth(month, 1))}>Next →</button>
-        <select className="form-input" style={{ width: 140, fontSize: 11, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onMonthChange(shiftMonth(month, 1))}>Next →</button>
+        <select className="form-input" style={{ width: 140, fontSize: 12, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">All departments</option>
           {deptNames.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
-        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('monthly', from, to))}>⭳ Excel</button>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length}
+        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('monthly', from, to))}>⭳ Excel</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length}
           onClick={() => { void exportPdf(
             [['Month', 'Month'], ['Employee ID', 'Employee ID'], ['Employee', 'Employee'], ['Department', 'Department'], ['Expected Days', 'Expected Days'], ['Present Days', 'Present Days'], ['Late Days', 'Late Days'], ['Absent Days', 'Absent Days'], ['Half Days', 'Half Days'], ['Leave Days', 'Leave Days'], ['Worked Hours', 'Worked Hours'], ['Overtime Hours', 'Overtime Hours'], ['Attendance %', 'Attendance %']]
               .map(([h, k]) => ({ header: h, key: k })),
@@ -120,7 +120,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
         </button>
       </ViewHeader>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div className="att-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
         <KpiCard label="Present Employee-Days" value={whole.presentEmployeeDays} tone="teal" />
         <KpiCard label="Late Employee-Days" value={whole.lateEmployeeDays} tone="gold" />
         <KpiCard label="Absent Employee-Days" value={whole.absentEmployeeDays} tone="red" />
@@ -131,7 +131,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
         <KpiCard label="Attendance %" value={`${whole.attendancePct}%`} sub="of expected employee-days" wide tone="sand" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+      <div className="att-analysis-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">Month-over-month trend</div>
           <StackedLine labels={momTrend.labels} series={[
@@ -144,7 +144,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">Department comparison (avg attendance %)</div>
           <div className="table-wrap" style={{ boxShadow: 'none', maxHeight: 220, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ borderBottom: '2px solid var(--border)' }}>{['Department', 'Present', 'Late', 'Absent', 'Leave', 'Hours', 'Att %'].map(h => <th key={h} style={col}>{h}</th>)}</tr></thead>
               <tbody>
                 {byDept.map(d => (
@@ -165,7 +165,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
       </div>
 
       <div className="table-wrap">
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ borderBottom: '2px solid var(--border)' }}>
               {['Employee', 'ID', 'Department', 'Expected', 'Present', 'Late', 'Absent', 'Half', 'Leave', 'Pending CO', 'Hours', 'OT h', 'Att %'].map(h => <th key={h} style={col}>{h}</th>)}
@@ -194,7 +194,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
         {!emps.length && <EmptyState title={`No attendance records for ${MONTHS[Number(month.split('-')[1]) - 1]} ${month.split('-')[0]}`} hint="Historical years are supported — pick an earlier year above." />}
       </div>
       {canCorrect && (
-        <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 6 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
           Employee-day counts are derived from the shared attendance engine and update after any audited correction.
         </div>
       )}

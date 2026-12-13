@@ -90,7 +90,7 @@ function SettingField({ def, readOnly }: { def: SettingDef; readOnly: boolean })
             disabled={!loaded || !dirty} onClick={commit}>Save</button>
         )}
       </div>
-      <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 3 }}>{def.hint}{!loaded ? ' · loading…' : ''}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 3 }}>{def.hint}{!loaded ? ' · loading…' : ''}</div>
     </div>
   );
 }
@@ -118,7 +118,7 @@ export default function SettingsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Management Settings</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Module configuration is stored centrally in <code>event_settings</code> and shared by every user.
             {readOnly ? ' You have read-only access.' : ''}
           </div>
@@ -148,21 +148,21 @@ export default function SettingsView() {
         ))}
 
         <Panel title="Data footprint">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 11 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontSize: 12 }}>
             {Object.entries(auditCounts).map(([k, v]) => (
               <div key={k} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', padding: '3px 0' }}>
                 <span style={{ color: 'var(--text-sub)' }}>{k}</span><strong>{v}</strong>
               </div>
             ))}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
             All Event Management datasets are stored in the shared ERP database (`data/erp.db`) through `/api/data`.
             No duplicate employee, vendor, asset or user records are created by this module.
           </div>
         </Panel>
 
         <Panel title="Governance">
-          <ul style={{ fontSize: 10.5, color: 'var(--text-sub)', lineHeight: 1.8, margin: '0 0 0 16px' }}>
+          <ul style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.8, margin: '0 0 0 16px' }}>
             <li>Approval decisions are server-enforced and recorded immutably.</li>
             <li>Segregation of duties blocks self-approval on every record type.</li>
             <li>Significant records use soft delete and retain their history.</li>

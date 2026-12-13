@@ -43,7 +43,7 @@ const GLASS_CARD = {
 
 const sc = (s: string) => s === 'Approved' ? '#2E6B4F' : s === 'Rejected' ? '#A32A22' : s === 'Submitted' ? '#C98A1B' : s === 'Returned' ? '#C46A35' : '#6B7280';
 
-/* statusBadge â†’ shared ui/Badge (single status-color map) */
+/* statusBadge → shared ui/Badge (single status-color map) */
 const statusBadge = (s: string) => <Badge status={s} />;
 
 const approvalSteps = ['Employee', 'Line Manager', 'Department Head', 'Finance', 'CEO / Director'];
@@ -283,8 +283,8 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                 { label: 'Pending Approval', value: String(filtered.filter(b => b.status === 'Submitted').length), color: '#C98A1B' },
               ].map(stat => (
                 <div data-inner-kpi key={stat.label} style={{ background: 'var(--card)', borderRadius: 10, padding: '10px 14px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderTop: `3px solid ${stat.color}` }}>
-                  <div data-metric-label style={{ fontSize: 9, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase' }}>{stat.label}</div>
-                  <div data-metric-value style={{ fontSize: 18, fontWeight: 800, color: stat.color, fontFamily: "'Poppins',sans-serif", marginTop: 2 }}>{stat.value}</div>
+                  <div data-metric-label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{stat.label}</div>
+                  <div data-metric-value style={{ fontSize: 18, fontWeight: 800, color: stat.color, marginTop: 2 }}>{stat.value}</div>
                 </div>
               ))}
             </div>
@@ -310,7 +310,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
             exportSection="Services Portal"
             emptyMessage={search || filterStatus ? 'No matching budgets found.' : 'No budgets yet. Use New Budget to create one.'}
           /> : filtered.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 0', fontSize: 12, color: '#8A8670' }}>
+            <div style={{ textAlign: 'center', padding: '40px 0', fontSize: 12, color: 'var(--fac-text-sub)' }}>
               {search || filterStatus ? 'No matching budgets found.' : 'No budgets yet. Click "+ New Budget" to create one.'}
             </div>
           ) : (
@@ -325,24 +325,24 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                   <div key={b.id} style={{ ...GLASS_CARD, padding: '14px 16px', cursor: 'pointer', borderTop: `3px solid ${sc(b.status)}`, display: 'flex', flexDirection: 'column', gap: 8 }} onClick={() => handleView(b)}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: '#8A8670', fontFamily: "'Poppins',sans-serif", letterSpacing: '0.3px' }}>{b.id}</div>
-                        <div style={{ fontSize: 14, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginTop: 1 }}>{b.title}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', letterSpacing: '0.3px' }}>{b.id}</div>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--fac-text)', marginTop: 1 }}>{b.title}</div>
                       </div>
                       {statusBadge(b.status)}
                     </div>
-                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 10.5, color: '#8A8670' }}>
-                      <span>ðŸ“… {b.year} Â· {b.period}</span>
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--fac-text-sub)' }}>
+                      <span>ðŸ“… {b.year} · {b.period}</span>
                       <span>ðŸ“‚ {b.type}</span>
                       <span>ðŸ“¦ {b.items.length} items</span>
                     </div>
                     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 10, color: '#8A8670', fontWeight: 600 }}>Total Budget</span>
-                      <span style={{ fontSize: 18, fontWeight: 900, color: sc(b.status), fontFamily: "'Poppins',sans-serif" }}>{fc(grandTotalOf(b))}</span>
+                      <span style={{ fontSize: 12, color: 'var(--fac-text-sub)', fontWeight: 600 }}>Total Budget</span>
+                      <span style={{ fontSize: 18, fontWeight: 900, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
                     </div>
                     {topCats.length > 0 && (
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         {topCats.map(([cat, amt]) => (
-                          <div key={cat} style={{ fontSize: 9, background: 'var(--row-hover)', borderRadius: 4, padding: '2px 8px', color: '#3C3625', fontWeight: 600 }}>
+                          <div key={cat} style={{ fontSize: 12, background: 'var(--row-hover)', borderRadius: 6, padding: '2px 8px', color: 'var(--fac-text)', fontWeight: 600 }}>
                             {cat}: {fc(amt)}
                           </div>
                         ))}
@@ -353,20 +353,20 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                         <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
                           {approvalSteps.slice(0, -1).map((s, i) => (
                             <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                              <div style={{ width: 18, height: 18, borderRadius: '50%', background: i <= approvedSteps ? sc('Approved') : '#E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: i <= approvedSteps ? '#fff' : '#9CA3AF', fontSize: 8, fontWeight: 700 }}>
-                                {i <= approvedSteps ? 'âœ“' : String(i + 1)}
+                              <div style={{ width: 18, height: 18, borderRadius: '50%', background: i <= approvedSteps ? sc('Approved') : '#E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: i <= approvedSteps ? '#fff' : '#9CA3AF', fontSize: 12, fontWeight: 700 }}>
+                                {i <= approvedSteps ? '✓' : String(i + 1)}
                               </div>
                               {i < approvalSteps.length - 2 && <div style={{ width: 10, height: 2, background: i < approvedSteps ? sc('Approved') : '#E5E7EB' }} />}
                             </div>
                           ))}
                         </div>
-                        <div style={{ fontSize: 9, color: '#8A8670', marginTop: 2 }}>Approval: {approvedSteps}/{totalSteps}</div>
+                        <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 2 }}>Approval: {approvedSteps}/{totalSteps}</div>
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 6, marginTop: 'auto', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                      <button className="btn-sm btn-ghost" style={{ fontSize: 9 }} onClick={e => { e.stopPropagation(); handleEdit(b); }}>âœ Edit</button>
+                      <button className="btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={e => { e.stopPropagation(); handleEdit(b); }}>âœ Edit</button>
                       {b.status === 'Submitted' && (
-                        <button className="btn-sm btn-ghost" style={{ fontSize: 9, color: '#2E6B4F' }} onClick={e => { e.stopPropagation(); handleView(b); }}>ðŸ‘ Review</button>
+                        <button className="btn-sm btn-ghost" style={{ fontSize: 12, color: '#2E6B4F' }} onClick={e => { e.stopPropagation(); handleView(b); }}>ðŸ‘ Review</button>
                       )}
                     </div>
                   </div>
@@ -393,8 +393,8 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
         <div style={{ ...GLASS_CARD, borderTop: `3px solid ${sc(b.status)}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>{b.title}</div>
-              <div style={{ fontSize: 10, color: '#8A8670', marginTop: 1 }}>{b.id} Â· {b.department} Â· {b.year}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--fac-text)' }}>{b.title}</div>
+              <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 1 }}>{b.id} · {b.department} · {b.year}</div>
             </div>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               {statusBadge(b.status)}
@@ -409,17 +409,17 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
               { label: 'Employee', value: b.employeeName }, { label: 'Manager', value: b.manager },
             ].map(m => (
               <div key={m.label} style={{ borderBottom: '1px solid var(--border)', padding: '4px 0' }}>
-                <div style={{ fontSize: 9, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase' }}>{m.label}</div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: '#3C3625' }}>{m.value}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{m.label}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text)' }}>{m.value}</div>
               </div>
             ))}
           </div>
 
           {/* Items */}
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginBottom: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 6 }}>Budget Items ({b.items.length})</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 6 }}>Budget Items ({b.items.length})</div>
             <div className="table-wrap">
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--table-head)' }}>
                     <th style={{ padding: '6px 8px', textAlign: 'left' }}>Code</th>
@@ -434,7 +434,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                   {b.items.map(item => (
                     <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '5px 8px', fontWeight: 600 }}>{item.code}</td>
-                      <td style={{ padding: '5px 8px' }}><span className={`badge ${item.category === 'Equipment' ? 'badge-blue' : item.category === 'Software' ? 'badge-green' : item.category === 'Training' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 9 }}>{item.category}</span></td>
+                      <td style={{ padding: '5px 8px' }}><span className={`badge ${item.category === 'Equipment' ? 'badge-blue' : item.category === 'Software' ? 'badge-green' : item.category === 'Training' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{item.category}</span></td>
                       <td style={{ padding: '5px 8px' }}>{item.name}</td>
                       <td style={{ padding: '5px 8px', textAlign: 'right' }}>{item.quantity} {item.unit}</td>
                       <td style={{ padding: '5px 8px', textAlign: 'right' }}>{fc(item.unitPrice)}</td>
@@ -450,12 +450,12 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>
             {CATEGORIES.filter(c => (byCat[c] || 0) > 0).map(c => (
               <div key={c} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', padding: '4px 0' }}>
-                <span style={{ fontSize: 10.5, color: '#8A8670' }}>{c}</span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#3C3625' }}>{fc(byCat[c] || 0)}</span>
+                <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{c}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)' }}>{fc(byCat[c] || 0)}</span>
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #3C3625', padding: '6px 0', gridColumn: '1 / -1' }}>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#3C3625' }}>Grand Total</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--fac-text)' }}>Grand Total</span>
               <span style={{ fontSize: 13, fontWeight: 800, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
             </div>
           </div>
@@ -463,18 +463,18 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
           {/* Justification */}
           {b.justification && (
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 4 }}>Business Justification</div>
-              <div style={{ fontSize: 11, color: '#3C3625', background: 'var(--row-hover)', borderRadius: 6, padding: 10 }} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(b.justification) }} />
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Business Justification</div>
+              <div style={{ fontSize: 12, color: 'var(--fac-text)', background: 'var(--row-hover)', borderRadius: 6, padding: 10 }} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(b.justification) }} />
             </div>
           )}
 
           {/* Documents */}
           {b.documents.length > 0 && (
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 4 }}>Supporting Documents ({b.documents.length})</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Supporting Documents ({b.documents.length})</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {b.documents.map((d, i) => (
-                  <a key={i} href={d.data} download={d.name} style={{ fontSize: 10, color: '#005172', fontWeight: 600, textDecoration: 'underline', padding: '2px 6px', background: 'var(--row-hover)', borderRadius: 4 }}>
+                  <a key={i} href={d.data} download={d.name} style={{ fontSize: 12, color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', padding: '2px 6px', background: 'var(--row-hover)', borderRadius: 6 }}>
                     {d.name}
                   </a>
                 ))}
@@ -485,16 +485,16 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
           {/* Approval log */}
           {b.approvalLog.length > 0 && (
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 4 }}>Approval History</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Approval History</div>
               {b.approvalLog.map((log, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D1FAE5' : log.action === 'Rejected' ? '#FEE2E2' : '#FFF3CD', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10 }}>
-                    {log.action === 'Approved' ? 'âœ“' : log.action === 'Rejected' ? 'âœ•' : 'â†©'}
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D1FAE5' : log.action === 'Rejected' ? '#FEE2E2' : '#FFF3CD', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                    {log.action === 'Approved' ? '✓' : log.action === 'Rejected' ? 'âœ•' : '←©'}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 600, color: '#3C3625' }}>{log.step} â€” {log.action} by {log.approver}</div>
-                    {log.comment && <div style={{ fontSize: 10, color: '#8A8670' }}>"{log.comment}"</div>}
-                    <div style={{ fontSize: 9, color: '#8A8670' }}>{log.date}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text)' }}>{log.step} — {log.action} by {log.approver}</div>
+                    {log.comment && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>"{log.comment}"</div>}
+                    <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{log.date}</div>
                   </div>
                 </div>
               ))}
@@ -523,36 +523,36 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
   return (
     <div className="module-content">
       {!noHeader && <ModuleHeader moduleId="budget-management" />}
-      <div style={{ ...GLASS_CARD, borderTop: '3px solid #005172' }}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif", marginBottom: 4 }}>
+      <div style={{ ...GLASS_CARD, borderTop: '3px solid var(--fac-primary)' }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--fac-text)', marginBottom: 4 }}>
           {editId ? 'Edit Budget' : 'New Budget Request'}
         </div>
-        <div style={{ fontSize: 10, color: '#8A8670', marginBottom: 12 }}>Fill in the details below. Items with calculations are automatic.</div>
+        <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 12 }}>Fill in the details below. Items with calculations are automatic.</div>
 
         {/* Budget Info */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 12 }}>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Budget Title</label><input className="form-input" style={{ fontSize: 11, padding: '6px 10px' }} placeholder="e.g. IT Infrastructure 2027" value={title} onChange={e => setTitle(e.target.value)} /></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Budget Year</label><input className="form-input" style={{ fontSize: 11, padding: '6px 10px' }} type="number" value={year} onChange={e => setYear(Number(e.target.value))} /></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Budget Type</label><select className="form-select" style={{ fontSize: 11, padding: '6px 8px' }} value={bType} onChange={e => setBType(e.target.value)}>{BUDGET_TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Department <span style={{ color: '#8A8670' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 11, padding: '6px 10px', background: 'var(--row-hover)' }} value={dept} disabled /></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Cost Center <span style={{ color: '#8A8670' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 11, padding: '6px 10px', background: 'var(--row-hover)' }} value={costCenter} disabled /></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Employee <span style={{ color: '#8A8670' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 11, padding: '6px 10px', background: 'var(--row-hover)' }} value={currentUser?.name || ''} disabled /></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Budget Period</label><select className="form-select" style={{ fontSize: 11, padding: '6px 8px' }} value={period} onChange={e => setPeriod(e.target.value)}>{PERIODS.map(p => <option key={p}>{p}</option>)}</select></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Currency</label><select className="form-select" style={{ fontSize: 11, padding: '6px 8px' }} value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></div>
-          <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Status</label><div style={{ padding: '6px 0', fontSize: 11, fontWeight: 600, color: '#3C3625' }}>{editId ? budgets.find(b => b.id === editId)?.status || 'Draft' : 'Draft'}</div></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Budget Title</label><input className="form-input" style={{ fontSize: 12, padding: '6px 10px' }} placeholder="e.g. IT Infrastructure 2027" value={title} onChange={e => setTitle(e.target.value)} /></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Budget Year</label><input className="form-input" style={{ fontSize: 12, padding: '6px 10px' }} type="number" value={year} onChange={e => setYear(Number(e.target.value))} /></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Budget Type</label><select className="form-select" style={{ fontSize: 12, padding: '6px 8px' }} value={bType} onChange={e => setBType(e.target.value)}>{BUDGET_TYPES.map(t => <option key={t}>{t}</option>)}</select></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Department <span style={{ color: 'var(--fac-text-sub)' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 12, padding: '6px 10px', background: 'var(--row-hover)' }} value={dept} disabled /></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Cost Center <span style={{ color: 'var(--fac-text-sub)' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 12, padding: '6px 10px', background: 'var(--row-hover)' }} value={costCenter} disabled /></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Employee <span style={{ color: 'var(--fac-text-sub)' }}>(auto)</span></label><input className="form-input" style={{ fontSize: 12, padding: '6px 10px', background: 'var(--row-hover)' }} value={currentUser?.name || ''} disabled /></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Budget Period</label><select className="form-select" style={{ fontSize: 12, padding: '6px 8px' }} value={period} onChange={e => setPeriod(e.target.value)}>{PERIODS.map(p => <option key={p}>{p}</option>)}</select></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Currency</label><select className="form-select" style={{ fontSize: 12, padding: '6px 8px' }} value={currency} onChange={e => setCurrency(e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></div>
+          <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Status</label><div style={{ padding: '6px 0', fontSize: 12, fontWeight: 600, color: 'var(--fac-text)' }}>{editId ? budgets.find(b => b.id === editId)?.status || 'Draft' : 'Draft'}</div></div>
         </div>
 
         {/* Items Grid */}
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625' }}>Budget Items ({items.length})</div>
-            <button className="btn-sm btn-primary" style={{ fontSize: 10 }} onClick={() => openItemForm()}>+ Add Item</button>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)' }}>Budget Items ({items.length})</div>
+            <button className="btn-sm btn-primary" style={{ fontSize: 12 }} onClick={() => openItemForm()}>+ Add Item</button>
           </div>
           {items.length === 0 ? (
-            <div style={{ fontSize: 11, color: '#8A8670', fontStyle: 'italic', padding: '16px 0', textAlign: 'center' }}>No items added. Click "+ Add Item" to start building your budget.</div>
+            <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', fontStyle: 'italic', padding: '16px 0', textAlign: 'center' }}>No items added. Click "+ Add Item" to start building your budget.</div>
           ) : (
             <div className="table-wrap">
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: 'var(--table-head)' }}>
                     <th style={{ padding: '5px 6px', textAlign: 'left', width: 20 }}></th>
@@ -571,22 +571,22 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                     <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ padding: '4px 4px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                          <button style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 8, color: '#8A8670', lineHeight: 1 }} onClick={() => moveItem(idx, -1)} disabled={idx === 0}>â–²</button>
-                          <button style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 8, color: '#8A8670', lineHeight: 1 }} onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}>â–¼</button>
+                          <button style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 12, color: 'var(--fac-text-sub)', lineHeight: 1 }} onClick={() => moveItem(idx, -1)} disabled={idx === 0}>â–²</button>
+                          <button style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 12, color: 'var(--fac-text-sub)', lineHeight: 1 }} onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1}>â–¼</button>
                         </div>
                       </td>
-                      <td style={{ padding: '4px 6px', fontWeight: 600, fontSize: 10 }}>{item.code}</td>
-                      <td style={{ padding: '4px 6px' }}><span className={`badge ${item.category === 'Equipment' ? 'badge-blue' : item.category === 'Software' ? 'badge-green' : item.category === 'Training' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 8 }}>{item.category}</span></td>
+                      <td style={{ padding: '4px 6px', fontWeight: 600, fontSize: 12 }}>{item.code}</td>
+                      <td style={{ padding: '4px 6px' }}><span className={`badge ${item.category === 'Equipment' ? 'badge-blue' : item.category === 'Software' ? 'badge-green' : item.category === 'Training' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{item.category}</span></td>
                       <td style={{ padding: '4px 6px', fontWeight: 600 }}>{item.name}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right' }}>{item.quantity}</td>
-                      <td style={{ padding: '4px 6px', fontSize: 10 }}>{item.unit}</td>
+                      <td style={{ padding: '4px 6px', fontSize: 12 }}>{item.unit}</td>
                       <td style={{ padding: '4px 6px', textAlign: 'right' }}>{fc(item.unitPrice)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right', fontWeight: 700, color: '#005172' }}>{fc(item.totalAmount)}</td>
+                      <td style={{ padding: '4px 6px', textAlign: 'right', fontWeight: 700, color: 'var(--fac-primary)' }}>{fc(item.totalAmount)}</td>
                       <td style={{ padding: '4px 4px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', gap: 2, justifyContent: 'center' }}>
-                          <button className="btn-sm btn-ghost" style={{ fontSize: 8, padding: '1px 4px' }} onClick={() => openItemForm(item)}>âœŽ</button>
-                          <button className="btn-sm btn-ghost" style={{ fontSize: 8, padding: '1px 4px', color: '#A32A22' }} onClick={() => deleteItem(item.id)}>âœ•</button>
-                          <button className="btn-sm btn-ghost" style={{ fontSize: 8, padding: '1px 4px', color: '#005172' }} onClick={() => duplicateItem(item)}>â§‰</button>
+                          <button className="btn-sm btn-ghost" style={{ fontSize: 12, padding: '1px 4px' }} onClick={() => openItemForm(item)}>âœŽ</button>
+                          <button className="btn-sm btn-ghost" style={{ fontSize: 12, padding: '1px 4px', color: 'var(--fac-danger)' }} onClick={() => deleteItem(item.id)}>âœ•</button>
+                          <button className="btn-sm btn-ghost" style={{ fontSize: 12, padding: '1px 4px', color: 'var(--fac-primary)' }} onClick={() => duplicateItem(item)}>â§‰</button>
                         </div>
                       </td>
                     </tr>
@@ -601,13 +601,13 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6, marginTop: 10 }}>
               {CATEGORIES.filter(c => (totalsByCategory[c] || 0) > 0).map(c => (
                 <div key={c} style={{ background: 'var(--row-hover)', borderRadius: 6, padding: '6px 10px' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase' }}>{c}</div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#3C3625' }}>{fc(totalsByCategory[c] || 0)}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{c}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--fac-text)' }}>{fc(totalsByCategory[c] || 0)}</div>
                 </div>
               ))}
-              <div style={{ background: '#00517210', borderRadius: 6, padding: '6px 10px', border: '1px solid #00517230' }}>
-                <div style={{ fontSize: 9, fontWeight: 600, color: '#005172', textTransform: 'uppercase' }}>Grand Total</div>
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#005172' }}>{fc(grandTotal)}</div>
+              <div style={{ background: '#00517210', borderRadius: 6, padding: '6px 10px', border: '1px solid var(--fac-primary)30' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)', textTransform: 'uppercase' }}>Grand Total</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--fac-primary)' }}>{fc(grandTotal)}</div>
               </div>
             </div>
           )}
@@ -615,16 +615,16 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
 
         {/* Business Justification */}
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 4 }}>Business Justification <span style={{ color: '#A32A22' }}>*</span></div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Business Justification <span style={{ color: 'var(--fac-danger)' }}>*</span></div>
           <div style={{ display: 'flex', gap: 4, marginBottom: 6, flexWrap: 'wrap' }}>
             {[
               { cmd: 'bold', label: 'B' },
               { cmd: 'italic', label: 'I' },
               { cmd: 'underline', label: 'U' },
-              { cmd: 'insertUnorderedList', label: 'â€¢' },
+              { cmd: 'insertUnorderedList', label: '•' },
               { cmd: 'insertOrderedList', label: '1.' },
             ].map(b => (
-              <button key={b.cmd} type="button" style={{ width: 26, height: 26, borderRadius: 4, border: '1px solid var(--border)', background: 'var(--card)', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              <button key={b.cmd} type="button" style={{ width: 26, height: 26, borderRadius: 6, border: '1px solid var(--border)', background: 'var(--card)', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                 onMouseDown={e => { e.preventDefault(); execCmd(b.cmd); }}>
                 {b.label}
               </button>
@@ -634,28 +634,28 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
             contentEditable
             dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(justification) }}
             onInput={() => { setJustification(justRef.current?.innerHTML || ''); setJustError(false); }}
-            style={{ minHeight: 120, padding: 10, fontSize: 11, lineHeight: 1.6, border: `1px solid ${justError ? '#A32A22' : 'var(--border)'}`, borderRadius: 6, background: 'var(--card)', outline: 'none', color: '#3C3625' }}
+            style={{ minHeight: 120, padding: 10, fontSize: 12, lineHeight: 1.6, border: `1px solid ${justError ? '#A32A22' : 'var(--border)'}`, borderRadius: 6, background: 'var(--card)', outline: 'none', color: 'var(--fac-text)' }}
           />
-          {justError && <div style={{ fontSize: 9, color: '#A32A22', marginTop: 2 }}>Justification is required before submitting.</div>}
-          <div style={{ fontSize: 9, color: '#8A8670', marginTop: 4 }}>Explain why the budget is required, business objectives, expected benefits, ROI, risks if not approved, and impact on operations.</div>
+          {justError && <div style={{ fontSize: 12, color: 'var(--fac-danger)', marginTop: 2 }}>Justification is required before submitting.</div>}
+          <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>Explain why the budget is required, business objectives, expected benefits, ROI, risks if not approved, and impact on operations.</div>
         </div>
 
         {/* Supporting Documents */}
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 4 }}>Supporting Documents</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Supporting Documents</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-            <label style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 10, fontWeight: 600, color: '#005172', background: 'var(--card)' }}>
+            <label style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)', background: 'var(--card)' }}>
               + Attach File
               <input type="file" style={{ display: 'none' }} onChange={handleFile} />
             </label>
-            <span style={{ fontSize: 9, color: '#8A8670' }}>Quotations, invoices, proposals, images, PDF, Excel, Word</span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Quotations, invoices, proposals, images, PDF, Excel, Word</span>
           </div>
           {documents.length > 0 && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {documents.map((d, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--row-hover)', borderRadius: 4, padding: '3px 8px', fontSize: 10 }}>
-                  <span style={{ color: '#005172', fontWeight: 600 }}>{d.name}</span>
-                  <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#A32A22', fontSize: 10, padding: 0 }} onClick={() => removeDoc(i)}>âœ•</button>
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--row-hover)', borderRadius: 6, padding: '3px 8px', fontSize: 12 }}>
+                  <span style={{ color: 'var(--fac-primary)', fontWeight: 600 }}>{d.name}</span>
+                  <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 12, padding: 0 }} onClick={() => removeDoc(i)}>âœ•</button>
                 </div>
               ))}
             </div>
@@ -665,7 +665,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
         {/* Actions */}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
           <button className="btn-cancel" onClick={() => setView('list')}>Cancel</button>
-          <button className="btn-sm" style={{ background: 'var(--row-hover)', border: '1px solid var(--border)', padding: '7px 18px', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+          <button className="btn-sm" style={{ background: 'var(--row-hover)', border: '1px solid var(--border)', padding: '7px 18px', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
             onClick={() => handleSave('Draft')}>Save as Draft</button>
           <button className="btn-submit" disabled={!title || items.length === 0}
             onClick={() => handleSave('Submitted')}>Submit for Approval</button>
@@ -682,24 +682,24 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
             </div>
             <div style={{ padding: 16 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-                <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Item Code</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px', background: 'var(--row-hover)' }} value={itemCode} disabled /></div>
-                <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Category</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px' }} placeholder="e.g. Equipment, Software..." value={itemCat} onChange={e => setItemCat(e.target.value)} /></div>
+                <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Item Code</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px', background: 'var(--row-hover)' }} value={itemCode} disabled /></div>
+                <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Category</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px' }} placeholder="e.g. Equipment, Software..." value={itemCat} onChange={e => setItemCat(e.target.value)} /></div>
               </div>
-              <div className="field" style={{ marginBottom: 8 }}><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Item Name</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px', width: '100%' }} placeholder="e.g. Desktop Computer" value={itemName} onChange={e => setItemName(e.target.value)} /></div>
-              <div className="field" style={{ marginBottom: 8 }}><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Description</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px', width: '100%' }} placeholder="Optional description" value={itemDesc} onChange={e => setItemDesc(e.target.value)} /></div>
+              <div className="field" style={{ marginBottom: 8 }}><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Item Name</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px', width: '100%' }} placeholder="e.g. Desktop Computer" value={itemName} onChange={e => setItemName(e.target.value)} /></div>
+              <div className="field" style={{ marginBottom: 8 }}><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Description</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px', width: '100%' }} placeholder="Optional description" value={itemDesc} onChange={e => setItemDesc(e.target.value)} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 8 }}>
-                <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Quantity</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px' }} type="number" min={1} value={itemQty} onChange={e => setItemQty(Math.max(1, Number(e.target.value)))} /></div>
-                <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Unit</label><input className="form-input" style={{ fontSize: 11, padding: '5px 8px' }} placeholder="e.g. Unit, Box, License" value={itemUnit} onChange={e => setItemUnit(e.target.value)} /></div>
-                <div className="field"><label style={{ fontSize: 10, fontWeight: 600, color: '#8A8670' }}>Unit Price (AED)</label>
+                <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Quantity</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px' }} type="number" min={1} value={itemQty} onChange={e => setItemQty(Math.max(1, Number(e.target.value)))} /></div>
+                <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Unit</label><input className="form-input" style={{ fontSize: 12, padding: '5px 8px' }} placeholder="e.g. Unit, Box, License" value={itemUnit} onChange={e => setItemUnit(e.target.value)} /></div>
+                <div className="field"><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>Unit Price (AED)</label>
                   <div style={{ display: 'flex', alignItems: 'center', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 6, padding: '0 8px' }}>
-                    <span style={{ fontSize: 10, color: '#8A8670', marginRight: 4 }}>AED</span>
-                    <input className="form-input" style={{ width: '100%', border: 'none', padding: '5px 0', fontSize: 11, outline: 'none', boxShadow: 'none' }} type="text" inputMode="numeric" placeholder="0" value={itemPrice ? itemPrice.toLocaleString('en-AE') : ''} onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ''); setItemPrice(v ? Number(v) : 0); }} />
+                    <span style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginRight: 4 }}>AED</span>
+                    <input className="form-input" style={{ width: '100%', border: 'none', padding: '5px 0', fontSize: 12, outline: 'none', boxShadow: 'none' }} type="text" inputMode="numeric" placeholder="0" value={itemPrice ? itemPrice.toLocaleString('en-AE') : ''} onChange={e => { const v = e.target.value.replace(/[^0-9]/g, ''); setItemPrice(v ? Number(v) : 0); }} />
                   </div>
                 </div>
               </div>
               <div style={{ background: 'var(--row-hover)', borderRadius: 6, padding: '8px 12px', marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, color: '#8A8670' }}>Total Amount</span>
-                <span style={{ fontSize: 16, fontWeight: 800, color: '#005172' }}>{fc(calcTotal(itemQty, itemPrice))}</span>
+                <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Total Amount</span>
+                <span style={{ fontSize: 16, fontWeight: 800, color: 'var(--fac-primary)' }}>{fc(calcTotal(itemQty, itemPrice))}</span>
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button className="btn-cancel" onClick={() => setShowItemForm(false)}>Cancel</button>
@@ -731,15 +731,15 @@ function ApprovalActions({ budget, onAction }: { budget: EnterpriseBudget; onAct
 
   return (
     <div>
-      <div style={{ fontSize: 11, fontWeight: 700, color: '#3C3625', marginBottom: 6 }}>Approval Action â€” {stepLabel}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 6 }}>Approval Action — {stepLabel}</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <select className="form-select" style={{ fontSize: 11, padding: '5px 8px', width: 130 }} value={action || ''} onChange={e => setAction(e.target.value as any)}>
+        <select className="form-select" style={{ fontSize: 12, padding: '5px 8px', width: 130 }} value={action || ''} onChange={e => setAction(e.target.value as any)}>
           <option value="">Select action...</option>
           <option value="Approved">Approve</option>
           <option value="Returned">Return for Revision</option>
           <option value="Rejected">Reject</option>
         </select>
-        <input className="form-input" style={{ flex: 1, minWidth: 140, padding: '5px 8px', fontSize: 11 }} placeholder="Add comment..." value={comment} onChange={e => setComment(e.target.value)} />
+        <input className="form-input" style={{ flex: 1, minWidth: 140, padding: '5px 8px', fontSize: 12 }} placeholder="Add comment..." value={comment} onChange={e => setComment(e.target.value)} />
         <button className="btn-sm btn-primary" disabled={!action || (action !== 'Approved' && !comment)} onClick={() => { onAction(action!, comment); setComment(''); setAction(null); }}>
           Submit
         </button>

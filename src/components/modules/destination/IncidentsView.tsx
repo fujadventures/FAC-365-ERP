@@ -186,10 +186,9 @@ export default function IncidentsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Incidents & Corrective Actions</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Investigation, corrective/preventive actions, linked work orders and server-verified closure.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Investigation, corrective/preventive actions, linked work orders and server-verified closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('destination-incidents', rows, i => ({ Incident: i.incidentNo, Destination: i.destName, Type: i.type, Severity: i.severity, Status: i.status, Date: i.dateTime, ReportedBy: i.reportedBy, Findings: i.investigationFindings, Corrective: i.correctiveActions, Preventive: i.preventiveActions, WorkOrder: linkedWo(i)?.workOrderNo || '', Closure: i.closureApproval }))}>Export CSV</button>
           <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ Report Incident</button>
         </div>
       </div>
@@ -223,17 +222,17 @@ export default function IncidentsView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Incident', 'Destination', 'Type', 'Severity', 'Reported', 'Work order', 'CAPA', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Incident', 'Destination', 'Type', 'Severity', 'Reported', 'Work order', 'CAPA', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(i => (
-                <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(i)}>
-                  <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{i.incidentNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.reportedBy}</div></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.type}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{String(i.description || '').slice(0, 52)}</div></td>
+                <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(i)}>
+                  <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{i.incidentNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.reportedBy}</div></td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.type}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{String(i.description || '').slice(0, 52)}</div></td>
                   <td style={{ padding: 6 }}><EvBadge s={i.severity} /></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.dateTime}</td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>{linkedWo(i)?.workOrderNo || '—'}</td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.dateTime}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{linkedWo(i)?.workOrderNo || '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>
                     {i.correctiveActions ? <span style={{ color: '#2E6B4F' }}>Recorded</span> : <span style={{ color: '#B45309' }}>Required</span>}
                   </td>
                   <td style={{ padding: 6 }}><EvBadge s={i.status} /></td>
@@ -259,20 +258,20 @@ export default function IncidentsView() {
         <Panel title="Incidents by type">
           {Array.from(rows.reduce((m, i) => m.set(i.type || 'Other', (m.get(i.type || 'Other') || 0) + 1), new Map<string, number>()).entries())
             .sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '2px 0' }}>
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
                 <span>{k}</span><strong>{v}</strong>
               </div>
             ))}
-          {!rows.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No incidents recorded.</div>}
+          {!rows.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No incidents recorded.</div>}
         </Panel>
         <Panel title="Corrective actions outstanding">
           {open.filter(i => !i.correctiveActions).slice(0, 8).map(i => (
-            <div key={i.id} style={{ display: 'flex', gap: 6, fontSize: 10.5, padding: '3px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-              <span style={{ flex: 1 }}>{i.incidentNo} · {i.type}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.destName} · {i.severity}</div></span>
+            <div key={i.id} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
+              <span style={{ flex: 1 }}>{i.incidentNo} · {i.type}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.destName} · {i.severity}</div></span>
               <button className="btn-sm" onClick={() => setInvestigate(i)}>Record CAPA</button>
             </div>
           ))}
-          {!open.some(i => !i.correctiveActions) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>All open incidents have corrective actions recorded.</div>}
+          {!open.some(i => !i.correctiveActions) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>All open incidents have corrective actions recorded.</div>}
         </Panel>
       </div>
 
@@ -300,8 +299,8 @@ export default function IncidentsView() {
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit incident</button></>}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
             <EvBadge s={detail.severity} /><EvBadge s={detail.status} />
-            <span style={{ fontSize: 10.5 }}>{detail.dateTime} · {detail.type} · reported by {detail.reportedBy}</span>
-            {detail.linkedWorkOrderId && <span className="badge badge-blue" style={{ fontSize: 9 }}>WO {linkedWo(detail)?.workOrderNo || detail.linkedWorkOrderId}</span>}
+            <span style={{ fontSize: 12 }}>{detail.dateTime} · {detail.type} · reported by {detail.reportedBy}</span>
+            {detail.linkedWorkOrderId && <span className="badge badge-blue" style={{ fontSize: 12 }}>WO {linkedWo(detail)?.workOrderNo || detail.linkedWorkOrderId}</span>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[
@@ -315,16 +314,16 @@ export default function IncidentsView() {
               ['Linked work order', linkedWo(detail) ? `${linkedWo(detail)!.workOrderNo} · ${linkedWo(detail)!.status} · ${formatMoney(toNum(linkedWo(detail)!.actualCost || linkedWo(detail)!.estimatedCost))}` : '—'],
             ].map(([k, v]) => (
               <div key={k} style={['Description', 'Investigation findings', 'Corrective actions', 'Preventive actions'].includes(String(k)) ? { gridColumn: '1 / -1' } : undefined}>
-                <div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
-                <div style={{ fontSize: 11 }}>{String(v || '—')}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
+                <div style={{ fontSize: 12 }}>{String(v || '—')}</div>
               </div>
             ))}
           </div>
           <Panel title="Audit trail">
             {d.auditLog.rows.filter(a => a.entityId === detail.id).map(a => (
-              <div key={a.id} style={{ fontSize: 10.5, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
+              <div key={a.id} style={{ fontSize: 12, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
             ))}
-            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries.</div>}
+            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries.</div>}
           </Panel>
         </Modal>
       )}

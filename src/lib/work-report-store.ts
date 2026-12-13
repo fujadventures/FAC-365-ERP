@@ -13,6 +13,8 @@ export const DEFAULT_WR_CONFIG: WorkReportConfig = {
   id: 'default',
   weeklyDeadlineDay: 2,          // submit previous week by Tuesday 17:00
   monthlyDeadlineDay: 10,        // submit previous month by the 10th 17:00
+  quarterlyDeadlineDay: 10,      // submit previous quarter by the 10th of the following quarter's first month
+  yearlyDeadlineDay: 20,         // submit previous year by Jan 20
   deadlineHour: 17,
   timezone: 'Asia/Dubai',
   requireAttachments: false,
@@ -68,6 +70,7 @@ export async function saveWrConfig(config: Partial<WorkReportConfig>, updatedBy:
     id: CONFIG_ID,
     data: JSON.stringify({
       weeklyDeadlineDay: next.weeklyDeadlineDay, monthlyDeadlineDay: next.monthlyDeadlineDay,
+      quarterlyDeadlineDay: next.quarterlyDeadlineDay, yearlyDeadlineDay: next.yearlyDeadlineDay,
       deadlineHour: next.deadlineHour, timezone: next.timezone,
       requireAttachments: next.requireAttachments, requirePlanned: next.requirePlanned,
       remindersEnabled: next.remindersEnabled, remindDaysBefore: next.remindDaysBefore,

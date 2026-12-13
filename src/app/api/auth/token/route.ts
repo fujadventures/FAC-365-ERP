@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
     if (!username || !password) {
       return NextResponse.json({ error: 'Username and password required' }, { status: 400 });
     }
+    if (String(username).length > 128 || String(password).length > 128) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
 
     // Rate-limit per account first (cannot be spoofed via headers), with the
     // client address as a secondary key for broad credential stuffing.

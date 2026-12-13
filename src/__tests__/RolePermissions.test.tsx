@@ -5,6 +5,7 @@ import { useERP } from '@/context/ERPContext';
 import { getAllowedModules, NAV_ITEMS, DEPT_TO_MODULE, ACCESS_LVLS } from '@/data/constants';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { EmployeeModal } from '@/components/modals/EmployeeModal';
+import { ASSET_VIEWS, assetRedirectForPath, assetViewFromPath, assetViewHref } from '@/data/asset-navigation';
 import { createMockERPContext, mockManagerUser, mockSuperAdminUser, mockEmployeeUser, mockEmployees } from './mocks/ERPContextMock';
 import { DOC_CATEGORIES } from '@/data/hr';
 import { USERS } from '@/data/users';
@@ -17,7 +18,7 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 const allNavIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
 // Base modules every Employee gets — mirrors the base list inside getAllowedModules
 // (src/data/constants.ts). Department modules are added separately per employee.
-const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report', 'my-work-reports', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements'];
+const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements'];
 
 function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
   return { id: 'U-TEST', username: 'testuser', password: '', name: 'Test User', role: 'Employee', dept: 'IT', email: 'test@test.com', status: 'Active', lastLogin: null, avatar: 'TU', ...overrides };
@@ -100,12 +101,33 @@ describe('getAllowedModules', () => {
     it('Employee in Finance dept gets finance module', () => {
       expect(getAllowedModules('Finance', 'Employee')).toContain('finance');
     });
-    it('NAV_ITEMS has adventure as separate top-level item', () => {
-      const adventure = NAV_ITEMS.find(n => n.id === 'adventure');
-      expect(adventure).toBeTruthy();
+    it('Assets ships the approved eleven pages, in order', () => {
+      expect(ASSET_VIEWS.map(view => view.label)).toEqual([
+        'Dashboard', 'All Assets', 'Requests', 'Work Orders', 'Maintenance', 'Inspections',
+        'Warranties', 'Stock Count', 'Disposal', 'Approvals', 'Reports',
+      ]);
+      expect(ASSET_VIEWS.map(view => assetViewHref(view.id))).toEqual([
+        '/assets', '/assets/register', '/assets/requests', '/assets/work-orders', '/assets/maintenance',
+        '/assets/inspections', '/assets/warranties', '/assets/stock-count', '/assets/disposal',
+        '/assets/approvals', '/assets/reports',
+      ]);
+      expect(NAV_ITEMS.find(n => n.id === 'adventure')).toBeUndefined();
     });
-    it('getAllowedModules includes adventure for full-access roles', () => {
-      expect(getAllowedModules('IT', 'Super Admin')).toContain('adventure');
+    it('old Assets URLs land on the page that replaced them', () => {
+      expect(assetRedirectForPath('/assets/adventure')).toBe('/assets/register');
+      expect(assetRedirectForPath('/assets/adv-equip')).toBe('/assets/register');
+      expect(assetRedirectForPath('/assets/history')).toBe('/assets/register');
+      expect(assetRedirectForPath('/assets/calendar')).toBe('/assets/maintenance');
+      expect(assetRedirectForPath('/assets/vendors')).toBe('/assets/warranties');
+      expect(assetRedirectForPath('/assets/tags')).toBe('/assets/stock-count');
+      expect(assetRedirectForPath('/assets/advanced')).toBe('/assets/reports');
+      expect(assetRedirectForPath('/assets/my-budget')).toBe('/assets/reports');
+      expect(assetRedirectForPath('/assets/view/AST-001')).toBeNull();
+      expect(assetViewFromPath('/assets/register')).toBe('assets');
+      expect(assetViewFromPath('/assets/stock-count')).toBe('stock-count');
+    });
+    it('getAllowedModules includes assets for full-access roles', () => {
+      expect(getAllowedModules('IT', 'Super Admin')).toContain('assets');
     });
     it('null/undefined dept handled gracefully', () => {
       expect(getAllowedModules(undefined as any, 'Employee')).toEqual(baseEmployeeModules);
@@ -513,8 +535,8 @@ describe('HR Document Categories', () => {
 describe('NAV_ITEMS — Module Structure', () => {
   /* These two counts move whenever a module is added or retired on purpose.
      If they fail unexpectedly, something was removed from the navigation. */
-  it('has 43 top-level nav items', () => {
-    expect(NAV_ITEMS.length).toBe(43);
+  it('has 40 top-level nav items', () => {
+    expect(NAV_ITEMS.length).toBe(40);
   });
   it('all nav items have unique ids', () => {
     const ids = NAV_ITEMS.map(n => n.id);
@@ -543,8 +565,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 134', () => {
-    expect(allNavIds.length).toBe(134);
+  it('allIds = 131', () => {
+    expect(allNavIds.length).toBe(131);
   });
 });
 
@@ -561,16 +583,16 @@ describe('DEPT_TO_MODULE — Department Mapping', () => {
     ['Marketing', 'marketing'], ['IT', 'it'], ['Projects', 'projects'], ['Training', 'training'],
     ['Assets', 'assets'], ['Destination', 'destination'], ['Exploration', 'exploration'],
     ['Services', 'services'], ['Support', 'support'], ['HR', 'hr'], ['Designers', 'designers'],
-    ['Photographers', 'photographers'], ['Management', 'administration'], ['Events', 'marketing'],
+    ['Photographers', 'photographers'], ['Management', 'administration'], ['Events', 'events'],
   ];
 
   it.each(deptMap)('dept=%s maps to module=%s', (dept, mod) => {
     expect(DEPT_TO_MODULE[dept]).toBe(mod);
   });
 
-  it('DEPT_TO_MODULE includes aliases (Asset Management, Adventure Equipment, etc.)', () => {
+  it('DEPT_TO_MODULE includes aliases (Asset Management, Maintenance, etc.)', () => {
     expect(DEPT_TO_MODULE['Asset Management']).toBe('assets');
-    expect(DEPT_TO_MODULE['Adventure Equipment']).toBe('adventure');
+    expect(DEPT_TO_MODULE['Maintenance']).toBe('assets');
     expect(DEPT_TO_MODULE['Permits']).toBe('services');
     expect(DEPT_TO_MODULE['Rangers']).toBe('destination');
     expect(DEPT_TO_MODULE['Human Resources']).toBe('hr');
@@ -635,12 +657,14 @@ describe('Audit Logging & Protected Actions', () => {
 describe('Sidebar — Navigation Clicks', () => {
   afterEach(() => { cleanup(); });
 
-  it('switches the Finance workspace and opens the department index',()=>{
+  it('switches the Finance workspace and returns to the department list',()=>{
+    window.history.pushState({}, '', '/'); /* Home: the department grid is open */
     (useERP as any).mockReturnValue(createMockERPContext({currentUser:{...mockManagerUser,dept:'Management'}}));render(<Sidebar/>);
     fireEvent.click(screen.getByRole('button',{name:'Finance & Accounts workspace'}));
     expect(screen.getByRole('link',{name:'Banking'})).toHaveAttribute('href','/finance/banking');
     expect(screen.getByRole('link',{name:'Purchase Requests'})).toHaveAttribute('href','/finance/purchase-requests');
-    fireEvent.click(screen.getByRole('button',{name:'All departments'}));
+    fireEvent.click(screen.getByRole('button',{name:/All departments/})); /* the grid folds inside a department */
+    fireEvent.click(screen.getByRole('button',{name:'Home workspace'}));
     expect(screen.getByRole('link',{name:'Finance & Accounts'})).toHaveAttribute('href','/finance');
   });
 
@@ -656,6 +680,7 @@ describe('Sidebar — Navigation Clicks', () => {
   });
 
   it('clicking nav item calls setActiveModule', () => {
+    window.history.pushState({}, '', '/'); /* Home: the department grid is open */
     const ctx = createMockERPContext({ currentUser: {...mockManagerUser,dept: 'Management'} });
     (useERP as any).mockReturnValue(ctx);
     render(<Sidebar />);

@@ -127,7 +127,7 @@ export default function DocumentsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Documents & Contracts</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Central event document library with versioning, expiry and approval status.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Central event document library with versioning, expiry and approval status.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -177,20 +177,20 @@ export default function DocumentsView() {
                     <td style={tdStyle}><strong>{d.documentNo}</strong></td>
                     <td style={tdStyle}>
                       <div style={{ fontWeight: 600 }}>{d.name}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{d.uploadedBy} · {d.uploadedDate}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d.uploadedBy} · {d.uploadedDate}</div>
                     </td>
                     <td style={tdStyle}>{d.eventTitle || eventTitle(d.eventId)}</td>
                     <td style={tdStyle}>{d.category}</td>
                     <td style={tdStyle}>v{d.version}</td>
                     <td style={tdStyle}>{fmtSize(Number(d.fileSize) || 0)}</td>
                     <td style={tdStyle}><EvBadge s={d.approvalStatus || 'Draft'} /></td>
-                    <td style={tdStyle}>{d.expiryDate || '—'}{d.expiryDate && dd !== null && dd <= 30 ? <div style={{ fontSize: 9.5, color: dd < 0 ? '#A32A22' : '#B45309' }}>{dd < 0 ? `${Math.abs(dd)}d ago` : `${dd}d left`}</div> : null}</td>
+                    <td style={tdStyle}>{d.expiryDate || '—'}{d.expiryDate && dd !== null && dd <= 30 ? <div style={{ fontSize: 12, color: dd < 0 ? '#A32A22' : '#B45309' }}>{dd < 0 ? `${Math.abs(dd)}d ago` : `${dd}d left`}</div> : null}</td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {d.filePath?.startsWith('data:') && <a className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10, textDecoration: 'none' }} href={d.filePath} download={d.name} target="_blank" rel="noreferrer">Open</a>}
-                        {d.approvalStatus !== 'Approved' && ctx.canApprove && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => setApproval(d, 'Approved')}>Approve</button>}
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => openEdit(d)}>Replace / edit</button>
-                        {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => remove(d)}>Delete</button>}
+                        {d.filePath?.startsWith('data:') && <a className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12, textDecoration: 'none' }} href={d.filePath} download={d.name} target="_blank" rel="noreferrer">Open</a>}
+                        {d.approvalStatus !== 'Approved' && ctx.canApprove && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => setApproval(d, 'Approved')}>Approve</button>}
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => openEdit(d)}>Replace / edit</button>
+                        {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => remove(d)}>Delete</button>}
                       </div>
                     </td>
                   </tr>
@@ -203,7 +203,7 @@ export default function DocumentsView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Document retention">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Uploads are capped at 1 MB per file (max 10 per record). Replacing a file increments the version while preserving the document reference and audit trail.
           </div>
         </Panel>

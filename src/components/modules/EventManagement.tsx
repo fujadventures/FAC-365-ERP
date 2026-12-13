@@ -332,7 +332,11 @@ export default function EventManagement() {
   return (
     <EventsContext.Provider value={icontext}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-        <ModuleHeader moduleId="events" />
+        <ModuleHeader
+          moduleId="events"
+          title={view === 'dashboard' ? undefined : (VIEWS.find(v => v.id === view)?.label)}
+          display={view === 'dashboard'}
+        />
 
         <div style={{ display: 'flex', flex: 1, gap: 20, minHeight: 0 }}>
 
@@ -419,7 +423,7 @@ export default function EventManagement() {
         {toastMsg && (
           <div role="status" style={{
             position: 'fixed', bottom: 18, right: 18, zIndex: 999, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 8, fontSize: 12,
+            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 420,
           }} onClick={() => setToastMsg('')}>
             {toastMsg}

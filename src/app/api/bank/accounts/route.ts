@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
-import { getDb, queryAll, upsert, remove, saveDb } from '@/lib/db';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
+import { getDb, queryAll, upsert, saveDb } from '@/lib/db';
+import { rows, postingLedgers, type BankAccountRow } from '@/lib/finance-store';
+import { canProcessPurchase } from '@/lib/finance-purchase-posting';
+
+function ledgerAccount(db: Awaited<ReturnType<typeof getDb>>, id: unknown) {
+  return postingLedgers(db)
+    .find(a => (a.id === id || a.code === id) && a.type === 'Asset' && Number(a.isActive) === 1);
+}
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
@@ -19,6 +26,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const db = await getDb();
     const now = new Date().toISOString();
+    if (body.glAccountId && !ledgerAccount(db, body.glAccountId)) {
+      return NextResponse.json({ error: 'Select an active asset ledger account.' }, { status: 400 });
+    }
     
     const code = body.code || `BANK-${Date.now().toString(36).toUpperCase()}`;
     
@@ -50,4 +60,28 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
+}
+
+/** Link an existing account created before the Banking form exposed the ledger link. */
+export async function PATCH(req: NextRequest) {
+  const auth = await authenticateCsrf(req);
+  if (auth instanceof NextResponse) return auth;
+  if (!canProcessPurchase(auth.user) && auth.user.dept !== 'Finance') {
+    return NextResponse.json({ error: 'Finance access required.' }, { status: 403 });
+  }
+
+  const body = await req.json().catch(() => null);
+  if (!body) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+  const db = await getDb();
+  const bank = rows<BankAccountRow>(db, 'bank_accounts').find(a => a.id === body.id);
+  if (!bank) return NextResponse.json({ error: 'Bank account not found.' }, { status: 404 });
+  const account = ledgerAccount(db, body.glAccountId);
+  if (!account) return NextResponse.json({ error: 'Select an active asset ledger account.' }, { status: 400 });
+  if (bank.glAccountId === account.id || bank.glAccountId === account.code) {
+    return NextResponse.json({ success: true });
+  }
+  if (bank.glAccountId) return NextResponse.json({ error: 'This bank account already has a ledger link.' }, { status: 409 });
+  db.run('UPDATE bank_accounts SET glAccountId = ? WHERE id = ?', [account.id, bank.id]);
+  saveDb();
+  return NextResponse.json({ success: true });
 }

@@ -1,3 +1,5 @@
+import { issueDocumentNumber } from '@/lib/document-number';
+import {assertVATJournalUnlocked} from '@/lib/vat-metadata';
 /**
  * Shared typed helpers for AR / Bank Reconciliation / Fixed Assets routes.
  *
@@ -6,6 +8,8 @@
  */
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { queryAll } from '@/lib/db';
+import { isPostableAccount } from '@/lib/account-validation';
+import type { ChartOfAccount } from '@/types';
 
 export type { SqlJsDatabase };
 
@@ -261,9 +265,15 @@ export interface SupplierRow {
   status: string;
   createdAt: string;
   updatedAt: string;
+  /* Added for the approved Suppliers page (additive columns). */
+  category?: string;
+  documents?: string;
+  eInvoiceId?: string;
+  comments?: string;
 }
 
 export interface SupplierInvoiceRow {
+  supplierInvoiceNo?: string;
   id: string;
   invoiceNo: string;
   supplierId: string;
@@ -307,6 +317,8 @@ export interface SupplierPaymentRow {
   status: string; // Unallocated, Partially Allocated, Allocated
   createdBy: string;
   createdAt: string;
+  approvedBy?: string;
+  approvedAt?: string;
 }
 
 export interface SupplierPaymentAllocationRow {
@@ -384,6 +396,7 @@ export interface ChartOfAccountRow {
   id: string;
   code: string;
   name: string;
+  nameAr?: string;
   type: string; // Asset, Liability, Equity, Revenue, Expense
   parentId: string | null;
   currency: string;
@@ -391,6 +404,24 @@ export interface ChartOfAccountRow {
   openingBalance: number;
   isControlAccount: number;
   isActive: number;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Operational ledger row. Journal lines reference ledger.id. */
+export interface LedgerRow {
+  id: string;
+  code: string;
+  name: string;
+  nameAr: string;
+  type: string;
+  chartOfAccountId: string;
+  currency: string;
+  description: string;
+  openingBalance: number;
+  isActive: number;
+  createdBy: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -409,8 +440,32 @@ export const GL_DEFAULTS = {
   retainedEarnings: '3000',
 } as const;
 
-/** Find a chart-of-accounts row by code, or null. */
-export function findAccountByCode(db: SqlJsDatabase, code: string): ChartOfAccountRow | null {
+/** The active operational ledgers. Falls back to the chart of accounts on
+ *  databases created before the ledger layer existed. */
+export function postingLedgers(db: SqlJsDatabase): LedgerRow[] {
+  const ledgers = rows<LedgerRow>(db, 'ledgers');
+  if (ledgers.length) return ledgers;
+  return rows<ChartOfAccountRow>(db, 'chart_of_accounts').map(account => ({
+    id: str(account.id),
+    code: str(account.code),
+    name: str(account.name),
+    nameAr: str(account.nameAr),
+    type: str(account.type),
+    chartOfAccountId: str(account.id),
+    currency: str(account.currency) || 'AED',
+    description: str(account.description),
+    openingBalance: num(account.openingBalance),
+    isActive: Number(account.isActive ?? 1) || 1,
+    createdBy: str(account.createdBy),
+    createdAt: str(account.createdAt),
+    updatedAt: str(account.updatedAt),
+  }));
+}
+
+/** Find a ledger by code (preferred) or a legacy chart-of-accounts row. */
+export function findAccountByCode(db: SqlJsDatabase, code: string): ChartOfAccountRow | LedgerRow | null {
+  const ledger = rows<LedgerRow>(db, 'ledgers').find(a => str(a.code) === code);
+  if (ledger) return ledger;
   return rows<ChartOfAccountRow>(db, 'chart_of_accounts').find(a => str(a.code) === code) || null;
 }
 
@@ -435,15 +490,30 @@ export function postJournalEntry(
     }))
     .filter(l => l.debit !== 0 || l.credit !== 0);
   if (clean.length < 2) return null;
+  // Postings must target an active operational ledger. Group accounts and
+  // inactive ledgers never receive entries, including the shared postings
+  // written by AR, AP, petty cash and banking routes.
+  const ledgers = rows<LedgerRow>(db, 'ledgers');
+  const accounts = rows<ChartOfAccount>(db, 'chart_of_accounts');
+  for (const line of clean) {
+    if (ledgers.length) {
+      const ledger = ledgers.find(item => item.id === line.accountId || item.code === line.accountId);
+      if (!ledger || Number(ledger.isActive ?? 1) === 0) return null;
+      continue;
+    }
+    const account = accounts.find(item => item.id === line.accountId || item.code === line.accountId);
+    if (account && !isPostableAccount(account, accounts)) return null;
+  }
   const totalDebit = round2Money(clean.reduce((s, l) => s + l.debit, 0));
   const totalCredit = round2Money(clean.reduce((s, l) => s + l.credit, 0));
   if (totalDebit !== totalCredit) return null;
 
+  assertVATJournalUnlocked(db,opts.date,clean);
   const now = nowIso();
   const id = newId(opts.prefix || 'JE');
   const saved = upsertJournal(db, {
     id,
-    entryNo: id,
+    entryNo: issueDocumentNumber(db, 'JV', opts.date, 'journal:' + id),
     date: opts.date,
     reference: opts.reference,
     description: opts.description,

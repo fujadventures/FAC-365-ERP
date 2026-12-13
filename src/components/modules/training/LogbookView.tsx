@@ -237,11 +237,11 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
           {courses.rows.map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
         </select>
         <input className="form-input" type="search" placeholder="Search student, location…" value={search} onChange={e => setSearch(e.target.value)} style={{ width: 240 }} />
-        <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>{filtered.length} of {logbook.rows.length} entries</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{filtered.length} of {logbook.rows.length} entries</span>
       </Sh.Toolbar>
 
       {error && (
-        <div style={{ background: 'rgba(197,48,48,0.06)', border: '1px solid rgba(197,48,48,0.2)', color: '#9B2C2C', borderRadius: 8, padding: '7px 10px', fontSize: 11, marginBottom: 10 }}>
+        <div style={{ background: 'rgba(197,48,48,0.06)', border: '1px solid rgba(197,48,48,0.2)', color: '#9B2C2C', borderRadius: 10, padding: '7px 10px', fontSize: 12, marginBottom: 10 }}>
           {error}
         </div>
       )}
@@ -315,7 +315,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
                 <option value="">Select student…</option>
                 {students.rows.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
               </select>
-              <input className="form-input" style={{ marginTop: 4, fontSize: 11 }} placeholder="Or type the student name…" value={form.studentName} onChange={e => setForm({ ...form, studentName: e.target.value })} />
+              <input className="form-input" style={{ marginTop: 4, fontSize: 12 }} placeholder="Or type the student name…" value={form.studentName} onChange={e => setForm({ ...form, studentName: e.target.value })} />
             </Sh.Field>
             <Sh.Field label="Course">
               <select className="form-select" value={form.courseId} onChange={e => {
@@ -325,7 +325,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
                 <option value="">Select course…</option>
                 {courses.rows.map(course => <option key={course.id} value={course.id}>{course.name}</option>)}
               </select>
-              <input className="form-input" style={{ marginTop: 4, fontSize: 11 }} placeholder="Or type the course name…" value={form.courseName} onChange={e => setForm({ ...form, courseName: e.target.value })} />
+              <input className="form-input" style={{ marginTop: 4, fontSize: 12 }} placeholder="Or type the course name…" value={form.courseName} onChange={e => setForm({ ...form, courseName: e.target.value })} />
             </Sh.Field>
             <Sh.Field label="Activity Date">
               <input type="date" className="form-input" value={form.activityDate} onChange={e => setForm({ ...form, activityDate: e.target.value })} />
@@ -355,21 +355,21 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
 
           <div className="form-group">
             <label className="form-label">Evidence ({files.length}/{MAX_FILES}) — photos, signed logs or PDFs (max 1 MB each)</label>
-            <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 11 }}
+            <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 12 }}
               onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
             {files.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
                 {files.map((file, index) => (
-                  <div key={`${file.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10.5, background: 'rgba(0,81,114,0.05)', border: '1px solid rgba(0,81,114,0.12)', borderRadius: 6, padding: '4px 8px' }}>
+                  <div key={`${file.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, background: 'rgba(0,81,114,0.05)', border: '1px solid rgba(0,81,114,0.12)', borderRadius: 6, padding: '4px 8px' }}>
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
                     <span style={{ color: 'var(--text-sub)' }}>{fmtSize(file.size)}</span>
-                    <button type="button" onClick={() => setFiles(prev => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', color: '#C53030', cursor: 'pointer', fontSize: 13 }}>✕</button>
+                    <button type="button" onClick={() => setFiles(prev => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', color: 'var(--fac-danger)', cursor: 'pointer', fontSize: 13 }}>✕</button>
                   </div>
                 ))}
               </div>
             )}
           </div>
-          {error && <div style={{ color: '#C53030', fontSize: 11, marginTop: 6 }}>{error}</div>}
+          {error && <div style={{ color: 'var(--fac-danger)', fontSize: 12, marginTop: 6 }}>{error}</div>}
         </Sh.Modal>
       )}
 
@@ -392,29 +392,29 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
         >
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
             <strong>{detail.studentName}</strong>
-            <span style={{ color: 'var(--text-sub)', fontSize: 11 }}>{detail.courseName} · {detail.activityDate} · {detail.hours} h</span>
-            <span style={{ color: Sh.statusColor(detail.status), fontWeight: 700, fontSize: 11 }}>{detail.status}</span>
+            <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>{detail.courseName} · {detail.activityDate} · {detail.hours} h</span>
+            <span style={{ color: Sh.statusColor(detail.status), fontWeight: 700, fontSize: 12 }}>{detail.status}</span>
             {detail.status === 'Approved' && <span className="badge badge-green">{detail.approvedHours || detail.hours} h credited</span>}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11.5, marginBottom: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12, marginBottom: 10 }}>
             <div><span style={{ color: 'var(--text-sub)' }}>Location</span><div>{detail.location || '—'}</div></div>
             <div><span style={{ color: 'var(--text-sub)' }}>Time</span><div>{detail.startTime} – {detail.endTime}</div></div>
             <div><span style={{ color: 'var(--text-sub)' }}>Measurements</span><div>{detail.measurements || '—'}</div></div>
             <div><span style={{ color: 'var(--text-sub)' }}>Submitted by</span><div>{detail.createdBy || '—'}</div></div>
           </div>
 
-          <div style={{ marginBottom: 8 }}><strong style={{ fontSize: 11.5 }}>Description</strong><div style={{ fontSize: 12 }}>{detail.description || '—'}</div></div>
-          <div style={{ marginBottom: 8 }}><strong style={{ fontSize: 11.5 }}>Learning outcomes</strong><div style={{ fontSize: 12 }}>{detail.outcomes || '—'}</div></div>
+          <div style={{ marginBottom: 8 }}><strong style={{ fontSize: 12 }}>Description</strong><div style={{ fontSize: 12 }}>{detail.description || '—'}</div></div>
+          <div style={{ marginBottom: 8 }}><strong style={{ fontSize: 12 }}>Learning outcomes</strong><div style={{ fontSize: 12 }}>{detail.outcomes || '—'}</div></div>
 
           <div style={{ marginBottom: 10 }}>
-            <strong style={{ fontSize: 11.5 }}>Evidence ({filesOf(detail).length})</strong>
+            <strong style={{ fontSize: 12 }}>Evidence ({filesOf(detail).length})</strong>
             {filesOf(detail).length === 0 ? (
-              <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No files attached.</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No files attached.</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 4 }}>
                 {filesOf(detail).map((file, index) => (
-                  <div key={`${file.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--border)', borderRadius: 8, padding: '5px 9px', fontSize: 11 }}>
+                  <div key={`${file.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid var(--border)', borderRadius: 10, padding: '5px 9px', fontSize: 12 }}>
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
                     <span style={{ color: 'var(--text-sub)' }}>{fmtSize(file.size)}</span>
                     {file.type.startsWith('image/') && <button className="btn btn-outline btn-sm" onClick={() => setPreview(file)}>Preview</button>}
@@ -426,7 +426,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
           </div>
 
           {detail.trainerComments && (
-            <div style={{ background: 'rgba(0,81,114,0.05)', border: '1px solid rgba(0,81,114,0.12)', borderRadius: 8, padding: '7px 10px', fontSize: 11, marginBottom: 10 }}>
+            <div style={{ background: 'rgba(0,81,114,0.05)', border: '1px solid rgba(0,81,114,0.12)', borderRadius: 10, padding: '7px 10px', fontSize: 12, marginBottom: 10 }}>
               <strong>Trainer comments:</strong> {detail.trainerComments}
               {detail.reviewedBy ? <span style={{ color: 'var(--text-sub)' }}> — {detail.reviewedBy}, {detail.reviewedDate}</span> : null}
             </div>
@@ -437,13 +437,13 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
               <textarea className="form-textarea" rows={2} value={comment} onChange={e => setComment(e.target.value)} />
             </Sh.Field>
           )}
-          {error && <div style={{ color: '#C53030', fontSize: 11, marginTop: 6 }}>{error}</div>}
+          {error && <div style={{ color: 'var(--fac-danger)', fontSize: 12, marginTop: 6 }}>{error}</div>}
 
           <div style={{ borderTop: '1px dashed var(--border)', paddingTop: 8, marginTop: 8 }}>
-            <strong style={{ fontSize: 11.5 }}>Audit trail</strong>
+            <strong style={{ fontSize: 12 }}>Audit trail</strong>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
               {auditOf(detail).slice().reverse().map((row, index) => (
-                <div key={`${row.date}-${index}`} style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+                <div key={`${row.date}-${index}`} style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                   <b style={{ color: 'var(--text-dark)' }}>{row.action}</b> · {row.actor} · {row.date}
                   {row.note ? ` — ${row.note}` : ''}
                 </div>
@@ -456,7 +456,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
       {preview && (
         <Sh.Modal title={preview.name} onClose={() => setPreview(null)} width={860}>
           <div style={{ textAlign: 'center' }}>
-            <img src={preview.data} alt={preview.name} style={{ maxWidth: '100%', maxHeight: '65vh', borderRadius: 8 }} />
+            <img src={preview.data} alt={preview.name} style={{ maxWidth: '100%', maxHeight: '65vh', borderRadius: 10 }} />
           </div>
         </Sh.Modal>
       )}

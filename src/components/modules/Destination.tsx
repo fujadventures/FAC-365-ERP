@@ -5,13 +5,16 @@
  * server (/api/destination?action=approve) with segregation of duties.
  */
 'use client';
+
+import { useModuleView } from '@/lib/use-module-view';
+import ProtoDashboard from '@/components/proto/ProtoDashboard';
+import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
 import {
-  DestinationContext, makeDataset, VIEWS, VIEW_MAP, VIEW_GROUPS, GROUPED_VIEW_PARENT, downloadCsv, uid, today, nowStr,
-  countPendingApprovals,
+  DestinationContext, makeDataset, VIEWS, VIEW_MAP, downloadCsv, uid, today, nowStr,
 } from './destination/shared';
 import type { DestinationCtx, DestinationDatasets, View } from './destination/shared';
 import type {
@@ -211,20 +214,7 @@ export default function Destination() {
     })).sort((a, b) => a.label.localeCompare(b.label)), [destinations.rows]);
 
   /* ── Navigation ── */
-  const [view, setView] = useState<View>(() => VIEW_MAP[ctx.activeModule as string] || 'dashboard');
-  useEffect(() => {
-    const mapped = VIEW_MAP[ctx.activeModule as string];
-    if (mapped) setView(mapped);
-  }, [ctx.activeModule]);
-
-  const unread = notifs.rows.filter(n => !n.read).length;
-  const pendingApprovalRows = countPendingApprovals(datasets);
-  const openRequests = requests.rows.filter(r => ['Submitted', 'Review'].includes(r.status)).length;
-  const activeWarnings = warnings.rows.filter(w => ['Reported', 'Reviewed', 'Active', 'Corrective Action', 'Verification'].includes(w.status)).length;
-  const failedInspections = inspections.rows.filter(i => ['Fail', 'Needs Attention'].includes(i.result)).length;
-  const actionCentre = requests.rows.filter(r => ['Submitted', 'Review'].includes(r.status)).length
-    + workOrders.rows.filter(w => ['Submitted', 'Review', 'Quality Inspection', 'Safety Verification', 'Cost Approval'].includes(w.status)).length
-    + modifications.rows.filter(m => ['Submitted', 'Technical Review', 'Safety & Environmental Review', 'Budget Approval'].includes(m.status)).length;
+  const [view, setView] = useModuleView<View>('destination', 'dashboard', VIEWS, undefined, VIEW_MAP[ctx.activeModule as string] || 'dashboard', VIEW_MAP);
 
   const icontext = useMemo<DestinationCtx>(() => ({
     currentUser: user ? { username: user.username, name: user.name, role: user.role, dept: user.dept } : null,
@@ -257,43 +247,20 @@ export default function Destination() {
     },
   }), [user, isDestinationAdmin, canApprove, canFinance, canProcurement, canSafety, staff,
     destinationOptions, employeeOptions, vendorOptions, assetOptions, inventoryOptions, datasets,
-    notifs.rows, notifs.setRows, audit, notify, canDecide, recordApproval, toast]);
-
-  const groupTabs = VIEW_GROUPS.find(g => g.tabs.some(t => t.id === view))?.tabs ?? [];
-  const navView: View = GROUPED_VIEW_PARENT[view] ?? view;
+    notifs.rows, notifs.setRows, audit, notify, canDecide, recordApproval, toast, setView]);
 
   return (
     <DestinationContext.Provider value={icontext}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-        <ModuleHeader moduleId="destination" />
+        <ModuleHeader moduleId="destination" title={view === 'dashboard' ? undefined : (VIEWS.find(v => v.id === view)?.label)} />
 
         <div style={{ display: 'flex', flex: 1, gap: 20, minHeight: 0 }}>
-          <nav className="module-nav" aria-label="Destination Administration navigation">
-            <div className="mn-label">Destination Admin</div>
-            {VIEWS.map(v => {
-              const badge = v.id === 'dashboard' ? unread
-                : v.id === 'maintenance' ? openRequests + actionCentre + modifications.rows.filter(m => ['Submitted', 'Technical Review', 'Safety & Environmental Review', 'Budget Approval'].includes(m.status)).length
-                : v.id === 'warnings' ? activeWarnings
-                : v.id === 'inspections' ? failedInspections
-                : v.id === 'finance' ? pendingApprovalRows
-                : v.id === 'destinations' ? destinations.rows.filter(d => d.status === 'Requires Attention').length
-                : 0;
-              return (
-                <div key={v.id} className={`mn-item ${view === v.id ? 'active' : ''}`} onClick={() => setView(v.id)} title={v.label}>
-                  <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-                  <span style={{ flex: 1 }}>{v.label}</span>
-                  {badge > 0 && (
-                    <span className={`badge ${['warnings', 'inspections'].includes(v.id) ? 'badge-red' : 'badge-gold'}`} style={{ fontSize: 9, padding: '1px 6px' }}>{badge}</span>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+
 
           <div style={{ flex: 1, minWidth: 0 }}>
             
 
-            {view === 'dashboard' && <DashboardView />}
+            {view === 'dashboard' && (USE_PROTO_DASHBOARD ? <ProtoDashboard module="destination" /> : <DashboardView />)}
             {view === 'destinations' && <DestinationsView />}
             {view === 'rangers' && <RangersView />}
             {view === 'maintenance' && <MaintenanceView />}
@@ -318,7 +285,7 @@ export default function Destination() {
         {toastMsg && (
           <div role="status" style={{
             position: 'fixed', bottom: 18, right: 18, zIndex: 999, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 8, fontSize: 12,
+            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 420,
           }} onClick={() => setToastMsg('')}>
             {toastMsg}

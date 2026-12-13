@@ -1,5 +1,7 @@
+import {saveInvoiceVATMeta,readVATMeta,assertVATUnlocked,invoiceVATMeta} from '@/lib/vat-metadata';
+import {invoiceVATCode} from '@/lib/vat-codes';
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import {
   rows, num, str, newId, today, nowIso,
@@ -11,7 +13,7 @@ type InvoiceWithLines = InvoiceRow & { lines: InvoiceLineRow[] };
 function generateInvoiceNo(db: SqlJsDatabase): string {
   const year = new Date().getFullYear();
   const stmt = db.prepare(
-    `SELECT MAX(CAST(SUBSTR(invoiceNo, 7) AS INTEGER)) FROM customer_invoices WHERE invoiceNo LIKE ?`,
+    `SELECT MAX(CAST(SUBSTR(invoiceNo, 6) AS INTEGER)) FROM customer_invoices WHERE invoiceNo LIKE ?`,
   );
   stmt.bind([`${year}-%`]);
   let max = 0;
@@ -59,13 +61,18 @@ export async function GET(req: NextRequest) {
 
   const result: InvoiceWithLines[] = invoices.map(inv => ({
     ...inv,
-    lines: linesByInvoice.get(str(inv.id)) || [],
+    lines: (linesByInvoice.get(str(inv.id)) || []).map(line=>invoiceVATMeta(db,'customer_invoices',line as unknown as Record<string,unknown>)) as unknown as InvoiceLineRow[],
   }));
 
   return NextResponse.json(result);
 }
 
 interface LineInput {
+  taxCode?: unknown;
+  recoverablePercent?: unknown;
+  emirate?: unknown;
+  taxDate?: unknown;
+  evidenceReference?: unknown;
   description?: unknown;
   quantity?: unknown;
   unitPrice?: unknown;
@@ -77,21 +84,25 @@ export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
+  const db = await getDb();
+  let transaction = false;
   try {
     const body = await req.json();
-    const db = await getDb();
 
-    const invoiceNo = generateInvoiceNo(db);
+    const id = newId('INV');
     const now = nowIso();
 
     const lines: LineInput[] = Array.isArray(body.lines) ? body.lines : [];
-    const subtotal = lines.reduce((s, l) => s + num(l.quantity) * num(l.unitPrice), 0);
+    if (!String(body.customerId || '').trim() || !rows<{ id: string }>(db, 'customers').some(customer => customer.id === body.customerId)) return NextResponse.json({ error: 'Select an existing customer.' }, { status: 400 });
+    if (!lines.length || lines.some(l => !String(l.description || '').trim() || !Number.isFinite(Number(l.quantity)) || Number(l.quantity) <= 0 || !Number.isFinite(Number(l.unitPrice)) || Number(l.unitPrice) <= 0 || (l.vatRate != null && (!Number.isFinite(Number(l.vatRate)) || Number(l.vatRate) < 0 || Number(l.vatRate) > 100)))) return NextResponse.json({ error: 'Each line needs a description, positive quantity and price, and a valid VAT rate.' }, { status: 400 });
+    lines.forEach(l=>invoiceVATCode(l.taxCode,l.vatRate??5));
+    const subtotal = lines.reduce((s, l) => s + Math.round(num(l.quantity) * num(l.unitPrice) * 100) / 100, 0);
     const vatAmount = lines.reduce(
-      (s, l) => s + num(l.quantity) * num(l.unitPrice) * (num(l.vatRate) || 5) / 100, 0);
+      (s, l) => s + Math.round(Math.round(num(l.quantity) * num(l.unitPrice) * 100) / 100 * (l.vatRate == null ? 5 : Number(l.vatRate))) / 100, 0);
 
     const invoice = {
-      id: newId('INV'),
-      invoiceNo,
+      id,
+      invoiceNo: 'DRAFT-' + id,
       customerId: String(body.customerId || ''),
       date: String(body.date || today()),
       dueDate: String(body.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)),
@@ -107,27 +118,32 @@ export async function POST(req: NextRequest) {
       updatedAt: now,
     };
 
-    upsert(db, 'customer_invoices', invoice);
+    db.run('BEGIN'); transaction = true;
+    if (!upsert(db, 'customer_invoices', invoice)) throw new Error('Invoice could not be saved.');
 
     for (const line of lines) {
       const qty = num(line.quantity);
       const price = num(line.unitPrice);
-      const vatRate = num(line.vatRate) || 5;
-      upsert(db, 'invoice_lines', {
-        id: newId('LIN'),
+      const vatRate = line.vatRate == null ? 5 : Number(line.vatRate);
+      const lineId=newId('LIN');
+      if (!upsert(db, 'invoice_lines', {
+        id: lineId,
         invoiceId: invoice.id,
         description: String(line.description || ''),
         quantity: qty,
         unitPrice: price,
         vatRate,
-        lineTotal: Math.round(qty * price * (1 + vatRate / 100) * 100) / 100,
+        lineTotal: Math.round(qty * price * 100) / 100 + Math.round(Math.round(qty * price * 100) / 100 * vatRate) / 100,
         accountId: String(line.accountId || ''),
-      });
+      })) throw new Error('Invoice line could not be saved.');
+      saveInvoiceVATMeta(db,'customer_invoices',lineId,line as Record<string,unknown>,auth.username);
     }
 
+    db.run('COMMIT'); transaction = false;
     saveDb();
     return NextResponse.json({ success: true, invoice }, { status: 201 });
   } catch (e) {
+    if (transaction) db.run('ROLLBACK');
     console.error(e);
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }

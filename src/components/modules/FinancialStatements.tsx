@@ -5,8 +5,14 @@
  * Fiscal Period close, plus FX rates and cost centers administration.
  * Response shapes match lib/accounting.ts compute* functions.
  */
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useCallback } from 'react';
+import { useERP } from '@/context/ERPContext';
+import { closeChecklist } from '@/lib/finance-close';
+import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import { apiJson } from '@/lib/api-client';
+import { ModuleSubNav } from '@/components/ui/ModuleSubNav';
+import PageActionBar from '@/components/ui/PageActionBar';
 
 const fc = (n: number) => (Number(n) || 0).toLocaleString('en-AE', { minimumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -27,7 +33,8 @@ interface CashFlow {
   netOperating: number; netInvesting: number; netFinancing: number; netChange: number;
   openingCash: number; closingCash: number; balanced: boolean;
 }
-interface Period { id: string; name: string; periodType: string; startDate: string; endDate: string; status: string; closedAt: string; closedBy: string; journalEntryId: string }
+interface CloseEvidence { bank: number; supplierInvoices: number; customerInvoices: number; depreciationDrafts: number; depreciationPosted: number; journalDrafts: number }
+interface Period { evidence?: CloseEvidence; id: string; name: string; periodType: string; startDate: string; endDate: string; status: string; closedAt: string; closedBy: string; journalEntryId: string; checklist?: { task: string; checkedBy: string; checkedAt: string }[] }
 interface FXRate { id: string; baseCurrency: string; quoteCurrency: string; rate: number; rateDate: string; source: string }
 interface CostCenter { id: string; code: string; name: string; department: string; manager: string; status: string }
 
@@ -55,7 +62,10 @@ function StmtTable({ title, rows, total }: { title: string; rows: BSRow[]; total
 }
 
 export default function FinancialStatements() {
-  const [tab, setTab] = useState<Tab>('tb');
+  const { currentUser } = useERP();
+  const canClose = canProcessPurchase(currentUser);
+  const [tab, setTab] = useState<Tab>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'periods' ? 'periods' : 'tb');
+  const [reviewPeriodId, setReviewPeriodId] = useState('');
   const [tb, setTb] = useState<TBResponse | null>(null);
   const [pnl, setPnl] = useState<PnLResponse | null>(null);
   const [bs, setBs] = useState<BSResponse | null>(null);
@@ -115,9 +125,20 @@ export default function FinancialStatements() {
         method: 'POST', body: JSON.stringify({ action: 'close', periodId }),
       });
       if (res.error) setMsg(res.error);
-      else { setMsg(`Period closed — net profit ${fc(res.netProfit || 0)}`); loadPeriods(); }
+      else { setMsg(res.netProfit === undefined ? 'Period locked for posting' : `Period closed — net profit ${fc(res.netProfit)}`); loadPeriods(); }
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
+
+  async function saveCheck(periodId: string, task: string, checked: boolean) {
+    setBusy(true);
+    setMsg('');
+    try {
+      await apiJson('/api/finance/periods', { method: 'POST', body: JSON.stringify({ action: 'check', periodId, task, checked }) });
+      await loadPeriods();
+    } catch (error) { setMsg((error as Error).message); }
+    finally { setBusy(false); }
+  }
+  const reviewPeriod = periods.find(period => period.id === reviewPeriodId);
 
   async function reopenPeriod(periodId: string) {
     setBusy(true);
@@ -128,7 +149,7 @@ export default function FinancialStatements() {
   }
 
   async function createPeriod() {
-    if (!periodForm?.name || !periodForm.startDate || !periodForm.endDate) return setMsg('All period fields are required');
+    if (!periodForm?.name || !periodForm.startDate || !periodForm.endDate || periodForm.endDate < periodForm.startDate) return setMsg('Enter a period name and dates. End date cannot be before start date.');
     setBusy(true);
     try {
       await apiJson('/api/finance/periods', { method: 'POST', body: JSON.stringify({ action: 'create', ...periodForm }) });
@@ -137,7 +158,7 @@ export default function FinancialStatements() {
   }
 
   async function saveFx() {
-    if (!fxForm?.baseCurrency || !fxForm?.quoteCurrency || !fxForm.rate) return setMsg('Currencies and rate are required');
+    if (!fxForm?.baseCurrency || !fxForm?.quoteCurrency || !Number.isFinite(fxForm.rate) || fxForm.rate <= 0 || fxForm.baseCurrency === fxForm.quoteCurrency) return setMsg('Select two different currencies and enter a positive exchange rate.');
     setBusy(true);
     try {
       await apiJson('/api/finance/fx', { method: 'POST', body: JSON.stringify(fxForm) });
@@ -171,25 +192,79 @@ export default function FinancialStatements() {
     if (id === 'cashflow' && !cash) loadCash();
   }
 
+  useFinanceReport(() => {
+    if (tab === 'tb') return tb ? financeReport('Trial Balance', [
+      ...tb.rows, { accountCode: '', accountName: 'Total', type: '', debit: tb.totalDebit, credit: tb.totalCredit,
+        balance: tb.totalDebit - tb.totalCredit },
+    ], [
+      ['Code', 'accountCode'], ['Account', 'accountName'], ['Type', 'type'],
+      ['Debit', 'debit'], ['Credit', 'credit'], ['Balance', 'balance'],
+    ]) : null;
+    if (tab === 'periods') return financeReport('Fiscal Periods', periods, [
+      ['Period', 'name'], ['Type', 'periodType'], ['Start', 'startDate'], ['End', 'endDate'],
+      ['Status', 'status'], ['Closed By', 'closedBy'], ['Closed At', 'closedAt'],
+    ]);
+    if (tab === 'settings') return financeReport('Finance Settings', [
+      ...fx.map(row => ({ type: 'Exchange Rate', code: row.baseCurrency + '/' + row.quoteCurrency, detail: row.source, rate: row.rate, date: row.rateDate })),
+      ...ccs.map(row => ({ type: 'Cost Center', code: row.code, detail: row.name + ' · ' + row.department, rate: null, date: row.status })),
+    ], [['Type', 'type'], ['Code', 'code'], ['Details', 'detail'], ['Rate', 'rate'], ['Date / Status', 'date']]);
+    const statementRows = (
+      groups: { label: string; rows: { accountCode: string; accountName: string; amount: number }[]; total: number }[],
+      totals: { accountName: string; amount: number }[] = [],
+    ) => [
+      ...groups.flatMap(group => [
+        ...group.rows.map(row => ({ ...row, group: group.label })),
+        { group: group.label, accountCode: '', accountName: 'Total ' + group.label, amount: group.total },
+      ]),
+      ...totals.map(row => ({ ...row, group: 'Summary', accountCode: '' })),
+    ];
+    const columns = [['Section', 'group'], ['Code', 'accountCode'], ['Account', 'accountName'], ['Amount', 'amount']] as const;
+    if (tab === 'pnl' && pnl) return financeReport('Profit and Loss ' + pnl.periodStart + ' to ' + pnl.periodEnd, statementRows([
+      { label: 'Revenue', rows: pnl.revenue, total: pnl.totalRevenue },
+      { label: 'Expenses', rows: pnl.expenses, total: pnl.totalExpenses },
+    ], [{ accountName: 'Net Profit', amount: pnl.netProfit }]), columns);
+    if (tab === 'bs' && bs) return financeReport('Balance Sheet ' + bs.asOf, statementRows([
+      { label: 'Assets', ...bs.assets }, { label: 'Liabilities', ...bs.liabilities }, { label: 'Equity', ...bs.equity },
+    ]), columns);
+    if (tab === 'cashflow' && cash) return financeReport('Cash Flow ' + cash.periodStart + ' to ' + cash.periodEnd, statementRows([
+      { label: 'Operating', rows: cash.operating, total: cash.netOperating },
+      { label: 'Investing', rows: cash.investing, total: cash.netInvesting },
+      { label: 'Financing', rows: cash.financing, total: cash.netFinancing },
+    ], [{ accountName: 'Opening Cash', amount: cash.openingCash }, { accountName: 'Net Change', amount: cash.netChange },
+      { accountName: 'Closing Cash', amount: cash.closingCash }]), columns);
+    return null;
+  });
+
+  const loadActive = () => {
+    if (tab === 'tb') loadTb();
+    else if (tab === 'pnl') loadPnl();
+    else if (tab === 'bs') loadBs();
+    else if (tab === 'cashflow') loadCash();
+  };
+  const activeReport = tab === 'tb' ? 'Trial Balance'
+    : tab === 'pnl' ? 'Profit & Loss'
+      : tab === 'bs' ? 'Balance Sheet'
+        : tab === 'cashflow' ? 'Cash Flow Statement' : '';
+  const reportLoaded = tab === 'tb' ? Boolean(tb) : tab === 'pnl' ? Boolean(pnl) : tab === 'bs' ? Boolean(bs) : tab === 'cashflow' ? Boolean(cash) : true;
+
   return (
     <div>
-      <div className="card-header">
-        <div className="card-title">Financial Statements</div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input type="date" className="form-input" style={{ width: 140 }} value={from} onChange={e => setFrom(e.target.value)} />
+      <PageActionBar title="Financial Statements">
+        <div className="pa-dates">
+          <input type="date" className="form-input" style={{ width: 140 }} value={from} onChange={e => setFrom(e.target.value)} aria-label="Report start date" />
           <span style={{ color: 'var(--text-muted)' }}>→</span>
-          <input type="date" className="form-input" style={{ width: 140 }} value={to} onChange={e => setTo(e.target.value)} />
-          <button className="btn-sm btn-ghost" disabled={busy} onClick={() => { if (tab === 'tb') loadTb(); else if (tab === 'pnl') loadPnl(); else if (tab === 'bs') loadBs(); else if (tab === 'cashflow') loadCash(); }}>Refresh</button>
+          <input type="date" className="form-input" style={{ width: 140 }} value={to} onChange={e => setTo(e.target.value)} aria-label="Report end date" />
         </div>
-      </div>
+        {activeReport && <button className="btn-primary btn-sm" disabled={busy} onClick={loadActive}>{reportLoaded ? 'Refresh' : `Load ${activeReport}`}</button>}
+        {tab === 'periods' && canClose && <button className="btn-primary btn-sm" onClick={() => setPeriodForm({ name: '', periodType: 'Month', startDate: today(), endDate: today() })}>+ New Period</button>}
+        {tab === 'settings' && <button className="btn-primary btn-sm" onClick={() => setFxForm({ baseCurrency: 'AED', quoteCurrency: 'USD', rate: 0, rateDate: today() })}>+ Add Rate</button>}
+        {tab === 'settings' && <button className="btn-outline btn-sm" onClick={() => setCcForm({ name: '', department: '', manager: '' })}>+ Add Cost Center</button>}
+      </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 8, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
 
-      <nav style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {tabs.map(t => (
-          <button key={t.id} className={`btn-sm ${tab === t.id ? 'btn-primary-alt' : 'btn-ghost'}`} onClick={() => switchTab(t.id)}>{t.label}</button>
-        ))}
-      </nav>
+      <ModuleSubNav label="Statement screens" tabs={tabs} active={tab}
+        onSelect={id => switchTab(id as Tab)} />
 
       {tab === 'tb' && (
         tb ? (
@@ -222,7 +297,7 @@ export default function FinancialStatements() {
             </div>
           </>
         ) : (
-          <button className="btn-primary-alt" disabled={busy} onClick={loadTb}>Load Trial Balance</button>
+          <div className="empty-state"><div className="empty-title">No trial balance loaded</div><div className="fin-sub">Use Load Trial Balance above for the selected period.</div></div>
         )
       )}
 
@@ -235,7 +310,7 @@ export default function FinancialStatements() {
             <div className="stat-val" style={{ color: pnl.netProfit >= 0 ? 'var(--good, #1F6E43)' : 'var(--bad, #A03232)' }}>{fc(pnl.netProfit)}</div>
           </div>
         </>
-      ) : <button className="btn-primary-alt" disabled={busy} onClick={loadPnl}>Load Profit & Loss</button>)}
+      ) : <div className="empty-state"><div className="empty-title">No profit and loss loaded</div><div className="fin-sub">Use Load Profit & Loss above for the selected period.</div></div>)}
 
       {tab === 'bs' && (bs ? (
         <>
@@ -248,7 +323,7 @@ export default function FinancialStatements() {
             <div className="stat-trend">{bs.balanced ? 'Balanced ✓' : 'OUT OF BALANCE'}</div>
           </div>
         </>
-      ) : <button className="btn-primary-alt" disabled={busy} onClick={loadBs}>Load Balance Sheet</button>)}
+      ) : <div className="empty-state"><div className="empty-title">No balance sheet loaded</div><div className="fin-sub">Use Load Balance Sheet above for the selected period.</div></div>)}
 
       {tab === 'cashflow' && (cash ? (
         <>
@@ -262,13 +337,10 @@ export default function FinancialStatements() {
           <StmtTable title="Investing Activities" rows={cash.investing.map(l => ({ accountCode: l.accountCode, accountName: l.accountName, amount: l.amount }))} total={cash.netInvesting} />
           <StmtTable title="Financing Activities" rows={cash.financing.map(l => ({ accountCode: l.accountCode, accountName: l.accountName, amount: l.amount }))} total={cash.netFinancing} />
         </>
-      ) : <button className="btn-primary-alt" disabled={busy} onClick={loadCash}>Load Cash Flow Statement</button>)}
+      ) : <div className="empty-state"><div className="empty-title">No cash flow statement loaded</div><div className="fin-sub">Use Load Cash Flow Statement above for the selected period.</div></div>)}
 
       {tab === 'periods' && (
         <>
-          <div style={{ marginBottom: 12 }}>
-            <button className="btn-primary-alt" onClick={() => setPeriodForm({ name: '', periodType: 'Month', startDate: today(), endDate: today() })}>+ New Period</button>
-          </div>
           <div className="table-wrap">
             <table>
               <thead><tr><th>Name</th><th>Type</th><th>Start</th><th>End</th><th>Status</th><th>Closed By</th><th>Actions</th></tr></thead>
@@ -277,8 +349,11 @@ export default function FinancialStatements() {
                   <tr key={p.id}>
                     <td>{p.name}</td><td>{p.periodType}</td><td>{p.startDate}</td><td>{p.endDate}</td><td>{badge(p.status)}</td><td>{p.closedBy || '—'}</td>
                     <td style={{ display: 'flex', gap: 4 }}>
-                      {p.status === 'Open' && <button className="btn-xs btn-ghost" disabled={busy} onClick={() => closePeriod(p.id)}>Close</button>}
-                      {p.status === 'Closed' && <button className="btn-xs btn-ghost" disabled={busy} onClick={() => reopenPeriod(p.id)}>Reopen</button>}
+                      <button className="btn-xs btn-ghost" onClick={() => setReviewPeriodId(p.id)}>
+                        Checklist ({p.checklist?.length ?? 0}/{closeChecklist.length})
+                      </button>
+                      {canClose && p.status === 'Open' && <button className="btn-xs btn-ghost" disabled={busy || p.checklist?.length !== closeChecklist.length || !!(p.evidence?.bank || p.evidence?.depreciationDrafts || p.evidence?.journalDrafts)} onClick={() => closePeriod(p.id)}>Close</button>}
+                      {canClose && p.status === 'Closed' && <button className="btn-xs btn-ghost" disabled={busy} onClick={() => { if (confirm('Reopen this period for posting and reset its checklist?')) void reopenPeriod(p.id); }}>Reopen</button>}
                     </td>
                   </tr>
                 ))}
@@ -286,6 +361,29 @@ export default function FinancialStatements() {
               </tbody>
             </table>
           </div>
+          {reviewPeriod && <section className="card" aria-label="Month-end close checklist" style={{ marginTop: 12, padding: 16 }}>
+            <h3>{reviewPeriod.name} checklist</h3>
+            {reviewPeriod.evidence && <p>Counts reflect current ERP records. Unmatched bank lines and draft postings must be resolved before closing. Confirm statement coverage and depreciation separately.</p>}
+            <button type="button" className="btn-xs btn-ghost" onClick={() => void loadPeriods()}>Refresh checks</button>
+            {closeChecklist.map(task => {
+              const checked = reviewPeriod.checklist?.find(item => item.task === task.id);
+              const evidence = reviewPeriod.evidence;
+              const details = evidence && {
+                bank: evidence.bank + ' unmatched statement lines through period end',
+                invoices: evidence.supplierInvoices + ' open supplier invoices · ' + evidence.customerInvoices + ' open customer invoices through period end',
+                assets: evidence.depreciationDrafts + ' draft runs · ' + evidence.depreciationPosted + ' posted runs in this period',
+                journals: evidence.journalDrafts + ' draft journals in this period',
+              }[task.id];
+              return <div key={task.id} style={{ marginBlock: 8 }}>
+                <label>
+                  <input type="checkbox" checked={!!checked} disabled={!canClose || busy || reviewPeriod.status !== 'Open'}
+                    onChange={event => void saveCheck(reviewPeriod.id, task.id, event.target.checked)} />
+                  {' '}{task.label}{checked && <small> · {checked.checkedBy}</small>}
+                </label>
+                {details && <div><small>{details}</small></div>}
+              </div>;
+            })}
+          </section>}
         </>
       )}
 
@@ -293,7 +391,6 @@ export default function FinancialStatements() {
         <>
           <div className="card-header" style={{ marginTop: 4 }}>
             <div className="card-title">Exchange Rates</div>
-            <button className="btn-primary-alt" onClick={() => setFxForm({ baseCurrency: 'AED', quoteCurrency: 'USD', rate: 0, rateDate: today() })}>+ Add Rate</button>
           </div>
           <div className="table-wrap" style={{ marginBottom: 20 }}>
             <table>
@@ -309,7 +406,6 @@ export default function FinancialStatements() {
 
           <div className="card-header">
             <div className="card-title">Cost Centers</div>
-            <button className="btn-primary-alt" onClick={() => setCcForm({ name: '', department: '', manager: '' })}>+ Add Cost Center</button>
           </div>
           <div className="table-wrap">
             <table>
@@ -328,7 +424,7 @@ export default function FinancialStatements() {
       {/* ── Modals ─────────────────────────────────────────────────────────── */}
       {periodForm && (
         <div className="modal-overlay" onClick={() => setPeriodForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
             <div className="card-title" style={{ marginBottom: 14 }}>New Fiscal Period</div>
             <div className="form-group"><label className="form-label">Name *</label><input className="form-input" placeholder="FY2026 Q1" value={periodForm.name} onChange={e => setPeriodForm({ ...periodForm, name: e.target.value })} /></div>
             <div className="form-group"><label className="form-label">Type</label>
@@ -340,14 +436,14 @@ export default function FinancialStatements() {
               <div className="form-group"><label className="form-label">Start *</label><input type="date" className="form-input" value={periodForm.startDate} onChange={e => setPeriodForm({ ...periodForm, startDate: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">End *</label><input type="date" className="form-input" value={periodForm.endDate} onChange={e => setPeriodForm({ ...periodForm, endDate: e.target.value })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setPeriodForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={createPeriod}>Create</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setPeriodForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={createPeriod}>Create</button></div>
           </div>
         </div>
       )}
 
       {fxForm && (
         <div className="modal-overlay" onClick={() => setFxForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
             <div className="card-title" style={{ marginBottom: 14 }}>Add Exchange Rate</div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Base *</label><input className="form-input" value={fxForm.baseCurrency} onChange={e => setFxForm({ ...fxForm, baseCurrency: e.target.value.toUpperCase() })} /></div>
@@ -357,21 +453,21 @@ export default function FinancialStatements() {
               <div className="form-group"><label className="form-label">Rate *</label><input type="number" step="0.000001" className="form-input" value={fxForm.rate} onChange={e => setFxForm({ ...fxForm, rate: Number(e.target.value) })} /></div>
               <div className="form-group"><label className="form-label">Date</label><input type="date" className="form-input" value={fxForm.rateDate} onChange={e => setFxForm({ ...fxForm, rateDate: e.target.value })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setFxForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveFx}>Save</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setFxForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveFx}>Save</button></div>
           </div>
         </div>
       )}
 
       {ccForm && (
         <div className="modal-overlay" onClick={() => setCcForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
             <div className="card-title" style={{ marginBottom: 14 }}>New Cost Center</div>
             <div className="form-group"><label className="form-label">Name *</label><input className="form-input" value={ccForm.name} onChange={e => setCcForm({ ...ccForm, name: e.target.value })} /></div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Department</label><input className="form-input" value={ccForm.department} onChange={e => setCcForm({ ...ccForm, department: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">Manager</label><input className="form-input" value={ccForm.manager} onChange={e => setCcForm({ ...ccForm, manager: e.target.value })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setCcForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveCc}>Save</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setCcForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveCc}>Save</button></div>
           </div>
         </div>
       )}

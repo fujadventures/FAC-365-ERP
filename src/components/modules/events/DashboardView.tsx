@@ -4,7 +4,7 @@
  * No fabricated figures: everything is derived from persisted records.
  */
 'use client';
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import {
@@ -13,6 +13,7 @@ import {
 } from './shared';
 import type { EventNotification } from './shared';
 import { DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { Button } from '@/components/ui/FAC360Buttons';
 
 
 interface Summary {
@@ -90,9 +91,44 @@ export default function DashboardView() {
   const maxType = Math.max(1, ...byType.map(x => x.n));
   const maxBudget = Math.max(1, ...budgetByCat.map(([, v]) => v.planned));
 
+  /* ─── Shell attention list + navigation from live records ─── */
+  const pendingItems: PendingItem[] = [
+    ...overdue.slice(0, 2).map(t => ({
+      id: `task-${t.id}`, title: t.title, refNo: t.eventId,
+      owner: t.assignee, due: t.dueDate, priority: t.priority, status: t.status,
+      onClick: () => ctx.goto('tasks'),
+    })),
+    ...openRisks.slice(0, 2).map(r => ({
+      id: `risk-${r.id}`, title: r.description, refNo: r.riskNo,
+      owner: r.owner, due: r.targetDate, priority: r.severity, status: r.status,
+      onClick: () => ctx.goto('risk'),
+    })),
+    ...upcoming.slice(0, 1).map(e => ({
+      id: `event-${e.id}`, title: e.title, refNo: e.id,
+      owner: e.eventManager, due: e.startDate, status: e.status,
+      onClick: () => ctx.goto('all'),
+    })),
+  ];
+
+  const quickActions: DashboardAction[] = [
+    { label: 'Event calendar', onClick: () => ctx.goto('calendar'), primary: true, tone: 'teal' },
+    { label: 'All events', onClick: () => ctx.goto('all'), tone: 'green' },
+    { label: 'Tasks', onClick: () => ctx.goto('tasks'), tone: 'orange' },
+    { label: 'Risk register', onClick: () => ctx.goto('risk'), tone: 'red' },
+    { label: 'Venues', onClick: () => ctx.goto('venues') },
+    { label: 'Budget', onClick: () => ctx.goto('budget') },
+  ];
+
   return (
     <DashboardSurface><div>
-      <DepartmentKpiDeck department="Events" sources={{events:ev.rows,tasks:tasks.rows,risks:risks.rows,incidents:ctx.datasets.incidents.rows,expenses:expenses.rows,attendees:attendees.rows}}/>
+      <EnterpriseDashboard
+        department="Events"
+        sources={{events:ev.rows,tasks:tasks.rows,risks:risks.rows,incidents:ctx.datasets.incidents.rows,expenses:expenses.rows,attendees:attendees.rows}}
+        scope="Current module records"
+        description="Events management covers the full event lifecycle — planning, budgets, vendors, attendees, tasks and on-site safety — all derived from live records."
+        pending={pendingItems}
+        quickActions={quickActions}
+      />
 
       {budgetByCat.length > 0 && (
         <div style={{ marginBottom: 12 }}>
@@ -111,7 +147,7 @@ export default function DashboardView() {
         <MoreAnalysis>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 12 }}>
             {upcoming.length > 0 && (
-              <Panel title={`Next events (${upcoming.length})`} action={<button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => ctx.goto('calendar')}>Calendar</button>}>
+              <Panel title={`Next events (${upcoming.length})`} action={<Button size="sm" style={{ background: 'var(--input-bg)' }} onClick={() => ctx.goto('calendar')}>Calendar</Button>}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                   {upcoming.map(e => {
                     const d = daysUntil(e.startDate);
@@ -119,11 +155,11 @@ export default function DashboardView() {
                       <div key={e.id} style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }} onClick={() => ctx.goto('all')}>
                         <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--ocean-lt)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           <strong style={{ fontSize: 14, color: 'var(--ocean-blue)' }}>{d === 0 ? 'Today' : d}</strong>
-                          <span style={{ fontSize: 8.5, color: 'var(--text-sub)' }}>{d === 0 ? '' : 'days'}</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d === 0 ? '' : 'days'}</span>
                         </div>
                         <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 11.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{e.startDate} · {e.venue || e.format || '—'} · {e.eventManager || '—'}</div>
+                          <div style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.startDate} · {e.venue || e.format || '—'} · {e.eventManager || '—'}</div>
                         </div>
                         <EvBadge s={e.status} />
                       </div>
@@ -135,11 +171,11 @@ export default function DashboardView() {
 
             {attentionCount > 0 && (
               <Panel title="Attention required" action={`${attentionCount} item${attentionCount === 1 ? '' : 's'}`}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
-                  {(s.criticalRisks ?? 0) > 0 && <div style={{ color: '#A32A22' }}>⚠ {s.criticalRisks} critical open risk(s) — <a onClick={() => ctx.goto('risk')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                  {(s.criticalRisks ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>⚠ {s.criticalRisks} critical open risk(s) — <a onClick={() => ctx.goto('risk')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.expiringPermits ?? 0) > 0 && <div style={{ color: '#B45309' }}>⏰ {s.expiringPermits} permit(s) expiring within 30 days — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
-                  {(s.expiredPermits ?? 0) > 0 && <div style={{ color: '#A32A22' }}>✖ {s.expiredPermits} expired permit(s) — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
-                  {(s.openIncidents ?? 0) > 0 && <div style={{ color: '#A32A22' }}>⚠ {s.openIncidents} open incident(s) — <a onClick={() => ctx.goto('safety')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
+                  {(s.expiredPermits ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>✖ {s.expiredPermits} expired permit(s) — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
+                  {(s.openIncidents ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>⚠ {s.openIncidents} open incident(s) — <a onClick={() => ctx.goto('safety')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.pendingBookings ?? 0) > 0 && <div>🏛 {s.pendingBookings} venue booking request(s) — <a onClick={() => ctx.goto('venues')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.expiringContracts ?? 0) > 0 && <div>📄 {s.expiringContracts} contract(s) expiring within 30 days — <a onClick={() => ctx.goto('vendors')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {overdue.length > 0 && <div>☑ {overdue.length} overdue task(s) — <a onClick={() => ctx.goto('tasks')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
@@ -150,9 +186,9 @@ export default function DashboardView() {
             )}
 
             {openRisks.length > 0 && (
-              <Panel title={`Risk exposure (${openRisks.length})`} action={<button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => ctx.goto('risk')}>Open risks</button>}>
+              <Panel title={`Risk exposure (${openRisks.length})`} action={<Button size="sm" style={{ background: 'var(--input-bg)' }} onClick={() => ctx.goto('risk')}>Open risks</Button>}>
                 {openRisks.slice(0, 5).map(r => (
-                  <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10.5, marginBottom: 4 }}>
+                  <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 12, marginBottom: 4 }}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.riskNo} · {r.description}</span>
                     <span style={{ color: riskSeverityColor(r.severity), fontWeight: 700 }}>{r.riskScore}</span>
                   </div>
@@ -165,3 +201,4 @@ export default function DashboardView() {
     </div></DashboardSurface>
   );
 }
+

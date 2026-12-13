@@ -44,6 +44,7 @@ export default function RequestFormModal() {
   });
 
   const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [selectedOfficer, setSelectedOfficer] = useState('');
 
   const categories = REQ_CATEGORIES[form.targetDept] || [];
@@ -90,13 +91,18 @@ export default function RequestFormModal() {
   }, [reqModalOpen]);
 
   const handleSubmit = async () => {
-    try {
-    if (!currentUser || !form.title || !form.category || !selectedOfficer) return;
-    const deptManager = getDeptManager(form.targetDept);
-    const officerUser = selectedOfficer ? USERS.find(u => u.username === selectedOfficer) : null;
     setSubmitError('');
-    const seq = Date.now();
-    const isAssigned = !!officerUser;
+    try {
+      if (!currentUser) throw new Error('Sign in before submitting a request.');
+      if (!form.title) throw new Error('Enter a subject for the request.');
+      if (!form.category) throw new Error('Choose a request category.');
+      if (!form.description) throw new Error('Describe what you need in the detailed description.');
+      if (!selectedOfficer) throw new Error('Select the employee this request should be assigned to.');
+      const deptManager = getDeptManager(form.targetDept);
+      const officerUser = USERS.find(u => u.username === selectedOfficer) || null;
+      setSubmitting(true);
+      const seq = Date.now();
+      const isAssigned = !!officerUser;
     await addRequest({
       title: form.title,
       description: form.description,
@@ -174,6 +180,7 @@ export default function RequestFormModal() {
     resetForm();
     closeReqModal();
     } catch (e: any) { setSubmitError(e?.message || 'Submission failed'); }
+    finally { setSubmitting(false); }
   };
 
   const handleClose = () => { resetForm(); closeReqModal(); };
@@ -222,36 +229,41 @@ export default function RequestFormModal() {
             </div>
           </div>
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--primary)', marginBottom: 6 }}>Attachments</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--primary)', marginBottom: 6 }}>Attachments</div>
             <div className="form-group">
               <label className="form-label">Attachments</label>
               <input ref={fileRef} type="file" multiple className="form-input" style={{ padding: 8 }} onChange={handleFileChange} />
-              {attachments.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {attachments.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6, display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {attachments.map((a, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span>📎 {a.name}</span>
-                  <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#A32A22', fontSize: 12, padding: 0 }}>✕</button>
+                  <button type="button" onClick={() => setAttachments(prev => prev.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 12, padding: 0 }}>✕</button>
                 </div>)}
               </div>}
             </div>
           </div>
           <div className="form-group">
               <label className="form-label">Assign To *</label>
-              <select className="form-select" value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)}>
-                <option value="">— Select employee —</option>
+              <select className="form-select" value={selectedOfficer} onChange={e => setSelectedOfficer(e.target.value)} disabled={!deptUsers.length}>
+                <option value="">{deptUsers.length ? '— Select employee —' : '— No employees in this department —'}</option>
                 {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name} ({u.role})</option>)}
               </select>
+              {!deptUsers.length && (
+                <div role="alert" style={{ fontSize: 12, color: 'var(--fac-danger)', marginTop: 4 }}>
+                  This department has no assignable employees, so the request cannot be submitted. Choose another target department.
+                </div>
+              )}
           </div>
           <div className="form-group">
             <label className="form-label">Detailed Description *</label>
             <textarea className="form-input" rows={4} placeholder="Describe your request in detail..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           </div>
-          <div style={{ background: 'var(--row-hover)', borderRadius: 8, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: 'var(--text-sub)' }}>
+          <div style={{ background: 'var(--row-hover)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: 'var(--text-sub)' }}>
             <strong>Note:</strong> Your request will be assigned directly to the selected employee.
           </div>
-          {submitError && <div style={{ background: '#fee2e2', color: '#C53030', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>{submitError}</div>}
+          {submitError && <div style={{ background: '#fee2e2', color: 'var(--fac-danger)', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>{submitError}</div>}
           <div className="form-actions">
             <button className="btn-cancel" onClick={handleClose}>Cancel</button>
-            <button className="btn-submit" onClick={handleSubmit} disabled={!form.title || !form.category || !form.description || !selectedOfficer}>Submit</button>
+            <button className="btn-submit" onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</button>
           </div>
         </div>
       </div>

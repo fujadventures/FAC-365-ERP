@@ -1,5 +1,6 @@
+import { issueDocumentNumber } from '@/lib/document-number';
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { rows, str, newId, today, nowIso, type CreditNoteRow } from '@/lib/finance-store';
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     const id = newId('CN');
     const note = {
       id,
-      creditNo: id,
+      creditNo: issueDocumentNumber(db, 'CN', body.date || today(), 'credit-note:' + id),
       customerId: String(body.customerId || ''),
       invoiceId: String(body.invoiceId || ''),
       date: String(body.date || today()),

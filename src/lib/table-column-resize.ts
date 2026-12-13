@@ -1,5 +1,9 @@
 /** Progressive enhancement for legacy department tables. Never rewrites cells,
  * rows or handlers. Complex document/merged tables intentionally opt out. */
+/** Narrowest a resizable column may get: enough for a short header label. */
+const MIN_COL = 80;
+const MAX_COL = 900;
+
 export function installTableColumnResize(root: HTMLElement): () => void {
   const registered = new Map<HTMLTableElement, { headers: HTMLTableCellElement[]; handles: HTMLElement[]; dispose: () => void }>();
   const scrollParents = new Map<HTMLElement, { count: number; overflow: string }>();
@@ -20,7 +24,14 @@ export function installTableColumnResize(root: HTMLElement): () => void {
       if (!headers.length || table.tHead?.rows.length !== 1 || Array.from(table.rows).some(row => Array.from(row.cells).some(cell => cell.colSpan > 1 || cell.rowSpan > 1))) continue;
       // Keep specialist colgroups under module control.
       if (table.querySelector(':scope > colgroup')) continue;
-      const initial = headers.map(h => Math.max(80, Math.min(900, Math.ceil(h.getBoundingClientRect().width) || 150)));
+      // Measure the header's rendered content (nowrap labels report via
+      // scrollWidth) instead of its possibly already-cramped box, so a
+      // 10-column register never starts out narrower than its own headers.
+      const measure = (h: HTMLTableCellElement) => {
+        const content = Math.max(Math.ceil(h.scrollWidth), Math.ceil(h.getBoundingClientRect().width)) || 150;
+        return Math.max(MIN_COL, Math.min(MAX_COL, content));
+      };
+      const initial = headers.map(measure);
       const sizes = [...initial];
       const oldStyle = table.getAttribute('style');
       const parent = table.parentElement;
@@ -33,8 +44,12 @@ export function installTableColumnResize(root: HTMLElement): () => void {
         state.count++; scrollParents.set(parent, state); parent.style.overflowX = 'auto';
       }
       const render = () => {
+        const sum = sizes.reduce((total, size) => total + size, 0);
+        // Never shrink below the container: the table keeps filling the page
+        // and only scrolls when the columns genuinely need more room.
+        const available = parent?.clientWidth || 0;
         table.style.tableLayout = 'fixed';
-        table.style.width = `${sizes.reduce((sum, size) => sum + size, 0)}px`;
+        table.style.width = `${Math.max(sum, available)}px`;
         table.style.minWidth = '0';
         table.style.maxWidth = 'none';
         cols.forEach((col, i) => { col.style.width = `${sizes[i]}px`; });
@@ -48,14 +63,19 @@ export function installTableColumnResize(root: HTMLElement): () => void {
         handle.setAttribute('role', 'separator');
         handle.setAttribute('aria-label', `Resize ${label} column`);
         handle.setAttribute('aria-orientation', 'vertical');
-        handle.setAttribute('aria-valuemin', '80');
-        handle.setAttribute('aria-valuemax', '900');
+        handle.setAttribute('aria-valuemin', String(MIN_COL));
+        handle.setAttribute('aria-valuemax', String(MAX_COL));
         handle.setAttribute('aria-valuenow', String(sizes[i]));
         handle.title = 'Drag to resize · arrow keys adjust · double-click to reset';
         const oldPosition = header.style.position;
         header.style.position = 'relative';
+        // Fixed layout must never stack a header label letter-by-letter:
+        // keep it on one line and let it ellipsize instead.
+        header.style.whiteSpace = 'nowrap';
+        header.style.overflow = 'hidden';
+        header.style.textOverflow = 'ellipsis';
         let drag: { x: number; width: number; direction: number } | null = null;
-        const resize = (size: number) => { sizes[i] = Math.max(80, Math.min(900, size)); handle.setAttribute('aria-valuenow', String(sizes[i])); render(); };
+        const resize = (size: number) => { sizes[i] = Math.max(MIN_COL, Math.min(MAX_COL, size)); handle.setAttribute('aria-valuenow', String(sizes[i])); render(); };
         const direction = () => getComputedStyle(header).direction === 'rtl' ? -1 : 1;
         const down = (e: PointerEvent) => { if (e.button !== 0) return; e.preventDefault(); e.stopPropagation(); drag = { x: e.clientX, width: sizes[i], direction: direction() }; handle.setPointerCapture?.(e.pointerId); };
         const move = (e: PointerEvent) => { if (drag) resize(drag.width + (e.clientX - drag.x) * drag.direction); };
@@ -68,7 +88,11 @@ export function installTableColumnResize(root: HTMLElement): () => void {
         header.append(handle);
         releases.push(() => {
           handle.removeEventListener('pointerdown', down); handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', cancel); handle.removeEventListener('lostpointercapture', cancel); handle.removeEventListener('dblclick', reset); handle.removeEventListener('click', click); handle.removeEventListener('keydown', key);
-          handle.remove(); header.style.position = oldPosition;
+          handle.remove();
+          header.style.position = oldPosition;
+          header.style.whiteSpace = '';
+          header.style.overflow = '';
+          header.style.textOverflow = '';
         });
         return handle;
       });

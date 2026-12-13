@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useERP } from '@/context/ERPContext';
 import { createMockERPContext } from './mocks/ERPContextMock';
@@ -13,7 +13,10 @@ beforeEach(() => {
 
 async function openQuestionsStep() {
   render(<SurveyBuilder />);
-  fireEvent.click(screen.getByRole('button', { name: /All Surveys/i }));
+  // "All Surveys" also appears as a dashboard quick action, so pick the tab
+  // inside the section bar.
+  const sections = screen.getByRole('group', { name: 'Customer experience sections' });
+  fireEvent.click(within(sections).getByRole('button', { name: /All Surveys/i }));
   fireEvent.click(screen.getByRole('button', { name: /New Survey/i }));
   fireEvent.click(screen.getByRole('button', { name: /2\. Questions/i }));
 }
@@ -65,7 +68,8 @@ describe('SurveyBuilder add question', () => {
 
   it('edits an existing survey and adds a question', async () => {
     render(<SurveyBuilder />);
-    fireEvent.click(screen.getByRole('button', { name: /All Surveys/i }));
+    const sections = screen.getByRole('group', { name: 'Customer experience sections' });
+    fireEvent.click(within(sections).getByRole('button', { name: /All Surveys/i }));
     // Create and save a survey so the table has a row to edit
     fireEvent.click(screen.getByRole('button', { name: /New Survey/i }));
     fireEvent.click(screen.getByRole('button', { name: /Save Survey/i }));

@@ -124,7 +124,7 @@ export default function DocumentsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Documents & Records</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Controlled register of reports, permits, certificates, drawings and evidence with version history and expiry control.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Controlled register of reports, permits, certificates, drawings and evidence with version history and expiry control.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" onClick={() => ctx.exportCsv('destination-documents', rows, x => ({ Document: x.documentNo, Name: x.name, Destination: x.destName, Category: x.category, Version: x.version, Expiry: x.expiryDate, UploadedBy: x.uploadedBy, Reference: x.filePath }))}>Export register</button>
@@ -161,20 +161,20 @@ export default function DocumentsView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Document', 'Destination', 'Category', 'Version', 'Expiry', 'Uploaded', 'File', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Document', 'Destination', 'Category', 'Version', 'Expiry', 'Uploaded', 'File', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(x => {
                 const days = daysUntil(x.expiryDate);
                 const isLatest = (latestByNo.get(x.documentNo) || 1) === (toNum(x.version) || 1);
                 return (
-                  <tr key={x.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(x)}>
-                    <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{x.documentNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{x.name}</div></td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{x.destName}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{x.category}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>v{x.version || 1} {isLatest ? <span className="badge badge-green" style={{ fontSize: 8 }}>current</span> : <span className="badge badge-gray" style={{ fontSize: 8 }}>superseded</span>}</td>
-                    <td style={{ padding: 6, fontSize: 11, color: days !== null && days < 0 ? '#A32A22' : days !== null && days <= 30 ? '#B45309' : undefined }}>{x.expiryDate || '—'}{days !== null && days < 0 ? ' (expired)' : days !== null && days <= 30 ? ` (${days}d)` : ''}</td>
-                    <td style={{ padding: 6, fontSize: 11 }}>{x.uploadedDate || '—'}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{x.uploadedBy}</div></td>
-                    <td style={{ padding: 6, fontSize: 10.5 }}>{x.fileType || '—'}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{toNum(x.fileSize) ? `${toNum(x.fileSize)} KB` : ''}</div></td>
+                  <tr key={x.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(x)}>
+                    <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{x.documentNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{x.name}</div></td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{x.destName}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{x.category}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>v{x.version || 1} {isLatest ? <span className="badge badge-green" style={{ fontSize: 12 }}>current</span> : <span className="badge badge-gray" style={{ fontSize: 12 }}>superseded</span>}</td>
+                    <td style={{ padding: 6, fontSize: 12, color: days !== null && days < 0 ? '#A32A22' : days !== null && days <= 30 ? '#B45309' : undefined }}>{x.expiryDate || '—'}{days !== null && days < 0 ? ' (expired)' : days !== null && days <= 30 ? ` (${days}d)` : ''}</td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{x.uploadedDate || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{x.uploadedBy}</div></td>
+                    <td style={{ padding: 6, fontSize: 12 }}>{x.fileType || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{toNum(x.fileSize) ? `${toNum(x.fileSize)} KB` : ''}</div></td>
                     <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                       <button className="btn-sm" onClick={() => setDetail(x)}>View</button>{' '}
                       <button className="btn-sm" onClick={() => setVersionOf(x)}>New version</button>{' '}
@@ -194,21 +194,21 @@ export default function DocumentsView() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 10 }}>
         <Panel title="Expiry watchlist">
           {[...expired, ...expiring.filter(x => !expired.some(y => y.id === x.id))].slice(0, 10).map(x => (
-            <div key={x.id} style={{ display: 'flex', gap: 6, fontSize: 10.5, padding: '3px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-              <span style={{ flex: 1 }}>{x.name}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{x.destName} · {x.category}</div></span>
-              <span style={{ color: '#A32A22' }}>{x.expiryDate}</span>
+            <div key={x.id} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
+              <span style={{ flex: 1 }}>{x.name}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{x.destName} · {x.category}</div></span>
+              <span style={{ color: 'var(--fac-danger)' }}>{x.expiryDate}</span>
             </div>
           ))}
-          {!expired.length && !expiring.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No expiry risks in the next 30 days.</div>}
+          {!expired.length && !expiring.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No expiry risks in the next 30 days.</div>}
         </Panel>
         <Panel title="Register by category">
           {Array.from(rows.reduce((m, x) => m.set(x.category || 'Other', (m.get(x.category || 'Other') || 0) + 1), new Map<string, number>()).entries())
             .sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '2px 0' }}>
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
                 <span>{k}</span><strong>{v}</strong>
               </div>
             ))}
-          {!rows.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No documents registered.</div>}
+          {!rows.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No documents registered.</div>}
         </Panel>
       </div>
 
@@ -226,19 +226,19 @@ export default function DocumentsView() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             {[['Destination', detail.destName], ['Category', detail.category], ['Version', `v${detail.version || 1}`], ['Expiry date', detail.expiryDate || '—'], ['Uploaded by', detail.uploadedBy], ['Uploaded date', detail.uploadedDate], ['File type', detail.fileType], ['File size', toNum(detail.fileSize) ? `${toNum(detail.fileSize)} KB` : '—'], ['Secure reference', detail.filePath]].map(([k, v]) => (
               <div key={k} style={k === 'Secure reference' ? { gridColumn: '1 / -1' } : undefined}>
-                <div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
-                <div style={{ fontSize: 11, wordBreak: 'break-all' }}>{v || '—'}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
+                <div style={{ fontSize: 12, wordBreak: 'break-all' }}>{v || '—'}</div>
               </div>
             ))}
           </div>
           <Panel title={`Version history (${versions.length})`}>
             {versions.map(v => (
-              <div key={v.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 10.5, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+              <div key={v.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                 <strong style={{ width: 34 }}>v{v.version || 1}</strong>
                 <span style={{ flex: 1, wordBreak: 'break-all' }}>{v.filePath}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{v.uploadedDate}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{v.uploadedBy}</span>
-                {v.id === detail.id && <span className="badge badge-blue" style={{ fontSize: 8 }}>viewing</span>}
+                {v.id === detail.id && <span className="badge badge-blue" style={{ fontSize: 12 }}>viewing</span>}
               </div>
             ))}
           </Panel>

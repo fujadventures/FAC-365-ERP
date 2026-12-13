@@ -325,8 +325,8 @@ export default function ReportsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Reports & Analytics</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Reports · totals reconcile with the underlying records</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Reports & Analytics</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Reports · totals reconcile with the underlying records</div>
         </div>
         <button className="btn-ghost btn-sm" onClick={() => window.print()} title="Print-friendly layout">🖨 Print</button>
       </div>
@@ -346,11 +346,11 @@ export default function ReportsView({ m }: { m: Ctx }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginBottom: 14 }}>
         {reports.map(r => (
           <div key={r.id} onClick={() => setOpen(r.id)} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: 14, cursor: 'pointer' }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#005172', marginBottom: 4 }}>{r.name}</div>
-            <div style={{ fontSize: 10.5, color: '#4D5F64', marginBottom: 8 }}>{r.desc}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94A3B8' }}>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>{r.name}</div>
+            <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 8 }}>{r.desc}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--fac-text-mute)' }}>
               <span>{r.summary.map(s => s.label).join(' · ')}</span>
-              <span style={{ fontWeight: 700, color: '#005172' }}>Open →</span>
+              <span style={{ fontWeight: 700, color: 'var(--fac-primary)' }}>Open →</span>
             </div>
           </div>
         ))}
@@ -368,13 +368,13 @@ export default function ReportsView({ m }: { m: Ctx }) {
             {active.summary.map(s => <Kpi key={s.label} label={s.label} value={s.value} />)}
           </div>
           {active.notes && (
-            <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#92400E', marginBottom: 10 }}>
+            <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 10 }}>
               ⓘ {active.notes}
             </div>
           )}
           {active.rows.length ? (
             <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 480px)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr>{active.cols.map(c => <th key={c.key} style={thP(c.right)}>{c.label}</th>)}</tr></thead>
                 <tbody>
                   {active.rows.map((row, i) => (

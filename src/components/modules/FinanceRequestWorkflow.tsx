@@ -1,11 +1,21 @@
 'use client';
+import {apiJson} from '@/lib/api-client';
+import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { financeReport, useFinanceReport, ReportDownloads } from '@/components/reports/FinanceReportDownloads';
+import { useState, useEffect, useMemo, useRef, useCallback, type ReactNode } from 'react';
 import { useERP } from '@/context/ERPContext';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import { SUPPLIERS } from '@/data/finance';
 import { USERS } from '@/data/users';
 import { sanitizeRichHtml } from '@/lib/crypto';
+import DataTable, { type DataTableColumn } from '@/components/ui/DataTable';
+import { DashboardMetricGrid, DashboardStat } from '@/components/ui/DashboardPrimitives';
+import ModuleTabs from '@/components/ui/ModuleTabs';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
+import RequestBudgetPicker, { BudgetChoiceSummary, type RequestBudgetChoice } from '@/components/modules/RequestBudgetChoice';
+import { nextFacRequestNo } from '@/lib/request-number';
 
 type ReqType = 'purchase-requisition' | 'lpo' | 'supplier-invoice' | 'petty-cash' | 'payment-request' | 'asset-purchase' | 'service-purchase' | 'other';
 
@@ -21,6 +31,7 @@ interface AuditEntry { action: string; user: string; userName: string; date: str
 interface WfComment { id: string; user: string; userName: string; date: string; text: string; }
 
 interface FinWfRequest {
+  budgetChoice?: RequestBudgetChoice;
   id: string; type: ReqType; title: string; description: string; purpose: string;
   requiredDate: string; status: WfStatus; submittedBy: string; submittedName: string;
   dept: string; date: string; priority: string; vendorName: string; estimatedAmount: number;
@@ -39,7 +50,7 @@ interface FinWfRequest {
   invoiceReviewedBy: string; invoiceReviewDate: string; invoiceReviewComment: string;
   invoiceReturnedBy: string; invoiceReturnedDate: string; invoiceReturnedComment: string;
   invoiceApprovedBy: string; invoiceApprovedDate: string;
-  paymentDate: string; paymentRef: string; paymentMethod: string; paidBy: string;
+  bankAccountId?: string; paymentDate: string; paymentRef: string; paymentMethod: string; paidBy: string;
   history: AuditEntry[]; comments: WfComment[]; attachments: Attachment[]; lastUpdated: string;
 }
 
@@ -58,6 +69,22 @@ const REQ_TYPES_NEEDING_LPO: ReqType[] = ['purchase-requisition', 'asset-purchas
 const needsLPO = (t: ReqType) => REQ_TYPES_NEEDING_LPO.includes(t);
 const MANAGER_USERNAME = 'omar.zain';
 
+type Dashboard = 'employee' | 'finance' | 'manager';
+
+const DASHBOARD_TABS = [
+  { id: 'employee', label: 'Employee Dashboard' },
+  { id: 'finance', label: 'Finance Dashboard' },
+  { id: 'manager', label: 'Manager Dashboard' },
+];
+
+/* The statuses each dashboard may scope itself to, and the options its filter
+   row offers. One list per dashboard so the register and the chips never drift. */
+const STATUS_FILTERS: Record<Dashboard, string[]> = {
+  employee: ['Draft', 'Submitted', 'Assigned', 'Under Finance Review', 'Returned for Correction', 'Pending Manager Approval', 'Approved', 'Rejected', 'Returned by Manager', 'LPO Created', 'LPO Uploaded', 'LPO Available for Download', 'LPO Downloaded', 'Invoice Submitted', 'Invoice Under Review', 'Invoice Returned', 'Invoice Approved', 'Payment Processing', 'Payment Completed', 'Completed'],
+  finance: ['Submitted', 'Assigned', 'Under Finance Review', 'Returned for Correction', 'Pending Manager Approval', 'Approved', 'Returned by Manager', 'LPO Created', 'LPO Available for Download', 'Invoice Submitted', 'Invoice Under Review', 'Invoice Returned', 'Invoice Approved', 'Payment Processing', 'Payment Completed', 'Completed', 'Rejected'],
+  manager: ['Pending Manager Approval', 'Approved', 'Rejected', 'Returned by Manager'],
+};
+
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 const LS_KEY = 'fin_wf_reqs_v2';
@@ -74,6 +101,7 @@ const save = (d: FinWfRequest[]) => {
     try { localStorage.setItem(LS_KEY, JSON.stringify(trimmed)); } catch {
       // Last resort — keep only essential fields
       const minimal = d.map(r => ({
+        budgetChoice: r.budgetChoice,
         id: r.id, type: r.type, title: r.title, description: r.description, status: r.status,
         submittedBy: r.submittedBy, submittedName: r.submittedName, dept: r.dept, date: r.date,
         estimatedAmount: r.estimatedAmount, vendorName: r.vendorName, priority: r.priority,
@@ -97,10 +125,31 @@ const statusBadge = (s: string) => {
     'Invoice Approved': 'badge-green', 'Payment Processing': 'badge-blue',
     'Payment Completed': 'badge-green', Completed: 'badge-green',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`}>{s}</span>;
 };
 
 const typeLabel = (t: ReqType) => REQ_TYPES.find(r => r.id === t)?.label || t;
+
+/* Screen scaffold shared by all three dashboards: one title row, one right-held
+   action cluster, one filter row, then the register. */
+function FinHead({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
+  return <PageActionBar title={title} count={count}>{children}</PageActionBar>;
+}
+
+const signedAmount = (amount: number, positive: boolean) => (
+  <span className={positive ? 'fin-in' : 'fin-out'}>{positive ? '+' : '-'}{fc(amount)}</span>
+);
+
+const priorityTag = (p: string) => <span className="fin-priority" data-priority={p}>{p}</span>;
+
+const approvalLevel = (v: FinWfRequest['managerApproval']) =>
+  v === 'Approved' ? 'ok' : v === 'Rejected' ? 'over' : v === 'Returned' ? 'watch' : undefined;
+
+const approvalChip = (v: FinWfRequest['managerApproval']) => v === 'Pending'
+  ? <span className="fin-muted">{v}</span>
+  : <span className="status-tag" data-level={approvalLevel(v)}>{v}</span>;
+
+const dash = (v: unknown) => v ? String(v) : <span className="fin-muted">—</span>;
 
 const INITIAL_REQ: Omit<FinWfRequest, 'id' | 'date' | 'lastUpdated' | 'history'> = {
   type: 'purchase-requisition', title: '', description: '', purpose: '', requiredDate: '',
@@ -125,23 +174,25 @@ const INITIAL_REQ: Omit<FinWfRequest, 'id' | 'date' | 'lastUpdated' | 'history'>
 export default function FinanceRequestWorkflow() {
   const { currentUser, addNotification, addAuditLog } = useERP();
   const isFinance = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
-  const isManager = currentUser?.username === MANAGER_USERNAME || currentUser?.role === 'Super Admin';
+  const isManager = currentUser?.username === MANAGER_USERNAME || currentUser?.role === 'Super Admin'
+    || (currentUser?.role === 'Manager' && currentUser?.dept === 'Finance');
   const isRequester = (r: FinWfRequest) => r.submittedBy === currentUser?.username;
 
-  const [reqs, setReqs] = useState<FinWfRequest[]>(load);
-  const defaultDash = (): 'employee' | 'finance' | 'manager' => {
+  const {rows:reqs,setRows:setReqs,error:storageError,refresh:refreshWorkflow}=useFinanceWorkflow<FinWfRequest>('requests','fin_wf_reqs_v2');
+  const defaultDash = (): Dashboard => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('finwf_dashboard') : null;
     if (saved === 'finance' || saved === 'manager' || saved === 'employee') return saved;
     if (currentUser?.username === MANAGER_USERNAME || currentUser?.role === 'Super Admin') return 'manager';
     if (currentUser?.dept === 'Finance') return 'finance';
     return 'employee';
   };
-  const [dashboard, setDashboard] = useState<'employee' | 'finance' | 'manager'>(defaultDash);
-  const setDashboardPersist = (d: 'employee' | 'finance' | 'manager') => { setDashboard(d); try { localStorage.setItem('finwf_dashboard', d); } catch {} };
-  const [search, setSearch] = useState('');
+  const [dashboard, setDashboard] = useState<Dashboard>(defaultDash);
+  const setDashboardPersist = (d: Dashboard) => { setDashboard(d); try { localStorage.setItem('finwf_dashboard', d); } catch {} };
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [query, setQuery] = useState('');
   const [selectedReq, setSelectedReq] = useState<FinWfRequest | null>(null);
+  useEffect(()=>{if(selectedReq){const confirmed=reqs.find(r=>r.id===selectedReq.id);if(confirmed)setSelectedReq(confirmed);}},[reqs]);
   const [showForm, setShowForm] = useState(false);
   const [editReq, setEditReq] = useState<FinWfRequest | null>(null);
   const [showTimeline, setShowTimeline] = useState<string | null>(null);
@@ -154,13 +205,17 @@ export default function FinanceRequestWorkflow() {
   const [invoiceAmount, setInvoiceAmount] = useState(0);
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [invoiceVat, setInvoiceVat] = useState(0);
-  const reqIdCounterRef = useRef(0);
   const [paymentDate, setPaymentDate] = useState(today());
   const [paymentRef, setPaymentRef] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Bank Transfer');
+  const [paymentBank, setPaymentBank] = useState('');
+  const [bankOptions,setBankOptions]=useState<{id:string;name:string;glAccountId:string;isActive:number}[]>([]);
+  useEffect(()=>{if(isFinance)apiJson<typeof bankOptions>('/api/bank/accounts').then(setBankOptions).catch(()=>{});},[isFinance]);
+
   const [assignToOfficer, setAssignToOfficer] = useState('');
   const [infoResponse, setInfoResponse] = useState('');
-  const [letterResult, setLetterResult] = useState<FinWfRequest | null>(null);
+  const [letterResult, setLetterResult] = useState<{ request: FinWfRequest; letterNo: string; body: string } | null>(null);
+  const [letterError, setLetterError] = useState('');
 
   const persist = (updated: FinWfRequest[]) => { setReqs(updated); save(updated); };
   const addHistory = (r: FinWfRequest, action: string, details: string): FinWfRequest => ({
@@ -178,17 +233,29 @@ export default function FinanceRequestWorkflow() {
   };
   const notifyManager = (msg: string, reqId: string) => notifyUser(msg, MANAGER_USERNAME, reqId);
 
+  const scopedReqs = useMemo(() => {
+    if (dashboard === 'employee') return reqs.filter(r => r.submittedBy === currentUser?.username);
+    if (dashboard === 'manager') {
+      const inScope = STATUS_FILTERS.manager;
+      return reqs.filter(r => inScope.includes(r.status));
+    }
+    return reqs;
+  }, [reqs, dashboard, currentUser]);
+
   const filteredReqs = useMemo(() => {
-    let list = reqs;
-    if (dashboard === 'employee') list = list.filter(r => r.submittedBy === currentUser?.username);
-    else if (dashboard === 'manager') list = list.filter(r => r.status === 'Pending Manager Approval' || r.status === 'Approved' || r.status === 'Rejected' || r.status === 'Returned by Manager');
-    if (search) { const s = search.toLowerCase(); list = list.filter(r => r.id.toLowerCase().includes(s) || r.title.toLowerCase().includes(s) || r.submittedName.toLowerCase().includes(s) || r.vendorName.toLowerCase().includes(s) || r.lpoNumber.toLowerCase().includes(s) || r.invoiceNumber.toLowerCase().includes(s)); }
+    let list = scopedReqs;
     if (typeFilter) list = list.filter(r => r.type === typeFilter);
     if (statusFilter) list = list.filter(r => r.status === statusFilter);
-    return list.sort((a, b) => b.date.localeCompare(a.date));
-  }, [reqs, dashboard, search, typeFilter, statusFilter, currentUser]);
+    return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  }, [scopedReqs, typeFilter, statusFilter]);
+
+  useFinanceReport(() => financeReport('Finance Requests', filteredReqs, [
+    ['Request', 'id'], ['Title', 'title'], ['Type', row => typeLabel(row.type)], ['Department', 'dept'],
+    ['Requested By', 'submittedName'], ['Date', 'date'], ['Estimated', 'estimatedAmount'], ['Status', 'status'],
+  ]));
 
   const openForm = (req?: FinWfRequest) => {
+    setFormError('');
     if (req) { setEditReq(req); setForm({ ...INITIAL_REQ, ...req }); setFormAttachments(req.attachments || []); }
     else { setEditReq(null); setForm({ ...INITIAL_REQ, submittedBy: currentUser?.username || '', submittedName: currentUser?.name || '', dept: currentUser?.dept || '' }); setFormAttachments([]); }
     setShowForm(true);
@@ -206,9 +273,15 @@ export default function FinanceRequestWorkflow() {
   }, [reqs, financeUsers]);
 
   // ─── Submit / Save Draft ───
+  const [formError, setFormError] = useState('');
   const handleSave = (submit: boolean) => {
+    setFormError('');
+    if (!form.title.trim()) return setFormError('Enter a request title.');
+    if (!Number.isFinite(form.estimatedAmount) || form.estimatedAmount < 0) return setFormError('Estimated amount must be zero or greater.');
+    if (submit && !form.purpose.trim()) return setFormError('Explain why this request is needed.');
+    if (submit && form.type !== 'other' && form.estimatedAmount <= 0) return setFormError('Enter a positive estimated amount before submitting.');
     if (!currentUser || !form.title) return;
-    const id = editReq?.id || `FINWF-${Date.now()}-${++reqIdCounterRef.current}`;
+    const id = editReq?.id || nextFacRequestNo(reqs, 'FAC-REQ');
     const autoAssigned = submit ? autoAssign() : null;
     const status = submit ? 'Assigned' : 'Draft';
     const action = submit ? 'Submitted & Assigned' : 'Draft Saved';
@@ -224,6 +297,7 @@ export default function FinanceRequestWorkflow() {
     else persist([req, ...reqs]);
     setShowForm(false); setEditReq(null);
     if (submit) {
+      if (dashboard === 'manager') setDashboardPersist('employee');
       const officerName = autoAssigned?.user.name || 'Finance team';
       notifyUser(`Request "${req.title}" submitted and routed to ${officerName}`, currentUser.username, req.id);
       if (autoAssigned) notifyUser(`New request "${req.title}" assigned to you`, autoAssigned.user.username, req.id);
@@ -338,7 +412,7 @@ export default function FinanceRequestWorkflow() {
   // ─── Finance: Create LPO ───
   const handleCreateLpo = (req: FinWfRequest) => {
     if (req.lpoNumber) return;
-    const lpoNum = `LPO-${Date.now()}-${++reqIdCounterRef.current}`;
+    const lpoNum = nextFacRequestNo(reqs.map(r => ({ id: r.lpoNumber || '' })), 'FAC-LPO');
     const updated = addHistory({ ...req, status: 'LPO Created', lpoNumber: lpoNum, lpoCreatedBy: currentUser?.name || '', lpoCreatedDate: now() }, 'LPO Created', `LPO ${lpoNum} created`);
     persistAndRefresh(req, updated);
   };
@@ -346,7 +420,7 @@ export default function FinanceRequestWorkflow() {
   // ─── Finance: Upload LPO (up to 3 files) ───
   const handleUploadLpo = (req: FinWfRequest) => {
     if (!lpoFiles.length) return;
-    if (lpoFiles.length > 3) { alert('Maximum 3 LPO files allowed.'); return; }
+    if (lpoFiles.length > 3) { setFormError('Maximum 3 LPO files allowed.'); return; }
     const updated = addHistory({
       ...req, status: 'LPO Available for Download',
       lpoAttachment: lpoFiles.map(f => f.data).join('|'),
@@ -372,7 +446,7 @@ export default function FinanceRequestWorkflow() {
     if (!invoiceFile) return;
     const updated = addHistory({
       ...req, status: 'Invoice Submitted',
-      invoiceNumber: invoiceNumber || `INV-${Date.now()}-${++reqIdCounterRef.current}`,
+      invoiceNumber: invoiceNumber || nextFacRequestNo(reqs.map(r => ({ id: r.invoiceNumber || '' })), 'FAC-INV'),
       invoiceAmount: invoiceAmount || req.estimatedAmount, invoiceVat,
       invoiceAttachment: invoiceFile.data || '', invoiceAttachmentName: invoiceFile.name,
       invoiceUploadedBy: currentUser?.name || '', invoiceUploadedDate: now(),
@@ -413,7 +487,7 @@ export default function FinanceRequestWorkflow() {
 
   // ─── Finance: Mark Paid ───
   const handleMarkPaid = (req: FinWfRequest) => {
-    const updated = addHistory({ ...req, status: 'Payment Completed', paymentDate, paymentRef, paymentMethod, paidBy: currentUser?.name || '' }, 'Payment Completed', `Paid ${fc(req.invoiceAmount || req.estimatedAmount)} via ${paymentMethod}, ref: ${paymentRef}`);
+    const updated = addHistory({ ...req, status: 'Payment Completed', paymentDate, paymentRef, paymentMethod, bankAccountId:paymentBank, paidBy: currentUser?.name || '' }, 'Payment Completed', `Paid ${fc(req.invoiceAmount || req.estimatedAmount)} via ${paymentMethod}, ref: ${paymentRef}`);
     persistAndRefresh(req, updated);
     notifyUser(`Payment completed for "${req.title}" — ref: ${paymentRef}`, req.submittedBy, req.id);
   };
@@ -426,50 +500,54 @@ export default function FinanceRequestWorkflow() {
   };
 
   // ─── Create Official Letter (stays in Finance, uses Admin template format) ───
-  const handleCreateLetter = useCallback((r: FinWfRequest) => {
-    const uid = () => `LTR-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
-    const seq = (() => { try { const s = parseInt(localStorage.getItem('out_letter_seq') || '100'); localStorage.setItem('out_letter_seq', String(s+1)); return s+1; } catch { return 100; } })();
+  const handleCreateLetter = useCallback(async (r: FinWfRequest) => {
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const today = new Date().toISOString().slice(0, 10);
     const fmtCur = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const body = `<div style="font-family:'Times New Roman',serif;font-size:12pt;line-height:1.6;padding:20px">
-<p style="text-align:right;font-size:11px;color:#666">${today}</p>
-<h2 style="color:#005172;border-bottom:2px solid #005172;padding-bottom:8px">Official Letter</h2>
-<p><strong>Ref:</strong> ${r.id}</p>
+    /* The body is a letter document, not app UI. Every render path pipes it
+       through sanitizeRichHtml, which forbids the style attribute, so inline
+       ink here would be thrown away — the facts block is styled by whichever
+       document stylesheet prints it. `{{LETTER_NO}}` is replaced by the
+       server-issued reference so two users can never mint the same number. */
+    const body = `<div>
+<p>${today}</p>
+<h2>Official Letter</h2>
+<p><strong>Ref:</strong> {{LETTER_NO}}</p>
 <p><strong>To:</strong> ${r.vendorName || r.submittedName}</p>
 <p><strong>Subject:</strong> ${r.title}</p>
 <p>Dear ${r.vendorName || 'Sir/Madam'},</p>
 <p>We are pleased to issue this official letter in reference to the request <strong>${r.id}</strong> submitted by <strong>${r.submittedName}</strong>.</p>
-<table style="width:100%;border-collapse:collapse;margin:12px 0;font-size:11pt">
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700;width:140">Request ID</td><td style="border:1px solid #ccc;padding:6px 10px">${r.id}</td></tr>
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Type</td><td style="border:1px solid #ccc;padding:6px 10px">${r.type}</td></tr>
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Title</td><td style="border:1px solid #ccc;padding:6px 10px">${r.title}</td></tr>
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Vendor</td><td style="border:1px solid #ccc;padding:6px 10px">${r.vendorName || '—'}</td></tr>
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Amount</td><td style="border:1px solid #ccc;padding:6px 10px">AED ${fmtCur(r.estimatedAmount)}</td></tr>
-<tr><td style="border:1px solid #ccc;padding:6px 10px;font-weight:700">Department</td><td style="border:1px solid #ccc;padding:6px 10px">${r.dept}</td></tr>
+<table>
+<tr><td><strong>Request ID</strong></td><td>${r.id}</td></tr>
+<tr><td><strong>Type</strong></td><td>${r.type}</td></tr>
+<tr><td><strong>Title</strong></td><td>${r.title}</td></tr>
+<tr><td><strong>Vendor</strong></td><td>${r.vendorName || '—'}</td></tr>
+<tr><td><strong>Amount</strong></td><td>AED ${fmtCur(r.estimatedAmount)}</td></tr>
+<tr><td><strong>Department</strong></td><td>${r.dept}</td></tr>
 </table>
 <p>${r.description || ''}</p>
 <p>This letter serves as an official confirmation of the above request. Please process accordingly.</p>
 <p>Thank you for your continued cooperation.</p>
 <br/>
-<div style="margin-top:30px"><strong>${currentUser?.name || 'Finance Department'}</strong><br/><span style="font-size:11px;color:#666">${currentUser?.role || 'Finance Officer'}</span><br/><span style="font-size:11px;color:#666">Finance Department</span></div>
+<div><strong>${currentUser?.name || 'Finance Department'}</strong><br/><span>${currentUser?.role || 'Finance Officer'}</span><br/><span>Finance Department</span></div>
 </div>`;
-    const letter = {
-      id: uid(), letterNo: `OUT/${new Date().getFullYear()}/${String(seq).padStart(3,'0')}`, date: today,
-      subject: r.title, type: 'Internal', recipient: r.vendorName || r.submittedName,
-      description: r.description, priority: 'Medium', status: 'Draft',
-      createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
-      attachments: [], comments: [], direction: 'Outgoing',
-      body, signatures: [], qrData: '', auditTrail: [],
-      tags: ['OUTGOING'], cc: [], bcc: [],
-    };
+    setLetterError('');
     try {
-      const existing = JSON.parse(localStorage.getItem('out_letters') || '[]');
-      existing.unshift(letter);
-      localStorage.setItem('out_letters', JSON.stringify(existing));
-      addNotification({ message: `Official letter "${r.title}" created from request ${r.id}`, user: currentUser?.username || '', read: false, date: now, requestId: r.id, type: 'letters' });
-      setLetterResult(r);
-    } catch (e) { alert('Failed to save letter'); }
+      const saved = await apiJson<{ letter: { letterNo: string; body: string } }>('/api/finance/letters', {
+        method: 'POST',
+        body: JSON.stringify({
+          requestId: r.id,
+          subject: r.title,
+          recipient: r.vendorName || r.submittedName,
+          body,
+          date: today,
+        }),
+      });
+      addNotification({ message: `Official letter ${saved.letter.letterNo} created from request ${r.id}`, user: currentUser?.username || '', read: false, date: now, requestId: r.id, type: 'letters' });
+      setLetterResult({ request: r, letterNo: saved.letter.letterNo, body: saved.letter.body });
+    } catch (e) {
+      setLetterError((e as Error).message || 'The letter could not be issued.');
+    }
   }, [currentUser, addNotification]);
 
   // ─── Stats per dashboard ───
@@ -486,165 +564,125 @@ export default function FinanceRequestWorkflow() {
   }, [reqs, currentUser]);
 
   return (
-    <div>
-      {/* Dashboard Tabs */}
-      <div className="tab-bar" style={{ display: 'flex', gap: 0, marginBottom: 12 }}>
-        {(['employee', 'finance', 'manager'] as const).map(d => (
-          <button key={d} className={`tab ${dashboard === d ? 'active' : ''}`} onClick={() => { setDashboardPersist(d); setSelectedReq(null); }}
-            style={{ padding: '8px 20px', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-            {d === 'employee' ? 'Employee Dashboard' : d === 'finance' ? 'Finance Dashboard' : 'Manager Dashboard'}
-          </button>
-        ))}
-      </div>
+    <div className="fin-stack">
+      <>{storageError && <p role="alert">{storageError} <Button size="sm" onClick={()=>void refreshWorkflow()}>Refresh records</Button></p>}{letterError && <p role="alert">{letterError}</p>}<FinHead title="Finance Requests" count={filteredReqs.length}>
+        <ModuleTabs tabs={DASHBOARD_TABS} active={dashboard} ariaLabel="Finance request dashboards" inline
+          onChange={id => { setDashboardPersist(id as Dashboard); setSelectedReq(null); }} />
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search ref, title, requester, vendor, LPO or invoice…" />
+        {dashboard !== 'manager' && (
+          <select className="form-select pa-filter" aria-label="Filter requests by type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+            <option value="">All Types</option>
+            {REQ_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        )}
+        <select className="form-select pa-filter" aria-label="Filter requests by status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="">All Status</option>
+          {STATUS_FILTERS[dashboard].map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        {(typeFilter || statusFilter || query) && (
+          <Button type="button" variant="outline-premium" size="sm" onClick={() => { setTypeFilter(''); setStatusFilter(''); setQuery(''); }}>Clear</Button>
+        )}
+        <Button variant="primary" size="sm" onClick={() => openForm()}>+ New Finance Request</Button>
+      </FinHead></>
 
       {/* Employee Dashboard */}
       {dashboard === 'employee' && (
-        <>
-          <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100 }}><div className="stat-value">{stats.employee.total}</div><div className="stat-label">My Requests</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100 }}><div className="stat-value" style={{ color: '#D97706' }}>{stats.employee.pending}</div><div className="stat-label">In Progress</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100 }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.employee.completed}</div><div className="stat-label">Completed</div></div>
-            <button className="btn btn-primary" style={{ alignSelf: 'flex-end', marginLeft: 'auto' }} onClick={() => openForm()}>+ New Request</button>
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-            <input className="form-input" style={{ width: 220, padding: '6px 10px', fontSize: 12 }} placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} />
-            <select className="form-select" style={{ width: 150, padding: '6px 10px', fontSize: 12 }} value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
-              <option value="">All Types</option>
-              {REQ_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-            <select className="form-select" style={{ width: 150, padding: '6px 10px', fontSize: 12 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="">All Status</option>
-              {['Draft','Submitted','Assigned','Under Finance Review','Returned for Correction','Pending Manager Approval','Approved','Rejected','Returned by Manager','LPO Created','LPO Uploaded','LPO Available for Download','LPO Downloaded','Invoice Submitted','Invoice Under Review','Invoice Returned','Invoice Approved','Payment Processing','Payment Completed','Completed'].map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-        </>
+        <DashboardMetricGrid>
+          <DashboardStat label="My Requests" value={stats.employee.total} />
+          <DashboardStat label="In Progress" value={stats.employee.pending} warn={stats.employee.pending > 0} />
+          <DashboardStat label="Completed" value={stats.employee.completed} />
+        </DashboardMetricGrid>
       )}
 
       {/* Finance Dashboard */}
       {dashboard === 'finance' && (
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8, marginBottom: 12 }}>
-            <div className="stat-card" style={{ borderTop: '3px solid #2563EB' }}><div className="stat-value" style={{ color: '#2563EB' }}>{stats.finance.newReqs}</div><div className="stat-label">New Requests</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #7C3AED' }}><div className="stat-value" style={{ color: '#7C3AED' }}>{stats.finance.assigned}</div><div className="stat-label">Assigned</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #D97706' }}><div className="stat-value" style={{ color: '#D97706' }}>{stats.finance.review}</div><div className="stat-label">Under Review</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #C46A35' }}><div className="stat-value" style={{ color: '#C46A35' }}>{stats.finance.lpoPending}</div><div className="stat-label">LPO Pending</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #0891B2' }}><div className="stat-value" style={{ color: '#0891B2' }}>{stats.finance.invoicePending}</div><div className="stat-label">Invoice Pending</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #059669' }}><div className="stat-value" style={{ color: '#059669' }}>{stats.finance.paymentPending}</div><div className="stat-label">Pay Pending</div></div>
-            <div className="stat-card" style={{ borderTop: '3px solid #16A34A' }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.finance.completed}</div><div className="stat-label">Completed</div></div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="form-input" style={{ width: 220, padding: '6px 10px', fontSize: 12 }} placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} />
-            <select className="form-select" style={{ width: 150, padding: '6px 10px', fontSize: 12 }} value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
-              <option value="">All Types</option>
-              {REQ_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select>
-            <select className="form-select" style={{ width: 170, padding: '6px 10px', fontSize: 12 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="">All Status</option>
-              {['Submitted','Assigned','Under Finance Review','Returned for Correction','Pending Manager Approval','Approved','Returned by Manager','LPO Created','LPO Available for Download','Invoice Submitted','Invoice Under Review','Invoice Returned','Invoice Approved','Payment Processing','Payment Completed','Completed','Rejected'].map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <DashboardMetricGrid>
+          <DashboardStat label="New Requests" value={stats.finance.newReqs} />
+          <DashboardStat label="Assigned" value={stats.finance.assigned} />
+          <DashboardStat label="Under Review" value={stats.finance.review} warn={stats.finance.review > 0} />
+          <DashboardStat label="LPO Pending" value={stats.finance.lpoPending} />
+          <DashboardStat label="Invoice Pending" value={stats.finance.invoicePending} />
+          <DashboardStat label="Pay Pending" value={stats.finance.paymentPending} />
+          <DashboardStat label="Completed" value={stats.finance.completed} />
+        </DashboardMetricGrid>
       )}
 
       {/* Manager Dashboard */}
       {dashboard === 'manager' && (
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ display: 'flex', gap: 12, marginBottom: 12, flexWrap: 'wrap' }}>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #D97706' }}><div className="stat-value" style={{ color: '#D97706' }}>{stats.manager.awaiting}</div><div className="stat-label">Awaiting Approval</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #16A34A' }}><div className="stat-value" style={{ color: '#16A34A' }}>{stats.manager.approved}</div><div className="stat-label">Approved</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #A32A22' }}><div className="stat-value" style={{ color: '#A32A22' }}>{stats.manager.rejected}</div><div className="stat-label">Rejected</div></div>
-            <div className="stat-card" style={{ flex: 1, minWidth: 100, borderTop: '3px solid #C46A35' }}><div className="stat-value" style={{ color: '#C46A35' }}>{stats.manager.returned}</div><div className="stat-label">Returned</div></div>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input className="form-input" style={{ width: 220, padding: '6px 10px', fontSize: 12 }} placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} />
-            <select className="form-select" style={{ width: 150, padding: '6px 10px', fontSize: 12 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="">All Status</option>
-              {['Pending Manager Approval','Approved','Rejected','Returned by Manager'].map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-        </div>
+        <DashboardMetricGrid>
+          <DashboardStat label="Awaiting Approval" value={stats.manager.awaiting} warn={stats.manager.awaiting > 0} />
+          <DashboardStat label="Approved" value={stats.manager.approved} />
+          <DashboardStat label="Rejected" value={stats.manager.rejected} />
+          <DashboardStat label="Returned" value={stats.manager.returned} />
+        </DashboardMetricGrid>
       )}
 
-      {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
-        <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 380px)' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-            <thead>
-              <tr style={{ background: '#1e293b', color: '#fff' }}>
-                {['ID','Type','Title','Requester','Dept','Vendor','Date','Req Date','LPO #','LPO Doc','Invoice #','Amount','Status','Assigned To','Mgr Approval','Updated','Actions'].map(h => (
-                  <th key={h} style={{ padding: '10px 8px', fontWeight: 600, fontSize: 10, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: h === 'Amount' ? 'right' : 'left' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredReqs.length === 0 && (
-                <tr><td colSpan={17} style={{ textAlign: 'center', padding: 40, color: '#9CA3AF', fontSize: 13 }}>No requests found.</td></tr>
-              )}
-              {filteredReqs.map((req, i) => (
-                <tr key={req.id}
-                  style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.1s' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#f0f7ff'}
-                  onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
-                  onClick={() => setSelectedReq(selectedReq?.id === req.id ? null : req)}>
-                  <td style={{ padding: '8px 8px', fontWeight: 700, color: '#005172', fontSize: 9, fontFamily: 'monospace' }}>{req.id}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9 }}>{typeLabel(req.type)}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 10, fontWeight: 500, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{req.title}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 10 }}>{req.submittedName}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, color: '#6B7280' }}>{req.dept}</td>
-                  <td style={{ padding: '8px 8px' }}>{req.vendorName ? <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 6px', borderRadius: 4, fontWeight: 600, fontSize: 9 }}>{req.vendorName}</span> : <span style={{ color: '#9CA3AF', fontSize: 9 }}>—</span>}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, color: '#9CA3AF', fontFamily: 'monospace' }}>{req.date}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, color: '#9CA3AF', fontFamily: 'monospace' }}>{req.requiredDate || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, fontFamily: 'monospace', fontWeight: 600 }}>{req.lpoNumber || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9 }}>
-                    {req.lpoAttachment ? <a href={req.lpoAttachment} download={req.lpoAttachmentName} onClick={e => e.stopPropagation()} style={{ color: '#005172', fontWeight: 600 }}>DL</a> : <span style={{ color: '#9CA3AF' }}>—</span>}
-                  </td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, fontFamily: 'monospace' }}>{req.invoiceNumber || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 10, fontWeight: 600, fontFamily: 'monospace', textAlign: 'right' }}>{req.estimatedAmount ? fc(req.estimatedAmount) : <span style={{ color: '#9CA3AF' }}>—</span>}</td>
-                  <td style={{ padding: '8px 8px', textAlign: 'center' }}>{statusBadge(req.status)}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, color: '#6B7280' }}>{req.assignedToName || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 9, fontWeight: 600, color: req.managerApproval === 'Approved' ? '#16A34A' : req.managerApproval === 'Rejected' ? '#A32A22' : req.managerApproval === 'Returned' ? '#C46A35' : '#9CA3AF' }}>{req.managerApproval || '—'}</td>
-                  <td style={{ padding: '8px 8px', fontSize: 8, color: '#9CA3AF', fontFamily: 'monospace' }}>{req.lastUpdated}</td>
-                  <td style={{ padding: '8px 8px', textAlign: 'center' }}>
-                    <div style={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      <button className="btn btn-sm btn-ghost" onClick={e => { e.stopPropagation(); setSelectedReq(selectedReq?.id === req.id ? null : req); }} style={{ fontSize: 8, padding: '2px 5px' }}>View</button>
-                      {req.status === 'Draft' && req.submittedBy === currentUser?.username && (
-                        <button className="btn btn-sm btn-ghost" onClick={e => { e.stopPropagation(); openForm(req); }} style={{ fontSize: 8, padding: '2px 5px' }}>Edit</button>
-                      )}
-                      {req.lpoAttachment && <a href={req.lpoAttachment} download={req.lpoAttachmentName} onClick={e => { e.stopPropagation(); if (req.submittedBy === currentUser?.username) handleLpoDownload(req); }}><button className="btn btn-sm btn-ghost" style={{ fontSize: 8, padding: '2px 5px' }}>LPO</button></a>}
-                      {req.invoiceAttachment && <a href={req.invoiceAttachment} download={req.invoiceAttachmentName} onClick={e => e.stopPropagation()}><button className="btn btn-sm btn-ghost" style={{ fontSize: 8, padding: '2px 5px' }}>Inv</button></a>}
-                      <button className="btn btn-sm btn-ghost" onClick={e => { e.stopPropagation(); setShowTimeline(showTimeline === req.id ? null : req.id); }} style={{ fontSize: 8, padding: '2px 5px' }}>Timeline</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable<FinWfRequest>
+        title="Requests Register"
+        ariaLabel="Finance requests"
+        exportName={`finance-requests${dashboard}${statusFilter ? '-' + statusFilter.toLowerCase().replace(/\s+/g, '-') : ''}`}
+        searchPlaceholder="Search ref, title, requester, vendor, LPO or invoice…"
+        query={query}
+        onQueryChange={setQuery}
+        searchInToolbar={false}
+        rowKey={r => r.id}
+        onRowClick={r => setSelectedReq(selectedReq?.id === r.id ? null : r)}
+        initialSort={{ key: 'date', dir: 'desc' }}
+        stickyFirstColumn
+        columns={[
+          { key: 'id', label: 'Ref', width: 150 },
+          { key: 'title', label: 'Title' },
+          { key: 'type', label: 'Type', width: 150, value: r => typeLabel(r.type), csv: r => typeLabel(r.type) },
+          {
+            key: 'submittedName', label: 'Requester', width: 140,
+            render: (_, r) => <>{r.submittedName}<span className="fin-sub">{r.dept}</span></>,
+          },
+          { key: 'vendorName', label: 'Vendor', width: 130, render: (_, r) => dash(r.vendorName) },
+          { key: 'date', label: 'Date', width: 140 },
+          { key: 'requiredDate', label: 'Req Date', width: 110, render: (_, r) => dash(r.requiredDate) },
+          { key: 'lpoNumber', label: 'LPO #', width: 150, render: (_, r) => dash(r.lpoNumber) },
+          { key: 'invoiceNumber', label: 'Invoice #', width: 150, render: (_, r) => dash(r.invoiceNumber) },
+          {
+            key: 'estimatedAmount', label: 'Amount', numeric: true, align: 'right', width: 120,
+            render: (_, r) => r.estimatedAmount ? signedAmount(r.estimatedAmount, false) : <span className="fin-muted">—</span>,
+          },
+          { key: 'status', label: 'Status', width: 170, render: (_, r) => statusBadge(r.status) },
+          { key: 'assignedToName', label: 'Assigned To', width: 140, render: (_, r) => dash(r.assignedToName) },
+          { key: 'managerApproval', label: 'Mgr Approval', width: 130, render: (_, r) => approvalChip(r.managerApproval) },
+          { key: 'lastUpdated', label: 'Updated', width: 140, hidden: true, render: (_, r) => <span className="fin-muted">{r.lastUpdated}</span> },
+          {
+            key: 'actions', label: 'Actions', sortable: false, width: 250,
+            render: (_, r) => (
+              <div className="fin-row-actions">
+                <Button variant="outline-premium" size="sm" onClick={e => { e.stopPropagation(); setSelectedReq(selectedReq?.id === r.id ? null : r); }}>View</Button>
+                {r.status === 'Draft' && r.submittedBy === currentUser?.username && (
+                  <Button variant="outline-premium" size="sm" onClick={e => { e.stopPropagation(); openForm(r); }}>Edit</Button>
+                )}
+                {r.lpoAttachment && <a className="btn-sm btn-outline" href={r.lpoAttachment} download={r.lpoAttachmentName} onClick={e => { e.stopPropagation(); if (r.submittedBy === currentUser?.username) handleLpoDownload(r); }}>LPO</a>}
+                {r.invoiceAttachment && <a className="btn-sm btn-outline" href={r.invoiceAttachment} download={r.invoiceAttachmentName} onClick={e => e.stopPropagation()}>Inv</a>}
+                <Button variant="outline-premium" size="sm" onClick={e => { e.stopPropagation(); setShowTimeline(showTimeline === r.id ? null : r.id); }}>Timeline</Button>
+              </div>
+            ),
+          },
+        ] satisfies DataTableColumn<FinWfRequest>[]}
+        rows={filteredReqs}
+        totals={{ estimatedAmount: <strong>{fc(filteredReqs.reduce((sum, r) => sum + r.estimatedAmount, 0))}</strong> }}
+        emptyMessage="No requests found."
+      />
 
       {/* Timeline Drawer */}
       {showTimeline && (
         <div className="modal-overlay" onClick={() => setShowTimeline(null)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 500, maxHeight: '75vh' }}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 500, maxHeight: '75vh' }}>
             <div className="form-head"><div className="form-title">Timeline — {reqs.find(r => r.id === showTimeline)?.id}</div><button className="form-close" onClick={() => setShowTimeline(null)}>✕</button></div>
             <div className="form-body">
               {(() => { const r = reqs.find(x => x.id === showTimeline); return r ? (
-                <div style={{ maxHeight: 400, overflowY: 'auto', padding: '8px 0' }}>
+                <div className="fin-list">
                   {[...r.history].reverse().map((h, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 10, padding: '6px 12px', position: 'relative' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 20 }}>
-                        <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#005172', flexShrink: 0 }} />
-                        {i < r.history.length - 1 && <div style={{ width: 1, flex: 1, background: 'var(--border)', marginTop: 2 }} />}
-                      </div>
-                      <div style={{ flex: 1, fontSize: 12 }}>
-                        <div style={{ fontWeight: 600, color: 'var(--text)' }}>{h.action}</div>
-                        <div style={{ color: 'var(--text-sub)' }}>{h.userName} — {h.date}</div>
-                        {h.details && <div style={{ color: 'var(--text-sub)', fontStyle: 'italic', marginTop: 2 }}>{h.details}</div>}
-                      </div>
+                    <div key={i}>
+                      <strong>{h.action}</strong>
+                      <span className="fin-sub">{h.userName} — {h.date}</span>
+                      {h.details && <span className="fin-sub">{h.details}</span>}
                     </div>
                   ))}
                 </div>
@@ -657,241 +695,306 @@ export default function FinanceRequestWorkflow() {
       {/* Detail Panel */}
       {selectedReq && (
         <div className="modal-overlay" onClick={() => setSelectedReq(null)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 780, maxHeight: '95vh' }}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 780, maxHeight: '95vh' }}>
             <div className="form-head"><div className="form-title">{selectedReq.id} — {selectedReq.title}</div><button className="form-close" onClick={() => setSelectedReq(null)}>✕</button></div>
-            <div className="form-body" style={{ maxHeight: 'calc(95vh - 60px)', overflowY: 'auto' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16, fontSize: 12 }}>
-                <div><strong>Type:</strong> {typeLabel(selectedReq.type)}</div>
-                <div><strong>Status:</strong> {statusBadge(selectedReq.status)}</div>
-                <div><strong>Priority:</strong> {selectedReq.priority}</div>
-                <div><strong>Requester:</strong> {selectedReq.submittedName}</div>
-                <div><strong>Department:</strong> {selectedReq.dept}</div>
-                <div><strong>Vendor:</strong> {selectedReq.vendorName || '—'}</div>
-                <div><strong>Amount:</strong> {fc(selectedReq.estimatedAmount)}</div>
-                <div><strong>Required Date:</strong> {selectedReq.requiredDate || '—'}</div>
-                <div><strong>Submitted:</strong> {selectedReq.date}</div>
-                <div><strong>Finance Officer:</strong> {selectedReq.assignedToName || '—'}</div>
-                <div><strong>Manager Approval:</strong> <span style={{ fontWeight: 600, color: selectedReq.managerApproval === 'Approved' ? '#16A34A' : selectedReq.managerApproval === 'Rejected' ? '#A32A22' : selectedReq.managerApproval === 'Returned' ? '#C46A35' : '#9CA3AF' }}>{selectedReq.managerApproval}</span></div>
-                <div><strong>Last Updated:</strong> {selectedReq.lastUpdated}</div>
-              </div>
-              {selectedReq.purpose && <div style={{ fontSize: 12, marginBottom: 12, padding: '8px 12px', background: 'var(--row-hover)', borderRadius: 6 }}><strong>Purpose:</strong> {selectedReq.purpose}</div>}
-              {selectedReq.description && <div style={{ fontSize: 12, marginBottom: 12, padding: '8px 12px', background: 'var(--row-hover)', borderRadius: 6 }}><strong>Description:</strong> {selectedReq.description}</div>}
-
-              {selectedReq.attachments.length > 0 && (
-                <div style={{ marginBottom: 12 }}><div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>Supporting Documents</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{selectedReq.attachments.map((a, i) => <a key={i} href={a.data} download={a.name} style={{ fontSize: 11, color: '#005172', textDecoration: 'underline' }}>{a.name}</a>)}</div>
+            <div className="form-body">
+              <div className="fin-stack">
+                <div className="fin-kv">
+                  <span>Type</span><strong>{typeLabel(selectedReq.type)}</strong>
+                  <span>Status</span><strong>{statusBadge(selectedReq.status)}</strong>
+                  <span>Priority</span><strong>{priorityTag(selectedReq.priority)}</strong>
+                  <span>Requester</span><strong>{selectedReq.submittedName}</strong>
+                  <span>Department</span><strong>{selectedReq.dept}</strong>
+                  <span>Vendor</span><strong>{dash(selectedReq.vendorName)}</strong>
+                  <span>Amount</span><strong>{signedAmount(selectedReq.estimatedAmount, false)}</strong>
+                  <span>Required Date</span><strong>{dash(selectedReq.requiredDate)}</strong>
+                  <span>Submitted</span><strong>{selectedReq.date}</strong>
+                  <span>Finance Officer</span><strong>{dash(selectedReq.assignedToName)}</strong>
+                  <span>Manager Approval</span><strong>{approvalChip(selectedReq.managerApproval)}</strong>
+                  <span>Last Updated</span><strong>{selectedReq.lastUpdated}</strong>
                 </div>
-              )}
+                {(isFinance || isManager) && <BudgetChoiceSummary choice={selectedReq.budgetChoice} amount={selectedReq.estimatedAmount} />}
+                {isFinance && selectedReq.status === 'Under Finance Review' && <RequestBudgetPicker
+                  key={selectedReq.id} choice={selectedReq.budgetChoice} amount={selectedReq.estimatedAmount}
+                  department={selectedReq.dept} userName={currentUser?.name || currentUser?.username || ''}
+                  onSave={budgetChoice => {
+                    const updated = addHistory({ ...selectedReq, budgetChoice }, 'Budget Reference Selected', budgetChoice.department + ' · ' + budgetChoice.fiscalYear + ' · ' + budgetChoice.budgetId + ' (reference only)');
+                    persistAndRefresh(selectedReq, updated);
+                  }} />}
+                {selectedReq.purpose && <div><span className="fin-sub">Purpose</span><div>{selectedReq.purpose}</div></div>}
+                {selectedReq.description && <div><span className="fin-sub">Description</span><div>{selectedReq.description}</div></div>}
 
-              {/* Return Info */}
-              {selectedReq.returnedForCorrectionComment && selectedReq.status === 'Returned for Correction' && (
-                <div style={{ marginBottom: 12, padding: '10px 14px', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 6, fontSize: 12, color: '#92400E' }}>
-                  <strong>Finance Requested Correction:</strong> {selectedReq.returnedForCorrectionComment}
-                </div>
-              )}
-              {selectedReq.managerComment && (selectedReq.status === 'Returned by Manager') && (
-                <div style={{ marginBottom: 12, padding: '10px 14px', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 6, fontSize: 12, color: '#92400E' }}>
-                  <strong>Manager Comment:</strong> {selectedReq.managerComment}
-                </div>
-              )}
+                {selectedReq.attachments.length > 0 && (
+                  <div>
+                    <span className="fin-sub">Supporting Documents</span>
+                    <div className="fin-row-actions">{selectedReq.attachments.map((a, i) => <a key={i} className="btn-sm btn-outline" href={a.data} download={a.name}>{a.name}</a>)}</div>
+                  </div>
+                )}
 
-              {/* LPO Section */}
-              <div style={{ marginBottom: 12, padding: 12, background: 'var(--row-hover)', borderRadius: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 8 }}>LPO</div>
-                <div style={{ fontSize: 12 }}>LPO Number: <strong>{selectedReq.lpoNumber || '—'}</strong></div>
-                {selectedReq.lpoCreatedBy && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Created by {selectedReq.lpoCreatedBy} on {selectedReq.lpoCreatedDate}</div>}
-                {selectedReq.lpoAttachment ? (
-                  <div style={{ marginTop: 8 }}>
-                    {(selectedReq.lpoAttachment.includes('|') ? selectedReq.lpoAttachment.split('|') : [selectedReq.lpoAttachment]).map((att, idx) => {
-                      const names = selectedReq.lpoAttachmentName.split('|');
-                      return (
-                        <div key={idx} style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px', marginBottom: 8 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>
-                            LPO Document {selectedReq.lpoAttachment.includes('|') ? ` (${idx + 1}/${names.length})` : ''}
+                {/* Return Info */}
+                {selectedReq.returnedForCorrectionComment && ['Returned for Correction','Returned by Manager'].includes(selectedReq.status) && (
+                  <div className="fin-note" role="status">
+                    <span><strong>Finance Requested Correction:</strong> {selectedReq.returnedForCorrectionComment}</span>
+                  </div>
+                )}
+                {selectedReq.managerComment && (selectedReq.status === 'Returned by Manager') && (
+                  <div className="fin-note" role="status">
+                    <span><strong>Manager Comment:</strong> {selectedReq.managerComment}</span>
+                  </div>
+                )}
+
+                {/* LPO Section */}
+                <div className="fin-tile">
+                  <div className="form-label">LPO</div>
+                  <div className="fin-kv">
+                    <span>Number</span><strong>{dash(selectedReq.lpoNumber)}</strong>
+                    {selectedReq.lpoCreatedBy && <><span>Created by</span><strong>{selectedReq.lpoCreatedBy} · {selectedReq.lpoCreatedDate}</strong></>}
+                  </div>
+                  {selectedReq.lpoAttachment ? (
+                    <div className="fin-list">
+                      {(selectedReq.lpoAttachment.includes('|') ? selectedReq.lpoAttachment.split('|') : [selectedReq.lpoAttachment]).map((att, idx) => {
+                        const names = selectedReq.lpoAttachmentName.split('|');
+                        return (
+                          <div key={idx}>
+                            <a className="btn-sm btn-outline" href={att} download={names[idx] || `lpo_${idx + 1}`} onClick={() => handleLpoDownload(selectedReq)}>
+                              LPO Document {selectedReq.lpoAttachment.includes('|') ? ` (${idx + 1}/${names.length})` : ''} — {names[idx] || `lpo_${idx + 1}`}
+                            </a>
+                            <span className="fin-sub">uploaded by {selectedReq.lpoUploadedBy} on {selectedReq.lpoUploadedDate}</span>
                           </div>
-                          <a href={att} download={names[idx] || `lpo_${idx + 1}`}
-                            onClick={() => handleLpoDownload(selectedReq)}
-                            style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{names[idx] || `lpo_${idx + 1}`}</a>
-                          <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 11 }}>uploaded by {selectedReq.lpoUploadedBy} on {selectedReq.lpoUploadedDate}</span>
-                        </div>
-                      );
-                    })}
-                    {selectedReq.lpoDownloadedBy && <div style={{ fontSize: 11, color: '#16A34A', marginTop: 4 }}>Downloaded by {selectedReq.lpoDownloadedBy} on {selectedReq.lpoDownloadedDate}</div>}
-                  </div>
-                ) : <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>Not yet uploaded.</div>}
-                {(isFinance || selectedReq.submittedBy === currentUser?.username) && selectedReq.status !== 'Draft' && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
-                    {isFinance && selectedReq.status === 'Approved' && <button className="btn btn-sm btn-primary" onClick={() => handleCreateLpo(selectedReq)}>Create LPO</button>}
-                  </div>
-                )}
-                {isFinance && selectedReq.status === 'LPO Created' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-                    <div style={{ fontSize: 11, fontWeight: 600, color: '#005172' }}>Upload LPO (max 3 files, PDF/DOC/DOCX, max 5 MB each)</div>
-                    <FileUpload files={lpoFiles} setFiles={setLpoFiles} color="#005172" />
-                    <button className="btn btn-sm btn-primary" disabled={!lpoFiles.length} onClick={() => handleUploadLpo(selectedReq)}>Upload LPO ({lpoFiles.length}/3)</button>
-                  </div>
-                )}
-              </div>
-
-              {/* Invoice Section */}
-              <div style={{ marginBottom: 12, padding: 12, background: 'var(--row-hover)', borderRadius: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Invoice</div>
-                {selectedReq.invoiceAttachment ? (
-                  <div style={{ fontSize: 12 }}>
-                    <div>Invoice: <strong>{selectedReq.invoiceNumber}</strong></div>
-                    <div>Amount: <strong>{fc(selectedReq.invoiceAmount)}</strong> {selectedReq.invoiceVat ? `(VAT: ${fc(selectedReq.invoiceVat)})` : ''}</div>
-                    <div>Doc: <a href={selectedReq.invoiceAttachment} download={selectedReq.invoiceAttachmentName} style={{ color: '#005172', textDecoration: 'underline' }}>{selectedReq.invoiceAttachmentName}</a></div>
-                    <div style={{ color: 'var(--text-sub)', fontSize: 11 }}>Uploaded by {selectedReq.invoiceUploadedBy} on {selectedReq.invoiceUploadedDate}</div>
-                    {selectedReq.invoiceReturnedComment && (
-                      <div style={{ marginTop: 6, padding: '6px 10px', borderRadius: 6, background: '#FEF3C7', fontSize: 11 }}>
-                        <strong>Finance Comment:</strong> {selectedReq.invoiceReturnedComment}
+                        );
+                      })}
+                      {selectedReq.lpoDownloadedBy && <span className="fin-sub">Downloaded by {selectedReq.lpoDownloadedBy} on {selectedReq.lpoDownloadedDate}</span>}
+                    </div>
+                  ) : <span className="fin-sub">Not yet uploaded.</span>}
+                  {isFinance && selectedReq.status === 'Approved' && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => handleCreateLpo(selectedReq)}>Create LPO</Button>
+                    </div>
+                  )}
+                  {isFinance && selectedReq.status === 'LPO Created' && (
+                    <div className="fin-stack">
+                      <span className="fin-sub">Upload LPO (max 3 files, PDF/DOC/DOCX, max 5 MB each)</span>
+                      <FileUpload files={lpoFiles} setFiles={setLpoFiles} />
+                      <div className="fin-row-actions">
+                        <Button variant="secondary" size="sm" disabled={!lpoFiles.length} onClick={() => handleUploadLpo(selectedReq)}>Upload LPO ({lpoFiles.length}/3)</Button>
                       </div>
-                    )}
-                  </div>
-                ) : <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No invoice uploaded yet.</div>}
-
-                {/* Employee: Upload invoice */}
-                {isRequester(selectedReq) && !selectedReq.invoiceAttachment && (
-                  ['LPO Uploaded', 'LPO Available for Download', 'LPO Downloaded', 'Returned for Correction', 'Invoice Returned', 'Returned by Manager'].includes(selectedReq.status)
-                ) && (
-                  <div style={{ marginTop: 12 }}>
-                    <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 6, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: '#92400E' }}>
-                      Upload the supplier invoice (number, amount, VAT, document).
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-                      <div><label style={{ fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>Invoice No</label><input className="form-input" style={{ width: '100%', padding: '6px 10px', fontSize: 12 }} placeholder="INV-001" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} /></div>
-                      <div><label style={{ fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>Amount (AED)</label><input className="form-input" style={{ width: '100%', padding: '6px 10px', fontSize: 12 }} type="number" value={invoiceAmount || ''} onChange={e => setInvoiceAmount(Number(e.target.value))} /></div>
-                      <div><label style={{ fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>VAT (AED)</label><input className="form-input" style={{ width: '100%', padding: '6px 10px', fontSize: 12 }} type="number" value={invoiceVat || ''} onChange={e => setInvoiceVat(Number(e.target.value))} /></div>
-                      <div><label style={{ fontSize: 10, fontWeight: 600, display: 'block', marginBottom: 3 }}>Document</label><input type="file" className="form-input" style={{ width: '100%', padding: '4px 8px', fontSize: 11 }} accept=".pdf,.jpg,.png" onChange={e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { alert('Max 5 MB'); return; } const reader = new FileReader(); reader.onload = () => setInvoiceFile({ name: f.name, size: f.size, type: f.type, data: reader.result as string }); reader.readAsDataURL(f); }} /></div>
+                  )}
+                </div>
+
+                {/* Invoice Section */}
+                <div className="fin-tile">
+                  <div className="form-label">Invoice</div>
+                  {selectedReq.invoiceAttachment ? (
+                    <div className="fin-kv">
+                      <span>Number</span><strong>{selectedReq.invoiceNumber}</strong>
+                      <span>Amount</span><strong>{signedAmount(selectedReq.invoiceAmount, false)}</strong>
+                      {selectedReq.invoiceVat ? <><span>VAT</span><strong>{fc(selectedReq.invoiceVat)}</strong></> : null}
+                      <span>Doc</span><strong><a className="btn-sm btn-outline" href={selectedReq.invoiceAttachment} download={selectedReq.invoiceAttachmentName}>{selectedReq.invoiceAttachmentName}</a></strong>
+                      <span>Uploaded by</span><strong>{selectedReq.invoiceUploadedBy} · {selectedReq.invoiceUploadedDate}</strong>
                     </div>
-                    {invoiceFile && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8 }}>File: {invoiceFile.name}</div>}
-                    <button className="btn btn-sm btn-primary" disabled={!invoiceFile} onClick={() => handleUploadInvoice(selectedReq)}>Submit Invoice</button>
-                  </div>
-                )}
-              </div>
-
-              {/* Payment Section */}
-              <div style={{ marginBottom: 12, padding: 12, background: 'var(--row-hover)', borderRadius: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Payment</div>
-                {selectedReq.paymentRef ? (
-                  <div style={{ fontSize: 12 }}>Date: {selectedReq.paymentDate} | Ref: {selectedReq.paymentRef} | Method: {selectedReq.paymentMethod} | By: {selectedReq.paidBy}</div>
-                ) : <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Not yet processed.</div>}
-                {isFinance && selectedReq.status === 'Invoice Approved' && (
-                  <button className="btn btn-sm btn-primary" style={{ marginTop: 8 }} onClick={() => handleProcessPayment(selectedReq)}>Process Payment</button>
-                )}
-                {isFinance && selectedReq.status === 'Payment Processing' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                    <input type="date" className="form-input" style={{ width: 130, padding: '6px 10px', fontSize: 12 }} value={paymentDate} onChange={e => setPaymentDate(e.target.value)} />
-                    <input className="form-input" style={{ width: 140, padding: '6px 10px', fontSize: 12 }} placeholder="Ref Number" value={paymentRef} onChange={e => setPaymentRef(e.target.value)} />
-                    <select className="form-select" style={{ width: 120, padding: '6px 10px', fontSize: 12 }} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-                      <option value="Bank Transfer">Bank Transfer</option>
-                      <option value="Cheque">Cheque</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Credit Card">Credit Card</option>
-                    </select>
-                    <button className="btn btn-sm btn-primary" disabled={!paymentRef} onClick={() => handleMarkPaid(selectedReq)}>Mark Paid</button>
-                  </div>
-                )}
-              </div>
-
-              {/* Workflow Actions */}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16, alignItems: 'flex-start' }}>
-                {/* Finance: Assign to officer */}
-                {isFinance && selectedReq.status === 'Submitted' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <select className="form-select" style={{ width: 180, padding: '6px 10px', fontSize: 12 }} value={assignToOfficer} onChange={e => setAssignToOfficer(e.target.value)}>
-                      <option value="">— Assign to Officer —</option>
-                      {financeUsers.filter(u => u.username !== currentUser?.username).map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
-                    </select>
-                    <button className="btn btn-sm btn-primary" disabled={!assignToOfficer} onClick={() => handleAssign(selectedReq)}>Assign</button>
-                    <button className="btn btn-sm btn-ghost" onClick={() => { setAssignToOfficer(currentUser?.username || ''); handleAssign(selectedReq); }}>Assign to Me</button>
-                    <input className="form-input" style={{ width: 160, padding: '6px 10px', fontSize: 12 }} placeholder="Rejection reason" value={comment} onChange={e => setComment(e.target.value)} />
-                    <button className="btn btn-sm btn-danger" disabled={!comment} onClick={() => handleReject(selectedReq)}>Reject</button>
-                  </div>
-                )}
-
-                {/* Finance: Review actions */}
-                {isFinance && selectedReq.status === 'Assigned' && selectedReq.assignedTo === currentUser?.username && (
-                  <button className="btn btn-sm btn-primary" onClick={() => handleStartReview(selectedReq)}>Start Review</button>
-                )}
-                {isFinance && selectedReq.status === 'Under Finance Review' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleForwardToManager(selectedReq)}>Forward to Manager</button>
-                    <input className="form-input" style={{ width: 180, padding: '6px 10px', fontSize: 12 }} placeholder="Request additional info" value={comment} onChange={e => setComment(e.target.value)} />
-                    <button className="btn btn-sm btn-info" disabled={!comment} onClick={() => handleRequestInfo(selectedReq)}>Request Info</button>
-                    <button className="btn btn-sm btn-warning" disabled={!comment} onClick={() => handleReturnForCorrection(selectedReq)}>Return for Correction</button>
-                    <button className="btn btn-sm btn-danger" disabled={!comment} onClick={() => handleReject(selectedReq)}>Reject</button>
-                  </div>
-                )}
-
-                {/* Employee: respond to additional info request */}
-                {selectedReq.submittedBy === currentUser?.username && selectedReq.status === 'Under Finance Review' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                    <input className="form-input" style={{ width: 300, padding: '6px 10px', fontSize: 12 }} placeholder="Add additional information..." value={infoResponse} onChange={e => setInfoResponse(e.target.value)} />
-                    <button className="btn btn-sm btn-primary" disabled={!infoResponse} onClick={() => handleSubmitInfo(selectedReq)}>Submit Info</button>
-                  </div>
-                )}
-
-                {/* Employee: Resubmit after correction + Create Official Letter */}
-                {selectedReq.submittedBy === currentUser?.username && selectedReq.status === 'Returned for Correction' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-                    <button className="btn btn-sm btn-primary" onClick={() => { openForm(selectedReq); }}>✏ Edit & Resubmit</button>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleResubmit(selectedReq)}> Resubmit (no changes)</button>
-                  </div>
-                )}
-
-                {/* Manager: Approve / Return / Reject */}
-                {isManager && selectedReq.status === 'Pending Manager Approval' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleManagerApprove(selectedReq)}>Approve</button>
-                    <input className="form-input" style={{ width: 180, padding: '6px 10px', fontSize: 12 }} placeholder="Comment" value={comment} onChange={e => setComment(e.target.value)} />
-                    <button className="btn btn-sm btn-warning" disabled={!comment} onClick={() => handleManagerReturn(selectedReq)}>Return for Changes</button>
-                    <button className="btn btn-sm btn-danger" disabled={!comment} onClick={() => handleManagerReject(selectedReq)}>Reject</button>
-                  </div>
-                )}
-                {(isFinance || selectedReq.submittedBy === currentUser?.username) && selectedReq.status !== 'Draft' && (
-                  <button className="btn btn-sm btn-primary" onClick={() => handleCreateLetter(selectedReq)}>📝 Create Official Letter</button>
-                )}
-
-                {/* Finance: Invoice verification */}
-                {isFinance && selectedReq.status === 'Invoice Submitted' && (
-                  <button className="btn btn-sm btn-primary" onClick={() => handleStartInvoiceReview(selectedReq)}>Start Invoice Review</button>
-                )}
-                {isFinance && selectedReq.status === 'Invoice Under Review' && (
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button className="btn btn-sm btn-primary" onClick={() => handleApproveInvoice(selectedReq)}>Approve Invoice</button>
-                    <input className="form-input" style={{ width: 200, padding: '6px 10px', fontSize: 12 }} placeholder="Return reason" value={returnComment} onChange={e => setReturnComment(e.target.value)} />
-                    <button className="btn btn-sm btn-warning" disabled={!returnComment} onClick={() => handleReturnInvoice(selectedReq)}>Return Invoice</button>
-                  </div>
-                )}
-
-                {/* Finance: Complete */}
-                {isFinance && selectedReq.status === 'Payment Completed' && (
-                  <button className="btn btn-sm btn-primary" onClick={() => handleComplete(selectedReq)}>Complete Request</button>
-                )}
-              </div>
-
-              {/* Audit Trail */}
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Audit Trail</div>
-              <div style={{ maxHeight: 200, overflowY: 'auto', padding: '4px 0' }}>
-                {selectedReq.history.map((h, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 10, padding: '4px 8px', position: 'relative' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 16 }}>
-                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#005172', flexShrink: 0 }} />
-                      {i < selectedReq.history.length - 1 && <div style={{ width: 1, flex: 1, background: 'var(--border)', marginTop: 2 }} />}
+                  ) : <span className="fin-sub">No invoice uploaded yet.</span>}
+                  {selectedReq.invoiceReturnedComment && (
+                    <div className="fin-note" role="status">
+                      <span><strong>Finance Comment:</strong> {selectedReq.invoiceReturnedComment}</span>
                     </div>
-                    <div style={{ flex: 1, fontSize: 11 }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text)' }}>{h.action}</div>
-                      <div style={{ color: 'var(--text-sub)' }}>{h.userName} — {h.date}</div>
-                      {h.details && <div style={{ color: 'var(--text-sub)', fontStyle: 'italic', marginTop: 1, fontSize: 10 }}>{h.details}</div>}
+                  )}
+
+                  {/* Employee: Upload invoice */}
+                  {isRequester(selectedReq) && !selectedReq.invoiceAttachment && (
+                    ['LPO Uploaded', 'LPO Available for Download', 'LPO Downloaded', 'Returned for Correction', 'Invoice Returned', 'Returned by Manager'].includes(selectedReq.status)
+                  ) && (
+                    <div className="fin-stack">
+                      <div className="fin-note" role="status">
+                        <span>Upload the supplier invoice (number, amount, VAT, document).</span>
+                      </div>
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label className="form-label">Invoice No</label>
+                          <input className="form-input" placeholder="INV-001" value={invoiceNumber} onChange={e => setInvoiceNumber(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Amount (AED)</label>
+                          <input className="form-input" type="number" value={invoiceAmount || ''} onChange={e => setInvoiceAmount(Number(e.target.value))} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">VAT (AED)</label>
+                          <input className="form-input" type="number" value={invoiceVat || ''} onChange={e => setInvoiceVat(Number(e.target.value))} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Document</label>
+                          <input type="file" className="form-input" accept=".pdf,.jpg,.png" onChange={e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { setFormError('Max 5 MB per file.'); return; } const reader = new FileReader(); reader.onload = () => setInvoiceFile({ name: f.name, size: f.size, type: f.type, data: reader.result as string }); reader.readAsDataURL(f); }} />
+                        </div>
+                      </div>
+                      {invoiceFile && <span className="fin-sub">File: {invoiceFile.name}</span>}
+                      <div className="fin-row-actions">
+                        <Button variant="secondary" size="sm" disabled={!invoiceFile} onClick={() => handleUploadInvoice(selectedReq)}>Submit Invoice</Button>
+                      </div>
                     </div>
+                  )}
+                </div>
+
+                {/* Payment Section */}
+                <div className="fin-tile">
+                  <div className="form-label">Payment</div>
+                  {selectedReq.paymentRef ? (
+                    <div className="fin-kv">
+                      <span>Date</span><strong>{selectedReq.paymentDate}</strong>
+                      <span>Ref</span><strong>{selectedReq.paymentRef}</strong>
+                      <span>Method</span><strong>{selectedReq.paymentMethod}</strong>
+                      <span>By</span><strong>{selectedReq.paidBy}</strong>
+                    </div>
+                  ) : <span className="fin-sub">Not yet processed.</span>}
+                  {isFinance && selectedReq.status === 'Invoice Approved' && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => handleProcessPayment(selectedReq)}>Process Payment</Button>
+                    </div>
+                  )}
+                  {isFinance && selectedReq.status === 'Payment Processing' && (
+                    <div className="fin-stack">
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label className="form-label">Payment Date</label>
+                          {paymentMethod !== 'Cash' && <div className="form-group"><label className="form-label">Payment bank account</label><select className="form-select" value={paymentBank} onChange={e=>setPaymentBank(e.target.value)}><option value="">Select bank</option>{bankOptions.filter(b=>b.glAccountId&&Number(b.isActive)===1).map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
+                          <input type="date" className="form-input" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Ref Number</label>
+                          <input className="form-input" placeholder="Ref Number" value={paymentRef} onChange={e => setPaymentRef(e.target.value)} />
+                        </div>
+                        <div className="form-group">
+                          <label className="form-label">Method</label>
+                          <select className="form-select" value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cheque">Cheque</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Credit Card">Credit Card</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="fin-row-actions">
+                        <Button variant="primary" size="sm" disabled={!paymentRef || (paymentMethod !== 'Cash' && !paymentBank)} onClick={() => handleMarkPaid(selectedReq)}>Mark Paid</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Workflow Actions */}
+                <div className="fin-stack">
+                  {/* Finance: Assign to officer */}
+                  {isFinance && selectedReq.status === 'Submitted' && (
+                    <>
+                      <div className="form-row">
+                        <div className="form-group">
+                          <select className="form-select" value={assignToOfficer} onChange={e => setAssignToOfficer(e.target.value)}>
+                            <option value="">— Assign to Officer —</option>
+                            {financeUsers.filter(u => u.username !== currentUser?.username).map(u => <option key={u.username} value={u.username}>{u.name} ({u.dept})</option>)}
+                          </select>
+                        </div>
+                        <div className="form-group">
+                          <input className="form-input" placeholder="Rejection reason" value={comment} onChange={e => setComment(e.target.value)} />
+                        </div>
+                      </div>
+                      <div className="fin-row-actions">
+                        <Button variant="secondary" size="sm" disabled={!assignToOfficer} onClick={() => handleAssign(selectedReq)}>Assign</Button>
+                        <Button variant="outline-premium" size="sm" onClick={() => { setAssignToOfficer(currentUser?.username || ''); handleAssign(selectedReq); }}>Assign to Me</Button>
+                        <Button variant="danger" size="sm" disabled={!comment} onClick={() => handleReject(selectedReq)}>Reject</Button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Finance: Review actions */}
+                  {isFinance && selectedReq.status === 'Assigned' && selectedReq.assignedTo === currentUser?.username && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => handleStartReview(selectedReq)}>Start Review</Button>
+                    </div>
+                  )}
+                  {isFinance && selectedReq.status === 'Under Finance Review' && (
+                    <>
+                      <input className="form-input" placeholder="Request additional info" value={comment} onChange={e => setComment(e.target.value)} />
+                      <div className="fin-row-actions">
+                        <Button variant="secondary" size="sm" onClick={() => handleForwardToManager(selectedReq)}>Forward to Manager</Button>
+                        <Button variant="secondary" size="sm" disabled={!comment} onClick={() => handleRequestInfo(selectedReq)}>Request Info</Button>
+                        <Button variant="secondary" size="sm" disabled={!comment} onClick={() => handleReturnForCorrection(selectedReq)}>Return for Correction</Button>
+                        <Button variant="danger" size="sm" disabled={!comment} onClick={() => handleReject(selectedReq)}>Reject</Button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Employee: respond to additional info request */}
+                  {selectedReq.submittedBy === currentUser?.username && selectedReq.status === 'Under Finance Review' && (
+                    <>
+                      <input className="form-input" placeholder="Add additional information..." value={infoResponse} onChange={e => setInfoResponse(e.target.value)} />
+                      <div className="fin-row-actions">
+                        <Button variant="secondary" size="sm" disabled={!infoResponse} onClick={() => handleSubmitInfo(selectedReq)}>Submit Info</Button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Employee: Resubmit after correction */}
+                  {selectedReq.submittedBy === currentUser?.username && selectedReq.status === 'Returned for Correction' && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => { openForm(selectedReq); }}>Edit & Resubmit</Button>
+                      <Button variant="secondary" size="sm" onClick={() => handleResubmit(selectedReq)}>Resubmit (no changes)</Button>
+                    </div>
+                  )}
+
+                  {/* Manager: Approve / Return / Reject */}
+                  {isManager && selectedReq.status === 'Pending Manager Approval' && (
+                    <>
+                      <input className="form-input" placeholder="Comment" value={comment} onChange={e => setComment(e.target.value)} />
+                      <div className="fin-row-actions">
+                        <Button variant="primary" size="sm" onClick={() => handleManagerApprove(selectedReq)}>Approve</Button>
+                        <Button variant="secondary" size="sm" disabled={!comment} onClick={() => handleManagerReturn(selectedReq)}>Return for Changes</Button>
+                        <Button variant="danger" size="sm" disabled={!comment} onClick={() => handleManagerReject(selectedReq)}>Reject</Button>
+                      </div>
+                    </>
+                  )}
+                  {(isFinance || selectedReq.submittedBy === currentUser?.username) && selectedReq.status !== 'Draft' && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => handleCreateLetter(selectedReq)}>Create Official Letter</Button>
+                    </div>
+                  )}
+
+                  {/* Finance: Invoice verification */}
+                  {isFinance && selectedReq.status === 'Invoice Submitted' && (
+                    <div className="fin-row-actions">
+                      <Button variant="secondary" size="sm" onClick={() => handleStartInvoiceReview(selectedReq)}>Start Invoice Review</Button>
+                    </div>
+                  )}
+                  {isFinance && selectedReq.status === 'Invoice Under Review' && (
+                    <>
+                      <input className="form-input" placeholder="Return reason" value={returnComment} onChange={e => setReturnComment(e.target.value)} />
+                      <div className="fin-row-actions">
+                        <Button variant="primary" size="sm" onClick={() => handleApproveInvoice(selectedReq)}>Approve Invoice</Button>
+                        <Button variant="secondary" size="sm" disabled={!returnComment} onClick={() => handleReturnInvoice(selectedReq)}>Return Invoice</Button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Finance: Complete */}
+                  {isFinance && selectedReq.status === 'Payment Completed' && (
+                    <div className="fin-row-actions">
+                      <Button variant="primary" size="sm" onClick={() => handleComplete(selectedReq)}>Complete Request</Button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Audit Trail */}
+                <div>
+                  <div className="form-label">Audit Trail</div>
+                  <div className="fin-list">
+                    {selectedReq.history.map((h, i) => (
+                      <div key={i}>
+                        <strong>{h.action}</strong>
+                        <span className="fin-sub">{h.userName} — {h.date}</span>
+                        {h.details && <span className="fin-sub">{h.details}</span>}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
               </div>
-              <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}><button className="btn btn-sm btn-ghost" onClick={() => setSelectedReq(null)}>Close</button></div>
+              <div className="form-actions"><Button variant="outline-premium" size="sm" onClick={() => setSelectedReq(null)}>Close</Button></div>
             </div>
           </div>
         </div>
@@ -900,17 +1003,17 @@ export default function FinanceRequestWorkflow() {
       {/* New/Edit Form */}
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="form-window" onClick={e => e.stopPropagation()} style={{ width: 600 }}>
+          <div className="form-window finance-entry-form" onClick={e => e.stopPropagation()} style={{ width: 600 }}>
             <div className="form-head"><div className="form-title">{editReq ? `Edit ${editReq.id}` : 'New Finance Request'}</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
             <div className="form-body">
               <div className="form-row">
-                <div className="form-group" style={{ flex: 1 }}>
+                <div className="form-group">
                   <label className="form-label">Request Type *</label>
                   <select className="form-select" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as ReqType }))}>
                     {REQ_TYPES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </div>
-                <div className="form-group" style={{ flex: 1 }}>
+                <div className="form-group">
                   <label className="form-label">Priority</label>
                   <select className="form-select" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
                     <option value="Low">Low</option><option value="Medium">Medium</option><option value="High">High</option><option value="Urgent">Urgent</option>
@@ -922,7 +1025,7 @@ export default function FinanceRequestWorkflow() {
                 <input className="form-input" placeholder="Request title" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
               </div>
               <div className="form-group">
-                <label className="form-label">Purpose</label>
+                <label className="form-label">Purpose *</label>
                 <input className="form-input" placeholder="Why is this request needed?" value={form.purpose} onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))} />
               </div>
               <div className="form-group">
@@ -930,14 +1033,14 @@ export default function FinanceRequestWorkflow() {
                 <textarea className="form-input" rows={2} placeholder="Describe your request..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
               </div>
               <div className="form-row">
-                <div className="form-group" style={{ flex: 1 }}>
+                <div className="form-group">
                   <label className="form-label">Vendor Name</label>
                   <select className="form-select" value={form.vendorName} onChange={e => setForm(f => ({ ...f, vendorName: e.target.value }))}>
                     <option value="">— Select Vendor —</option>
                     {SUPPLIERS.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
-                <div className="form-group" style={{ flex: 1 }}>
+                <div className="form-group">
                   <label className="form-label">Required Date</label>
                   <input className="form-input" type="date" value={form.requiredDate} onChange={e => setForm(f => ({ ...f, requiredDate: e.target.value }))} />
                 </div>
@@ -951,11 +1054,11 @@ export default function FinanceRequestWorkflow() {
                 <FileUpload files={formAttachments} setFiles={setFormAttachments} />
               </div>
               <div className="form-actions">
-                <button className="btn-cancel" onClick={() => setShowForm(false)}>Cancel</button>
+                {formError && <p className="finance-form-message" role="alert">{formError}</p>}<Button variant="secondary" onClick={() => { setShowForm(false); setFormError(''); }}>Cancel</Button>
                 {(!editReq || editReq.status === 'Draft') && (
-                  <button className="btn btn-sm btn-ghost" disabled={!form.title} onClick={() => handleSave(false)}>Save Draft</button>
+                  <Button variant="outline-premium" size="sm" disabled={!form.title} onClick={() => handleSave(false)}>Save Draft</Button>
                 )}
-                <button className="btn-submit" disabled={!form.title} onClick={() => handleSave(true)}>Submit</button>
+                <Button variant="primary" disabled={!form.title.trim()} onClick={() => handleSave(true)}>Submit Request</Button>
               </div>
             </div>
           </div>
@@ -963,17 +1066,14 @@ export default function FinanceRequestWorkflow() {
       )}
       {/* Letter preview modal */}
       {letterResult && (() => {
-        const r = letterResult;
-        return <div className="modal-overlay" style={{ cursor: 'default' }} onClick={() => setLetterResult(null)}>
-          <div className="form-window" style={{ width: 800, height: '90vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+        const { request: r, letterNo, body } = letterResult;
+        return <div className="modal-overlay" onClick={() => setLetterResult(null)}>
+          <div className="form-window finance-entry-form" style={{ width: 800 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
-              <div className="form-title">✅ Letter Saved — {r.title}</div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn-submit" style={{ fontSize: 11, padding: '4px 14px' }} onClick={() => {
-                  const out = JSON.parse(localStorage.getItem('out_letters') || '[]');
-                  const letter = out[0];
-                  if (!letter) return;
-                  const h = sanitizeRichHtml(letter.body || '');
+              <div className="form-title">Letter Saved — {letterNo}</div>
+              <div className="fin-actions">
+                <Button type="button" variant="outline-premium" size="sm" onClick={() => {
+                  const h = sanitizeRichHtml(body || '');
                   const win = window.open('', '_blank');
                   if (!win) return;
                   win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><title>Official Letter - ${r.id}</title>
@@ -981,14 +1081,14 @@ export default function FinanceRequestWorkflow() {
                   table{border-collapse:collapse;width:100%;font-size:11pt}td{border:1px solid #ccc;padding:6px 10px}
                   </style></head><body>${h}</body></html>`);
                   setTimeout(() => win.print(), 300);
-                }}>🖨 Print</button>
+                }}>Print</Button>
                 <button className="form-close" onClick={() => setLetterResult(null)}>✕</button>
               </div>
             </div>
-            <div style={{ flex: 1, overflow: 'auto', padding: 40, fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6 }}>
-              You can find this letter in <strong>Administration → Outgoing Letters</strong> to edit, sign, or submit for approval.
-              <hr style={{ margin: '12px 0' }} />
-              <div dangerouslySetInnerHTML={{ __html: (() => { try { const out = JSON.parse(localStorage.getItem('out_letters') || '[]'); return sanitizeRichHtml(out[0]?.body || ''); } catch { return ''; } })() }} />
+            <div className="form-body" style={{ fontFamily: "'Times New Roman',serif" }}>
+              {letterNo} was filed against request {r.id}. You can find it in <strong>Administration → Outgoing Letters</strong> to edit, sign, or submit for approval.
+              <hr />
+              <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(body || '') }} />
             </div>
           </div>
         </div>;

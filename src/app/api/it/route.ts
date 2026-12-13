@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth';
+import { authenticate, authenticateCsrf } from '@/lib/auth';
 import type { AuthResult } from '@/lib/auth';
-import { getDb } from '@/lib/db';
+import { getDb, queryAll, saveDb } from '@/lib/db';
+import { bumpDataStamp } from '@/app/api/sync/store';
+import { isItAsset, isItProject, isItStaff } from '@/lib/it-workflow';
+import { applyItWorkflow, ItWorkflowError } from '@/lib/it-workflow-store';
 
 /**
  * IT Management service routes.
@@ -40,6 +43,20 @@ export async function GET(req: NextRequest) {
   const action = searchParams.get('action') || 'summary';
   const db = await getDb();
   const today = new Date().toISOString().slice(0, 10);
+
+  if (action === 'projects') {
+    if (!isItStaff(auth.user)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
+    const fields = ['id', 'name', 'status', 'progress', 'approvedBudget', 'budget', 'actualBudget', 'spent', 'endDate', 'riskLevel'];
+    const projects = queryAll(db, 'projects').filter(row => isItProject(row) && !row.isDeleted);
+    return NextResponse.json(projects.map(row => Object.fromEntries(fields.map(key => [key, row[key]]))));
+  }
+
+  if (action === 'assets') {
+    if (!isItStaff(auth.user)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
+    const fields = ['id', 'assetTag', 'name', 'cat', 'dept', 'status', 'condition', 'assignedEmp', 'assignedTo', 'manufacturer', 'model', 'serialNo', 'purchaseDate', 'purchaseCost', 'warrantyEnd', 'nextMaint'];
+    const assets = queryAll(db, 'assets').filter(row => isItAsset(row) && !row.isDeleted);
+    return NextResponse.json(assets.map(row => Object.fromEntries(fields.map(key => [key, row[key]]))));
+  }
 
   if (action === 'security') {
     const { user } = auth as AuthResult;
@@ -136,4 +153,23 @@ export async function GET(req: NextRequest) {
 
   summary.generatedAt = new Date().toISOString();
   return NextResponse.json(summary);
+}
+
+
+export async function PATCH(req: NextRequest) {
+  const auth = await authenticateCsrf(req);
+  if (auth instanceof NextResponse) return auth;
+  const actor = { ...auth.user, username: auth.username };
+  if (!isItStaff(actor)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
+  try {
+    const body = await req.json();
+    if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
+    const { tables, ...result } = applyItWorkflow(await getDb(), actor, body);
+    saveDb();
+    bumpDataStamp(...tables);
+    return NextResponse.json(result);
+  } catch (error) {
+    if (error instanceof ItWorkflowError) return NextResponse.json({ error: error.message }, { status: error.status });
+    return NextResponse.json({ error: 'Could not save the IT action.' }, { status: 500 });
+  }
 }

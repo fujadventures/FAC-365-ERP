@@ -1,8 +1,8 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useERP } from '@/context/ERPContext';
-import { createMockERPContext, mockSuperAdminUser } from './mocks/ERPContextMock';
+import { createMockERPContext, mockSuperAdminUser, mockManagerUser, mockEmployeeUser, type MockUser } from './mocks/ERPContextMock';
 import HR from '@/components/modules/HR';
 import {
   DEPARTMENTS, HR_REQ_TYPES, DOC_CATEGORIES,
@@ -18,6 +18,19 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 beforeEach(() => {
   (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser }));
 });
+
+/** jsdom here ships no Storage; every dataset in HR hydrates through it. */
+function memoryStore(initial: Record<string, string> = {}) {
+  const store = new Map<string, string>(Object.entries(initial));
+  return {
+    getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+    setItem: (key: string, value: string) => { store.set(key, String(value)); },
+    removeItem: (key: string) => { store.delete(key); },
+    clear: () => store.clear(),
+    /** Test-side read of what the screen cached. */
+    dump: () => Object.fromEntries(store.entries()),
+  };
+}
 
 // ─── Real HR module constants & formulas ───
 const WORK_START = '08:00';
@@ -98,9 +111,24 @@ describe('HR Data Constants', () => {
 // 2. HR Module component
 // ================================================================
 describe('HR Module', () => {
-  it('renders the HR dashboard', () => {
+  afterEach(() => { window.history.pushState({}, '', '/'); });
+  it('renders the HR dashboard with the prototype header', () => {
     render(<HR />);
-    expect(screen.getByText('HR Module')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Human Resources' })).toBeVisible();
+    expect(screen.getByText('People, attendance, leave and hiring')).toBeInTheDocument();
+    const tiles = screen.getByRole('region', { name: 'Key indicators' });
+    for (const label of ['Employees', 'Present today', 'On leave', 'Open vacancies', 'Requests waiting', 'Visas expiring']) {
+      expect(tiles).toHaveTextContent(label);
+    }
+    expect(screen.getByRole('button', { name: 'Customize' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+  });
+  it('lays the HR panels out in the prototype order', () => {
+    render(<HR />);
+    const order = ['Attendance by day', 'Headcount', 'Workforce', 'Leave taken this year', 'Leave requests', 'Upcoming deadlines', 'Budget snapshot', 'Team on duty today'];
+    const found = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent).filter(t => order.includes(t || ''));
+    expect(found).toEqual(order);
+    expect(screen.queryByRole('heading', { name: 'Quick actions' })).not.toBeInTheDocument();
   });
   it('shows the present-today decision indicator', () => {
     render(<HR />);
@@ -108,33 +136,517 @@ describe('HR Module', () => {
   });
   it('shows the leave-approval decision indicator', () => {
     render(<HR />);
-    expect(screen.getAllByText('Leave awaiting approval').length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'Key indicators' })).toHaveTextContent(/Requests waiting\s*\d+ leave · \d+ HR|\d+Requests waiting\d+ leave · \d+ HR/);
   });
-  it('switches to the attendance view', () => {
+  it('opens the attendance view from its deep link', () => {
+    window.history.pushState({}, '', '/hr/attendance');
     render(<HR />);
-    fireEvent.click(screen.getByText('Attendance'));
     expect(screen.getByText('Attendance Dashboard')).toBeInTheDocument();
   });
-  it('switches to the payroll view', () => {
+  it('opens the payroll view from its deep link', () => {
+    window.history.pushState({}, '', '/hr/payroll');
     render(<HR />);
-    fireEvent.click(screen.getByText('Payroll'));
     expect(screen.getByText('Payroll Management')).toBeInTheDocument();
   });
   it('opens the new leave request form', () => {
+    window.history.pushState({}, '', '/hr/leave');
     render(<HR />);
-    fireEvent.click(screen.getByText('Leave Management'));
     fireEvent.click(screen.getByText('+ New Leave'));
     expect(screen.getByRole('button', { name: 'Submit Leave' })).toBeInTheDocument();
   });
-  it('switches to the recruitment view', () => {
+  it('opens the recruitment view from its deep link', () => {
+    window.history.pushState({}, '', '/hr/recruitment');
     render(<HR />);
-    fireEvent.click(screen.getByText('Recruitment'));
     expect(screen.getByRole('button', { name: '+ New Job' })).toBeInTheDocument();
   });
-  it('switches to the leave management view', () => {
+  it('opens the leave management view from its deep link', () => {
+    window.history.pushState({}, '', '/hr/leave');
     render(<HR />);
-    fireEvent.click(screen.getByText('Leave Management'));
     expect(screen.getByRole('button', { name: '+ New Leave' })).toBeInTheDocument();
+  });
+});
+
+// ================================================================
+// 2b. Live rows whose shape differs from the domain types
+// ================================================================
+describe('HR Module with server-shaped rows', () => {
+  /* jsdom here exposes no Storage, and the datasets hydrate from localStorage. */
+  let store: Map<string, string>;
+  beforeEach(() => {
+    store = new Map();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+      setItem: (key: string, value: string) => { store.set(key, String(value)); },
+      removeItem: (key: string) => { store.delete(key); },
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
+
+  it('renders recruitment when a job stores requiredSkills as an object', () => {
+    localStorage.setItem('hr_jobs', JSON.stringify([{
+      id: 'JOB-001', title: 'Senior Marketing Executive', type: 'Full-time', experience: '3-5 years',
+      salaryRange: 'AED 12,000 - 18,000', status: 'Open', openings: 1, postedDate: '2026-06-01',
+      requiredSkills: { 0: 0, 1: 0, 2: 0 },
+    }]));
+    window.history.pushState({}, '', '/hr/recruitment');
+    render(<HR />);
+    expect(screen.getByText('Senior Marketing Executive')).toBeInTheDocument();
+    expect(screen.getByRole('region', {name:'Job openings register'})).toHaveTextContent('2026-06-01');
+  });
+
+  it('lists a payroll row whose month arrives as text and whose department is unstored', () => {
+    const now = new Date();
+    /* The employee master comes from the shared store, not from this screen's
+       cache, so the department lookup has to be satisfied there. */
+    (useERP as any).mockReturnValue(createMockERPContext({
+      currentUser: mockSuperAdminUser,
+      employees: [{ id: 'E001', name: 'Omar Zain Al-Din', dept: 'Marine Ops', role: 'Employee', status: 'Active', email: 'omar@fac.ae', phone: '', join: '2020-02-02', nationality: 'UAE', visa: 'Valid', tasks: 0, perf: 0, color: '', files: [] }],
+    }));
+    localStorage.setItem('hr_payroll', JSON.stringify([{
+      id: 'PAY-001', empId: 'E001', empName: 'Omar Zain Al-Din', dept: '',
+      month: String(now.getMonth() + 1), year: now.getFullYear(),
+      basic: 25000, allowances: 8500, overtime: 500, bonus: 0, deductions: 0, netPay: 34000,
+      status: 'Paid', paymentDate: '2026-06-01', slipData: '',
+    }]));
+    window.history.pushState({}, '', '/hr/payroll');
+    render(<HR />);
+    expect(screen.getAllByText('Omar Zain Al-Din').length).toBeGreaterThan(0);
+    expect(screen.getByText('Marine Ops')).toBeInTheDocument();
+    expect(screen.queryByText(/No payroll records/)).not.toBeInTheDocument();
+  });
+});
+
+// ================================================================
+// 2c. Approval buttons follow the reporting line the server sees
+// ================================================================
+describe('HR Module approval gating', () => {
+  /* The bridge refuses an approval from anyone outside the requester's
+     reporting line, so the screen must not offer the button either. The truth
+     of who leads whom comes from /api/hr/scope, not from the job title. */
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  const requester = {
+    id: 'E9', name: 'Zara Pilot', dept: 'Marine Ops', role: 'Employee', nationality: 'UAE',
+    visa: 'Valid', status: 'Active', email: 'zara@fac.ae', phone: '', join: '2022-01-10',
+    tasks: 0, perf: 0, color: '', access: undefined as unknown as Record<string, never>, files: [],
+  };
+  const leaveRow = (status: LeaveRequest['status']) => ({
+    id: 'LV-GATE-1', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops',
+    type: 'Annual Leave' as const, from: '2026-12-01', to: '2026-12-03', days: 3,
+    reason: 'Family visit', status,
+  });
+
+  function seed(status: LeaveRequest['status'] = 'Pending') {
+    serverRows.leave_requests = [leaveRow(status)];
+    serverRows.employees = [requester];
+  }
+
+  /** The server's answer per table, plus the reporting line for /api/hr/scope. */
+  const serverRows: Record<string, unknown[]> = {};
+
+  function stubServer(scope: { isManager: boolean; teamEmpIds: string[] } | 'unreachable') {
+    fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      const href = String(url);
+      if (href.includes('/api/hr/scope')) {
+        if (scope === 'unreachable') throw new Error('network down');
+        return { ok: true, status: 200, json: async () => scope };
+      }
+      const table = href.match(/[?&]table=([^&]+)/)?.[1];
+      return { ok: true, status: 200, json: async () => (table ? serverRows[table] || [] : []) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  }
+
+  /** The scope answer lands through two promise hops; let them drain. */
+  const settle = async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+  };
+
+  async function openLeaveAs(user: MockUser) {
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: user, employees: [requester] }));
+    window.history.pushState({}, '', '/hr/leave');
+    render(<HR />);
+    await screen.findByRole('cell',{name:/Zara Pilot/});
+    await settle();
+  }
+
+  beforeEach(() => {
+    Object.keys(serverRows).forEach(k => delete serverRows[k]);
+    vi.stubGlobal('localStorage', memoryStore());
+    seed();
+  });
+  afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
+
+  it('asks the server who this account manages', async () => {
+    stubServer({ isManager: false, teamEmpIds: [] });
+    await openLeaveAs(mockEmployeeUser);
+    expect(fetchMock.mock.calls.some(c => String(c[0]).includes('/api/hr/scope'))).toBe(true);
+  });
+
+  it('gives an employee no approval buttons', async () => {
+    stubServer({ isManager: false, teamEmpIds: [] });
+    await openLeaveAs(mockEmployeeUser);
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+
+  it('gives a manager the approval buttons for their own team', async () => {
+    stubServer({ isManager: true, teamEmpIds: ['E9'] });
+    await openLeaveAs(mockManagerUser);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+  });
+
+  it('keeps them away from a manager whose team does not hold the requester', async () => {
+    stubServer({ isManager: true, teamEmpIds: ['E2'] });
+    await openLeaveAs(mockManagerUser);
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+
+  it('fails closed when the reporting line cannot be read', async () => {
+    stubServer('unreachable');
+    await openLeaveAs(mockManagerUser);
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the HR stage to HR administration, not to the manager', async () => {
+    seed('Manager Approved');
+    stubServer({ isManager: true, teamEmpIds: ['E9'] });
+    await openLeaveAs(mockManagerUser);
+    expect(screen.queryByRole('button', { name: 'HR Review' })).not.toBeInTheDocument();
+  });
+
+  it('gives HR administration the HR stage', async () => {
+    seed('Manager Approved');
+    stubServer({ isManager: false, teamEmpIds: [] });
+    await openLeaveAs(mockSuperAdminUser);
+    expect(screen.getByRole('button', { name: 'HR Review' })).toBeInTheDocument();
+  });
+});
+
+// ================================================================
+// 2d. The server is the record; the browser is a cache
+// ================================================================
+describe('HR dataset synchronisation', () => {
+  /* useHRDataset used to treat any answer it disliked — including an honest
+     empty table — as a reason to keep the local copy and push all of it back.
+     A record HR deleted came alive again, and every edit re-sent rows nobody
+     touched. These are the four behaviours the module now has to hold. */
+  const lv = (id: string, status: string = 'Pending') => ({
+    id, empId: 'E9', empName: `Leave of ${id}`, dept: 'Marine Ops', type: 'Annual Leave',
+    from: '2026-12-01', to: '2026-12-03', days: 3, status,
+  });
+
+  let server: Record<string, unknown[]>;
+  let posts: { table: string; rows: Record<string, unknown>[] }[];
+  let answer: (rows: Record<string, unknown>[]) => { status: number; body: unknown };
+
+  beforeEach(() => {
+    server = { leave_requests: [lv('LV-1'), lv('LV-2', 'Approved')], employees: [] };
+    posts = [];
+    answer = rows => ({ status: 200, body: { success: true, saved: rows.length } });
+    vi.stubGlobal('localStorage', memoryStore());
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const href = String(url);
+      if (href.includes('/api/hr/scope')) {
+        return { ok: true, status: 200, json: async () => ({ isManager: false, teamEmpIds: [] }) };
+      }
+      if (String(init?.method || 'GET').toUpperCase() === 'POST') {
+        const payload = JSON.parse(String(init!.body)) as { table: string; data: unknown };
+        const rows = Array.isArray(payload.data) ? payload.data as Record<string, unknown>[] : [payload.data as Record<string, unknown>];
+        posts.push({ table: payload.table, rows });
+        const { status, body } = answer(rows);
+        return { ok: status < 400, status, json: async () => body };
+      }
+      const table = href.match(/[?&]table=([^&]+)/)?.[1];
+      return { ok: true, status: 200, json: async () => (table ? server[table] || [] : []) };
+    }));
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser }));
+    window.history.pushState({}, '', '/hr/leave');
+  });
+  afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
+
+  const postsFor = (table: string) => posts.filter(p => p.table === table);
+  const requestCount = () => screen.getByRole('button', { name: /^ ?Requests \(/ }).textContent!.trim();
+
+  it('replaces this device\'s cached rows with the server\'s', async () => {
+    localStorage.setItem('hr_leaves', JSON.stringify([lv('LV-STALE'), lv('LV-STALE-2'), lv('LV-STALE-3')]));
+    render(<HR />);
+    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    // Nothing was edited here, so nothing may travel back up.
+    expect(postsFor('leave_requests')).toHaveLength(0);
+  });
+
+  it('lets a record deleted on the server stay deleted', async () => {
+    localStorage.setItem('hr_leaves', JSON.stringify([lv('LV-1')]));
+    server.leave_requests = [];
+    render(<HR />);
+    await waitFor(() => expect(requestCount()).toBe('Requests (0)'));
+    expect(screen.queryByText('Leave of LV-1')).not.toBeInTheDocument();
+    expect(postsFor('leave_requests')).toHaveLength(0);
+  });
+
+  it('sends back only the row this screen changed', async () => {
+    render(<HR />);
+    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(postsFor('leave_requests')).toHaveLength(1));
+    const pushed = postsFor('leave_requests')[0].rows;
+    expect(pushed.map(r => r.id)).toEqual(['LV-1']);
+    expect(pushed[0].status).toBe('Manager Approved');
+    // The approved row is confirmed; no further traffic until something changes.
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(postsFor('leave_requests')).toHaveLength(1);
+  });
+
+  it('reports an approval the server refuses instead of keeping it quietly', async () => {
+    answer = rows => ({
+      status: 409,
+      body: { success: false, saved: 0, rejected: [{ id: rows[0].id, reason: 'Only the requester’s manager can give manager approval.' }] },
+    });
+    render(<HR />);
+    await waitFor(() => expect(requestCount()).toBe('Requests (2)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only the requester’s manager can give manager approval.');
+  });
+
+  it('says so when the server cannot be reached at all', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    render(<HR />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('the server could not be reached');
+  });
+});
+
+// ================================================================
+// 2e. Entitlements, the HR diary and the account register
+// ================================================================
+describe('HR stores that used to live in one browser', () => {
+  /* Leave balances, the HR activity log and the calendar were localStorage
+     only: a second browser saw none of them and a cleared cache lost them.
+     The account register meanwhile read the list shipped in the code. */
+  const requester = {
+    id: 'E9', name: 'Zara Pilot', dept: 'Marine Ops', role: 'Employee', nationality: 'UAE',
+    visa: 'Valid', status: 'Active', email: 'zara@fac.ae', phone: '', join: '2022-01-10',
+    tasks: 0, perf: 0, color: '', access: undefined as unknown as Record<string, never>, files: [],
+  };
+  const bucket = (total: number, used = 0, pending = 0) => ({ total, used, pending });
+  const entitlement = () => ({
+    id: 'LB-E9', empId: 'E9', empName: 'Zara Pilot', dept: 'Marine Ops', year: '2026',
+    annual: bucket(30, 2), sick: bucket(7), emergency: bucket(5), unpaid: bucket(0),
+  });
+  const thisMonth = new Date().toISOString().slice(0, 7);
+
+  let server: Record<string, unknown[]>;
+  let posts: { table: string; rows: Record<string, unknown>[] }[];
+  let deletes: { table: string; id: string }[];
+  let directory: Record<string, unknown>[];
+  let policy: Record<string, number>;
+  let policyCanEdit: boolean;
+  let policyReadFails: boolean;
+  let policyPutError: string;
+  let policyPuts: Record<string, number>[];
+
+  beforeEach(() => {
+    server = {
+      employees: [requester], leave_requests: [], leave_balances: [entitlement()],
+      hr_calendar_events: [], hr_activities: [],
+    };
+    posts = [];
+    deletes = [];
+    policy = { annual: 30, sick: 15, emergency: 6, unpaid: 30 };
+    policyCanEdit = true;
+    policyReadFails = false;
+    policyPutError = '';
+    policyPuts = [];
+    directory = [{
+      username: 'zara.pilot', name: 'Zara Pilot live account', role: 'Employee', dept: 'Marine Ops',
+      email: 'zara@fac.ae', status: 'Active', avatar: 'Z', lastLogin: null,
+    }];
+    vi.stubGlobal('localStorage', memoryStore());
+    vi.stubGlobal('confirm', () => true);
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const href = String(url);
+      const method = String(init?.method || 'GET').toUpperCase();
+      if (href.includes('/api/hr/scope')) return { ok: true, status: 200, json: async () => ({ isManager: false, teamEmpIds: [] }) };
+      if (href.includes('/api/hr/settings')) {
+        if (method === 'PUT') {
+          const payload = JSON.parse(String(init!.body)) as { policy: Record<string, number> };
+          policyPuts.push(payload.policy);
+          if (policyPutError) return { ok: false, status: 403, json: async () => ({ error: policyPutError }) };
+          policy = { ...policy, ...payload.policy };
+          return { ok: true, status: 200, json: async () => ({ ok: true, policy, canEdit: true }) };
+        }
+        if (policyReadFails) return { ok: false, status: 500, json: async () => ({ error: 'store unavailable' }) };
+        return { ok: true, status: 200, json: async () => ({ ok: true, policy, canEdit: policyCanEdit }) };
+      }
+      if (href.includes('/api/admin/users')) return { ok: true, status: 200, json: async () => ({ ok: true, users: directory }) };
+      if (method === 'POST') {
+        const payload = JSON.parse(String(init!.body)) as { table: string; data: Record<string, unknown>[] };
+        posts.push({ table: payload.table, rows: payload.data });
+        return { ok: true, status: 200, json: async () => ({ success: true, saved: payload.data.length }) };
+      }
+      if (method === 'DELETE') {
+        deletes.push({
+          table: decodeURIComponent(href.match(/[?&]table=([^&]+)/)?.[1] || ''),
+          id: decodeURIComponent(href.match(/[?&]id=([^&]+)/)?.[1] || ''),
+        });
+        const deleted=deletes[deletes.length-1];server[deleted.table]=(server[deleted.table]||[]).filter((r:any)=>r.id!==deleted.id);
+        return { ok: true, status: 200, json: async () => ({ success: true }) };
+      }
+      const table = href.match(/[?&]table=([^&]+)/)?.[1];
+      return { ok: true, status: 200, json: async () => (table ? server[table] || [] : []) };
+    }));
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser, employees: [requester] }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); window.history.pushState({}, '', '/'); });
+
+  const open = async (path: string) => { window.history.pushState({}, '', path); render(<HR />); };
+  const postsFor = (table: string) => posts.filter(p => p.table === table);
+  const balancesTab = async () => {
+    await open('/hr/leave');
+    fireEvent.click(await screen.findByRole('button', { name: /Leave Balances/ }));
+  };
+
+  it('reads entitlements from the server, not from a cached policy', async () => {
+    // The old build cached an object keyed by employee: the new one must
+    // survive that cache and still show the server's numbers.
+    localStorage.setItem('hr_leave_balance', JSON.stringify({ E9: { annual: bucket(999) } }));
+    await balancesTab();
+    expect(await screen.findByText('Entitlements are recorded for 1 of 1 employees.')).toBeInTheDocument();
+    expect(screen.getByText('28')).toBeInTheDocument();
+    expect(screen.queryByText('999')).not.toBeInTheDocument();
+    expect(postsFor('leave_balances')).toHaveLength(0);
+  });
+
+  it('says when no entitlement is on record, and offers HR a way to set one', async () => {
+    server.leave_balances = [];
+    await balancesTab();
+    expect(await screen.findByText(/Entitlements are recorded for 0 of 1 employees/)).toBeInTheDocument();
+    expect(screen.getByText(/No balance on record/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '+ Set Entitlements' })).toBeInTheDocument();
+  });
+
+  it('sends an entitlement HR grants to the server without rewriting days taken', async () => {
+    await balancesTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Edit entitlements/ }));
+    fireEvent.change(await screen.findByLabelText('Annual Leave entitlement'), { target: { value: '45' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Entitlements' }));
+    await waitFor(() => expect(postsFor('leave_balances')).toHaveLength(1));
+    const row = postsFor('leave_balances')[0].rows[0];
+    expect(row.empId).toBe('E9');
+    expect(row.annual).toEqual({ total: 45, used: 2, pending: 0 });
+  });
+
+  it('removes a calendar event on the server, not only on this device', async () => {
+    server.hr_calendar_events = [{
+      id: 'HC-1', title: 'Test interview', date: `${thisMonth}-15`, type: 'Interview',
+      empId: 'E9', empName: 'Zara Pilot', details: 'Bring a portfolio',
+    }];
+    await open('/hr/calendar');
+    fireEvent.click(await screen.findByRole('button', { name: /Delete/ }));
+    await waitFor(() => expect(deletes).toEqual([{ table: 'hr_calendar_events', id: 'HC-1' }]));
+    await waitFor(()=>expect(screen.queryByText('Test interview')).not.toBeInTheDocument());
+  });
+
+  it('stores an event added to the HR calendar as a server record', async () => {
+    await open('/hr/calendar');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Event' }));
+    fireEvent.change(screen.getByPlaceholderText('Event Title'), { target: { value: 'Safety briefing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Event' }));
+    await waitFor(() => expect(postsFor('hr_calendar_events')).toHaveLength(1));
+    expect(postsFor('hr_calendar_events')[0].rows[0].title).toBe('Safety briefing');
+  });
+
+  it('lists accounts from the live directory, not the shipped list', async () => {
+    await open('/hr/users');
+    expect(await screen.findByText('Zara Pilot live account')).toBeInTheDocument();
+    expect(screen.getByText('1 accounts in the directory')).toBeInTheDocument();
+  });
+
+  it('tells an account that does not manage users where they are managed', async () => {
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
+    await open('/hr/users');
+    expect(await screen.findByText('Managed by system administration')).toBeInTheDocument();
+    expect(screen.queryByText('Zara Pilot live account')).not.toBeInTheDocument();
+  });
+
+  it('shows the leave policy the server holds instead of a printed default', async () => {
+    policy = { annual: 45, sick: 10, emergency: 4, unpaid: 0 };
+    await open('/hr/settings');
+    expect(await screen.findByText('45 days')).toBeInTheDocument();
+    expect(screen.getByText('10 days')).toBeInTheDocument();
+    expect(screen.queryByText('30 days')).not.toBeInTheDocument();
+  });
+
+  it('saves a policy HR administration changes to the server', async () => {
+    await open('/hr/settings');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit policy' }));
+    fireEvent.change(screen.getByLabelText('Annual Leave policy days'), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Policy' }));
+    await waitFor(() => expect(policyPuts).toHaveLength(1));
+    expect(policyPuts[0]).toEqual({ annual: 40, sick: 15, emergency: 6, unpaid: 30 });
+    expect(await screen.findByText('Policy saved.')).toBeInTheDocument();
+    expect(screen.getByText('40 days')).toBeInTheDocument();
+  });
+
+  it('will not save a policy longer than the year', async () => {
+    await open('/hr/settings');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit policy' }));
+    fireEvent.change(screen.getByLabelText('Annual Leave policy days'), { target: { value: '400' } });
+    expect(screen.getByText('Days must be between 0 and 366.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Policy' })).toBeDisabled();
+    expect(policyPuts).toHaveLength(0);
+  });
+
+  it('shows the server refusal instead of claiming the policy was saved', async () => {
+    policyPutError = 'Only HR administration can change the leave policy.';
+    await open('/hr/settings');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit policy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Policy' }));
+    expect(await screen.findByText('Only HR administration can change the leave policy.')).toBeInTheDocument();
+    expect(screen.queryByText('Policy saved.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Policy' })).toBeInTheDocument();
+  });
+
+  it('keeps the policy read-only outside HR administration', async () => {
+    policyCanEdit = false;
+    (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockEmployeeUser, employees: [requester] }));
+    await open('/hr/settings');
+    expect(await screen.findByText('Read-only · managed by HR administration')).toBeInTheDocument();
+    expect(screen.getAllByText('30 days').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Edit policy' })).not.toBeInTheDocument();
+  });
+
+  it('says when the policy cannot be read, and reads it again on request', async () => {
+    policyReadFails = true;
+    await open('/hr/settings');
+    expect(await screen.findByText('The leave policy could not be read from the server.')).toBeInTheDocument();
+    policyReadFails = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect((await screen.findAllByText('30 days')).length).toBeGreaterThan(0);
+  });
+
+  it('starts a new entitlement from the policy and says where the days came from', async () => {
+    server.leave_balances = [];
+    policy = { annual: 45, sick: 15, emergency: 6, unpaid: 30 };
+    await balancesTab();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Set Entitlements' }));
+    fireEvent.change(await screen.findByDisplayValue('Select'), { target: { value: 'E9' } });
+    expect(screen.getByLabelText('Annual Leave entitlement')).toHaveValue(45);
+    expect(screen.getByText(/Prefilled from the default leave policy/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Entitlements' }));
+    await waitFor(() => expect(postsFor('leave_balances')).toHaveLength(1));
+    expect(postsFor('leave_balances')[0].rows[0].annual).toEqual({ total: 45, used: 0, pending: 0 });
+  });
+
+  it('keeps an entitlement already on record ahead of the policy default', async () => {
+    policy = { annual: 45, sick: 15, emergency: 6, unpaid: 30 };
+    await balancesTab();
+    fireEvent.click(await screen.findByRole('button', { name: /Edit entitlements/ }));
+    expect(await screen.findByLabelText('Annual Leave entitlement')).toHaveValue(30);
+    expect(screen.queryByText(/Prefilled from the default leave policy/)).not.toBeInTheDocument();
   });
 });
 

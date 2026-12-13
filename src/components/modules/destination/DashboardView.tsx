@@ -1,5 +1,5 @@
 'use client';
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import React, { useMemo, useState } from 'react';
 import {
   useDestination, Panel, Kpi, BarRow, EvBadge, Toolbar, Kpi as _Kpi,
@@ -8,20 +8,21 @@ import {
 } from './shared';
 import type { Destination } from './shared';
 import { DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { Button } from '@/components/ui/FAC360Buttons';
 
 
 function MiniList({ items, empty }: { items: { id: string; label: string; meta?: string; status?: string; onClick?: () => void }[]; empty: string }) {
-  if (!items.length) return <div style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: '8px 0' }}>{empty}</div>;
+  if (!items.length) return <div style={{ fontSize: 12, color: 'var(--text-sub)', padding: '8px 0' }}>{empty}</div>;
   return (
     <div>
       {items.map(i => (
         <div key={i.id} onClick={i.onClick} style={{
           display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0',
-          borderBottom: '1px solid var(--border-color, #e2e8f0)', cursor: i.onClick ? 'pointer' : 'default', fontSize: 10.5,
+          borderBottom: '1px solid var(--border-color, var(--fac-line))', cursor: i.onClick ? 'pointer' : 'default', fontSize: 12,
         }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.label}</div>
-            {i.meta && <div style={{ color: 'var(--text-sub)', fontSize: 9.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.meta}</div>}
+            {i.meta && <div style={{ color: 'var(--text-sub)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.meta}</div>}
           </div>
           {i.status && <EvBadge s={i.status} />}
         </div>
@@ -189,58 +190,86 @@ export default function DashboardView() {
 
   const selectStyle: React.CSSProperties = { padding: '4px 8px', fontSize: 11, minWidth: 110 };
 
+  /* ─── Shell attention list + navigation from live records ─── */
+  const pendingItems: PendingItem[] = [
+    ...overdueWos.slice(0, 2).map(w => ({
+      id: `wo-${w.id}`, title: `${w.workOrderNo} · ${w.destName}`, refNo: w.workOrderNo,
+      owner: w.assignedTo, due: w.scheduledEnd, priority: w.priority, status: w.status,
+      onClick: () => ctx.goto('maintenance'),
+    })),
+    ...urgentRequests.slice(0, 2).map(r => ({
+      id: `req-${r.id}`, title: `${r.requestNo} · ${r.destName}`, refNo: r.requestNo,
+      owner: r.assignedManager, due: r.requestedCompletionDate, priority: r.priority, status: r.status,
+      onClick: () => ctx.goto('maintenance'),
+    })),
+    ...activeWarnings.slice(0, 1).map(w => ({
+      id: `warn-${w.id}`, title: `${w.warningNo} · ${w.destName}`, refNo: w.warningNo,
+      owner: w.responsibleManager, due: w.reviewDate, priority: w.severity, status: w.status,
+      onClick: () => ctx.goto('warnings'),
+    })),
+  ];
+
+  const quickActions: DashboardAction[] = [
+    { label: 'Destinations', onClick: () => ctx.goto('destinations'), primary: true, tone: 'teal' },
+    { label: 'Maintenance', onClick: () => ctx.goto('maintenance'), tone: 'orange' },
+    { label: 'Inspections', onClick: () => ctx.goto('inspections'), tone: 'green' },
+    { label: 'Safety alerts', onClick: () => ctx.goto('warnings'), tone: 'red' },
+    { label: 'Incidents', onClick: () => ctx.goto('incidents'), tone: 'red' },
+    { label: 'Budget', onClick: () => ctx.goto('budget') },
+  ];
+
   return (
     <DashboardSurface><div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 10 }}>
-        <button className="btn-sm" onClick={() => setShowFilters(v => !v)}>{showFilters ? 'Hide filters' : 'Show filters'}</button>
+        <Button size="sm" onClick={() => setShowFilters(v => !v)}>{showFilters ? 'Hide filters' : 'Show filters'}</Button>
       </div>
 
       {showFilters && (
         <DashboardPanel className="card" style={{ padding: 10, marginTop: 10 }}>
           <Toolbar>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Destination<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Destination<br />
               <select className="form-select" style={selectStyle} value={destFilter} onChange={e => setDestFilter(e.target.value)}>
                 <option value="">All destinations</option>
                 {dests.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Region<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Region<br />
               <select className="form-select" style={selectStyle} value={regionFilter} onChange={e => setRegionFilter(e.target.value)}>
                 <option value="">All regions</option>
                 {regions.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Category<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Category<br />
               <select className="form-select" style={selectStyle} value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
                 <option value="">All categories</option>
                 {DESTINATION_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Status<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Status<br />
               <select className="form-select" style={selectStyle} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 {DESTINATION_STATUSES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Priority<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Priority<br />
               <select className="form-select" style={selectStyle} value={priorityFilter} onChange={e => setPriorityFilter(e.target.value)}>
                 <option value="">All priorities</option>
                 {PRIORITIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>From<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>From<br />
               <input type="date" className="form-input" style={selectStyle} value={fromDate} onChange={e => setFromDate(e.target.value)} />
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>To<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>To<br />
               <input type="date" className="form-input" style={selectStyle} value={toDate} onChange={e => setToDate(e.target.value)} />
             </label>
-            <label style={{ fontSize: 10, color: 'var(--text-sub)' }}>Financial year<br />
+            <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Financial year<br />
               <select className="form-select" style={selectStyle} value={fy} onChange={e => setFy(e.target.value)}>
                 <option value="">All years</option>
                 {[2023, 2024, 2025, 2026].map(y => <option key={y} value={String(y)}>{`FY ${y}/${String(y + 1).slice(2)}`}</option>)}
               </select>
             </label>
-            <button className="btn-sm" onClick={() => { setDestFilter(''); setRegionFilter(''); setCategoryFilter(''); setStatusFilter(''); setPriorityFilter(''); setFromDate(''); setToDate(''); setFy(''); }}>Reset</button>
+            <Button size="sm" onClick={() => { setDestFilter(''); setRegionFilter(''); setCategoryFilter(''); setStatusFilter(''); setPriorityFilter(''); setFromDate(''); setToDate(''); setFy(''); }}>Reset</Button>
           </Toolbar>
         </DashboardPanel>
       )}
@@ -248,15 +277,22 @@ export default function DashboardView() {
       {missingDest && (
         <DashboardPanel className="card" style={{ padding: 18, marginTop: 12, borderLeft: '4px solid #006B97' }}>
           <strong>No destinations registered yet.</strong>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
             Start by creating a destination in the Destinations module. All KPIs, charts and reports use real database records only.
           </div>
-          <button className="btn-submit" style={{ marginTop: 8 }} onClick={() => ctx.goto('destinations')}>Open Destinations</button>
+          <Button variant="primary" style={{ marginTop: 8 }} onClick={() => ctx.goto('destinations')}>Open Destinations</Button>
         </DashboardPanel>
       )}
 
       {/* KPI cards */}
-      <DepartmentKpiDeck department="Destination" sources={{destinations:filteredDests,openIncidents,workOrders,inspections,activeWarnings,requests,costs}}/>
+      <EnterpriseDashboard
+        department="Destination"
+        sources={{destinations:filteredDests,openIncidents,workOrders,inspections,activeWarnings,requests,costs}}
+        scope="Current module records"
+        description="Destination management oversees the protected area's destinations, maintenance, safety, incidents and finances, summarised from live register records."
+        pending={pendingItems}
+        quickActions={quickActions}
+      />
 
       {/* Department chart: budget utilisation */}
       {(planned > 0 || committed > 0 || actual > 0 || paid > 0) && (
@@ -266,7 +302,7 @@ export default function DashboardView() {
             <BarRow label="Committed" value={Math.round(committed)} max={Math.max(planned, actual, committed, 1)} color="#C2A96B" onClick={() => ctx.goto('finance')} />
             <BarRow label="Actual" value={Math.round(actual)} max={Math.max(planned, actual, committed, 1)} color="#0F766E" onClick={() => ctx.goto('finance')} />
             <BarRow label="Paid" value={Math.round(paid)} max={Math.max(planned, actual, committed, paid, 1)} color="#2E6B4F" onClick={() => ctx.goto('finance')} />
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>Utilisation {budgetUtil}% of planned budget.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>Utilisation {budgetUtil}% of planned budget.</div>
           </ChartPanel>
         </div>
       )}
@@ -276,21 +312,21 @@ export default function DashboardView() {
         <MoreAnalysis>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12, marginBottom: 20 }}>
             {overdueWos.length > 0 && (
-              <Panel title={`Overdue Work Orders (${overdueWos.length})`} action={<button className="btn-sm" onClick={() => ctx.goto('maintenance')}>Open</button>}>
+              <Panel title={`Overdue Work Orders (${overdueWos.length})`} action={<Button size="sm" onClick={() => ctx.goto('maintenance')}>Open</Button>}>
                 <MiniList empty="No overdue work orders." items={overdueWos.slice(0, 6).map(w => ({
                   id: w.id, label: `${w.workOrderNo || ''} ${w.destName || ''}`, meta: `Scheduled end ${w.scheduledEnd}`, status: 'Overdue', onClick: () => ctx.goto('maintenance'),
                 }))} />
               </Panel>
             )}
             {urgentRequests.length > 0 && (
-              <Panel title={`Urgent Repair Requests (${urgentRequests.length})`} action={<button className="btn-sm" onClick={() => ctx.goto('maintenance')}>Open</button>}>
+              <Panel title={`Urgent Repair Requests (${urgentRequests.length})`} action={<Button size="sm" onClick={() => ctx.goto('maintenance')}>Open</Button>}>
                 <MiniList empty="No high or critical requests." items={urgentRequests.map(r => ({
                   id: r.id, label: `${r.requestNo || ''} ${r.destName || ''}`, meta: `${r.category} · ${r.description?.slice(0, 42) || ''}`, status: r.priority, onClick: () => ctx.goto('maintenance'),
                 }))} />
               </Panel>
             )}
             {activeWarnings.length > 0 && (
-              <Panel title={`Safety Alerts (${activeWarnings.length})`} action={<button className="btn-sm" onClick={() => ctx.goto('warnings')}>Open</button>}>
+              <Panel title={`Safety Alerts (${activeWarnings.length})`} action={<Button size="sm" onClick={() => ctx.goto('warnings')}>Open</Button>}>
                 <MiniList empty="No open safety warnings." items={activeWarnings.slice(0, 6).map(w => ({
                   id: w.id, label: `${w.warningNo || ''} ${w.destName || ''}`, meta: w.riskDescription?.slice(0, 50), status: w.severity, onClick: () => ctx.goto('warnings'),
                 }))} />
@@ -302,3 +338,4 @@ export default function DashboardView() {
     </div></DashboardSurface>
   );
 }
+

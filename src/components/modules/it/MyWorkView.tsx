@@ -7,6 +7,7 @@
 'use client';
 import React, { useMemo, useState } from 'react';
 import { useIt, ITBadge as B, ITStatCard, ITSectionHeader, ITCard, ITDataTable, ITStatusPill, ITAlert } from './shared';
+import { requestActions } from '@/lib/it-workflow';
 import type { ITTicket, ITRequest } from './shared';
 
 export default function MyWorkView(): React.ReactElement {
@@ -16,15 +17,15 @@ export default function MyWorkView(): React.ReactElement {
   const changes = it.datasets.changes.rows;
   const me = it.currentUser?.name || '';
   const myUsername = it.currentUser?.username || '';
-  const myDept = it.currentUser?.dept || '';
 
-  const assignedTickets = useMemo(() => tickets.filter(t => t.assignee === me || t.assignee === 'IT Support'), [tickets, me]);
-  const raisedTickets = useMemo(() => tickets.filter(t => t.requester === me || t.createdBy === myUsername || (t.dept && t.dept.toLowerCase() === myDept.toLowerCase())), [tickets, me, myUsername, myDept]);
+  const assignedTickets = useMemo(() => tickets.filter(t => !!me && t.assignee === me), [tickets, me]);
+  const raisedTickets = useMemo(() => tickets.filter(t => t.requester === me || t.createdBy === myUsername), [tickets, me, myUsername]);
   const openTickets = useMemo(() => assignedTickets.filter(t => !['Closed', 'Cancelled', 'Resolved'].includes(t.status)), [assignedTickets]);
   const overdueTickets = useMemo(() => openTickets.filter(t => t.dueDate && new Date(t.dueDate).getTime() < Date.now()), [openTickets]);
   const myRequests = useMemo(() => requests.filter(r => r.requester === me || r.createdBy === myUsername), [requests, me, myUsername]);
   const pendingMyRequests = useMemo(() => myRequests.filter(r => ['Submitted', 'Under Review', 'Pending Approval'].includes(r.status)), [myRequests]);
-  const pendingApprovals = useMemo(() => requests.filter(r => r.status === 'Pending Approval' && (r.itApproval?.by === me || r.managerApproval?.by === me)), [requests, me]);
+  const actor = it.currentUser;
+  const pendingApprovals = actor ? requests.filter(r => requestActions(actor, { ...r }).some(action => action.endsWith('approval'))) : [];
   const openChanges = useMemo(() => changes.filter((c: any) => c.owner === me && !['Completed', 'Closed', 'Cancelled'].includes(c.status)), [changes, me]);
 
   const stats = [
@@ -49,7 +50,7 @@ export default function MyWorkView(): React.ReactElement {
           ) : (
             <ITDataTable
               columns={[
-                { key: 'id', label: 'Ticket', width: '90' },
+                { key: 'id', label: 'Ticket', width: '90', render: value => <a href={'/it/tickets?record=' + encodeURIComponent(String(value))}>{String(value)}</a> },
                 { key: 'title', label: 'Title' },
                 { key: 'status', label: 'Status', render: (v: any) => <ITStatusPill status={v} /> },
                 { key: 'priority', label: 'Priority', render: (v: any) => <ITStatusPill status={v} colorOverride={v === 'Critical' ? '#A32A22' : v === 'High' ? '#C46A35' : '#005172'} /> },
@@ -66,7 +67,7 @@ export default function MyWorkView(): React.ReactElement {
           ) : (
             <ITDataTable
               columns={[
-                { key: 'requestNo', label: 'Request', width: '100' },
+                { key: 'requestNo', label: 'Request', width: '100', render: (value, row) => <a href={'/it/requests?record=' + encodeURIComponent(String(row.id))}>{String(value)}</a> },
                 { key: 'requiredItem', label: 'Item / Type' },
                 { key: 'status', label: 'Status', render: (v: any) => <ITStatusPill status={v} /> },
                 { key: 'requiredDate', label: 'Required' },
@@ -82,7 +83,7 @@ export default function MyWorkView(): React.ReactElement {
           <ITAlert type="warning" message={`You have ${pendingApprovals.length} request(s) pending your approval.`} />
           <ITDataTable
             columns={[
-              { key: 'requestNo', label: 'Request', width: '100' },
+              { key: 'requestNo', label: 'Request', width: '100', render: (value, row) => <a href={'/it/requests?record=' + encodeURIComponent(String(row.id))}>{String(value)}</a> },
               { key: 'requester', label: 'Requester' },
               { key: 'requiredItem', label: 'Item' },
               { key: 'status', label: 'Status', render: (v: any) => <ITStatusPill status={v} /> },
@@ -95,9 +96,9 @@ export default function MyWorkView(): React.ReactElement {
       <div style={{ marginTop: 12 }}>
         <ITSectionHeader title="Quick actions" subtitle="Common tasks from your workspace." />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn-primary btn-sm" style={{ fontSize: 11, padding: '7px 14px' }} onClick={() => it.goto('tickets')}>View Service Desk</button>
-          <button className="btn-secondary btn-sm" style={{ fontSize: 11, padding: '7px 14px' }} onClick={() => it.goto('requests')}>View My Requests</button>
-          <button className="btn-outline btn-sm" style={{ fontSize: 11, padding: '7px 14px' }} onClick={() => it.goto('calendar')}>View IT Calendar</button>
+          <button className="btn-primary btn-sm" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => it.goto('tickets')}>View Service Desk</button>
+          <a className="btn-secondary btn-sm" style={{ fontSize: 12, padding: '7px 14px' }} href="/it/requests?tab=queue">View Request Queue</a>
+          <button className="btn-outline btn-sm" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => it.goto('calendar')}>View IT Calendar</button>
         </div>
       </div>
     </div>

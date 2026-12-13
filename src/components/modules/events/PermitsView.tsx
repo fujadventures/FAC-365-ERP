@@ -99,7 +99,7 @@ export default function PermitsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Permits & Licences</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Authority applications, approvals, expiry monitoring and renewals.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Authority applications, approvals, expiry monitoring and renewals.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -157,20 +157,20 @@ export default function PermitsView() {
                 return (
                   <tr key={p.id} style={{ background: isExpired ? 'rgba(184,48,48,0.05)' : undefined }}>
                     <td style={tdStyle}><strong>{p.permitNo}</strong></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{p.permitType}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{p.applicationRef || '—'}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{p.permitType}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.applicationRef || '—'}</div></td>
                     <td style={tdStyle}>{p.eventTitle || eventTitle(p.eventId)}</td>
                     <td style={tdStyle}>{p.issuingAuthority || '—'}</td>
                     <td style={tdStyle}>{p.applicationDate || '—'}</td>
-                    <td style={tdStyle}>{p.expiryDate || '—'}{p.expiryDate && <div style={{ fontSize: 9.5, color: isExpired ? '#A32A22' : d !== null && d <= 30 ? '#B45309' : 'var(--text-sub)' }}>{d === null ? '' : d < 0 ? `${Math.abs(d)}d ago` : `${d}d left`}</div>}</td>
+                    <td style={tdStyle}>{p.expiryDate || '—'}{p.expiryDate && <div style={{ fontSize: 12, color: isExpired ? '#A32A22' : d !== null && d <= 30 ? '#B45309' : 'var(--text-sub)' }}>{d === null ? '' : d < 0 ? `${Math.abs(d)}d ago` : `${d}d left`}</div>}</td>
                     <td style={tdStyle}><EvBadge s={p.submissionStatus} /></td>
                     <td style={tdStyle}><EvBadge s={p.approvalStatus} /></td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {(p.approvalStatus === 'Not Applied' || p.approvalStatus === 'Rejected') && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => apply(p)}>Apply</button>}
-                        {p.approvalStatus === 'Applied' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => setStatus(p, { approvalStatus: 'Approved', submissionStatus: 'Submitted' }, 'Permit approved')}>Approve</button>}
-                        {p.approvalStatus === 'Applied' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => setStatus(p, { approvalStatus: 'Rejected', submissionStatus: 'Resubmission Required' }, 'Permit rejected')}>Reject</button>}
-                        {['Approved', 'Expired', 'Renewed'].includes(p.approvalStatus) && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => renew(p)}>Renew</button>}
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>
+                        {(p.approvalStatus === 'Not Applied' || p.approvalStatus === 'Rejected') && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => apply(p)}>Apply</button>}
+                        {p.approvalStatus === 'Applied' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => setStatus(p, { approvalStatus: 'Approved', submissionStatus: 'Submitted' }, 'Permit approved')}>Approve</button>}
+                        {p.approvalStatus === 'Applied' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => setStatus(p, { approvalStatus: 'Rejected', submissionStatus: 'Resubmission Required' }, 'Permit rejected')}>Reject</button>}
+                        {['Approved', 'Expired', 'Renewed'].includes(p.approvalStatus) && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => renew(p)}>Renew</button>}
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>
                       </div>
                     </td>
                   </tr>
@@ -183,7 +183,7 @@ export default function PermitsView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Permit compliance">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             {missing.length === 0 ? 'All permits have an approved authority status.' : `${missing.length} permit(s) are not yet approved. Events cannot move to “Ready for Execution” while required permits are outstanding.`}
             {' '}Expiry warnings are shown 30 days ahead; renewals retain the same reference and history.
           </div>

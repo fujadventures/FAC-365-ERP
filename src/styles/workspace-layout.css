@@ -1,0 +1,176 @@
+/* Shared workspace controls. Deliberately excludes navigation and KPI tiles. */
+/* Department heading — single source of truth (ModuleHeader.tsx). */
+#content .fac-module-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#content .fac-module-heading__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+#content .fac-module-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px !important; /* beat global [class$="-icon"] rule */
+  background: var(--fac-module-color, #005172);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+#content .fac-module-icon svg {
+  width: 20px;
+  height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+}
+#content .fac-module-heading__text h1 {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-main, #13262D);
+  margin: 0;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+#content .fac-module-heading__subtitle {
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+#content .module-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel,.btn-danger,.btn-ghost):not(.btn-xs):not(.btn-sm) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:36px;padding:8px 14px;border-radius:6px!important;
+  font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;
+  box-sizing:border-box;box-shadow:none;transform:none;
+}
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit) { background:var(--ocean-blue);color:var(--white); }
+#content :is(.btn-secondary,.btn-outline,.btn-cancel) { background:var(--card);color:var(--ocean-blue);border:1px solid var(--ocean-blue); }
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit):hover:not(:disabled) { background:var(--ocean-dk);transform:none; }
+#content :is(.btn-secondary,.btn-outline,.btn-cancel):hover:not(:disabled) { background:var(--ocean-lt);transform:none; }
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel,.btn-danger,.btn-ghost):focus-visible {
+  outline:2px solid var(--ocean-blue);outline-offset:3px;
+}
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel,.btn-danger,.btn-ghost):disabled { opacity:.5;cursor:not-allowed;transform:none; }
+#content :is(.form-input,.form-select):not([type=checkbox]):not([type=radio]):not(textarea) {
+  min-height:36px;border-radius:6px!important;box-sizing:border-box;
+}
+#content :is(.form-input,.form-select):focus-visible { outline:2px solid var(--ocean-blue);outline-offset:2px; }
+#content .page-action-bar { align-items:center;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px; }
+#content :is(.page-action-group,.pa-tools,.pa-subnav) { flex-wrap:wrap;gap:10px; }
+#content .page-action-group { max-width:100%; }
+#content .page-action-bar :is(button,a.btn-primary,a.btn-outline) { min-height:34px;height:auto;border-radius:6px!important;white-space:nowrap; }
+/* Premium override: page-action-bar buttons use the FAC button sizes/radius */
+#content .page-action-bar :is(button.btn-sm,a.btn-primary.btn-sm,a.btn-outline.btn-sm) { min-height:0;height:var(--btn-h-sm,32px)!important;border-radius:10px!important;white-space:nowrap; }
+#content .page-action-bar :is(button,a.btn-primary,a.btn-outline):not(.btn-sm) { min-height:0;height:var(--btn-h-md,40px)!important;border-radius:10px!important;white-space:nowrap; }
+#content .page-action-bar :is(input,select) { min-height:34px;height:auto;border-radius:6px!important;max-width:100%; }
+#content .tab-bar { box-shadow:none;border-radius:10px;gap:4px; }
+#content .tab-item { border-radius:6px!important;min-height:34px;line-height:1.4; }
+#content .tab-item.active { background:var(--ocean-blue);color:var(--white);box-shadow:none; }
+@media(max-width:700px) {
+  #content .fac-module-heading__text h1 { font-size:18px; }
+  #content .fac-module-icon { width:36px;height:36px; }
+  #content .page-action-group { flex:1 1 100%;margin-inline-start:0; }
+  #content .page-action-title { white-space:normal; }
+  #content .pa-search { flex:1 1 180px;min-width:0; }
+}
+@media print { #content .fac-module-heading { border-color:#ddd!important; } }
+
+/* The workspace surface is distinct from the unchanged department rail. */
+@media screen {
+  #content { gap:16px; }
+  /* heading already canonical; nothing to override here */
+  #content .panel { border-radius:10px;padding:20px;box-shadow:0 2px 8px rgb(19 38 45 / 3%); }
+  #content .panel-title { font-size:15px;line-height:1.4; }
+  #content .panel-sub { font-size:12px;line-height:1.5;margin-top:4px; }
+  #content .filter-bar, #content .fac-register-filters {
+    display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;
+    background:var(--card-bg);padding:14px 16px;border:1px solid var(--card-border);
+    border-radius:10px;margin:0 0 14px;
+  }
+  #content .fac-register-filters>label {display:flex;flex:1 1 145px;min-width:120px;flex-direction:column;gap:6px;font-size:12px;font-weight:600;}
+  #content .fac-register-filters>label :is(select,input){width:100%!important;min-width:0!important;background:var(--card-bg);}
+  #content .fac-register-filters>button{min-height:36px;}
+  #content :is(.btn-sm,.btn-xs):not(.hr-row-action):not([data-dashboard-metric]) {
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px!important;
+    font-family:inherit;line-height:1.4;box-shadow:none;transform:none;
+  }
+  #content .btn-sm:not(.hr-row-action){min-height:32px;padding:6px 11px;font-size:12px;}
+  #content .tab-bar:not(.tab-bar--inline){padding:8px;background:var(--card-bg);border:1px solid var(--card-border);margin-bottom:16px;}
+  #content .section-label {letter-spacing:.08em;line-height:1.5;}
+}
+@media(max-width:700px) {
+  #content .fac-module-heading { padding: 0; }
+  #content .fac-module-heading__text h1 { font-size: 18px; }
+  #content .fac-register-filters>label{flex:1 1 140px;}
+}
+
+/* Finance retains its action queues and connections, with readable rows. */
+#content .fac-finance-overview .fin-list{list-style:none;padding:0!important;margin:10px 0 0}
+#content .fac-finance-overview .fin-list li{padding:10px 0;border-bottom:1px solid var(--border);font-size:12px;line-height:1.5}
+#content .fac-finance-overview .fin-list li:last-child{border-bottom:0}
+#content .fac-finance-overview a:not(.btn-outline){color:var(--ocean-blue);text-decoration:none;font-weight:500}
+#content .fac-finance-overview a:not(.btn-outline):hover{text-decoration:underline}
+#content .fac-finance-overview [data-dashboard-panel]>p{font-size:12px;line-height:1.6;margin:10px 0 14px}
+#content .fac-finance-overview .fin-kv{gap:10px 20px;padding:14px 0 18px;margin-bottom:12px;border-bottom:1px solid var(--border);font-size:12px}
+#content .fac-finance-overview h4{margin:14px 0 6px;font-size:14px}
+
+/* A create action belongs on the section toolbar, never on its own tall row. */
+#content .hr-compact-page-tools{display:flex;align-items:center;justify-content:flex-start;gap:10px 16px;flex-wrap:wrap;margin:0 0 12px;min-height:36px}
+#content .hr-compact-page-tools>h2{font-size:14px;line-height:1.4;font-weight:600;margin:0}
+#content .hr-compact-page-tools>.section-label{border:0;padding:0;margin:0!important;letter-spacing:.03em}
+#content .hr-compact-page-tools>.section-label::before,#content .hr-compact-page-tools>.section-label::after{display:none}
+#content .hr-compact-page-tools .hr-compact-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#content .hr-compact-page-tools .btn-primary{min-height:34px;padding:7px 12px;font-size:12px}
+#content .hr-compact-page-tools>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:540px){#content .hr-compact-page-tools{gap:8px}#content .hr-compact-page-tools>h2{flex-basis:100%}}
+
+/* Prototype dashboard header: icon tile, large title, subtitle; labelled Excel/PDF on the right. */
+#content .fac-module-heading--display { margin: 4px 0 20px; align-items: center; }
+#content .fac-module-heading--display .fac-module-display-icon {
+  width: 56px; height: 56px; flex: none; display: grid; place-items: center;
+  border-radius: var(--fac-radius-card) !important;
+  background: var(--fac-glass-bg); border: 1px solid var(--fac-glass-line); box-shadow: var(--fac-glass-shadow);
+  color: var(--fac-primary);
+}
+#content .fac-module-heading--display .fac-module-display-icon svg { width: 26px; height: 26px; }
+#content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 30px; font-weight: 700; color: var(--fac-ink); letter-spacing: -0.01em; }
+#content .fac-module-heading--display .fac-module-heading__subtitle { margin: 4px 0 0; font-size: 14px; color: var(--fac-text-2); }
+#content .fac-module-heading--display .pa-btn .pa-label { display: inline; }
+#content .fac-module-heading--display .module-head-actions :is(button, .btn-sm) { min-height: 40px; padding: 0 14px; border-radius: var(--fac-radius-control) !important; font-size: 13px; }
+@media (max-width: 700px) {
+  #content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 22px; }
+  #content .fac-module-heading--display .fac-module-display-icon { width: 44px; height: 44px; }
+}
+#content .fac-module-heading--display .module-head-actions :is(button, .btn-sm) {
+  background: var(--fac-glass-bg) !important; color: var(--fac-primary) !important;
+  border: 1px solid var(--fac-line-strong) !important; box-shadow: var(--fac-glass-shadow);
+}
+#content .fac-module-heading--display .module-head-actions :is(button, .btn-sm):hover:not(:disabled) { background: var(--fac-primary-tint) !important; }
+
+/* Prototype dashboard header row (13-Strategy.html .head): title block left,
+   action cluster right on the same row; the cluster wraps inside itself. */
+@media (min-width: 1100px) {
+  #content .fac-module-heading--display { flex-wrap: nowrap; align-items: flex-start; gap: 18px; }
+  #content .fac-module-heading--display .fac-module-heading__left { flex: 1 1 auto; min-width: 0; }
+  #content .fac-module-heading--display .module-head-actions { flex: 0 1 auto; max-width: 62%; flex-wrap: wrap; justify-content: flex-end; }
+  #content .fac-module-heading--display .module-head-actions > [role="group"] { flex-wrap: wrap; justify-content: flex-end; }
+}
+#content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 28px; letter-spacing: -0.015em; }

@@ -5,6 +5,7 @@ import { apiFetch, apiJson } from '@/lib/api-client';
 import { DashboardMetricGrid, DashboardStat } from '@/components/ui/DashboardPrimitives';
 import FileUpload, { type Attachment } from '@/components/ui/FileUpload';
 import { EmptyRow, EvBadge, Modal, Panel, advanceStageName, tdStyle, thStyle } from '@/components/modules/events/shared';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 import type { EventAdvance, EventBill, EventBucket, EventFinanceTotals, EventLpo, EventAllocation, EventAllocationVersion, EventSettlement } from '@/lib/event-finance';
 
 export const endpoint = '/api/finance/event-finance';
@@ -124,14 +125,14 @@ function Cards({ totals, settlement }: { totals: EventFinanceTotals; settlement?
 
 /** Workflow D: LPO and cash advance limits are separate pools and never borrow from each other. */
 function AllocationSplit({ totals }: { totals: EventFinanceTotals }) {
-  if (!totals.split) return <p style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 12px' }}>
+  if (!totals.split) return <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 12px' }}>
     This allocation has no separate LPO and cash advance limits. Edit the allocation to split it.
   </p>;
   const cell = (label: string, bucket: EventBucket) => <div style={{ flex: '1 1 240px', border: '1px solid var(--border)',
-    borderRadius: 8, padding: '8px 10px' }}>
-    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{label}</div>
+    borderRadius: 10, padding: '8px 10px' }}>
+    <div style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</div>
     <strong style={{ fontSize: 13 }}>{format(bucket.available)} available</strong>
-    <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+    <div style={{ fontSize: 12, color: 'var(--muted)' }}>
       of {format(bucket.allocated)} · used {format(bucket.consumed)}
       {bucket.available < 0 && <span className="text-danger" style={{ fontWeight: 600 }}> · over limit</span>}
     </div>
@@ -174,10 +175,10 @@ function BudgetApproval({ allocation, revision, history, canDecide, show }: {
   };
   return <>
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
-      <span role="status" style={{ fontSize: 11, color: allocation.status === 'Approved' ? 'var(--muted)' : 'var(--text-main)', fontWeight: 600 }}>
+      <span role="status" style={{ fontSize: 12, color: allocation.status === 'Approved' ? 'var(--muted)' : 'var(--text-main)', fontWeight: 600 }}>
         Budget {copy[allocation.status]}
       </span>
-      {allocation.remarks && <span style={{ fontSize: 11, color: 'var(--muted)' }}>Finance remarks: {allocation.remarks}</span>}
+      {allocation.remarks && <span style={{ fontSize: 12, color: 'var(--muted)' }}>Finance remarks: {allocation.remarks}</span>}
       {canDecide && (allocation.status === 'Pending' || revision) && <>
         {button('Release budget', () => show('releaseAllocation', 'Release event budget'))}
         {button('Return for revision', () => show('returnAllocation', 'Return budget for revision',
@@ -269,13 +270,13 @@ function ActionForm({ command, eventId, onClose, onSaved }: {
         </label>)}
       {error && <p role="alert">{error}</p>}
       <div className="form-actions">
-        <button type="button" className="btn-cancel" disabled={pending} onClick={onClose}>Cancel</button>
+        <Button type="button" variant="secondary" disabled={pending} onClick={onClose}>Cancel</Button>
         {/* A quotation may be attached later; a receipt proves money already
             spent, so that one must come with the entry. */}
-        <button className="btn-submit" disabled={pending
+        <Button type="submit" variant="primary" disabled={pending
           || (command.fields?.some(field => field.type === 'file' && !field.optional) && !files.length)}>
           {pending ? 'Saving…' : command.title}
-        </button>
+        </Button>
       </div>
     </form>
   </Modal>;
@@ -323,7 +324,7 @@ const documentLinks = (bill: EventBill, open: (part: number) => void) => {
   </>;
 };
 
-const button = (title: string, click: () => void) => <button type="button" className="btn-sm btn-outline" onClick={click}>{title}</button>;
+const button = (title: string, click: () => void) => <Button type="button" variant="outline-premium" size="sm" onClick={click}>{title}</Button>;
 
 /** What the financial reports read: the same snapshot the desk works from. */
 export type FinancePortfolio = { events: EventRow[] };
@@ -441,7 +442,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
         action={<div style={{ display: 'flex', gap: 6 }}>
           {/* The event team asks for the purchase; Finance raises the LPO in
               the one LPO system the company already runs and attaches it here. */}
-          {(data.finance || data.coordinatorAccess) && <button type="button" className="btn-sm"
+          {(data.finance || data.coordinatorAccess) && <Button type="button" size="sm"
             disabled={!!requestLpoHint} title={requestLpoHint}
             onClick={() => show('requestLpo', 'Request LPO', [
               { name: 'description', label: 'What is being purchased' },
@@ -454,13 +455,13 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               { name: 'deliveryDate', label: 'Required delivery date', type: 'date', optional: true },
               { name: 'justification', label: 'Justification', optional: true },
               { name: 'attachment', label: 'Supporting quotation', type: 'file', optional: true },
-            ], undefined, 5)}>Request LPO</button>}
-          {data.finance && <button type="button" className="btn-sm btn-primary"
+            ], undefined, 5)}>Request LPO</Button>}
+          {data.finance && <Button type="button" variant="primary" size="sm"
             disabled={!!linkHint}
             title={linkHint}
             onClick={() => show('linkLpo', 'Link existing LPO', [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({
               value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · '),
-            })) }])}>Link existing LPO</button>}
+            })) }])}>Link existing LPO</Button>}
         </div>}>
         {!!data.lpoRequests.length && <>
           <EventTable label="Purchase requests awaiting an LPO"
@@ -468,7 +469,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
             {data.lpoRequests.map(request => <tr key={request.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ ...tdStyle, fontWeight: 600 }}>{request.prNo}</td>
               <td style={tdStyle}>{request.description}{request.category &&
-                <div style={{ fontSize: 10, color: 'var(--muted)' }}>{request.category}</div>}</td>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>{request.category}</div>}</td>
               <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(request.estimatedCost)}</td>
               <td style={tdStyle}>{request.requestedBy}</td>
               <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{(() => {
@@ -478,7 +479,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                     {button(papers.length > 1 ? `${name} (${part + 1}/${papers.length})` : name,
                       () => void downloadQuotation(request, part))}
                   </span>)
-                  : <span style={{ fontSize: 10, color: 'var(--muted)' }}>none</span>;
+                  : <span style={{ fontSize: 12, color: 'var(--muted)' }}>none</span>;
               })()}</td>
               <td style={tdStyle}><EvBadge s={request.status} /></td>
               <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
@@ -487,11 +488,11 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                     [{ name: 'lpoKey', label: 'LPO', options: data.availableLpos.map(lpo => ({
                       value: lpo.key, label: [lpo.number, lpo.supplier, format(lpo.amount)].join(' · '),
                     })) }], { prId: request.id }))
-                  : <span style={{ fontSize: 10, color: 'var(--muted)' }}>Finance raises this in Finance → LPO Documents.</span>}
+                  : <span style={{ fontSize: 12, color: 'var(--muted)' }}>Finance raises this in Finance → LPO Documents.</span>}
               </td>
             </tr>)}
           </EventTable>
-          <p style={{ fontSize: 11, color: 'var(--muted)', margin: '8px 0 0' }}>
+          <p style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0 0' }}>
             A request reserves nothing on its own — the LPO allocation is consumed when the purchase is attached.
             Purchases above the LPO threshold of {format(data.lpoThreshold)} must go through an LPO.
           </p>
@@ -526,15 +527,15 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               <td style={{ ...tdStyle, fontWeight: 600 }}>{bill.facRef || bill.id}</td>
               <td style={tdStyle}>{bill.invoiceNo || bill.description}</td>
               <td style={tdStyle}>{bill.supplier || '—'}{bill.supplierTrn &&
-                <div style={{ fontSize: 9.5, color: 'var(--muted)' }}>TRN {bill.supplierTrn}</div>}</td>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>TRN {bill.supplierTrn}</div>}</td>
               <td style={tdStyle}>{bill.invoiceDate || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'right' }}>{format(bill.amount / 100)}</td>
               <td style={{ ...tdStyle, textAlign: 'right' }}>{bill.vat ? format(bill.vat) : '—'}</td>
               <td style={tdStyle}>{bill.status}{bill.status === 'Rejected' && bill.reason
-                ? <div style={{ fontSize: 10, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
+                ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
               <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{data.finance
                 ? documentLinks(bill, part => void download(bill, part))
-                : <span style={{ fontSize: 10, color: 'var(--muted)' }}>{bill.fileName}</span>}</td>
+                : <span style={{ fontSize: 12, color: 'var(--muted)' }}>{bill.fileName}</span>}</td>
               {/* The officer who filed the paper never verifies it; the server
                   enforces that and the screen only offers it to somebody else. */}
               <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{data.finance && bill.status === 'Submitted' && <>
@@ -545,19 +546,19 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
           </EventTable>
         </div>)}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {data.finance
               ? (data.availableLpos.length ? `${data.availableLpos.length} available LPO(s) ready to link.` : 'No available LPOs. Create one in Finance → LPO Documents first.')
               : 'Finance users can link LPOs here.'}
           </span>
-          <strong style={{ fontSize: 11 }}>Total committed: {format(data.lpos.reduce((sum, lpo) => sum + (lpo.committed || lpo.amount || 0), 0))}</strong>
+          <strong style={{ fontSize: 12 }}>Total committed: {format(data.lpos.reduce((sum, lpo) => sum + (lpo.committed || lpo.amount || 0), 0))}</strong>
         </div>
     </Panel>
 
     {(!embedded || data.coordinatorAccess || data.eventAdvances.length > 0) &&
       <Panel title="Cash Advance & Bills"
         action={<div style={{ display: 'flex', gap: 6 }}>
-          {data.finance && <button type="button" className="btn-sm btn-primary"
+          {data.finance && <Button type="button" variant="primary" size="sm"
             disabled={!canAllocate}
             title={!canAllocate ? (!data.approved ? 'Approve the event first (Events → Approvals)' : data.status === 'Cancelled' ? 'Cancelled events cannot be allocated' : 'Finance Manager access required') : undefined}
             onClick={() => show('allocate', 'Save allocation', [
@@ -567,8 +568,8 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               bucketField('lpoAmount', 'LPO allocation (AED)', allocation ? String(allocation.lpoAllocation / 100) : '0'),
               bucketField('advanceAmount', 'Cash advance allocation (AED)', allocation ? String(allocation.advanceAllocation / 100) : '0'),
               { name: 'remarks', label: 'Remarks for the Main Manager' },
-            ])}>{allocation ? 'Edit allocation' : 'Allocate budget'}</button>}
-          <button type="button" className="btn-sm btn-primary"
+            ])}>{allocation ? 'Edit allocation' : 'Allocate budget'}</Button>}
+          <Button type="button" variant="primary" size="sm"
             disabled={!canRequest || headroom(data.totals.advance) <= 0}
             title={requestHint}
             onClick={() => show('request', 'Request advance', [
@@ -576,7 +577,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               { name: 'category', label: 'Expense category', optional: true },
               { name: 'vat', label: 'of which VAT (AED)', type: 'amount', min: '0', optional: true },
               { name: 'settlementDue', label: 'Settle the cash by', type: 'date', optional: true },
-            ])}>Request advance</button>
+            ])}>Request advance</Button>
         </div>}>
         {downloadError && <p role="alert">{downloadError}</p>}
         {data.finance && data.eventAdvances.some(advance => advance.status === 'Approved') && !ledgers('Advance').length &&
@@ -600,9 +601,9 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
               <td style={{ ...tdStyle, textAlign: 'right' }}>{format(advance.returned / 100)}</td>
               <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 600 }}>{format(advance.outstanding / 100)}</td>
               <td style={tdStyle}>{advance.settlementDue || '—'}
-                {advance.overdue && <div style={{ fontSize: 9.5, color: '#A32A22' }}>past {advance.settlementDue}</div>}</td>
+                {advance.overdue && <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>past {advance.settlementDue}</div>}</td>
               <td style={tdStyle}><EvBadge s={advanceStageName(advance)} />
-                {advance.status === 'Rejected' && advance.reason && <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                {advance.status === 'Rejected' && advance.reason && <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                   Reason: {advance.reason}{advance.decisionBy ? ` — ${advance.decisionBy}` : ''}
                 </div>}
               </td>
@@ -646,7 +647,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
                 <td style={{ ...tdStyle, fontWeight: 600 }}>{bill.facRef || bill.id}</td>
                 <td style={tdStyle}>{bill.description}</td><td style={{ ...tdStyle, textAlign: 'right' }}>{format(bill.amount / 100)}</td>
                 <td style={tdStyle}>{bill.status}{bill.status === 'Rejected' && bill.reason
-                  ? <div style={{ fontSize: 10, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
+                  ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>Reason: {bill.reason}</div> : null}</td>
                 <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{documentLinks(bill, part => void download(bill, part))}</td>
                 <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>{canProcess && open && bill.status === 'Submitted' && <>
                   {button('Verify bill', () => show('verifyBill', 'Approve bill', [
@@ -665,13 +666,13 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
       action={<div style={{ display: 'flex', gap: 6 }}>
         {/* Running the event and settling its money are two different answers. */}
         {data.coordinatorAccess && !data.settlement.closed && data.operationalStatus !== 'Completed' &&
-          <button type="button" className="btn-sm" onClick={() => show('completeOperations', 'Mark operations complete')}>Operations complete</button>}
-        {data.financeManager ? <button type="button" className="btn-sm btn-primary"
+          <Button type="button" size="sm" onClick={() => show('completeOperations', 'Mark operations complete')}>Operations complete</Button>}
+        {data.financeManager ? <Button type="button" variant="primary" size="sm"
           disabled={data.settlement.closed || data.settlement.blockers.length > 0 || data.operationalStatus !== 'Completed'}
           title={data.settlement.closed ? 'This event is already financially closed.'
             : data.operationalStatus !== 'Completed' ? 'Mark the event operationally complete first.'
               : data.settlement.blockers.join('; ') || undefined}
-          onClick={() => show('closeEvent', 'Close event financially')}>Close financially</button> : undefined}
+          onClick={() => show('closeEvent', 'Close event financially')}>Close financially</Button> : undefined}
       </div>}>
       <EventTable label="Settlement verification"
         columns={['Actual LPO expense', 'Actual cash expense', 'Total actual expense', 'Cash to return',
@@ -688,7 +689,7 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
           <td style={tdStyle}><EvBadge s={data.settlement.closed ? 'Closed' : 'Open'} /></td>
         </tr>
       </EventTable>
-      <p style={{ fontSize: 11, color: 'var(--muted)', margin: '10px 0 0' }}>
+      <p style={{ fontSize: 12, color: 'var(--muted)', margin: '10px 0 0' }}>
         {data.settlement.closed
           ? `Closed by ${data.settlement.closedBy} on ${String(data.settlement.closedDate).slice(0, 10)}. Further event finance is blocked.`
           : data.settlement.blockers.length
@@ -726,8 +727,8 @@ export default function EventFinance() {
     <div role="group" aria-label="Event finance queues" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
       {QUEUES.map(item => {
         const count = matched.filter(item.test).length;
-        return <button key={item.id} type="button" className={queue === item.id ? 'btn-sm btn-primary' : 'btn-sm'}
-          aria-pressed={queue === item.id} onClick={() => setQueue(item.id)}>{item.label} ({count})</button>;
+        return <Button key={item.id} type="button" variant={queue === item.id ? 'primary' : 'secondary'} size="sm"
+          aria-pressed={queue === item.id} onClick={() => setQueue(item.id)}>{item.label} ({count})</Button>;
       })}
     </div>
     {error && <p role="alert">{error}</p>}

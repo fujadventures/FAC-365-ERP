@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { hasOrganizationAccess, inDepartment } from '@/lib/access-policy';
+
+const canAccessAssets = (user: { role?: string; dept?: string }) =>
+  hasOrganizationAccess(user) || inDepartment(user, 'Assets', 'Asset Management', 'Maintenance', 'Finance', 'Accounting', 'Administration');
 import { getDb, upsert, saveDb, queryAll, queryById, tableColumns } from '@/lib/db';
 import { rows, num, str, newId, nowIso, today } from '@/lib/finance-store';
 
@@ -103,6 +107,7 @@ function sanitizeContract(db: Awaited<ReturnType<typeof getDb>>, input: Record<s
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   const db = await getDb();
   const { searchParams } = new URL(req.url);
@@ -210,6 +215,7 @@ function sanitizeContractInput(db: Awaited<ReturnType<typeof getDb>>, input: Rec
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   let body: Record<string, unknown>;
   try {
@@ -249,6 +255,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   let body: Record<string, unknown>;
   try {

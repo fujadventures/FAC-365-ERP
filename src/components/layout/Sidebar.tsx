@@ -1,13 +1,14 @@
-'use client';
+﻿'use client';
 import './SidebarRail.css';
 import {hasOrganizationAccess} from '@/lib/access-policy';
+import { readHiddenModules } from '@/lib/hidden-modules';
 
 import { useEffect, useMemo, useState, useRef, useSyncExternalStore } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { NAV_ITEMS, getAllowedModules } from '@/data/constants';
 import type { ModuleId, NavItemChild } from '@/types';
 import { modulePath, navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
-import { FINANCE_VIEWS, FINANCE_VIEW_GROUPS, financeViewHref, type FinanceView } from '@/data/finance-navigation';
+import { FINANCE_VIEWS, FINANCE_VIEW_GROUPS, FINANCE_LEGACY_PATHS, financeViewHref, type FinanceView } from '@/data/finance-navigation';
 import { HR_VIEWS, HR_VIEW_GROUPS, hrViewHref, type HrView } from '@/data/hr-navigation';
 import { SERVICE_VIEWS, serviceViewHref } from '@/data/services-navigation';
 import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-navigation';
@@ -20,8 +21,13 @@ import { VIEWS as IT_VIEWS, IT_WORKSPACE_GROUPS } from '@/components/modules/it/
 import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
-import { Home, Grid2X2, Search, PanelsTopLeft, ListTodo, Target, ChevronLeft, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Search, LayoutGrid, Send, Mail, CalendarDays, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Mountain, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
+import { SidebarTiles } from './sidebar/SidebarTiles';
+import { useSidebarCounts } from './sidebar/useSidebarCounts';
+import { DepartmentArea } from './sidebar/DepartmentArea';
+import { EveryoneTiles, type EveryoneItem } from './sidebar/EveryoneTiles';
+import { UserCard } from './sidebar/UserCard';
 
 const GROUP_ICONS = {
   financial: Wallet,
@@ -66,10 +72,16 @@ const searchMatches = (wanted: string): boolean => {
   } catch { return true; }
 };
 
+/* An old URL and its new URL name the same screen, so the menu highlights
+   either one. */
+const aliasPath = (path: string) => FINANCE_LEGACY_PATHS[path] ?? path;
+
 const hrefMatches = (href: string, pathname: string): boolean => {
   if (!href) return false;
-  const [path, query] = href.split('?');
-  if (path !== pathname && !pathname.startsWith(path + '/')) return false;
+  const [rawPath, query] = href.split('?');
+  const path = aliasPath(rawPath);
+  const current = aliasPath(pathname);
+  if (path !== current && !current.startsWith(path + '/')) return false;
   if (!query) {
     // A voucher link owns /finance/accounting?tx=…; the plain Accounting link
     // stays inactive while one of them is open.
@@ -194,28 +206,10 @@ const strategyScreen = (item: StrategyNavItem): SidebarLink => ({
   children: (item.children ?? []).map(strategyScreen),
 });
 
-/** Vouchers are recorded from the global sidebar, above the Finance groups. */
-const financeTransactionsGroup: SidebarLink = {
-  id: 'finance-group-transactions',
-  label: 'Transactions',
-  icon: '',
-  href: '',
-  groupIcon: 'transactions',
-  children: [
-    { id: 'finance-tx-receipts', label: 'Receipts', icon: '', href: '/finance/accounting?tx=receipts', children: [] },
-    { id: 'finance-tx-payments', label: 'Payments', icon: '', href: '/finance/accounting?tx=payments', children: [] },
-    { id: 'finance-tx-purchase-invoice', label: 'Purchase Invoice', icon: '', href: '/finance/accounting?tx=purchase-invoice', children: [] },
-    { id: 'finance-tx-sales-invoice', label: 'Sales Invoice', icon: '', href: '/finance/accounting?tx=sales-invoice', children: [] },
-    { id: 'finance-tx-journal', label: 'Journal Entries', icon: '', href: '/finance/accounting?tx=journal', children: [] },
-    { id: 'finance-tx-contra', label: 'Contra Entries', icon: '', href: '/finance/accounting?tx=contra', children: [] },
-  ],
-};
-
+/** The approved Finance design's order: 14 pages under the dashboard. */
 const financeMenuOrder = new Map<string, number>([
-  'budget', 'tx-receipts', 'tx-payments', 'tx-purchase-invoice', 'lpo-mgmt', 'lpos',
-  'accounting', 'event-finance', 'project-budgets', 'finreq', 'pettycash', 'purchases', 'tx-contra',
-  'tx-sales-invoice', 'tx-journal', 'procurement', 'receivables', 'payables',
-  'vat', 'banking', 'statements', 'fixedassets', 'calendar', 'activity',
+  'approvals', 'finreq', 'procurement', 'payables', 'suppliers', 'receivables', 'banking',
+  'budget', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings',
 ].map((id, index) => ['finance-' + id, index]));
 
 function departmentPages(module: string, views: readonly {id:string; label:string; icon?:string}[]): SidebarLink[] {
@@ -248,17 +242,14 @@ const marketingPages: SidebarLink[] = (NAV_ITEMS.find(item => item.id === 'marke
 
 const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   marketing: [...marketingPages, eventManagementGroup],
-  finance: [
-    financeTransactionsGroup,
-    ...FINANCE_VIEW_GROUPS.map(group => ({
-      id: 'finance-group-' + group.id,
-      label: group.label,
-      icon: '',
-      href: '',
-      groupIcon: group.icon,
-      children: group.views.map(financeScreen),
-    })),
-  ],
+  finance: FINANCE_VIEW_GROUPS.map(group => ({
+    id: 'finance-group-' + group.id,
+    label: group.label,
+    icon: '',
+    href: '',
+    groupIcon: group.icon,
+    children: group.views.map(financeScreen),
+  })),
   hr: HR_VIEW_GROUPS.map(group => ({
     id: 'hr-group-' + group.id,
     label: group.label,
@@ -284,12 +275,6 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   projects: departmentPages('projects', PROJECT_SIDEBAR_VIEWS),
   training: departmentPages('training', TRAINING_VIEWS),
   it: departmentPages('it', IT_WORKSPACE_GROUPS.map(group => ({ ...group, icon: IT_VIEWS.find(view => view.id === group.id)?.icon }))),
-  adventure: ASSET_VIEWS.filter(view => view.id !== 'adv-equip').map(view => ({
-    ...view,
-    id: 'adventure-' + view.id,
-    href: view.id === 'dashboard' ? '/adventure/dashboard' : assetViewHref(view.id).replace(/^\/assets/, '/adventure'),
-    children: [],
-  })),
   services: SERVICE_VIEWS.filter(view => view.id !== 'dashboard').map(view => ({
     ...view,
     id: 'services-' + view.id,
@@ -302,12 +287,16 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
     href: assetViewHref(view.id),
     children: [],
   })),
-  administration: ADMINISTRATION_VIEWS.filter(view => view.id !== 'dashboard').map(view => ({
-    ...view,
-    id: 'administration-' + view.id,
-    href: '/administration/' + view.id,
-    children: [],
-  })),
+  administration: ADMINISTRATION_VIEWS.filter(view => view.id !== 'dashboard').map(view => {
+    /* Every Administration page lives under /administration (Outgoing keeps its short slug). */
+    const href = '/administration/' + (view.id === 'outgoing-letters' ? 'outgoing' : view.id);
+    return {
+      ...view,
+      id: 'administration-' + view.id,
+      href,
+      children: [],
+    };
+  }),
 };
 
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
@@ -316,7 +305,7 @@ const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; 
   { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'my-work-reports', 'planner'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
-  { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'notifications-center', 'admin-panel', 'document-management', 'official-letters'] },
+  { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
   { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget'] },
 ];
 
@@ -361,7 +350,7 @@ const DEPARTMENT_DUPLICATES: Record<string, string> = {
 };
 
 export function Sidebar() {
-  const { activeModule, sidebarOpen, currentUser, setActiveModule, toggleSidebar } = useERP();
+  const { activeModule, sidebarOpen, currentUser, setActiveModule, toggleSidebar, notifications, openAIModal, logout, toggleDark, toggleLang, darkMode, lang } = useERP();
   const menuRef=useRef<HTMLElement|null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [panelOverride,setPanelOverride]=useState<string|null>(null);
@@ -390,13 +379,7 @@ export function Sidebar() {
     return () => { cancelled = true; };
   }, []);
 
-  const hiddenIds = useMemo(() => {
-    try { 
-      const v = localStorage.getItem('erp_hidden_modules'); 
-      const hidden = v ? (JSON.parse(v) as string[]) : []; 
-      return hidden;
-    } catch { return []; }
-  }, [currentUser]);
+  const hiddenIds = useMemo(() => readHiddenModules(), [currentUser]);
 
   const allowedIds = useMemo(() => {
     if (!currentUser) return [];
@@ -412,6 +395,9 @@ export function Sidebar() {
   }, [currentUser]);
 
   const visible = (id: ModuleId) => allowedIds.includes(id) && !hiddenIds.includes(id);
+  const canApprove = visible('approvals-inbox');
+  const counts = useSidebarCounts({ approvals: canApprove });
+  const unread = (notifications ?? []).filter(n => n.user === currentUser?.username && !n.read).length;
   const visibleModules = NAV_ITEMS.filter(item => visible(item.id) && (!registryIds || registryIds.includes(item.id)));
   const navItems = visibleModules.filter(item => {
     if (DUPLICATE_MODULE_IDS.has(item.id)) return false;
@@ -460,8 +446,6 @@ export function Sidebar() {
   const selected=panelOverride||departmentOwner?.id||toolOwner?.id||'home';
   useEffect(()=>{setPanelOverride(null);setMenuQuery('');},[locationKey,currentUser?.username,currentUser?.dept,currentUser?.role]);
   const currentDepartment=departments.find(d=>d.id===selected);
-  const fixedDepartments=['hr','finance','assets'].flatMap(id=>departments.filter(d=>d.id===id));
-  const railDepartments=currentDepartment&&!fixedDepartments.some(d=>d.id===currentDepartment.id)?[...fixedDepartments,currentDepartment]:fixedDepartments;
   const quickTools=toolGroups.filter(g=>['tools-group-requests-workflow','tools-group-planning-performance'].includes(g.id));
   const otherTools=toolGroups.filter(g=>!quickTools.includes(g));
   const chosenTool=toolGroups.find(g=>g.id===selected);
@@ -469,11 +453,10 @@ export function Sidebar() {
   const departmentDashboardLabel = currentDepartment?.id === 'hr' ? 'Human Resources'
     : currentDepartment?.id === 'services' ? 'Dashboard'
     : currentDepartment?.id === 'events' ? 'Events Dashboard'
-    : currentDepartment?.id === 'adventure' ? 'Adventure Equipment'
     : currentDepartment?.id === 'strategy' ? 'Manager Dashboard'
     : currentDepartment ? currentDepartment.label + ' Dashboard' : '';
   const departmentLinksInPanel = currentDepartment ? flatten(currentDepartment.children)
-    .filter(link => link.id !== currentDepartment.id + '-dashboard' || currentDepartment.id === 'adventure') : [];
+    .filter(link => link.id !== currentDepartment.id + '-dashboard') : [];
   if (currentDepartment?.id === 'finance') {
     departmentLinksInPanel.sort((a, b) =>
       (financeMenuOrder.get(a.id) ?? financeMenuOrder.size) - (financeMenuOrder.get(b.id) ?? financeMenuOrder.size));
@@ -518,23 +501,53 @@ export function Sidebar() {
   const choose=(id:string,link?:SidebarLink)=>{setPanelOverride(id);setMenuQuery('');if(!expanded)toggleSidebar();if(link?.moduleId)setActiveModule(link.moduleId);else if(link?.href)navigateTo(link.href);};
   const drawLink=(link:SidebarLink)=><a key={link.id+link.href} href={link.href} className={'rail-page-link'+(active===link.id?' active':'')} aria-label={link.label} title={link.label} aria-current={active===link.id?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();onNavigate(link)}}><span className="rail-page-icon" aria-hidden="true">{link.icon?<span dangerouslySetInnerHTML={{__html:link.icon}}/>:<Receipt size={17}/>}</span><span>{link.label}</span></a>;
 
+  const org = currentUser ? hasOrganizationAccess(currentUser) : false;
+  const orgTag = /admin/i.test(currentUser?.role || '') ? 'Admin' : 'Manager';
+  const doors = departments.map(d => ({ id: d.id, label: d.label, icon: d.icon }));
+  const chooseDoor = (id: string) => choose(id, departments.find(d => d.id === id));
+  const chooseHome = () => choose('home', home ? toLink(home) : undefined);
+  const collapseButton = <button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>;
+  const quickToolButton = (g: SidebarLink, withText: boolean) => {
+    const Icon = g.id.endsWith('requests-workflow') ? ListTodo : Target;
+    return <button key={g.id} type="button" className={(withText?'sand-mini':'rail-destination')+(selected===g.id?' active':'')} aria-label={g.label} title={g.label} onClick={()=>choose(g.id)}><Icon size={withText?16:20} aria-hidden="true"/>{withText&&<span>{g.label}</span>}</button>;
+  };
+  const everyoneItems: EveryoneItem[] = ([
+    { id: 'dashboard', label: 'My workspace', icon: <LayoutGrid size={16} aria-hidden="true"/> },
+    { id: 'requests', label: 'My requests', icon: <Send size={16} aria-hidden="true"/> },
+    { id: 'official-letters', label: 'Letters', icon: <Mail size={16} aria-hidden="true"/> },
+    { id: 'planner', label: 'Calendar', icon: <CalendarDays size={16} aria-hidden="true"/> },
+  ] as EveryoneItem[]).filter(item => visible(item.id));
+  const toolsButton = (withText: boolean) => <button type="button" className={(withText?'sand-all-tools':'rail-destination')+(selected==='tools'?' active':'')} aria-label="Tools & Services" title="Tools & Services" onClick={()=>choose('tools')}><PanelsTopLeft size={withText?16:20} aria-hidden="true"/>{withText&&<><span>All tools</span><ChevronRight size={15} aria-hidden="true"/></>}</button>;
+
   return (
     <>
       <button type="button" className="sidebar-mobile-trigger" aria-label="Open modules" aria-expanded={mobileOpen}
-        aria-controls="sidebar" onClick={() => setMobileOpen(!mobileOpen)}>☰</button>
+        aria-controls="sidebar" onClick={() => setMobileOpen(!mobileOpen)}>â˜°</button>
       {mobileOpen && <button type="button" className="sidebar-overlay" aria-label="Close modules" onClick={() => setMobileOpen(false)} />}
-      <aside className={'sidebar department-shell'+(expanded?'':' collapsed')+(mobileOpen?' mobile-open':'')} id="sidebar" aria-label="ERP workspace navigation">
-        <div className="department-rail" role="navigation" aria-label="Department rail">
+      <aside className={'sidebar department-shell sand-shell'+(expanded?'':' collapsed')+(mobileOpen?' mobile-open':'')} id="sidebar" aria-label="ERP workspace navigation">
+        {!expanded && <div className="sand-rail">
           <div className="rail-mark" title="FAC 360">FAC<span>360</span></div>
-          <button type="button" className={'rail-destination'+(selected==='home'?' active':'')} onClick={()=>choose('home',home?toLink(home):undefined)} aria-label="Home workspace" title="Home"><Home size={23}/><span>Home</span></button>
-          {railDepartments.map(d=><button key={d.id} type="button" className={'rail-destination'+(selected===d.id?' active':'')} aria-label={d.label+' workspace'} title={d.label} onClick={()=>choose(d.id,d)}><span className="rail-destination-icon" aria-hidden="true" dangerouslySetInnerHTML={{__html:d.icon}}/><span>{d.id==='hr'?'HR':d.id==='finance'?'Finance':d.id==='assets'?'Assets':({administration:'Admin',strategy:'Strategy',marketing:'Marketing',events:'Events',it:'IT',destination:'Destinations',exploration:'Explore',training:'Training',projects:'Projects',services:'Services',adventure:'Equipment'} as Record<string,string>)[d.id]||d.label}</span></button>)}
-          {departments.length>railDepartments.length&&<button type="button" className={'rail-destination'+(selected==='departments'?' active':'')} aria-label="All departments" title="All departments" onClick={()=>choose('departments')}><Grid2X2 size={23}/><span>More depts</span></button>}
-          {!!toolGroups.length&&<div className="rail-divider"/>}
-          {!!toolGroups.length&&<button type="button" className={'rail-destination'+(selected==='tools'?' active':'')} aria-label="Tools & Services" title="Tools & Services" onClick={()=>choose('tools')}><PanelsTopLeft size={23}/><span>Tools &amp; Services</span></button>}
-          {quickTools.map(g=>{const Icon=g.id.endsWith('requests-workflow')?ListTodo:Target;return <button key={g.id} type="button" className={'rail-destination'+(selected===g.id?' active':'')} aria-label={g.label} title={g.label} onClick={()=>choose(g.id)}><Icon size={23}/><span>{g.label}</span></button>})}
-          <div className="rail-spacer"/><button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>
-        </div>
-        {expanded&&<div className="rail-context"><header className="rail-context-heading"><div><small>FAC 360 WORKSPACE</small><h2>{heading}</h2></div><button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button></header><label className="rail-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Find a page…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></label><nav ref={menuRef} className="rail-context-pages sidebar-module-children" aria-label={heading+' menu'}>{strategyPanelSections
+          <DepartmentArea compact departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
+          {!!toolGroups.length && <div className="rail-divider"/>}
+          {!!toolGroups.length && toolsButton(false)}
+          {quickTools.map(g => quickToolButton(g, false))}
+          <div className="rail-spacer"/>
+          {collapseButton}
+        </div>}
+        {expanded && <div className="sand-panel">
+          <header className="sand-brand">
+            <span className="sand-logo" aria-hidden="true"><Mountain size={20}/></span>
+            <div className="sand-brand-text"><strong>FAC<span>360</span></strong><small>Enterprise ERP</small></div>
+            {collapseButton}
+            <button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button>
+          </header>
+          <label className="rail-search sand-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Search pages…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></label>
+          <button type="button" className="sand-assistant" onClick={openAIModal}><Sparkles size={17} aria-hidden="true"/><span>Ask FAC assistant</span><ChevronRight size={16} aria-hidden="true"/></button>
+          <SidebarTiles canApprove={canApprove} canMyTasks={visible('projects-mytasks')} approvals={counts.approvals} unread={unread} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}} onAlerts={()=>window.dispatchEvent(new Event('erp:open-notifications'))}/>
+          <DepartmentArea compact={false} departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
+          <section className="sand-card sand-pages-card">
+            <header className="sand-pages-head"><strong>{heading}</strong><small>{shown.length} {shown.length===1?'page':'pages'}</small></header>
+            <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{strategyPanelSections
           ? strategyPanelSections.map(section => (
             <div key={section.title || 'strategy-home'}>
               {section.title && <div className="rail-context-section">{section.title}</div>}
@@ -546,8 +559,15 @@ export function Sidebar() {
             <summary className="rail-context-section">Event Management</summary>
             {marketingEventLinks.map(drawLink)}
           </details>
-        )}</>}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}{(selected==='home'||selected==='tools'&&!otherTools.length)&&!menuQuery&&toolGroups.length>0&&<><div className="rail-context-section">Tools &amp; Services</div>{toolGroups.map(g=><button key={g.id} className="rail-page-link" onClick={()=>choose(g.id)}><Grid2X2 size={17}/><span>{g.label}</span></button>)}</>}</nav><footer className="rail-account"><span className="rail-avatar">{(currentUser?.name||'U').slice(0,1)}</span><div><strong>{currentUser?.name}</strong><small>{currentUser?.dept}</small></div></footer></div>}
+        )}</>}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}</nav>
+          </section>
+          <EveryoneTiles items={everyoneItems} selectedModule={activeModule} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}}>
+            {!!toolGroups.length && toolsButton(true)}
+          </EveryoneTiles>
+          <UserCard name={currentUser?.name || 'User'} role={currentUser?.role || currentUser?.dept || ''} darkMode={Boolean(darkMode)} lang={lang} onLogout={logout} onToggleDark={toggleDark} onToggleLang={toggleLang}/>
+        </div>}
       </aside>
     </>
   );
 }
+

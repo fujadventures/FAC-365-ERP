@@ -175,3 +175,6 @@ Still requiring operator action:
   none ship in the production bundle.
 
 A historical analysis lives in `docs/security-audit-report.md`. See the AGENTS.md system prompt for model-specific build guidance.
+
+Running it in production — deploy, backup, restore drill, health checks and the
+go-live checklist — is documented in `docs/erp-deployment-runbook.md`.

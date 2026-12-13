@@ -224,6 +224,17 @@ export function canViewConfidential(role: string | undefined | null): boolean {
   return r === 'manager' || r === 'admin' || r === 'super admin';
 }
 
+export function canReviewOfficialLetter(
+  letter: Pick<AdvancedLetter, 'status' | 'archivedAt' | 'managerAssignedTo'>,
+  user: { role?: string; username?: string } | null | undefined,
+): boolean {
+  const role = user?.role?.toLowerCase();
+  return canViewConfidential(role) && !letter.archivedAt &&
+    (letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted') &&
+    (!letter.managerAssignedTo || letter.managerAssignedTo === user?.username ||
+      role === 'admin' || role === 'super admin');
+}
+
 /**
  * Applies role-based visibility first (confidential letters are removed
  * entirely for unauthorised roles), then the user's filter set.

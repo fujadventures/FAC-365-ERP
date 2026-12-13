@@ -1,0 +1,43 @@
+/*
+ * One surface, one control size — for every department.
+ *
+ * The values here are MEASURED from the live app (132 pages, 2026-12-04), not
+ * chosen: 10px is the radius used by 338 of the card-like boxes, white is the
+ * background of 205, form controls sit at 36-37px and body text at 13px. This
+ * file exists so the remaining pages stop inventing their own numbers.
+ *
+ * Deliberately conservative: the broad attribute selectors change radius ONLY.
+ * Padding, borders and backgrounds are set only on the shared classes, because
+ * forcing them across 132 pages would change the design rather than fix it.
+ * Imported last so it settles the shared primitives without fighting modules
+ * that already agree with these values.
+ */
+
+:root {
+  --ui-radius: 10px;
+  --ui-control-h: 36px;
+  --ui-text: 13px;
+}
+
+/* Cards and panels: one corner radius. Real selectors, not :where() — a
+   specificity-0 rule loses to every module stylesheet and changes nothing. */
+[class*="_panel"], [class*="panel"], [class*="card"], .fac-card, .fac-panel {
+  border-radius: var(--ui-radius);
+}
+
+/* Form controls: one height, so a filter row reads as one row. */
+:where(.form-input, .form-select, .search-box input, .page-action-bar select,
+       .page-action-bar input, .fac-action-bar select, .fac-action-bar input) {
+  height: var(--ui-control-h);
+  font-size: var(--ui-text);
+}
+
+/* Action line: one rhythm, and it disappears when it has nothing to show. */
+:where(.page-action-bar, .fac-action-bar) { gap: 8px; }
+:where(.page-action-bar, .fac-action-bar):not(:has(*)) { display: none; }
+
+/* Buttons: one weight and one icon gap; size stays per class so nothing jumps. */
+:where(.btn-sm, .btn-primary, .btn-secondary, .btn-outline, .icon-btn) {
+  font-size: var(--ui-text);
+  gap: 6px;
+}

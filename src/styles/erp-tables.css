@@ -12,7 +12,7 @@
   #content .table-wrap:not(:where(.fac-report-root *, [data-table-design="custom"] *)) {
     background: var(--card-bg);
     border: 1px solid var(--card-border);
-    border-radius: 16px !important;
+    border-radius: 14px !important;
     box-shadow: 0 3px 16px rgb(19 38 45 / 4%);
     max-width: 100%;
     overflow-x: auto;
@@ -37,12 +37,12 @@
   }
 
   #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
-    padding: 13px 16px !important;
+    padding: 9px 12px !important;
     border-radius: 0 !important;
     border-top: 0 !important;
     border-bottom: 1px solid var(--card-border) !important;
     vertical-align: middle;
-    font-size: 13px !important;
+    font-size: 12.5px !important;
     line-height: 1.5;
     /* Do not override text-align: financial and RTL columns retain alignment. */
   }
@@ -50,17 +50,18 @@
   #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > thead > tr > th {
     background: var(--register-head) !important;
     color: var(--text-sub) !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
     letter-spacing: .05em !important;
-    padding: 10px 12px !important;
+    padding: 9px 12px !important;
     white-space: nowrap;
   }
 
   #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > tbody > tr > td {
     background: var(--card-bg) !important;
     transition: background-color .15s ease;
+    height: 38px;
   }
 
   #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > tbody > tr:is(:hover, :focus-within) > td {
@@ -81,7 +82,7 @@
   #content table .badge {
     padding: 3px 10px;
     border-radius: 999px !important;
-    font-size: 11px !important;
+    font-size: 12px !important;
     font-weight: 600;
     line-height: 1.5;
   }
@@ -101,7 +102,7 @@
     white-space: nowrap !important;
     overflow: hidden;
     text-overflow: ellipsis;
-    height: 44px;
+    height: 38px;
   }
 
   #content table[data-column-resize-enhanced] > thead > tr > th {
@@ -150,9 +151,14 @@
 
   @media (max-width: 640px) {
     #content .table-wrap { border-radius: 10px !important; }
-    #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+    #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > :is(tbody, tfoot) > tr > :is(th, td) {
       padding: 10px 12px !important;
       overflow-wrap: anywhere;
+    }
+    /* Column headers keep their one-line label; the register scrolls instead. */
+    #content table:not(:where(.fac-report-root *, .corr-table, [data-table-design="custom"], [data-table-design="custom"] *)) > thead > tr > th {
+      overflow-wrap: normal !important;
+      word-break: keep-all !important;
     }
   }
   @media (prefers-reduced-motion: reduce) {

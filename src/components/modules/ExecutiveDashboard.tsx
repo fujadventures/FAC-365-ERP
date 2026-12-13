@@ -170,15 +170,15 @@ export default function ExecutiveDashboard() {
       {/* ═══ EXECUTIVE HEADER ═══ */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 12, background: 'linear-gradient(135deg,#005172,#006B97)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#fff', boxShadow: '0 4px 14px rgba(0,81,114,0.3)' }}></div>
+          <div style={{ width: 44, height: 44, borderRadius: 14, background: 'linear-gradient(135deg,#005172,#006B97)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#fff', boxShadow: '0 4px 14px rgba(0,81,114,0.3)' }}></div>
           <div>
             <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>Manager Dashboard</div>
-            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{dateTime} · {currentUser.name}{currentUser.role && currentUser.role !== currentUser.name ? ` · ${currentUser.role}` : ''}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{dateTime} · {currentUser.name}{currentUser.role && currentUser.role !== currentUser.name ? ` · ${currentUser.role}` : ''}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           
-          {pendingAppr > 0 && <div className="badge" style={{ background: '#C46A35', color: '#fff', fontSize: 10 }}>{pendingAppr} Pending</div>}
+          {pendingAppr > 0 && <div className="badge" style={{ background: '#C46A35', color: '#fff', fontSize: 12 }}>{pendingAppr} Pending</div>}
         </div>
       </div>
 
@@ -206,7 +206,7 @@ export default function ExecutiveDashboard() {
           <div className="section-label" style={{ margin: 0 }}> Organization Health Center</div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
             {[{ l: 'Healthy', c: '#2E6B4F' }, { l: 'Needs Attention', c: '#C46A35' }, { l: 'Critical', c: '#C53030' }].map(s => (
-              <div key={s.l} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: s.c }} />{s.l}</div>
+              <div key={s.l} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: s.c }} />{s.l}</div>
             ))}
           </div>
         </div>
@@ -237,13 +237,13 @@ export default function ExecutiveDashboard() {
           <div key={k.label} className="card" style={{ padding: '14px 12px', position: 'relative', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', top: -10, right: -10, width: 60, height: 60, borderRadius: '50%', background: k.color + '08' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: k.color + '12', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{k.icon}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-sub)', flex: 1 }}>{k.label}</div>
+              <div style={{ width: 32, height: 32, borderRadius: 10, background: k.color + '12', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16 }}>{k.icon}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', flex: 1 }}>{k.label}</div>
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: k.color, lineHeight: 1.1 }}>{typeof k.value === 'number' ? k.value : k.value}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: k.trend === 'up' ? '#2E6B4F' : k.trend === 'down' ? '#C53030' : 'var(--text-sub)' }}>{k.change}</span>
-              <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{k.trend === 'up' ? '↑' : k.trend === 'down' ? '↓' : '→'}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: k.trend === 'up' ? '#2E6B4F' : k.trend === 'down' ? '#C53030' : 'var(--text-sub)' }}>{k.change}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.trend === 'up' ? '↑' : k.trend === 'down' ? '↓' : '→'}</span>
             </div>
           </div>
         ))}
@@ -270,8 +270,8 @@ export default function ExecutiveDashboard() {
               <div style={{ width: 28, height: 28, borderRadius: 6, background: d.color + '15', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>{d.icon}</div>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{d.label}</span>
             </div>
-            <div style={{ display: 'flex', gap: 8, fontSize: 10, color: 'var(--text-sub)' }}>
-              {d.metrics.map((m, i) => <span key={i} style={{ background: d.color + '0a', padding: '2px 8px', borderRadius: 4 }}>{m}</span>)}
+            <div style={{ display: 'flex', gap: 8, fontSize: 12, color: 'var(--text-sub)' }}>
+              {d.metrics.map((m, i) => <span key={i} style={{ background: d.color + '0a', padding: '2px 8px', borderRadius: 6 }}>{m}</span>)}
             </div>
           </div>
         ))}
@@ -288,15 +288,15 @@ export default function ExecutiveDashboard() {
                 <span style={{ fontSize: 20 }}>{d.icon}</span>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>{d.label}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{d.employees} emp · {d.projects} proj</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d.employees} emp · {d.projects} proj</div>
                 </div>
               </div>
-              <span className="badge" style={{ background: hc(d.health) + '18', color: hc(d.health), fontWeight: 700, fontSize: 10 }}>{d.health}</span>
+              <span className="badge" style={{ background: hc(d.health) + '18', color: hc(d.health), fontWeight: 700, fontSize: 12 }}>{d.health}</span>
             </div>
             <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
-              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.perf}%</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Perf</div></div>
-              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.projComp}%</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Projects</div></div>
-              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.requests}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>Requests</div></div>
+              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.perf}%</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Perf</div></div>
+              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.projComp}%</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Projects</div></div>
+              <div style={{ textAlign: 'center', flex: 1 }}><div style={{ fontSize: 16, fontWeight: 800, color: d.color }}>{d.requests}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Requests</div></div>
             </div>
             <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: d.perf + '%', background: d.color, borderRadius: 2 }} />
@@ -308,14 +308,14 @@ export default function ExecutiveDashboard() {
       {/* ═══ CROSS-MODULE ACTIVITY ═══ */}
       {Object.keys(crossModuleData || {}).length > 0 && (
         <div className="card" style={{ padding: 14, marginBottom: 16 }}>
-          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 11 }}> Cross-Module Activity</div>
+          <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 12 }}> Cross-Module Activity</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {Object.entries(crossModuleData || {}).filter(([k]) => k.startsWith('approval_') || k.endsWith('_sync')).slice(0, 6).map(([k, v]: [string, any]) => (
-              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: v.status === 'Approved' ? '#2E6B4F10' : '#C5303010', borderRadius: 6, fontSize: 10 }}>
+              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: v.status === 'Approved' ? '#2E6B4F10' : '#C5303010', borderRadius: 6, fontSize: 12 }}>
                 <span>{v.status === 'Approved' ? '' : ''}</span>
                 <span style={{ fontWeight: 600 }}>{v.title || v.dept || k.replace('approval_', '').slice(0, 8)}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{v.status}</span>
-                {v.amount && <span style={{ color: '#13262D', fontWeight: 600 }}>AED {Number(v.amount).toLocaleString()}</span>}
+                {v.amount && <span style={{ color: 'var(--fac-text)', fontWeight: 600 }}>AED {Number(v.amount).toLocaleString()}</span>}
               </div>
             ))}
           </div>
@@ -328,7 +328,7 @@ export default function ExecutiveDashboard() {
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div className="section-label" style={{ margin: 0 }}> Project Command Center</div>
-            <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => ctx.setActiveModule('projects')}>View All</button>
+            <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={() => ctx.setActiveModule('projects')}>View All</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 12 }}>
             {[
@@ -338,14 +338,14 @@ export default function ExecutiveDashboard() {
               { l: 'Delayed', v: pStats.delayed, c: '#C53030' },
               { l: 'On Hold', v: pStats.onHold, c: '#6B7280' },
             ].map(k => (
-              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 8 }}>
+              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{k.l}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.l}</div>
               </div>
             ))}
           </div>
           <div className="table-wrap" style={{ maxHeight: 180, overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--table-head)', color: '#fff' }}>
                 <th style={{ padding: '6px 8px', textAlign: 'left' }}>Project</th>
                 <th style={{ padding: '6px 8px', textAlign: 'center' }}>Progress</th>
@@ -364,8 +364,8 @@ export default function ExecutiveDashboard() {
                         <span style={{ fontWeight: 700 }}>{nv(p.completion)}%</span>
                       </div>
                     </td>
-                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(p.status) + '18', color: hc(p.status), fontSize: 9 }}>{p.status}</span></td>
-                    <td style={{ padding: '5px 8px', textAlign: 'center', fontSize: 10 }}>{pct(nv(p.spent), nv(p.budget))}%</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(p.status) + '18', color: hc(p.status), fontSize: 12 }}>{p.status}</span></td>
+                    <td style={{ padding: '5px 8px', textAlign: 'center', fontSize: 12 }}>{pct(nv(p.spent), nv(p.budget))}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -377,7 +377,7 @@ export default function ExecutiveDashboard() {
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div className="section-label" style={{ margin: 0 }}> Request Management</div>
-            <button className="btn-sm" style={{ background: '#A85622', color: '#fff' }} onClick={() => ctx.setActiveModule('requests')}>View All</button>
+            <button className="btn-sm" style={{ background: 'var(--fac-accent)', color: '#fff' }} onClick={() => ctx.setActiveModule('requests')}>View All</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 12 }}>
             {[
@@ -386,9 +386,9 @@ export default function ExecutiveDashboard() {
               { l: 'Pending GM', v: rStats.gmPending, c: '#0A3E56' },
               { l: 'Approved', v: rStats.approved, c: '#2E6B4F' },
             ].map(k => (
-              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 8 }}>
+              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{k.l}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.l}</div>
               </div>
             ))}
           </div>
@@ -399,14 +399,14 @@ export default function ExecutiveDashboard() {
               { l: 'Rejected', v: rStats.rejected, c: '#C53030' },
               { l: 'Approval Rate', v: rStats.total ? `${Math.round(rStats.approved / Math.max(1, rStats.approved + rStats.rejected) * 100)}%` : '0%', c: '#006B97' },
             ].map(k => (
-              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 8 }}>
+              <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{k.l}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.l}</div>
               </div>
             ))}
           </div>
           <div className="table-wrap" style={{ maxHeight: 180, overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ background: 'var(--table-head)', color: '#fff' }}>
                 <th style={{ padding: '6px 8px', textAlign: 'left' }}>Request</th>
                 <th style={{ padding: '6px 8px', textAlign: 'center' }}>Priority</th>
@@ -417,9 +417,9 @@ export default function ExecutiveDashboard() {
                 {requests.slice(0, 6).map(r => (
                   <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '5px 8px', fontWeight: 600, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</td>
-                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(r.priority || 'Medium') + '18', color: hc(r.priority || 'Medium'), fontSize: 9 }}>{r.priority || 'Medium'}</span></td>
-                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(r.status) + '18', color: hc(r.status), fontSize: 9 }}>{r.status}</span></td>
-                    <td style={{ padding: '5px 8px', textAlign: 'center', fontSize: 10 }}>{r.date}</td>
+                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(r.priority || 'Medium') + '18', color: hc(r.priority || 'Medium'), fontSize: 12 }}>{r.priority || 'Medium'}</span></td>
+                    <td style={{ padding: '5px 8px', textAlign: 'center' }}><span className="badge" style={{ background: hc(r.status) + '18', color: hc(r.status), fontSize: 12 }}>{r.status}</span></td>
+                    <td style={{ padding: '5px 8px', textAlign: 'center', fontSize: 12 }}>{r.date}</td>
                   </tr>
                 ))}
               </tbody>
@@ -434,21 +434,21 @@ export default function ExecutiveDashboard() {
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div className="section-label" style={{ margin: 0 }}>⭐ Top Performers</div>
-            <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>Productivity: {avgPerf}%</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Productivity: {avgPerf}%</span>
           </div>
           {topPerformers.map((e, i) => (
             <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: i < topPerformers.length - 1 ? '1px solid var(--border)' : 'none' }}>
-              <div style={{ width: 22, height: 22, borderRadius: '50%', background: e.color || '#005172', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700 }}>{i + 1}</div>
-              <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{e.name}</div><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{e.dept} · {e.role?.slice(0, 25)}</div></div>
+              <div style={{ width: 22, height: 22, borderRadius: '50%', background: e.color || '#005172', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{i + 1}</div>
+              <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 600 }}>{e.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.dept} · {e.role?.slice(0, 25)}</div></div>
               <div style={{ fontSize: 14, fontWeight: 800, color: e.color || '#005172' }}>{e.perf}%</div>
             </div>
           ))}
           {needSupport.length > 0 && (
-            <div style={{ marginTop: 10, padding: '8px 10px', background: 'rgba(197,48,48,0.06)', borderRadius: 8 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#C53030', marginBottom: 4 }}> Needs Support ({needSupport.length})</div>
+            <div style={{ marginTop: 10, padding: '8px 10px', background: 'rgba(197,48,48,0.06)', borderRadius: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-danger)', marginBottom: 4 }}> Needs Support ({needSupport.length})</div>
               {needSupport.map(e => (
-                <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, padding: '2px 0' }}>
-                  <span>{e.name}</span><span style={{ fontWeight: 700, color: '#C53030' }}>{e.perf}%</span>
+                <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
+                  <span>{e.name}</span><span style={{ fontWeight: 700, color: 'var(--fac-danger)' }}>{e.perf}%</span>
                 </div>
               ))}
             </div>
@@ -468,8 +468,8 @@ export default function ExecutiveDashboard() {
               { l: 'Remaining', v: 'AED ' + num(totalBudget - totalSpent), c: '#2E6B4F' },
               { l: 'Utilization', v: budgetUtil + '%', c: budgetUtil > 80 ? '#C53030' : '#006B97' },
             ].map(k => (
-              <div key={k.l} style={{ background: k.c + '06', borderRadius: 8, padding: '8px 10px' }}>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)', marginBottom: 2 }}>{k.l}</div>
+              <div key={k.l} style={{ background: k.c + '06', borderRadius: 10, padding: '8px 10px' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 2 }}>{k.l}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: k.c }}>{k.v}</div>
               </div>
             ))}
@@ -477,12 +477,12 @@ export default function ExecutiveDashboard() {
           <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginBottom: 4 }}>
             <div style={{ height: '100%', width: budgetUtil + '%', background: budgetUtil > 80 ? '#C53030' : '#2E6B4F', borderRadius: 2 }} />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'var(--text-sub)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-sub)' }}>
             <span>0%</span><span>Budget Utilization</span><span>100%</span>
           </div>
           <div style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {projects.filter(p => nv(p.spent) > 0).slice(0, 4).map(p => (
-              <div key={p.id} style={{ fontSize: 9, background: 'var(--input-bg)', borderRadius: 4, padding: '3px 6px', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div key={p.id} style={{ fontSize: 12, background: 'var(--input-bg)', borderRadius: 6, padding: '3px 6px', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <span style={{ fontWeight: 600 }}>{p.name.slice(0, 15)}</span>
                 <span style={{ color: nv(p.spent) > nv(p.budget) ? '#C53030' : '#2E6B4F' }}>{pct(nv(p.spent), nv(p.budget))}%</span>
               </div>
@@ -504,7 +504,7 @@ export default function ExecutiveDashboard() {
               </svg>
               <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', fontSize: 16, fontWeight: 800, color: '#0A3E56' }}>{strategicGoalAchievement}%</div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 4 }}>Strategic Goal Achievement</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>Strategic Goal Achievement</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[
@@ -513,7 +513,7 @@ export default function ExecutiveDashboard() {
               { l: 'Department Contribution', v: deptData.filter(d => d.perf >= 80).length + '/' + deptConfigs.length, c: '#005172' },
               { l: 'Annual Target', v: 'Q' + (Math.floor(new Date().getMonth() / 3) + 1) + ' ' + new Date().getFullYear(), c: '#A85622' },
             ].map(k => (
-              <div key={k.l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+              <div key={k.l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ color: 'var(--text-sub)' }}>{k.l}</span><span style={{ fontWeight: 700, color: k.c }}>{k.v}</span>
               </div>
             ))}
@@ -534,8 +534,8 @@ export default function ExecutiveDashboard() {
                 border: `1px solid ${a.severity === 'Critical' ? 'rgba(197,48,48,0.2)' : a.severity === 'Attention' ? 'rgba(234,88,12,0.2)' : 'rgba(26,107,74,0.2)'}`,
               }}>
                 <div style={{ fontSize: 18 }}>{a.icon}</div>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 11, fontWeight: 600 }}>{a.label}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{a.value} items</div></div>
-                <span className="badge" style={{ background: hc(a.severity === 'Good' ? 'Healthy' : a.severity) + '18', color: hc(a.severity === 'Good' ? 'Healthy' : a.severity), fontWeight: 700, fontSize: 10 }}>{a.severity}</span>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 600 }}>{a.label}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.value} items</div></div>
+                <span className="badge" style={{ background: hc(a.severity === 'Good' ? 'Healthy' : a.severity) + '18', color: hc(a.severity === 'Good' ? 'Healthy' : a.severity), fontWeight: 700, fontSize: 12 }}>{a.severity}</span>
               </div>
             ))}
           </div>
@@ -550,7 +550,7 @@ export default function ExecutiveDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {aiInsights.map((ins, i) => (
               <div key={i} style={{
-                padding: '8px 12px', borderRadius: 8, fontSize: 11,
+                padding: '8px 12px', borderRadius: 10, fontSize: 12,
                 background: ins.type === 'positive' ? 'rgba(26,107,74,0.06)' : ins.type === 'warning' ? 'rgba(234,88,12,0.06)' : ins.type === 'action' ? 'rgba(0,81,114,0.06)' : 'rgba(99,102,241,0.06)',
                 borderLeft: `3px solid ${ins.type === 'positive' ? '#2E6B4F' : ins.type === 'warning' ? '#C46A35' : ins.type === 'action' ? '#005172' : '#0A3E56'}`,
               }}>
@@ -566,12 +566,12 @@ export default function ExecutiveDashboard() {
       {ctx.sharedFiles?.length > 0 && (
         <div className="card" style={{ padding: 14, marginBottom: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <div className="section-label" style={{ margin: 0, fontSize: 11 }}> Shared Files ({ctx.sharedFiles.length})</div>
-            <button className="btn-sm" style={{ fontSize: 10, padding: '4px 10px' }} onClick={() => ctx.setActiveModule('administration')}>View All</button>
+            <div className="section-label" style={{ margin: 0, fontSize: 12 }}> Shared Files ({ctx.sharedFiles.length})</div>
+            <button className="btn-sm" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => ctx.setActiveModule('administration')}>View All</button>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {ctx.sharedFiles.slice(0, 8).map(f => (
-              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: 'var(--input-bg)', borderRadius: 6, fontSize: 10 }}>
+              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: 'var(--input-bg)', borderRadius: 6, fontSize: 12 }}>
                 <span>{f.category === 'excel' ? '' : f.category === 'pdf' ? '' : f.category === 'image' ? '' : ''}</span>
                 <span style={{ fontWeight: 600, maxWidth: 100, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{f.uploadedBy}</span>
@@ -594,7 +594,7 @@ export default function ExecutiveDashboard() {
             { l: 'Projects', ic: '', m: 'projects' as ModuleId },
             { l: 'Employees', ic: '', m: 'hr' as ModuleId },
           ].map(btn => (
-            <button key={btn.l} className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => ctx.setActiveModule(btn.m)}>
+            <button key={btn.l} className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={() => ctx.setActiveModule(btn.m)}>
               {btn.ic} {btn.l}
             </button>
           ))}

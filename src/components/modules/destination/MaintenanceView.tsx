@@ -360,12 +360,11 @@ export default function MaintenanceView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Maintenance & CMMS</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Requests → approved work orders → evidence → quality/safety verification → cost approval → closure.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Requests → approved work orders → evidence → quality/safety verification → cost approval → closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           {tab === 'requests' && <button className="btn-submit" onClick={() => setReqForm({ mode: 'new' })}>+ New Request</button>}
           {tab === 'preventive' && <><button className="btn-sm" onClick={generateAllDue}>Generate due work orders</button><button className="btn-submit" onClick={() => setScheduleForm({ mode: 'new' })}>+ New Schedule</button></>}
-          <button className="btn-sm" onClick={exportRegister}>Export CSV</button>
         </div>
       </div>
 
@@ -406,18 +405,18 @@ export default function MaintenanceView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Request', 'Destination', 'Category', 'Priority', 'Safety', 'Status', 'Requested', 'Estimate', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Request', 'Destination', 'Category', 'Priority', 'Safety', 'Status', 'Requested', 'Estimate', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {reqPaged.map(r => (
-                    <tr key={r.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11 }}>{r.requestNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{r.reportedBy}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{r.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{r.category}</td>
+                    <tr key={r.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12 }}>{r.requestNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.reportedBy}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{r.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{r.category}</td>
                       <td style={{ padding: 6 }}><EvBadge s={r.priority} /></td>
-                      <td style={{ padding: 6, fontSize: 10.5, color: r.safetyImpact === 'High' || r.safetyImpact === 'Severe' ? '#A32A22' : undefined }}>{r.safetyImpact}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: r.safetyImpact === 'High' || r.safetyImpact === 'Severe' ? '#A32A22' : undefined }}>{r.safetyImpact}</td>
                       <td style={{ padding: 6 }}><EvBadge s={r.status} /></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{r.requestDate}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(r.estimatedCost))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{r.requestDate}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(r.estimatedCost))}</td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         {r.status === 'Draft' && <button className="btn-sm" onClick={() => submitRequest(r)}>Submit</button>}
                         {['Submitted', 'Review'].includes(r.status) && <button className="btn-sm" onClick={() => openDecision('maintenance_requests', r, 'maintenance request', 'Approved', r.reportedBy || r.createdBy, r.destId, r.destName)}>Decide</button>}
@@ -438,17 +437,17 @@ export default function MaintenanceView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['WO', 'Destination', 'Scope', 'Assigned', 'Scheduled', 'Status', 'Actual cost', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['WO', 'Destination', 'Scope', 'Assigned', 'Scheduled', 'Status', 'Actual cost', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {woPaged.map(w => (
-                    <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11 }}>{w.workOrderNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{w.maintenanceType || 'Corrective'}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{w.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11, maxWidth: 240 }}>{String(w.scopeOfWork || '').slice(0, 80)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{w.assignedTo || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: w.scheduledEnd && w.scheduledEnd < today() && !['Closed', 'Cancelled'].includes(w.status) ? '#A32A22' : undefined }}>{w.scheduledEnd || '—'}</td>
+                    <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12 }}>{w.workOrderNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{w.maintenanceType || 'Corrective'}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{w.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12, maxWidth: 240 }}>{String(w.scopeOfWork || '').slice(0, 80)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{w.assignedTo || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: w.scheduledEnd && w.scheduledEnd < today() && !['Closed', 'Cancelled'].includes(w.status) ? '#A32A22' : undefined }}>{w.scheduledEnd || '—'}</td>
                       <td style={{ padding: 6 }}><EvBadge s={w.status} /></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(w.actualCost))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(w.actualCost))}</td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         <button className="btn-sm" onClick={() => setWoForm(w)}>Update</button>{' '}
                         {['Completed', 'Quality Inspection', 'Safety Verification', 'Cost Approval', 'Closed'].includes(w.status) && <button className="btn-sm" onClick={() => { setReport(w); setTab('reports'); }}>Report</button>}
@@ -467,17 +466,17 @@ export default function MaintenanceView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Schedule', 'Destination', 'Checklist', 'Frequency', 'Next due', 'Team', 'Estimate', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Schedule', 'Destination', 'Checklist', 'Frequency', 'Next due', 'Team', 'Estimate', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {schPaged.map(s => (
-                    <tr key={s.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.scheduleNo}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11, maxWidth: 220 }}>{String(s.checklist || '').slice(0, 60)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.frequency}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: s.nextDue && s.nextDue < today() ? '#A32A22' : undefined }}>{s.nextDue}{s.nextDue && s.nextDue < today() ? ' (overdue)' : ''}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.responsibleTeam}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(s.estimatedCost))}</td>
+                    <tr key={s.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.scheduleNo}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12, maxWidth: 220 }}>{String(s.checklist || '').slice(0, 60)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.frequency}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: s.nextDue && s.nextDue < today() ? '#A32A22' : undefined }}>{s.nextDue}{s.nextDue && s.nextDue < today() ? ' (overdue)' : ''}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.responsibleTeam}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(s.estimatedCost))}</td>
                       <td style={{ padding: 6 }}><EvBadge s={s.status} /></td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         <button className="btn-sm" onClick={() => generateFromSchedule(s)}>Generate WO</button>{' '}
@@ -517,17 +516,17 @@ export default function MaintenanceView() {
           footer={<>
             <button className="btn-cancel" onClick={() => setDecisionRow(null)}>Cancel</button>
             <button className="btn-sm" onClick={() => submitDecision('Returned for Revision')}>Return</button>
-            <button className="btn-sm" style={{ color: '#A32A22' }} onClick={() => submitDecision('Rejected')}>Reject</button>
+            <button className="btn-sm" style={{ color: 'var(--fac-danger)' }} onClick={() => submitDecision('Rejected')}>Reject</button>
             <button className="btn-submit" onClick={() => submitDecision('Approved')}>Approve → {decisionRow.next}</button>
           </>}>
-          <div style={{ fontSize: 11.5, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, marginBottom: 8 }}>
             {decisionRow.entity} <strong>{((decisionRow.row as MaintenanceRequest).requestNo || (decisionRow.row as WorkOrder).workOrderNo)}</strong> will move from <strong>{decisionRow.previous}</strong> to <strong>{decisionRow.next}</strong>.
           </div>
           <div className="form-group">
             <label className="form-label">Decision comments</label>
             <textarea className="form-input" style={{ width: '100%', minHeight: 60 }} value={decisionComments} onChange={e => setDecisionComments(e.target.value)} />
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Approvals are written to the immutable approval trail and audit log. You cannot approve a record you created.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Approvals are written to the immutable approval trail and audit log. You cannot approve a record you created.</div>
         </Modal>
       )}
 
@@ -551,16 +550,16 @@ export default function MaintenanceView() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div>
               <h4 style={{ margin: '4px 0' }}>Job details</h4>
-              {[['Work order', report.workOrderNo], ['Destination', report.destName], ['Category', d.requests.rows.find(r => r.id === report.requestId)?.category || '—'], ['Priority', report.priority], ['Assigned', report.assignedTo], ['Completion', report.actualEnd || '—']].map(([k, v]) => <div key={k} style={{ fontSize: 11 }}><span style={{ color: 'var(--text-sub)' }}>{k}: </span>{v}</div>)}
+              {[['Work order', report.workOrderNo], ['Destination', report.destName], ['Category', d.requests.rows.find(r => r.id === report.requestId)?.category || '—'], ['Priority', report.priority], ['Assigned', report.assignedTo], ['Completion', report.actualEnd || '—']].map(([k, v]) => <div key={k} style={{ fontSize: 12 }}><span style={{ color: 'var(--text-sub)' }}>{k}: </span>{v}</div>)}
               <h4 style={{ margin: '12px 0 4px' }}>Problem & work performed</h4>
-              <div style={{ fontSize: 11 }}>{d.requests.rows.find(r => r.id === report.requestId)?.description || report.scopeOfWork}</div>
-              <div style={{ fontSize: 11, marginTop: 6 }}>{report.technicalNotes || 'No technical notes recorded.'}</div>
-              <div style={{ fontSize: 11, marginTop: 6 }}>{report.completionReport || 'No completion narrative recorded.'}</div>
+              <div style={{ fontSize: 12 }}>{d.requests.rows.find(r => r.id === report.requestId)?.description || report.scopeOfWork}</div>
+              <div style={{ fontSize: 12, marginTop: 6 }}>{report.technicalNotes || 'No technical notes recorded.'}</div>
+              <div style={{ fontSize: 12, marginTop: 6 }}>{report.completionReport || 'No completion narrative recorded.'}</div>
             </div>
             <div>
               <h4 style={{ margin: '4px 0' }}>Financial breakdown</h4>
               {(() => { const r = reportRowsFor(report); return (
-                <table style={{ width: '100%', fontSize: 11 }}>
+                <table style={{ width: '100%', fontSize: 12 }}>
                   <tbody>
                     {[['Initial estimate', toNum(report.estimatedCost)], ['Approved amount', toNum(report.approvedCost)], ['Contractor charges', toNum(report.contractorCharges)], ['Transport', toNum(report.transportCosts)], ['Cost ledger', r.costTotal], ['Total actual', toNum(report.actualCost)], ['Amount invoiced', r.invoiced], ['Amount paid', r.paid], ['Outstanding', r.outstanding]].map(([k, v]) => (
                       <tr key={String(k)}><td style={{ padding: '2px 4px', color: 'var(--text-sub)' }}>{k}</td><td style={{ padding: '2px 4px', textAlign: 'right' }}>{formatMoney(Number(v))}</td></tr>
@@ -569,8 +568,8 @@ export default function MaintenanceView() {
                 </table>
               ); })()}
               <h4 style={{ margin: '12px 0 4px' }}>Verification</h4>
-              {[['After photos', report.afterPhotos], ['Inspection findings', report.inspectionResults], ['Safety verification', report.safetyVerification], ['Supervisor approval', report.supervisorApproval], ['Status', report.status]].map(([k, v]) => <div key={k} style={{ fontSize: 11 }}><span style={{ color: 'var(--text-sub)' }}>{k}: </span>{v || '—'}</div>)}
-              <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>Revision history is retained in the destination audit log.</div>
+              {[['After photos', report.afterPhotos], ['Inspection findings', report.inspectionResults], ['Safety verification', report.safetyVerification], ['Supervisor approval', report.supervisorApproval], ['Status', report.status]].map(([k, v]) => <div key={k} style={{ fontSize: 12 }}><span style={{ color: 'var(--text-sub)' }}>{k}: </span>{v || '—'}</div>)}
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>Revision history is retained in the destination audit log.</div>
             </div>
           </div>
           <div id="report-correction-anchor" style={{ marginTop: 14 }}>
@@ -593,7 +592,7 @@ function ReportTable({ rows, requests, costs, invoices, onOpen }: {
       <Toolbar><input className="form-input" placeholder="Search reports by WO, destination or contractor…" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 280 }} /></Toolbar>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr>{['Report', 'Destination', 'Category', 'Completed', 'Assigned', 'Actual cost', 'Invoiced', 'Paid', 'Outstanding', ''].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Report', 'Destination', 'Category', 'Completed', 'Assigned', 'Actual cost', 'Invoiced', 'Paid', 'Outstanding', ''].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
           <tbody>
             {filtered.map(w => {
               const inv = invoices.filter(i => i.workOrderId === w.id);
@@ -601,16 +600,16 @@ function ReportTable({ rows, requests, costs, invoices, onOpen }: {
               const paid = inv.reduce((s, i) => s + toNum(i.paidAmount), 0);
               const req = requests.find(r => r.id === w.requestId);
               return (
-                <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                  <td style={{ padding: 6, fontSize: 11 }}>RPT-{w.workOrderNo}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{w.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{req?.category || w.maintenanceType || '—'}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{w.actualEnd || '—'}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{w.assignedTo}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(w.actualCost))}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(invoiced)}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(paid)}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(Math.max(0, invoiced - paid))}</td>
+                <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                  <td style={{ padding: 6, fontSize: 12 }}>RPT-{w.workOrderNo}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{req?.category || w.maintenanceType || '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.actualEnd || '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.assignedTo}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(w.actualCost))}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(invoiced)}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(paid)}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(Math.max(0, invoiced - paid))}</td>
                   <td style={{ padding: 6 }}><button className="btn-sm" onClick={() => onOpen(w)}>Open</button></td>
                 </tr>
               );
@@ -619,7 +618,7 @@ function ReportTable({ rows, requests, costs, invoices, onOpen }: {
           </tbody>
         </table>
       </div>
-      <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
         Totals: actual {formatMoney(filtered.reduce((s, w) => s + toNum(w.actualCost), 0))} ·
         invoiced {formatMoney(filtered.reduce((s, w) => s + invoices.filter(i => i.workOrderId === w.id).reduce((a, i) => a + toNum(i.amount), 0), 0))} ·
         cost ledger {formatMoney(costs.filter(c => filtered.some(w => w.id === c.workOrderId)).reduce((s, c) => s + toNum(c.amount), 0))}

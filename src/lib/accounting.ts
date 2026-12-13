@@ -10,6 +10,7 @@ import type {
 const toCents = (n: number): number => Math.round(Number(n) * 100);
 const fromCents = (c: number): number => Math.round(c) / 100;
 export const round2 = (n: number): number => fromCents(toCents(n));
+export const isPayablesJournal = (id: string) => /^JE-AP(P)?-/.test(id);
 
 /* ════════════════════════════════════════════════════════════════════════════════
    VALIDATION
@@ -82,7 +83,7 @@ export function computeAccountBalances(
     const acct = byId.get(id);
     if (!acct) continue;
     const isDebitNormal = acct.type === 'Asset' || acct.type === 'Expense';
-    const balance = isDebitNormal ? t.debit - t.credit : t.credit - t.debit;
+    const balance = (Number(acct.openingBalance || 0) + t.debit - t.credit) * (isDebitNormal ? 1 : -1);
     out.push({
       accountId: id,
       accountCode: acct.code,
@@ -105,7 +106,7 @@ export function computeAccountBalances(
       type: acct.type,
       debit: 0,
       credit: 0,
-      balance: round2(acct.openingBalance * (isDebitNormal ? 1 : -1)),
+      balance: round2(Number(acct.openingBalance || 0) * (isDebitNormal ? 1 : -1)),
       openingBalance: round2(acct.openingBalance),
     });
   }
@@ -230,7 +231,7 @@ export function computeBalanceSheet(
   asOf: string,
   currency = 'AED',
 ): BalanceSheet {
-  const balances = computeAccountBalances(accounts, entries);
+  const balances = computeAccountBalances(accounts, entries.filter(entry => !asOf || entry.date <= asOf));
 
   const assetRows: BalanceSheetSection['rows'] = [];
   const liabilityRows: BalanceSheetSection['rows'] = [];

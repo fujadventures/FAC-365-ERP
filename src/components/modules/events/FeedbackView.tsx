@@ -152,7 +152,7 @@ export default function FeedbackView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Feedback & Evaluation</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Post-event feedback, satisfaction analytics and formal evaluation sign-off.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Post-event feedback, satisfaction analytics and formal evaluation sign-off.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -205,13 +205,13 @@ export default function FeedbackView() {
             <input className="form-input" style={{ maxWidth: 230 }} placeholder="Search comments / respondents…" value={search} onChange={e => setSearch(e.target.value)} />
           </>
         )}
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>
           {tab === 'feedback' ? `${rows.length} response(s)` : `${evalRows.length} evaluation(s)`}
         </span>
       </Toolbar>
 
       {tab === 'feedback' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 280px', gap: 12 }}>
+        <div className="split-panel" style={{ ['--rail']: '280px' } as React.CSSProperties}>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -224,13 +224,13 @@ export default function FeedbackView() {
                   {rows.map(f => (
                     <tr key={f.id}>
                       <td style={tdStyle}><strong>{f.feedbackNo}</strong></td>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{f.respondentName || 'Anonymous'}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{f.respondentEmail || '—'}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{f.respondentName || 'Anonymous'}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{f.respondentEmail || '—'}</div></td>
                       <td style={tdStyle}>{f.eventTitle || eventTitle(f.eventId)}</td>
                       <td style={tdStyle}>{f.type}</td>
                       <td style={tdStyle}><Star n={Number(f.rating) || 0} /></td>
                       <td style={tdStyle}><span style={{ display: 'inline-block', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.comments}>{f.comments || '—'}</span></td>
                       <td style={tdStyle}>
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingFeedback(f as unknown as Record<string, unknown>)}>Edit</button>
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingFeedback(f as unknown as Record<string, unknown>)}>Edit</button>
                       </td>
                     </tr>
                   ))}
@@ -242,7 +242,7 @@ export default function FeedbackView() {
             {ratingBuckets.map(b => (
               <BarRow key={b.rating} label={`${b.rating} star`} value={b.count} max={Math.max(1, ...ratingBuckets.map(x => x.count))} color={b.rating >= 4 ? '#1F6E43' : b.rating === 3 ? '#C2A96B' : '#A32A22'} />
             ))}
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
               {rows.length === 0 ? 'No responses to analyse.' : `${Math.round((positive / rows.length) * 100)}% of respondents rated the event 4★ or higher.`}
             </div>
           </Panel>
@@ -262,21 +262,21 @@ export default function FeedbackView() {
                 {evalRows.length === 0 && <EmptyRow colSpan={7} msg="No evaluations recorded yet." />}
                 {evalRows.map(e => (
                   <tr key={e.id}>
-                    <td style={tdStyle}><strong>{e.evaluationNo}</strong><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{e.createdBy}</div></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{e.eventTitle || eventTitle(e.eventId)}</div><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{e.lessonsLearned ? e.lessonsLearned.slice(0, 80) : '—'}</div></td>
+                    <td style={tdStyle}><strong>{e.evaluationNo}</strong><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.createdBy}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{e.eventTitle || eventTitle(e.eventId)}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.lessonsLearned ? e.lessonsLearned.slice(0, 80) : '—'}</div></td>
                     <td style={tdStyle}>{Number(e.attendanceVsRegistration) || 0}%</td>
                     <td style={tdStyle}>{Number(e.plannedVsActualBudget) || 0}%</td>
                     <td style={tdStyle}>{Number(e.objectivesAchieved) || 0}%</td>
                     <td style={tdStyle}><EvBadge s={e.status} /></td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
-                        {e.status === 'Draft' && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => submitEvaluation(e)}>Submit</button>}
+                        {e.status === 'Draft' && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => submitEvaluation(e)}>Submit</button>}
                         {e.status === 'Submitted' && ctx.canApprove && <>
-                          <input className="form-input" style={{ width: 110, fontSize: 10, padding: '3px 5px' }} placeholder="Comment" value={comments[e.id] || ''} onChange={ev => setComments(c => ({ ...c, [e.id]: ev.target.value }))} />
-                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideEvaluation(e, 'Approved')}>Approve</button>
-                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideEvaluation(e, 'Rejected')}>Reject</button>
+                          <input className="form-input" style={{ width: 110, fontSize: 12, padding: '3px 5px' }} placeholder="Comment" value={comments[e.id] || ''} onChange={ev => setComments(c => ({ ...c, [e.id]: ev.target.value }))} />
+                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => decideEvaluation(e, 'Approved')}>Approve</button>
+                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => decideEvaluation(e, 'Rejected')}>Reject</button>
                         </>}
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingEval(e as unknown as Record<string, unknown>)}>View / edit</button>
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingEval(e as unknown as Record<string, unknown>)}>View / edit</button>
                       </div>
                     </td>
                   </tr>
@@ -289,7 +289,7 @@ export default function FeedbackView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Evaluation workflow">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)', lineHeight: 1.7 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.7 }}>
             Evaluations capture attendance against registration, planned vs actual budget, objective achievement, operational issues,
             incidents, lessons learned and recommendations. Submitting locks the draft into review; approval is server-enforced and
             blocked for the evaluation author (segregation of duties). Each decision is written to the immutable approval trail.

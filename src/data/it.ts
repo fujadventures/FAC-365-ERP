@@ -85,6 +85,7 @@ export interface ITServiceItem {
 }
 
 export interface ITChangeRequest {
+  projectRef?: string;
   id: string; changeNo: string; title: string; type: string; owner: string;
   systems: string; justification: string; riskAssessment: string;
   impactAssessment: string; plannedStart: string; plannedEnd: string;

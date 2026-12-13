@@ -99,6 +99,7 @@ export const mockSharedFiles = [
 export function createMockERPContext(overrides: Record<string, any> = {}) {
   return {
     activeModule: 'dashboard' as ModuleId,
+    iframeModule: 'dashboard' as ModuleId,
     darkMode: false,
     lang: 'en' as 'en',
     sidebarOpen: true,
@@ -178,6 +179,7 @@ export function createMockERPContext(overrides: Record<string, any> = {}) {
     addProject: vi.fn(),
     updateProject: vi.fn(),
     deleteProject: vi.fn(),
+    refreshProjectTasks: vi.fn(),
     addTask: vi.fn(),
     updateTask: vi.fn(),
     deleteTask: vi.fn(),

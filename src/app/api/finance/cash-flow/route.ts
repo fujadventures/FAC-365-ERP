@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth';
+import {authenticateFinance as authenticate} from '@/lib/finance-access';
 import { getDb } from '@/lib/db';
 import {
-  rows, num, str, type ChartOfAccountRow, type JournalEntryRow,
+  rows, num, str, postingLedgers, type BankAccountRow, type JournalEntryRow,
 } from '@/lib/finance-store';
 
 interface CashFlowLine {
@@ -54,11 +54,13 @@ export async function GET(req: NextRequest) {
   const periodStart = searchParams.get('from') || `${new Date().getFullYear()}-01-01`;
   const periodEnd = searchParams.get('to') || new Date().toISOString().slice(0, 10);
 
-  const accounts = rows<ChartOfAccountRow>(db, 'chart_of_accounts');
+  const accounts = postingLedgers(db);
   const acctById = new Map(accounts.map(a => [str(a.id), a]));
+  const linkedBankRefs = new Set(rows<BankAccountRow>(db, 'bank_accounts').map(bank => str(bank.glAccountId)).filter(Boolean));
   const cashAccountIds = new Set(
     accounts
-      .filter(a => str(a.code) === '1000' || str(a.name).toLowerCase().includes('cash'))
+      .filter(a => a.type === 'Asset' && (str(a.code) === '1000' || str(a.name).toLowerCase().includes('cash') ||
+        linkedBankRefs.has(str(a.id)) || linkedBankRefs.has(str(a.code))))
       .map(a => str(a.id)),
   );
 
@@ -66,11 +68,12 @@ export async function GET(req: NextRequest) {
     .filter(e => str(e.status) === 'Posted');
 
   // Opening cash = all postings before the period start on cash accounts.
-  let openingCash = 0;
+  let openingCash = accounts.reduce((total, account) => total + (cashAccountIds.has(account.id) ? num(account.openingBalance) : 0), 0);
   const inPeriod = new Map<string, { debit: number; credit: number }>();
   for (const e of entries) {
     let parsed: { accountId: string; debit: number; credit: number }[] = [];
     try { parsed = JSON.parse(str(e.lines)); } catch { continue; }
+    if (!Array.isArray(parsed) || !parsed.some(line => cashAccountIds.has(line.accountId))) continue;
     const date = str(e.date);
     for (const l of parsed) {
       if (date < periodStart) {

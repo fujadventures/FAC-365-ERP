@@ -297,7 +297,7 @@ export default function MinutesOfMeeting({
         <div className="form-head">
           <div className="form-title">Minutes of Meeting — {draft.refNo} · {draft.title}</div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <span className={`badge ${MOM_STATUS_BADGE[mom.status] || 'badge-gray'}`} style={{ fontSize: 10 }}>{mom.status}</span>
+            <span className={`badge ${MOM_STATUS_BADGE[mom.status] || 'badge-gray'}`} style={{ fontSize: 12 }}>{mom.status}</span>
             <button className="form-close" onClick={onClose}>✕</button>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function MinutesOfMeeting({
         <div className="form-body">
           {/* quick actions */}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-            <button type="button" className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={printMom}>🖨 Print / PDF</button>
+            <button type="button" className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={printMom}>🖨 Print / PDF</button>
             {(!readOnly && !mom.summary.trim()) && (
               <button type="button" className="btn-sm" title="Fill Key Points / Decisions / Pending from the agenda and attendance"
                 onClick={() => patchMom({
@@ -314,17 +314,17 @@ export default function MinutesOfMeeting({
                   pending: mom.pending || `Follow-up meeting: date/time to be decided.`,
                 })}>✨ Auto-generate draft</button>
             )}
-            {error && <span style={{ fontSize: 10, color: '#A32A22', fontWeight: 600 }}>⚠ {error}</span>}
+            {error && <span style={{ fontSize: 12, color: 'var(--fac-danger)', fontWeight: 600 }}>⚠ {error}</span>}
           </div>
 
           {/* tabs */}
-          <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap', background: 'var(--bg2,#eee)', borderRadius: 8, padding: 3, marginBottom: 12 }}>
+          <div style={{ display: 'flex', gap: 2, flexWrap: 'wrap', background: 'var(--bg2,#eee)', borderRadius: 10, padding: 3, marginBottom: 12 }}>
             {([
               ['overview', '📋 Overview'], ['attendees', '👥 Attendees'], ['agenda', '🗒 Agenda'],
               ['minutes', '📝 Minutes'], ['decisions', '⚖ Decisions'], ['actions', '🎯 Action Items'], ['history', '🕘 History'],
             ] as [typeof tab, string][]).map(([t, l]) => (
               <button key={t} type="button" onClick={() => setTab(t)}
-                style={{ padding: '6px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontFamily: 'inherit', fontWeight: tab === t ? 700 : 500, background: tab === t ? '#005172' : 'transparent', color: tab === t ? '#fff' : 'var(--text-sub)' }}>
+                style={{ padding: '6px 12px', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontFamily: 'inherit', fontWeight: tab === t ? 700 : 500, background: tab === t ? '#005172' : 'transparent', color: tab === t ? '#fff' : 'var(--text-sub)' }}>
                 {l}
               </button>
             ))}
@@ -431,17 +431,17 @@ export default function MinutesOfMeeting({
                   <button type="button" className="btn-sm" onClick={importAgendaText}>⬇ Import from agenda text</button>
                 )}
               </div>
-              {agendaNumbered.length === 0 && <div style={{ fontSize: 11, color: 'var(--muted)', padding: 8 }}>No structured agenda items yet — add one above or import the existing agenda text.</div>}
+              {agendaNumbered.length === 0 && <div style={{ fontSize: 12, color: 'var(--muted)', padding: 8 }}>No structured agenda items yet — add one above or import the existing agenda text.</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {agendaNumbered.map((it, i) => (
-                  <div key={it.id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, background: 'var(--row-hover)' }}>
+                  <div key={it.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: 10, background: 'var(--row-hover)' }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                      <span className="badge badge-blue" style={{ fontSize: 10 }}>{it.no}</span>
+                      <span className="badge badge-blue" style={{ fontSize: 12 }}>{it.no}</span>
                       <input className={inputCls} style={{ flex: 1 }} placeholder={`Topic ${it.no}`} value={it.topic} onChange={e => updAgendaItem(it.id, { topic: e.target.value })} disabled={readOnly} />
                       <input className={inputCls} style={{ width: 160 }} list="mom-employees" placeholder="Presented by" value={it.presentedBy} onChange={e => updAgendaItem(it.id, { presentedBy: e.target.value })} disabled={readOnly} />
                       <button type="button" className="btn-sm" style={{ minWidth: 30 }} onClick={() => moveAgendaItem(it.id, -1)} disabled={i === 0 || readOnly} title="Move up">↑</button>
                       <button type="button" className="btn-sm" style={{ minWidth: 30 }} onClick={() => moveAgendaItem(it.id, 1)} disabled={i === agendaNumbered.length - 1 || readOnly} title="Move down">↓</button>
-                      <button type="button" className="btn-sm" style={{ minWidth: 30, color: '#A32A22' }} onClick={() => { if (confirm('Delete this agenda item?')) delAgendaItem(it.id); }} disabled={readOnly} title="Delete">✕</button>
+                      <button type="button" className="btn-sm" style={{ minWidth: 30, color: 'var(--fac-danger)' }} onClick={() => { if (confirm('Delete this agenda item?')) delAgendaItem(it.id); }} disabled={readOnly} title="Delete">✕</button>
                     </div>
                     <input className={inputCls} style={{ width: '100%', marginBottom: 4 }} placeholder="Objective / background" value={it.objective} onChange={e => updAgendaItem(it.id, { objective: e.target.value })} disabled={readOnly} />
                     <textarea className={inputCls} style={{ width: '100%', minHeight: 54 }} placeholder="Discussion notes recorded during the meeting…" value={it.discussion} onChange={e => updAgendaItem(it.id, { discussion: e.target.value })} disabled={readOnly} />
@@ -483,7 +483,7 @@ export default function MinutesOfMeeting({
                   {draft.attachments.map((a, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '5px 8px', background: 'var(--row-hover)', borderRadius: 6, marginBottom: 3, fontSize: 12 }}>
                       <span>📎 {a.name}</span>
-                      {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: '#005172', fontWeight: 600, fontSize: 10 }}>Open</a>}
+                      {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--fac-primary)', fontWeight: 600, fontSize: 12 }}>Open</a>}
                     </div>
                   ))}
                 </div>
@@ -495,17 +495,17 @@ export default function MinutesOfMeeting({
           {tab === 'decisions' && (
             <div>
               <button type="button" className="btn-sm" disabled={!!readOnly} onClick={() => patchMom({ decisions: [...mom.decisions, { id: newId('DC'), agendaId: agendaNumbered[0]?.id || '', text: '' }] })}>+ Add decision</button>
-              {mom.decisions.length === 0 && <div style={{ fontSize: 11, color: 'var(--muted)', padding: 8, marginTop: 6 }}>No decisions recorded yet.</div>}
+              {mom.decisions.length === 0 && <div style={{ fontSize: 12, color: 'var(--muted)', padding: 8, marginTop: 6 }}>No decisions recorded yet.</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
                 {mom.decisions.map((d, i) => (
                   <div key={d.id} style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', marginTop: 9, minWidth: 18 }}>{i + 1}.</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', marginTop: 9, minWidth: 18 }}>{i + 1}.</span>
                     <select className="form-select" style={{ width: 220 }} value={d.agendaId} onChange={e => patchMom({ decisions: mom.decisions.map(x => x.id === d.id ? { ...x, agendaId: e.target.value } : x) })} disabled={readOnly} title="Related agenda item">
                       {agendaNumbered.map(it => <option key={it.id} value={it.id}>{it.no}. {it.topic}</option>)}
                       <option value="">— General —</option>
                     </select>
                     <input className={inputCls} style={{ flex: 1 }} placeholder="Decision taken…" value={d.text} onChange={e => patchMom({ decisions: mom.decisions.map(x => x.id === d.id ? { ...x, text: e.target.value } : x) })} disabled={readOnly} />
-                    <button type="button" className="btn-sm" style={{ color: '#A32A22' }} onClick={() => patchMom({ decisions: mom.decisions.filter(x => x.id !== d.id) })} disabled={readOnly}>✕</button>
+                    <button type="button" className="btn-sm" style={{ color: 'var(--fac-danger)' }} onClick={() => patchMom({ decisions: mom.decisions.filter(x => x.id !== d.id) })} disabled={readOnly}>✕</button>
                   </div>
                 ))}
               </div>
@@ -515,14 +515,14 @@ export default function MinutesOfMeeting({
           {tab === 'actions' && (
             <div>
               {outstandingPrev.length > 0 && (
-                <div style={{ border: '1px solid var(--border)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, background: 'var(--row-hover)' }}>
-                  <div style={{ fontWeight: 700, fontSize: 11, marginBottom: 4 }}>📌 Outstanding actions from previous meetings ({outstandingPrev.length})</div>
+                <div style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '8px 10px', marginBottom: 10, background: 'var(--row-hover)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 4 }}>📌 Outstanding actions from previous meetings ({outstandingPrev.length})</div>
                   {outstandingPrev.map(a => {
                     const m = allMeetings.find(x => x.id === a.meetingId);
                     const od = isActionOverdue(a);
                     return (
-                      <div key={a.id} style={{ fontSize: 11, display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
-                        {od && <span className="badge badge-red" style={{ fontSize: 9 }}>Overdue</span>}
+                      <div key={a.id} style={{ fontSize: 12, display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
+                        {od && <span className="badge badge-red" style={{ fontSize: 12 }}>Overdue</span>}
                         <span style={{ color: 'var(--text-sub)' }}>{m ? m.refNo || m.title : a.meetingId}</span>
                         <span style={{ flex: 1 }}>{a.description}</span>
                         <span>{a.assignee}</span>
@@ -533,10 +533,10 @@ export default function MinutesOfMeeting({
                 </div>
               )}
               <button type="button" className="btn-sm" disabled={!!readOnly} onClick={() => addAction()}>+ Add action item</button>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, marginTop: 8 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginTop: 8 }}>
                 <thead><tr>
                   {['#', 'Action', 'Agenda', 'Assigned', 'Priority', 'Start', 'Due', 'Status', 'Progress', 'Remarks', ''].map(h => (
-                    <th key={h} style={{ padding: '5px 6px', textAlign: 'left', borderBottom: '1px solid var(--border)', fontSize: 10 }}>{h}</th>
+                    <th key={h} style={{ padding: '5px 6px', textAlign: 'left', borderBottom: '1px solid var(--border)', fontSize: 12 }}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody>
@@ -573,7 +573,7 @@ export default function MinutesOfMeeting({
                         </td>
                         <td style={{ padding: '4px 6px' }}><input className={inputCls} style={{ width: 110 }} value={a.remarks || ''} onChange={e => updAction(a.id, { remarks: e.target.value })} disabled={readOnly} /></td>
                         <td style={{ padding: '4px 6px' }}>
-                          <button type="button" className="btn-sm" style={{ minWidth: 26, color: '#A32A22' }} onClick={() => { if (confirm('Remove this action item?')) delAction(a.id); }} disabled={readOnly}>✕</button>
+                          <button type="button" className="btn-sm" style={{ minWidth: 26, color: 'var(--fac-danger)' }} onClick={() => { if (confirm('Remove this action item?')) delAction(a.id); }} disabled={readOnly}>✕</button>
                         </td>
                       </tr>
                     );
@@ -585,16 +585,16 @@ export default function MinutesOfMeeting({
           )}
 
           {tab === 'history' && (
-            <div style={{ fontSize: 11 }}>
+            <div style={{ fontSize: 12 }}>
               {([...(draft.history || []).map(h => ({ ...h, src: 'Meeting', comment: (h as { comment?: string }).comment })), ...mom.history.map(h => ({ ...h, src: 'MoM' }))] as { src: string; action: string; user: string; date: string; comment?: string }[])
                 .sort((a, b) => b.date.localeCompare(a.date))
                 .map((h, i) => (
                   <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-                    <span className="badge badge-gray" style={{ fontSize: 9 }}>{h.src}</span>
+                    <span className="badge badge-gray" style={{ fontSize: 12 }}>{h.src}</span>
                     <strong>{h.action}</strong>
                     <span style={{ color: 'var(--text-sub)' }}>{h.user || '—'}</span>
                     <span style={{ color: 'var(--muted)' }}>{h.date}</span>
-                    {h.comment && <span style={{ color: '#A85622' }}>“{h.comment}”</span>}
+                    {h.comment && <span style={{ color: 'var(--fac-accent)' }}>“{h.comment}”</span>}
                   </div>
                 ))}
               {(draft.history?.length || 0) + mom.history.length === 0 && <div style={{ color: 'var(--muted)', padding: 8 }}>No history yet.</div>}
@@ -606,13 +606,13 @@ export default function MinutesOfMeeting({
             <button type="button" className="btn-cancel" onClick={onClose}>Close</button>
             <span style={{ flex: 1 }} />
             {mom.status === 'Submitted for Approval' && mine && !meMatches(draft.chairperson, me) && (
-              <span style={{ fontSize: 10, color: 'var(--muted)', alignSelf: 'center' }}>Awaiting chairperson / manager review</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)', alignSelf: 'center' }}>Awaiting chairperson / manager review</span>
             )}
             {acts.includes('save-draft') && <button type="button" className="btn-sm" onClick={() => onSaveClick('save-draft')}>💾 Save Draft</button>}
-            {acts.includes('submit') && <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={onSubmitClick}>📤 Submit for Approval</button>}
-            {acts.includes('approve') && <button type="button" className="btn-submit" style={{ fontSize: 11, background: '#2E6B4F' }} onClick={onApproveClick}>✓ Approve</button>}
+            {acts.includes('submit') && <button type="button" className="btn-submit" style={{ fontSize: 12 }} onClick={onSubmitClick}>📤 Submit for Approval</button>}
+            {acts.includes('approve') && <button type="button" className="btn-submit" style={{ fontSize: 12, background: '#2E6B4F' }} onClick={onApproveClick}>✓ Approve</button>}
             {acts.includes('return') && <button type="button" className="btn-sm" style={{ background: '#C46A35', color: '#fff' }} onClick={onReturnClick}>↩ Return for Correction</button>}
-            {acts.includes('finalize') && <button type="button" className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={onFinalizeClick}>🔐 Finalize</button>}
+            {acts.includes('finalize') && <button type="button" className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={onFinalizeClick}>🔐 Finalize</button>}
             {acts.includes('revise') && <button type="button" className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={onReviseClick}>✎ Open Revision</button>}
           </div>
         </div>

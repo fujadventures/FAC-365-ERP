@@ -113,8 +113,8 @@ export default function GalleryView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Gallery & Media</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Gallery & Media · {m.media.filter(x => !x.archived).length} active assets</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Gallery & Media</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Gallery & Media · {m.media.filter(x => !x.archived).length} active assets</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-media', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Media list exported'); }}>Export CSV</button>
@@ -131,7 +131,7 @@ export default function GalleryView({ m }: { m: Ctx }) {
       </div>
 
       {(expiring.length > 0 || expired.length > 0) && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#92400E', marginBottom: 12 }}>
+        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 12 }}>
           <b>Rights alerts:</b>{' '}
           {expired.length > 0 && <>{expired.length} asset(s) with expired usage rights ({expired.slice(0, 3).map(x => x.name).join(', ')}{expired.length > 3 ? '…' : ''}). </>}
           {expiring.length > 0 && <>{expiring.length} asset(s) expiring within 30 days ({expiring.slice(0, 3).map(x => x.name).join(', ')}{expiring.length > 3 ? '…' : ''}).</>}
@@ -144,7 +144,7 @@ export default function GalleryView({ m }: { m: Ctx }) {
         <select value={kindF} onChange={e => setKindF(e.target.value)} style={selStyle}><option value="all">All Kinds</option>{KIND_KINDS.map(k => <option key={k}>{k}</option>)}</select>
         <select value={campaignF} onChange={e => setCampaignF(e.target.value)} style={selStyle}><option value="all">All Campaigns</option>{m.campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         <select value={accessF} onChange={e => setAccessF(e.target.value)} style={selStyle}><option value="all">All Access</option>{['Public', 'Internal', 'Restricted'].map(a => <option key={a}>{a}</option>)}</select>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600, color: '#475569' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)' }}>
           <input type="checkbox" checked={archivedF} onChange={e => setArchivedF(e.target.checked)} /> Show archived
         </label>
       </div>
@@ -154,18 +154,18 @@ export default function GalleryView({ m }: { m: Ctx }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
           {listing.map(x => (
             <div key={x.id} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'hidden' }}>
-              <div onClick={() => setDetailId(x.id)} style={{ height: 110, background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden' }}>
+              <div onClick={() => setDetailId(x.id)} style={{ height: 110, background: 'var(--fac-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden' }}>
                 {isImage(x.fileType) && x.fileData
                   ? <img src={x.fileData} alt={x.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   : <div style={{ fontSize: 26 }}>📄</div>}
               </div>
               <div style={{ padding: 10 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={x.name}>{x.name}</div>
-                <div style={{ fontSize: 10, color: '#94A3B8', margin: '2px 0 6px' }}>{x.id} · {x.kind} · {fmtSize(x.size)}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={x.name}>{x.name}</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', margin: '2px 0 6px' }}>{x.id} · {x.kind} · {fmtSize(x.size)}</div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
                   <StatusChip status={x.access === 'Public' ? 'Approved' : x.access === 'Restricted' ? 'Rejected' : 'Draft'} />
                   {x.expiry && isEndingSoon(x.expiry, 30) && <BadgeExp />}
-                  {x.archived && <span style={{ fontSize: 9.5, color: '#94A3B8' }}>archived</span>}
+                  {x.archived && <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>archived</span>}
                 </div>
                 <div style={{ display: 'flex', gap: 4 }}>
                   <button className="btn-ghost btn-xs" onClick={() => setDetailId(x.id)}>Open</button>
@@ -192,50 +192,50 @@ export default function GalleryView({ m }: { m: Ctx }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
             {!editId && (
               <div>
-                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 4, textTransform: 'uppercase' }}>File * (max 1 MB per file)</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 4, textTransform: 'uppercase' }}>File * (max 1 MB per file)</div>
                 <FileUpload files={files} setFiles={f2 => setFiles((Array.isArray(f2) ? f2 : []).slice(-1))} />
-                <div style={{ fontSize: 10, color: '#94A3B8' }}>Accepted: images, PDFs, Office documents. Only the first file is stored per asset.</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Accepted: images, PDFs, Office documents. Only the first file is stored per asset.</div>
               </div>
             )}
             {editId && (
               <div>
-                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 4, textTransform: 'uppercase' }}>Replace with New Version (optional)</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 4, textTransform: 'uppercase' }}>Replace with New Version (optional)</div>
                 <FileUpload files={files} setFiles={f2 => setFiles((Array.isArray(f2) ? f2 : []).slice(-1))} />
               </div>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Asset Name *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Asset Name *</label>
                 <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Kind</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Kind</label>
                 <select value={form.kind} onChange={e => setForm(f => ({ ...f, kind: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{KIND_KINDS.map(k => <option key={k}>{k}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Category</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Category</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{MEDIA_CATEGORIES.map(k => <option key={k}>{k}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Tags (comma separated)</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Tags (comma separated)</label>
                 <input value={Array.isArray(form.tags) ? form.tags.join(', ') : form.tags} onChange={e => setForm(f => ({ ...f, tags: e.target.value as unknown as string[] }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Campaign Association</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Campaign Association</label>
                 <select value={form.campaignId} onChange={e => setForm(f => ({ ...f, campaignId: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
                   <option value="">— none —</option>
                   {m.campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Platform Association</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Platform Association</label>
                 <select value={form.platform} onChange={e => setForm(f => ({ ...f, platform: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
                   <option value="">— none —</option>
                   {PLATFORMS.map(p => <option key={p}>{p}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Usage Rights</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Usage Rights</label>
                 <select value={form.rights} onChange={e => setForm(f => ({ ...f, rights: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
                   {['Approved for Marketing Use', 'Internal Use Only', 'Licensed — Expiring', 'Purchased — Perpetual', 'Requires License Renewal'].map(r => <option key={r}>{r}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Rights Expiry Date</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Rights Expiry Date</label>
                 <input type="date" value={form.expiry} onChange={e => setForm(f => ({ ...f, expiry: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Copyright Information</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Copyright Information</label>
                 <input value={form.copyrightInfo} onChange={e => setForm(f => ({ ...f, copyrightInfo: e.target.value }))} placeholder="e.g. © Fujairah Adventures 2026" style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Access Level</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Access Level</label>
                 <select value={form.access} onChange={e => setForm(f => ({ ...f, access: e.target.value as MediaItem['access'] }))} style={{ ...inputStyle, width: '100%' }}>
                   {['Public', 'Internal', 'Restricted'].map(a => <option key={a}>{a}</option>)}
                 </select></div>
             </div>
-            <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
+            <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} style={{ ...inputStyle, width: '100%', resize: 'vertical' }} /></div>
           </div>
         </Modal>
@@ -254,14 +254,14 @@ export default function GalleryView({ m }: { m: Ctx }) {
           </>
         }>
           {isImage(detail.fileType) && detail.fileData ? (
-            <img src={detail.fileData} alt={detail.name} style={{ width: '100%', maxHeight: 300, objectFit: 'contain', background: '#F8FAFC', borderRadius: 8, border: '1px solid #EDF1F7' }} />
+            <img src={detail.fileData} alt={detail.name} style={{ width: '100%', maxHeight: 300, objectFit: 'contain', background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EDF1F7' }} />
           ) : (
-            <div style={{ textAlign: 'center', padding: 24, background: '#F8FAFC', borderRadius: 8, border: '1px solid #EDF1F7' }}>
+            <div style={{ textAlign: 'center', padding: 24, background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EDF1F7' }}>
               <div style={{ fontSize: 40 }}>📄</div>
-              <div style={{ fontSize: 11.5, color: '#4D5F64' }}>No inline preview for this file type — use Download</div>
+              <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>No inline preview for this file type — use Download</div>
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12, fontSize: 11, color: '#475569' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12, fontSize: 12, color: 'var(--fac-text-sub)' }}>
             <div>Asset ID: <b>{detail.id}</b></div>
             <div>Kind: <b>{detail.kind}</b></div>
             <div>File type: <b>{detail.fileType || '—'}</b></div>
@@ -306,5 +306,5 @@ export default function GalleryView({ m }: { m: Ctx }) {
 }
 
 function BadgeExp() {
-  return <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 9.5, fontWeight: 700, background: '#FFF7ED', color: '#9A3412', border: '1px solid #FED7AA' }}>Expiring</span>;
+  return <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700, background: '#FFF7ED', color: '#9A3412', border: '1px solid #FED7AA' }}>Expiring</span>;
 }

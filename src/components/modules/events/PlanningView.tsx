@@ -3,6 +3,7 @@
  * schedule for a selected event. Milestones persist to `event_milestones`.
  */
 'use client';
+import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, Panel,
@@ -11,24 +12,6 @@ import {
 import type { EventMilestone } from './shared';
 
 const MS_STATUSES = ['Pending', 'In Progress', 'Completed', 'Blocked', 'Cancelled'];
-const DEFAULT_MS: { title: string; offset: number }[] = [
-  { title: 'Proposal approved', offset: -45 },
-  { title: 'Venue confirmed', offset: -35 },
-  { title: 'Vendors contracted', offset: -25 },
-  { title: 'Permits & insurance approved', offset: -18 },
-  { title: 'Registration closed', offset: -7 },
-  { title: 'Run sheet finalised', offset: -3 },
-  { title: 'Event execution', offset: 0 },
-  { title: 'Post-event report', offset: 7 },
-];
-
-const offsetDate = (base: string, days: number): string => {
-  const d = base ? new Date(base) : new Date();
-  if (Number.isNaN(d.getTime())) return '';
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-};
-
 export default function PlanningView() {
   const ctx = useEvents();
   const ev = ctx.datasets.events;
@@ -100,10 +83,10 @@ export default function PlanningView() {
   const generate = () => {
     if (!selected) return;
     if (rows.length > 0 && !window.confirm('Milestones already exist. Add the standard set anyway?')) return;
-    DEFAULT_MS.forEach((m, i) => {
+    EVENT_MILESTONE_TEMPLATE.forEach((m, i) => {
       const row: EventMilestone = {
         id: `MS-${uid()}-${i}`, eventId: selected.id, title: m.title,
-        dueDate: offsetDate(selected.startDate, m.offset), status: 'Pending',
+        dueDate: eventMilestoneDate(selected.startDate, m.offset), status: 'Pending',
         owner: selected.eventManager || ctx.currentUser?.name || '', notes: '',
       };
       ms.setRows(prev => [...prev, row]);
@@ -127,7 +110,7 @@ export default function PlanningView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Planning</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Milestones, agenda and operational schedule per event.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Milestones, agenda and operational schedule per event.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -143,7 +126,7 @@ export default function PlanningView() {
           <option value="">Select an event…</option>
           {ctx.eventOptions.map(e => <option key={e.id} value={e.id}>{e.title} ({e.status})</option>)}
         </select>
-        {selected && <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>{selected.startDate} · {selected.venue || 'Venue TBC'} · {selected.eventManager || 'Unassigned'}</span>}
+        {selected && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{selected.startDate} · {selected.venue || 'Venue TBC'} · {selected.eventManager || 'Unassigned'}</span>}
       </Toolbar>
 
       {!selected && <div className="empty-state" style={{ fontSize: 12 }}>Create an event first, then plan its milestones here.</div>}
@@ -177,16 +160,16 @@ export default function PlanningView() {
                     return (
                       <tr key={m.id} style={{ background: late ? 'rgba(184,48,48,0.05)' : undefined }}>
                         <td style={tdStyle}><strong>{m.title}</strong></td>
-                        <td style={tdStyle}>{m.dueDate || '—'}{late ? <span style={{ color: '#A32A22', fontSize: 9.5 }}> · overdue</span> : null}</td>
+                        <td style={tdStyle}>{m.dueDate || '—'}{late ? <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}> · overdue</span> : null}</td>
                         <td style={tdStyle}>{m.owner || '—'}</td>
                         <td style={tdStyle}><EvBadge s={m.status} /></td>
                         <td style={tdStyle}>{m.notes || '—'}</td>
                         <td style={tdStyle}>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                            {m.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => advance(m, 'Completed')}>Complete</button>}
-                            {m.status !== 'In Progress' && m.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => advance(m, 'In Progress')}>Start</button>}
-                            {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(m as unknown as Record<string, unknown>)}>Edit</button>}
-                            {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => remove(m)}>Delete</button>}
+                            {m.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => advance(m, 'Completed')}>Complete</button>}
+                            {m.status !== 'In Progress' && m.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => advance(m, 'In Progress')}>Start</button>}
+                            {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(m as unknown as Record<string, unknown>)}>Edit</button>}
+                            {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => remove(m)}>Delete</button>}
                           </div>
                         </td>
                       </tr>
@@ -208,7 +191,7 @@ export default function PlanningView() {
 
           <div style={{ marginTop: 10 }}>
             <Panel title="Event planning summary">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 8, fontSize: 11 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))', gap: 8, fontSize: 12 }}>
                 <div><strong>Setup</strong><br />{selected.setupPeriod || '—'}</div>
                 <div><strong>Dismantling</strong><br />{selected.dismantlingPeriod || '—'}</div>
                 <div><strong>Format</strong><br />{selected.format || '—'}</div>

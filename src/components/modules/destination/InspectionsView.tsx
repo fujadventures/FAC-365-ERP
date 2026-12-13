@@ -140,10 +140,9 @@ export default function InspectionsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Inspections & Condition Assessments</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Configurable checklists, condition scale and automatic safety escalation.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Configurable checklists, condition scale and automatic safety escalation.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('inspections', rows, i => ({ Inspection: i.inspectionNo, Destination: i.destName, Type: i.inspectionType, Date: i.inspectionDate, Result: i.result, Severity: i.severity, Inspector: i.inspector, Status: i.status }))}>Export CSV</button>
           <button className="btn-submit" onClick={openNew}>+ New Inspection</button>
         </div>
       </div>
@@ -175,18 +174,18 @@ export default function InspectionsView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Inspection', 'Destination', 'Type', 'Date', 'Inspector', 'Result', 'Severity', 'Next due', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Inspection', 'Destination', 'Type', 'Date', 'Inspector', 'Result', 'Severity', 'Next due', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(i => (
-                <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(i)}>
-                  <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{i.inspectionNo}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.inspectionType}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.inspectionDate}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.inspector}</td>
+                <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(i)}>
+                  <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{i.inspectionNo}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.inspectionType}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.inspectionDate}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.inspector}</td>
                   <td style={{ padding: 6 }}><EvBadge s={i.result} /></td>
                   <td style={{ padding: 6 }}><EvBadge s={i.severity} /></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{i.nextInspectionDate || '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{i.nextInspectionDate || '—'}</td>
                   <td style={{ padding: 6 }}><EvBadge s={i.status} /></td>
                   <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     <button className="btn-sm" onClick={() => setDetail(i)}>View</button>{' '}
@@ -253,8 +252,8 @@ export default function InspectionsView() {
                 <button className="btn-sm" onClick={() => setItems(prev => prev.filter((_, i) => i !== idx))}>✕</button>
               </div>
             ))}
-            {!items.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No checklist items. Select an inspection type or add items manually.</div>}
-            <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>
+            {!items.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No checklist items. Select an inspection type or add items manually.</div>}
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
               Failed safety-critical items automatically raise a safety warning and a corrective maintenance request. Condition scale: Excellent / Good / Fair / Poor / Critical.
             </div>
           </Panel>
@@ -266,15 +265,15 @@ export default function InspectionsView() {
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button>{detail.status !== 'Signed Off' && <button className="btn-submit" onClick={() => { setSignoff(detail); setDetail(null); }}>Review & sign off</button>}</>}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
             <EvBadge s={detail.result} /><EvBadge s={detail.severity} /><EvBadge s={detail.status} />
-            <span style={{ fontSize: 10.5 }}>{detail.inspectionType} · {detail.inspectionDate} · {detail.inspector}</span>
+            <span style={{ fontSize: 12 }}>{detail.inspectionType} · {detail.inspectionDate} · {detail.inspector}</span>
           </div>
           <Panel title="Checklist findings">
-            <table style={{ width: '100%' }}><thead><tr>{['Item', 'Result', 'Severity', 'Observation'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-              <tbody>{parseChecklist(detail.checklist).map((it, idx) => <tr key={idx}><td style={{ fontSize: 11, padding: 4 }}>{it.item}</td><td style={{ padding: 4 }}><EvBadge s={it.result} /></td><td style={{ padding: 4 }}><EvBadge s={it.severity} /></td><td style={{ fontSize: 11, padding: 4 }}>{it.observation || '—'}</td></tr>)}</tbody></table>
+            <table style={{ width: '100%' }}><thead><tr>{['Item', 'Result', 'Severity', 'Observation'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+              <tbody>{parseChecklist(detail.checklist).map((it, idx) => <tr key={idx}><td style={{ fontSize: 12, padding: 4 }}>{it.item}</td><td style={{ padding: 4 }}><EvBadge s={it.result} /></td><td style={{ padding: 4 }}><EvBadge s={it.severity} /></td><td style={{ fontSize: 12, padding: 4 }}>{it.observation || '—'}</td></tr>)}</tbody></table>
           </Panel>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 8 }}>
             {[['Observations', detail.observations], ['Corrective actions', detail.correctiveActions], ['Photographs', detail.photographs], ['Linked maintenance request', detail.linkedRequestId], ['Reviewer', detail.reviewer], ['Sign-off', detail.signoff], ['Next inspection', detail.nextInspectionDate]].map(([k, v]) => (
-              <div key={k}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>
+              <div key={k}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>
             ))}
           </div>
         </Modal>

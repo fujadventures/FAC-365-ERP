@@ -1,0 +1,268 @@
+/* Faithful port of the updated KpiCards.jsx CSS. Cards are laid out in exactly
+   two rows (`.line`) that stretch to full width; status colors show on hover only. */
+.root {
+  --teal: #005172;
+  --orange: #a85622;
+  --ink: #000;
+  --line: #dad7cb;
+  /* brand palette — the only colours used for hover animation */
+  --night: #3c3625;
+  --sunset: #a85622;
+  --moss: #4b471a;
+  font-family: inherit;
+  display: block;
+  overflow-x: auto;
+  padding: 4px 2px 12px;
+  min-width: 0;
+}
+.grp {
+  min-width: 0;
+}
+.root * {
+  box-sizing: border-box;
+}
+.grpTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 9px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.grpTitle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--orange);
+  transform: rotate(45deg);
+}
+.grpTitle::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min-content;
+}
+.line {
+  display: flex;
+  gap: 12px;
+}
+.line .card {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 170px;
+}
+
+/* hover colours (brand palette) — used ONLY on hover */
+.card.ok {
+  --s: #4b471a;   /* Mountain Green #4B471A – green */
+  --g: 75, 71, 26;
+}
+.card.warn {
+  --s: #c6bc89;   /* Pantone 4525 #C6BC89 – yellow */
+  --g: 198, 188, 137;
+}
+.card.bad {
+  --s: #a85622;   /* Desert Sunset #A85622 – red */
+  --g: 168, 86, 34;
+}
+.card {
+  --st: color-mix(in srgb, var(--s) 12%, #fff);
+}
+.card.warn {
+  --st: color-mix(in srgb, var(--s) 30%, #fff);
+}
+
+/* Default: refined white card, black text and icon */
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 0 16px;
+  background: linear-gradient(180deg, #fff 0%, #fbfaf7 100%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 32, 0.05), 0 8px 18px -10px rgba(16, 24, 32, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  transition: background 0.35s, border-color 0.35s, box-shadow 0.35s, transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.card:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* Status corner (hidden until hover) */
+.card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--s) 70%, #fff), var(--s));
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  opacity: 0;
+  transform: translate(6px, -6px);
+  transition: opacity 0.35s, transform 0.35s;
+}
+/* Bottom accent line (grows on hover) */
+.card::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  bottom: 0;
+  height: 2px;
+  width: 0;
+  border-radius: 2px 2px 0 0;
+  background: var(--s);
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.ic {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #f7f5ef, #e8e5da);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06), inset 0 1px 0 #fff;
+  transition: background 0.35s, box-shadow 0.35s;
+}
+.ic svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid var(--s);
+  opacity: 0;
+}
+.num {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lbl {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Hover: green / sand / orange glow */
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-3px);
+  background: linear-gradient(135deg, var(--st) 0%, #fff 85%);
+  border-color: color-mix(in srgb, var(--s) 55%, transparent);
+  box-shadow: inset 0 1px 0 #fff, 0 14px 26px -12px rgba(var(--g), 0.6);
+  animation: fk-glow 1.6s ease-in-out infinite;
+}
+.card:hover::after,
+.card:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+.card:hover::before,
+.card:focus-visible::before {
+  width: calc(100% - 32px);
+}
+.card:hover .ic,
+.card:focus-visible .ic {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--s) 25%, #fff), color-mix(in srgb, var(--s) 55%, #fff));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.card:hover .ic::before,
+.card:focus-visible .ic::before {
+  opacity: 1;
+  animation: fk-ring 1.4s ease-out infinite;
+}
+@keyframes fk-glow {
+  0%, 100% {
+    box-shadow: inset 0 1px 0 #fff, 0 14px 26px -12px rgba(var(--g), 0.45), 0 0 0 0 rgba(var(--g), 0);
+  }
+  50% {
+    box-shadow: inset 0 1px 0 #fff, 0 14px 26px -10px rgba(var(--g), 0.75), 0 0 0 3px rgba(var(--g), 0.12);
+  }
+}
+@keyframes fk-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .ic::before {
+    animation: none !important;
+    transition: none;
+  }
+}
+@media (max-width: 600px) {
+  .cards {
+    min-width: 0;
+  }
+  .line {
+    flex-wrap: wrap;
+  }
+  .line .card {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+  }
+}
+
+/* Dark mode: keep the refined card but read from the ERP dark palette. */
+:global(body.dark) .card {
+  background: linear-gradient(180deg, var(--card, #15262d) 0%, var(--card, #0f1f26) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--text-main, #e9eff0);
+}
+:global(body.dark) .ic {
+  background: linear-gradient(145deg, #1c2f37, #15262d);
+  color: var(--text-main, #e9eff0);
+}
+:global(body.dark) .num {
+  color: var(--text-main, #e9eff0);
+}

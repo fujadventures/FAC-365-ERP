@@ -1,5 +1,10 @@
 'use client';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useFinanceReport, useFinanceExtraReport, useReportScope } from '@/components/reports/FinanceReportDownloads';
+import { useHasPageActionBar, useTableToolsLine } from '@/components/ui/PageActionBar';
+import { statusTone } from '@/lib/status-tone';
+import { downloadReportTable, type ReportTable } from '@/lib/report-export';
 import styles from './DataTable.module.css';
 
 export type DataTableAlign = 'left' | 'center' | 'right';
@@ -32,7 +37,14 @@ export interface DataTableProps<T extends object> {
   ariaLabel?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Search text owned by the page, so its action line can hold the box. */
+  query?: string;
+  onQueryChange?: (value: string) => void;
+  /** False when the page already shows the search box on its action line. */
+  searchInToolbar?: boolean;
   toolbar?: boolean;
+  /** False when the register must keep a toolbar row of its own. */
+  toolsInPageBar?: boolean;
   toolbarExtra?: React.ReactNode;
   columnControl?: boolean;
   densityToggle?: boolean;
@@ -47,6 +59,12 @@ export interface DataTableProps<T extends object> {
   stickyFirstColumn?: boolean;
   totals?: Partial<Record<string, React.ReactNode>>;
   exportName?: string;
+  /** Use a separate table export when the page has a different primary report. */
+  ownDownloads?: boolean;
+  /** Replace the plain table export with the page's professional report. */
+  reportOverride?: () => ReportTable | null;
+  /** Section line on the exported PDF header. */
+  exportSection?: string;
   emptyMessage?: string;
   loading?: boolean;
   loadingRows?: number;
@@ -77,6 +95,10 @@ function compareValues(a: unknown, b: unknown): number {
   return as.localeCompare(bs, undefined, { numeric: true, sensitivity: 'base' });
 }
 
+function slug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'records';
+}
+
 function downloadCsv(name: string, rows: (string | number)[][]): void {
   if (typeof document === 'undefined') return;
   const body = rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
@@ -99,7 +121,11 @@ export function DataTable<T extends object>({
   ariaLabel,
   searchable = true,
   searchPlaceholder = 'Search records…',
+  query: controlledQuery,
+  onQueryChange,
+  searchInToolbar = true,
   toolbar = true,
+  toolsInPageBar = true,
   toolbarExtra,
   columnControl = true,
   densityToggle = true,
@@ -113,12 +139,17 @@ export function DataTable<T extends object>({
   stickyFirstColumn = false,
   totals,
   exportName,
+  ownDownloads = false,
+  reportOverride,
+  exportSection = 'Reports',
   emptyMessage = 'No records found.',
   loading = false,
   loadingRows = 5,
   footerNote,
 }: DataTableProps<T>) {
-  const [query, setQuery] = useState('');
+  const [innerQuery, setInnerQuery] = useState('');
+  const query = controlledQuery ?? innerQuery;
+  const setQuery = onQueryChange ?? setInnerQuery;
   const [sort, setSort] = useState<SortState>(initialSort ?? null);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(pageSize > 0 ? pageSize : 0);
@@ -127,6 +158,8 @@ export function DataTable<T extends object>({
     () => new Set(columns.filter(column => column.hidden).map(column => column.key)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const selectAllRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
 
@@ -143,6 +176,15 @@ export function DataTable<T extends object>({
   const valueOf = (row: T, column: DataTableColumn<T>): unknown =>
     column.value ? column.value(row) : (row as Record<string, unknown>)[column.key];
 
+  const renderCell = (column: DataTableColumn<T>, row: T, index: number): React.ReactNode => {
+    const value = valueOf(row, column);
+    if (column.render) return column.render(value, row, index);
+    if (typeof value === 'string' && /status/i.test(column.key)) {
+      return <span className={styles.pill} data-tone={statusTone(value)}>{value}</span>;
+    }
+    return value as React.ReactNode;
+  };
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return rows;
@@ -158,6 +200,14 @@ export function DataTable<T extends object>({
     return [...filtered].sort((a, b) => compareValues(valueOf(a, column), valueOf(b, column)) * direction);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, sort, visibleKeys]);
+
+  /* On a Finance screen the action line owns the export pair, so this table
+     hands it exactly the rows and columns the user is looking at. A table that
+     is its own register joins that line as a second, named pair. */
+  const hasReportScope = useReportScope();
+  const inReportScope = hasReportScope && !ownDownloads;
+  useFinanceReport(() => (reportOverride ? reportOverride() : tableReport()), inReportScope);
+  useFinanceExtraReport(title || 'Register', () => tableReport(), Boolean(ownDownloads) && hasReportScope);
 
   const pages = size > 0 ? Math.max(1, Math.ceil(sorted.length / size)) : 1;
   const current = Math.min(page, pages);
@@ -209,104 +259,161 @@ export function DataTable<T extends object>({
     });
   };
 
-  const exportCsv = () => {
-    if (!exportName) return;
-    const header = visible.map(column => column.label);
+  const tableReport = () => {
+    const headers = visible.map(column => column.label);
     const body = sorted.map(row => visible.map(column => {
       if (column.csv) return column.csv(row) ?? '';
       const raw = valueOf(row, column);
       return raw == null || typeof raw === 'object' ? '' : (raw as string | number);
     }));
-    downloadCsv(exportName, [header, ...body]);
+    return { title: title || exportName || ariaLabel || 'Records', headers, rows: body };
+  };
+
+  const exportCsv = () => {
+    const report = tableReport();
+    downloadCsv(slug(report.title), [report.headers, ...report.rows]);
+  };
+
+  const exportAs = async (format: 'xlsx' | 'pdf') => {
+    setExportError('');
+    setExporting(true);
+    try {
+      await downloadReportTable(tableReport(), format, exportSection);
+    } catch {
+      setExportError('The report could not be downloaded. Please try again.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const bulkRows = rows.filter((row, index) => selected.has(keyFor(row, index)));
   const hasTotals = Boolean(totals && Object.keys(totals).length > 0);
-  const showToolbar = toolbar && (searchable || columnControl || densityToggle || Boolean(exportName) || Boolean(toolbarExtra) || Boolean(title));
+
+  /* The register's own controls. On a screen with an action line they move up
+     onto it, so the table starts at its header instead of a second toolbar.
+     The first register on the page gets the line; the rest keep a toolbar. */
+  const line = useTableToolsLine(toolsInPageBar);
+  const hasPageBar = useHasPageActionBar();
+
+  const showToolbar = toolbar && ((searchable && searchInToolbar) || columnControl || densityToggle
+    || Boolean(exportName) || Boolean(toolbarExtra) || (Boolean(title) && !line));
   const options = Array.from(new Set([...pageSizeOptions, size].filter(value => value > 0))).sort((a, b) => a - b);
 
   const pageNumbers: number[] = [];
   const firstPage = Math.max(1, Math.min(current - 2, pages - 4));
   for (let p = firstPage; p <= Math.min(pages, firstPage + 4); p++) pageNumbers.push(p);
 
+  const titlePill = title && (
+    <div className={styles.title}>
+      {title}
+      <span className={styles.count}>{sorted.length}</span>
+    </div>
+  );
+
+  const searchNode = searchable && searchInToolbar && (line ? (
+    <input
+      id={searchId}
+      type="search"
+      className="form-input pa-search"
+      placeholder={searchPlaceholder}
+      value={query}
+      onChange={event => setQuery(event.target.value)}
+      aria-label={searchPlaceholder}
+    />
+  ) : (
+    <div className={styles.searchWrap}>
+      <svg className={styles.searchIcon} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" />
+        <path d="m12.8 12.8 4 4" strokeLinecap="round" />
+      </svg>
+      <input
+        id={searchId}
+        type="search"
+        className={`form-input ${styles.searchInput}`}
+        placeholder={searchPlaceholder}
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+        aria-label={searchPlaceholder}
+      />
+    </div>
+  ));
+
+  const toolsNode = (
+    <>
+      {toolbarExtra}
+      {columnControl && (
+        <details className={styles.menu}>
+          <summary className={`btn btn-outline btn-sm ${styles.menuButton}`}>
+            Columns
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="m6 8 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <div className={styles.menuPanel}>
+            <div className={styles.menuHead}>Visible columns</div>
+            {columns.map(column => {
+              const isVisible = !hiddenKeys.has(column.key);
+              return (
+                <label key={column.key} className={styles.menuRow}>
+                  <input
+                    type="checkbox"
+                    checked={isVisible}
+                    disabled={isVisible && visible.length === 1}
+                    onChange={() => toggleColumn(column.key)}
+                  />
+                  <span>{column.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </details>
+      )}
+      {densityToggle && (
+        <button
+          type="button"
+          className={`btn btn-outline btn-sm ${styles.iconButton}`}
+          onClick={() => setDense(value => !value)}
+          aria-pressed={dense}
+          title={dense ? 'Comfortable row height' : 'Compact row height'}
+        >
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M4 6h12M4 10h12M4 14h12" strokeLinecap="round" />
+          </svg>
+          {dense ? 'Comfortable' : 'Compact'}
+        </button>
+      )}
+      {/* The page's action line owns the download pair; a register that is its
+          own report still carries one, named beside the page's. */}
+      {!hasReportScope && (!hasPageBar || ownDownloads) && (
+        <div className={line ? `${styles.exportGroup} pa-pair` : styles.exportGroup} data-report-downloads>
+          <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={() => void exportAs('xlsx')}
+            disabled={exporting || sorted.length === 0} title="Download this view as Excel">Excel</button>
+          <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={() => void exportAs('pdf')}
+            disabled={exporting || sorted.length === 0} title="Download this view as PDF">PDF</button>
+          <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={exportCsv}
+            disabled={sorted.length === 0} title="Download CSV">CSV</button>
+          {exportError && <span role="status" className={styles.exportNote}>{exportError}</span>}
+        </div>
+      )}
+    </>
+  );
+
   return (
-    <div className={styles.root}>
-      {showToolbar && (
+    <div className={styles.root} data-erp-register>
+      {showToolbar && line?.mount && createPortal(
+        <>
+          {!line.titled && titlePill}
+          {searchNode}
+          {toolsNode}
+        </>,
+        line.mount,
+      )}
+      {showToolbar && !line && (
         <div className={styles.toolbar}>
-          {title && (
-            <div className={styles.title}>
-              {title}
-              <span className={styles.count}>{sorted.length}</span>
-            </div>
-          )}
-          {searchable && (
-            <div className={styles.searchWrap}>
-              <svg className={styles.searchIcon} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <circle cx="8.5" cy="8.5" r="5.5" />
-                <path d="m12.8 12.8 4 4" strokeLinecap="round" />
-              </svg>
-              <input
-                id={searchId}
-                type="search"
-                className={`form-input ${styles.searchInput}`}
-                placeholder={searchPlaceholder}
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                aria-label={searchPlaceholder}
-              />
-            </div>
-          )}
+          {titlePill}
+          {searchNode}
           <div className={styles.spacer} />
-          {toolbarExtra}
-          {columnControl && (
-            <details className={styles.menu}>
-              <summary className={`btn btn-outline btn-sm ${styles.menuButton}`}>
-                Columns
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                  <path d="m6 8 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </summary>
-              <div className={styles.menuPanel}>
-                <div className={styles.menuHead}>Visible columns</div>
-                {columns.map(column => {
-                  const isVisible = !hiddenKeys.has(column.key);
-                  return (
-                    <label key={column.key} className={styles.menuRow}>
-                      <input
-                        type="checkbox"
-                        checked={isVisible}
-                        disabled={isVisible && visible.length === 1}
-                        onChange={() => toggleColumn(column.key)}
-                      />
-                      <span>{column.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </details>
-          )}
-          {densityToggle && (
-            <button
-              type="button"
-              className={`btn btn-outline btn-sm ${styles.iconButton}`}
-              onClick={() => setDense(value => !value)}
-              aria-pressed={dense}
-              title={dense ? 'Comfortable row height' : 'Compact row height'}
-            >
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <path d="M4 6h12M4 10h12M4 14h12" strokeLinecap="round" />
-              </svg>
-              {dense ? 'Comfortable' : 'Compact'}
-            </button>
-          )}
-          {exportName && (
-            <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={exportCsv} title="Download CSV">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15.5h12" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Export
-            </button>
-          )}
+          {toolsNode}
         </div>
       )}
 
@@ -405,7 +512,7 @@ export function DataTable<T extends object>({
                       className={column.numeric ? styles.numeric : undefined}
                       style={{ textAlign: column.align || 'left' }}
                     >
-                      {column.render ? column.render(valueOf(row, column), row, offset + index) : (valueOf(row, column) as React.ReactNode)}
+                      {renderCell(column, row, offset + index)}
                     </td>
                   ))}
                 </tr>

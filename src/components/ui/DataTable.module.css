@@ -33,7 +33,7 @@
   border-radius: 999px;
   background: var(--ocean-lt);
   color: var(--ocean-blue);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -108,7 +108,7 @@
 
 .menuHead {
   padding: 7px 9px 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -120,7 +120,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 9px;
-  border-radius: 7px;
+  border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
 }
@@ -146,6 +146,21 @@
   height: 13px;
 }
 
+/* The download family stays on one line inside the register toolbar. */
+.exportGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-left: auto;
+}
+
+.exportNote {
+  font-size: 12px;
+  color: var(--text-sub);
+  white-space: nowrap;
+}
+
 /* ── Bulk selection ── */
 .bulkBar {
   display: flex;
@@ -155,7 +170,7 @@
   margin-bottom: 8px;
   padding: 8px 12px;
   border: 1px solid var(--card-border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--ocean-lt);
   font-size: 12px;
   color: var(--text-main);
@@ -195,23 +210,31 @@
   top: 0;
   z-index: 2;
   padding: 10px 14px;
-  background: var(--sand-lt);
+  background: var(--fac-surface-2);
   border-bottom: 1px solid var(--card-border);
-  color: var(--text-sub);
-  font-size: 10.5px;
+  color: var(--fac-text-2);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
   white-space: nowrap;
   text-align: left;
 }
 
 .table > tbody > tr > td {
   padding: 10px 14px;
-  background: var(--card-bg);
+  height: 52px;
+  background: var(--fac-surface);
   border-bottom: 1px solid var(--card-border);
+  transition: background-color 0.18s ease;
   font-size: 12.5px;
   vertical-align: middle;
+  /* One line per cell: a long id or note must never make a row taller than
+     its neighbours. Long values keep the full text in the cell title. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.45;
 }
 
 .table > tbody > tr:last-child > td {
@@ -220,7 +243,7 @@
 
 .table > tbody > tr:hover > td,
 .table > tbody > tr:focus-within > td {
-  background: var(--row-hover);
+  background: var(--fac-surface-hover);
 }
 
 .table > tbody > tr[aria-selected='true'] > td {
@@ -236,12 +259,14 @@
 }
 
 .table > tfoot > tr > td {
-  padding: 9px 14px;
+  padding: 6px 14px;
   background: var(--sand-lt);
   border-top: 2px solid var(--card-border);
   font-size: 12px;
   font-weight: 700;
   color: var(--text-main);
+  white-space: nowrap;
+  line-height: 1.4;
 }
 
 .numeric {
@@ -277,7 +302,7 @@
 }
 
 .sortIcon {
-  font-size: 8px;
+  font-size: 12px;
   opacity: 0.35;
   line-height: 1;
 }
@@ -313,7 +338,7 @@
   display: block;
   width: 78%;
   height: 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: linear-gradient(90deg, var(--row-hover) 25%, var(--card-border) 37%, var(--row-hover) 63%);
   background-size: 400% 100%;
   animation: dt-shimmer 1.4s ease infinite;
@@ -330,6 +355,7 @@
 }
 
 .dense > tbody > tr > td {
+  height: auto;
   padding: 5px 10px;
   font-size: 12px;
 }
@@ -386,7 +412,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -402,7 +428,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -410,7 +436,7 @@
   height: 30px;
   min-width: 62px;
   padding: 0 6px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .pageNav {
@@ -424,6 +450,28 @@
   height: 30px;
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.pageNav button {
+  border-radius: var(--fac-radius-control);
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.pageNav button:focus-visible {
+  outline: none;
+  box-shadow: var(--fac-ring);
+}
+
+.pageNav button[aria-current='page'] {
+  background: var(--fac-primary);
+  border-color: var(--fac-primary);
+  color: #fff;
+}
+
+:global(body.dark) .pageNav button[aria-current='page'] {
+  background: var(--fac-primary-deep);
+  border-color: var(--fac-primary);
 }
 
 .pageNav button:disabled {
@@ -451,8 +499,45 @@
   }
 }
 
+/* ── Status pill ── */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--fac-neutral-status-tint);
+  color: var(--fac-neutral-status);
+}
+
+.pill[data-tone='ok'] { background: var(--fac-success-tint); color: var(--fac-success); }
+.pill[data-tone='warn'] { background: var(--fac-warning-tint); color: var(--fac-warning); }
+.pill[data-tone='bad'] { background: var(--fac-danger-tint); color: var(--fac-danger); }
+.pill[data-tone='info'] { background: var(--fac-info-tint); color: var(--fac-info); }
+/* Dark info text on its tint is 4.1:1, so the ink colour carries the label there. */
+:global(body.dark) .pill[data-tone='info'] { color: var(--fac-ink); box-shadow: inset 0 0 0 1px var(--fac-info); }
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
   }
+
+  .table > tbody > tr > td,
+  .pageNav button {
+    transition: none;
+  }
 }
+
+/* A single white register surface across departments. */
+.root{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:16px;box-shadow:0 2px 8px rgb(19 38 45 / 3%);gap:0}
+.toolbar{padding:0 0 14px;gap:10px;border-bottom:1px solid var(--card-border);margin-bottom:0;align-items:center}
+.wrap{border-radius:0 0 10px 10px}
+.searchWrap{max-width:360px}
+.table>thead>tr>th{background:var(--fac-surface-2);padding:12px 14px;color:var(--fac-text-2)}
+.footer{padding-top:14px}
+@media(max-width:640px){.root{padding:10px}.searchWrap{max-width:none;min-width:0;flex:1 1 100%}.exportGroup{margin-left:0;flex-wrap:wrap}}
+
+.root .wrap{border:0!important;box-shadow:none!important;border-radius:0!important;background:var(--card-bg)}

@@ -173,12 +173,12 @@ export default function RequestsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Marketing Requests</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Requests · {listing.length} requests</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Requests</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Requests · {listing.length} requests</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-requests', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Requests exported'); }}>Export CSV</button>
-          <button className="btn-primary btn-sm" onClick={openCreate}>+ New Request</button>
+          <button className="btn-primary btn-sm" onClick={openCreate}>+ New Marketing Request</button>
         </div>
       </div>
 
@@ -192,20 +192,20 @@ export default function RequestsView({ m }: { m: Ctx }) {
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
         {listing.length ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Request ID', 'Title', 'Type', 'Requester', 'Priority', 'Required Date', 'Assigned', 'Status', 'Est. Budget', 'Actions'].map(h => (
-              <th key={h} style={{ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC' }}>{h}</th>
+              <th key={h} style={{ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', color: 'var(--fac-text-sub)', borderBottom: '1px solid var(--fac-line)', textAlign: 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: 'var(--fac-surface-2)' }}>{h}</th>
             ))}</tr></thead>
             <tbody>
               {listing.map(r => (
                 <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                  <td style={td()}><span style={{ fontFamily: 'monospace', color: '#4D5F64' }}>{r.id}</span></td>
+                  <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{r.id}</span></td>
                   <td style={td()}>
                     <span onClick={() => setDetailId(r.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{r.title}</span>
                     {isOverdue(r.requiredDate) && !['Completed', 'Rejected'].includes(r.status) && <span style={{ marginLeft: 6 }}><Badge status="Overdue" /></span>}
                   </td>
                   <td style={td()}>{r.type}</td>
-                  <td style={td()}>{r.requester || '—'}<div style={{ fontSize: 9.5, color: '#94A3B8' }}>{r.dept}</div></td>
+                  <td style={td()}>{r.requester || '—'}<div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>{r.dept}</div></td>
                   <td style={td()}><Badge status={r.priority} /></td>
                   <td style={td()}>{fmtDate(r.requiredDate)}</td>
                   <td style={td()}>{r.assignedTo || '—'}</td>
@@ -232,7 +232,7 @@ export default function RequestsView({ m }: { m: Ctx }) {
         }>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Fieldk label="Request ID (auto)"><input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#4D5F64' }} /></Fieldk>
+              <Fieldk label="Request ID (auto)"><input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} /></Fieldk>
               <Fieldk label="Request Title *"><input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></Fieldk>
               <Fieldk label="Request Type"><select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{REQUEST_TYPES.map(t => <option key={t}>{t}</option>)}</select></Fieldk>
               <Fieldk label="Department"><input value={form.dept} onChange={e => setForm(f => ({ ...f, dept: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></Fieldk>
@@ -275,31 +275,31 @@ export default function RequestsView({ m }: { m: Ctx }) {
             <button className="btn-ghost btn-sm" onClick={() => { setDetailId(null); openEdit(detail); }}>Edit</button>
           </>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#F8FAFC', border: '1px solid #EDF1F7', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <Badge status={detail.priority} />
-            <span style={{ fontSize: 11, color: '#475569' }}>Type: <b>{detail.type}</b></span>
-            <span style={{ fontSize: 11, color: '#475569' }}>Requester: <b>{detail.requester || '—'}</b> ({detail.dept})</span>
-            <span style={{ fontSize: 11, color: isOverdue(detail.requiredDate) ? '#B91C1C' : '#475569' }}>Due {fmtDate(detail.requiredDate)}{isOverdue(detail.requiredDate) && !['Completed', 'Rejected'].includes(detail.status) ? ' · overdue' : ''}</span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Type: <b>{detail.type}</b></span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Requester: <b>{detail.requester || '—'}</b> ({detail.dept})</span>
+            <span style={{ fontSize: 12, color: isOverdue(detail.requiredDate) ? '#B91C1C' : '#475569' }}>Due {fmtDate(detail.requiredDate)}{isOverdue(detail.requiredDate) && !['Completed', 'Rejected'].includes(detail.status) ? ' · overdue' : ''}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <Fieldk label="Business Purpose"><p style={{ fontSize: 11.5, color: '#475569', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.purpose || '—'}</p></Fieldk>
-            <Fieldk label="Required Deliverables"><p style={{ fontSize: 11.5, color: '#475569', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.deliverables || '—'}</p></Fieldk>
-            <Fieldk label="Assigned To"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.assignedTo || 'Not assigned yet'}</p></Fieldk>
-            <Fieldk label="Estimated Budget"><p style={{ fontSize: 11.5, margin: 0 }}>{detail.estimate ? fmtMoney(detail.estimate, m.settings.currency) : '—'}</p></Fieldk>
+            <Fieldk label="Business Purpose"><p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.purpose || '—'}</p></Fieldk>
+            <Fieldk label="Required Deliverables"><p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.deliverables || '—'}</p></Fieldk>
+            <Fieldk label="Assigned To"><p style={{ fontSize: 12, margin: 0 }}>{detail.assignedTo || 'Not assigned yet'}</p></Fieldk>
+            <Fieldk label="Estimated Budget"><p style={{ fontSize: 12, margin: 0 }}>{detail.estimate ? fmtMoney(detail.estimate, m.settings.currency) : '—'}</p></Fieldk>
             <div style={{ gridColumn: '1 / -1' }}><Fieldk label="Attachments"><AttachmentList files={detail.attachments || []} /></Fieldk></div>
             <div style={{ gridColumn: '1 / -1' }}>
               <Fieldk label="Comments">
                 {(detail.comments || []).length ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
                     {detail.comments.map((c, i) => (
-                      <div key={i} style={{ fontSize: 11, background: '#F8FAFC', borderRadius: 6, padding: '6px 8px' }}>
-                        <b>{c.author}</b> <span style={{ color: '#94A3B8' }}>· {c.date}</span>
-                        <div style={{ color: '#475569' }}>{c.text}</div>
+                      <div key={i} style={{ fontSize: 12, background: 'var(--fac-surface-2)', borderRadius: 6, padding: '6px 8px' }}>
+                        <b>{c.author}</b> <span style={{ color: 'var(--fac-text-mute)' }}>· {c.date}</span>
+                        <div style={{ color: 'var(--fac-text-sub)' }}>{c.text}</div>
                       </div>
                     ))}
                   </div>
-                ) : <div style={{ fontSize: 11, color: '#94A3B8', marginBottom: 8 }}>No comments yet</div>}
+                ) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginBottom: 8 }}>No comments yet</div>}
                 <div style={{ display: 'flex', gap: 6 }}>
                   <input value={comment} onChange={e => setComment(e.target.value)} placeholder="Add a comment…" style={{ ...inputStyle, flex: 1 }} />
                   <button className="btn-secondary btn-sm" onClick={addComment} disabled={!comment.trim()} style={!comment.trim() ? { opacity: 0.5 } : undefined}>Post</button>
@@ -311,8 +311,8 @@ export default function RequestsView({ m }: { m: Ctx }) {
                 {[...(detail.history || [])].length ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflow: 'auto' }}>
                     {[...(detail.history || [])].reverse().map((h, i) => (
-                      <div key={i} style={{ fontSize: 10.5, background: '#F8FAFC', borderRadius: 6, padding: '5px 8px', color: '#475569' }}>
-                        <b>{h.user}</b> · {h.action}{h.details ? <> — <span style={{ color: '#4D5F64' }}>{h.details}</span></> : null} <span style={{ color: '#94A3B8' }}>· {h.time}</span>
+                      <div key={i} style={{ fontSize: 12, background: 'var(--fac-surface-2)', borderRadius: 6, padding: '5px 8px', color: 'var(--fac-text-sub)' }}>
+                        <b>{h.user}</b> · {h.action}{h.details ? <> — <span style={{ color: 'var(--fac-text-sub)' }}>{h.details}</span></> : null} <span style={{ color: 'var(--fac-text-mute)' }}>· {h.time}</span>
                       </div>
                     ))}
                   </div>
@@ -335,7 +335,7 @@ export default function RequestsView({ m }: { m: Ctx }) {
             }}>Assign</button>
         </>
       }>
-        <p style={{ fontSize: 11.5, color: '#4D5F64', margin: '0 0 8px' }}>The selected employee will be notified and the request moves to <b>Assigned</b>.</p>
+        <p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: '0 0 8px' }}>The selected employee will be notified and the request moves to <b>Assigned</b>.</p>
         <select value={assignModal.person} onChange={e => setAssignModal(a => ({ ...a, person: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
           <option value="">— select employee —</option>
           {EMPLOYEE_NAMES.map(n => <option key={n} value={n}>{n}</option>)}

@@ -1,0 +1,8 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {authenticate,authenticateCsrf} from '@/lib/auth';
+import {isHrAdmin} from '@/lib/hr-roles';
+import {getDb,saveDb} from '@/lib/db';
+import {leaveReconciliation,reconcileLeave} from '@/lib/hr-leave-reconciliation';
+import {writeAudit} from '@/lib/audit-store';
+export async function GET(req:NextRequest){const auth=await authenticate(req);if(auth instanceof NextResponse)return auth;if(!isHrAdmin(auth.user))return NextResponse.json({error:'HR administration access required.'},{status:403});try{return NextResponse.json(leaveReconciliation(await getDb(),req.nextUrl.searchParams.get('year')||''),{headers:{'Cache-Control':'private, no-store'}})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Reconciliation unavailable'},{status:400})}}
+export async function POST(req:NextRequest){const auth=await authenticateCsrf(req);if(auth instanceof NextResponse)return auth;if(!isHrAdmin(auth.user))return NextResponse.json({error:'HR administration access required.'},{status:403});const db=await getDb();let transaction=false;try{const data=await req.json();leaveReconciliation(db,String(data.year));db.run('BEGIN');transaction=true;const result=reconcileLeave(db,data,auth.username);db.run('COMMIT');transaction=false;saveDb();await writeAudit({action:'hr.leave.reconcile',actor:auth.username,module:'HR',target:String(data.id),details:'Reviewed historical usage and linked requests'});return NextResponse.json(result)}catch(e){if(transaction)db.run('ROLLBACK');return NextResponse.json({error:e instanceof Error?e.message:'Reconciliation failed'},{status:409})}}

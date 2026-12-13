@@ -1,3 +1,4 @@
+import {hasOrganizationAccess,isSystemAdministrator} from '@/lib/access-policy';
 /**
  * Employee File Management — shared (isomorphic) document model.
  *
@@ -124,10 +125,12 @@ export interface DocSubject {
 
 const HR_DEPTS = ['HR', 'Human Resources', 'Human Resource'];
 
-/** Super Admin + HR department may create / replace / delete documents. */
+/** Super Admin + HR department may create / replace / delete documents. A
+ *  department Manager (e.g. Management) is not HR administration: they only
+ *  read their own team's non-sensitive files. */
 export function canManageEmployeeDocs(viewer: DocViewer | null | undefined): boolean {
   if (!viewer) return false;
-  if (viewer.role === 'Super Admin') return true;
+  if (isSystemAdministrator(viewer)) return true;
   if (viewer.role === 'HR') return true;
   return !!viewer.dept && HR_DEPTS.includes(viewer.dept);
 }

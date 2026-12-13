@@ -1,0 +1,99 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { protoV2Css } from './generated/css';
+
+/*
+ * Renders the rebuilt ERP pages inside a shadow root that carries the approved
+ * prototype stylesheet (prototype-v2 assets/base.css + assets/v2.css).
+ *
+ * Why a shadow root: the app's global CSS has rules that reach into every card
+ * and every button, so a rebuilt page that uses the prototype's own class names
+ * would be restyled by them. Inside the shadow root the prototype sheet is the
+ * only style that applies, so the design cannot drift and nothing leaks out.
+ * React still owns the markup and the events (createPortal), so the page keeps
+ * real data and real actions.
+ */
+export default function ProtoV2({ children, label }: { children: ReactNode; label: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [mount, setMount] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
+
+    /* `:root` never matches inside a shadow root, so the colour and size
+       variables would be undefined and every `var(--moss)`-style colour would
+       fall back to nothing. `:host` is the root of this tree, and the custom
+       properties inherit from it to every page element. */
+    const scoped = protoV2Css.replace(/:root(?=[{,\s])/g, ':host');
+
+    const style = document.createElement('style');
+    style.textContent =
+      ':host{display:block;background:#fff;color:#252525;' +
+      'font-family:"FuturaCyrillic","Segoe UI",system-ui,sans-serif;' +
+      'font-size:14px;line-height:normal;letter-spacing:normal;font-weight:400;-webkit-font-smoothing:antialiased}' +
+      /* The app shell insets the page twice: body padding (16px each side), the
+         app main's padding (22/24), and 4px on #content. The design file has
+         none of that, so the page is widened back to the design's main box
+         (346 → 1440 at 1440px). Without this the content is 82px narrower than
+         the design and the toolbar wraps to a second row.
+         `:host(.f360-proto-host)` is used because a document-level rule wins
+         over a bare `:host` rule. The 16px on the left is blank page padding,
+         so a transparent background lets the sidebar keep its edge. */
+      ':host(.f360-proto-host){margin-left:-38px;margin-right:-44px;background:transparent}' +
+      ':host *{box-sizing:border-box}' +
+      scoped +
+      /* The app's sidebar ends 16px further right than the design's, so the page
+         keeps exactly the design's own 22px gutter after it. The list toolbar is
+         then 16px short of the design's width; the search field gives up those
+         16px so the design's single-row toolbar still fits. */
+      '\n.tb .ts{width:174px}' +
+      /* The prototype's overlays are fixed to the viewport. The app draws its
+         own top bar above this region, so start the overlay below it instead
+         of hiding the drawer title behind that bar. `--f360-top` is measured
+         from the host element below. */
+      '\n.ov{top:var(--f360-top,0px)}' +
+      /* The form window must fit in the space under the app's top bar, so it
+         keeps its full card (padding, rounded corners) like the design. */
+      '\n.ov:not(.dr){left:var(--f360-left,0px)}' +
+      '\n.ov:not(.dr) .mdl{max-height:calc(100vh - var(--f360-top,0px) - 40px)}';
+
+    // The app already draws the sidebar, so the page body is the <main> only.
+    const shell = document.createElement('div');
+    shell.className = 'app';
+    const main = document.createElement('main');
+    shell.appendChild(main);
+    root.replaceChildren(style, shell);
+
+    setMount(main);
+  }, []);
+
+  // Keep the overlay top aligned with this page region when the window changes.
+  useEffect(() => {
+    const setTop = () => {
+      const el = host.current;
+      if (!el) return;
+      const top = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY));
+      el.style.setProperty('--f360-top', `${top > 0 ? top : 0}px`);
+      el.style.setProperty('--f360-left', `${Math.max(0, Math.round(el.getBoundingClientRect().left))}px`);
+    };
+    const id = requestAnimationFrame(setTop);
+    window.addEventListener('resize', setTop);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', setTop); };
+  }, []);
+
+  return (
+    <div
+      ref={host}
+      className="f360-proto-host"
+      style={{ marginLeft: -22, marginRight: -44, background: 'transparent' }}
+      role="region"
+      aria-label={label}
+    >
+      {mount ? createPortal(children, mount) : null}
+    </div>
+  );
+}

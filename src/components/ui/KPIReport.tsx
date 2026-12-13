@@ -106,14 +106,14 @@ export default function KPIReport({ employees }: Props) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-        <div style={{ fontSize: 18, fontWeight: 700, color: '#005172' }}>
+        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-primary)' }}>
           FAC KPI — {MONTH_NAMES[parseInt(kpiMonth.split('-')[1]) - 1]} {kpiMonth.split('-')[0]}
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 4, padding: 3, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 8 }}>
+        <div style={{ display: 'flex', gap: 4, padding: 3, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 10 }}>
           {KPI_MONTH_KEYS.map(mk => (
             <button key={mk}
-              style={{ padding: '4px 10px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: kpiMonth === mk ? 700 : 500,
+              style={{ padding: '4px 10px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: kpiMonth === mk ? 700 : 500,
                 background: kpiMonth === mk ? '#005172' : 'transparent', color: kpiMonth === mk ? '#fff' : 'var(--text-main)' }}
               onClick={() => setKpiMonth(mk)}>{MONTHS[parseInt(mk.split('-')[1]) - 1]}</button>
           ))}
@@ -121,10 +121,10 @@ export default function KPIReport({ employees }: Props) {
       </div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <button onClick={() => setShowAddKpi(true)}
-          style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>+ Add KPI</button>
+          style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 12, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>+ Add KPI</button>
         <button onClick={exportKpiCsv}
-          style={{ padding: '5px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, background: '#C46A35', color: '#fff' }}>Export CSV</button>
-        <label style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>
+          style={{ padding: '5px 12px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: '#C46A35', color: '#fff' }}>Export CSV</button>
+        <label style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 12, background: 'transparent', color: 'var(--text-main)', fontWeight: 600 }}>
           + Upload File
           <input type="file" style={{ display: 'none' }} accept=".pdf,.jpg,.png,.doc,.docx,.xlsx,.xls,.csv"
             onChange={async e => {
@@ -161,7 +161,7 @@ export default function KPIReport({ employees }: Props) {
         </label>
       </div>
       {showAddKpi && (
-        <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16, marginBottom: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Add KPI Entry</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <input value={newKpiName} onChange={e => setNewKpiName(e.target.value)} placeholder="KPI Name *"
@@ -183,7 +183,7 @@ export default function KPIReport({ employees }: Props) {
             </select>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button onClick={addKpiEntry} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: '#005172', color: '#fff' }}>Add</button>
+            <button onClick={addKpiEntry} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--fac-primary)', color: '#fff' }}>Add</button>
             <button onClick={() => setShowAddKpi(false)} style={{ padding: '6px 16px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 12, background: 'transparent', color: 'var(--text-main)' }}>Cancel</button>
           </div>
         </div>
@@ -197,23 +197,23 @@ export default function KPIReport({ employees }: Props) {
         ].map(k => (
           <div key={k.label} className="stat-tile" style={{ borderTop: `3px solid ${k.color}`, padding: '12px 16px' }}>
             <div className="stat-value" style={{ color: k.color, fontSize: 22 }}>{k.value}</div>
-            <div className="stat-label" style={{ fontSize: 11 }}>{k.label}</div>
+            <div className="stat-label" style={{ fontSize: 12 }}>{k.label}</div>
           </div>
         ))}
       </div>
-      <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, overflow: 'hidden' }}>
+      <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, overflow: 'hidden' }}>
         <div className="table-wrap">
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
-                <th style={{ width: 36, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>#</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>KPI Name</th>
-                <th style={{ width: 100, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Responsible</th>
-                <th style={{ width: 90, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Achievement</th>
-                <th style={{ textAlign: 'left', padding: '10px 8px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Evidence</th>
-                <th style={{ width: 140, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Remarks</th>
-                <th style={{ width: 70, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>File</th>
-                <th style={{ width: 60, textAlign: 'center', padding: '10px 6px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Action</th>
+                <th style={{ width: 36, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>#</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>KPI Name</th>
+                <th style={{ width: 100, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Responsible</th>
+                <th style={{ width: 90, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Achievement</th>
+                <th style={{ textAlign: 'left', padding: '10px 8px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Evidence</th>
+                <th style={{ width: 140, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Remarks</th>
+                <th style={{ width: 70, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>File</th>
+                <th style={{ width: 60, textAlign: 'center', padding: '10px 6px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -233,45 +233,45 @@ export default function KPIReport({ employees }: Props) {
                       setEditFileName(k.fileName);
                       setEditFileInput(null);
                     }}>
-                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11, color: 'var(--text-sub)' }}>{kpiData.indexOf(k) + 1}</td>
+                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12, color: 'var(--text-sub)' }}>{kpiData.indexOf(k) + 1}</td>
                     <td style={{ padding: '8px 8px', fontSize: 12, fontWeight: 600 }}>{k.name}</td>
-                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11 }}>{k.owner}</td>
+                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12 }}>{k.owner}</td>
                     <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12, fontWeight: 700, color: achieved ? '#2E6B4F' : '#C53030' }}>{`${k.achievement * 100}%`}</td>
-                    <td style={{ padding: '8px 8px', fontSize: 11, color: 'var(--text-sub)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.evidence}</td>
-                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 11 }}><span style={{ color: k.remarks ? 'var(--text-main)' : 'var(--text-sub)', fontSize: 11 }}>{k.remarks || '-'}</span></td>
+                    <td style={{ padding: '8px 8px', fontSize: 12, color: 'var(--text-sub)', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.evidence}</td>
+                    <td style={{ textAlign: 'center', padding: '8px 6px', fontSize: 12 }}><span style={{ color: k.remarks ? 'var(--text-main)' : 'var(--text-sub)', fontSize: 12 }}>{k.remarks || '-'}</span></td>
                     <td style={{ textAlign: 'center', padding: '8px 6px' }}>
                       {k.fileUrl ? (
-                        <a href={k.fileUrl} download={k.fileName || 'file'} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: '#005172', textDecoration: 'underline' }}>{k.fileName || 'View'}</a>
-                      ) : <span style={{ color: 'var(--text-sub)', fontSize: 11 }}>-</span>}
+                        <a href={k.fileUrl} download={k.fileName || 'file'} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: 'var(--fac-primary)', textDecoration: 'underline' }}>{k.fileName || 'View'}</a>
+                      ) : <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>-</span>}
                     </td>
                     <td style={{ textAlign: 'center', padding: '8px 6px' }}>
                       <button onClick={e => { e.stopPropagation(); const idx = kpiData.indexOf(k); const updated = [...kpiData]; updated.splice(idx, 1); setKpiMonthly(prev => ({ ...prev, [kpiMonth]: updated })); }}
-                        style={{ padding: '4px 10px', borderRadius: 4, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, background: '#C53030', color: '#fff' }}>×</button>
+                        style={{ padding: '4px 10px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--fac-danger)', color: '#fff' }}>×</button>
                     </td>
                   </tr>);})}
             </tbody>
           </table>
         </div>
       </div>
-      <div style={{ marginTop: 12, fontSize: 11, color: 'var(--text-sub)', textAlign: 'center' }}>
+      <div style={{ marginTop: 12, fontSize: 12, color: 'var(--text-sub)', textAlign: 'center' }}>
         Showing {filtered.length} of {kpiData.length} KPIs  |  Achieved: {achieved}  |  Not Achieved: {notAchieved}  |  Rate: {rate}%
       </div>
       {kpiMonth === '2026-06' && (
-        <div style={{ marginTop: 16, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+        <div style={{ marginTop: 16, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>Monthly Files — {MONTH_NAMES[parseInt(kpiMonth.split('-')[1]) - 1]}</div>
             <div style={{ flex: 1 }} />
           </div>
           {currentMonthFiles.length === 0 ? (
-            <div style={{ fontSize: 11, color: 'var(--text-sub)', textAlign: 'center', padding: 8 }}>No files uploaded for this month.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 8 }}>No files uploaded for this month.</div>
           ) : (
             currentMonthFiles.map((f, fi) => (
               <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ fontSize: 12, color: '#005172', textDecoration: 'underline', cursor: 'pointer' }}>{f.name}</span>
+                <span style={{ fontSize: 12, color: 'var(--fac-primary)', textDecoration: 'underline', cursor: 'pointer' }}>{f.name}</span>
                 <div style={{ flex: 1 }} />
-                <a href={f.url} download={f.name} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: '#005172', textDecoration: 'underline' }}>Download</a>
+                <a href={f.url} download={f.name} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: 'var(--fac-primary)', textDecoration: 'underline' }}>Download</a>
                 <button onClick={() => setKpiMonthlyFiles(prev => ({ ...prev, [kpiMonth]: (prev[kpiMonth] || []).filter((_, j) => j !== fi) }))}
-                  style={{ background: 'transparent', border: 'none', color: '#C53030', cursor: 'pointer', fontSize: 14, fontWeight: 700, padding: '0 4px', lineHeight: 1 }}>×</button>
+                  style={{ background: 'transparent', border: 'none', color: 'var(--fac-danger)', cursor: 'pointer', fontSize: 14, fontWeight: 700, padding: '0 4px', lineHeight: 1 }}>×</button>
               </div>
             ))
           )}
@@ -281,37 +281,37 @@ export default function KPIReport({ employees }: Props) {
       {/* KPI Edit Modal */}
       {editModal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(2px)' }} onClick={() => setEditModal(null)}>
-          <div style={{ background: '#DAD7CB', borderRadius: 16, padding: 24, width: '90%', maxWidth: 520, boxShadow: '0 20px 60px rgba(0,0,0,0.15)', maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#005172', marginBottom: 16 }}>Edit KPI Entry</div>
+          <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 520, boxShadow: '0 20px 60px rgba(0,0,0,0.15)', maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--fac-primary)', marginBottom: 16 }}>Edit KPI Entry</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>KPI Name</label>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>KPI Name</label>
                 <input className="form-input" value={editName} onChange={e => setEditName(e.target.value)} style={{ fontSize: 12 }} />
               </div>
               <div className="form-group">
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>Responsible</label>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>Responsible</label>
                 <select className="form-select" value={editOwner} onChange={e => setEditOwner(e.target.value)} style={{ fontSize: 12, width: '100%' }}>
                   <option value="">Select...</option>
                   {employees.map((emp, ei) => <option key={ei} value={emp.name}>{emp.name} — {emp.dept || '-'}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>Achievement</label>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>Achievement</label>
                 <select className="form-select" value={editAchievement} onChange={e => setEditAchievement(Number(e.target.value))} style={{ fontSize: 12, width: '100%' }}>
                   <option value={0}>0%</option><option value={0.25}>25%</option><option value={0.5}>50%</option><option value={0.75}>75%</option><option value={1}>100%</option>
                 </select>
               </div>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>Evidence</label>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>Evidence</label>
                 <input className="form-input" value={editEvidence} onChange={e => setEditEvidence(e.target.value)} style={{ fontSize: 12 }} />
               </div>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>Remarks</label>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>Remarks</label>
                 <input className="form-input" value={editRemarks} onChange={e => setEditRemarks(e.target.value)} style={{ fontSize: 12 }} />
               </div>
               <div className="form-group">
-                <label className="form-label" style={{ fontSize: 10, marginBottom: 4 }}>Attach File</label>
-                <label style={{ display: 'inline-block', padding: '6px 14px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 11, background: 'transparent', color: 'var(--text-main)' }}>
+                <label className="form-label" style={{ fontSize: 12, marginBottom: 4 }}>Attach File</label>
+                <label style={{ display: 'inline-block', padding: '6px 14px', borderRadius: 6, border: '1px solid var(--card-border)', cursor: 'pointer', fontSize: 12, background: 'transparent', color: 'var(--text-main)' }}>
                   {editFileName || 'Browse...'}
                   <input type="file" style={{ display: 'none' }} accept=".pdf,.jpg,.png,.doc,.docx,.xlsx"
                     onChange={e => {
@@ -331,7 +331,7 @@ export default function KPIReport({ employees }: Props) {
                 updated[idx] = { ...updated[idx], name: editName, owner: editOwner, achievement: editAchievement, evidence: editEvidence, remarks: editRemarks, fileUrl: editFileUrl, fileName: editFileName };
                 setKpiMonthly(prev => ({ ...prev, [kpiMonth]: updated }));
                 setEditModal(null);
-              }} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: '#005172', color: '#fff' }}>Save</button>
+              }} style={{ padding: '6px 16px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--fac-primary)', color: '#fff' }}>Save</button>
             </div>
           </div>
         </div>

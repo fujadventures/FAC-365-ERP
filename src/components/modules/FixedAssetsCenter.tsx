@@ -4,8 +4,12 @@
  * Fixed Assets Center — asset register, depreciation runs, disposal.
  * Backed by /api/fixed-assets/* (server DB).
  */
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useCallback } from 'react';
 import { apiJson } from '@/lib/api-client';
+import { ModuleSubNav } from '@/components/ui/ModuleSubNav';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { filterByQuery } from '@/lib/search-filter';
 
 const fc = (n: number) => 'AED ' + (Number(n) || 0).toLocaleString('en-AE', { minimumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
@@ -59,6 +63,7 @@ export default function FixedAssetsCenter() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [runs, setRuns] = useState<DepRun[]>([]);
   const [msg, setMsg] = useState('');
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
 
   const [txns, setTxns] = useState<Txn[]>([]);
@@ -102,7 +107,7 @@ export default function FixedAssetsCenter() {
   }, [load]);
 
   async function saveAsset() {
-    if (!assetForm?.name || !assetForm.purchaseCost) return setMsg('Name and purchase cost are required');
+    if (!assetForm?.name.trim() || !Number.isFinite(assetForm.purchaseCost) || assetForm.purchaseCost <= 0 || !Number.isFinite(assetForm.salvageValue) || assetForm.salvageValue < 0 || assetForm.salvageValue > assetForm.purchaseCost || !Number.isFinite(assetForm.usefulLife) || assetForm.usefulLife <= 0) return setMsg('Enter a name, positive purchase cost and useful life. Salvage value must be between zero and purchase cost.');
     setBusy(true);
     try {
       await apiJson('/api/fixed-assets', { method: 'POST', body: JSON.stringify(assetForm) });
@@ -111,7 +116,7 @@ export default function FixedAssetsCenter() {
   }
 
   async function createRun() {
-    if (!runForm?.periodStart || !runForm.periodEnd) return setMsg('Period is required');
+    if (!runForm?.periodStart || !runForm.periodEnd || runForm.periodEnd < runForm.periodStart) return setMsg('Period is required');
     setBusy(true);
     try {
       const res = await apiJson<{ success: boolean; run?: DepRun; error?: string }>('/api/fixed-assets/depreciation', {
@@ -296,47 +301,70 @@ export default function FixedAssetsCenter() {
     { id: 'reports', label: 'Reports' },
   ];
 
+  /* One search box on the action line filters the register and its export. */
+  const shownAssets = filterByQuery(assets, query);
+  const shownRuns = filterByQuery(runs, query);
+  const shownTxns = filterByQuery(txns, query);
+  const shownNotifs = filterByQuery(notifs, query);
+
+  useFinanceReport(() => {
+    if (tab === 'reports') return reportTable ? financeReport(reportTable.title, reportTable.rows,
+      reportTable.columns.map(column => [column, column] as const)) : null;
+    if (tab === 'depreciation') return financeReport('Depreciation Runs', shownRuns, [
+      ['Run', 'id'], ['Date', 'runDate'], ['Period Start', 'periodStart'], ['Period End', 'periodEnd'],
+      ['Total', 'totalAmount'], ['Status', 'status'],
+    ]);
+    if (tab === 'approvals') return financeReport('Fixed Asset Approvals', shownTxns, [
+      ['Reference', 'ref'], ['Asset', 'assetName'], ['Type', 'type'], ['Value', 'transactionValue'],
+      ['Stage', 'stage'], ['Status', 'status'], ['Due', 'slaDueDate'],
+    ]);
+    if (tab === 'notifications') return financeReport('Fixed Asset Notifications', shownNotifs, [
+      ['Date', 'createdAt'], ['Title', 'title'], ['Priority', 'priority'], ['Message', 'message'],
+    ]);
+    return financeReport(tab === 'disposal' ? 'Disposed Assets' : 'Fixed Asset Register',
+      filterByQuery(tab === 'disposal' ? assets.filter(asset => asset.status === 'Disposed') : assets, query), [
+        ['Asset', 'assetNo'], ['Name', 'name'], ['Category', 'category'], ['Purchase Date', 'purchaseDate'],
+        ['Cost', 'purchaseCost'], ['Depreciation', 'accumulatedDepreciation'], ['Status', 'status'],
+      ]);
+  });
+
   return (
     <div>
-      <div className="card-header">
-        <div className="card-title">Fixed Assets</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {tab === 'register' && <button className="btn-primary-alt" onClick={() => setAssetForm({ name: '', category: '', purchaseDate: today(), purchaseCost: 0, salvageValue: 0, usefulLife: 5, depreciationMethod: 'StraightLine', glAssetAccountId: '', glDepreciationAccountId: '', glAccumDepAccountId: '' })}>+ New Asset</button>}
-          {tab === 'depreciation' && <button className="btn-primary-alt" onClick={() => setRunForm({ periodStart: monthStart(), periodEnd: today() })}>+ New Run</button>}
-          {tab === 'disposal' && <button className="btn-primary-alt" onClick={() => setDispForm({ assetId: assets.find(a => a.status === 'Active')?.id || '', disposalDate: today(), disposalValue: 0 })}>+ Dispose Asset</button>}
-          {tab === 'approvals' && <button className="btn-primary-alt" onClick={() => setReqForm({ type: 'asset-transfer', assetId: assets.find(a => a.status === 'Active')?.id || '', assetValue: 0, newLocation: '', newCustodian: '', disposalValue: 0, reason: '', companyId: '', companyFrom: '', companyTo: '', intercompany: false })}>+ New Request</button>}
-          {tab === 'notifications' && <button className="btn-primary-alt" disabled={busy} onClick={scanNow}>Scan Alerts</button>}
-          {tab === 'reports' && (
-            <>
-              <input className="form-input" placeholder="Search assets…" style={{ maxWidth: 220 }} value={reportQuery} onChange={e => setReportQuery(e.target.value)} />
-              <button className="btn-primary-alt" disabled={busy} onClick={() => loadReport(activeReport, reportQuery)}>Run</button>
-              {reportTable && <a className="btn-primary-alt" href={`/api/fixed-assets/reports?report=${activeReport}&format=csv`}>Download CSV</a>}
-            </>
-          )}
-        </div>
-      </div>
+      <PageActionBar title="Fixed Assets">
+        {tab === 'reports'
+          ? <ActionSearch value={reportQuery} onChange={setReportQuery} placeholder="Search assets…" />
+          : <ActionSearch value={query} onChange={setQuery} placeholder="Search assets, runs, approvals…" />}
+        {tab === 'register' && <button className="btn-primary-alt" onClick={() => setAssetForm({ name: '', category: '', purchaseDate: today(), purchaseCost: 0, salvageValue: 0, usefulLife: 5, depreciationMethod: 'StraightLine', glAssetAccountId: '', glDepreciationAccountId: '', glAccumDepAccountId: '' })}>+ New Asset</button>}
+        {tab === 'depreciation' && <button className="btn-primary-alt" onClick={() => setRunForm({ periodStart: monthStart(), periodEnd: today() })}>+ Calculate Depreciation</button>}
+        {tab === 'disposal' && <button className="btn-primary-alt" onClick={() => setDispForm({ assetId: assets.find(a => a.status === 'Active')?.id || '', disposalDate: today(), disposalValue: 0 })}>+ Dispose Asset</button>}
+        {tab === 'approvals' && <button className="btn-primary-alt" onClick={() => setReqForm({ type: 'asset-transfer', assetId: assets.find(a => a.status === 'Active')?.id || '', assetValue: 0, newLocation: '', newCustodian: '', disposalValue: 0, reason: '', companyId: '', companyFrom: '', companyTo: '', intercompany: false })}>+ New Asset Request</button>}
+        {tab === 'notifications' && <button className="btn-primary-alt" disabled={busy} onClick={scanNow}>Scan Alerts</button>}
+        {tab === 'reports' && (
+          <>
+            <input className="form-input pa-search" placeholder="Search assets…" style={{ maxWidth: 220 }} value={reportQuery} onChange={e => setReportQuery(e.target.value)} />
+            <button className="btn-primary-alt" disabled={busy} onClick={() => loadReport(activeReport, reportQuery)}>Run</button>
+          </>
+        )}
+      </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 8, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
 
-      <nav style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {tabs.map(t => (
-          <button key={t.id} className={`btn-sm ${tab === t.id ? 'btn-primary-alt' : 'btn-ghost'}`} onClick={() => setTab(t.id)}>{t.label}</button>
-        ))}
-      </nav>
+      <ModuleSubNav label="Fixed asset screens" tabs={tabs} active={tab}
+        onSelect={id => setTab(id as Tab)} />
 
       {tab === 'register' && (
         <div className="table-wrap">
           <table>
             <thead><tr><th>Asset #</th><th>Name</th><th>Category</th><th>Purchased</th><th>Cost</th><th>Accum. Dep</th><th>NBV</th><th>Method</th><th>Status</th></tr></thead>
             <tbody>
-              {assets.map(a => (
+              {shownAssets.map(a => (
                 <tr key={a.id}>
                   <td>{a.assetNo}</td><td>{a.name}</td><td>{a.category}</td><td>{a.purchaseDate}</td>
                   <td>{fc(a.purchaseCost)}</td><td>{fc(a.accumulatedDepreciation)}</td><td>{fc(nbv(a))}</td>
                   <td>{a.depreciationMethod === 'DecliningBalance' ? 'Declining' : 'Straight Line'}</td><td>{badge(a.status)}</td>
                 </tr>
               ))}
-              {!assets.length && <tr><td colSpan={9} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No assets yet</td></tr>}
+              {!shownAssets.length && <tr><td colSpan={9} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No assets yet</td></tr>}
             </tbody>
           </table>
         </div>
@@ -347,7 +375,7 @@ export default function FixedAssetsCenter() {
           <table>
             <thead><tr><th>Run</th><th>Period</th><th>Total</th><th>Lines</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
-              {runs.map(r => (
+              {shownRuns.map(r => (
                 <tr key={r.id}>
                   <td>{r.id}</td><td>{r.periodStart} → {r.periodEnd}</td><td>{fc(r.totalAmount)}</td><td>{r.lines.length}</td><td>{badge(r.status)}</td>
                   <td style={{ display: 'flex', gap: 4 }}>
@@ -356,7 +384,7 @@ export default function FixedAssetsCenter() {
                   </td>
                 </tr>
               ))}
-              {!runs.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No depreciation runs yet</td></tr>}
+              {!shownRuns.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No depreciation runs yet</td></tr>}
             </tbody>
           </table>
         </div>
@@ -368,7 +396,7 @@ export default function FixedAssetsCenter() {
             <table>
               <thead><tr><th>Ref</th><th>Type</th><th>Asset</th><th>Value</th><th>Stage</th><th>Approver</th><th>SLA Due</th><th>Raised By</th></tr></thead>
               <tbody>
-                {txns.map(t => (
+                {shownTxns.map(t => (
                   <tr key={t.id} style={{ cursor: 'pointer' }} onClick={() => openTxn(t.id)}>
                     <td>{t.ref}</td><td>{TXN_TYPE_LABELS[t.type] || t.type}</td>
                     <td>{t.assetNo} — {t.assetName}</td><td>{fc(t.transactionValue)}</td>
@@ -377,14 +405,14 @@ export default function FixedAssetsCenter() {
                     <td>{t.slaDueDate ? t.slaDueDate.slice(0, 10) : '—'}</td><td>{t.createdBy}</td>
                   </tr>
                 ))}
-                {!txns.length && <tr><td colSpan={8} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No open approvals</td></tr>}
+                {!shownTxns.length && <tr><td colSpan={8} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No open approvals</td></tr>}
               </tbody>
             </table>
           </div>
 
           {txnDetail && (
             <div className="modal-overlay" onClick={() => setTxnDetail(null)}>
-              <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
+              <div className="modal finance-entry-form" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
                 <div className="card-title" style={{ marginBottom: 10 }}>
                   {txnDetail.transaction.ref} — {TXN_TYPE_LABELS[txnDetail.transaction.type] || txnDetail.transaction.type}
                 </div>
@@ -428,7 +456,7 @@ export default function FixedAssetsCenter() {
                     {txnDetail.transaction.currentApprover ? ` (waiting on ${txnDetail.transaction.currentApprover})` : ''}.
                   </div>
                 )}
-                <div className="form-actions"><button className="btn-cancel" onClick={() => setTxnDetail(null)}>Close</button></div>
+                {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setTxnDetail(null)}>Close</button></div>
               </div>
             </div>
           )}
@@ -440,7 +468,7 @@ export default function FixedAssetsCenter() {
           <table>
             <thead><tr><th>Priority</th><th>Alert</th><th>Message</th><th>Date</th><th></th></tr></thead>
             <tbody>
-              {notifs.map(n => (
+              {shownNotifs.map(n => (
                 <tr key={n.id} style={{ fontWeight: n.read ? 400 : 700 }}>
                   <td>{n.priority}</td>
                   <td>{n.title}</td>
@@ -452,7 +480,7 @@ export default function FixedAssetsCenter() {
                   </td>
                 </tr>
               ))}
-              {!notifs.length && <tr><td colSpan={5} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No alerts — use “Scan Alerts” to check warranty, maintenance, SLA and replacement due dates</td></tr>}
+              {!shownNotifs.length && <tr><td colSpan={5} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No alerts — use “Scan Alerts” to check warranty, maintenance, SLA and replacement due dates</td></tr>}
             </tbody>
           </table>
         </div>
@@ -498,7 +526,7 @@ export default function FixedAssetsCenter() {
                     {reportTable.rows.slice(0, 200).map((r, i) => (
                       <tr key={i}>{reportTable.columns.map(c => <td key={c} style={{ whiteSpace: 'nowrap' }}>{String(r[c] ?? '')}</td>)}</tr>
                     ))}
-                    {reportTable.rows.length > 200 && <tr><td colSpan={reportTable.columns.length} style={{ textAlign: 'center', padding: 12, color: 'var(--text-muted)' }}>Showing first 200 of {reportTable.rows.length} — download CSV for the full result</td></tr>}
+                    {reportTable.rows.length > 200 && <tr><td colSpan={reportTable.columns.length} style={{ textAlign: 'center', padding: 12, color: 'var(--text-muted)' }}>Showing first 200 of {reportTable.rows.length} — download Excel or PDF for the full result</td></tr>}
                     {!reportTable.rows.length && <tr><td colSpan={reportTable.columns.length} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No data for this report yet</td></tr>}
                   </tbody>
                 </table>
@@ -511,7 +539,7 @@ export default function FixedAssetsCenter() {
       {/* ── Modals ─────────────────────────────────────────────────────────── */}
       {assetForm && (
         <div className="modal-overlay" onClick={() => setAssetForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
             <div className="card-title" style={{ marginBottom: 14 }}>New Fixed Asset</div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Name *</label><input className="form-input" value={assetForm.name} onChange={e => setAssetForm({ ...assetForm, name: e.target.value })} /></div>
@@ -535,27 +563,27 @@ export default function FixedAssetsCenter() {
               <div className="form-group"><label className="form-label">GL Depreciation Account</label><input className="form-input" placeholder="code or id" value={assetForm.glDepreciationAccountId} onChange={e => setAssetForm({ ...assetForm, glDepreciationAccountId: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">GL Accum. Dep Account</label><input className="form-input" placeholder="code or id" value={assetForm.glAccumDepAccountId} onChange={e => setAssetForm({ ...assetForm, glAccumDepAccountId: e.target.value })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setAssetForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveAsset}>Save</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setAssetForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveAsset}>Save</button></div>
           </div>
         </div>
       )}
 
       {runForm && (
         <div className="modal-overlay" onClick={() => setRunForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
             <div className="card-title" style={{ marginBottom: 14 }}>New Depreciation Run</div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Period Start</label><input type="date" className="form-input" value={runForm.periodStart} onChange={e => setRunForm({ ...runForm, periodStart: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">Period End</label><input type="date" className="form-input" value={runForm.periodEnd} onChange={e => setRunForm({ ...runForm, periodEnd: e.target.value })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setRunForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={createRun}>Run</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setRunForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={createRun}>Run</button></div>
           </div>
         </div>
       )}
 
       {dispForm && (
         <div className="modal-overlay" onClick={() => setDispForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
             <div className="card-title" style={{ marginBottom: 14 }}>Dispose Asset</div>
             <div className="form-group"><label className="form-label">Asset *</label>
               <select className="form-select" value={dispForm.assetId} onChange={e => setDispForm({ ...dispForm, assetId: e.target.value })}>
@@ -566,14 +594,14 @@ export default function FixedAssetsCenter() {
               <div className="form-group"><label className="form-label">Disposal Date</label><input type="date" className="form-input" value={dispForm.disposalDate} onChange={e => setDispForm({ ...dispForm, disposalDate: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">Proceeds</label><input type="number" className="form-input" value={dispForm.disposalValue} onChange={e => setDispForm({ ...dispForm, disposalValue: Number(e.target.value) })} /></div>
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setDispForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={dispose}>Dispose</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setDispForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={dispose}>Dispose</button></div>
           </div>
         </div>
       )}
 
       {reqForm && (
         <div className="modal-overlay" onClick={() => setReqForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
             <div className="card-title" style={{ marginBottom: 14 }}>New Approval Request</div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Type *</label>
@@ -626,7 +654,7 @@ export default function FixedAssetsCenter() {
               {reqForm.type === 'asset-disposal' && ' GL posting happens only when the approved request is executed.'}
               {reqForm.type === 'asset-transfer' && ' The asset is moved only when the approved request is executed.'}
             </div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setReqForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveRequest}>Submit for Approval</button></div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setReqForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveRequest}>Submit for Approval</button></div>
           </div>
         </div>
       )}

@@ -17,6 +17,9 @@ export async function POST(req: NextRequest) {
     if (!username || !password) {
       return NextResponse.json({ error: 'Username and password required' }, { status: 400 });
     }
+    if (String(username).length > 128 || String(password).length > 128) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
 
     // Account-keyed limits cannot be bypassed by spoofing x-forwarded-for.
     const userKey = `login:user:${String(username).toLowerCase()}`;

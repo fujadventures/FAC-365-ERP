@@ -1,3 +1,4 @@
+import {hasOrganizationAccess,inDepartment} from '@/lib/access-policy';
 /**
  * Server-side scope resolution for employee documents.
  *
@@ -50,7 +51,7 @@ export async function resolveDocScope(viewer: DocViewer): Promise<DocScope> {
 
   const teamEmails = new Set(
     users
-      .filter(u => String(u.managerUsername || '') === String(viewer.username || ''))
+      .filter(u => String(u.managerUsername || '') === String(viewer.username || '') && (hasOrganizationAccess(viewer)||inDepartment(viewer,String(u.dept||''))))
       .map(u => String(u.email || '').toLowerCase()),
   );
   const teamEmpIds = employees

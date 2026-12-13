@@ -91,8 +91,8 @@ export default function VendorsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Vendors</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Vendors · marketing supplier directory · spending derived from expenses</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Vendors</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Vendors · marketing supplier directory · spending derived from expenses</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-vendors', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Vendors exported'); }}>Export CSV</button>
@@ -108,7 +108,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
       </div>
 
       {expiring.length > 0 && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#92400E', marginBottom: 12 }}>
+        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 12 }}>
           ⚠ Contract expiry within 30 days: {expiring.map(v => `${v.name} (${fmtDate(v.contractExpiry)})`).join(' · ')}
         </div>
       )}
@@ -123,16 +123,16 @@ export default function VendorsView({ m }: { m: Ctx }) {
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', marginBottom: 14 }}>
         {listing.length ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Vendor ID', 'Name', 'Category', 'Contact Person', 'Email', 'Phone', 'Contract', 'Total Spending', 'Actions'].map(h => (
-              <th key={h} style={{ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: /Spending/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC' }}>{h}</th>
+              <th key={h} style={{ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', color: 'var(--fac-text-sub)', borderBottom: '1px solid var(--fac-line)', textAlign: /Spending/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: 'var(--fac-surface-2)' }}>{h}</th>
             ))}</tr></thead>
             <tbody>
               {listing.map(v => {
                 const s = vendorStats.get(v.name);
                 return (
                   <tr key={v.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                    <td style={td()}><span style={{ fontFamily: 'monospace', color: '#4D5F64' }}>{v.id}</span></td>
+                    <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{v.id}</span></td>
                     <td style={td()}>
                       <span onClick={() => setDetailId(v.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{v.name}</span>
                     </td>
@@ -142,7 +142,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
                     <td style={td()}>{v.phone || '—'}</td>
                     <td style={td()}>
                       <Badge status={v.contractStatus === 'Active' ? 'Active' : v.contractStatus === 'Expired' ? 'Expired' : 'On Hold'} />
-                      {v.contractExpiry ? <div style={{ fontSize: 9.5, color: '#94A3B8' }}>{fmtDate(v.contractExpiry)}</div> : null}
+                      {v.contractExpiry ? <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>{fmtDate(v.contractExpiry)}</div> : null}
                     </td>
                     <td style={td(true)}>{s ? <b>{fmtMoney(s.total, m.settings.currency)}</b> : '—'}</td>
                     <td style={td()}>
@@ -167,29 +167,29 @@ export default function VendorsView({ m }: { m: Ctx }) {
         }>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor ID</label>
-                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#4D5F64' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor Name *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor ID</label>
+                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor Name *</label>
                 <input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Category *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Category *</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{VENDOR_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contact Person</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contact Person</label>
                 <input value={form.contactPerson} onChange={e => setForm(f => ({ ...f, contactPerson: e.target.value }))} list="mkt-vendor-emp" style={{ ...inputStyle, width: '100%' }} />
                 <datalist id="mkt-vendor-emp">{EMPLOYEE_NAMES.map(n => <option key={n} value={n} />)}</datalist></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Email</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Email</label>
                 <input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Phone</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Phone</label>
                 <input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contract Status</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contract Status</label>
                 <select value={form.contractStatus} onChange={e => setForm(f => ({ ...f, contractStatus: e.target.value as MktVendorRec['contractStatus'] }))} style={{ ...inputStyle, width: '100%' }}>{['Active', 'Pending', 'Expired'].map(c => <option key={c}>{c}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contract Expiry</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Contract Expiry</label>
                 <input type="date" value={form.contractExpiry} onChange={e => setForm(f => ({ ...f, contractExpiry: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
             </div>
-            <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Services</label>
+            <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Services</label>
               <textarea rows={2} value={form.services} onChange={e => setForm(f => ({ ...f, services: e.target.value }))} style={{ ...inputStyle, width: '100%', resize: 'vertical' }} /></div>
-            <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
+            <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} style={{ ...inputStyle, width: '100%', resize: 'vertical' }} /></div>
-            {editId && <div style={{ fontSize: 10, color: '#94A3B8' }}>Created {fmtDate(form.createdAt)} · spending history is derived from linked Marketing Expenses.</div>}
+            {editId && <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Created {fmtDate(form.createdAt)} · spending history is derived from linked Marketing Expenses.</div>}
           </div>
         </Modal>
       )}
@@ -202,7 +202,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
             <button className="btn-danger btn-sm" onClick={() => setConfirmDel(detail)}>Delete</button>
           </>
         }>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 11.5, color: '#334155', marginBottom: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12, color: '#334155', marginBottom: 12 }}>
             <div>Category: <b>{detail.category}</b></div>
             <div>Contract: <b>{detail.contractStatus}</b>{detail.contractExpiry ? ` → expires ${fmtDate(detail.contractExpiry)}` : ''}</div>
             <div>Contact: <b>{detail.contactPerson || '—'}</b></div>
@@ -213,15 +213,15 @@ export default function VendorsView({ m }: { m: Ctx }) {
 
           <Panel title="Financials (from Marketing Expenses)">
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <div style={{ fontSize: 11.5 }}>Total Spending: <b>{detailStats ? fmtMoney(detailStats.total, m.settings.currency) : '—'}</b></div>
-              <div style={{ fontSize: 11.5 }}>Expenses: <b>{detailStats?.n || 0}</b></div>
+              <div style={{ fontSize: 12 }}>Total Spending: <b>{detailStats ? fmtMoney(detailStats.total, m.settings.currency) : '—'}</b></div>
+              <div style={{ fontSize: 12 }}>Expenses: <b>{detailStats?.n || 0}</b></div>
             </div>
-            <b style={{ fontSize: 11, color: '#475569' }}>Related Campaigns:</b>{' '}
-            {detailCampaigns.length ? detailCampaigns.join(', ') : <span style={{ fontSize: 11, color: '#94A3B8' }}>No expenses linked to campaigns yet</span>}
+            <b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Related Campaigns:</b>{' '}
+            {detailCampaigns.length ? detailCampaigns.join(', ') : <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No expenses linked to campaigns yet</span>}
             <div style={{ marginTop: 10 }}>
-              <b style={{ fontSize: 11, color: '#475569' }}>Expense history:</b>
+              <b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Expense history:</b>
               {detailExpenses.length ? (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10.5, marginTop: 6 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginTop: 6 }}>
                   <thead><tr><th style={thP()}>ID</th><th style={thP()}>Date</th><th style={thP()}>Category</th><th style={thP(true)}>Total</th><th style={thP()}>Status</th></tr></thead>
                   <tbody>{detailExpenses.slice(0, 8).map(e => (
                     <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -230,7 +230,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
                     </tr>
                   ))}</tbody>
                 </table>
-              ) : <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 4 }}>No expenses recorded for this vendor yet.</div>}
+              ) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 4 }}>No expenses recorded for this vendor yet.</div>}
             </div>
           </Panel>
         </Modal>

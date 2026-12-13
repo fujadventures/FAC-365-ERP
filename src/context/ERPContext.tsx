@@ -2,6 +2,9 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 
+import { moduleFromLocation, modulePath, navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import { setApiTokens } from '@/lib/api-client';
+
 const API = '/api/sync';
 const REMOTE_API = 'http://192.168.0.103:4000/api';
 
@@ -27,6 +30,9 @@ const getApiCsrf = () => {
 const storeApiAuth = (accessToken: string, csrfToken: string) => {
   _apiToken = accessToken;
   _apiCsrf = csrfToken || '';
+  // Keep the shared apiJson client in sync: without this, switching users in
+  // the same tab keeps using the previous (now revoked) token.
+  setApiTokens(accessToken, csrfToken || '');
   try {
     localStorage.setItem('erp_api_token', accessToken);
     localStorage.setItem('erp_api_csrf', csrfToken || '');
@@ -36,6 +42,7 @@ const storeApiAuth = (accessToken: string, csrfToken: string) => {
 const clearApiAuth = () => {
   _apiToken = '';
   _apiCsrf = '';
+  setApiTokens('', '');
   try {
     localStorage.removeItem('erp_api_token');
     localStorage.removeItem('erp_api_csrf');
@@ -140,7 +147,10 @@ const DATA_BRIDGE: Record<string, { table: string; ls: string }> = {
   assets: { table: 'assets', ls: 'ast_assets' },
   courses: { table: 'courses', ls: 'trn_courses' },
   lpoData: { table: 'lpos', ls: 'fin_lpos_v2' },
-  budgetData: { table: 'finance_budgets', ls: 'fin_budgets_v2' },
+  // NOTE: 'fin_budgets_v2' belongs to the Finance module's own FinanceBudget[]
+  // store. budgetData (legacy BudgetItem[] shape) keeps its own mirror key so
+  // the two systems no longer overwrite each other's localStorage data.
+  budgetData: { table: 'finance_budgets', ls: 'erp_budget_data_v1' },
   campaigns: { table: 'campaigns', ls: 'mkt_data_campaigns' },
   socialPosts: { table: 'social_posts', ls: 'mkt_data_posts' },
 };
@@ -155,22 +165,64 @@ const JSON_FIELDS: Record<string, string[]> = {
   socialPosts: ['metrics', 'attachments', 'history'],
 };
 
-function decodeRowForState(stateKey: string, row: Record<string, unknown>): Record<string, unknown> {
-  const fields = JSON_FIELDS[stateKey];
-  if (!fields || !fields.length || !row) return row;
-  const out = { ...row };
-  for (const f of fields) {
-    const v = out[f];
-    if (typeof v === 'string' && v) {
-      try { out[f] = JSON.parse(v); } catch { /* keep raw string */ }
-    }
+// Client property names that differ from the table column, per bridged dataset.
+// The Admin Panel, the manager dashboards and the department pulse all query
+// the real columns, so an ERP-authored row has to land in them.
+const BRIDGE_COLUMN_ALIAS: Record<string, Record<string, string>> = {
+  lpoData: { lpoNumber: 'lpoNo', description: 'desc', createdBy: 'reqBy' },
+};
+
+// Datasets whose screens keep more fields than the table has columns. The whole
+// record travels in the `data` JSON column, so a pull is lossless.
+const BRIDGE_BLOB_KEYS = new Set(['lpoData']);
+
+const parseJsonObject = (text: unknown): Record<string, unknown> | null => {
+  if (typeof text !== 'string' || !text.startsWith('{')) return null;
+  try { return JSON.parse(text) as Record<string, unknown>; } catch { return null; }
+};
+
+/** Client record -> server row: column renames plus the optional `data` blob. */
+function encodeBridgeRow(stateKey: string, row: BridgeRow): BridgeRow {
+  const alias = BRIDGE_COLUMN_ALIAS[stateKey];
+  const out: BridgeRow = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (v === undefined || k === 'data') continue;
+    out[alias?.[k] ?? k] = v;
   }
+  if (BRIDGE_BLOB_KEYS.has(stateKey)) out.data = JSON.stringify(row);
   return out;
+}
+
+function decodeRowForState(stateKey: string, row: Record<string, unknown>): Record<string, unknown> {
+  if (!row) return row;
+  // Nested values are stored as JSON text (SQLite binds primitives only), so
+  // anything that reads back as an object/array is rehydrated here.
+  const declared = JSON_FIELDS[stateKey] || [];
+  const alias = BRIDGE_COLUMN_ALIAS[stateKey];
+  const columnToField: Record<string, string> = {};
+  if (alias) for (const [field, col] of Object.entries(alias)) columnToField[col] = field;
+  const blob = BRIDGE_BLOB_KEYS.has(stateKey) ? parseJsonObject(row.data) : null;
+  const cols: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    // `data` is the transport column, `isDeleted` is a tombstone flag.
+    if (k === 'data' || k === 'isDeleted') continue;
+    const field = columnToField[k] ?? k;
+    const value = typeof v === 'string' && (declared.includes(field) || /^[{[]/.test(v))
+      ? (() => { try { return JSON.parse(v); } catch { return v; } })()
+      : v;
+    // A renamed column only fills the field the record itself did not set.
+    if (field !== k && blob?.[field] !== undefined) continue;
+    cols[field] = value;
+  }
+  return blob ? { ...blob, ...cols } : cols;
 }
 
 function decodeRowsForState(stateKey: string, rows: unknown): Record<string, unknown>[] {
   if (!Array.isArray(rows)) return [];
-  return rows.map(r => decodeRowForState(stateKey, r as Record<string, unknown>));
+  // Tombstones mark rows deleted in another browser; they must not come back.
+  return rows
+    .filter(r => !(r as Record<string, unknown>)?.isDeleted)
+    .map(r => decodeRowForState(stateKey, r as Record<string, unknown>));
 }
 
 import type {
@@ -195,6 +247,7 @@ import { INITIAL_CAMPAIGNS, INITIAL_SOCIAL_POSTS } from '@/data/marketing';
 
 interface ERPState {
   activeModule: ModuleId;
+  iframeModule: ModuleId;
   darkMode: boolean;
   lang: 'en' | 'ar';
   sidebarOpen: boolean;
@@ -275,7 +328,7 @@ interface ERPActions {
   addNotification: (n: Omit<NotificationRecord, 'id'>) => void;
   markNotifRead: (id: string) => void;
   markAllNotifRead: (user: string) => void;
-  addAuditLog: (entry: Omit<AuditLog, 'time'>) => void;
+  addAuditLog: (entry: Omit<AuditLog, 'time' | 'ip'> & { ip?: string }) => void;
   // User management
   addUser: (u: Omit<SystemUser, 'id'>) => void;
   updateUser: (username: string, updates: Partial<SystemUser>) => void;
@@ -287,6 +340,7 @@ interface ERPActions {
   addProject: (p: Omit<Project, 'id'>) => Project;
   updateProject: (id: string, p: Partial<Project>) => void;
   deleteProject: (id: string) => void;
+  refreshProjectTasks: () => Promise<void>;
   addTask: (t: Omit<ProjectTask, 'id'>) => void;
   updateTask: (id: string, t: Partial<ProjectTask>) => void;
   deleteTask: (id: string) => void;
@@ -311,7 +365,7 @@ interface ERPActions {
   addPettyCash: (entry: PettyCashEntry) => void;
   // HR
   updateEmployee: (id: string, e: Partial<Employee>) => void;
-  setEmployees: (emps: Employee[]) => void;
+  setEmployees: (emps: Employee[] | ((prev: Employee[]) => Employee[])) => void;
   addHRRequest: (r: Omit<HRRequest, 'id'>) => void;
   updateHRRequest: (idx: number, status: string) => void;
   // Marketing
@@ -352,6 +406,7 @@ const ERPContext = createContext<(ERPState & ERPActions) | null>(null);
 export function ERPProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<ERPState>({
     activeModule: 'dashboard',
+    iframeModule: 'dashboard',
     darkMode: false,
     lang: 'en',
     sidebarOpen: true,
@@ -421,8 +476,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
     const saved = localStorage.getItem('erpUser');
-    const urlModule = new URLSearchParams(window.location.search).get('module') as ModuleId | null;
-    const savedModule = urlModule && urlModule !== 'dashboard' ? urlModule : (localStorage.getItem('erpActiveModule') as ModuleId | null);
+    const urlModule = moduleFromLocation(window.location);
+    const savedModule = urlModule ?? (localStorage.getItem('erpActiveModule') as ModuleId | null);
     if (saved) {
       let user: SystemUser | null = null;
       try {
@@ -461,8 +516,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       if (user) {
         _currentUserDept = user.dept;
-        setState(s => ({ ...s, currentUser: user, loggedIn: true, activeModule: savedModule && savedModule !== 'dashboard' ? savedModule : s.activeModule }));
-        if (urlModule && urlModule !== 'dashboard') { try { localStorage.setItem('erpActiveModule', urlModule); } catch {} }
+        setState(s => ({ ...s, currentUser: user, loggedIn: true, activeModule: savedModule ?? 'dashboard' }));
+        if (!urlModule && savedModule && savedModule !== 'dashboard') {
+          navigateTo(modulePath(savedModule), true);
+        }
         // Refresh role/department from the directory so panel-side changes
         // apply without forcing a re-login.
         fetch('/api/auth/users')
@@ -480,10 +537,21 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const setActiveModule = useCallback((id: ModuleId) => {
-    setState(s => ({ ...s, activeModule: id }));
+  useEffect(() => {
+    if (!state.loggedIn) return;
+    return subscribeToNavigation(() => {
+      const id = moduleFromLocation(window.location) ?? 'dashboard';
+      setState(s => s.activeModule === id ? s : { ...s, activeModule: id, iframeModule: id });
+      try { localStorage.setItem('erpActiveModule', id); } catch {}
+    });
+  }, [state.loggedIn]);
+
+  const   setActiveModule = useCallback((id: ModuleId) => {
+    navigateTo(modulePath(id));
+    setState(s => s.activeModule === id ? s : { ...s, activeModule: id, iframeModule: id });
     try { localStorage.setItem('erpActiveModule', id); } catch {}
   }, []);
+
 
   // ─────────────────── Shared server data store bridge ───────────────────
   // Admin Panel edits land in the server store (/api/data) and are pulled
@@ -493,22 +561,59 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const pushRowsToServer = useCallback(async (table: string, rows: BridgeRow[]) => {
-    if (!rows || !rows.length || !getApiToken()) return;
-    await Promise.allSettled(rows.map(row =>
-      apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table, data: row }) })
-    ));
+  // Content-stable signature per bridge table: row count, sorted ids and a
+  // JSON-length proxy. Sorting the ids makes the signature independent of
+  // row order, so a server re-pull can no longer look like a local edit and
+  // trigger a re-push echo loop (pull → push → stamp bump → pull → …).
+  const rowsSignature = (rows: BridgeRow[]): string => {
+    if (!Array.isArray(rows)) return '';
+    const ids = rows.map(r => String((r as { id?: unknown })?.id ?? '')).sort().join(',');
+    let len = 0; try { len = JSON.stringify(rows).length; } catch {}
+    return `${rows.length}|${ids}|${len}`;
+  };
+  const localSigRef = useRef<Record<string, string>>({});
+
+  const pushRowsToServer = useCallback(async (stateKey: string, rows: BridgeRow[]) => {
+    const table = DATA_BRIDGE[stateKey]?.table;
+    if (!table || !rows || !rows.length || !getApiToken()) return;
+    // Sequential upserts: a whole-table push can run to hundreds of rows and
+    // firing them all in parallel exhausts the browser connection pool
+    // (net::ERR_INSUFFICIENT_RESOURCES).
+    for (const row of rows) {
+      try {
+        const res=await apiFetch('/api/data',{method:'POST',body:JSON.stringify({table,data:encodeBridgeRow(stateKey,row)})});
+        const body=await res.json().catch(()=>({}));
+        if(!res.ok||body.rejected?.length){if(stateKey==='employees')window.dispatchEvent(new CustomEvent('hr-sync-error',{detail:body.error||'Employee save was refused. Refresh before retrying.'}));throw new Error(body.error||'Save refused');}
+        if(stateKey==='employees'&&body.savedRows?.[0])setState(prev=>({...prev,employees:prev.employees.map(e=>e.id===row.id?decodeRowsForState('employees',body.savedRows)[0] as unknown as Employee:e)}));
+      } catch {}
+    }
+  }, []);
+
+  /** Marks a server row as deleted so a pull in another browser cannot resurrect it. */
+  const tombstoneRow = useCallback(async (stateKey: string, row: BridgeRow) => {
+    const table = DATA_BRIDGE[stateKey]?.table;
+    if (!table || !getApiToken()) return;
+    try {
+      await apiFetch('/api/data', {
+        method: 'POST',
+        body: JSON.stringify({ table, data: { ...encodeBridgeRow(stateKey, row), isDeleted: 1 } }),
+      });
+    } catch {}
   }, []);
 
   const pullTableFromServer = useCallback(async (stateKey: string, table: string) => {
     try {
       const res = await apiFetch(`/api/data?table=${encodeURIComponent(table)}`);
-      if (!res.ok) return;
+      if(!res.ok){if(stateKey==='employees'&&[401,403].includes(res.status)){setState(prev=>({...prev,employees:[]}));try{localStorage.removeItem('hr_employees')}catch{}window.dispatchEvent(new CustomEvent('hr-sync-error',{detail:'Employee access is unavailable. Cached employee data is hidden.'}));}return;}
       const rows = await res.json();
-      if (!Array.isArray(rows) || !rows.length) return;
-      setState(prev => ({ ...prev, [stateKey]: decodeRowsForState(stateKey, rows) } as ERPState));
+      if (!Array.isArray(rows) || (!rows.length && stateKey !== 'projectTasks')) return;
+      const decoded = decodeRowsForState(stateKey, rows) as BridgeRow[];
+      // Record the signature before applying so the push effect does not
+      // treat freshly pulled rows as local edits and echo them back up.
+      localSigRef.current[stateKey] = rowsSignature(decoded);
+      setState(prev => ({ ...prev, [stateKey]: decoded } as ERPState));
       const ls = DATA_BRIDGE[stateKey]?.ls;
-      if (ls) { try { localStorage.setItem(ls, JSON.stringify(decodeRowsForState(stateKey, rows))); } catch {} }
+      if (ls) { try { localStorage.setItem(ls, JSON.stringify(decoded)); } catch {} }
     } catch {}
   }, []);
 
@@ -523,17 +628,24 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) break;
         try {
           const res = await apiFetch(`/api/data?table=${encodeURIComponent(table)}`);
-          if (!res.ok || cancelled) continue;
+          if(cancelled)continue;if(!res.ok){if(key==='employees'&&[401,403].includes(res.status)){setState(prev=>({...prev,employees:[]}));try{localStorage.removeItem('hr_employees')}catch{}}continue;}
           const rows = await res.json();
           if (!Array.isArray(rows) || cancelled) continue;
           if (rows.length) {
-            setState(prev => ({ ...prev, [key]: decodeRowsForState(key, rows) } as ERPState));
-            const ls = DATA_BRIDGE[key]?.ls;
-            if (ls) { try { localStorage.setItem(ls, JSON.stringify(decodeRowsForState(key, rows))); } catch {} }
+            const decoded = decodeRowsForState(key, rows) as BridgeRow[];
+            localSigRef.current[key] = rowsSignature(decoded);
+            setState(prev => ({ ...prev, [key]: decoded } as ERPState));
+            const ls2 = DATA_BRIDGE[key]?.ls;
+            if (ls2) { try { localStorage.setItem(ls2, JSON.stringify(decoded)); } catch {} }
           } else {
             const local = (stateRef.current as any)[key];
             if (Array.isArray(local) && local.length) {
-              try { await pushRowsToServer(table, local as BridgeRow[]); } catch {}
+              try {
+                await pushRowsToServer(key, local as BridgeRow[]);
+                // The seed push just synced this table; don't re-push it from
+                // the periodic effect.
+                localSigRef.current[key] = rowsSignature(local as BridgeRow[]);
+              } catch {}
             }
           }
         } catch {}
@@ -567,21 +679,25 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [pullTableFromServer, stateRef.current.loggedIn]);
 
-  // Push local edits up so Admin Panel sees ERP-side changes.
-  const localSigRef = useRef<Record<string, string>>({});
+  // Push local edits up so Admin Panel sees ERP-side changes. Signatures are
+  // content-based (see rowsSignature) and are also recorded on every pull/
+  // seed-push, so server-sourced data is never echoed back up.
   useEffect(() => {
     if (!stateRef.current.loggedIn) return;
+    let running = false;
     const timer = setInterval(async () => {
-      const entries = Object.keys(DATA_BRIDGE);
-      for (const key of entries) {
-        const rows = (stateRef.current as any)[key];
-        if (!Array.isArray(rows) || !rows.length || !getApiToken()) continue;
-        const first = rows[0]; const lastRow = rows[rows.length - 1];
-        const sig = `${rows.length}:${String(first?.id || '')}:${String(lastRow?.id || '')}`;
-        if (localSigRef.current[key] === sig) continue;
-        localSigRef.current[key] = sig;
-        try { await pushRowsToServer(DATA_BRIDGE[key].table, rows as BridgeRow[]); } catch {}
-      }
+      if (running || !getApiToken()) return; // one batch at a time
+      running = true;
+      try {
+        for (const key of Object.keys(DATA_BRIDGE)) {
+          const rows = (stateRef.current as any)[key];
+          if (!Array.isArray(rows) || !rows.length) continue;
+          const sig = rowsSignature(rows as BridgeRow[]);
+          if (localSigRef.current[key] === sig) continue;
+          localSigRef.current[key] = sig;
+          try { await pushRowsToServer(key, rows as BridgeRow[]); } catch {}
+        }
+      } finally { running = false; }
     }, 20000);
     return () => clearInterval(timer);
   }, [pushRowsToServer, stateRef.current.loggedIn]);
@@ -697,6 +813,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       ...s,
       currentUser: sessionUser,
       loggedIn: true,
+      activeModule: moduleFromLocation(window.location) ?? 'dashboard',
+    iframeModule: moduleFromLocation(window.location) ?? 'dashboard',
       auditLogs: [{ time: ts, user: uname, action: 'Login', module: 'System', ip: '127.0.0.1' }, ...s.auditLogs],
     }));
     localStorage.setItem('erpUser', uname);
@@ -732,7 +850,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('erpUserData');
     localStorage.removeItem('erpActiveModule');
     setState(s => ({
-      ...s, currentUser: null, loggedIn: false, activeModule: 'dashboard', mfaPendingUser: null,
+      ...s, currentUser: null, loggedIn: false, activeModule: 'dashboard', iframeModule: 'dashboard', mfaPendingUser: null,
     }));
   }, []);
 
@@ -839,6 +957,21 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       id: reqId,
       history: [addHistory(r.submittedBy, r.submittedName, 'Created', 'Request submitted')],
     } as ERPRequest;
+
+    if (getApiToken()) {
+      // Requests are shared data: every department, approver and the requester
+      // after a reload read them from the server. Persist before showing the
+      // request locally, so a failure is visible and never silently lost.
+      const res = await apiFetch(`${API}/requests`, {
+        method: 'POST',
+        body: JSON.stringify(newReq),
+      });
+      if (!res.ok) {
+        const fail = await res.json().catch(() => null);
+        throw new Error((fail && (fail.error || fail.message)) || `The request could not be submitted (${res.status}).`);
+      }
+    }
+
     if (r.attachments?.length) {
       saveLocalAttachment(reqId, { attachmentData: r.attachments[0].data, attachmentName: r.attachments[0].name, attachmentType: r.attachments[0].type });
     } else if (r.attachmentData) {
@@ -1053,8 +1186,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       });
   }, [state.loggedIn]);
 
-  const addAuditLog = useCallback((entry: Omit<AuditLog, 'time'>) => {
-    const log = { ...entry, time: new Date().toISOString() } as AuditLog;
+  const addAuditLog = useCallback((entry: Omit<AuditLog, 'time' | 'ip'> & { ip?: string }) => {
+    /* The API stamps the real client IP; the browser value is only a fallback. */
+    const log = { ...entry, ip: entry.ip ?? '', time: new Date().toISOString() } as AuditLog;
     apiFetch(`${API}/audit`, { method: 'POST', body: JSON.stringify(log) }).catch(() => {});
     setState(s => {
       const updated = [log, ...s.auditLogs];
@@ -1112,7 +1246,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
 
   const addTask = useCallback((t: Omit<ProjectTask, 'id'>) => {
     setState(s => {
-      const id = `TSK-${String(s.taskSeq + 1).padStart(3, '0')}`;
+      const id = 'TSK-' + crypto.randomUUID();
       return { ...s, projectTasks: [...s.projectTasks, { ...t, id }], taskSeq: s.taskSeq + 1 };
     });
   }, []);
@@ -1196,8 +1330,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteLPO = useCallback((id: string) => {
+    const all = stateRef.current.lpoData;
+    const row = all.find(x => x.id === id);
+    const rest = all.filter(x => x.id !== id);
     setState(s => ({ ...s, lpoData: s.lpoData.filter(x => x.id !== id) }));
-  }, []);
+    try { localStorage.setItem('fin_lpos_v2', JSON.stringify(rest)); } catch {}
+    if (row) void tombstoneRow('lpoData', row as unknown as BridgeRow);
+  }, [tombstoneRow]);
 
   const updateBudget = useCallback((dept: string, budget: number) => {
     setState(s => ({ ...s, budgetData: s.budgetData.map(x => x.dept === dept ? { ...x, budget } : x) }));
@@ -1222,8 +1361,16 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     setState(s => ({ ...s, employees: s.employees.map(x => x.id === id ? { ...x, ...e } : x) }));
   }, []);
 
-  const setEmployees = useCallback((emps: Employee[]) => {
-    setState(s => ({ ...s, employees: emps }));
+  /**
+   * The one employee master. HR's register edits it in place, so the setter
+   * takes the same updater form React does — a screen that adds an employee
+   * while a server pull is in flight must not write over the pulled list.
+   */
+  const setEmployees = useCallback((emps: Employee[] | ((prev: Employee[]) => Employee[])) => {
+    setState(s => ({
+      ...s,
+      employees: typeof emps === 'function' ? (emps as (prev: Employee[]) => Employee[])(s.employees) : emps,
+    }));
   }, []);
 
   const addHRRequest = useCallback((r: Omit<HRRequest, 'id'>) => {
@@ -1377,7 +1524,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
         employees: 'hr_employees',
         assets: 'ast_assets',
         lpoData: 'fin_lpos_v2',
-        budgetData: 'fin_budgets_v2',
+        budgetData: 'erp_budget_data_v1',
         projects: 'prj_projects',
         permits: 'svc_permits',
         courses: 'trn_courses',
@@ -1390,8 +1537,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       }
       return { ...s, [key]: data } as ERPState;
     });
-    const bridge = DATA_BRIDGE[key];
-    if (bridge) pushRowsToServer(bridge.table, data as BridgeRow[]);
+    if (DATA_BRIDGE[key]) {
+      pushRowsToServer(key, data as BridgeRow[]);
+      localSigRef.current[key] = rowsSignature(data as BridgeRow[]);
+    }
   }, [pushRowsToServer]);
 
   // Load shared files from localStorage on mount
@@ -1463,6 +1612,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       addUser, updateUser,
       addPermit, updatePermit, deletePermit,
       addProject, updateProject, deleteProject,
+      refreshProjectTasks: () => pullTableFromServer('projectTasks', 'project_tasks'),
       addTask, updateTask, deleteTask,
       addCost, updateCost, deleteCost, addApproval, addActivity, addReview,
     addChangeRequest, updateChangeRequest,

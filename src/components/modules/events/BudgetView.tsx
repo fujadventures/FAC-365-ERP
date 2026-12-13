@@ -139,7 +139,7 @@ export default function BudgetView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Budget</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Historic budget lines. Event money is planned, committed and spent in Event Finance, so the event keeps one financial summary.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Historic budget lines. Event money is planned, committed and spent in Event Finance, so the event keeps one financial summary.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -162,7 +162,7 @@ export default function BudgetView() {
         <Kpi label="Budget lines" value={ds.rows.length} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 320px', gap: 12 }}>
+      <div className="split-panel" style={{ ['--rail']: '320px' } as React.CSSProperties}>
         <div>
           <Toolbar>
             <select className="form-select" style={{ maxWidth: 280 }} value={eventFilter} onChange={e => setEventFilter(e.target.value)}>
@@ -188,9 +188,9 @@ export default function BudgetView() {
                   {rows.length === 0 && <EmptyRow colSpan={8} msg="No budget lines yet." />}
                   {rows.map(b => (
                     <tr key={b.id}>
-                      <td style={tdStyle}><strong>{b.budgetNo}</strong><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{b.budgetOwner || '—'}</div></td>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{b.eventTitle || eventTitle(b.eventId)}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{b.category}</div></td>
-                      <td style={tdStyle}>{formatMoney(Number(b.revised) || Number(b.planned) || 0)}{Number(b.revised) > 0 && <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>orig. {formatMoney(Number(b.planned) || 0)}</div>}</td>
+                      <td style={tdStyle}><strong>{b.budgetNo}</strong><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{b.budgetOwner || '—'}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{b.eventTitle || eventTitle(b.eventId)}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{b.category}</div></td>
+                      <td style={tdStyle}>{formatMoney(Number(b.revised) || Number(b.planned) || 0)}{Number(b.revised) > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>orig. {formatMoney(Number(b.planned) || 0)}</div>}</td>
                       <td style={tdStyle}>{formatMoney(Number(b.committed) || 0)}</td>
                       <td style={tdStyle}>{formatMoney(Number(b.actual) || 0)}</td>
                       <td style={tdStyle}>{formatMoney(Number(b.paid) || 0)}</td>
@@ -200,8 +200,8 @@ export default function BudgetView() {
                             the time. Changing event money happens in Event
                             Finance, against the Finance budget it was drawn
                             from, so nothing here is editable. */}
-                        <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>History only</span>
-                        {b.revisionReason && <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 2 }}>Revision: {b.revisionReason}</div>}
+                        <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>History only</span>
+                        {b.revisionReason && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Revision: {b.revisionReason}</div>}
                       </td>
                     </tr>
                   ))}
@@ -213,7 +213,7 @@ export default function BudgetView() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Panel title="Plan vs actual by category">
-            {byCategory.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No budget data.</div> : byCategory.map(([cat, v]) => (
+            {byCategory.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No budget data.</div> : byCategory.map(([cat, v]) => (
               <div key={cat} style={{ marginBottom: 6 }}>
                 <BarRow label={cat} value={v.planned} max={maxCat} color="#005172" />
                 <BarRow label="" value={v.actual} max={maxCat} color="#A85622" />
@@ -221,7 +221,7 @@ export default function BudgetView() {
             ))}
           </Panel>
           <Panel title="Expense linkage" action={`${expenses.rows.length} expense(s)`}>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               Actual spend is reconciled against recorded expenses by event and category.
               {rows.length > 0 && <div style={{ marginTop: 6 }}>
                 Lines with linked expenses: <strong>{rows.filter(b => linkedExpenses(b).length > 0).length}</strong>

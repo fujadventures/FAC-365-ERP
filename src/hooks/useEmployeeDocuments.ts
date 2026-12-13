@@ -35,13 +35,13 @@ export function useEmployeeDocuments(reloadKey?: unknown) {
         setDocuments(Array.isArray(data) ? (data as EmployeeDocument[]) : []);
       }
     } catch {
-      if (mounted.current) setError('Could not reach the document service.');
+      if (mounted.current){setDocuments([]);setError('Could not reach the document service.');}
     } finally {
       if (mounted.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void reload(); }, [reload, reloadKey]);
+  useEffect(() => {setDocuments([]);void reload(); }, [reload, reloadKey]);
 
   return { documents, setDocuments, loading, error, reload };
 }

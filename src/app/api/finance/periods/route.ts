@@ -1,10 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import {authenticateFinance as authenticate,authenticateFinanceCsrf as authenticateCsrf} from '@/lib/finance-access';
+import { closeChecklist } from '@/lib/finance-close';
+import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import {
-  rows, num, str, newId, nowIso, findAccountByCode, postJournalEntry, GL_DEFAULTS,
-  type SqlJsDatabase, type FiscalPeriodRow, type ChartOfAccountRow, type JournalEntryRow,
+  rows, num, str, newId, nowIso, findAccountByCode, postingLedgers, postJournalEntry, GL_DEFAULTS,
+  type SqlJsDatabase, type FiscalPeriodRow, type JournalEntryRow,
 } from '@/lib/finance-store';
+
+function closeEvidence(db: SqlJsDatabase, period: FiscalPeriodRow) {
+  const count = (sql: string, dates: string[]) => Number(db.exec(sql, dates)[0].values[0][0]);
+  const dates = [period.startDate, period.endDate];
+  return {
+    bank: count("SELECT COUNT(*) FROM statement_lines WHERE date <= ? AND COALESCE(reconciled, 0) = 0", [period.endDate]),
+    supplierInvoices: count("SELECT COUNT(*) FROM supplier_invoices WHERE date <= ? AND status IN ('Submitted', 'Approved', 'Partial', 'Overdue')", [period.endDate]),
+    customerInvoices: count("SELECT COUNT(*) FROM customer_invoices WHERE date <= ? AND status IN ('Sent', 'Partial', 'Overdue')", [period.endDate]),
+    depreciationDrafts: count("SELECT COUNT(*) FROM depreciation_runs WHERE periodEnd BETWEEN ? AND ? AND status = 'Draft'", dates),
+    depreciationPosted: count("SELECT COUNT(*) FROM depreciation_runs WHERE periodEnd BETWEEN ? AND ? AND status = 'Posted'", dates),
+    journalDrafts: count("SELECT COUNT(*) FROM journal_entries WHERE date BETWEEN ? AND ? AND status = 'Draft'", dates),
+  };
+}
+
+function closeBlocker(evidence: ReturnType<typeof closeEvidence>) {
+  if (evidence.bank) return 'Reconcile the unmatched bank statement lines through this period end before closing.';
+  if (evidence.depreciationDrafts) return 'Resolve the draft depreciation runs dated in this period before closing.';
+  if (evidence.journalDrafts) return 'Review the draft journals dated in this period before closing.';
+  return '';
+}
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
@@ -13,7 +35,13 @@ export async function GET(req: NextRequest) {
   const db = await getDb();
   const list = rows<FiscalPeriodRow>(db, 'fiscal_periods');
   list.sort((a, b) => str(b.startDate).localeCompare(str(a.startDate)));
-  return NextResponse.json(list);
+  const checks = rows<{ periodId: string; task: string; checkedBy: string; checkedAt: string }>(db, 'finance_close_checklist');
+  const canViewEvidence = auth.user.dept === 'Finance' || canProcessPurchase(auth.user);
+  return NextResponse.json(list.map(period => ({
+    ...period,
+    checklist: checks.filter(check => check.periodId === period.id),
+    evidence: canViewEvidence && period.status === 'Open' ? closeEvidence(db, period) : undefined,
+  })));
 }
 
 /**
@@ -25,6 +53,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canProcessPurchase(auth.user)) return NextResponse.json({ error: 'Only a Finance manager or administrator can manage period close.' }, { status: 403 });
 
   try {
     const body = await req.json();
@@ -59,6 +88,20 @@ export async function POST(req: NextRequest) {
     const period = rows<FiscalPeriodRow>(db, 'fiscal_periods').find(p => str(p.id) === periodId);
     if (!period) return NextResponse.json({ error: 'Period not found' }, { status: 404 });
 
+    if (action === 'check') {
+      const task = closeChecklist.find(item => item.id === body.task);
+      if (!task || typeof body.checked !== 'boolean') return NextResponse.json({ error: 'Invalid checklist change.' }, { status: 400 });
+      if (period.status !== 'Open') return NextResponse.json({ error: 'Only open periods can be reviewed.' }, { status: 409 });
+      const id = periodId + ':' + task.id;
+      if (body.checked) {
+        if (!upsert(db, 'finance_close_checklist', { id, periodId, task: task.id, checkedBy: auth.username, checkedAt: nowIso() })) {
+          return NextResponse.json({ error: 'Could not save the checklist.' }, { status: 500 });
+        }
+      } else db.run('DELETE FROM finance_close_checklist WHERE id = ?', [id]);
+      saveDb();
+      return NextResponse.json({ success: true });
+    }
+
     if (action === 'reopen') {
       if (str(period.status) !== 'Closed') {
         return NextResponse.json({ error: 'Only Closed periods can be reopened' }, { status: 409 });
@@ -70,6 +113,7 @@ export async function POST(req: NextRequest) {
         db.run(`UPDATE journal_entries SET status = 'Reversed' WHERE id = ?`, [closingJe]);
       }
       db.run(`UPDATE fiscal_periods SET status = 'Open', closedAt = '', closedBy = '', journalEntryId = '' WHERE id = ?`, [periodId]);
+      db.run('DELETE FROM finance_close_checklist WHERE periodId = ?', [periodId]);
       saveDb();
       return NextResponse.json({ success: true, status: 'Open' });
     }
@@ -77,6 +121,24 @@ export async function POST(req: NextRequest) {
     if (action === 'close') {
       if (str(period.status) !== 'Open') {
         return NextResponse.json({ error: 'Only Open periods can be closed' }, { status: 409 });
+      }
+
+      const confirmed = rows<{ periodId: string; task: string }>(db, 'finance_close_checklist')
+        .filter(check => check.periodId === periodId);
+      if (closeChecklist.some(task => !confirmed.some(check => check.task === task.id))) {
+        return NextResponse.json({ error: 'Complete all four month-end checks before closing.' }, { status: 409 });
+      }
+      const blocker = closeBlocker(closeEvidence(db, period));
+      if (blocker) return NextResponse.json({ error: blocker }, { status: 409 });
+      const lock = () => db.run(
+        "UPDATE fiscal_periods SET status = 'Closed', closedAt = ?, closedBy = ? WHERE id = ?",
+        [nowIso(), auth.username, periodId],
+      );
+      // Month and quarter close lock posting. Only year-end rolls income into retained earnings.
+      if (!/year|annual/i.test(period.periodType)) {
+        lock();
+        saveDb();
+        return NextResponse.json({ success: true, status: 'Closed' });
       }
 
       // Build a retained-earnings roll-forward: Dr every Revenue account for the
@@ -89,7 +151,7 @@ export async function POST(req: NextRequest) {
           { status: 400 });
       }
 
-      const accounts = rows<ChartOfAccountRow>(db, 'chart_of_accounts');
+      const accounts = postingLedgers(db);
       const entries = rows<JournalEntryRow>(db, 'journal_entries')
         .filter(e => str(e.status) === 'Posted')
         // Skip prior closing entries: re-closing after a reopen must see the
@@ -120,16 +182,17 @@ export async function POST(req: NextRequest) {
         const net = Math.round((mv.credit - mv.debit) * 100) / 100; // credit-positive
         if (type === 'Revenue' && net !== 0) {
           totalRevenue = Math.round((totalRevenue + net) * 100) / 100;
-          jeLines.push({ accountId: acctId, debit: net, credit: 0, description: `Close revenue ${str(acct.code)}` });
+          jeLines.push({ accountId: acctId, debit: Math.max(0, net), credit: Math.max(0, -net), description: `Close revenue ${str(acct.code)}` });
         }
         if (type === 'Expense' && net !== 0) {
           totalExpense = Math.round((totalExpense - net) * 100) / 100; // expense net is debit-positive
-          jeLines.push({ accountId: acctId, debit: 0, credit: -net, description: `Close expense ${str(acct.code)}` });
+          jeLines.push({ accountId: acctId, debit: Math.max(0, net), credit: Math.max(0, -net), description: `Close expense ${str(acct.code)}` });
         }
       }
 
       if (!jeLines.length) {
-        return NextResponse.json({ error: 'No revenue/expense movements in this period' }, { status: 400 });
+        lock(); saveDb();
+        return NextResponse.json({ success: true, status: 'Closed', netProfit: 0 });
       }
 
       const netProfit = Math.round((totalRevenue - totalExpense) * 100) / 100;

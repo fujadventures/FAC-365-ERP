@@ -79,8 +79,8 @@ function AppsSection(): React.ReactElement {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <input className="form-input" style={{ width: 180, fontSize: 11, padding: '4px 8px' }} placeholder="Search applications…" value={q} onChange={e => setQ(e.target.value)} />
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={fType} onChange={e => setFType(e.target.value)}>
+          <input className="form-input" style={{ width: 180, fontSize: 12, padding: '4px 8px' }} placeholder="Search applications…" value={q} onChange={e => setQ(e.target.value)} />
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={fType} onChange={e => setFType(e.target.value)}>
             <option value="">All Types</option>{IT_APP_TYPES.map(t => <option key={t}>{t}</option>)}
           </select>
         </div>
@@ -101,13 +101,13 @@ function AppsSection(): React.ReactElement {
         </tr></thead>
         <tbody>{filtered.slice(pg.skip, pg.skip + pg.size).map(a => (
           <tr key={a.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(a.id)}>
-            <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 9, marginRight: 6 }}>{a.appNo}</span>{a.name}</td>
+            <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12, marginRight: 6 }}>{a.appNo}</span>{a.name}</td>
             <td style={tdStyle}>{a.appType}</td>
             <td style={tdStyle}>{a.businessOwner}{a.technicalOwner ? ` · ${a.technicalOwner}` : ''}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}>{a.environment}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: a.criticality === 'Critical' ? '#A32A22' : a.criticality === 'High' ? '#C46A35' : '#475569', fontWeight: 700 }}>{a.criticality}</span></td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={a.serviceStatus} /></td>
-            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: a.contractExpiry && (daysUntil(a.contractExpiry) || 999) < 60 ? '#A32A22' : undefined }}>
+            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: a.contractExpiry && (daysUntil(a.contractExpiry) || 999) < 60 ? '#A32A22' : undefined }}>
               {a.contractExpiry ? `${a.contractExpiry}${(daysUntil(a.contractExpiry) || 999) < 60 && (daysUntil(a.contractExpiry) || 999) > 0 ? ` (${daysUntil(a.contractExpiry)}d)` : ''}` : '—'}
             </td>
           </tr>
@@ -122,7 +122,7 @@ function AppsSection(): React.ReactElement {
               <strong>{sel.appNo} — {sel.name}</strong>
               <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelId(null)}>✕</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 11.5 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12 }}>
               <span style={{ color: 'var(--text-sub)' }}>Type / Env:</span><span>{sel.appType} · {sel.environment}{sel.hosting ? ` (${sel.hosting})` : ''}</span>
               <span style={{ color: 'var(--text-sub)' }}>Owners:</span><span>Business {sel.businessOwner || '—'} · Technical {sel.technicalOwner || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Supplier:</span><span>{sel.supplier || '—'}</span>
@@ -132,15 +132,15 @@ function AppsSection(): React.ReactElement {
               <span style={{ color: 'var(--text-sub)' }}>Notes:</span><span>{sel.notes || '—'}</span>
             </div>
             <div style={{ marginTop: 10 }}>
-              <strong style={{ fontSize: 11 }}>Related records</strong>
-              <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginTop: 4 }}>
+              <strong style={{ fontSize: 12 }}>Related records</strong>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
                 Releases: {relatedReleases.map(r => r.releaseNo).join(', ') || 'none'} ·
                 Tickets mentioning this app: {relatedTickets.map(t => t.id).join(', ') || 'none'}
               </div>
             </div>
             {it.isItAdmin && (
               <div style={{ display: 'flex', gap: 4, marginTop: 10, flexWrap: 'wrap' }}>
-                {APP_STATUSES.map(s => <button key={s} className={`btn-sm ${sel.serviceStatus === s ? 'btn-primary' : 'btn-ghost'}`} style={{ fontSize: 9 }}
+                {APP_STATUSES.map(s => <button key={s} className={`btn-sm ${sel.serviceStatus === s ? 'btn-primary' : 'btn-ghost'}`} style={{ fontSize: 12 }}
                   onClick={() => { ds.mutateField(sel.id, { serviceStatus: s }); it.audit('app status', 'it_applications', sel.appNo, s); }}>{s}</button>)}
               </div>
             )}
@@ -215,7 +215,7 @@ function IntegrationsSection(): React.ReactElement {
   const rows = ds.rows;
   return (
     <div>
-      <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 10 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
         Connection health is shown only from recorded sync status — the module never invents results. Credentials are never displayed.
       </div>
       <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -226,16 +226,16 @@ function IntegrationsSection(): React.ReactElement {
         </tr></thead>
         <tbody>{rows.map(r => (
           <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
-            <td style={{ ...tdStyle, fontWeight: 600 }}>{r.name}{r.notes ? <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{r.notes}</div> : null}</td>
+            <td style={{ ...tdStyle, fontWeight: 600 }}>{r.name}{r.notes ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.notes}</div> : null}</td>
             <td style={tdStyle}>{r.sourceSystem || '—'} → {r.destSystem || '—'}</td>
             <td style={tdStyle}>{r.owner || '—'}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status || 'Not Configured'} /></td>
-            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>
-              {r.apiKey ? <span className="badge" style={{ background: '#E2E8F0', color: '#334155', fontSize: 9 }} title="Credential is stored server-side and intentionally hidden">🔒 Configured</span>
-                : <span className="badge badge-gray" style={{ fontSize: 9 }}>No credential</span>}
+            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
+              {r.apiKey ? <span className="badge" style={{ background: 'var(--fac-line)', color: '#334155', fontSize: 12 }} title="Credential is stored server-side and intentionally hidden">🔒 Configured</span>
+                : <span className="badge badge-gray" style={{ fontSize: 12 }}>No credential</span>}
             </td>
-            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{r.lastSync || 'never'}</td>
-            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10, color: r.lastError ? '#A32A22' : undefined }}>{r.lastError || '—'}</td>
+            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.lastSync || 'never'}</td>
+            <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: r.lastError ? '#A32A22' : undefined }}>{r.lastError || '—'}</td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -319,7 +319,7 @@ function ReleasesSection(): React.ReactElement {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Development → Testing → Staging → Production. Production deployments require an approved change reference.</div>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Development → Testing → Staging → Production. Production deployments require an approved change reference.</div>
         {it.isItAdmin && <button className="btn-primary" onClick={() => setShowForm(true)}>+ New Release</button>}
       </div>
       {IT_ENVIRONMENTS.map(env => {
@@ -341,17 +341,17 @@ function ReleasesSection(): React.ReactElement {
                     <td style={{ ...tdStyle, fontWeight: 600 }}>{r.releaseNo}</td>
                     <td style={tdStyle}>{app?.name || r.appRef}</td>
                     <td style={tdStyle}>v{r.version}</td>
-                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{r.deployWindow || '—'}</td>
-                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{r.changeRef || <span style={{ color: r.env === 'Production' ? '#A32A22' : 'var(--text-sub)' }}>{r.env === 'Production' ? '⚠ required' : '—'}</span>}</td>
+                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.deployWindow || '—'}</td>
+                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.changeRef || <span style={{ color: r.env === 'Production' ? '#A32A22' : 'var(--text-sub)' }}>{r.env === 'Production' ? '⚠ required' : '—'}</span>}</td>
                     <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status} /></td>
                     <td style={{ ...tdStyle, textAlign: 'center' }}>
                       {it.isItAdmin && r.status !== 'Deployed' && (
                         <div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
-                          {r.status === 'Draft' && <button className="btn-sm" style={{ fontSize: 9 }} onClick={() => setStatus(r, 'Approved')}>Approve</button>}
-                          {r.status === 'Approved' && <button className="btn-sm" style={{ fontSize: 9, background: '#2E6B4F', color: '#fff' }} onClick={() => setStatus(r, 'Deployed')}>Deploy</button>}
+                          {r.status === 'Draft' && <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => setStatus(r, 'Approved')}>Approve</button>}
+                          {r.status === 'Approved' && <button className="btn-sm" style={{ fontSize: 12, background: '#2E6B4F', color: '#fff' }} onClick={() => setStatus(r, 'Deployed')}>Deploy</button>}
                         </div>
                       )}
-                      {r.status === 'Deployed' && <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>by {r.deployedBy} · {r.deployedDate}</span>}
+                      {r.status === 'Deployed' && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>by {r.deployedBy} · {r.deployedDate}</span>}
                     </td>
                   </tr>
                 );

@@ -1,7 +1,9 @@
+import { issueDocumentNumber } from '@/lib/document-number';
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
-import { rows, num, str, newId, today, nowIso, type SupplierPaymentRow } from '@/lib/finance-store';
+import { rows, str, newId, today, nowIso, type BankAccountRow, type SupplierPaymentRow, type SupplierRow } from '@/lib/finance-store';
+import { round2 } from '@/lib/accounting';
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
@@ -28,19 +30,39 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    if (!body.supplierId || !Number(body.amount)) {
-      return NextResponse.json({ error: 'supplierId and amount required' }, { status: 400 });
+    const amount = round2(Number(body.amount));
+    const date = String(body.date || today());
+    const parsedDate = new Date(date + 'T00:00:00Z');
+    if (!body.supplierId || !Number.isFinite(amount) || amount <= 0 ||
+      !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      return NextResponse.json({ error: 'Select a supplier and enter a valid date and positive payment amount.' }, { status: 400 });
     }
 
     const db = await getDb();
+    if (!rows<SupplierRow>(db, 'suppliers').some(supplier => supplier.id === body.supplierId)) {
+      return NextResponse.json({ error: 'Supplier not found.' }, { status: 404 });
+    }
+    if (body.bankAccountId && !rows<BankAccountRow>(db, 'bank_accounts').some(bank =>
+      bank.id === body.bankAccountId && !!bank.glAccountId && Number(bank.isActive) === 1)) {
+      return NextResponse.json({ error: 'Select an active bank account linked to the ledger.' }, { status: 400 });
+    }
+    const method=String(body.paymentMethod||'Cash');
+    if(method!=='Cash'&&!body.bankAccountId)return NextResponse.json({error:'Select the payment bank account.'},{status:400});
+    if(body.paymentId){
+      const existing=rows<SupplierPaymentRow>(db,'supplier_payments').find(p=>p.id===body.paymentId);
+      if(existing){
+        if(existing.supplierId!==body.supplierId||Number(existing.amount)!==amount)return NextResponse.json({error:'Payment reference already used with different details.'},{status:409});
+        return NextResponse.json({success:true,payment:existing});
+      }
+    }
     const now = nowIso();
-    const seq = rows<SupplierPaymentRow>(db, 'supplier_payments').length + 1;
+    const id = String(body.paymentId || newId('APPAY'));
     const payment = {
-      id: newId('APPAY'),
-      paymentNo: `APP-${String(seq).padStart(4, '0')}`,
+      id,
+      paymentNo: issueDocumentNumber(db, 'PV', date, 'supplier-payment:' + id),
       supplierId: String(body.supplierId),
-      date: String(body.date || today()),
-      amount: Math.round((Number(body.amount) || 0) * 100) / 100,
+      date,
+      amount,
       currency: String(body.currency || 'AED'),
       paymentMethod: String(body.paymentMethod || 'Bank Transfer'),
       bankAccountId: String(body.bankAccountId || ''),
@@ -50,7 +72,7 @@ export async function POST(req: NextRequest) {
       createdBy: auth.user.username,
       createdAt: now,
     };
-    upsert(db, 'supplier_payments', payment);
+    if (!upsert(db, 'supplier_payments', payment)) return NextResponse.json({ error: 'Payment could not be saved.' }, { status: 500 });
     saveDb();
     return NextResponse.json({ success: true, payment }, { status: 201 });
   } catch {

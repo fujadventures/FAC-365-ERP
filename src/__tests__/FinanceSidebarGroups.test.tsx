@@ -1,4 +1,4 @@
-import React from 'react';import {render,screen,fireEvent,cleanup,act} from '@testing-library/react';import {describe,it,expect,vi,afterEach} from 'vitest';import {useERP} from '@/context/ERPContext';import {Sidebar} from '@/components/layout/Sidebar';import {navigateTo} from '@/lib/erp-routes';import {FINANCE_VIEWS,FINANCE_VIEW_GROUPS,financeViewHref} from '@/data/finance-navigation';import {createMockERPContext,mockManagerUser} from './mocks/ERPContextMock';
+﻿import React from 'react';import {render,screen,fireEvent,cleanup,act} from '@testing-library/react';import {describe,it,expect,vi,afterEach} from 'vitest';import {useERP} from '@/context/ERPContext';import {Sidebar} from '@/components/layout/Sidebar';import {navigateTo} from '@/lib/erp-routes';import {FINANCE_VIEWS,FINANCE_VIEW_GROUPS,financeViewHref} from '@/data/finance-navigation';import {createMockERPContext,mockManagerUser} from './mocks/ERPContextMock';
 vi.mock('@/context/ERPContext',()=>({useERP:vi.fn()}));vi.mock('@/lib/api-client',()=>({apiFetch:vi.fn(async()=>({ok:true,json:async()=>({ok:true,modules:[{id:'finance'}]})}))}));
 const store=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k)||null,setItem:(k:string,v:string)=>store.set(k,v),removeItem:(k:string)=>store.delete(k)});
 function renderAt(path:string){window.history.pushState({},'',path);(useERP as any).mockReturnValue(createMockERPContext({currentUser:{...mockManagerUser,dept:'Finance'}}));return render(<Sidebar/>);}
@@ -12,10 +12,10 @@ describe('Finance flat workspace menu',()=>{afterEach(()=>{cleanup();store.clear
    const labels = [...screen.getByRole('navigation', { name: 'Finance & Accounts menu' }).querySelectorAll('a')]
      .slice(1).map(link => link.textContent?.trim());
    expect(labels).toEqual([
-     'Budgets', 'Receipts', 'Payments', 'Purchase Invoice', 'LPO Ledger', 'LPO Documents',
-     'Accounting', 'Event Finance', 'Project Budgets', 'Finance Requests', 'Petty Cash', 'Purchase Requests',
+     'My Approvals', 'Budgets', 'Receipts', 'Payments', 'Purchase Invoice', 'LPO Ledger', 'LPO Documents',
+     'Accounting', 'Event Finance', 'Project Budgets', 'Requests', 'Petty Cash', 'Purchase Requests',
      'Contra Entries', 'Sales Invoice', 'Journal Entries', 'Procurement', 'Receivables',
-     'Payables', 'VAT Compliance', 'Banking', 'Statements', 'Fixed Assets', 'Calendar', 'Activity Log',
+     'Payables', 'Suppliers', 'VAT Compliance', 'Banking', 'Statements', 'Fixed Assets', 'Calendar', 'Activity Log',
    ]);
  });
  it('filters the current workspace without removing its routes',()=>{renderAt('/finance');fireEvent.change(screen.getByRole('searchbox'),{target:{value:'Banking'}});expect(screen.getByRole('link',{name:'Banking'})).toBeInTheDocument();fireEvent.change(screen.getByRole('searchbox'),{target:{value:''}});expect(screen.getByRole('link',{name:'Petty Cash'})).toBeInTheDocument()});

@@ -1,0 +1,48 @@
+/* Projects dashboard — the parts of design-mockups/prototype/06-Projects.html that HR does not have.
+   Shares the .hrp port (../hr/hr-prototype.css) for header, tiles, panels, lists and budget. */
+#content .hrp.prj .r14{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+#content .hrp.prj .r12{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+#content .hrp.prj .r1{grid-template-columns:minmax(0,1fr)}
+
+/* Segmented control */
+#content .hrp.prj .seg{display:inline-flex;padding:4px;gap:3px;border-radius:14px;background:linear-gradient(180deg,rgba(37,37,37,.10),rgba(37,37,37,.04));box-shadow:inset 0 2px 4px rgba(37,37,37,.12)}
+#content .hrp.prj .seg button{height:32px!important;min-height:32px;padding:0 14px!important;border:0!important;border-radius:11px!important;background:transparent!important;color:#4d4747!important;font-size:13px!important;font-weight:500!important;font-family:inherit!important;cursor:pointer;box-shadow:none!important;transition:background-color .15s,color .15s}
+#content .hrp.prj .seg button:hover{color:var(--ink)!important;background:rgba(255,255,255,.55)!important}
+#content .hrp.prj .seg button.on{color:#fff!important;font-weight:700!important;background:linear-gradient(180deg,var(--ocean-xl) 0%,var(--ocean-lt) 14%,var(--ocean) 60%,var(--ocean-dk) 100%)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 14px -6px rgba(0,77,114,.7)!important}
+#content .hrp.prj .seg button:focus-visible{outline:2px solid var(--ocean);outline-offset:2px}
+
+/* Timeline */
+#content .hrp.prj .tl{display:grid;grid-template-columns:200px minmax(0,1fr) 90px;gap:0 14px;font-size:13px;align-items:center;position:relative}
+#content .hrp.prj .tl .rw{display:contents}
+#content .hrp.prj .tl .mo{display:grid;grid-template-columns:repeat(6,1fr);color:#7b7474;font-size:12px;border-bottom:1px solid #ECE9E1;padding-bottom:8px}
+#content .hrp.prj .tl .nm{padding:12px 0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:start;color:inherit;font-size:13px;font-family:inherit;cursor:pointer}
+#content .hrp.prj .tl .nm:hover{color:var(--ocean)}
+#content .hrp.prj .tl .nm:focus-visible{outline:2px solid var(--ocean);outline-offset:2px;border-radius:4px}
+#content .hrp.prj .tl .tr{position:relative;height:40px;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/6 - 1px),#F0EEE7 calc(100%/6 - 1px),#F0EEE7 calc(100%/6))}
+#content .hrp.prj .tl .bar{position:absolute;top:9px;height:22px;border-radius:7px;overflow:hidden}
+#content .hrp.prj .tl .bar i{display:block;height:100%}
+#content .hrp.prj .tl .pc{position:absolute;top:11px;font-size:12px;font-weight:600;white-space:nowrap;line-height:18px;padding:0 4px;border-radius:5px;background:var(--hrp-card);z-index:1}
+#content .hrp.prj .tl .now{position:absolute;top:24px;bottom:0;left:calc(214px + (100% - 318px) * var(--p));border-left:2px dashed var(--sun);pointer-events:none}
+#content .hrp.prj .tl .now span{position:absolute;top:-22px;left:-18px;background:var(--sun);color:#fff;font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;white-space:nowrap}
+
+/* Weekly bars */
+#content .hrp.prj .lg i.sq{border-radius:3px}
+
+body.dark #content .hrp.prj .seg{background:rgba(255,255,255,.06);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+body.dark #content .hrp.prj .seg button{color:#D8D2C8!important}
+body.dark #content .hrp.prj .seg button:hover{background:rgba(255,255,255,.08)!important}
+body.dark #content .hrp.prj .tl .mo{color:#B8B0B0;border-color:rgba(255,255,255,.10)}
+body.dark #content .hrp.prj .tl .tr{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/6 - 1px),rgba(255,255,255,.07) calc(100%/6 - 1px),rgba(255,255,255,.07) calc(100%/6))}
+body.dark #content .hrp.prj .tl .nm:hover{color:#6FB3D6}
+
+@media (max-width:1280px){#content .hrp.prj .tl{grid-template-columns:150px minmax(0,1fr) 84px}#content .hrp.prj .tl .now{left:calc(164px + (100% - 262px) * var(--p))}}
+@media (max-width:900px){#content .hrp.prj :is(.r14,.r12){grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){
+  #content .hrp.prj .tl{display:block}
+  #content .hrp.prj .tl .rw.hd{display:none}
+  #content .hrp.prj .tl .rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center}
+  #content .hrp.prj .tl .rw .tr{grid-column:1 / -1;order:3;height:34px;margin-bottom:6px}
+  #content .hrp.prj .tl .now{display:none}
+  #content .hrp.prj .ph{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){#content .hrp.prj .seg button{transition:none}}

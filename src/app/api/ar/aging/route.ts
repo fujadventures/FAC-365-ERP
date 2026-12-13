@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth';
+import { authenticateFinance as authenticate } from '@/lib/finance-access';
 import { getDb } from '@/lib/db';
 import { rows, num, str, type InvoiceRow, type CustomerRow, type ReceiptAllocationRow } from '@/lib/finance-store';
 

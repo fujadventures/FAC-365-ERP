@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rate-limiter';
 import { getDb, queryAll, queryById } from '@/lib/db';
 import { createOrUpdate, bumpDataStamp } from '@/app/api/sync/store';
 import { writeAudit } from '@/lib/audit-store';
@@ -115,6 +116,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (!checkRateLimit(`hr-doc-upload:${auth.username.toLowerCase()}:${ip}`, 30, 60000)) {
+    return NextResponse.json({ error: 'Too many upload requests. Try again in 1 minute.' }, { status: 429 });
+  }
   if (!canManageEmployeeDocs(auth.user)) {
     return NextResponse.json(
       { error: 'Only HR administrators and authorised HR officers can add employee documents.' },

@@ -80,22 +80,22 @@ export default function SurveyReportPanel({ surveys, responses }: { surveys: Sur
     <button
       onClick={() => openReport(mode, true)}
       disabled={building || downloading}
-      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 12, border: '1px solid var(--border)', background: '#fff', cursor: 'pointer', textAlign: 'left', transition: 'all .15s', width: '100%', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}
+      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 14, border: '1px solid var(--border)', background: '#fff', cursor: 'pointer', textAlign: 'left', transition: 'all .15s', width: '100%', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}
       onMouseEnter={e => { e.currentTarget.style.borderColor = '#005172'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
       onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; }}
     >
-      <div style={{ width: 42, height: 42, borderRadius: 11, background: 'linear-gradient(150deg,#005172,#0B6E90)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flex: 'none' }}>{icon}</div>
+      <div style={{ width: 42, height: 42, borderRadius: 10, background: 'linear-gradient(150deg,#005172,#0B6E90)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flex: 'none' }}>{icon}</div>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-main)' }}>{label}</div>
-        <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{desc}</div>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{desc}</div>
       </div>
-      <div style={{ fontSize: 11, color: '#005172', fontWeight: 700 }}>PDF ⤓</div>
+      <div style={{ fontSize: 12, color: 'var(--fac-primary)', fontWeight: 700 }}>PDF ⤓</div>
     </button>
   );
 
   const field = (label: string, children: ReactNode) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 5, flex: '1 1 220px' }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-sub)' }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)' }}>{label}</span>
       {children}
     </label>
   );
@@ -108,13 +108,13 @@ export default function SurveyReportPanel({ surveys, responses }: { surveys: Sur
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div>
-          <div style={{ fontSize: 20, fontWeight: 900, color: '#005172', letterSpacing: '-.3px' }}>Premium PDF Report Studio</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--fac-primary)', letterSpacing: '-.3px' }}>Premium PDF Report Studio</div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>Generate executive, branded PDF reports from live survey submissions.</div>
         </div>
         <button
           onClick={() => openReport(data?.mode === 'detailed' || data?.mode === 'exec' ? data.mode : 'full', false)}
           disabled={building || downloading}
-          style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 12, border: 'none', cursor: 'pointer', color: '#fff', fontWeight: 800, fontSize: 13, fontFamily: 'inherit', background: 'linear-gradient(135deg,#005172,#0B6E90)', boxShadow: '0 6px 18px rgba(0,81,114,.35)' }}
+          style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 14, border: 'none', cursor: 'pointer', color: '#fff', fontWeight: 800, fontSize: 13, fontFamily: 'inherit', background: 'linear-gradient(135deg,#005172,#0B6E90)', boxShadow: '0 6px 18px rgba(0,81,114,.35)' }}
         >
           {building ? '⏳ Generating…' : downloading ? '📄 Building PDF…' : '✨ Generate Report'}
         </button>
@@ -180,7 +180,7 @@ export default function SurveyReportPanel({ surveys, responses }: { surveys: Sur
           {downloadVariant('single', 'Download Individual Survey Report (PDF)', '📋', 'Full branded report for a single selected survey.')}
           {downloadVariant('filtered', 'Download Filtered Report (PDF)', '🔍', 'Full report generated with the current filter selections.')}
         </div>
-        <div style={{ marginTop: 14, fontSize: 11, color: 'var(--text-sub)', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+        <div style={{ marginTop: 14, fontSize: 12, color: 'var(--text-sub)', display: 'flex', gap: 18, flexWrap: 'wrap' }}>
           <span>🖨️ Output: A4 portrait · branded header/footer · page numbers</span>
           <span>📅 Generated {fmtDateTime(new Date().toISOString())}</span>
           <span>{responses.length} response{responses.length === 1 ? '' : 's'} available in the dataset</span>
@@ -192,20 +192,20 @@ export default function SurveyReportPanel({ surveys, responses }: { surveys: Sur
         <div style={{ position: 'fixed', inset: 0, zIndex: 2000, display: 'flex', flexDirection: 'column', background: 'rgba(8,18,28,.82)', backdropFilter: 'blur(3px)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#0B1E2E', color: '#fff', borderBottom: '1px solid rgba(255,255,255,.12)' }}>
             <div style={{ fontSize: 14, fontWeight: 800 }}>📄 Report Preview — {data.surveyName}</div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,.6)' }}>{data.periodLabel} · {fmtDateTime(data.generatedAt)}</div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,.6)' }}>{data.periodLabel} · {fmtDateTime(data.generatedAt)}</div>
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               <button
                 onClick={() => { setDownloading(true); reportToPdf(hostRef.current as HTMLElement, fileNameFor(data.mode), () => scalerRef.current).finally(() => setDownloading(false)); }}
                 disabled={downloading}
-                style={{ padding: '8px 16px', borderRadius: 9, border: 'none', background: 'linear-gradient(135deg,#006B97,#007A6E)', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+                style={{ padding: '8px 16px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg,#006B97,#007A6E)', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
               >
                 {downloading ? '⏳ Building PDF…' : '⬇ Download PDF'}
               </button>
-              <button onClick={() => setPreviewOpen(false)} style={{ padding: '8px 16px', borderRadius: 9, border: '1px solid rgba(255,255,255,.25)', background: 'transparent', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>✕ Close</button>
+              <button onClick={() => setPreviewOpen(false)} style={{ padding: '8px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,.25)', background: 'transparent', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>✕ Close</button>
             </div>
           </div>
           <div ref={hostRef} style={{ flex: 1, overflow: 'auto', padding: 32, display: 'flex', justifyContent: 'center' }}>
-            <div style={{ overflow: 'hidden', width: 794 * scale + 4, height: 1123 * scale + 4, boxShadow: '0 20px 60px rgba(0,0,0,.5)', borderRadius: 4 }}>
+            <div style={{ overflow: 'hidden', width: 794 * scale + 4, height: 1123 * scale + 4, boxShadow: '0 20px 60px rgba(0,0,0,.5)', borderRadius: 6 }}>
               <div ref={scalerRef} data-rp-scale style={{ width: 794, transform: 'scale(' + scale + ')', transformOrigin: 'top left' }}>
                 <SurveyReportPreview data={data} />
               </div>

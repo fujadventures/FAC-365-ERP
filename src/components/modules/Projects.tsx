@@ -1,26 +1,34 @@
 'use client';
+import ProjectsDashboard, { type ProjectsAction } from '@/components/modules/projects/ProjectsDashboard';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
+import { useState, useRef, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { useERP } from '@/context/ERPContext';
-import { triggerEmail } from '@/lib/email-client';
 import ModuleHeader from '@/components/ui/ModuleHeader';
-import ModuleTabs from '@/components/ui/ModuleTabs';
-import { Bell } from 'lucide-react';
+import { DataTable } from '@/components/ui/DataTable';
+import { ProjectFinancePanel, ProjectPersonalTasks, ProjectTaskEditor, downloadProjectDocument, projectWorkspaceUrl } from '@/components/projects/ProjectWorkspacePanels';
+import { ProjectPlanning } from '@/components/projects/ProjectPlanning';
+import { projectMilestoneProgress } from '@/lib/project-workspace';
+import type { ProjectWorkspaceData, SharedProjectDocument, ProjectCalendarRecord, ProjectTemplate, ProjectRisk, ProjectCapacity } from '@/lib/project-workspace';
+import { hasOrganizationAccess, inDepartment, normalizeAccess } from '@/lib/access-policy';
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import { PROJECT_VIEWS } from '@/data/project-navigation';
+import { useModuleView } from '@/lib/use-module-view';
+import PageActionBar from '@/components/ui/PageActionBar';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
+import { Bell, Plus, ClipboardList, CalendarDays, ChartNoAxesColumn, FileCheck2 } from 'lucide-react';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
-import { EMPLOYEES } from '@/data/employees';
-import { USERS } from '@/data/users';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
-import KPIReport from '@/components/ui/KPIReport';
-import type { CalEventType } from '@/components/ui/CalendarView';
+import type { CalEvent } from '@/components/ui/CalendarView';
 import ProjectGantt from '@/components/modules/ProjectGantt';
 import ProjectApprovalPanel, { WorkflowStageStrip } from '@/components/projects/ProjectApprovalPanel';
 import ProjectGovernance from '@/components/projects/ProjectGovernance';
 import ProjectWorkflowConfig from '@/components/projects/ProjectWorkflowConfig';
-import { MyProjectsView, MyTasksView, PendingApprovalsView, ActivityAuditView } from '@/components/projects/ProjectWorkflowViews';
+import { MyProjectsView, PendingApprovalsView, ActivityAuditView } from '@/components/projects/ProjectWorkflowViews';
 import {
   makeProjectNumber, validateProject, DEFAULT_WORKFLOW, normalizeConfig,
 } from '@/lib/project-workflow';
@@ -31,7 +39,7 @@ import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } 
 
 /* ─── Extended local types ─── */
 type ProjectView = 'dashboard' | 'projects' | 'tasks' | 'board' | 'reports' | 'calendar' | 'gantt'
-  | 'myprojects' | 'mytasks' | 'approvals' | 'audit' | 'workflow' | 'documents';
+  | 'planning' | 'myprojects' | 'mytasks' | 'approvals' | 'audit' | 'workflow' | 'documents' | 'budget';
 type TaskView = 'list' | 'board' | 'tree';
 type Role = 'employee' | 'coordinator' | 'manager' | 'strategic' | 'admin';
 
@@ -39,7 +47,7 @@ interface Milestone {
   id: string; name: string; description: string; projectId: string;
   taskIds: string[]; dueDate: string; completedDate: string;
   status: 'Pending' | 'In Progress' | 'Completed';
-  progress: number; priority: string; createdBy: string; createdAt: string;
+  progress: number; priority: string; createdBy: string; createdAt: string; version?: number;
 }
 interface TaskComment {
   id: string; user: string; text: string; date: string;
@@ -61,9 +69,6 @@ interface ProjectNotification {
 }
 interface ProjectDocument {
   id: string; projectId: string; name: string; type: string; size: number; uploadedBy: string; uploadedAt: string;
-}
-interface ProjectTemplate {
-  id: string; name: string; data: Record<string, string>;
 }
 
 /* ─── Persistence helpers ─── */
@@ -216,27 +221,13 @@ const SEED_ACTIVITIES: ProjectActivity[] = [
 ];
 const SEED_NOTIFS: ProjectNotification[] = [];
 
-/* ─── Resolve an employee to their system username (notification target) ─── */
-function resolveUsername(emp?: { name?: string; email?: string } | null): string {
-  if (!emp) return '';
-  if (emp.email) {
-    const byEmail = USERS.find(u => u.email && u.email.toLowerCase() === emp.email!.toLowerCase());
-    if (byEmail) return byEmail.username;
-  }
-  if (emp.name) {
-    const byName = USERS.find(u => u.name === emp.name);
-    if (byName) return byName.username;
-  }
-  return '';
-}
-
 /* ─── compute project completion from tasks ─── */
 function calcCompletion(projectId: string, tasks: any[], extTasks: ExtendedTask[]): number {
   const pts = tasks.filter((t: any) => t.projectId === projectId);
   if (!pts.length) return 0;
   const total = pts.reduce((s: number, t: any) => {
     const ext = extTasks.find(e => e.taskId === t.id);
-    return s + (ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0));
+    return s + (['Done', 'Completed'].includes(t.status) ? 100 : Math.max(0, Math.min(100, Number(ext?.progress ?? t.progress) || 0)));
   }, 0);
   return Math.round(total / pts.length);
 }
@@ -244,36 +235,89 @@ function calcCompletion(projectId: string, tasks: any[], extTasks: ExtendedTask[
 /* ─── Main Component ─── */
 export default function Projects() {
   const ctx = useERP();
-  const { projects, projectTasks, currentUser, employees, activeModule } = ctx;
+  const { projects, projectTasks, currentUser, employees } = ctx;
 
   /* Persisted local state */
-  const [milestones, setMilestones] = useState<Milestone[]>(() => loadP(LS_KEYS.MILESTONES, SEED_MILESTONES));
+  const [savedMilestones, setMilestones] = useState<Milestone[]>([]);
   const [attachments, setAttachments] = useState<ProjectAttachment[]>(() => loadP(LS_KEYS.ATTACHMENTS, []));
-  const [extTasks, setExtTasks] = useState<ExtendedTask[]>(() => loadP(LS_KEYS.EXT_TASKS, SEED_EXT_TASKS));
+  const [extTasks, setExtTasks] = useState<ExtendedTask[]>([]);
   const [activities, setActivities] = useState<ProjectActivity[]>(() => loadP(LS_KEYS.ACTIVITIES, SEED_ACTIVITIES));
   const [notifs, setNotifs] = useState<ProjectNotification[]>(() => loadP(LS_KEYS.NOTIFS, SEED_NOTIFS));
-  const [projectDocuments, setProjectDocuments] = useState<ProjectDocument[]>(() => loadP('proj_documents', []));
-  const [docFilterProject, setDocFilterProject] = useState('');
+  const [projectDocuments, setProjectDocuments] = useState<SharedProjectDocument[]>([]);
   const [docUploadProject, setDocUploadProject] = useState('');
   const [docUploadType, setDocUploadType] = useState('Other');
 
-  useEffect(() => { saveP(LS_KEYS.MILESTONES, milestones); }, [milestones]);
   useEffect(() => { saveP(LS_KEYS.ATTACHMENTS, attachments); }, [attachments]);
-  useEffect(() => { saveP(LS_KEYS.EXT_TASKS, extTasks); }, [extTasks]);
   useEffect(() => { saveP(LS_KEYS.ACTIVITIES, activities); }, [activities]);
   useEffect(() => { saveP(LS_KEYS.NOTIFS, notifs); }, [notifs]);
-  useEffect(() => { saveP(LS_KEYS.DOCUMENTS, projectDocuments); }, [projectDocuments]);
+
+  const [calendar, setCalendar] = useState<ProjectCalendarRecord[]>([]);
+  const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
+  const [risks, setRisks] = useState<ProjectRisk[]>([]);
+  const [capacity, setCapacity] = useState<ProjectCapacity[]>([]);
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskError, setTaskError] = useState('');
+  const draftTaskId = useRef('');
+  const taskEditVersion = useRef(0);
+  const [workspaceError, setWorkspaceError] = useState('');
+  const [workspaceBusy, setWorkspaceBusy] = useState(false);
+  const [workspaceLoaded, setWorkspaceLoaded] = useState(false);
+  const [workspaceNotice, setWorkspaceNotice] = useState('');
+  const query = useSyncExternalStore(subscribeToNavigation, () => window.location.search, () => '');
+  const workspaceId = new URLSearchParams(query).get('project') || '';
+  const workspaceProject = projects.find(project => project.id === workspaceId);
+  const allMilestones = useMemo(() => savedMilestones.map(milestone => projectMilestoneProgress(milestone, projectTasks, extTasks)), [savedMilestones, projectTasks, extTasks]);
+  const milestones = workspaceId ? allMilestones.filter(row => row.projectId === workspaceId) : allMilestones;
+
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const data = await apiJson<ProjectWorkspaceData>(projectWorkspaceUrl);
+      setCalendar(data.calendar);
+      setTemplates(data.templates);
+      setRisks(data.risks);
+      setCapacity(data.capacity);
+      setMilestones(data.milestones);
+      setExtTasks(data.taskUpdates);
+      setProjectDocuments(data.documents);
+      setWorkspaceLoaded(true);
+      setWorkspaceError('');
+    } catch (cause) {
+      setWorkspaceError(cause instanceof Error ? cause.message : 'Could not load the project workspace.');
+    }
+  }, []);
+  useEffect(() => { if (currentUser) void loadWorkspace(); }, [currentUser?.username, loadWorkspace]);
+
+  const importWorkspace = async () => {
+    setWorkspaceBusy(true);
+    setWorkspaceError('');
+    try {
+      const records = [
+        ...loadP<Milestone[]>(LS_KEYS.MILESTONES, []).map(data => ({ id: data.id, type: 'milestone', data })),
+        ...loadP<ExtendedTask[]>(LS_KEYS.EXT_TASKS, []).map(data => ({ id: data.taskId, type: 'task', data })),
+        ...loadP<ProjectDocument[]>(LS_KEYS.DOCUMENTS, []).map(data => ({ id: data.id, type: 'document', data })),
+      ];
+      let imported = 0;
+      for (let index = 0; index < records.length; index += 500) {
+        const result = await apiJson<{ imported: number }>(projectWorkspaceUrl, {
+          method: 'POST', body: JSON.stringify({ kind: 'legacy', records: records.slice(index, index + 500) }),
+        });
+        imported += result.imported;
+      }
+      const planningRecords = [
+        ...loadP<CalEvent[]>('proj_calendar', []).map(record => ({ kind: 'calendar', record })),
+        ...loadP<ProjectTemplate[]>('proj_templates', []).map(record => ({ kind: 'template', record })),
+      ];
+      for (const item of planningRecords) {
+        await apiJson(projectWorkspaceUrl, { method: 'POST', body: JSON.stringify({ ...item, id: item.record.id, import: true }) });
+      }
+      await loadWorkspace();
+      setWorkspaceNotice('Browser import complete. ' + imported + ' project records added. Shared calendar events and templates are available in their views.');
+    } catch (cause) { setWorkspaceError(cause instanceof Error ? cause.message : 'Import failed.'); }
+    finally { setWorkspaceBusy(false); }
+  };
 
   /* UI State */
-  const [view, setView] = useState<ProjectView>(() => {
-    const map: Record<string, ProjectView> = { 'projects': 'dashboard', 'projects-myprojects': 'myprojects', 'projects-mytasks': 'mytasks', 'projects-approvals': 'approvals', 'projects-audit': 'audit' };
-    return map[activeModule as string] || 'dashboard';
-  });
-  useEffect(() => {
-    const map: Record<string, ProjectView> = { 'projects': 'dashboard', 'projects-myprojects': 'myprojects', 'projects-mytasks': 'mytasks', 'projects-approvals': 'approvals', 'projects-audit': 'audit' };
-    const mapped = map[activeModule as string];
-    if (mapped) setView(mapped);
-  }, [activeModule]);
+  const [view, setView] = useModuleView<ProjectView>('projects', 'dashboard', PROJECT_VIEWS);
   const [taskView, setTaskView] = useState<TaskView>('list');
   const [showProjForm, setShowProjForm] = useState(false);
   const [showTaskForm, setShowTaskForm] = useState(false);
@@ -301,8 +345,6 @@ export default function Projects() {
   const [msFiles, setMsFiles] = useState<Attachment[]>([]);
   const [msFilesB, setMsFilesB] = useState<Attachment[]>([]);
   const [msFilesC, setMsFilesC] = useState<Attachment[]>([]);
-  const [taskComment, setTaskComment] = useState('');
-  const [taskUpdate, setTaskUpdate] = useState('');
   const [taskProg, setTaskProg] = useState(0);
   const [reportView, setReportView] = useState<'overview' | 'delayed' | 'dept' | 'kpi'>('overview');
   const [filterMsProject, setFilterMsProject] = useState('');
@@ -335,15 +377,18 @@ export default function Projects() {
   const userName = currentUser?.name || '';
   const isManager = currentUser?.role === 'Manager' || isSuperAdmin;
   const isStrategy = userDept === 'Strategy';
+  const canManageProjectTask = (projectId: string) => hasOrganizationAccess(currentUser) ||
+    inDepartment(currentUser, 'Projects', 'Project Management') || projects.some(project => project.id === projectId && !!project.pm &&
+      [currentUser?.username, currentUser?.name].map(normalizeAccess).includes(normalizeAccess(project.pm)));
 
   /* Determine user role for project access */
   const userRole: Role = useMemo(() => {
-    if (isSuperAdmin) return 'admin';
+    if (hasOrganizationAccess(currentUser)) return 'admin';
     if (isStrategy) return 'strategic';
     if (isManager) return 'manager';
     if (userDept === 'Projects') return 'coordinator';
     return 'employee';
-  }, [isSuperAdmin, isStrategy, isManager, userDept]);
+  }, [currentUser, isStrategy, isManager, userDept]);
 
   /* Project Manager options are limited to the selected department. */
   const deptEmployeeOptions = useMemo(
@@ -353,17 +398,16 @@ export default function Projects() {
 
   /* Filter projects by role */
   const visibleProjects = useMemo(() => {
-    let list = [...projects];
-    if (filterStatus) list = list.filter(p => p.status === filterStatus);
-    if (searchTerm) list = list.filter(p => p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.id.toLowerCase().includes(searchTerm.toLowerCase()));
+    let list = projects.filter(project => !workspaceId || project.id === workspaceId);
+    if (!workspaceId && filterStatus) list = list.filter(p => p.status === filterStatus);
     if (userRole === 'employee') list = list.filter(p => teamArr(p.team).includes(userName) || p.pm === userName);
     if (userRole === 'coordinator') list = list.filter(p => p.dept === userDept || teamArr(p.team).includes(userName));
     if (userRole === 'manager') list = list.filter(p => p.dept === userDept);
     return list;
-  }, [projects, filterStatus, searchTerm, userRole, userName, userDept]);
+  }, [projects, filterStatus, userRole, userName, userDept, workspaceId]);
 
   const visibleTasks = useMemo(() => {
-    let list = [...projectTasks];
+    let list = projectTasks.filter(task => !workspaceId || task.projectId === workspaceId);
     if (userRole === 'employee') list = list.filter(t => t.assignee === userName);
     if (userRole === 'coordinator') {
       const myProjIds = projects.filter(p => p.dept === userDept || teamArr(p.team).includes(userName)).map(p => p.id);
@@ -374,7 +418,7 @@ export default function Projects() {
       list = list.filter(t => deptProjIds.includes(t.projectId));
     }
     return list;
-  }, [projectTasks, projects, userRole, userName, userDept]);
+  }, [projectTasks, projects, userRole, userName, userDept, workspaceId]);
 
   const workloadAssignees = [...new Set(visibleTasks.map(t => t.assignee).filter(Boolean))].slice(0, 8);
 
@@ -405,22 +449,34 @@ export default function Projects() {
   }, []);
   const unreadNotifs = notifs.filter(n => !n.read).length;
 
-  /* Activity */
-  const addActivity = useCallback((projectId: string, action: string) => {
-    const a: ProjectActivity = { id: uid(), projectId, user: userName, action, date: today() };
-    setActivities(prev => [a, ...prev]);
-  }, [userName]);
+  const addActivity = (projectId: string, action: string) => {
+    const date = new Date().toISOString();
+    setActivities(rows => [{ id: uid(), projectId, user: userName, action, date }, ...rows]);
+    ctx.addActivity({ projectId, user: userName, action, details: '', date });
+  };
 
   /* Documents */
-  const uploadProjectDocument = useCallback((projectId: string, name: string, type: string, size: number) => {
-    const doc: ProjectDocument = { id: `DOC-${Date.now()}`, projectId, name, type, size, uploadedBy: userName, uploadedAt: today() };
-    setProjectDocuments(prev => [doc, ...prev]);
-    addNotif(`Document "${name}" uploaded to ${projects.find(p => p.id === projectId)?.name || projectId}`);
-  }, [userName, projects, setProjectDocuments]);
+  const uploadProjectDocument = async (projectId: string, file: File, type: string) => {
+    setWorkspaceBusy(true);
+    setWorkspaceError('');
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('projectId', projectId);
+      form.set('type', type);
+      const doc = await apiJson<SharedProjectDocument>(projectWorkspaceUrl, { method: 'POST', body: form });
+      setProjectDocuments(rows => [doc, ...rows]);
+    } catch (cause) { setWorkspaceError(cause instanceof Error ? cause.message : 'Upload failed.'); }
+    finally { setWorkspaceBusy(false); }
+  };
 
-  const deleteProjectDocument = useCallback((docId: string) => {
-    setProjectDocuments(prev => prev.filter(d => d.id !== docId));
-  }, []);
+  const deleteProjectDocument = async (doc: SharedProjectDocument) => {
+    if (!confirm('Delete ' + doc.name + '?')) return;
+    try {
+      await apiJson(projectWorkspaceUrl + '?file=' + encodeURIComponent(doc.id), { method: 'DELETE' });
+      setProjectDocuments(rows => rows.filter(row => row.id !== doc.id));
+    } catch (cause) { setWorkspaceError(cause instanceof Error ? cause.message : 'Could not delete the document.'); }
+  };
 
   /* ─── Project CRUD ─── */
   const handleProjectSubmit = (e: React.FormEvent) => {
@@ -521,67 +577,80 @@ export default function Projects() {
   };
 
   /* ─── Task CRUD ─── */
-  const handleTaskSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const assigneeName = employees.find(em => em.id === tf.assignee)?.name || tf.assignee;
-    const isSubtask = !!tf.parentTaskId;
-    const empFor = (assignee: string) => employees.find(em => em.id === assignee || em.name === assignee);
-    const notifyAssignee = (emp: ReturnType<typeof empFor>, taskName: string, projectId: string, priority: string, dueDate: string, estHrs: string, desc?: string) => {
-      if (!emp) return;
-      const pName = projects.find(p => p.id === projectId)?.name || '';
-      const username = resolveUsername(emp) || emp.name;
-      ctx.addNotification({
-        message: `New task "${taskName}" assigned to you in project "${pName}"`,
-        user: username,
-        read: false,
-        date: today(),
-        requestId: `task-${taskName.replace(/\s+/g, '-')}-${Date.now()}`,
-        type: 'task_assignment',
+  const openNewTask = () => {
+    draftTaskId.current = 'TSK-' + crypto.randomUUID();
+    setTaskError('');
+    setTf({ ...EMPTY_TASK, projectId: workspaceId });
+    setEditTaskId(null);
+    setShowTaskForm(true);
+  };
+
+  const handleTaskSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (taskSaving) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const assign = submitter?.getAttribute('value') !== 'unassigned';
+    if (assign && !tf.assignee) { setTaskError('Select an employee or choose Save Unassigned.'); return; }
+    setTaskSaving(true);
+    setTaskError('');
+    try {
+      const result = await apiJson<{ assignmentChanged: boolean; assigneeUsername?: string }>(projectWorkspaceUrl, {
+        method: 'POST', body: JSON.stringify({ kind: 'assignment', id: editTaskId || draftTaskId.current,
+          edit: Boolean(editTaskId), version: editTaskId ? taskEditVersion.current : 0, assign, name: tf.name,
+          projectId: tf.projectId, assigneeId: tf.assignee, parentTaskId: tf.parentTaskId,
+          dueDate: tf.dueDate, estimatedHrs: tf.estHrs, priority: tf.priority, description: tf.desc }),
       });
-      if (emp.email) {
-        triggerEmail({
-          to: [emp.email],
-          subject: `[ERP] New Task Assigned: ${taskName}`,
-          html: `
-            <p>Hello <strong>${emp.name}</strong>,</p>
-            <p>A new task <strong>"${taskName}"</strong> has been assigned to you in project <strong>${pName}</strong>.</p>
-            <p><strong>Priority:</strong> ${priority}<br/><strong>Due:</strong> ${dueDate}<br/><strong>Estimated Hours:</strong> ${estHrs || 0}h</p>
-            <p>${desc || ''}</p>
-            <p>Please log in to the ERP to view and update the task.</p>
-          `,
-        }).catch(() => {});
+      if (assign && result.assignmentChanged && result.assigneeUsername) {
+        const project = projects.find(item => item.id === tf.projectId);
+        ctx.addNotification({ message: `Task "${tf.name}" assigned to you in ${project?.name || tf.projectId}`,
+          user: result.assigneeUsername, read: false, date: today(), requestId: editTaskId || draftTaskId.current, type: 'task_assignment' });
       }
-    };
-    if (editTaskId) {
-      const prev = projectTasks.find(t => t.id === editTaskId);
-      ctx.updateTask(editTaskId, {
-        task: tf.name, assignee: assigneeName,
-        priority: tf.priority, dueDate: tf.dueDate,
-        estimatedHrs: Number(tf.estHrs), status: 'Assigned',
-        projectId: tf.projectId, parentTaskId: tf.parentTaskId, isSubtask,
-      } as any);
-      addNotif(`Task "${tf.name}" updated`);
-      if (prev && prev.assignee !== assigneeName) {
-        notifyAssignee(empFor(tf.assignee), tf.name, tf.projectId, tf.priority, tf.dueDate, tf.estHrs, tf.desc);
-      }
-    } else {
-      ctx.addTask({
-        projectId: tf.projectId, task: tf.name, assignee: assigneeName,
-        priority: tf.priority, dueDate: tf.dueDate,
-        estimatedHrs: Number(tf.estHrs), actualHrs: 0, status: 'Assigned',
-        parentTaskId: tf.parentTaskId, isSubtask,
-      } as any);
-      const pName = projects.find(p => p.id === tf.projectId)?.name || '';
-      addNotif(`New task "${tf.name}" assigned to ${assigneeName} in ${pName}`);
-      notifyAssignee(empFor(tf.assignee), tf.name, tf.projectId, tf.priority, tf.dueDate, tf.estHrs, tf.desc);
+      await ctx.refreshProjectTasks();
+      setWorkspaceNotice(assign ? 'Task assignment saved.' : 'Unassigned task saved.');
+      setShowTaskForm(false);
+    } catch (cause) { setTaskError(cause instanceof Error ? cause.message : 'Could not save the task.'); }
+    finally { setTaskSaving(false); }
+  };
+
+  const removeTask = async (id: string) => {
+    if (!confirm('Remove this task from the project?')) return;
+    try {
+      await apiJson(projectWorkspaceUrl, { method: 'POST', body: JSON.stringify({ kind: 'task-remove', id }) });
+      await ctx.refreshProjectTasks();
+    } catch (cause) { setWorkspaceError(cause instanceof Error ? cause.message : 'Could not remove the task.'); }
+  };
+
+  const changeCalendar = async (next: CalEvent[]) => {
+    const current = calendar.filter(event => workspaceId ? event.projectId === workspaceId : true);
+    const added = next.find(event => !current.some(row => row.id === event.id));
+    const removed = current.find(event => !next.some(row => row.id === event.id));
+    if (added) {
+      const saved = await apiJson<ProjectCalendarRecord>(projectWorkspaceUrl, { method: 'POST',
+        body: JSON.stringify({ kind: 'calendar', id: added.id, record: { ...added, projectId: workspaceId } }) });
+      setCalendar(rows => [...rows, saved]);
+    } else if (removed) {
+      await apiJson(projectWorkspaceUrl, { method: 'POST', body: JSON.stringify({ kind: 'calendar', id: removed.id, action: 'delete', version: removed.version }) });
+      setCalendar(rows => rows.filter(row => row.id !== removed.id));
     }
-    setShowTaskForm(false); setEditTaskId(null); setTf(EMPTY_TASK); setTaskFiles([]);
+  };
+
+  const saveTemplate = async () => {
+    const name = prompt('Template name:')?.trim();
+    if (!name) return;
+    try {
+      const template = await apiJson<ProjectTemplate>(projectWorkspaceUrl, { method: 'POST',
+        body: JSON.stringify({ kind: 'template', id: crypto.randomUUID(), record: { name, data: pf } }) });
+      setTemplates(rows => [...rows, template]);
+      addNotif(`Template "${name}" saved`);
+    } catch (cause) { setFormErrors(errors => ({ ...errors, template: cause instanceof Error ? cause.message : 'Could not save the template.' })); }
   };
 
   const openEditTask = (t: typeof projectTasks[0]) => {
-    const emp = employees.find(e => e.name === t.assignee);
+    setTaskError('');
+    taskEditVersion.current = t.assignmentVersion || 0;
+    const emp = employees.find(e => t.assigneeEmployeeId ? e.id === t.assigneeEmployeeId : e.name === t.assignee);
     setTf({
-      name: t.task || t.title || '', desc: '', assignee: emp?.id || t.assignee,
+      name: t.task || t.title || '', desc: t.description || '', assignee: emp?.id || t.assignee,
       dept: '', priority: t.priority, dueDate: t.dueDate,
       estHrs: String(t.estimatedHrs), projectId: t.projectId, parentTaskId: t.parentTaskId || '',
     });
@@ -589,85 +658,41 @@ export default function Projects() {
     setShowTaskForm(true);
   };
 
-  /* ─── Task progress update ─── */
-  const updateTaskProgress = (taskId: string, progress: number, updateText?: string) => {
-    setExtTasks(prev => {
-      const existing = prev.find(e => e.taskId === taskId);
-      const entry = { date: today(), text: updateText || `Progress updated to ${progress}%` };
-      if (existing) return prev.map(e => e.taskId === taskId ? { ...e, progress, dailyUpdates: [...e.dailyUpdates, entry] } : e);
-      return [...prev, { taskId, progress, comments: [], dailyUpdates: [entry], attachments: [], completionApproved: false, returnedForRework: false, reworkNote: '', timeEntries: [] }];
-    });
-    if (progress >= 100) {
-      ctx.updateTask(taskId, { status: 'Completed' } as any);
-      const t = projectTasks.find(x => x.id === taskId);
-      if (t) {
-        addNotif(`Task "${t.task || t.title}" marked complete`);
-        addActivity(t.projectId, `Task "${t.task || t.title}" completed`);
-      }
+  const saveTaskAction = async (id: string, action: string, fields: Record<string, unknown>) => {
+    try {
+      const result = await apiJson<{ task: Partial<(typeof projectTasks)[number]>; update: ExtendedTask }>(projectWorkspaceUrl, {
+        method: 'POST', body: JSON.stringify({ kind: 'task', id, action, ...fields }),
+      });
+      ctx.updateTask(id, result.task);
+      setExtTasks(rows => [...rows.filter(row => row.taskId !== id), result.update]);
+    } catch (cause) { setWorkspaceError(cause instanceof Error ? cause.message : 'Could not update the task.'); }
+  };
+
+  const saveMilestone = async (record: Milestone, action = 'save') => {
+    setWorkspaceBusy(true);
+    setWorkspaceError('');
+    try {
+      const result = await apiJson<Milestone>(projectWorkspaceUrl, {
+        method: 'POST', body: JSON.stringify({ kind: 'milestone', id: record.id, version: record.version, action, record }),
+      });
+      setMilestones(rows => action === 'delete' ? rows.filter(row => row.id !== record.id) :
+        rows.some(row => row.id === record.id) ? rows.map(row => row.id === record.id ? result : row) : [...rows, result]);
+      return true;
+    } catch (cause) {
+      setWorkspaceError(cause instanceof Error ? cause.message : 'Could not save the milestone.');
+      return false;
+    } finally { setWorkspaceBusy(false); }
+  };
+
+  const handleMsSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const prior = savedMilestones.find(row => row.id === editMsId);
+    const record = { id: 'MS-' + crypto.randomUUID(), completedDate: '', status: 'Pending' as const,
+      progress: 0, createdBy: userName, createdAt: today(), ...prior, ...mf, files: msFiles };
+    if (await saveMilestone(record)) {
+      setShowMsForm(false); setEditMsId(null); setMf(EMPTY_MILESTONE); setMsFiles([]);
     }
   };
-
-  const addTaskComment = (taskId: string) => {
-    if (!taskComment.trim()) return;
-    setExtTasks(prev => {
-      const existing = prev.find(e => e.taskId === taskId);
-      const c: TaskComment = { id: uid(), user: userName, text: taskComment, date: today() };
-      if (existing) return prev.map(e => e.taskId === taskId ? { ...e, comments: [...e.comments, c] } : e);
-      return [...prev, { taskId, progress: 0, comments: [c], dailyUpdates: [], attachments: [], completionApproved: false, returnedForRework: false, reworkNote: '', timeEntries: [] }];
-    });
-    setTaskComment('');
-  };
-
-  const approveTaskCompletion = (taskId: string) => {
-    setExtTasks(prev => prev.map(e => e.taskId === taskId ? { ...e, completionApproved: true } : e));
-    addNotif(`Task completion approved`);
-  };
-
-  const returnTaskForRework = (taskId: string, note: string) => {
-    setExtTasks(prev => prev.map(e => e.taskId === taskId ? { ...e, returnedForRework: true, reworkNote: note, completionApproved: false, progress: Math.max(50, e.progress - 20) } : e));
-    ctx.updateTask(taskId, { status: 'Under Review' } as any);
-    addNotif(`Task returned for rework: ${note}`);
-  };
-
-  /* ─── Milestones ─── */
-  const handleMsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (editMsId) {
-      setMilestones(prev => prev.map(m => m.id === editMsId ? { ...m, name: mf.name, description: mf.description, projectId: mf.projectId, taskIds: mf.taskIds, dueDate: mf.dueDate, priority: mf.priority, files: msFiles } as unknown as Milestone : m));
-      addNotif(`Milestone "${mf.name}" updated`);
-    } else {
-      const ms = { id: `MS-${uid().slice(0, 4)}`, name: mf.name, description: mf.description, projectId: mf.projectId, taskIds: mf.taskIds, dueDate: mf.dueDate, completedDate: '', status: 'Pending', progress: 0, priority: mf.priority, createdBy: userName, createdAt: today(), files: msFiles } as Milestone;
-      setMilestones(prev => [...prev, ms]);
-      const pName = projects.find(p => p.id === mf.projectId)?.name || '';
-      addNotif(`New milestone "${mf.name}" created for ${pName}`);
-      addActivity(mf.projectId, `Created milestone "${mf.name}"`);
-    }
-    setShowMsForm(false); setEditMsId(null); setMf(EMPTY_MILESTONE); setMsFiles([]);
-  };
-
-  /* ─── Auto-update milestone progress from linked tasks ─── */
-  useEffect(() => {
-    if (!projectTasks || !extTasks) return;
-    setMilestones(prev => prev.map(ms => {
-      if (!ms.taskIds?.length) return ms;
-      const linkedTasks = projectTasks.filter(t => ms.taskIds.includes(t.id));
-      if (!linkedTasks.length) return ms;
-      const avgProg = Math.round(linkedTasks.reduce((s, t) => {
-        const ext = extTasks.find(e => e.taskId === t.id);
-        const p = ext?.progress ?? (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
-        return s + p;
-      }, 0) / linkedTasks.length);
-      const newStatus: Milestone['status'] = avgProg >= 100 ? 'Completed' : avgProg > 0 ? 'In Progress' : 'Pending';
-      const newCompleted = avgProg >= 100 && ms.status !== 'Completed' ? today() : ms.completedDate;
-      if (avgProg !== ms.progress || newStatus !== ms.status) {
-        if (newStatus === 'Completed' && ms.status !== 'Completed') {
-          addNotif(`Milestone "${ms.name}" completed!`);
-        }
-        return { ...ms, progress: avgProg, status: newStatus, completedDate: newCompleted };
-      }
-      return ms;
-    }));
-  }, [projectTasks, extTasks]);
 
   /* ─── Calendar helpers ─── */
   const calendarDays = useMemo(() => {
@@ -681,124 +706,170 @@ export default function Projects() {
     return days;
   }, [visibleTasks]);
 
-  /* FAC KPI — Delayed Departments */
-  function DelayedDepartmentsView() {
-    const juneKpis: { name: string; owner: string; achievement: number; evidence: string; sheet: string }[] =
-      (() => { try { const s = localStorage.getItem('proj_kpi_monthly'); if (!s) return []; const d = JSON.parse(s); return d['2026-06'] || []; } catch { return []; } })();
-    const delayed = juneKpis.filter(k => k.achievement === 0);
-    const sheetMap: Record<string, { owner: string; name: string; evidence: string }[]> = {};
-    delayed.forEach(k => { const key = k.sheet; if (!sheetMap[key]) sheetMap[key] = []; sheetMap[key].push({ owner: k.owner, name: k.name, evidence: k.evidence }); });
-    const owners = [...new Set(delayed.map(k => k.owner))];
-    const totalAll = juneKpis.length;
-    const delayedAll = delayed.length;
-    const pct = totalAll ? Math.round((delayedAll / totalAll) * 100) : 0;
-    return <div>
-      <div style={{ display: 'flex', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
-        <div data-inner-kpi className="card" style={{ padding: '14px 20px', flex: 1, minWidth: 180, borderLeft: '4px solid #C53030' }}>
-          <div data-metric-label style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 }}>June 2026 KPI Delay Rate</div>
-          <div data-metric-value style={{ fontSize: 28, fontWeight: 900, color: '#C53030' }}>{pct}%</div>
-          <div data-metric-caption style={{ fontSize: 11, color: 'var(--text-sub)' }}>{delayedAll} of {totalAll} KPIs unachieved</div>
-        </div>
-        <div data-inner-kpi className="card" style={{ padding: '14px 20px', flex: 1, minWidth: 180, borderLeft: '4px solid #C46A35' }}>
-          <div data-metric-label style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 }}>Affected Owners</div>
-          <div data-metric-value style={{ fontSize: 28, fontWeight: 900, color: '#C46A35' }}>{owners.length}</div>
-          <div data-metric-caption style={{ fontSize: 11, color: 'var(--text-sub)' }}>{owners.join(' - ')}</div>
-        </div>
-      </div>
-      {Object.entries(sheetMap).map(([sheet, kpis]) => {
-        const sheetOwners = [...new Set(kpis.map(k => k.owner))];
-        return <div key={sheet} className="card" style={{ padding: 16, marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, color: '#C53030' }}>Sheet {sheet} — {kpis.length} Delayed KPIs</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 8 }}>Owners: {sheetOwners.map((o, i) => <span key={o} style={{ display: 'inline-block', background: 'rgba(197,48,48,0.08)', padding: '2px 8px', borderRadius: 4, marginRight: 4, fontWeight: 600, color: '#C53030' }}>{o}</span>)}</div>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
-              <th style={{ textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase' }}>KPI</th>
-              <th style={{ textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase' }}>Owner</th>
-              <th style={{ textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase' }}>Evidence</th>
-            </tr></thead>
-            <tbody>{kpis.map((k, i) => <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ padding: '6px 10px', fontSize: 11 }}>{k.name}</td>
-              <td style={{ padding: '6px 10px', fontSize: 11, fontWeight: 600 }}>{k.owner}</td>
-              <td style={{ padding: '6px 10px', fontSize: 11, color: 'var(--text-sub)' }}>{k.evidence}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>;
-      })}
-      {juneKpis.length === 0 && <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--text-sub)', fontSize: 12 }}>No KPI data found for June 2026. Upload KPI data in the KPI Report tab.</div>}
-    </div>;
-  }
+  const delayedProjects = visibleProjects.filter(project => project.status === 'Delayed' ||
+    (project.endDate && project.endDate.slice(0, 10) < today() && !['Completed', 'Cancelled'].includes(project.status)));
+  const delayedDepartments = [...new Set(delayedProjects.map(project => project.dept || 'Unassigned'))].map(department => ({
+    department,
+    projects: delayedProjects.filter(project => (project.dept || 'Unassigned') === department).length,
+    tasks: visibleTasks.filter(task => task.dueDate && task.dueDate.slice(0, 10) < today() && !['Done', 'Completed'].includes(task.status) &&
+      visibleProjects.some(project => project.id === task.projectId && (project.dept || 'Unassigned') === department)).length,
+  }));
 
-  /* ─── Render ─── */
+  const projPending: PendingItem[] = [
+    ...visibleTasks.filter(t => t.dueDate && t.dueDate < today() && t.status !== 'Completed').slice(0, 2).map(t => ({
+      id: `task-overdue-${t.id}`,
+      title: t.task || t.title,
+      refNo: t.id,
+      owner: t.assignee || undefined,
+      due: t.dueDate,
+      priority: t.priority,
+      status: t.status,
+      onClick: () => setView('tasks'),
+    })),
+    ...delayedProjects.slice(0, 1).map(p => ({
+      id: `project-delayed-${p.id}`,
+      title: p.name,
+      refNo: p.projectNumber || p.code || p.id,
+      owner: p.pm,
+      due: p.endDate,
+      status: p.status,
+      onClick: () => { setShowDetail(p.id); navigateTo('/projects/projects?project=' + encodeURIComponent(p.id)); },
+    })),
+    ...visibleProjects.filter(p => ['dept-manager', 'finance', 'strategic', 'final'].includes((p as any).workflowStage)).slice(0, 1).map(p => ({
+      id: `project-approval-${p.id}`,
+      title: `${p.name} — awaiting approval`,
+      refNo: p.projectNumber || p.code || p.id,
+      owner: p.pm,
+      due: p.endDate,
+      status: (p as any).workflowStage || 'Pending Approval',
+      onClick: () => setView('approvals'),
+    })),
+    ...visibleTasks.filter(t => !t.assignee).slice(0, 1).map(t => ({
+      id: `task-unassigned-${t.id}`,
+      title: t.task || t.title,
+      refNo: t.id,
+      due: t.dueDate,
+      priority: t.priority,
+      status: 'Unassigned',
+      onClick: () => setView('tasks'),
+    })),
+  ].slice(0, 5);
+
+  const canManageProjects = ['admin', 'manager', 'coordinator'].includes(userRole);
+  const projActions: DashboardAction[] = [
+    ...(canManageProjects ? ([
+      { label: 'New Project', icon: <Plus size={16} />, primary: true, tone: 'teal', onClick: openNewProj },
+      { label: 'New Task', icon: <ClipboardList size={16} />, tone: 'orange', onClick: openNewTask },
+    ] as DashboardAction[]) : []),
+    { label: 'Task Board', icon: <ClipboardList size={16} />, tone: 'green', onClick: () => setView('tasks') },
+    { label: 'Approvals', icon: <FileCheck2 size={16} />, tone: 'red', onClick: () => setView('approvals') },
+    { label: 'Gantt Timeline', icon: <CalendarDays size={16} />, tone: 'ghost', onClick: () => navigateTo('/projects/gantt' + (workspaceId ? '?project=' + encodeURIComponent(workspaceId) : '')) },
+    { label: 'Reports', icon: <ChartNoAxesColumn size={16} />, tone: 'teal', onClick: () => setView('reports') },
+  ];
+
   if (!currentUser) return null;
 
-  const NAV_TABS: { id: ProjectView; label: string }[] = [
-          { id: 'dashboard' as ProjectView, label: 'Dashboard' },
-          { id: 'projects' as ProjectView, label: 'Projects' },
-          { id: 'myprojects' as ProjectView, label: 'My Projects' },
-          { id: 'tasks' as ProjectView, label: 'Tasks' },
-          { id: 'mytasks' as ProjectView, label: 'My Tasks' },
-          { id: 'approvals' as ProjectView, label: 'Approvals' },
-          { id: 'board' as ProjectView, label: 'Kanban' },
-          { id: 'reports' as ProjectView, label: 'Reports' },
-          { id: 'calendar' as ProjectView, label: 'Calendar' },
-          { id: 'gantt' as ProjectView, label: 'Gantt' },
-          { id: 'audit' as ProjectView, label: 'Activity & Audit' },
-          { id: 'documents' as ProjectView, label: 'Documents' },
-          ...(isSuperAdmin ? [{ id: 'workflow' as ProjectView, label: 'Workflow Config' }] : []),
-        ];
-  const navView: ProjectView =
-    view === 'myprojects' || view === 'documents' ? 'projects'
-    : view === 'mytasks' ? 'tasks'
-    : view === 'gantt' ? 'calendar'
-    : view === 'audit' ? 'reports'
-    : view;
-  const groupTabs: { id: ProjectView; label: string }[] =
-    view === 'projects' ? [{ id: 'projects', label: 'All Projects' }, { id: 'myprojects', label: 'My Projects' }, { id: 'documents', label: 'Project Documents' }]
-    : view === 'tasks' ? [{ id: 'tasks', label: 'All Tasks' }, { id: 'mytasks', label: 'My Tasks' }]
-    : view === 'calendar' ? [{ id: 'calendar', label: 'Calendar' }, { id: 'gantt', label: 'Gantt' }]
-    : view === 'reports' ? [{ id: 'reports', label: 'Reports' }, { id: 'audit', label: 'Activity & Audit' }]
-    : [];
+  /* Dashboard: design-mockups/prototype/06-Projects.html, filled with the records this user can see. */
+  if ((view as string) === 'dashboard') {
+    const pendingActions: ProjectsAction[] = projPending.slice(0, 4).map(item => {
+      const overdueTask = item.id.startsWith('task-overdue-');
+      const approval = item.id.startsWith('project-approval-');
+      const delayed = item.id.startsWith('project-delayed-');
+      return {
+        id: item.id,
+        title: item.title,
+        detail: [overdueTask ? `Overdue since ${item.due}` : delayed ? `Delayed · due ${item.due || '—'}` : approval ? 'Waiting for approval' : 'No one assigned', item.owner].filter(Boolean).join(' · '),
+        tone: overdueTask ? 'cr' : delayed ? 'at' : '',
+        button: approval ? 'Review' : overdueTask ? 'Open' : delayed ? 'Open' : 'Assign',
+        primary: approval,
+        onClick: item.onClick ?? (() => setView('tasks')),
+      };
+    });
+    return (
+      <ProjectsDashboard
+        projects={visibleProjects}
+        tasks={visibleTasks}
+        milestones={milestones.filter(m => visibleProjects.some(p => p.id === m.projectId))}
+        budgets={ctx.deptBudgets}
+        actions={pendingActions}
+        today={today()}
+        onOpen={target => {
+          if (target === 'finance') ctx.setActiveModule('finance');
+          else if (target === 'milestones') setView('projects');
+          else if (target === 'gantt') navigateTo('/projects/gantt');
+          else setView(target);
+        }}
+        onOpenProject={id => navigateTo('/projects/projects?project=' + encodeURIComponent(id))}
+        onRefresh={() => { void loadWorkspace(); void ctx.refreshProjectTasks(); }}
+      />
+    );
+  }
 
   return (
     <div>
-      <ModuleHeader moduleId="projects">
-        <button
+      <ModuleHeader moduleId="projects" title={(view as string) === 'dashboard' ? undefined : (PROJECT_VIEWS.find(v => v.id === view)?.label)} />
+
+      <PageActionBar>
+        <Button type="button" variant="outline-premium" size="sm" disabled={workspaceBusy} onClick={() => { void loadWorkspace(); void ctx.refreshProjectTasks(); }}>Refresh Shared Records</Button>
+        {['admin', 'manager', 'coordinator'].includes(userRole) && (
+          <Button type="button" variant="outline-premium" size="sm" disabled={workspaceBusy} onClick={() => void importWorkspace()}>Import Browser Records</Button>
+        )}
+        <Button
           type="button"
+          variant="outline-premium"
+          size="sm"
           onClick={() => setShowNotifPanel(true)}
           title="Notifications"
           aria-label={unreadNotifs > 0 ? `Notifications, ${unreadNotifs} unread` : 'Notifications'}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6, height: 36, padding: '0 12px',
-            borderRadius: 999, border: '1px solid var(--border)', cursor: 'pointer',
-            fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
-            background: unreadNotifs ? '#A32A22' : 'var(--card)',
-            color: unreadNotifs ? '#fff' : 'var(--text-sub)',
-          }}
+          style={{ background: unreadNotifs ? '#A32A22' : undefined, color: unreadNotifs ? '#fff' : undefined }}
         >
-          <Bell size={15} aria-hidden="true" />
+          <Bell size={14} aria-hidden="true" />
           {unreadNotifs > 0 && <span>{unreadNotifs}</span>}
-        </button>
-      </ModuleHeader>
+        </Button>
+      </PageActionBar>
 
-      <ModuleTabs
-        tabs={NAV_TABS.map(t => ({ id: t.id, label: t.label }))}
-        active={view}
-        onChange={id => setView(id as ProjectView)}
-        ariaLabel="Project sections"
-      />
+      {workspaceError && <p role="alert">{workspaceError}</p>}
+      {workspaceNotice && <p role="status">{workspaceNotice}</p>}
+      {workspaceProject && <h2>{workspaceProject.name}</h2>}
+      {['projects', 'tasks', 'board', 'calendar', 'gantt', 'documents', 'budget', 'planning', 'audit'].includes(view) && (
+        <nav aria-label="Project workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBlock: 12 }}>
+          {[
+            ['projects', 'Overview & Milestones'], ['tasks', 'Tasks'], ['board', 'Kanban'], ['gantt', 'Gantt'],
+            ['calendar', 'Calendar'], ['planning', 'Risks & Capacity'], ['budget', 'Budget'], ['documents', 'Documents'], ['audit', 'History'],
+          ].map(([id, label]) => <Button key={id} size="sm" variant={view === id ? 'primary' : 'outline-premium'}
+            onClick={() => navigateTo('/projects/' + id + (workspaceId ? '?project=' + encodeURIComponent(workspaceId) : ''))}>{label}</Button>)}
+          {workspaceProject && <Button size="sm" onClick={() => navigateTo('/projects/projects')}>All Projects</Button>}
+        </nav>
+      )}
+      {['myprojects', 'mytasks'].includes(view) && <nav aria-label="My Work" style={{ display: 'flex', gap: 8, marginBlock: 12 }}>
+        <Button size="sm" onClick={() => setView('mytasks')}>My Tasks</Button>
+        <Button size="sm" onClick={() => setView('myprojects')}>My Projects</Button>
+      </nav>}
+      {['approvals', 'workflow'].includes(view) && isSuperAdmin && (
+        <Button size="sm" onClick={() => setView(view === 'approvals' ? 'workflow' : 'approvals')}>
+          {view === 'approvals' ? 'Workflow Settings' : 'Back to Approvals'}
+        </Button>
+      )}
 
        {/* ======== DASHBOARD VIEW ======== */}
-      {view === 'dashboard' && (
+      {(view as string) === 'dashboard' && (
         <DashboardSurface><div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <DeptEmployees dept="Projects" />
-          <DepartmentKpiDeck department="Projects" sources={{projects:visibleProjects,tasks:visibleTasks,unassignedTasks:visibleTasks.filter(r=>!r.assignee),milestones:milestones.filter(r=>visibleProjects.some(p=>p.id===r.projectId))}}/>
+          <EnterpriseDashboard
+            department="Projects"
+            sources={{projects:visibleProjects,tasks:visibleTasks,unassignedTasks:visibleTasks.filter(r=>!r.assignee),milestones:milestones.filter(r=>visibleProjects.some(p=>p.id===r.projectId))}}
+            scope="Current module records"
+            description="Track project delivery, tasks and milestones across your portfolio, with overdue work, delayed projects and approvals waiting on you listed below."
+            pending={projPending}
+            quickActions={projActions}
+          />
           <BudgetSummaryCard dept="Projects" />
 
           {userRole === 'employee' && (visibleTasks.length > 0 || visibleProjects.length > 0) && <MoreAnalysis>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 12 }}>
               {visibleTasks.length > 0 && <div className="dash-card">
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "var(--f-body)" }}>My Tasks</div>
-                <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Pending: {stats.myPending} · Overdue: {stats.overdue}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 8, fontFamily: "var(--f-body)" }}>My Tasks</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Pending: {stats.myPending} · Overdue: {stats.overdue}</div>
                 <div>
                   {visibleTasks.slice(0, 5).map(t => {
                     const ext = extTasks.find(e => e.taskId === t.id);
@@ -808,63 +879,60 @@ export default function Projects() {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                           <div>
                             <strong style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setSelTask(selTask === t.id ? null : t.id)}>{t.task || t.title}</strong>
-                            <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'var(--text-sub)', fontSize: 11 }}>
+                            <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'var(--text-sub)', fontSize: 12 }}>
                               Due: {t.dueDate} {t.dueDate < today() && t.status !== 'Completed' ? ' Overdue' : ''}
                             </div>
                           </div>
-                          <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'In Progress' ? 'progress' : t.status === 'Delayed' || t.status === 'Rejected' ? 'overdue' : t.status === 'Not Started' || t.status === 'Assigned' ? 'pending' : 'draft'}`} style={{ background: statusColor(t.status), color: '#fff', fontSize: 10 }}>{t.status}</span>
+                          <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'In Progress' ? 'progress' : t.status === 'Delayed' || t.status === 'Rejected' ? 'overdue' : t.status === 'Not Started' || t.status === 'Assigned' ? 'pending' : 'draft'}`} style={{ background: statusColor(t.status), color: '#fff', fontSize: 12 }}>{t.status}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                           <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
                             <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
                           </div>
-                          <span style={{ fontSize: 10, fontWeight: 700, color: prog >= 100 ? '#2E6B4F' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
-                          <input type="range" min={0} max={100} value={prog}
-                            onChange={e => updateTaskProgress(t.id, Number(e.target.value))}
-                            style={{ width: 80, height: 4 }} />
+                          <span style={{ fontSize: 12, fontWeight: 700, color: prog >= 100 ? '#2E6B4F' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
                         </div>
                         <div style={{ display: 'flex', gap: 4 }}>
-                          <button className="btn-sm" onClick={() => { setTaskUpdate(''); setSelTask(t.id); }}
-                            style={{ background: '#005172', color: '#fff', fontSize: 10, padding: '2px 8px' }}> Update</button>
-                          <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 9 }} value={t.status}
-                            onChange={e => { ctx.updateTask(t.id, { status: e.target.value } as any); addNotif(`Task "${t.task || t.title}" status changed to ${e.target.value}`); }}>
-                            {TASK_STATUSES.map(s => <option key={s}>{s}</option>)}
+                          <Button size="sm" onClick={() => { setSelTask(t.id); }}
+                            style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, padding: '2px 8px' }}> Update</Button>
+                          <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 12 }} value={t.status}
+                            onChange={e => void saveTaskAction(t.id, 'status', { status: e.target.value })}>
+                            {TASK_STATUSES.map(s => <option key={s} disabled={['Under Review', 'Completed', 'Rejected'].includes(s)}>{s}</option>)}
                           </select>
                         </div>
                       </div>
                     );
                   })}
-                  {visibleTasks.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('tasks')}>View all {visibleTasks.length} tasks →</div>}
+                  {visibleTasks.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 12, color: 'var(--fac-primary)', cursor: 'pointer' }} onClick={() => setView('tasks')}>View all {visibleTasks.length} tasks →</div>}
                 </div>
               </div>}
               {visibleProjects.length > 0 && <div className="dash-card">
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "var(--f-body)" }}>My Projects</div>
-                <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Total: {visibleProjects.length}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 8, fontFamily: "var(--f-body)" }}>My Projects</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Total: {visibleProjects.length}</div>
                 <div>
                   {visibleProjects.slice(0, 5).map(p => (
                     <div key={p.id} onClick={() => setShowDetail(showDetail === p.id ? null : p.id)}
                       style={{ cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div><strong style={{ fontSize: 13 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 11 }}> {p.startDate} → {p.endDate}</div></div>
+                        <div><strong style={{ fontSize: 13 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 12 }}> {p.startDate} → {p.endDate}</div></div>
                         <div style={{ textAlign: 'right' }}>
-                          <span className={`status-tag ${p.status === 'Completed' ? 'completed' : p.status === 'Delayed' ? 'overdue' : p.status === 'In Progress' || p.status === 'Approved' || p.status === 'Planning' ? 'progress' : 'draft'}`} style={{ background: statusColor(p.status), color: '#fff', fontSize: 10 }}>{p.status}</span>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginTop: 2 }}>{p.completion}%</div>
+                          <span className={`status-tag ${p.status === 'Completed' ? 'completed' : p.status === 'Delayed' ? 'overdue' : p.status === 'In Progress' || p.status === 'Approved' || p.status === 'Planning' ? 'progress' : 'draft'}`} style={{ background: statusColor(p.status), color: '#fff', fontSize: 12 }}>{p.status}</span>
+                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginTop: 2 }}>{p.completion}%</div>
                         </div>
                       </div>
                       {showDetail === p.id && (
-                        <div style={{ marginTop: 8, padding: 8, background: 'var(--input-bg)', borderRadius: 8 }}>
-                          <div style={{ fontSize: 11, marginBottom: 4 }}><strong>PM:</strong> {p.pm} · <strong>Dept:</strong> {p.dept}</div>
-                          <div style={{ fontSize: 11, marginBottom: 4 }}><strong>Progress:</strong>
+                        <div style={{ marginTop: 8, padding: 8, background: 'var(--input-bg)', borderRadius: 10 }}>
+                          <div style={{ fontSize: 12, marginBottom: 4 }}><strong>PM:</strong> {p.pm} · <strong>Dept:</strong> {p.dept}</div>
+                          <div style={{ fontSize: 12, marginBottom: 4 }}><strong>Progress:</strong>
                             <div style={{ height: 4, background: 'var(--card)', borderRadius: 2, overflow: 'hidden', marginTop: 2 }}>
-                              <div style={{ height: '100%', width: `${p.completion}%`, background: '#005172', borderRadius: 2 }} />
+                              <div style={{ height: '100%', width: `${p.completion}%`, background: 'var(--fac-primary)', borderRadius: 2 }} />
                             </div>
                           </div>
-                          <div style={{ fontSize: 11 }}><strong>Milestones:</strong> {milestones.filter(m => m.projectId === p.id && m.status === 'Completed').length}/{milestones.filter(m => m.projectId === p.id).length} done</div>
+                          <div style={{ fontSize: 12 }}><strong>Milestones:</strong> {milestones.filter(m => m.projectId === p.id && m.status === 'Completed').length}/{milestones.filter(m => m.projectId === p.id).length} done</div>
                         </div>
                       )}
                     </div>
                   ))}
-                  {visibleProjects.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 11, color: '#005172', cursor: 'pointer' }} onClick={() => setView('projects')}>View all {visibleProjects.length} projects →</div>}
+                  {visibleProjects.length > 5 && <div style={{ textAlign: 'center', padding: 8, fontSize: 12, color: 'var(--fac-primary)', cursor: 'pointer' }} onClick={() => setView('projects')}>View all {visibleProjects.length} projects →</div>}
                 </div>
               </div>}
             </div>
@@ -873,25 +941,25 @@ export default function Projects() {
           {userRole !== 'employee' && (visibleProjects.length > 0 || workloadAssignees.length > 0) && <MoreAnalysis>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,360px),1fr))', gap: 12 }}>
               {visibleProjects.length > 0 && <div className="dash-card">
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "var(--f-body)" }}>Project Progress</div>
-                <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Avg: {stats.avgCompletion}%</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 8, fontFamily: "var(--f-body)" }}>Project Progress</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Avg: {stats.avgCompletion}%</div>
                 <div>
                   {visibleProjects.slice(0, 8).map(p => (
                     <div key={p.id} style={{ marginBottom: 10 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
                         <span><strong>{p.name}</strong> <span style={{ color: 'var(--text-sub)' }}>· {p.pm}</span></span>
-                        <span style={{ color: statusColor(p.status), fontWeight: 700, fontSize: 11 }}>{p.status} · {p.completion}%</span>
+                        <span style={{ color: statusColor(p.status), fontWeight: 700, fontSize: 12 }}>{p.status} · {p.completion}%</span>
                       </div>
-                      <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 4, transition: 'width 0.3s' }} />
+                      <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
+                        <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6, transition: 'width 0.3s' }} />
                       </div>
                     </div>
                   ))}
                 </div>
               </div>}
               {workloadAssignees.length > 0 && <div className="dash-card">
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 8, fontFamily: "var(--f-body)" }}>Resource Workload</div>
-                <div style={{ fontSize: 10, fontWeight: 600, color: '#8A8670', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Task distribution by assignee</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 8, fontFamily: "var(--f-body)" }}>Resource Workload</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase', letterSpacing: '0.3px', fontFamily: "var(--f-body)", marginBottom: 10 }}>Task distribution by assignee</div>
                 <div>
                   {workloadAssignees.map(name => {
                     const total = visibleTasks.filter(t => t.assignee === name).length;
@@ -902,7 +970,7 @@ export default function Projects() {
                     const totalEstHrs = activeTasks.reduce((s, t) => s + (t.estimatedHrs || 0), 0);
                     const isOverallocated = total > 5 || totalEstHrs > 40;
                     return (
-                      <div key={name} style={{ marginBottom: 8, fontSize: 11 }}>
+                      <div key={name} style={{ marginBottom: 8, fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                           <span style={{ fontWeight: 600 }}>{name}</span>
                           <span style={{ color: isOverallocated ? '#C53030' : overdue > 0 ? '#C53030' : 'var(--text-sub)' }}>
@@ -925,32 +993,33 @@ export default function Projects() {
       {/* ======== PROJECTS VIEW ======== */}
       {view === 'projects' && (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
+            {!workspaceId && <DataTable title="Project Register" rows={visibleProjects} searchPlaceholder="Search projects…" toolbarExtra={<>
+              <select className="form-select" aria-label="Project status" style={{ width: 'auto' }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
                 <option value="">All Statuses</option>
-                {PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
+                {PROJECT_STATUSES.map(status => <option key={status}>{status}</option>)}
               </select>
-              <input className="form-input" style={{ width: 200, padding: '4px 8px', fontSize: 11 }} placeholder="Search projects..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-            </div>
-            {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
-              <button className="btn-primary" onClick={openNewProj}>+ Add Project</button>
-            )}
-          </div>
-
-          {/* Project cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            {visibleProjects.map(p => {
-              const pMs = milestones.filter(m => m.id.startsWith('MS'));
+              {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
+                <Button variant="primary" onClick={openNewProj}>+ Add Project</Button>
+              )}
+            </>} columns={[
+              { key: 'name', label: 'Project', render: (_, project) => <Button size="sm" variant="ghost"
+                onClick={() => { setShowDetail(project.id); navigateTo('/projects/projects?project=' + encodeURIComponent(project.id)); }}>{project.name}</Button> },
+              { key: 'projectNumber', label: 'Reference', value: project => project.projectNumber || project.code || project.id },
+              { key: 'dept', label: 'Department' }, { key: 'pm', label: 'Project Manager' },
+              { key: 'status', label: 'Status', render: value => statusBadge(String(value)) },
+              { key: 'endDate', label: 'Due Date' }, { key: 'completion', label: 'Progress (%)', numeric: true, value: project => calcCompletion(project.id, projectTasks, extTasks) },
+            ]} defaultDense exportSection="Projects" emptyMessage="No projects match the current filters." />}
+            {workspaceId && visibleProjects.map(p => {
               const budgetPct = p.budget > 0 ? Math.min(100, Math.round((p.spent / p.budget) * 100)) : 0;
               return (
                 <div key={p.id} className="card" style={{ cursor: 'pointer', borderLeft: `3px solid ${statusColor(p.status)}` }}
                   onClick={() => setShowDetail(showDetail === p.id ? null : p.id)}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                     <div>
-                      <span className="badge" style={{ background: '#005172', color: '#fff', fontSize: 10, marginRight: 4 }}>{p.id}</span>
-                      <span className="badge" style={{ background: priorityColor(p.priority), color: '#fff', fontSize: 10 }}>{p.priority}</span>
-                      {(p as any).category && <span className="badge" style={{ background: '#6B7280', color: '#fff', fontSize: 9, marginLeft: 3 }}>{(p as any).category}</span>}
+                      <span className="badge" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, marginRight: 4 }}>{p.id}</span>
+                      <span className="badge" style={{ background: priorityColor(p.priority), color: '#fff', fontSize: 12 }}>{p.priority}</span>
+                      {(p as any).category && <span className="badge" style={{ background: '#6B7280', color: '#fff', fontSize: 12, marginLeft: 3 }}>{(p as any).category}</span>}
                     </div>
                     {statusBadge(p.status)}
                   </div>
@@ -958,43 +1027,43 @@ export default function Projects() {
                   <div style={{ margin: '4px 0' }}>
                     <WorkflowStageStrip project={p} config={workflowConfig} />
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 4 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>
                     PM: {p.pm} · {p.dept} · {p.startDate} → {p.endDate}
                     {(p as any).client && <span> · Client: {(p as any).client}</span>}
                     {(p as any).riskLevel && <span> · Risk: <strong>{(p as any).riskLevel}</strong></span>}
                   </div>
                   <div style={{ marginBottom: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
                       <span>Progress</span><span style={{ fontWeight: 700 }}>{p.completion}%</span>
                     </div>
-                    <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 4, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 4 }} />
+                    <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6 }} />
                     </div>
                   </div>
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
                       <span>Budget: AED {num(p.spent)} / {num(p.budget)}</span>
                     </div>
                     <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
                       <div style={{ height: '100%', width: `${budgetPct}%`, background: budgetPct > 90 ? '#C53030' : '#A85622', borderRadius: 2 }} />
                     </div>
                   </div>
-                  {showDetail === p.id && (
+                  {(showDetail === p.id || workspaceId === p.id) && (
                     <div style={{ marginTop: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
-                      <div style={{ fontSize: 11, marginBottom: 6 }}><strong>Description:</strong> {p.desc || 'N/A'}</div>
-                      <div style={{ fontSize: 11, marginBottom: 4 }}>
+                      <div style={{ fontSize: 12, marginBottom: 6 }}><strong>Description:</strong> {p.desc || 'N/A'}</div>
+                      <div style={{ fontSize: 12, marginBottom: 4 }}>
                         {(p as any).category && <span><strong>Category:</strong> {(p as any).category} · </span>}
                         {(p as any).client && <span><strong>Client:</strong> {(p as any).client} · </span>}
                         {(p as any).riskLevel && <span><strong>Risk:</strong> {(p as any).riskLevel}</span>}
                       </div>
-                      {(p as any).objectives && <div style={{ fontSize: 11, marginBottom: 4 }}><strong>Objectives:</strong> {(p as any).objectives}</div>}
-                      {(p as any).deliverables && <div style={{ fontSize: 11, marginBottom: 6 }}><strong>Deliverables:</strong> {(p as any).deliverables}</div>}
-                      <div style={{ fontSize: 11, marginBottom: 6 }}><strong>Team:</strong> {teamArr(p.team).join(', ')}</div>
+                      {(p as any).objectives && <div style={{ fontSize: 12, marginBottom: 4 }}><strong>Objectives:</strong> {(p as any).objectives}</div>}
+                      {(p as any).deliverables && <div style={{ fontSize: 12, marginBottom: 6 }}><strong>Deliverables:</strong> {(p as any).deliverables}</div>}
+                      <div style={{ fontSize: 12, marginBottom: 6 }}><strong>Team:</strong> {teamArr(p.team).join(', ')}</div>
                       <div onClick={e => e.stopPropagation()}>
                         <ProjectApprovalPanel project={p} config={workflowConfig} threshold={approvalThreshold} slaDays={approvalSlaDays} />
                       <ProjectGovernance project={p} />
                       </div>
-                      <div style={{ fontSize: 11, marginBottom: 8 }}>
+                      <div style={{ fontSize: 12, marginBottom: 8 }}>
                         <strong>Milestones:</strong> {milestones.filter(m => m.projectId === p.id && m.status === 'Completed').length}/{milestones.filter(m => m.projectId === p.id).length} completed
                         {milestones.filter(m => m.projectId === p.id).length > 0 && (
                           <span style={{ marginLeft: 12 }}>
@@ -1004,7 +1073,7 @@ export default function Projects() {
                       </div>
                       {/* Per-milestone progress */}
                       {milestones.filter(m => m.projectId === p.id).slice(0, 3).map(m => (
-                        <div key={m.id} style={{ marginBottom: 4, fontSize: 10 }}>
+                        <div key={m.id} style={{ marginBottom: 4, fontSize: 12 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <span>{m.name}</span><span style={{ fontWeight: 700, color: m.progress >= 100 ? '#2E6B4F' : '#005172' }}>{m.progress}%</span>
                           </div>
@@ -1014,8 +1083,8 @@ export default function Projects() {
                         </div>
                       ))}
                       <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="btn-sm" onClick={e => { e.stopPropagation(); openEditProj(p); }}> Edit</button>
-                        <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={e => { e.stopPropagation(); ctx.deleteProject(p.id); addNotif(`Project "${p.name}" deleted`); }}> Delete</button>
+                        <Button size="sm" onClick={e => { e.stopPropagation(); openEditProj(p); }}> Edit</Button>
+                        <Button size="sm" variant="danger" onClick={e => { e.stopPropagation(); ctx.deleteProject(p.id); addNotif(`Project "${p.name}" deleted`); }}> Delete</Button>
                       </div>
                     </div>
                   )}
@@ -1025,16 +1094,16 @@ export default function Projects() {
           </div>
 
           {/* Advanced Milestones */}
-          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16, marginTop: 20 }}>
+          <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16, marginTop: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div className="section-label" style={{ margin: 0 }}> Milestones</div>
-                <select className="form-select" style={{ width: 'auto', padding: '2px 8px', fontSize: 11 }} value={filterMsProject} onChange={e => setFilterMsProject(e.target.value)}>
+                <select className="form-select" style={{ width: 'auto', padding: '2px 8px', fontSize: 12 }} value={filterMsProject} onChange={e => setFilterMsProject(e.target.value)}>
                   <option value="">All Projects</option>
-                  {projects.map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}
+                  {projects.filter(project => !editTaskId || project.id === tf.projectId).map(p => <option key={p.id} value={p.id}>{p.id} — {p.name}</option>)}
                 </select>
               </div>
-              <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => { setMf(EMPTY_MILESTONE); setEditMsId(null); setShowMsForm(true); }}>+ Add Milestone</button>
+              <Button size="sm" variant="primary" onClick={() => { setMf({ ...EMPTY_MILESTONE, projectId: workspaceId }); setEditMsId(null); setShowMsForm(true); }}>+ Add Milestone</Button>
             </div>
             {(() => {
               const filtered = filterMsProject ? milestones.filter(m => m.projectId === filterMsProject) : milestones;
@@ -1042,11 +1111,11 @@ export default function Projects() {
               const doneCount = filtered.filter(m => m.status === 'Completed').length;
               return (
                 <>
-                  <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 11 }}>
+                  <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 12 }}>
                     <span>Total: <strong>{filtered.length}</strong></span>
                     <span>Completed: <strong style={{ color: '#2E6B4F' }}>{doneCount}</strong></span>
                     <span>Avg Progress: <strong style={{ color: avgProg >= 80 ? '#2E6B4F' : avgProg >= 40 ? '#005172' : '#C46A35' }}>{avgProg}%</strong></span>
-                    <span>Overdue: <strong style={{ color: '#C53030' }}>{filtered.filter(m => m.status !== 'Completed' && m.dueDate < today()).length}</strong></span>
+                    <span>Overdue: <strong style={{ color: 'var(--fac-danger)' }}>{filtered.filter(m => m.status !== 'Completed' && m.dueDate < today()).length}</strong></span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {filtered.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 20 }}>No milestones found.</div>
@@ -1064,11 +1133,11 @@ export default function Projects() {
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                 <span style={{ fontWeight: 700, fontSize: 13 }}>{m.name}</span>
-                                <span className="badge" style={{ background: priorityColor(m.priority), color: '#fff', fontSize: 9 }}>{m.priority}</span>
-                                {isOverdue && <span style={{ color: '#C53030', fontWeight: 700, fontSize: 10 }}> OVERDUE</span>}
+                                <span className="badge" style={{ background: priorityColor(m.priority), color: '#fff', fontSize: 12 }}>{m.priority}</span>
+                                {isOverdue && <span style={{ color: 'var(--fac-danger)', fontWeight: 700, fontSize: 12 }}> OVERDUE</span>}
                               </div>
-                              <div style={{ color: 'var(--text-sub)', fontSize: 11, marginTop: 2 }}>{m.description || '—'}</div>
-                              <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 10, color: 'var(--text-sub)' }}>
+                              <div style={{ color: 'var(--text-sub)', fontSize: 12, marginTop: 2 }}>{m.description || '—'}</div>
+                              <div style={{ display: 'flex', gap: 12, marginTop: 4, fontSize: 12, color: 'var(--text-sub)' }}>
                                 <span> Due: {m.dueDate}</span>
                                 {proj && <span> {proj.name}</span>}
                                 <span> {m.createdBy}</span>
@@ -1083,32 +1152,28 @@ export default function Projects() {
                             </div>
                           </div>
                           {/* Progress bar */}
-                          <div style={{ height: 6, background: 'var(--card)', borderRadius: 4, overflow: 'hidden', marginBottom: 6 }}>
-                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 4, transition: 'width 0.5s' }} />
+                          <div style={{ height: 6, background: 'var(--card)', borderRadius: 6, overflow: 'hidden', marginBottom: 6 }}>
+                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6, transition: 'width 0.5s' }} />
                           </div>
                           {/* Linked tasks */}
                           {linkedTasks.length > 0 && (
-                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 10 }}>
+                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 12 }}>
                               {linkedTasks.map(t => (
-                                <span key={t.id} className="badge" style={{ background: t.status === 'Completed' ? '#2E6B4F' : t.status === 'In Progress' ? '#005172' : '#6B7280', color: '#fff', fontSize: 9 }}>{t.task || t.title}</span>
+                                <span key={t.id} className="badge" style={{ background: t.status === 'Completed' ? '#2E6B4F' : t.status === 'In Progress' ? '#005172' : '#6B7280', color: '#fff', fontSize: 12 }}>{t.task || t.title}</span>
                               ))}
                             </div>
                           )}
                           {/* Actions */}
                           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-                            <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 10 }} value={m.status} onChange={e => {
+                            <select className="form-select" style={{ width: 'auto', padding: '2px 6px', fontSize: 12 }} value={m.status} onChange={e => {
                               const newStatus = e.target.value as Milestone['status'];
-                              setMilestones(prev => prev.map(x => x.id === m.id ? { ...x, status: newStatus, completedDate: newStatus === 'Completed' ? today() : x.completedDate, progress: newStatus === 'Completed' ? 100 : x.progress } : x));
+                              void saveMilestone({ ...m, status: newStatus, progress: newStatus === 'Completed' ? 100 : m.progress });
                               if (newStatus === 'Completed') addNotif(`Milestone "${m.name}" marked complete`);
                             }}>
                               <option>Pending</option><option>In Progress</option><option>Completed</option>
                             </select>
-                            <button className="btn-sm" title="Edit milestone" aria-label="Edit milestone" onClick={() => { setMf({ name: m.name, description: m.description, projectId: m.projectId, taskIds: m.taskIds || [], dueDate: m.dueDate, priority: m.priority }); setEditMsId(m.id); setShowMsForm(true); }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-                            </button>
-                            <button className="btn-sm" title="Delete milestone" aria-label="Delete milestone" style={{ background: '#C53030', color: '#fff' }} onClick={() => { setMilestones(prev => prev.filter(x => x.id !== m.id)); addNotif(`Milestone "${m.name}" deleted`); }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
-                            </button>
+                            <Button size="sm" icon="edit" title="Edit milestone" aria-label="Edit milestone" onClick={() => { setMf({ name: m.name, description: m.description, projectId: m.projectId, taskIds: m.taskIds || [], dueDate: m.dueDate, priority: m.priority }); setEditMsId(m.id); setShowMsForm(true); }} />
+                            <Button size="sm" icon="trash" variant="danger" title="Delete milestone" aria-label="Delete milestone" onClick={() => { if (confirm('Delete ' + m.name + '?')) void saveMilestone(m, 'delete'); }} />
                           </div>
                         </div>
                       );
@@ -1126,7 +1191,7 @@ export default function Projects() {
         <div>
           {/* Task controls */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 8 }}>
+            <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 10 }}>
               <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: taskView === 'list' ? 700 : 500,
                 background: taskView === 'list' ? '#005172' : 'transparent', color: taskView === 'list' ? '#fff' : 'var(--text-main)',
                 boxShadow: taskView === 'list' ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setTaskView('list')}> List</button>
@@ -1138,7 +1203,7 @@ export default function Projects() {
                 boxShadow: taskView === 'tree' ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setTaskView('tree')}> WBS Tree</button>
             </div>
             {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
-              <button className="btn-primary" onClick={() => { setTf(EMPTY_TASK); setEditTaskId(null); setShowTaskForm(true); }}>+ Add Task</button>
+              <Button variant="primary" onClick={openNewTask}>+ Add Task</Button>
             )}
           </div>
 
@@ -1147,14 +1212,14 @@ export default function Projects() {
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>D</th>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Task</th>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Assignee</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Priority</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Progress</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Due</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 11, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Actions</th>
+                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>D</th>
+                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Task</th>
+                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Assignee</th>
+                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</th>
+                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Priority</th>
+                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Progress</th>
+                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Due</th>
+                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1167,27 +1232,23 @@ export default function Projects() {
                     return (
                       <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', background: isOverdue ? 'rgba(197,48,48,0.05)' : 'transparent' }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 11 }}>{t.id}</td>
+                        <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 12 }}>{t.id}</td>
                         <td style={{ padding: '8px 10px', fontSize: 12 }}>{t.task || t.title}</td>
                         <td style={{ padding: '8px 10px', fontSize: 12 }}>{t.assignee}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>{statusBadge(t.status)}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center' }}><span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 10 }}>{t.priority}</span></td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center' }}><span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span></td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
                             <div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
                               <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
                             </div>
-                            <span style={{ fontSize: 10, fontWeight: 600 }}>{prog}%</span>
+                            <span style={{ fontSize: 12, fontWeight: 600 }}>{prog}%</span>
                           </div>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, color: isOverdue ? '#C53030' : 'inherit', fontWeight: isOverdue ? 700 : 400 }}>{t.dueDate}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: isOverdue ? '#C53030' : 'inherit', fontWeight: isOverdue ? 700 : 400 }}>{t.dueDate}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <button className="btn-sm" title="Edit task" aria-label="Edit task" onClick={e => { e.stopPropagation(); openEditTask(t); }} style={{ marginRight: 4 }}>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
-                          </button>
-                          <button className="btn-sm" title="Delete task" aria-label="Delete task" style={{ background: '#C53030', color: '#fff' }} onClick={e => { e.stopPropagation(); ctx.deleteTask(t.id); }}>
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
-                          </button>
+                          <Button size="sm" icon="edit" title="Edit task" aria-label="Edit task" onClick={e => { e.stopPropagation(); openEditTask(t); }} style={{ marginRight: 4 }} />
+                          <Button size="sm" icon="trash" variant="danger" title="Delete task" aria-label="Delete task" onClick={e => { e.stopPropagation(); void removeTask(t.id); }} />
                         </td>
                       </tr>
                     );
@@ -1204,30 +1265,30 @@ export default function Projects() {
                 { title: 'Review', statuses: ['Under Review', 'Delayed'], color: '#C46A35' },
                 { title: 'Done', statuses: ['Completed'], color: '#2E6B4F' },
               ].map(col => (
-                <div key={col.title} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 10, minHeight: 300 }}>
+                <div key={col.title} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 10, minHeight: 300 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: col.color }}>{col.title}</div>
                   {visibleTasks.filter(t => col.statuses.includes(t.status)).map(t => {
                     const ext = extTasks.find(e => e.taskId === t.id);
                     const prog = ext?.progress || 0;
                     return (
-                      <div key={t.id} style={{ background: 'var(--input-bg)', borderRadius: 8, padding: 10, marginBottom: 8, cursor: 'pointer', borderLeft: `3px solid ${priorityColor(t.priority)}` }}
+                      <div key={t.id} style={{ background: 'var(--input-bg)', borderRadius: 10, padding: 10, marginBottom: 8, cursor: 'pointer', borderLeft: `3px solid ${priorityColor(t.priority)}` }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
                         <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{t.task || t.title}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{t.assignee} · {t.id}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{t.assignee} · {t.id}</div>
                         {prog > 0 && (
                           <div style={{ height: 4, background: 'var(--card)', borderRadius: 2, overflow: 'hidden' }}>
                             <div style={{ height: '100%', width: `${prog}%`, background: col.color, borderRadius: 2 }} />
                           </div>
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9 }}>{t.priority}</span>
-                          <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{t.dueDate}</span>
+                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
+                          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.dueDate}</span>
                         </div>
                         {/* Quick status change */}
                         <div style={{ marginTop: 6 }}>
-                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 10 }} value={t.status}
-                            onChange={e => ctx.updateTask(t.id, { status: e.target.value } as any)}>
-                            {TASK_STATUSES.map(s => <option key={s}>{s}</option>)}
+                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 12 }} value={t.status}
+                            onChange={e => void saveTaskAction(t.id, 'status', { status: e.target.value })}>
+                            {TASK_STATUSES.map(s => <option key={s} disabled={['Under Review', 'Completed', 'Rejected'].includes(s)}>{s}</option>)}
                           </select>
                         </div>
                       </div>
@@ -1239,7 +1300,7 @@ export default function Projects() {
           )}
 
           {taskView === 'tree' && (
-            <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+            <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--text-main)' }}>Work Breakdown Structure</div>
               {(() => {
                 const roots = visibleTasks.filter(t => !t.parentTaskId);
@@ -1250,16 +1311,16 @@ export default function Projects() {
                   const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
                   return (
                     <div key={t.id}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 4, borderRadius: 8, background: depth === 0 ? 'var(--input-bg)' : 'transparent', borderLeft: depth > 0 ? '2px solid var(--border)' : 'none', paddingLeft: depth * 20 + 10, cursor: 'pointer' }}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 4, borderRadius: 10, background: depth === 0 ? 'var(--input-bg)' : 'transparent', borderLeft: depth > 0 ? '2px solid var(--border)' : 'none', paddingLeft: depth * 20 + 10, cursor: 'pointer' }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <span style={{ fontSize: 10, fontFamily: 'monospace', color: 'var(--text-sub)', minWidth: 50 }}>{t.id}</span>
+                        <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-sub)', minWidth: 50 }}>{t.id}</span>
                         <span style={{ fontSize: 12, fontWeight: depth === 0 ? 700 : 500, flex: 1 }}>{t.task || t.title}</span>
-                        {kids.length > 0 && <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>({kids.length} subtasks)</span>}
-                        <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9 }}>{t.priority}</span>
+                        {kids.length > 0 && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>({kids.length} subtasks)</span>}
+                        <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
                         <div style={{ width: 50, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
                           <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
                         </div>
-                        <span style={{ fontSize: 10, fontWeight: 600, minWidth: 30, textAlign: 'right' }}>{prog}%</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, minWidth: 30, textAlign: 'right' }}>{prog}%</span>
                         {statusBadge(t.status)}
                       </div>
                       {kids.map(k => renderTask(k, depth + 1))}
@@ -1281,18 +1342,18 @@ export default function Projects() {
           {/* Board controls */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
                 <option value="">All Statuses</option>
                 {PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
-              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterMsProject} onChange={e => setFilterMsProject(e.target.value)}>
+              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterMsProject} onChange={e => setFilterMsProject(e.target.value)}>
                 <option value="">All Projects</option>
                 {visibleProjects.map(p => <option key={p.id}>{p.name}</option>)}
               </select>
-              <input className="form-input" style={{ width: 180, padding: '4px 8px', fontSize: 11 }} placeholder="Search cards..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              <input className="form-input" style={{ width: 180, padding: '4px 8px', fontSize: 12 }} placeholder="Search cards..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
             </div>
             {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
-              <button className="btn-primary" onClick={() => { setTf(EMPTY_TASK); setEditTaskId(null); setShowTaskForm(true); }}>+ Add Task</button>
+              <Button variant="primary" onClick={openNewTask}>+ Add Task</Button>
             )}
           </div>
 
@@ -1304,9 +1365,9 @@ export default function Projects() {
                 <div key={col}
                   onDragOver={e => { e.preventDefault(); e.currentTarget.style.background = 'var(--row-hover)'; }}
                   onDragLeave={e => { e.currentTarget.style.background = ''; }}
-                  onDrop={e => { e.preventDefault(); e.currentTarget.style.background = ''; const id = e.dataTransfer.getData('text/plain'); if (id) ctx.updateTask(id, { status: col } as any); }}
-                  style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 8, minHeight: 400, maxHeight: 600, overflowY: 'auto', transition: 'background 0.15s' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 8, padding: '4px 8px', borderRadius: 6, background: statusColor(col), color: '#fff', textAlign: 'center' }}>
+                  onDrop={e => { e.preventDefault(); e.currentTarget.style.background = ''; const id = e.dataTransfer.getData('text/plain'); if (id && ['Not Started', 'Assigned', 'In Progress', 'Delayed'].includes(col)) void saveTaskAction(id, 'status', { status: col }); }}
+                  style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 8, minHeight: 400, maxHeight: 600, overflowY: 'auto', transition: 'background 0.15s' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, padding: '4px 8px', borderRadius: 6, background: statusColor(col), color: '#fff', textAlign: 'center' }}>
                     {col} <span style={{ fontWeight: 400 }}>({colTasks.length})</span>
                   </div>
                   {colTasks.map(t => {
@@ -1317,13 +1378,13 @@ export default function Projects() {
                       <div key={t.id} draggable
                         onDragStart={e => { e.dataTransfer.setData('text/plain', t.id); e.currentTarget.style.opacity = '0.4'; }}
                         onDragEnd={e => { e.currentTarget.style.opacity = '1'; }}
-                        style={{ background: isOverdue ? 'rgba(197,48,48,0.05)' : 'var(--input-bg)', borderRadius: 8, padding: 8, marginBottom: 6, borderLeft: `3px solid ${priorityColor(t.priority)}`, cursor: 'grab', transition: 'opacity 0.15s' }}
+                        style={{ background: isOverdue ? 'rgba(197,48,48,0.05)' : 'var(--input-bg)', borderRadius: 10, padding: 8, marginBottom: 6, borderLeft: `3px solid ${priorityColor(t.priority)}`, cursor: 'grab', transition: 'opacity 0.15s' }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                          <div style={{ fontSize: 11, fontWeight: 600, flex: 1 }}>{t.task || t.title}</div>
-                          {isOverdue && <span style={{ color: '#C53030', fontSize: 9 }}></span>}
+                          <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{t.task || t.title}</div>
+                          {isOverdue && <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}></span>}
                         </div>
-                        <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 2 }}>{t.assignee}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{t.assignee}</div>
                         {/* Mini progress bar */}
                         {prog > 0 && (
                           <div style={{ height: 3, background: 'var(--card)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
@@ -1331,21 +1392,21 @@ export default function Projects() {
                           </div>
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 8 }}>{t.priority}</span>
-                          <span style={{ fontSize: 8, color: isOverdue ? '#C53030' : 'var(--text-sub)' }}>{t.dueDate}</span>
+                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
+                          <span style={{ fontSize: 12, color: isOverdue ? '#C53030' : 'var(--text-sub)' }}>{t.dueDate}</span>
                         </div>
                         {/* Quick status change */}
                         <div style={{ marginTop: 4 }}>
-                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 9 }} value={t.status}
+                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 12 }} value={t.status}
                             onClick={e => e.stopPropagation()}
-                            onChange={e => { e.stopPropagation(); ctx.updateTask(t.id, { status: e.target.value } as any); }}>
-                            {TASK_STATUSES.map(s => <option key={s}>{s}</option>)}
+                            onChange={e => { e.stopPropagation(); void saveTaskAction(t.id, 'status', { status: e.target.value }); }}>
+                            {TASK_STATUSES.map(s => <option key={s} disabled={['Under Review', 'Completed', 'Rejected'].includes(s)}>{s}</option>)}
                           </select>
                         </div>
                       </div>
                     );
                   })}
-                  {colTasks.length === 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', textAlign: 'center', padding: 16, opacity: 0.5 }}>Drop cards here</div>}
+                  {colTasks.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 16, opacity: 0.5 }}>Drop cards here</div>}
                 </div>
               );
             })}
@@ -1356,7 +1417,7 @@ export default function Projects() {
       {/* ======== REPORTS VIEW ======== */}
       {view === 'reports' && (
         <div>
-          <div style={{ display: 'flex', gap: 4, marginBottom: 16, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 4, marginBottom: 16, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 10, flexWrap: 'wrap' }}>
             {([
               { id: 'overview' as any, label: 'Overview', icon: '' },
               { id: 'delayed' as any, label: 'Delayed', icon: '' },
@@ -1369,7 +1430,7 @@ export default function Projects() {
             ))}
             <div style={{ flex: 1 }} />
             <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-              background: '#A85622', color: '#fff', boxShadow: '0 1px 4px rgba(168,86,34,0.2)' }}
+              background: 'var(--fac-accent)', color: '#fff', boxShadow: '0 1px 4px rgba(168,86,34,0.2)' }}
               onClick={() => {
                 const csv = [['Project', 'Status', 'Completion%', 'PM', 'Dept', 'Budget', 'Spent'].join(',')].concat(
                   projects.map(p => [p.name, p.status, p.completion, p.pm, p.dept, p.budget, p.spent].join(','))
@@ -1381,7 +1442,7 @@ export default function Projects() {
 
           {reportView === 'overview' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
                 <div className="section-label" style={{ marginBottom: 12 }}> Status Distribution</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {PROJECT_STATUSES.filter(s => projects.filter(p => p.status === s).length > 0).map(s => {
@@ -1400,7 +1461,7 @@ export default function Projects() {
                   })}
                 </div>
               </div>
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
                 <div className="section-label" style={{ marginBottom: 12 }}> Department Distribution</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).map(d => {
@@ -1412,7 +1473,7 @@ export default function Projects() {
                           <span>{d}</span><strong>{count}</strong>
                         </div>
                         <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${pct}%`, background: '#005172', borderRadius: 2 }} />
+                          <div style={{ height: '100%', width: `${pct}%`, background: 'var(--fac-primary)', borderRadius: 2 }} />
                         </div>
                       </div>
                     );
@@ -1422,7 +1483,10 @@ export default function Projects() {
             </div>
           )}
 
-          {reportView === 'delayed' && <DelayedDepartmentsView />}
+          {reportView === 'delayed' && <DataTable title="Department Project Delays" rows={delayedDepartments} columns={[
+            { key: 'department', label: 'Department' }, { key: 'projects', label: 'Delayed Projects', numeric: true },
+            { key: 'tasks', label: 'Overdue Tasks', numeric: true },
+          ]} exportSection="Projects" emptyMessage="No delayed projects in the current view." />}
 
           {reportView === 'dept' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
@@ -1434,7 +1498,7 @@ export default function Projects() {
                 const dTasks = projectTasks.filter(t => dProjs.some(p => p.id === t.projectId));
                 const dTaskDone = dTasks.filter(t => t.status === 'Completed').length;
                 return (
-                  <div key={d} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 16 }}>
+                  <div key={d} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>{d}</div>
                     <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Projects</span><strong>{dProjs.length}</strong></div>
@@ -1443,7 +1507,7 @@ export default function Projects() {
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Avg Progress</span><strong>{dAvg}%</strong></div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tasks Done</span><strong>{dTaskDone}/{dTasks.length}</strong></div>
                       <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
-                        <div style={{ height: '100%', width: `${dAvg}%`, background: '#005172', borderRadius: 2 }} />
+                        <div style={{ height: '100%', width: `${dAvg}%`, background: 'var(--fac-primary)', borderRadius: 2 }} />
                       </div>
                     </div>
                   </div>
@@ -1452,7 +1516,17 @@ export default function Projects() {
             </div>
           )}
 
-          {reportView === 'kpi' && <KPIReport employees={employees} />}
+          {reportView === 'kpi' && <DataTable title="Project Delivery KPIs" rows={visibleProjects.map(project => {
+            const tasks = projectTasks.filter(task => task.projectId === project.id);
+            const finished = tasks.filter(task => ['Done', 'Completed'].includes(task.status));
+            return { id: project.id, name: project.name, department: project.dept, status: project.status, tasks: tasks.length,
+              finished: finished.length, progress: tasks.length ? calcCompletion(project.id, tasks, extTasks) : null,
+              overdue: tasks.filter(task => !finished.includes(task) && task.dueDate && task.dueDate.slice(0, 10) < today()).length };
+          })} columns={[
+            { key: 'name', label: 'Project' }, { key: 'department', label: 'Department' }, { key: 'status', label: 'Status' },
+            { key: 'tasks', label: 'Tasks', numeric: true }, { key: 'finished', label: 'Completed', numeric: true },
+            { key: 'progress', label: 'Progress (%)', numeric: true }, { key: 'overdue', label: 'Overdue', numeric: true },
+          ]} exportSection="Projects" emptyMessage="No projects are available for this report." />}
         </div>
       )}
 
@@ -1461,6 +1535,14 @@ export default function Projects() {
         <CalendarView
           moduleName="Projects"
           lsKey="proj_calendar"
+          events={calendar.filter(event => !workspaceId || event.projectId === workspaceId)}
+          onEventsChange={changeCalendar}
+          agendaTable
+          extraEvents={[
+            ...visibleTasks.filter(task => task.dueDate).map(task => ({ title: task.task || task.title, date: task.dueDate.slice(0, 10), type: 'Deadline' })),
+            ...milestones.filter(milestone => milestone.dueDate && visibleProjects.some(project => project.id === milestone.projectId))
+              .map(milestone => ({ title: milestone.name, date: milestone.dueDate, type: 'Milestone', description: milestone.status })),
+          ]}
           eventTypes={[
             { type: 'Milestone', color: '#005172', icon: '' },
             { type: 'Deadline', color: '#C53030', icon: '' },
@@ -1474,15 +1556,15 @@ export default function Projects() {
       {view === 'gantt' && (
         <div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterDept} onChange={e => setFilterDept(e.target.value)}>
+            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterDept} onChange={e => setFilterDept(e.target.value)}>
               <option value="">All Departments</option>
               {DEPTS.map(d => <option key={d}>{d}</option>)}
             </select>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
               <option value="">All Statuses</option>
               {PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
             </select>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 11 }} value={filterPriority} onChange={e => setFilterPriority(e.target.value)}>
+            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterPriority} onChange={e => setFilterPriority(e.target.value)}>
               <option value="">All Priorities</option>
               {PRIORITIES.map(p => <option key={p}>{p}</option>)}
             </select>
@@ -1490,6 +1572,7 @@ export default function Projects() {
           <ProjectGantt
             projects={visibleProjects}
             tasks={visibleTasks}
+            milestones={milestones}
             filterDept={filterDept}
             filterStatus={filterStatus}
             filterPriority={filterPriority}
@@ -1503,66 +1586,63 @@ export default function Projects() {
       )}
 
       {/* ======== MY TASKS VIEW ======== */}
-      {view === 'mytasks' && <MyTasksView />}
+      {view === 'mytasks' && <ProjectPersonalTasks />}
 
       {/* ======== PENDING APPROVALS VIEW ======== */}
       {view === 'approvals' && (
-        <PendingApprovalsView config={workflowConfig} threshold={approvalThreshold} />
-      )}
-
-      {/* ======== ACTIVITY & AUDIT VIEW ======== */}
-      {view === 'audit' && <ActivityAuditView />}
-
-      {/* ======== DOCUMENTS VIEW ======== */}
-      {view === 'documents' && (
-        <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 12, padding: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <div style={{ fontSize: 16, fontWeight: 700 }}>Project Documents</div>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={docFilterProject} onChange={e => setDocFilterProject(e.target.value)}>
-              <option value="">All Projects</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Upload Document</div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <select className="form-select" style={{ width: 200, fontSize: 12 }} value={docUploadProject} onChange={e => setDocUploadProject(e.target.value)}>
-                <option value="">Select Project</option>
-                {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-              <select className="form-select" style={{ width: 150, fontSize: 12 }} value={docUploadType} onChange={e => setDocUploadType(e.target.value)}>
-                <option value="Contract">Contract</option>
-                <option value="Report">Report</option>
-                <option value="Drawing">Drawing</option>
-                <option value="Specification">Specification</option>
-                <option value="Other">Other</option>
-              </select>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', background: '#005172', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                <input type="file" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f && docUploadProject) uploadProjectDocument(docUploadProject, f.name, docUploadType, f.size); }} />
-                Upload File
-              </label>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {projectDocuments.filter(d => !docFilterProject || d.projectId === docFilterProject).length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 30 }}>No documents uploaded yet.</div>
-            ) : projectDocuments.filter(d => !docFilterProject || d.projectId === docFilterProject).map(d => {
-              const proj = projects.find(p => p.id === d.projectId);
-              return (
-                <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: 'var(--input-bg)', borderRadius: 8, fontSize: 12 }}>
-                  <div>
-                    <div style={{ fontWeight: 600 }}>{d.name}</div>
-                    <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{d.type} · {proj?.name || d.projectId} · {d.uploadedAt}</div>
-                  </div>
-                  <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => deleteProjectDocument(d.id)}>Delete</button>
-                </div>
-              );
-            })}
-          </div>
+        <div style={{ display: 'grid', gap: 16 }}>
+          <PendingApprovalsView config={workflowConfig} threshold={approvalThreshold} />
+          <DataTable title="Task Completion Reviews" rows={projectTasks.filter(task => task.status === 'Under Review' && canManageProjectTask(task.projectId))} columns={[
+            { key: 'task', label: 'Task', value: row => row.task || row.title },
+            { key: 'projectId', label: 'Project', value: row => projects.find(project => project.id === row.projectId)?.name || row.projectId },
+            { key: 'assignee', label: 'Assignee' }, { key: 'dueDate', label: 'Due Date' },
+            { key: 'actions', label: 'Actions', render: (_, row) => <Button size="sm" variant="outline-premium" onClick={() => setSelTask(row.id)}>Review</Button> },
+          ]} exportSection="Projects" defaultDense emptyMessage="No tasks are awaiting your completion review." />
         </div>
       )}
 
-      {/* ======== WORKFLOW CONFIG VIEW (admin) ======== */}
+      {/* ======== ACTIVITY & AUDIT VIEW ======== */}
+      {view === 'audit' && <ActivityAuditView projectId={workspaceId} />}
+
+      {/* ======== DOCUMENTS VIEW ======== */}
+      {view === 'planning' && <ProjectPlanning projects={projects} tasks={projectTasks} employees={employees} risks={risks} capacity={capacity} projectId={workspaceId}
+        onRisk={record => setRisks(rows => [...rows.filter(row => row.id !== record.id), record])}
+        onCapacity={record => setCapacity(rows => [...rows.filter(row => row.id !== record.id), record])} />}
+
+      {view === 'budget' && <ProjectFinancePanel key={workspaceId} initialProject={workspaceId} />}
+      {view === 'documents' && (
+        <div>
+          <PageActionBar title="Project Documents">
+            <label>Project <select className="form-select" value={workspaceId || docUploadProject} disabled={!!workspaceId}
+              onChange={event => setDocUploadProject(event.target.value)}>
+              <option value="">Select Project</option>
+              {visibleProjects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select></label>
+            <label>Document type <select className="form-select" value={docUploadType} onChange={event => setDocUploadType(event.target.value)}>
+              {['Contract', 'Report', 'Drawing', 'Specification', 'Other'].map(type => <option key={type}>{type}</option>)}
+            </select></label>
+            <input type="file" aria-label="Upload project file" disabled={workspaceBusy || !(workspaceId || docUploadProject)}
+              onChange={event => {
+                const file = event.target.files?.[0];
+                if (file) void uploadProjectDocument(workspaceId || docUploadProject, file, docUploadType);
+                event.target.value = '';
+              }} />
+          </PageActionBar>
+          <DataTable title="Document Register" rows={projectDocuments.filter(doc => {
+            const projectId = workspaceId || docUploadProject;
+            return !projectId || doc.projectId === projectId;
+          })} loading={!workspaceLoaded && !workspaceError} columns={[
+            { key: 'name', label: 'File' }, { key: 'projectId', label: 'Project', value: doc => projects.find(project => project.id === doc.projectId)?.name || doc.projectId },
+            { key: 'type', label: 'Type' }, { key: 'uploadedBy', label: 'Uploaded By' }, { key: 'uploadedAt', label: 'Uploaded At' },
+            { key: 'actions', label: 'Actions', sortable: false, render: (_, doc) => <div style={{ display: 'flex', gap: 6 }}>
+              {doc.hasFile ? <Button size="sm" onClick={() => void downloadProjectDocument(doc.id, doc.name).catch(cause => setWorkspaceError(String(cause.message)))}>Download</Button> :
+                <span>Upload original file</span>}
+              <Button size="sm" variant="danger" onClick={() => void deleteProjectDocument(doc)}>Delete</Button>
+            </div> },
+          ]} defaultDense exportSection="Projects" emptyMessage="No documents in this register." />
+        </div>
+      )}
+
       {view === 'workflow' && isSuperAdmin && <ProjectWorkflowConfig />}
 
       {/* ======== MODALS ======== */}
@@ -1577,14 +1657,14 @@ export default function Projects() {
             </div>
             <form className="form-body" onSubmit={handleProjectSubmit}>
               {Object.keys(formErrors).length > 0 && (
-                <div style={{ fontSize: 12, color: '#C53030', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 8, padding: '8px 10px' }}>
+                <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 10, padding: '8px 10px' }}>
                   Please fix: {Object.values(formErrors).join(', ')}
                 </div>
               )}
               <div className="form-group">
                 <label className="form-label">Project Name *</label>
                 <input className="form-input" value={pf.name} onChange={e => setPf(f => ({ ...f, name: e.target.value }))} required />
-                {formErrors.name && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.name}</span>}
+                {formErrors.name && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.name}</span>}
               </div>
               <div className="form-row">
                 <div className="form-group">
@@ -1604,12 +1684,12 @@ export default function Projects() {
                     <option>Infrastructure</option><option>Technology</option><option>Tourism</option>
                     <option>Environment</option><option>Community</option><option>Operations</option>
                   </select>
-                  {formErrors.category && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.category}</span>}
+                  {formErrors.category && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.category}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Sponsor</label>
                   <input className="form-input" value={pf.sponsor} onChange={e => setPf(f => ({ ...f, sponsor: e.target.value }))} placeholder="Project sponsor" />
-                  {formErrors.sponsor && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.sponsor}</span>}
+                  {formErrors.sponsor && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.sponsor}</span>}
                 </div>
               </div>
               <div className="form-row">
@@ -1639,7 +1719,7 @@ export default function Projects() {
                     <option value="">Select</option>
                     {DEPTS.map(d => <option key={d}>{d}</option>)}
                   </select>
-                  {formErrors.dept && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.dept}</span>}
+                  {formErrors.dept && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.dept}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Priority *</label>
@@ -1656,7 +1736,7 @@ export default function Projects() {
                     {pf.pm && !deptEmployeeOptions.some(e => e.name === pf.pm) && <option value={pf.pm}>{pf.pm}</option>}
                     {deptEmployeeOptions.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}
                   </select>
-                  {formErrors.pm && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.pm}</span>}
+                  {formErrors.pm && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.pm}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Status</label>
@@ -1669,19 +1749,19 @@ export default function Projects() {
                 <div className="form-group">
                   <label className="form-label">Start Date *</label>
                   <input type="date" className="form-input" value={pf.startDate} onChange={e => setPf(f => ({ ...f, startDate: e.target.value }))} />
-                  {formErrors.startDate && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.startDate}</span>}
+                  {formErrors.startDate && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.startDate}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">End Date *</label>
                   <input type="date" className="form-input" value={pf.endDate} onChange={e => setPf(f => ({ ...f, endDate: e.target.value }))} />
-                  {formErrors.endDate && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.endDate}</span>}
+                  {formErrors.endDate && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.endDate}</span>}
                 </div>
               </div>
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Estimated Budget *</label>
                   <input type="number" className="form-input" value={pf.budget} onChange={e => setPf(f => ({ ...f, budget: e.target.value }))} />
-                  {formErrors.budget && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.budget}</span>}
+                  {formErrors.budget && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.budget}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Currency</label>
@@ -1707,28 +1787,28 @@ export default function Projects() {
               <div className="form-group">
                 <label className="form-label">Justification *</label>
                 <textarea className="form-input" rows={2} value={pf.justification} onChange={e => setPf(f => ({ ...f, justification: e.target.value }))} placeholder="Why is this project needed?" />
-                {formErrors.justification && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.justification}</span>}
+                {formErrors.justification && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.justification}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Objectives *</label>
                 <textarea className="form-input" rows={2} value={pf.objectives} onChange={e => setPf(f => ({ ...f, objectives: e.target.value }))} placeholder="Key objectives of this project" />
-                {formErrors.objectives && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.objectives}</span>}
+                {formErrors.objectives && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.objectives}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Scope *</label>
                 <textarea className="form-input" rows={2} value={pf.scope} onChange={e => setPf(f => ({ ...f, scope: e.target.value }))} placeholder="What is in / out of scope" />
-                {formErrors.scope && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.scope}</span>}
+                {formErrors.scope && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.scope}</span>}
               </div>
               <div className="form-group">
                 <label className="form-label">Expected Deliverables *</label>
                 <textarea className="form-input" rows={2} value={pf.deliverables} onChange={e => setPf(f => ({ ...f, deliverables: e.target.value }))} placeholder="Expected deliverables" />
-                {formErrors.deliverables && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.deliverables}</span>}
+                {formErrors.deliverables && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.deliverables}</span>}
               </div>
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Success Criteria *</label>
                   <input className="form-input" value={pf.successCriteria} onChange={e => setPf(f => ({ ...f, successCriteria: e.target.value }))} placeholder="How success is measured" />
-                  {formErrors.successCriteria && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.successCriteria}</span>}
+                  {formErrors.successCriteria && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.successCriteria}</span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Strategic Reference</label>
@@ -1742,10 +1822,10 @@ export default function Projects() {
               <div className="form-group">
                 <label className="form-label">Strategic Alignment *</label>
                 <input className="form-input" value={pf.strategicAlignment} onChange={e => setPf(f => ({ ...f, strategicAlignment: e.target.value }))} placeholder="Which strategic objective / plan this delivers" />
-                {formErrors.strategicAlignment && <span style={{ fontSize: 11, color: '#C53030' }}>{formErrors.strategicAlignment}</span>}
+                {formErrors.strategicAlignment && <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{formErrors.strategicAlignment}</span>}
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border, #E7E4DA)', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#005172' }}>Budget &amp; Procurement</div>
+              <div style={{ borderTop: '1px solid var(--border, var(--fac-line))', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)' }}>Budget &amp; Procurement</div>
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Funding Source</label>
@@ -1773,17 +1853,17 @@ export default function Projects() {
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Budget Breakdown <span style={{ fontWeight: 400, color: '#6B7280' }}>(one per line — Category: amount)</span></label>
+                <label className="form-label">Budget Breakdown <span style={{ fontWeight: 400, color: 'var(--fac-text-sub)' }}>(one per line — Category: amount)</span></label>
                 <textarea className="form-input" rows={3} value={pf.budgetBreakdown} onChange={e => setPf(f => ({ ...f, budgetBreakdown: e.target.value }))} placeholder={'Materials: 50000\nLabour: 30000'} />
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border, #E7E4DA)', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#005172' }}>KPI Targets</div>
+              <div style={{ borderTop: '1px solid var(--border, var(--fac-line))', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)' }}>KPI Targets</div>
               <div className="form-group">
-                <label className="form-label">KPI Targets <span style={{ fontWeight: 400, color: '#6B7280' }}>(one per line — Name | target | unit)</span></label>
+                <label className="form-label">KPI Targets <span style={{ fontWeight: 400, color: 'var(--fac-text-sub)' }}>(one per line — Name | target | unit)</span></label>
                 <textarea className="form-input" rows={3} value={pf.kpiTargets} onChange={e => setPf(f => ({ ...f, kpiTargets: e.target.value }))} placeholder="Visitor satisfaction | 90 | %" />
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border, #E7E4DA)', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#856A4A' }}>Closure &amp; Benefits (complete at project close)</div>
+              <div style={{ borderTop: '1px solid var(--border, var(--fac-line))', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#856A4A' }}>Closure &amp; Benefits (complete at project close)</div>
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Actual Final Cost</label>
@@ -1812,33 +1892,27 @@ export default function Projects() {
                   <textarea className="form-input" rows={2} value={pf.outstandingIssues} onChange={e => setPf(f => ({ ...f, outstandingIssues: e.target.value }))} />
                 </div>
               </div>
-              <FileUpload files={projFiles} setFiles={(fn) => setProjFiles(typeof fn === 'function' ? fn(projFiles) : fn)} color="#005172" />
+              <p>After saving, upload project files in Documents.</p>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setShowProjForm(false)}>Cancel</button>
+                <Button type="button" variant="secondary" onClick={() => setShowProjForm(false)}>Cancel</Button>
                 {!editProjId && (
-                  <button type="button" className="btn-sm" style={{ background: '#6B7280', color: '#fff' }} onClick={() => {
-                    const name = prompt('Template name:');
-                    if (!name) return;
-                    const tpl = { id: `TPL-${Date.now()}`, name, data: { ...pf } };
-                    const tpls = loadP<ProjectTemplate[]>('proj_templates', []);
-                    saveP('proj_templates', [...tpls, tpl]);
-                    addNotif(`Template "${name}" saved`);
-                  }}>Save as Template</button>
+                  <Button type="button" variant="dark" size="sm" onClick={() => void saveTemplate()}>Save as Template</Button>
                 )}
-                <button type="submit" className="btn-submit">{editProjId ? 'Update' : 'Create Project'}</button>
+                <Button type="submit" variant="primary">{editProjId ? 'Update' : 'Create Project'}</Button>
               </div>
+              {formErrors.template && <p role="alert">{formErrors.template}</p>}
               {!editProjId && (() => {
-                const tpls = loadP<ProjectTemplate[]>('proj_templates', []);
+                const tpls = templates;
                 if (tpls.length === 0) return null;
                 return (
-                  <div style={{ marginTop: 8, padding: 10, background: 'var(--input-bg)', borderRadius: 8, fontSize: 12 }}>
+                  <div style={{ marginTop: 8, padding: 10, background: 'var(--input-bg)', borderRadius: 10, fontSize: 12 }}>
                     <div style={{ fontWeight: 600, marginBottom: 6 }}>Load Template:</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {tpls.map(t => (
-                        <button key={t.id} className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => {
+                        <Button type="button" key={t.id} variant="primary" size="sm" onClick={() => {
                           setPf(f => ({ ...f, ...t.data }));
                           addNotif(`Template "${t.name}" loaded`);
-                        }}>{t.name}</button>
+                        }}>{t.name}</Button>
                       ))}
                     </div>
                   </div>
@@ -1858,6 +1932,10 @@ export default function Projects() {
               <button className="form-close" onClick={() => setShowTaskForm(false)}>✕</button>
             </div>
             <form className="form-body" onSubmit={handleTaskSubmit}>
+              {taskError && <p role="alert">{taskError}</p>}
+              {!projects.length && <p>Create a project before adding tasks. <Button type="button" variant="outline-premium" size="sm" onClick={() => {
+                setShowTaskForm(false); navigateTo('/projects/projects');
+              }}>Open Projects</Button></p>}
               <div className="form-group">
                 <label className="form-label">Task Name *</label>
                 <input className="form-input" value={tf.name} onChange={e => setTf(f => ({ ...f, name: e.target.value }))} required />
@@ -1883,7 +1961,7 @@ export default function Projects() {
                   <label className="form-label">Assignee</label>
                   <select className="form-select" value={tf.assignee} onChange={e => setTf(f => ({ ...f, assignee: e.target.value }))}>
                     <option value="">Select</option>
-                    {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    {employees.filter(employee => employee.status === 'Active' || employee.id === tf.assignee).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                   </select>
                 </div>
                 <div className="form-group">
@@ -1904,10 +1982,11 @@ export default function Projects() {
                 </div>
               </div>
               <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={tf.desc} onChange={e => setTf(f => ({...f, desc: e.target.value}))} placeholder="Describe in detail" /></div>
-              <FileUpload files={taskFiles} setFiles={(fn) => setTaskFiles(typeof fn === 'function' ? fn(taskFiles) : fn)} color="#005172" />
+              <p>Upload supporting files in the project’s Documents register.</p>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setShowTaskForm(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{editTaskId ? 'Update' : 'Create Task'}</button>
+                <Button type="button" variant="secondary" onClick={() => setShowTaskForm(false)}>Cancel</Button>
+                <Button type="submit" value="assign" variant="primary" disabled={taskSaving || !projects.length}>{taskSaving ? 'Saving...' : 'Assign Task'}</Button>
+                <Button type="submit" value="unassigned" variant="outline-premium" size="sm" disabled={taskSaving || !projects.length}>Save Unassigned</Button>
               </div>
             </form>
           </div>
@@ -1950,12 +2029,12 @@ export default function Projects() {
                 <label className="form-label">Linked Tasks</label>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxHeight: 100, overflowY: 'auto', padding: 4 }}>
                   {projectTasks.filter(t => !mf.projectId || t.projectId === mf.projectId).length === 0 ? (
-                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>No tasks available for selected project.</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>No tasks available for selected project.</span>
                   ) : projectTasks.filter(t => !mf.projectId || t.projectId === mf.projectId).map(t => {
                     const isSelected = mf.taskIds.includes(t.id);
                     return (
                       <button key={t.id} type="button" onClick={() => setMf(f => ({ ...f, taskIds: isSelected ? f.taskIds.filter(id => id !== t.id) : [...f.taskIds, t.id] }))}
-                        style={{ padding: '4px 10px', borderRadius: 6, fontSize: 10, border: `1px solid ${isSelected ? '#005172' : 'var(--border)'}`, background: isSelected ? '#005172' : 'transparent', color: isSelected ? '#fff' : 'var(--text)', cursor: 'pointer' }}>
+                        style={{ padding: '4px 10px', borderRadius: 6, fontSize: 12, border: `1px solid ${isSelected ? '#005172' : 'var(--border)'}`, background: isSelected ? '#005172' : 'transparent', color: isSelected ? '#fff' : 'var(--text)', cursor: 'pointer' }}>
                         {t.task || t.title} ({t.status})
                       </button>
                     );
@@ -1970,8 +2049,8 @@ export default function Projects() {
               </div>
               <FileUpload files={msFiles} setFiles={(fn) => setMsFiles(typeof fn === 'function' ? fn(msFiles) : fn)} color="#005172" />
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setShowMsForm(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{editMsId ? 'Update Milestone' : 'Add Milestone'}</button>
+                <Button type="button" variant="secondary" onClick={() => setShowMsForm(false)}>Cancel</Button>
+                <Button type="submit" variant="primary">{editMsId ? 'Update Milestone' : 'Add Milestone'}</Button>
               </div>
             </form>
           </div>
@@ -1985,9 +2064,9 @@ export default function Projects() {
         const ext = extTasks.find(e => e.taskId === t.id);
         return (
           <div className="modal-overlay" onClick={() => setSelTask(null)}>
-            <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 500, background: 'var(--card)', borderRadius: 16, border: '1px solid var(--card-border)', boxShadow: '0 24px 64px rgba(0,0,0,.4)', padding: 20 }}>
+            <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 500, background: 'var(--card)', borderRadius: 14, border: '1px solid var(--card-border)', boxShadow: '0 24px 64px rgba(0,0,0,.4)', padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div><strong style={{ fontSize: 16 }}>{t.task || t.title}</strong> <span className="badge" style={{ background: '#005172', color: '#fff', fontSize: 10 }}>{t.id}</span></div>
+                <div><strong style={{ fontSize: 16 }}>{t.task || t.title}</strong> <span className="badge" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12 }}>{t.id}</span></div>
                 <button onClick={() => setSelTask(null)} title="Close" aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>×</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12, marginBottom: 16 }}>
@@ -1999,104 +2078,26 @@ export default function Projects() {
                 <div><strong>Actual Hours:</strong> {t.actualHrs || 0}h</div>
               </div>
 
-              {/* Progress Update */}
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Progress: {ext?.progress || 0}%</div>
-                <input type="range" min={0} max={100} value={ext?.progress || 0}
-                  onChange={e => updateTaskProgress(t.id, Number(e.target.value))}
-                  style={{ width: '100%' }} />
-              </div>
-
-              {/* Timesheet / Time Tracking */}
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Timesheet</div>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                  <input type="number" className="form-input" placeholder="Hours" min="0.5" step="0.5" style={{ width: 80, fontSize: 12 }} id={`time-hrs-${t.id}`} />
-                  <input className="form-input" placeholder="Work done..." style={{ fontSize: 12, flex: 1 }} id={`time-note-${t.id}`} />
-                  <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => {
-                    const hrsEl = document.getElementById(`time-hrs-${t.id}`) as HTMLInputElement;
-                    const noteEl = document.getElementById(`time-note-${t.id}`) as HTMLInputElement;
-                    const hrs = Number(hrsEl.value) || 0;
-                    if (hrs <= 0) return;
-                    const entry = { id: `TE-${Date.now()}`, date: today(), hours: hrs, note: noteEl.value || 'Time entry', user: ctx.currentUser?.name || '' };
-                    setExtTasks(prev => {
-                      const existing = prev.find(e => e.taskId === t.id);
-                      if (existing) return prev.map(e => e.taskId === t.id ? { ...e, timeEntries: [...e.timeEntries, entry] } : e);
-                      return [...prev, { taskId: t.id, progress: ext?.progress || 0, comments: ext?.comments || [], dailyUpdates: ext?.dailyUpdates || [], attachments: ext?.attachments || [], completionApproved: ext?.completionApproved || false, returnedForRework: ext?.returnedForRework || false, reworkNote: ext?.reworkNote || '', timeEntries: [entry] }];
-                    });
-                    const newActual = (t.actualHrs || 0) + hrs;
-                    ctx.updateTask(t.id, { actualHrs: newActual } as any);
-                    hrsEl.value = ''; noteEl.value = '';
-                    addNotif(`Logged ${hrs}h on "${t.task || t.title}"`);
-                  }}>Log Time</button>
-                </div>
-                {ext && ext.timeEntries.length > 0 && (
-                  <div style={{ maxHeight: 100, overflowY: 'auto', fontSize: 11 }}>
-                    <div style={{ fontWeight: 600, marginBottom: 4 }}>Total: {ext.timeEntries.reduce((s, e) => s + e.hours, 0)}h</div>
-                    {ext.timeEntries.slice(-5).reverse().map((e, i) => (
-                      <div key={e.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                        <span style={{ color: 'var(--text-sub)' }}>{e.date}:</span> {e.hours}h — {e.note}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Daily Update */}
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Daily Update</div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-input" value={taskUpdate} onChange={e => setTaskUpdate(e.target.value)} placeholder="What did you work on?" style={{ fontSize: 12, flex: 1 }} />
-                  <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => { if (taskUpdate.trim()) { updateTaskProgress(t.id, ext?.progress || 0, taskUpdate); setTaskUpdate(''); } }}>Post</button>
-                </div>
-              </div>
-
-              {/* Updates History */}
-              {ext && ext.dailyUpdates.length > 0 && (
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Recent Updates</div>
-                  <div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 11 }}>
-                    {ext.dailyUpdates.slice(-5).reverse().map((u, i) => (
-                      <div key={i} style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                        <span style={{ color: 'var(--text-sub)' }}>{u.date}:</span> {u.text}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Comments */}
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Comments</div>
-                <div style={{ maxHeight: 120, overflowY: 'auto', fontSize: 11, marginBottom: 6 }}>
-                  {ext?.comments.map(c => (
-                    <div key={c.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                      <strong>{c.user}</strong> <span style={{ color: 'var(--text-sub)' }}>{c.date}</span>
-                      <div>{c.text}</div>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input className="form-input" value={taskComment} onChange={e => setTaskComment(e.target.value)} placeholder="Add comment..." style={{ fontSize: 12, flex: 1 }} />
-                  <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={() => addTaskComment(t.id)}>Send</button>
-                </div>
-              </div>
+              <ProjectTaskEditor key={t.id} task={t} update={ext} canReview={canManageProjectTask(t.projectId)}
+                onSaved={(patch, update) => {
+                  ctx.updateTask(t.id, patch);
+                  setExtTasks(rows => [...rows.filter(row => row.taskId !== t.id), update]);
+                }} />
 
               {/* Dependencies */}
               <div style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}> Dependencies</div>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 11 }}>
-                  {projectTasks.filter(pt => pt.projectId === t.projectId && pt.id !== t.id).slice(0, 6).map(pt => {
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 12 }}>
+                  {projectTasks.filter(pt => pt.projectId === t.projectId && pt.id !== t.id).map(pt => {
                     const isDep = (t as any).dependencies?.some((d: any) => d.taskId === pt.id);
                     return (
                       <button key={pt.id} type="button" onClick={() => {
                         const deps: { taskId: string; type: string }[] = (t as any).dependencies || [];
                         const exists = deps.find((d: any) => d.taskId === pt.id);
                         const newDeps = exists ? deps.filter((d: any) => d.taskId !== pt.id) : [...deps, { taskId: pt.id, type: 'FS' }];
-                        const updatedTask = { ...t, dependencies: newDeps };
-                        ctx.updateTask(t.id, updatedTask as any);
+                        void saveTaskAction(t.id, 'dependencies', { dependencies: newDeps.map(dep => dep.taskId) });
                       }}
-                        style={{ padding: '3px 8px', borderRadius: 6, border: `1px solid ${isDep ? '#005172' : 'var(--border)'}`, background: isDep ? '#005172' : 'transparent', color: isDep ? '#fff' : 'var(--text-sub)', cursor: 'pointer', fontSize: 10 }}>
+                        style={{ padding: '3px 8px', borderRadius: 6, border: `1px solid ${isDep ? '#005172' : 'var(--border)'}`, background: isDep ? '#005172' : 'transparent', color: isDep ? '#fff' : 'var(--text-sub)', cursor: 'pointer', fontSize: 12 }}>
                         {pt.task || pt.title} {isDep ? '✓' : ''}
                       </button>
                     );
@@ -2104,14 +2105,6 @@ export default function Projects() {
                 </div>
               </div>
 
-              {/* Manager actions */}
-              {(userRole === 'admin' || userRole === 'manager') && t.status === 'Completed' && !ext?.completionApproved && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                  <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => approveTaskCompletion(t.id)}> Approve</button>
-                  <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }}
-                    onClick={() => { const n = prompt('Reason for rework:'); if (n) returnTaskForRework(t.id, n); }}> Return for Rework</button>
-                </div>
-              )}
             </div>
           </div>
         );
@@ -2121,16 +2114,16 @@ export default function Projects() {
       {showNotifPanel && (
         <div className="modal-overlay" onClick={() => setShowNotifPanel(false)}>
           <div className="modal-overlay-end" onClick={e => e.stopPropagation()} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 360, background: 'var(--card)', boxShadow: '-4px 0 20px rgba(0,0,0,0.2)', zIndex: 1001, padding: 20, overflowY: 'auto', display: 'block' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div className="section-label"> Notifications</div>
-              <button onClick={() => { setNotifs(prev => prev.map(n => ({ ...n, read: true }))); }} className="btn-sm" style={{ background: '#005172', color: '#fff' }}>Mark All Read</button>
-            </div>
+            <PageActionBar title="Notifications">
+              
+              <Button variant="primary" size="sm" onClick={() => { setNotifs(prev => prev.map(n => ({ ...n, read: true }))); }}>Mark All Read</Button>
+            </PageActionBar>
             {notifs.length === 0 ? (
               <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 40 }}>No notifications.</div>
             ) : notifs.map(n => (
               <div key={n.id} style={{ padding: '10px 0', borderBottom: '1px solid var(--border)', opacity: n.read ? 0.6 : 1 }}>
                 <div style={{ fontSize: 12 }}>{n.message}</div>
-                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{n.date}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>{n.date}</div>
               </div>
             ))}
           </div>

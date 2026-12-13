@@ -153,7 +153,7 @@ export default function ReportsView(): React.ReactElement {
       };
       case 'warrantyExpiry': return {
         cols: ['Asset', 'Warranty end', 'Days left'],
-        rows: assets.filter(a => a.warrantyEnd).map(a => [a.name, a.warrantyEnd || '', String(daysUntil(a.warrantyEnd) || 0)])
+        rows: assets.filter(a => a.warrantyEnd).map(a => [a.name, a.warrantyEnd || '', String(daysUntil(a.warrantyEnd ?? undefined) || 0)])
           .sort((x, y) => Number(x[2]) - Number(y[2])),
       };
       case 'licenceInventory': return {
@@ -224,17 +224,17 @@ export default function ReportsView(): React.ReactElement {
 
   return (
     <div>
-      <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 10 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
         Reports aggregate live from the underlying records; drill-down opens the relevant workspace. Unavailable figures are labelled rather than shown as zero.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr', gap: 14, alignItems: 'start' }}>
         <div className="card" style={{ padding: 10 }}>
           {groups.map(g => (
             <div key={g.title} style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>{g.title}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>{g.title}</div>
               {g.items.map(i2 => (
                 <div key={i2.id} onClick={() => setActive(i2.id)}
-                  style={{ fontSize: 11, padding: '4px 8px', borderRadius: 6, cursor: 'pointer',
+                  style={{ fontSize: 12, padding: '4px 8px', borderRadius: 6, cursor: 'pointer',
                     background: active === i2.id ? 'var(--active-bg, #EFF6FF)' : 'transparent',
                     fontWeight: active === i2.id ? 700 : 400 }}>
                   {i2.label}

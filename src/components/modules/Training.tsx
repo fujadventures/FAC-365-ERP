@@ -1,5 +1,8 @@
 'use client';
 import React, { useState, useEffect, useMemo } from 'react';
+import ProtoDashboard from '@/components/proto/ProtoDashboard';
+import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
+import { useModuleView } from '@/lib/use-module-view';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { useTraining, TrainingContext } from './training/shared';
@@ -29,7 +32,7 @@ import SettingsView from './training/SettingsView';
 
 export default function Training() {
   const { currentUser } = useERP();
-  const [tab, setTab] = useState<Sh.View>('dashboard');
+  const [tab, setTab] = useModuleView<Sh.View>('training', 'dashboard', Sh.VIEWS);
 
   // datasets
   const courses = Sh.makeDataset<Sh.TrainingCourse>('training_courses');
@@ -74,15 +77,10 @@ export default function Training() {
     canFinance: Sh.canFinanceTraining(role, dept),
   };
 
-  const pending = Sh.countPendingApprovals(datasets);
-
-  const navView: Sh.View = Sh.GROUPED_VIEW_PARENT[tab] ?? tab;
-  const groupTabs = Sh.VIEW_GROUPS.find(g => g.tabs.some(t => t.id === tab))?.tabs ?? [];
-
   const renderView = () => {
     const props = { datasets, setTab } as any;
     switch (tab) {
-      case 'dashboard': return <DashboardView {...props} />;
+      case 'dashboard': return USE_PROTO_DASHBOARD ? <ProtoDashboard module="training" /> : <DashboardView {...props} />;
       case 'courses': return <CoursesView {...props} />;
       case 'batches': return <BatchesView {...props} />;
       case 'enrollments': return <EnrollmentsView {...props} />;
@@ -101,25 +99,16 @@ export default function Training() {
       case 'reports': return <ReportsView {...props} />;
       case 'notifications': return <NotificationsView {...props} />;
       case 'settings': return <SettingsView {...props} />;
-      default: return <DashboardView {...props} />;
+      default: return USE_PROTO_DASHBOARD ? <ProtoDashboard module="training" /> : <DashboardView {...props} />;
     }
   };
 
   return (
     <TrainingContext.Provider value={ctx}>
       <div>
-        <ModuleHeader moduleId="training" />
+        <ModuleHeader moduleId="training" title={tab === 'dashboard' ? undefined : (Sh.VIEWS.find(v => v.id === tab)?.label)} />
         <div style={{ display: 'flex', gap: 20 }}>
-          <nav className="module-nav">
-            <div className="mn-label">Training</div>
-            {Sh.VIEWS.map(v => (
-              <div key={v.id} className={`mn-item${tab === v.id ? ' active' : ''}`} onClick={() => setTab(v.id)} title={v.label}>
-                <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-                <span style={{ flex: 1 }}>{v.label}</span>
-                {v.id === 'classroom' && pending > 0 && <span className="badge badge-amber" style={{ fontSize: 10 }}>{pending}</span>}
-              </div>
-            ))}
-          </nav>
+
           <div style={{ flex: 1, minWidth: 0 }}>
             
             {renderView()}

@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import './AttendanceLayout.css';
 import type { AttendanceRecord, Employee, LeaveRequest } from '@/types';
 import { addDaysISO, todayISO, isoDate, weekStartISO, policyFromSettings, type AttendancePolicy } from '@/lib/attendance';
 import { apiFetch } from '@/lib/api-client';
@@ -33,14 +34,17 @@ interface SyncInfo {
  * keys; sync status mirrors the two real pipelines (BioCloud cloud pull +
  * direct ZK device read). Self-service users see only their own records.
  */
-export default function AttendanceCenter({ attendance, hrEmployees, leaveRequests, deptNames, isHRAdmin, currentUser, onRecordsChanged }: {
+export default function AttendanceCenter({ attendance, hrEmployees, leaveRequests, deptNames, isHRAdmin, currentUser, onRecordsChanged, recordAction, compactDashboard = false }: {
+  recordAction?: ReactNode;
   attendance: AttendanceRecord[];
   hrEmployees: Employee[];
   leaveRequests: LeaveRequest[];
   deptNames: string[];
   isHRAdmin: boolean;
-  currentUser: { id?: string; name?: string; role?: string; dept?: string } | null;
+  currentUser: { id?: string; name?: string; role?: string; dept?: string; email?: string } | null;
   onRecordsChanged: () => void;   // bumps the shared reload key in HR.tsx
+  /** The page shell already shows KPI cards; hide the internal 10-card grid. */
+  compactDashboard?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>('dashboard');
   const today = todayISO();
@@ -56,12 +60,35 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
 
   const policy: AttendancePolicy = useMemo(() => policyFromSettings(settings), [settings]);
 
-  /* Self-service scoping: admins/managers see all; regular employees see their own. */
+  /* Self-service scoping: admins see the register; everyone else is limited
+     to their own punches and their team's. Mapping is by account id or exact
+     email — never a display name, which collides across the directory. When a
+     non-admin cannot be mapped at all the tabs fail closed rather than
+     defaulting to the whole attendance file. */
   const ownEmpId = useMemo(() => {
-    if (isHRAdmin) return undefined;   // includes Super Admin / HR department / Manager
-    const cu = hrEmployees.find(e => e.id === currentUser?.id || e.name === currentUser?.name);
+    if (isHRAdmin) return undefined;
+    const cu = hrEmployees.find(e =>
+      e.id === currentUser?.id ||
+      (!!currentUser?.email && String(e.email || '').toLowerCase() === String(currentUser.email).toLowerCase()));
     return cu ? cu.id : undefined;
   }, [isHRAdmin, hrEmployees, currentUser]);
+
+  const visibleIds = useMemo(() => {
+    if (isHRAdmin) return null;
+    if (ownEmpId) return new Set([ownEmpId]);
+
+    return new Set<string>();
+  }, [isHRAdmin, ownEmpId, hrEmployees, currentUser]);
+
+  const scoped = useMemo(() => {
+    if (!visibleIds) return { rows: attendance, employees: hrEmployees, leaves: leaveRequests };
+    const idsOf = (row: { empId?: string }) => visibleIds.has(String(row.empId ?? ''));
+    return {
+      rows: attendance.filter(idsOf),
+      employees: hrEmployees.filter(e => visibleIds.has(String(e.id))),
+      leaves: leaveRequests.filter(idsOf),
+    };
+  }, [visibleIds, attendance, hrEmployees, leaveRequests]);
 
   useEffect(() => {
     let alive = true;
@@ -108,32 +135,40 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
   };
 
   const tabBody = (t: Tab) => {
+    const { rows, employees, leaves } = scoped;
+    if (visibleIds && !visibleIds.size) {
+      return (
+        <div style={{ padding: 18, border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--text-sub)' }}>
+          Your account is not linked to an employee record yet, so attendance cannot be shown. Ask HR to match this account to your employee file.
+        </div>
+      );
+    }
     if (t === 'dashboard') {
-      return <DashboardView rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy} today={today} />;
+      return <DashboardView rows={rows} employees={employees} leaves={leaves} policy={policy} today={today} hideSummary={compactDashboard} />;
     }
     if (t === 'daily') {
       return <DailyView
-        rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy}
+        rows={rows} employees={employees} leaves={leaves} policy={policy}
         date={dailyDate} onDateChange={setDailyDate} deptNames={deptNames}
         isHRAdmin={isHRAdmin} canCorrect={isHRAdmin} onRowsChanged={onRecordsChanged} />;
     }
     if (t === 'weekly') {
       return <WeeklyView
-        rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy}
+        rows={rows} employees={employees} leaves={leaves} policy={policy}
         weekOf={weekOf} onWeekOfChange={setWeekOf} deptNames={deptNames} canCorrect={isHRAdmin} />;
     }
     if (t === 'monthly') {
       return <MonthlyView
-        rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy}
+        rows={rows} employees={employees} leaves={leaves} policy={policy}
         month={month} onMonthChange={setMonth} deptNames={deptNames} canCorrect={isHRAdmin} />;
     }
     if (t === 'yearly') {
       return <YearlyView
-        rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy}
+        rows={rows} employees={employees} leaves={leaves} policy={policy}
         year={year} onYearChange={setYear} deptNames={deptNames} canCorrect={isHRAdmin} />;
     }
     return <CalendarView
-      rows={attendance} employees={hrEmployees} leaves={leaveRequests} policy={policy}
+      rows={rows} employees={employees} leaves={leaves} policy={policy}
       cursor={calendarCursor} onCursorChange={setCalendarCursor} deptNames={deptNames}
       isHRAdmin={isHRAdmin} canCorrect={isHRAdmin} ownEmpId={ownEmpId} />;
   };
@@ -141,38 +176,31 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
   const syncSource = sync?.device?.ok ? 'device + cloud' : sync?.last?.ok ? 'cloud' : 'never';
 
   return (
-    <>
+    <section className="fac-attendance" aria-label="Attendance center">
       {/* header: tabs + sync status */}
       <ViewFrame>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <div style={{ display: 'flex', gap: 0, flexWrap: 'wrap' }}>
-            {TABS.map((t, i) => (
-              <button key={t.id} className="btn-outline" onClick={() => setTab(t.id)}
-                style={{
-                  fontSize: 11, padding: '5px 14px',
-                  borderRadius: i === 0 ? '8px 0 0 8px' : i === TABS.length - 1 ? '0 8px 8px 0' : 0,
-                  borderRight: i < TABS.length - 1 ? 'none' : undefined,
-                  background: tab === t.id ? '#005172' : undefined,
-                  color: tab === t.id ? '#fff' : undefined,
-                }}>
-                {t.label}
-              </button>
+        <div className="att-navigation">
+          <div className="tabs2 rtabs" role="tablist" aria-label="Attendance views">
+            {TABS.map(t => (
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id}
+                className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+          <div className="att-navigation-actions">
+            {recordAction}
+            <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               sync {syncSource}
               {!isHRAdmin && ownEmpId ? ' · own records' : ''}
             </span>
             {isHRAdmin && (
-              <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={syncBusy} onClick={runSync}>
+              <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={syncBusy} onClick={runSync}>
                 ⟳ {syncBusy ? 'Syncing…' : 'Sync BioCloud + Device'}
               </button>
             )}
           </div>
         </div>
         {syncMsg && (
-          <div style={{ fontSize: 11, padding: '6px 12px', borderRadius: 8, marginBottom: 10,
+          <div style={{ fontSize: 12, padding: '6px 12px', borderRadius: 10, marginBottom: 10,
             background: syncMsg.toLowerCase().includes('fail') ? 'rgba(184,48,48,0.08)' : 'rgba(26,107,74,0.08)',
             border: `1px solid ${syncMsg.toLowerCase().includes('fail') ? 'rgba(184,48,48,0.4)' : 'rgba(26,107,74,0.4)'}`,
             color: syncMsg.toLowerCase().includes('fail') ? '#A32A22' : '#2E6B4F' }}>
@@ -186,7 +214,7 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
 
       {/* policy panel (HR admins, collapsible) */}
       {isHRAdmin && <PolicyPanel settings={settings} />}
-    </>
+    </section>
   );
 }
 
@@ -194,7 +222,7 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
 function ViewFrame({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <div className="card" style={{ padding: '12px 16px', marginBottom: 12 }}>{children}</div>
+      <div className="att-navigation-surface">{children}</div>
     </>
   );
 }
@@ -216,13 +244,13 @@ function PolicyPanel({ settings }: { settings: Record<string, string> | null }) 
   ];
   return (
     <div style={{ marginTop: 10 }}>
-      <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => setOpen(!open)}>
+      <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => setOpen(!open)}>
         {open ? '▲' : '▼'} Attendance policy
       </button>
       {open && (
         <div className="card" style={{ padding: 12, marginTop: 6 }}>
           <div className="card-title">Configured attendance policy</div>
-          <table style={{ fontSize: 11, borderCollapse: 'collapse' }}>
+          <table style={{ fontSize: 12, borderCollapse: 'collapse' }}>
             <tbody>
               {rows.map(([k, v]) => (
                 <tr key={k} style={{ borderBottom: '1px solid var(--border)' }}>
@@ -232,7 +260,7 @@ function PolicyPanel({ settings }: { settings: Record<string, string> | null }) 
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 6 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
             Values are managed in Settings by administrators (keys attend*); all five views recalculate from them.
           </div>
         </div>

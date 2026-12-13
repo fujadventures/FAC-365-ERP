@@ -40,7 +40,7 @@ describe('Department work analytics', () => {
   it('never treats creation or submission dates as deadlines', () => {
     render(<DepartmentWorkCharts department="HR" sources={{ leaves: [{ id: 'L-1', status: 'Pending', submittedDate: '2020-01-01', createdDate: '2020-01-01' }] }}/>);
     expect(screen.queryByText('Deadline health')).toBeNull();
-    expect(screen.getByText(/deadline field: none recorded/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Overdue/ })).toBeNull();
   });
   it('buckets only open records by their true deadline and hides the panel when all are closed', () => {
     const { unmount } = render(<DepartmentWorkCharts department="Assets" sources={{ assets: [

@@ -1,8 +1,10 @@
+import {getAllowedModules} from '@/data/constants';
 import { NextResponse, NextRequest } from 'next/server';
 import { authenticate } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
   const user = await authenticate(req);
+  if(user instanceof NextResponse)return user;
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const url = new URL(req.url);
@@ -28,7 +30,8 @@ export async function GET(req: NextRequest) {
   const db = await getDb();
   const results: { id: string; title: string; module: string; type: string; subtitle?: string }[] = [];
 
-  for (const m of MODULES) {
+  const allowed=getAllowedModules(user.user.dept,user.user.role);
+  for (const m of MODULES.filter(m=>allowed.includes(m.module))) {
     try {
       const stmt = db.prepare(`SELECT data FROM ${m.table}`);
       const rows: { data: string }[] = [];

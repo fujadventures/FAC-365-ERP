@@ -25,7 +25,7 @@ export default function VenuesView() {
   const bookings = ctx.datasets.bookings;
   const decide = useDecision();
 
-  const [tab, setTab] = useState<Tab>('venues');
+  const [tab, setTab] = useState<Tab>(ctx.selectedEventId ? 'bookings' : 'venues');
   const [search, setSearch] = useState('');
   const [editingVenue, setEditingVenue] = useState<Record<string, unknown> | null>(null);
   const [editingBooking, setEditingBooking] = useState<Record<string, unknown> | null>(null);
@@ -150,7 +150,7 @@ export default function VenuesView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Venues & Locations</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Venue register, capacity and booking calendar with conflict detection.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Venue register, capacity and booking calendar with conflict detection.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -187,7 +187,7 @@ export default function VenuesView() {
         <>
           <Toolbar>
             <input className="form-input" style={{ maxWidth: 240 }} placeholder="Search venues…" value={search} onChange={e => setSearch(e.target.value)} />
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} venue(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} venue(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -202,7 +202,7 @@ export default function VenuesView() {
                   {rows.map(v => (
                     <tr key={v.id}>
                       <td style={tdStyle}><strong>{v.venueNo}</strong></td>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{v.name}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{v.address || '—'} · {v.internalExternal}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{v.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{v.address || '—'} · {v.internalExternal}</div></td>
                       <td style={tdStyle}>{v.type}</td>
                       <td style={tdStyle}>{v.maxCapacity || 0}</td>
                       <td style={tdStyle}>{(v.facilities || []).slice(0, 3).join(', ') || '—'}</td>
@@ -211,8 +211,8 @@ export default function VenuesView() {
                       <td style={tdStyle}><EvBadge s={v.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingVenue(v as unknown as Record<string, unknown>)}>Edit</button>
-                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => { setTab('bookings'); setEditingBooking({ venueId: v.id, eventId: ctx.eventOptions[0]?.id || '', status: 'Requested' }); }}>Book</button>
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingVenue(v as unknown as Record<string, unknown>)}>Edit</button>
+                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => { setTab('bookings'); setEditingBooking({ venueId: v.id, eventId: ctx.eventOptions[0]?.id || '', status: 'Requested' }); }}>Book</button>
                         </div>
                       </td>
                     </tr>
@@ -246,17 +246,17 @@ export default function VenuesView() {
                       <td style={tdStyle}><strong>{b.bookingNo}</strong></td>
                       <td style={tdStyle}>{b.venueName || venueName(b.venueId)}</td>
                       <td style={tdStyle}>{b.eventTitle || eventTitle(b.eventId)}</td>
-                      <td style={tdStyle}>{b.startDate} → {b.endDate || b.startDate}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{b.startTime || ''}{b.endTime ? `–${b.endTime}` : ''}</div></td>
+                      <td style={tdStyle}>{b.startDate} → {b.endDate || b.startDate}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{b.startTime || ''}{b.endTime ? `–${b.endTime}` : ''}</div></td>
                       <td style={tdStyle}><EvBadge s={b.status} /></td>
                       <td style={tdStyle}>{b.approvedBy || '—'}</td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                           {b.status === 'Requested' && ctx.canApprove && <>
-                            <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideBooking(b, 'Approved')}>Approve</button>
-                            <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideBooking(b, 'Rejected')}>Reject</button>
+                            <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => decideBooking(b, 'Approved')}>Approve</button>
+                            <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => decideBooking(b, 'Rejected')}>Reject</button>
                           </>}
-                          {b.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => confirmBooking(b)}>Confirm</button>}
-                          {!['Cancelled', 'Completed'].includes(b.status) && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => cancelBooking(b)}>Cancel</button>}
+                          {b.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => confirmBooking(b)}>Confirm</button>}
+                          {!['Cancelled', 'Completed'].includes(b.status) && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => cancelBooking(b)}>Cancel</button>}
                         </div>
                       </td>
                     </tr>

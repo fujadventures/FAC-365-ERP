@@ -84,7 +84,7 @@ export function ReportStyle(_: {}) {
 
 // ── Small primitives ────────────────────────────────────────────────────────
 function PctBar({ data, maxLabelW = 132 }: { data: DistPoint[]; maxLabelW?: number }) {
-  if (!data.length) return <div style={{ fontSize: 10, color: 'var(--sub)', padding: 6 }}>No distribution data.</div>;
+  if (!data.length) return <div style={{ fontSize: 12, color: 'var(--sub)', padding: 6 }}>No distribution data.</div>;
   return (
     <div>
       {data.slice(0, 10).map((d, i) => (
@@ -168,7 +168,7 @@ function CoverPage({ d }: { d: ReportData }) {
             <div><b>Filter Scope</b><span style={{ fontSize: 12, fontWeight: 600, opacity: .92 }}>{d.filtersLabel.length > 70 ? d.filtersLabel.slice(0, 70) + '…' : d.filtersLabel}</span></div>
           </div>
           <div className="rp-cover-bottom">
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,.75)' }}>Prepared by {B.system} · Fujairah Adventure</div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,.75)' }}>Prepared by {B.system} · Fujairah Adventure</div>
             {d.confidential && <div className="rp-conf">🔒 CONFIDENTIAL / INTERNAL USE</div>}
           </div>
         </div>
@@ -211,12 +211,12 @@ function ExecPage({ d }: { d: ReportData }) {
           <div style={{ position: 'relative', height: 14, marginTop: 6 }}>
             <div style={{ position: 'absolute', left: Math.min(96, Math.max(0, d.overallPerformance.score)) + '%', top: -2, width: 2, height: 18, background: '#111' , marginLeft: -1 }} />
           </div>
-          <div style={{ fontSize: 11.5, color: '#3A4756', marginTop: 8, lineHeight: 1.6 }}>{d.overallPerformance.statement}</div>
+          <div style={{ fontSize: 12, color: '#3A4756', marginTop: 8, lineHeight: 1.6 }}>{d.overallPerformance.statement}</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">🔑 Key Findings</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 10.5, color: '#374151', lineHeight: 1.55 }}>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.55 }}>
               {d.keyFindings.map((f, i) => <li key={i}>{f}</li>)}
             </ul>
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -227,7 +227,7 @@ function ExecPage({ d }: { d: ReportData }) {
           </div>
           <div className="rp-card">
             <div className="rp-card-title">🤖 AI-Generated Summary</div>
-            <div style={{ fontSize: 10.5, color: '#3A4756', lineHeight: 1.6 }}>{d.aiSummary}</div>
+            <div style={{ fontSize: 12, color: '#3A4756', lineHeight: 1.6 }}>{d.aiSummary}</div>
           </div>
         </div>
         <Foot />
@@ -251,7 +251,7 @@ function ResponsePage({ d }: { d: ReportData }) {
         </div>
         <div className="rp-card">
           <div className="rp-card-title">📈 Responses Over Time</div>
-          {d.timeSeries.length ? <VBars data={d.timeSeries} /> : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No time-series data in selected window.</div>}
+          {d.timeSeries.length ? <VBars data={d.timeSeries} /> : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No time-series data in selected window.</div>}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
@@ -263,11 +263,11 @@ function ResponsePage({ d }: { d: ReportData }) {
                 <span className="rp-bar-val" style={{ width: 56 }}>{c.count} <span className="rp-pct">({c.pct}%)</span></span>
               </div>
             ))}
-            <div style={{ marginTop: 10, fontSize: 10, color: '#94A3B8' }}>Completion rate across all responses: <b style={{ color: B.navy }}>{d.kpis.completionRate}%</b></div>
+            <div style={{ marginTop: 10, fontSize: 12, color: 'var(--fac-text-mute)' }}>Completion rate across all responses: <b style={{ color: B.navy }}>{d.kpis.completionRate}%</b></div>
           </div>
           <div className="rp-card">
             <div className="rp-card-title">📡 Channel Breakdown</div>
-            {d.channelBreakdown.length ? <PctBar data={d.channelBreakdown} maxLabelW={110} /> : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No channel data.</div>}
+            {d.channelBreakdown.length ? <PctBar data={d.channelBreakdown} maxLabelW={110} /> : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No channel data.</div>}
           </div>
         </div>
         <Foot />
@@ -300,7 +300,7 @@ function QuestionsPage({ d, start }: { d: ReportData; start: number }) {
               </div>
             </div>
             {q.type === 'short_text' || q.type === 'long_text' || q.type === 'email' || q.type === 'phone' || q.type === 'date' || q.type === 'time' || q.type === 'file_upload' || q.type === 'number' ? (
-              q.comments.length ? <div>{q.comments.slice(0, 4).map((c, ci) => <div className="rp-comment" key={ci}>“{c}”</div>)}</div> : <div style={{ fontSize: 10, color: '#94A3B8' }}>Open text / file responses recorded ({q.totalResponses}).</div>
+              q.comments.length ? <div>{q.comments.slice(0, 4).map((c, ci) => <div className="rp-comment" key={ci}>“{c}”</div>)}</div> : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Open text / file responses recorded ({q.totalResponses}).</div>
             ) : (
               <PctBar data={q.distribution} />
             )}
@@ -329,11 +329,11 @@ function SatisfactionPage({ d }: { d: ReportData }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">⭐ Rating Distribution</div>
-            {s.distribution.length ? <PctBar data={s.distribution} maxLabelW={70} /> : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No rating responses.</div>}
+            {s.distribution.length ? <PctBar data={s.distribution} maxLabelW={70} /> : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No rating responses.</div>}
           </div>
           <div className="rp-card">
             <div className="rp-card-title">📉 Satisfaction Trend</div>
-            {s.trend.length ? <VBars data={s.trend} /> : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No trend data.</div>}
+            {s.trend.length ? <VBars data={s.trend} /> : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No trend data.</div>}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -345,7 +345,7 @@ function SatisfactionPage({ d }: { d: ReportData }) {
                 <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: h.score + '%', background: '#2E6B4F' }} /></span>
                 <span className="rp-bar-val" style={{ width: 48 }}>{h.score}%</span>
               </div>
-            )) : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No high performers identified.</div>}
+            )) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No high performers identified.</div>}
           </div>
           <div className="rp-card">
             <div className="rp-card-title">⚠️ Low Satisfaction Areas</div>
@@ -355,7 +355,7 @@ function SatisfactionPage({ d }: { d: ReportData }) {
                 <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: l.score + '%', background: '#E0603F' }} /></span>
                 <span className="rp-bar-val" style={{ width: 48 }}>{l.score}%</span>
               </div>
-            )) : <div style={{ fontSize: 10.5, color: '#2E6B4F', fontWeight: 700 }}>No low-performing areas detected — all scored areas are ≥ 60%.</div>}
+            )) : <div style={{ fontSize: 12, color: '#2E6B4F', fontWeight: 700 }}>No low-performing areas detected — all scored areas are ≥ 60%.</div>}
           </div>
         </div>
         <Foot />
@@ -371,7 +371,7 @@ function FeedbackPage({ d }: { d: ReportData }) {
       <div className="rp-card-title" style={{ color: fg }}>{icon} {title} <span className="rp-pill" style={{ background: fg + '1A', color: fg, marginLeft: 'auto' }}>{group.count}</span></div>
       {group.items.length ? group.items.map((c, i) => (
         <div className={title === 'Negative' ? 'rp-neg' : title === 'Positive' ? 'rp-pos' : 'rp-comment'} key={i}>“{c}”</div>
-      )) : <div style={{ fontSize: 10, color: '#94A3B8' }}>No {title.toLowerCase()} comments.</div>}
+      )) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No {title.toLowerCase()} comments.</div>}
     </div>
   );
   return (
@@ -395,16 +395,16 @@ function FeedbackPage({ d }: { d: ReportData }) {
                 <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: Math.max(2, (t.count / Math.max(1, f.topics[0].count)) * 100) + '%', background: '#7C3AED' }} /></span>
                 <span className="rp-bar-val" style={{ width: 40 }}>{t.count}</span>
               </div>
-            )) : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No recurring topics.</div>}
+            )) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No recurring topics.</div>}
           </div>
           <div className="rp-card">
             <div className="rp-card-title">🔑 Frequently Mentioned Keywords</div>
             <div style={{ paddingTop: 4 }}>
-              {f.keywords.length ? f.keywords.map((k, i) => <span className="rp-chip" key={i}>{k.term} <b style={{ color: B.navy }}>× {k.count}</b></span>) : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No keywords detected.</div>}
+              {f.keywords.length ? f.keywords.map((k, i) => <span className="rp-chip" key={i}>{k.term} <b style={{ color: B.navy }}>× {k.count}</b></span>) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No keywords detected.</div>}
             </div>
             <div style={{ marginTop: 12 }}>
               <div className="rp-card-title">💡 Customer Suggestions</div>
-              {f.suggestions.length ? f.suggestions.map((s2, i) => <div className="rp-comment" key={i}>“{s2}”</div>) : <div style={{ fontSize: 10.5, color: '#94A3B8' }}>No explicit suggestions captured.</div>}
+              {f.suggestions.length ? f.suggestions.map((s2, i) => <div className="rp-comment" key={i}>“{s2}”</div>) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No explicit suggestions captured.</div>}
             </div>
           </div>
         </div>
@@ -426,23 +426,23 @@ function InsightsPage({ d }: { d: ReportData }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">🔎 Key Findings</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 10.5, color: '#374151', lineHeight: 1.6 }}>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>
               {i.findings.map((f2, ix) => <li key={ix}>{f2}</li>)}
             </ul>
           </div>
           <div className="rp-card" style={{ borderColor: '#E8B4AD' }}>
-            <div className="rp-card-title" style={{ color: '#B4432E' }}>🚨 Customer Issues</div>
-            {i.issues.length ? i.issues.map((s2, ix) => <div className="rp-neg" key={ix}>“{s2}”</div>) : <div style={{ fontSize: 10.5, color: '#2E6B4F', fontWeight: 700 }}>No significant issues detected in the reporting window.</div>}
+            <div className="rp-card-title" style={{ color: 'var(--fac-danger)' }}>🚨 Customer Issues</div>
+            {i.issues.length ? i.issues.map((s2, ix) => <div className="rp-neg" key={ix}>“{s2}”</div>) : <div style={{ fontSize: 12, color: '#2E6B4F', fontWeight: 700 }}>No significant issues detected in the reporting window.</div>}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title" style={{ color: '#2E6B4F' }}>📈 Positive Trends</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 10.5, color: '#374151', lineHeight: 1.6 }}>{i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>).length ? i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: '#94A3B8' }}>Pending sufficient data.</li>}</ul>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>{i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>).length ? i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>Pending sufficient data.</li>}</ul>
           </div>
           <div className="rp-card">
             <div className="rp-card-title" style={{ color: '#B45309' }}>📉 Negative / Watch Trends</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 10.5, color: '#374151', lineHeight: 1.6 }}>{i.negativeTrends.length ? i.negativeTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: '#94A3B8' }}>No adverse trends observed.</li>}</ul>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>{i.negativeTrends.length ? i.negativeTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>No adverse trends observed.</li>}</ul>
           </div>
         </div>
         <div className="rp-card">

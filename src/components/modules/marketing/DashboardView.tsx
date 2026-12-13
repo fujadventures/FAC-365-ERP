@@ -3,21 +3,33 @@
  * computed from the live marketing datasets for the selected period; KPIs
  * and chart rows drill down into the underlying record lists.
  */
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
-import React, { useMemo, useState } from 'react';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
+import React, { useMemo, useState, type ReactNode } from 'react';
+import styles from './MarketingLayout.module.css';
 import { Badge } from '@/components/ui/Badge';
-import { Ctx, Kpi, Panel, MiniBar, MonthlyBars, StatusChip, Empty, selStyle, ICONS, periodRange, inRange } from './shared';
+import { Ctx, Kpi, Panel, MiniBar, MonthlyBars, StatusChip, Empty, ICONS, periodRange, inRange } from './shared';
 import {
   CAMPAIGN_STATUSES, MktRequestRec, MktExpenseRec, MktBudgetRec,
-  fmtMoney, fmtDate, today, isEndingSoon, isOverdue, CampaignRec, SocialPostRec, exportCsv,
+  fmtMoney, fmtDate, today, isEndingSoon, isOverdue, CampaignRec, SocialPostRec,
 } from '@/data/marketing-entities';
+import { downloadReportTable } from '@/lib/report-export';
 import { DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { Button, ExportButton } from '@/components/ui/FAC360Buttons';
 
 
 const PERIODS = ['Today', 'This Week', 'This Month', 'This Quarter', 'This Year', 'Custom', 'All Time'];
 const M_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export default function DashboardView({ m }: { m: Ctx }) {
+function Field({ icon, children }: { icon: string; children: React.ReactNode }) {
+  return (
+    <span className="mkt-field">
+      <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: icon }} />
+      {children}
+    </span>
+  );
+}
+
+export default function DashboardView({ m, navigation }: { m: Ctx; navigation: ReactNode }) {
   const [period, setPeriod] = useState('This Month');
   const [from, setFrom] = useState(today());
   const [to, setTo] = useState(today());
@@ -140,62 +152,110 @@ export default function DashboardView({ m }: { m: Ctx }) {
   const owners = Array.from(new Set(m.campaigns.map(c => c.owner).filter(Boolean)));
   const openCampaigns = (label: string) => m.go('campaigns', { status: label === 'All Campaigns' ? 'all' : label });
 
-  const exportSummary = () => {
-    exportCsv(`marketing-dashboard-${today()}`, [
-      { key: 'kpi', label: 'KPI' }, { key: 'value', label: 'Value' }, { key: 'period', label: 'Period' },
-    ], [
-      { kpi: 'Total Campaigns', value: totC, period: period },
-      { kpi: 'Active Campaigns', value: actC, period: period },
-      { kpi: 'Pending Campaigns', value: penC, period: period },
-      { kpi: 'Completed Campaigns', value: compC, period: period },
-      { kpi: 'Scheduled Posts', value: schedP, period: period },
-      { kpi: 'Published Posts', value: pubP, period: period },
-      { kpi: 'Posts Awaiting Approval', value: apprP, period: period },
-      { kpi: 'Failed Posts', value: failP, period: period },
-      { kpi: 'Approved Marketing Budget', value: approvedBudget, period: 'FY' },
-      { kpi: 'Committed Budget', value: committed, period: 'FY' },
-      { kpi: 'Actual Spending', value: actual, period: 'FY' },
-      { kpi: 'Available Budget', value: available, period: 'FY' },
-      { kpi: 'Pending Marketing Requests', value: pendingRequests, period: 'All' },
-      { kpi: 'Pending Approvals', value: pendingApprovals, period: 'All' },
-      { kpi: 'Overdue Tasks', value: overdueTasks, period: 'All' },
-      { kpi: 'Campaigns Ending Soon', value: endingSoon, period: 'All' },
-    ] as unknown as Record<string, unknown>[]);
-    m.toast('Dashboard summary exported as CSV');
+  /* The same figures as the tiles above, so a download matches the screen. */
+  const exportSummary = async (format: 'xlsx' | 'pdf') => {
+    const report = {
+      title: 'Marketing Dashboard Summary',
+      headers: ['KPI', 'Value', 'Period'],
+      rows: [
+        ['Total Campaigns', totC, period],
+        ['Active Campaigns', actC, period],
+        ['Pending Campaigns', penC, period],
+        ['Completed Campaigns', compC, period],
+        ['Scheduled Posts', schedP, period],
+        ['Published Posts', pubP, period],
+        ['Posts Awaiting Approval', apprP, period],
+        ['Failed Posts', failP, period],
+        ['Approved Marketing Budget', approvedBudget, 'FY'],
+        ['Committed Budget', committed, 'FY'],
+        ['Actual Spending', actual, 'FY'],
+        ['Available Budget', available, 'FY'],
+        ['Pending Marketing Requests', pendingRequests, 'All'],
+        ['Pending Approvals', pendingApprovals, 'All'],
+        ['Overdue Tasks', overdueTasks, 'All'],
+        ['Campaigns Ending Soon', endingSoon, 'All'],
+      ] as (string | number)[][],
+    };
+    try {
+      await downloadReportTable(report, format, 'Marketing');
+      m.toast('Dashboard summary downloaded');
+    } catch {
+      m.toast('The report could not be downloaded. Please try again.');
+    }
   };
 
   const icon = (p: string) => p;
 
+  /* ─── Shell attention list + navigation from live records ─── */
+  const pendingItems: PendingItem[] = awaitingApproval.slice(0, 4).map((a, i) => {
+    const target = a.ref === 'Campaign' ? 'campaigns'
+      : a.ref === 'Social Post' ? 'social'
+      : a.ref === 'Request' ? 'requests'
+      : a.ref === 'Expense' ? 'expenses'
+      : 'budget';
+    return {
+      id: `${a.ref}-${a.id}-${i}`, title: a.title, refNo: a.id, owner: a.by,
+      status: 'Pending approval', onClick: () => m.go(target),
+    };
+  });
+
+  const quickActions: DashboardAction[] = [
+    { label: 'Campaigns', onClick: () => m.go('campaigns'), primary: true, tone: 'teal' },
+    { label: 'Social calendar', onClick: () => m.go('calendar') },
+    { label: 'Requests', onClick: () => m.go('requests'), tone: 'orange' },
+    { label: 'Approvals', onClick: () => m.go('approvals'), tone: 'green' },
+    { label: 'Budget', onClick: () => m.go('budget') },
+    { label: 'Reports', onClick: () => m.go('reports') },
+  ];
+
   return (
     <DashboardSurface><div>
-      {/* ─── Filters ─── */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'flex-end', marginBottom: 14 }}>
-        <select value={period} onChange={e => setPeriod(e.target.value)} style={selStyle} aria-label="Reporting period">
-          {PERIODS.map(p => <option key={p}>{p}</option>)}
-        </select>
+      {navigation}
+
+      {/* ─── One action line: filters then the downloads ─── */}
+      <div className={styles.filters} role="group" aria-label="Dashboard filters">
+        <Field icon={ICONS.calendar}>
+          <select value={period} onChange={e => setPeriod(e.target.value)} aria-label="Reporting period">
+            {PERIODS.map(p => <option key={p}>{p}</option>)}
+          </select>
+        </Field>
         {period === 'Custom' && (
           <>
-            <input type="date" value={from} onChange={e => setFrom(e.target.value)} style={selStyle} aria-label="From date" />
-            <input type="date" value={to} onChange={e => setTo(e.target.value)} style={selStyle} aria-label="To date" />
+            <input type="date" value={from} onChange={e => setFrom(e.target.value)} aria-label="From date" />
+            <input type="date" value={to} onChange={e => setTo(e.target.value)} aria-label="To date" />
           </>
         )}
-        <select value={ownerF} onChange={e => setOwnerF(e.target.value)} style={selStyle} aria-label="Campaign owner filter">
-          <option value="all">All Owners</option>
-          {owners.map(o => <option key={o} value={o}>{o}</option>)}
-        </select>
-        <select value={statusF} onChange={e => setStatusF(e.target.value)} style={selStyle} aria-label="Campaign status filter">
-          <option value="all">All Statuses</option>
-          {CAMPAIGN_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <select value={channelF} onChange={e => setChannelF(e.target.value)} style={selStyle} aria-label="Channel filter">
-          <option value="all">All Channels</option>
-          {Array.from(new Set([...m.campaigns.flatMap(c => c.channels || []), ...m.campaigns.map(c => c.type)])).filter(Boolean).map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <button className="btn-sm" onClick={exportSummary}>Export</button>
+        <Field icon={ICONS.user}>
+          <select value={ownerF} onChange={e => setOwnerF(e.target.value)} aria-label="Campaign owner filter">
+            <option value="all">All Owners</option>
+            {owners.map(o => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </Field>
+        <Field icon={ICONS.layers}>
+          <select value={statusF} onChange={e => setStatusF(e.target.value)} aria-label="Campaign status filter">
+            <option value="all">All Statuses</option>
+            {CAMPAIGN_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
+        <Field icon={ICONS.signal}>
+          <select value={channelF} onChange={e => setChannelF(e.target.value)} aria-label="Channel filter">
+            <option value="all">All Channels</option>
+            {Array.from(new Set([...m.campaigns.flatMap(c => c.channels || []), ...m.campaigns.map(c => c.type)])).filter(Boolean).map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <ExportButton type="excel" size="sm" data-report-downloads onClick={() => void exportSummary('xlsx')}>Excel</ExportButton>
+        <ExportButton type="pdf" size="sm" data-report-downloads onClick={() => void exportSummary('pdf')}>PDF</ExportButton>
       </div>
 
       {/* ─── KPI grid ─── */}
-      <DepartmentKpiDeck department="Marketing" sources={{campaigns:wcs,posts,expenses:expenses.filter(r=>['Sent to Finance','Partially Paid','Paid'].includes(r.status)),requests}} scope={period}/>
+      <EnterpriseDashboard
+        department="Marketing"
+        sources={{campaigns:wcs,posts,expenses:expenses.filter(r=>['Sent to Finance','Partially Paid','Paid'].includes(r.status)),requests}}
+        scope={period}
+        description="Marketing manages campaigns, social publishing, requests and spend for the selected period. Every figure and drill-down comes from the live marketing records."
+        pending={pendingItems}
+        quickActions={quickActions}
+      />
 
       {/* ─── Department chart: budget vs actual ─── */}
       {monthly.some(d => d.plan || d.actual) && (
@@ -211,12 +271,12 @@ export default function DashboardView({ m }: { m: Ctx }) {
         <MoreAnalysis>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginBottom: 14 }}>
             {awaitingApproval.length > 0 && (
-              <Panel title={`Pending Approvals (${awaitingApproval.length})`} extra={<button className="btn-ghost btn-xs" onClick={() => m.go('approvals')}>Open Approvals</button>}>
+              <Panel title={`Pending Approvals (${awaitingApproval.length})`}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {awaitingApproval.slice(0, 7).map((a, i) => (
-                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11 }}>
+                    <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
                       <span style={{ fontWeight: 600, color: '#334155' }}>{a.title}</span>
-                      <span style={{ color: '#94A3B8', fontSize: 10 }}>{a.ref} · by {a.by || '—'}</span>
+                      <span style={{ color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.ref} · by {a.by || '—'}</span>
                     </div>
                   ))}
                 </div>
@@ -226,7 +286,7 @@ export default function DashboardView({ m }: { m: Ctx }) {
               <Panel title="Budget Threshold Alerts">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {alerts.sort((a, b) => b.t - a.t).map(a => (
-                    <div key={a.t} onClick={() => m.go('budget')} style={{ cursor: 'pointer', fontSize: 11, padding: '6px 8px', borderRadius: 6, background: util >= tBg(a.t) ? '#FEF2F2' : '#FFFBEB', border: `1px solid ${util >= tBg(a.t) ? '#FECACA' : '#FDE68A'}`, color: util >= tBg(a.t) ? '#B91C1C' : '#92400E' }}>
+                    <div key={a.t} onClick={() => m.go('budget')} style={{ cursor: 'pointer', fontSize: 12, padding: '6px 8px', borderRadius: 6, background: util >= tBg(a.t) ? '#FEF2F2' : '#FFFBEB', border: `1px solid ${util >= tBg(a.t) ? '#FECACA' : '#FDE68A'}`, color: util >= tBg(a.t) ? '#B91C1C' : '#92400E' }}>
                       ⚠ {a.msg}
                     </div>
                   ))}
@@ -237,9 +297,9 @@ export default function DashboardView({ m }: { m: Ctx }) {
               <Panel title={`Upcoming Campaigns (${upcoming.length})`}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {upcoming.map(c => (
-                    <div key={c.id} style={{ fontSize: 11 }}>
+                    <div key={c.id} style={{ fontSize: 12 }}>
                       <div style={{ fontWeight: 600, color: '#334155' }}>{c.name}</div>
-                      <div style={{ color: '#94A3B8', fontSize: 10 }}>starts {fmtDate(c.startDate)} · {c.owner || 'Unassigned'}</div>
+                      <div style={{ color: 'var(--fac-text-mute)', fontSize: 12 }}>starts {fmtDate(c.startDate)} · {c.owner || 'Unassigned'}</div>
                     </div>
                   ))}
                 </div>
@@ -257,8 +317,9 @@ function tBg(t: number) { return t >= 100 ? 100 : t >= 90 ? 90 : t >= 75 ? 75 : 
 
 function ProgressBarPct({ pct }: { pct: number }) {
   return (
-    <div style={{ height: 7, background: '#F1F5F9', borderRadius: 4, overflow: 'hidden' }}>
-      <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#B91C1C' : pct > 75 ? '#B45309' : '#005172', borderRadius: 4 }} />
+    <div style={{ height: 7, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
+      <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#B91C1C' : pct > 75 ? '#B45309' : '#005172', borderRadius: 6 }} />
     </div>
   );
 }
+

@@ -4,11 +4,60 @@
     {
       "name": "fujaira-erp",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "port": 3000,
-      "env": {
-        "PATH": "/usr/local/opt/node@20/bin:/usr/local/bin:/usr/bin:/bin"
-      }
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3405
+    },
+    {
+      "name": "dashboard-mockups",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3480",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/Arshed/AppData/Local/Temp/claude/s/717272921128/scratchpad/fac-dash2/out"
+      ],
+      "port": 3480
+    },
+    {
+      "name": "erp-prototype",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3490",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "D:/Devloping/erp/next-erp/design-mockups/prototype"
+      ],
+      "port": 3490
+    },
+    {
+      "name": "erp-prototype-v2",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "D:/Devloping/erp/next-erp/design-mockups/prototype-v2/_build/serve_nocache.py",
+        "3491",
+        "D:/Devloping/erp/next-erp/design-mockups/prototype-v2"
+      ],
+      "port": 3491
+    },
+    {
+      "name": "erp-design-desktop",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "D:/Devloping/erp/next-erp/design-mockups/prototype-v2/_build/serve_qa.py",
+        "3493",
+        "C:/Users/Arshed/OneDrive - Fujairah Government/Desktop/erp design",
+        "C:/Users/Arshed/AppData/Local/Temp/claude/s/717272921128/scratchpad/qa"
+      ],
+      "port": 3493
     }
   ]
 }

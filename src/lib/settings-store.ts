@@ -1,4 +1,5 @@
 import { getDb, saveDb } from '@/lib/db';
+import { DEFAULT_LEAVE_POLICY, LEAVE_POLICY_KEYS } from '@/lib/leave-policy';
 
 /**
  * Centralized, database-backed system settings (erp_settings key/value).
@@ -44,7 +45,12 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   attendHalfDayMinutes: '240',
   attendStandardMinutes: '480',
   attendPublicHolidays: '',
-  attendAbsentAfterMinutes: '30' // absence only once the workday end + buffer has passed
+  attendAbsentAfterMinutes: '30', // absence only once the workday end + buffer has passed
+  // ---- Leave policy (HR Settings; default days granted per employee per year) ----
+  leaveAnnualDays: String(DEFAULT_LEAVE_POLICY.annual),
+  leaveSickDays: String(DEFAULT_LEAVE_POLICY.sick),
+  leaveEmergencyDays: String(DEFAULT_LEAVE_POLICY.emergency),
+  leaveUnpaidDays: String(DEFAULT_LEAVE_POLICY.unpaid),
 };
 
 /**
@@ -65,6 +71,8 @@ export const PUBLIC_SETTING_KEYS: (keyof SettingsMap)[] = [
   'attendWorkStart', 'attendWorkEnd', 'attendGraceMinutes', 'attendWeekendDays',
   'attendHalfDayMinutes', 'attendStandardMinutes', 'attendPublicHolidays',
   'attendAbsentAfterMinutes',
+  // Leave policy (read by HR Settings and the entitlement form)
+  ...Object.values(LEAVE_POLICY_KEYS),
 ];
 
 export async function getPublicSettings(): Promise<SettingsMap> {

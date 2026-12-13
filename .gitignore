@@ -75,3 +75,42 @@ __pycache__/
 # smoke/diagnostic scripts hardcode the admin password
 /scripts/smoke-*.mjs
 /scripts/tmp-diag-pnl.mjs
+
+# isolated sandbox instance (ERP_DATA_DIR) used to exercise HR write
+# workflows against a copy of the database, never the live data/erp.db
+/.sandbox/
+design-match/
+/.next-check/
+
+# local scratch / exports / browser profiles (do not publish)
+/.backups/
+/backups/
+/.chrome-profile-*/
+/.playwright-cli/
+/playwright-cli/
+/.taste-skill/
+/.claude/.headroom_wrap_settings.lock
+/.claude/settings.local.json
+/.agents/
+/.claude/skills/
+/audit-shots/
+/design-mockups/
+/erp-pages/
+/erp-screens/
+/erp-pages-export-*.zip
+/Fujairah_*.pdf
+/assets-*-now.png
+/awesome-design-md/
+/subview-export-manifest.json
+/subview-routes.json
+/jD-department-mapping.txt
+/build-complete-erp.js
+/build-exact-single-html.js
+/export-pages.js
+/export-subviews.js
+/inline-pages.js
+/probe-subviews.js
+/erp-complete.html
+/erp-design.html
+/fac-360-erp-complete.html
+/finance-design.html

@@ -76,8 +76,8 @@ export function KpiCard({ label, value, sub, tone = 'ocean', wide }: {
       <div data-metric-value style={{ fontSize: wide ? 18 : 22, fontWeight: 700, color: TONES[tone] || tone, lineHeight: 1.1 }}>
         {value}
       </div>
-      <div data-metric-label style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{label}</div>
-      {sub ? <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 1 }}>{sub}</div> : null}
+      <div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{label}</div>
+      {sub ? <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -120,7 +120,7 @@ export function GroupedBars({ labels, series, height = 150, max }: {
             y={height - 6} textAnchor="middle" fontSize={9} fill="var(--text-sub)">{l}</text>
         ))}
       </svg>
-      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>
+      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>
         {series.map(s => (
           <span key={s.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span style={{ width: 8, height: 8, borderRadius: 2, background: s.color, display: 'inline-block' }} />{s.name}
@@ -166,7 +166,7 @@ export function StackedLine({ labels, series, height = 160 }: { labels: string[]
             y={height - 6} textAnchor="middle" fontSize={9} fill="var(--text-sub)">{l}</text>
         ))}
       </svg>
-      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', fontSize: 10, color: 'var(--text-sub)' }}>
+      <div style={{ display: 'flex', gap: 12, justifyContent: 'center', fontSize: 12, color: 'var(--text-sub)' }}>
         {series.map(s => (
           <span key={s.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             <span style={{ width: 10, height: 3, borderRadius: 2, background: s.color, display: 'inline-block' }} />{s.name}
@@ -183,19 +183,19 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="placeholder" style={{ padding: '18px 10px' }}>
       <div className="ph-title">{title}</div>
-      {hint ? <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>{hint}</div> : null}
+      {hint ? <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>{hint}</div> : null}
     </div>
   );
 }
 
 export function ViewHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+    <div className="att-view-header">
       <div>
         <div className="section-label" style={{ margin: 0 }}>{title}</div>
-        {subtitle ? <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div> : null}
+        {subtitle ? <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div> : null}
       </div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>{children}</div>
+      <div className="att-view-controls">{children}</div>
     </div>
   );
 }

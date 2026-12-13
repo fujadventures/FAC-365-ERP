@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateCsrf } from '@/lib/auth';
 import { getDb, tableColumns, queryById } from '@/lib/db';
 import { createOrUpdate, bumpDataStamp } from '@/app/api/sync/store';
+import { policyFromSettings } from '@/lib/attendance';
+import { getPublicSettings } from '@/lib/settings-store';
+import { resolveHrScope } from '@/lib/hr-access';
 import { writeAudit, queryAudit } from '@/lib/audit-store';
 
 /**
@@ -17,10 +20,10 @@ const AUDIT_MODULE = 'hr.attendance';
 const ALLOWED_STATUS = ['Present', 'Late', 'Absent', 'Half Day'];
 
 const toMin = (s: string): number => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-const isHM = (s: string): boolean => /^\d{1,2}:\d{2}$/.test(s);
+const isHM = (s: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 export async function POST(req: NextRequest) {
-  const auth = await authenticateCsrf(req, ROLES);
+  const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
   let body: {
@@ -47,6 +50,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `Unsupported status (${ALLOWED_STATUS.join(', ')}).` }, { status: 400 });
   }
 
+  const scope = await resolveHrScope({...auth.user,username:auth.username});
+  if(!scope.isHrAdmin&&!scope.teamEmpIds.includes(empId))return NextResponse.json({error:'Attendance correction requires HR or assigned team access.'},{status:403});
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)return NextResponse.json({error:'Choose a valid attendance date.'},{status:400});
+  if(!queryById(await getDb(),'employees',empId))return NextResponse.json({error:'Employee not found.'},{status:404});
+  const policy=policyFromSettings(await getPublicSettings());
   const db = await getDb();
   const cols = tableColumns(db, 'attendance');
   let recordId = String(body.recordId || '').trim() || `ATT-${empId}-${date}`;
@@ -58,20 +66,23 @@ export async function POST(req: NextRequest) {
   const before = (queryById(db, 'attendance', recordId) || {
     id: recordId, empId, date, checkIn: '', checkOut: '', totalHours: 0, late: 0, early: 0, overtime: 0, status: '',
   }) as Record<string, unknown>;
-  const wasNew = !direct && !(before as { empId?: string }).empId;
+  const wasNew = !queryById(db,'attendance',recordId);
+  if(before.empId!==empId||before.date!==date)return NextResponse.json({error:'Record and employee/date do not match.'},{status:409});
 
   // Derive punch fields consistently (cross-midnight shifts supported).
   let totalHours = Number(before.totalHours) || 0;
   let late = Number(before.late) || 0;
   let early = Number(before.early) || 0;
-  const inM = checkIn ? toMin(checkIn) : null;
-  const outM = checkOut ? toMin(checkOut) : null;
-  const validPair = inM !== null && outM !== null && checkIn !== checkOut;
+  const mergedIn=checkIn||String(before.checkIn||'');
+  const mergedOut=checkOut||String(before.checkOut||'');
+  const inM = mergedIn ? toMin(mergedIn) : null;
+  const outM = mergedOut ? toMin(mergedOut) : null;
+  const validPair = inM !== null && outM !== null && mergedIn !== mergedOut;
   if (validPair) {
     const eff = outM! > inM! ? outM! : outM! + 24 * 60; // overnight rollover
-    totalHours = eff - inM!;
-    late = inM! > toMin('08:15') ? 1 : 0;                       // policy defaults; views recompute from erp_settings
-    early = eff < toMin('16:00') - 15 ? 1 : 0;
+    totalHours = Math.round((eff - inM!) / 60 * 100) / 100;
+    late = inM! > toMin(policy.workStart)+policy.graceMinutes ? 1 : 0;                       // policy defaults; views recompute from erp_settings
+    early = eff < toMin(policy.workEnd) - policy.graceMinutes ? 1 : 0;
   }
   const effStatus = status || (validPair ? (late ? 'Late' : 'Present') : String(before.status || 'Present'));
 
@@ -82,7 +93,7 @@ export async function POST(req: NextRequest) {
     totalHours,
     late,
     early,
-    overtime: Number(before.overtime) || 0,
+    overtime: validPair ? Math.max(0,totalHours-policy.standardMinutes/60) : Number(before.overtime)||0,
     status: effStatus,
     source: 'manual',
   };
@@ -92,7 +103,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await createOrUpdate('attendance', updated);
+    if(!await createOrUpdate('attendance', updated))throw new Error('Attendance correction could not be saved.');
     bumpDataStamp('attendance');
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'update failed' }, { status: 500 });
@@ -112,8 +123,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await authenticateCsrf(req, ROLES);
+  const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if(!(await resolveHrScope({...auth.user,username:auth.username})).isHrAdmin)return NextResponse.json({error:'HR audit access required.'},{status:403});
   const { searchParams } = new URL(req.url);
   const res = await queryAudit({ module: AUDIT_MODULE, limit: Number(searchParams.get('limit')) || 100 });
   return NextResponse.json({ ok: true, events: res.rows, total: res.total });

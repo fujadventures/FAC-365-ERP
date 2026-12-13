@@ -6,9 +6,10 @@ import { apiJson } from '@/lib/api-client';
 import {
   STAGE_LABELS, PROJECT_ROLE_LABELS, DEFAULT_WORKFLOW,
   normalizeConfig, projectRolesForUser, availableActions, actionRequiresReason,
-  currentStageId, applyAction, isApprovalOverdue, type Actor, type WorkflowAction,
+  currentStageId, isApprovalOverdue, type Actor, type WorkflowAction,
 } from '@/lib/project-workflow';
-import type { Project, ProjectWorkflowStage, ProjectWorkflowStep, ProjectWorkflowConfig } from '@/types';
+import { downloadReportTable, type ReportTable } from '@/lib/report-export';
+import type { Project, ProjectWorkflowStage, ProjectWorkflowConfig } from '@/types';
 
 interface Props {
   project: Project;
@@ -16,6 +17,7 @@ interface Props {
   threshold?: number;
   slaDays?: number;
   onUpdated?: () => void;
+  reviewActions?: WorkflowAction[];
 }
 
 const STAGE_TONE: Record<string, string> = {
@@ -30,7 +32,7 @@ const STAGE_TONE: Record<string, string> = {
  * stage, the legal actions for the signed-in user and the review history, and
  * drives transitions through the server guard at /api/projects/review.
  */
-export default function ProjectApprovalPanel({ project, config, threshold = 0, slaDays = 5, onUpdated }: Props) {
+export default function ProjectApprovalPanel({ project, config, threshold = 0, onUpdated, reviewActions }: Props) {
   const ctx = useERP();
   const cfg = normalizeConfig(config || DEFAULT_WORKFLOW);
   const [busy, setBusy] = useState(false);
@@ -40,6 +42,8 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
   const [comment, setComment] = useState('');
   const [target, setTarget] = useState('');
   const [amount, setAmount] = useState('');
+  const [evidence, setEvidence] = useState<Record<string, string>>({});
+  const closing = modal?.action === 'Submit Closure';
 
   const needsTarget = modal?.action === 'Delegate' || modal?.action === 'Reassign';
   const needsAmount = modal?.action === 'Submit Budget Increase';
@@ -47,6 +51,7 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
   const user = ctx.currentUser;
   const actor: Actor = {
     name: user?.name || '',
+    username: user?.username,
     role: user?.role || '',
     dept: user?.dept || '',
     roles: projectRolesForUser(user),
@@ -55,49 +60,35 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
   const stageId = currentStageId(project);
   const stageLabel = STAGE_LABELS[stageId] || stageId;
   const tone = STAGE_TONE[stageId] || '#6B7280';
-  const actions = availableActions({ project, actor, config: cfg, threshold });
+  const actions = reviewActions ?? availableActions({ project, actor, config: cfg, threshold });
   const history = Array.isArray(project.workflowHistory) ? project.workflowHistory : [];
+
+  const downloadFinal = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const report = await apiJson<ReportTable>('/api/projects/workspace?closeoutReport=' + encodeURIComponent(project.id));
+      await downloadReportTable(report, 'pdf', 'Projects');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not download the report.'); }
+    finally { setBusy(false); }
+  };
 
   const runAction = useCallback(async (action: WorkflowAction, why: string, note: string, to = '', amt = '') => {
     setBusy(true);
     setError('');
     try {
-      const res = await apiJson<{ ok: boolean; toStage: string; toStatus: string; nextApprover?: string; review?: { id: string } }>(
+      const res = await apiJson<{ ok: boolean; toStage: string; toStatus: string; patch: Partial<Project> }>(
         '/api/projects/review',
-        { method: 'POST', body: JSON.stringify({ projectId: project.id, action, reason: why, comment: note, delegateTo: to, amount: Number(amt) || 0 }) },
+        { method: 'POST', body: JSON.stringify({ projectId: project.id, expectedStage: stageId, expectedStatus: project.status || '', expectedHistoryLength: history.length, action, reason: why, comment: note, delegateTo: to, amount: Number(amt) || 0, evidence: action === 'Submit Closure' ? evidence : undefined }) },
       );
-      // Apply the identical patch locally so this client's copy (incl. the
-      // workflowHistory) never clobbers the server-recorded review on push.
-      const local = applyAction({ project, action, actor, config: cfg, threshold, reason: why, comment: note, delegateTo: to, amount: Number(amt) || 0, slaDays });
-      const nextHistory: ProjectWorkflowStep[] = local.step ? [...history, local.step] : history;
-      ctx.updateProject(project.id, {
-        ...(local.patch || {}),
-        workflowStage: res.toStage,
-        status: res.toStatus,
-        currentApprover: res.nextApprover || (local.patch?.currentApprover ?? ''),
-        workflowHistory: nextHistory,
-      } as Partial<Project>);
-      ctx.addActivity({
-        projectId: project.id, user: actor.name,
-        action: `${action}: ${stageLabel} → ${STAGE_LABELS[res.toStage] || res.toStage}`,
-        details: why || note, date: new Date().toISOString(),
-      });
-      ctx.addReview({
-        id: res.review?.id,
-        projectId: project.id, stageId, stageName: stageLabel, action,
-        actor: actor.name, actorRole: actor.role, reason: why, comment: note,
-        fromStage: stageId, toStage: res.toStage, fromStatus: project.status || '',
-        toStatus: res.toStatus, date: new Date().toISOString(),
-      });
-      ctx.addAuditLog({
-        user: actor.name, action: `project.${action.toLowerCase().replace(/\s+/g, '_')}`,
-        module: 'projects', ip: '',
-      });
-      ctx.addNotification({
-        message: `Project "${project.name}": ${action} (${stageLabel} → ${STAGE_LABELS[res.toStage] || res.toStage})`,
-        user: project.pm || actor.name, read: false, date: new Date().toISOString(),
-        requestId: project.id, type: 'project',
-      });
+      if (!reviewActions) {
+        ctx.updateProject(project.id, res.patch);
+        ctx.addNotification({
+          message: `Project "${project.name}": ${action} (${stageLabel} → ${STAGE_LABELS[res.toStage] || res.toStage})`,
+          user: project.pm || actor.name, read: false, date: new Date().toISOString(),
+          requestId: project.id, type: 'project',
+        });
+      }
       setModal(null); setReason(''); setComment('');
       onUpdated?.();
     } catch (e) {
@@ -105,33 +96,39 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
     } finally {
       setBusy(false);
     }
-  }, [project, actor, cfg, threshold, slaDays, onUpdated]);
+  }, [project, history.length, stageId, stageLabel, ctx, actor.name, onUpdated, reviewActions, evidence]);
 
   const onActionClick = (action: WorkflowAction) => {
-    if (actionRequiresReason(action)) { setModal({ action, needsReason: true }); }
+    if (action === 'Submit Closure') {
+      setEvidence({});
+      setComment(project.closureNote || '');
+      setModal({ action, needsReason: false });
+    } else if (actionRequiresReason(action) || action === 'Request Clarification') { setModal({ action, needsReason: action !== 'Request Clarification' }); }
     else { void runAction(action, '', ''); }
   };
 
   return (
     <div style={{ marginTop: 12, border: '1px solid var(--card-border)', borderRadius: 10, padding: 12, background: 'var(--row-hover)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Workflow</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Workflow</span>
         <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: tone, borderRadius: 6, padding: '2px 8px' }}>{stageLabel}</span>
-        {project.status && <span style={{ fontSize: 11, color: 'var(--text-muted, #6B7280)' }}>Status: {project.status}</span>}
+        {project.status && <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)' }}>Status: {project.status}</span>}
+        {stageId === 'completed' && <button type="button" className="btn-sm btn-primary" disabled={busy}
+          onClick={() => void downloadFinal()}>Download Final Report</button>}
         {project.currentApprover && (
-          <span style={{ fontSize: 11, color: 'var(--text-muted, #6B7280)' }}>
+          <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)' }}>
             Awaiting: {PROJECT_ROLE_LABELS[project.currentApprover as keyof typeof PROJECT_ROLE_LABELS] || project.currentApprover}
           </span>
         )}
         {project.delegatedTo && (
-          <span style={{ fontSize: 11, color: '#7A3B15' }}>Delegated to {project.delegatedTo}{project.delegatedUntil ? ` until ${project.delegatedUntil}` : ''}</span>
+          <span style={{ fontSize: 12, color: '#7A3B15' }}>Delegated to {project.delegatedTo}{project.delegatedUntil ? ` until ${project.delegatedUntil}` : ''}</span>
         )}
         {project.assignedApprover && (
-          <span style={{ fontSize: 11, color: '#006B97' }}>Assigned: {project.assignedApprover}</span>
+          <span style={{ fontSize: 12, color: '#006B97' }}>Assigned: {project.assignedApprover}</span>
         )}
         {project.approverDueDate && (
           <span style={{
-            fontSize: 11, padding: '2px 8px',
+            fontSize: 12, padding: '2px 8px',
             background: isApprovalOverdue(project) ? 'rgba(197,48,48,0.12)' : 'rgba(0,81,114,0.08)',
             color: isApprovalOverdue(project) ? '#C53030' : '#005172',
           }}>
@@ -139,12 +136,12 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
           </span>
         )}
         {Number(project.escalationLevel) > 0 && (
-          <span style={{ fontSize: 11, color: '#A85622' }}>Escalated (L{project.escalationLevel})</span>
+          <span style={{ fontSize: 12, color: 'var(--fac-accent)' }}>Escalated (L{project.escalationLevel})</span>
         )}
       </div>
 
       {error && (
-        <div style={{ fontSize: 12, color: '#C53030', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 8, padding: '6px 10px', marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 10, padding: '6px 10px', marginBottom: 8 }}>
           {error}
         </div>
       )}
@@ -167,12 +164,12 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
 
       {history.length > 0 && (
         <details style={{ marginTop: 4 }}>
-          <summary style={{ fontSize: 12, cursor: 'pointer', color: '#005172', fontWeight: 600 }}>
+          <summary style={{ fontSize: 12, cursor: 'pointer', color: 'var(--fac-primary)', fontWeight: 600 }}>
             Approval history ({history.length})
           </summary>
           <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
             {[...history].reverse().map((h, i) => (
-              <li key={i} style={{ fontSize: 11.5, color: 'var(--text-main)', padding: '3px 0', borderBottom: '1px dashed var(--card-border)' }}>
+              <li key={i} style={{ fontSize: 12, color: 'var(--text-main)', padding: '3px 0', borderBottom: '1px dashed var(--card-border)' }}>
                 <strong>{h.action}</strong> by {h.actor}{h.actorRole ? ` (${h.actorRole})` : ''} → {h.stageName || h.stage}
                 {h.reason ? ` — "${h.reason}"` : ''} {h.comment ? `— ${h.comment}` : ''}
                 <span style={{ color: 'var(--text-muted, #6B7280)' }}> · {new Date(h.date).toLocaleString()}</span>
@@ -208,19 +205,28 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, s
                     placeholder="e.g. 25000" />
                 </div>
               )}
-              <div className="form-group">
+              {!closing && <div className="form-group">
                 <label className="form-label">Reason {modal.needsReason ? '*' : ''}</label>
                 <textarea className="form-input" rows={3} value={reason} onChange={e => setReason(e.target.value)}
                   placeholder="Explain the reason for this action" />
-              </div>
+              </div>}
               <div className="form-group">
-                <label className="form-label">Comment</label>
+                <label className="form-label">{closing ? 'Outcome and handover' : 'Comment'}</label>
                 <textarea className="form-input" rows={2} value={comment} onChange={e => setComment(e.target.value)} />
               </div>
+              {closing && [
+                ['finalDeliverables', 'Final deliverables'], ['acceptanceEvidence', 'Acceptance evidence'],
+                ['lessonsLearned', 'Lessons learned'], ['sponsorSignOff', 'Sponsor sign-off reference'],
+              ].map(([key, label]) => <label key={key} className="form-group" style={{ display: 'block' }}>
+                <span className="form-label">{label}</span>
+                <textarea className="form-input" rows={2} maxLength={4000}
+                  value={evidence[key] ?? String(project[key as keyof Project] || '')}
+                  onChange={event => setEvidence(current => ({ ...current, [key]: event.target.value }))} />
+              </label>)}
               <div className="form-actions">
                 <button type="button" className="btn-cancel" onClick={() => setModal(null)}>Cancel</button>
                 <button type="button" className="btn-submit"
-                  disabled={busy || (modal.needsReason && !reason.trim()) || (needsTarget && !target.trim()) || (needsAmount && !(Number(amount) > 0))}
+                  disabled={busy || (closing && !comment.trim()) || (modal.needsReason && !reason.trim()) || (modal.action === 'Request Clarification' && !comment.trim()) || (needsTarget && !target.trim()) || (needsAmount && !(Number(amount) > 0))}
                   onClick={() => void runAction(modal.action, reason, comment, target, amount)}>
                   {busy ? 'Working…' : `Confirm ${modal.action}`}
                 </button>
@@ -253,7 +259,7 @@ export function WorkflowStageStrip({ project, config }: { project: Project; conf
           }} />
         );
       })}
-      <span style={{ fontSize: 11, color: 'var(--text-muted, #6B7280)', marginLeft: 4 }}>{STAGE_LABELS[stageId] || stageId}</span>
+      <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)', marginLeft: 4 }}>{STAGE_LABELS[stageId] || stageId}</span>
     </div>
   );
 }

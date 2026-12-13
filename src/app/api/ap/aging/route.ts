@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth';
+import { authenticateFinance as authenticate } from '@/lib/finance-access';
 import { getDb } from '@/lib/db';
 import { rows, num, str, type SupplierInvoiceRow, type SupplierRow, type SupplierPaymentAllocationRow } from '@/lib/finance-store';
 
@@ -34,8 +34,7 @@ export async function GET(req: NextRequest) {
   const supplierId = searchParams.get('supplierId');
 
   let invoices = rows<SupplierInvoiceRow>(db, 'supplier_invoices')
-    .filter(i => ['Submitted', 'Approved', 'Partial', 'Paid', 'Overdue'].includes(str(i.status)))
-    .filter(i => str(i.dueDate) <= asOfDate || str(i.status) !== 'Paid');
+    .filter(i => ['Approved', 'Partial', 'Overdue'].includes(str(i.status)) && str(i.date) <= asOfDate);
   if (supplierId) invoices = invoices.filter(i => str(i.supplierId) === supplierId);
 
   const suppliers = rows<SupplierRow>(db, 'suppliers');
@@ -71,7 +70,7 @@ export async function GET(req: NextRequest) {
       bucket: bucketFor(daysOverdue),
       currency: str(inv.currency),
     };
-  });
+  }).filter(invoice => invoice.balance > 0);
 
   const summary = emptySummary();
   for (const a of aging) {

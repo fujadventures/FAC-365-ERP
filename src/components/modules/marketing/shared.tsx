@@ -36,6 +36,9 @@ export const ICONS = {
   chart: I('<path d="M3 21h18"/><rect x="5" y="12" width="3" height="7"/><rect x="10.5" y="8" width="3" height="11"/><rect x="16" y="4" width="3" height="15"/>'),
   building: I('<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/><path d="M10 21v-3h4v3"/>'),
   settings: I('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>'),
+  user: I('<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c1.2-3.4 3.9-5.2 7.2-5.2s6 1.8 7.2 5.2"/>'),
+  layers: I('<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>'),
+  signal: I('<circle cx="12" cy="12" r="2"/><path d="M8 8a5.6 5.6 0 000 8M16 8a5.6 5.6 0 010 8M5 5a9.9 9.9 0 000 14M19 5a9.9 9.9 0 010 14"/>'),
 };
 
 export const VIEWS: { id: View; label: string; icon: string }[] = [
@@ -229,8 +232,8 @@ export function Kpi({ label, value, icon, color = '#005172', onClick, sub }: {
         {icon ? <span data-metric-icon dangerouslySetInnerHTML={{ __html: icon }} /> : <span data-metric-icon><DashboardMetricIcon label={label}/></span>}
       </div>
       <div data-metric-value>{value}</div>
-      <div data-metric-label style={{ fontSize: 11, fontWeight: 600, color: '#4D5F64', marginTop: 3 }}>{label}</div>
-      {sub && <div style={{ fontSize: 9.5, color: '#7A8A8F', marginTop: 2 }}>{sub}</div>}
+      <div data-metric-label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', marginTop: 3 }}>{label}</div>
+      {sub && <div style={{ fontSize: 12, color: '#7A8A8F', marginTop: 2 }}>{sub}</div>}
     </DashboardMetric>
   );
 }
@@ -239,7 +242,7 @@ export function Panel({ title, children, extra, style }: { title: string; childr
   return (
     <DashboardPanel style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: 14, ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0F172A' }}>{title}</div>
+        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--fac-text)' }}>{title}</div>
         {extra}
       </div>
       {children}
@@ -249,7 +252,7 @@ export function Panel({ title, children, extra, style }: { title: string; childr
 
 export function Empty({ text = 'No records found' }: { text?: string }) {
   return (
-    <div style={{ padding: '18px 0', textAlign: 'center', color: '#7A8A8F', fontSize: 11.5 }}>
+    <div style={{ padding: '18px 0', textAlign: 'center', color: '#7A8A8F', fontSize: 12 }}>
       <svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="#CBD5E1" style={{ marginBottom: 6 }}>
         <rect x="10" y="8" width="28" height="32" rx="3" /><path d="M17 18h14M17 24h14M17 30h8" />
       </svg>
@@ -269,12 +272,12 @@ export function MiniBar({ rows, onClick, color = '#005172', format }: {
       {rows.map(r => (
         <div key={r.label} onClick={() => onClick?.(r.label)} role={onClick ? 'button' : undefined}
           style={{ cursor: onClick ? 'pointer' : 'default', opacity: r.value ? 1 : 0.45 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, marginBottom: 3 }}>
-            <span style={{ color: '#475569', fontWeight: 600 }}>{r.label}</span>
-            <span style={{ fontWeight: 700, color: '#0F172A' }}>{format ? format(r.value) : r.value.toLocaleString()}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+            <span style={{ color: 'var(--fac-text-sub)', fontWeight: 600 }}>{r.label}</span>
+            <span style={{ fontWeight: 700, color: 'var(--fac-text)' }}>{format ? format(r.value) : r.value.toLocaleString()}</span>
           </div>
-          <div style={{ height: 8, background: '#EFECE3', borderRadius: 4, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${Math.round((r.value / max) * 100)}%`, background: color, borderRadius: 4, transition: 'width .3s', minWidth: r.value ? 3 : 0 }} />
+          <div style={{ height: 8, background: '#EFECE3', borderRadius: 6, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${Math.round((r.value / max) * 100)}%`, background: color, borderRadius: 6, transition: 'width .3s', minWidth: r.value ? 3 : 0 }} />
           </div>
         </div>
       ))}
@@ -291,16 +294,16 @@ export function MonthlyBars({ data, height = 130 }: { data: { m: string; plan: n
         {data.map(d => (
           <div key={d.m} style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 2, height: '100%', title: `${d.m}: plan ${d.plan.toLocaleString()}, actual ${d.actual.toLocaleString()}` } as React.CSSProperties}>
             <div style={{ flex: 1, background: '#C2A96B', borderRadius: '3px 3px 0 0', height: `${(d.plan / max) * 100}%`, minHeight: d.plan ? 2 : 0 }} />
-            <div style={{ flex: 1, background: '#005172', borderRadius: '3px 3px 0 0', height: `${(d.actual / max) * 100}%`, minHeight: d.actual ? 2 : 0 }} />
+            <div style={{ flex: 1, background: 'var(--fac-primary)', borderRadius: '3px 3px 0 0', height: `${(d.actual / max) * 100}%`, minHeight: d.actual ? 2 : 0 }} />
           </div>
         ))}
       </div>
       <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-        {data.map(d => <div key={d.m} style={{ flex: 1, fontSize: 9, textAlign: 'center', color: '#7A8A8F' }}>{d.m}</div>)}
+        {data.map(d => <div key={d.m} style={{ flex: 1, fontSize: 12, textAlign: 'center', color: '#7A8A8F' }}>{d.m}</div>)}
       </div>
-      <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 10, color: '#4D5F64' }}>
+      <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 12, color: 'var(--fac-text-sub)' }}>
         <span><span style={{ display: 'inline-block', width: 8, height: 8, background: '#C2A96B', borderRadius: 2, marginRight: 4 }} />Planned / Approved</span>
-        <span><span style={{ display: 'inline-block', width: 8, height: 8, background: '#005172', borderRadius: 2, marginRight: 4 }} />Actual Spending</span>
+        <span><span style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--fac-primary)', borderRadius: 2, marginRight: 4 }} />Actual Spending</span>
       </div>
     </div>
   );
@@ -309,7 +312,7 @@ export function MonthlyBars({ data, height = 130 }: { data: { m: string; plan: n
 export function StatusChip({ status }: { status: string }) {
   return (
     <span style={{
-      display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 700,
+      display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700,
       background: `${statusColor(status)}14`, color: statusColor(status), border: `1px solid ${statusColor(status)}33`, whiteSpace: 'nowrap',
     }}>{status}</span>
   );
@@ -328,7 +331,7 @@ export function ReasonPrompt({ open, title, onClose, onConfirm, placeholder = 'R
         <button className="btn-primary btn-sm" disabled={!reason.trim()} onClick={() => onConfirm(reason.trim())} title={!reason.trim() ? 'Reason is required' : undefined} style={!reason.trim() ? { opacity: 0.5 } : undefined}>Confirm</button>
       </>
     }>
-      <p style={{ fontSize: 11.5, color: '#4D5F64', margin: '0 0 8px' }}>State the reason clearly — it is recorded in the audit history and sent to the requester.</p>
+      <p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: '0 0 8px' }}>State the reason clearly — it is recorded in the audit history and sent to the requester.</p>
       <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder={placeholder}
         style={{ ...inputStyle, width: '100%', resize: 'vertical', minHeight: 70 }} />
     </Modal>
@@ -336,13 +339,13 @@ export function ReasonPrompt({ open, title, onClose, onConfirm, placeholder = 'R
 }
 
 export function AttachmentList({ files }: { files: Attachment[] }) {
-  if (!files?.length) return <div style={{ fontSize: 11, color: '#7A8A8F' }}>No attachments</div>;
+  if (!files?.length) return <div style={{ fontSize: 12, color: '#7A8A8F' }}>No attachments</div>;
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
       {files.map((f, i) => (
-        <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#EFECE3', border: '1px solid #E2E8F0', borderRadius: 6, padding: '3px 8px', fontSize: 10.5, color: '#334155' }}>
+        <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#EFECE3', border: '1px solid var(--fac-line)', borderRadius: 6, padding: '3px 8px', fontSize: 12, color: '#334155' }}>
           {f.name}
-          {f.data && <a href={f.data} download={f.name} style={{ color: '#005172', fontWeight: 700, textDecoration: 'none' }}>download</a>}
+          {f.data && <a href={f.data} download={f.name} style={{ color: 'var(--fac-primary)', fontWeight: 700, textDecoration: 'none' }}>download</a>}
         </span>
       ))}
     </div>

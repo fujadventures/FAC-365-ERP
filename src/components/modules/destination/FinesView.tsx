@@ -157,10 +157,9 @@ export default function FinesView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Fines & Penalties</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Violation register with authorisation, appeals, payment tracking and incident linkage.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Violation register with authorisation, appeals, payment tracking and incident linkage.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('fines-penalties', rows, f => ({ Fine: f.fineNo, Destination: f.destName, Violation: f.violationCategory, Amount: toNum(f.amount), Currency: f.currency, Paid: toNum(f.paidAmount), Status: f.status, Appeal: f.appealStatus, PaymentStatus: f.paymentStatus }))}>Export CSV</button>
           <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Fine</button>
         </div>
       </div>
@@ -189,17 +188,17 @@ export default function FinesView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Fine', 'Destination', 'Violation', 'Incident', 'Amount', 'Paid', 'Appeal', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Fine', 'Destination', 'Violation', 'Incident', 'Amount', 'Paid', 'Appeal', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(f => (
-                <tr key={f.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(f)}>
-                  <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{f.fineNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{f.dateTime}</div></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{f.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{f.violationCategory}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{f.policyReference}</div></td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>{d.incidents.rows.find(i => i.id === f.incidentId)?.incidentNo || '—'}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{f.currency} {toNum(f.amount).toLocaleString()}</td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{f.currency} {toNum(f.paidAmount).toLocaleString()}</td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>{f.appealStatus || 'None'}</td>
+                <tr key={f.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(f)}>
+                  <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{f.fineNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{f.dateTime}</div></td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{f.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{f.violationCategory}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{f.policyReference}</div></td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{d.incidents.rows.find(i => i.id === f.incidentId)?.incidentNo || '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{f.currency} {toNum(f.amount).toLocaleString()}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{f.currency} {toNum(f.paidAmount).toLocaleString()}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{f.appealStatus || 'None'}</td>
                   <td style={{ padding: 6 }}><EvBadge s={f.status} /></td>
                   <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     {f.status === 'Draft' && <button className="btn-sm" onClick={() => submit(f)}>Submit</button>}{' '}
@@ -241,19 +240,19 @@ export default function FinesView() {
         <Modal title={`${detail.fineNo} · ${detail.destName}`} onClose={() => setDetail(null)} width={720}
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit fine</button></>}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-            <EvBadge s={detail.status} /><span className="badge badge-gray" style={{ fontSize: 9 }}>{detail.paymentStatus}</span>
-            {detail.appealStatus && detail.appealStatus !== 'None' && <span className="badge badge-gold" style={{ fontSize: 9 }}>Appeal: {detail.appealStatus}</span>}
+            <EvBadge s={detail.status} /><span className="badge badge-gray" style={{ fontSize: 12 }}>{detail.paymentStatus}</span>
+            {detail.appealStatus && detail.appealStatus !== 'None' && <span className="badge badge-gold" style={{ fontSize: 12 }}>Appeal: {detail.appealStatus}</span>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[['Violation', detail.violationCategory], ['Policy reference', detail.policyReference], ['Date', detail.dateTime], ['Issuing officer', detail.issuingOfficer], ['Amount', `${detail.currency} ${toNum(detail.amount).toLocaleString()}`], ['Paid', `${detail.currency} ${toNum(detail.paidAmount).toLocaleString()}`], ['Payment date', detail.paymentDate], ['Linked incident', d.incidents.rows.find(i => i.id === detail.incidentId)?.incidentNo || '—'], ['Evidence', detail.evidence], ['Resolution', detail.resolutionDetails], ['Documents', detail.documents]].map(([k, v]) => (
-              <div key={k}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>
+              <div key={k}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>
             ))}
           </div>
           <Panel title="Audit trail">
             {d.auditLog.rows.filter(a => a.entityId === detail.id).map(a => (
-              <div key={a.id} style={{ fontSize: 10.5, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
+              <div key={a.id} style={{ fontSize: 12, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
             ))}
-            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries.</div>}
+            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries.</div>}
           </Panel>
         </Modal>
       )}

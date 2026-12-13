@@ -7,19 +7,17 @@
  */
 'use client';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import ProtoDashboard from '@/components/proto/ProtoDashboard';
+import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import ModuleHeader from '@/components/ui/ModuleHeader';
-import ModuleNav from '@/components/ui/ModuleNav';
-import {
-  LayoutDashboard, Ticket, FolderKanban, MonitorSmartphone, Laptop, ShieldCheck,
-  Inbox, CalendarDays, Bell, Wallet, BarChart3, ClipboardList, ListChecks, Settings,
-} from 'lucide-react';
+import { useModuleView } from '@/lib/use-module-view';
 import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
 import {
-  ItContext, makeDataset, VIEW_MAP, VIEWS, downloadCsv,
+  ItContext, makeDataset, VIEW_MAP, VIEWS, IT_WORKSPACE_GROUPS, downloadCsv,
   uid, today, nowStr,
-  ITAlert, ITStatCard, ITPageHeader,
+  ITAlert, ITStatCard,
 } from './it/shared';
 import type { ItDatasets, View, ITNotification } from './it/shared';
 import type {
@@ -29,7 +27,9 @@ import type {
   ITBackupRecord, ITCertificate, ITSecurityPolicy, ITRequest, ITEvent,
 } from './it/shared';
 import DashboardView from './it/DashboardView';
-import TicketsView from './it/TicketsView';
+import TicketsView, { ChangesPanel } from './it/TicketsView';
+import { isItStaff, canReadItSecurity } from '@/lib/it-workflow';
+import { navigateTo } from '@/lib/erp-routes';
 import ProjectsView from './it/ProjectsView';
 import DigitalView from './it/DigitalView';
 import AssetsView from './it/AssetsView';
@@ -45,14 +45,10 @@ import ResponsibilitiesView from './it/ResponsibilitiesView';
 export default function IT() {
   const ctx = useERP();
   const user = ctx.currentUser;
-  const dept = String(user?.dept || '').toLowerCase();
-  const role = String(user?.role || '');
 
   /* Permission flags (UI mirrors server rules; server remains the gate). */
-  const isItAdmin = role === 'Super Admin' || role === 'Manager' || role === 'IT Administrator'
-    || role === 'System Administrator' || dept === 'it' || dept === 'ict';
-  const isSecurityRole = isItAdmin || dept === 'security'
-    || role === 'Security Analyst' || role === 'Security Administrator';
+  const isItAdmin = isItStaff(user);
+  const isSecurityRole = canReadItSecurity(user);
 
   /* Datasets (each = server-backed rows + push + mutateField). */
   const tickets = makeDataset<ITTicket>('tickets');
@@ -128,26 +124,23 @@ export default function IT() {
   }, [ctx.employees, tickets.rows]);
 
   /* Navigation state. */
-  const [view, setView] = useState<View>(() => VIEW_MAP[ctx.activeModule as string] || 'dashboard');
-  useEffect(() => {
-    const mapped = VIEW_MAP[ctx.activeModule as string];
-    if (mapped) setView(mapped);
-  }, [ctx.activeModule]);
+  const [view, setView, viewHref] = useModuleView<View>('it', 'dashboard', VIEWS, undefined, VIEW_MAP[ctx.activeModule] || 'dashboard', VIEW_MAP);
 
-  const unread = notifs.rows.filter(n => !n.read).length;
-
-  const openTicketCount = tickets.rows.filter(t =>
-    !['Closed', 'Cancelled', 'Resolved'].includes(t.status) && (!t.assignee || t.status === 'New')
-  ).length;
-
-  const pendingRequestsCount = requests.rows.filter(r =>
-    ['Submitted', 'Under Review', 'Pending Approval'].includes(r.status)
-  ).length;
-
-  const pendingChangesCount = changes.rows.filter(c =>
-    ['Submitted', 'Risk Review', 'Pending Approval'].includes(c.status)
-  ).length;
-
+  const workflow = async (body: Record<string, unknown>) => {
+    try {
+      const response = await apiFetch('/api/it', { method: 'PATCH', body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) { toast(data.error || 'Could not save the IT action.'); return null; }
+      if (data.linked) tickets.setRows(rows => rows.some(row => row.id === data.linked.id) ? rows : [data.linked, ...rows]);
+      if (data.request) requests.setRows(rows => rows.map(row => row.id === data.request.id ? { ...row, ...data.request } : row));
+      if (data.notification) notifs.setRows(rows => [data.notification, ...rows]);
+      return data.record;
+    } catch {
+      toast('Could not reach the IT service.');
+      return null;
+    }
+  };
+  const group = IT_WORKSPACE_GROUPS.find(item => item.views.includes(view));
   const icontext = {
     currentUser: user ? { username: user.username, name: user.name, role: user.role, dept: user.dept } : null,
     isItAdmin,
@@ -158,6 +151,7 @@ export default function IT() {
     setNotifications: notifs.setRows,
     notifsHydrated: true,
     goto: (v: View) => setView(v),
+    workflow,
     audit,
     notify,
     toast,
@@ -166,91 +160,11 @@ export default function IT() {
     },
   };
 
-  /* Task-based navigation: 9 entries. Related screens live in tabs inside
-     each entry instead of repeating as separate sidebar rows. */
-  const sections: { title: string; items: { id: string; label: string; badge?: number; view: View }[] }[] = [{title:'IT Operations',items:[{id:"dashboard",label:"Dashboard",view:"dashboard"},
-{id:"tickets",label:"Tickets",view:"tickets",badge: openTicketCount || undefined},
-{id:"projects",label:"Projects",view:"projects"},
-{id:"digital",label:"Digital",view:"digital"},
-{id:"assets",label:"Assets",view:"assets"},
-{id:"security",label:"Security",view:"security"},
-{id:"requests",label:"Requests",view:"requests",badge: pendingRequestsCount || undefined},
-{id:"calendar",label:"Calendar",view:"calendar"},
-{id:"notifications",label:"Notifications",view:"notifications"},
-{id:"budget",label:"My Budget",view:"budget"},
-{id:"reports",label:"Reports",view:"reports"},
-{id:"mywork",label:"My Work",view:"mywork"},
-{id:"responsibilities",label:"Responsibilities",view:"responsibilities"}]},
-{title:'System',items:[{id:"system-settings",label:"Settings & Integrations",view:"settings"}]}];
-
-  const navIcons: Record<string, React.ReactNode> = {
-    dashboard: <LayoutDashboard size={15} />, tickets: <Ticket size={15} />,
-    projects: <FolderKanban size={15} />, digital: <MonitorSmartphone size={15} />,
-    assets: <Laptop size={15} />, security: <ShieldCheck size={15} />,
-    requests: <Inbox size={15} />, calendar: <CalendarDays size={15} />,
-    notifications: <Bell size={15} />, budget: <Wallet size={15} />,
-    reports: <BarChart3 size={15} />, mywork: <ClipboardList size={15} />,
-    responsibilities: <ListChecks size={15} />, 'system-settings': <Settings size={15} />,
-  };
-
-  const navSections = sections.map(s => ({
-    label: s.title,
-    items: s.items.map(i => ({ id: i.id, label: i.label, icon: navIcons[i.id], count: i.badge })),
-  }));
-
-  /* Section entries may share a target view; each keeps a unique id so the
-     sidebar can highlight the exact item the user clicked. */
-  const [activeNav, setActiveNav] = useState<string>('dashboard');
-
-  const selectNav = (id: string) => {
-    const item = sections.flatMap(s => s.items).find(i => i.id === id);
-    if (!item) return;
-    setActiveNav(id);
-    setView(item.view);
-  };
-
-  /* Views grouped under one sidebar entry become tabs above the content. */
-  const groupTabs: { id: View; label: string }[] | null =
-    view === 'mywork' || view === 'responsibilities' || view === 'calendar' || view === 'notifications'
-      ? [
-          { id: 'mywork', label: 'My Work' },
-          { id: 'responsibilities', label: 'Responsibilities' },
-          { id: 'calendar', label: 'IT Calendar' },
-          { id: 'notifications', label: 'Notifications' },
-        ]
-      : view === 'assets' || view === 'digital'
-      ? [
-          { id: 'assets', label: 'Assets & Licences' },
-          { id: 'digital', label: 'Digital Applications' },
-        ]
-      : view === 'reports' || view === 'budget'
-      ? [
-          { id: 'reports', label: 'Reports' },
-          { id: 'budget', label: 'Budget' },
-        ]
-      : null;
-
-  useEffect(() => {
-    const items = sections.flatMap(s => s.items);
-    const parentId =
-      view === 'responsibilities' || view === 'calendar' || view === 'notifications' ? 'mywork'
-      : view === 'digital' ? 'assets'
-      : view === 'budget' ? 'reports'
-      : null;
-    setActiveNav(prev => {
-      if (prev === 'system-settings' && view === 'settings') return prev;
-      const current = items.find(i => i.id === prev);
-      if (current && current.view === view) return prev;
-      return items.find(i => i.view === view)?.id
-        ?? (parentId ? items.find(i => i.id === parentId)?.id : undefined)
-        ?? prev;
-    });
-  }, [view, activeNav]);
-
   const renderView = () => {
     switch (view) {
-      case 'dashboard': return <DashboardView />;
+      case 'dashboard': return USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />;
       case 'tickets': return <TicketsView />;
+      case 'changes': return <ChangesPanel />;
       case 'projects': return <ProjectsView />;
       case 'digital': return <DigitalView />;
       case 'assets': return <AssetsView />;
@@ -263,21 +177,37 @@ export default function IT() {
       case 'settings': return <SettingsView />;
       case 'mywork': return <MyWorkView />;
       case 'responsibilities': return <ResponsibilitiesView />;
-      default: return <DashboardView />;
+      default: return USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />;
     }
   };
 
   return (
     <ItContext.Provider value={icontext}>
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: '100vh' }}>
-        <ModuleHeader moduleId="it" />
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: 'auto' }}>
+        <ModuleHeader moduleId="it" title={view === 'dashboard' ? undefined : (VIEWS.find(v => v.id === view)?.label)} />
+        {!(view === 'dashboard' && USE_PROTO_DASHBOARD) && (group && group.views.length > 1 || isItAdmin) && (
+          <nav className="fac-action-bar" aria-label="IT workspace views" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            {group?.views.filter(item => group.views.length > 1 && !['settings', 'responsibilities'].includes(item) && (item !== 'notifications' || isItAdmin)).map(item => (
+              <a key={item} className={view === item ? 'btn-sm btn-primary' : 'btn-sm btn-outline'} aria-current={view === item ? 'page' : undefined} href={viewHref(item)}
+                onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigateTo(viewHref(item)); } }}>
+                {VIEWS.find(option => option.id === item)?.label}
+              </a>
+            ))}
+            {isItAdmin && <details style={{ marginInlineStart: 'auto' }}>
+              <summary>Manage IT</summary>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <a href={viewHref('settings')}>Settings</a>
+                <a href={viewHref('responsibilities')}>Responsibilities</a>
+              </div>
+            </details>}
+          </nav>
+        )}
 
-        <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-          <ModuleNav docked sections={navSections} active={activeNav} onChange={selectNav} ariaLabel="IT sections" />
+        <div className="fac-workspace-columns" style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 
           {/* ═══ MAIN CONTENT ═══ */}
-          <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', padding: '0 0 28px 20px' }}>
-            <div style={{ maxWidth: 976, margin: '0 auto' }}>
+          <main style={{ flex: 1, minWidth: 0, minHeight: 0, padding: '0 0 20px', width: '100%' }}>
+            <div style={{ width: '100%', minWidth: 0 }}>
               
               {renderView()}
             </div>
@@ -287,7 +217,7 @@ export default function IT() {
         {toastMsg && (
           <div style={{
             position: 'fixed', bottom: 20, right: 20, zIndex: 1200, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 8, fontSize: 12,
+            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 360,
             cursor: 'pointer',
           }} onClick={() => setToastMsg('')}>{toastMsg}</div>

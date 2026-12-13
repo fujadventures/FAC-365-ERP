@@ -70,16 +70,16 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
   return (
     <>
       <ViewHeader title="Weekly Attendance" subtitle={`${start} → ${end} · employee-days, not unique employees`}>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onWeekOfChange(addDaysISO(start, -7))}>← Prev</button>
-        <input type="date" className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={weekOf} onChange={e => onWeekOfChange(e.target.value)} />
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onWeekOfChange(addDaysISO(start, 7))}>Next →</button>
-        <select className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onWeekOfChange(addDaysISO(start, -7))}>← Prev</button>
+        <input type="date" className="form-input" style={{ width: 150, fontSize: 12, padding: '4px 8px' }} value={weekOf} onChange={e => onWeekOfChange(e.target.value)} />
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onWeekOfChange(addDaysISO(start, 7))}>Next →</button>
+        <select className="form-input" style={{ width: 150, fontSize: 12, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">All departments</option>
           {deptNames.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
-        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('weekly', start, end))}>⭳ Excel</button>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!emps.length}
+        <input className="form-input" placeholder="Search employee…" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length} onClick={() => exportXlsx(exportRows(), reportName('weekly', start, end))}>⭳ Excel</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!emps.length}
           onClick={() => { void exportPdf(
             [['Employee ID', 'Employee ID'], ['Employee', 'Employee'], ['Department', 'Department'], ['Expected Days', 'Expected Days'], ['Present', 'Present'], ['Late', 'Late'], ['Absent', 'Absent'], ['Half Days', 'Half Days'], ['Leave', 'Leave'], ['Worked Hours', 'Worked Hours'], ['Overtime Hours', 'Overtime Hours'], ['Attendance %', 'Attendance %']]
               .map(([h, k]) => ({ header: h, key: k })),
@@ -88,7 +88,7 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
         </button>
       </ViewHeader>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
+      <div className="att-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))', gap: 10, marginBottom: 14 }}>
         <KpiCard label="Present Employee-Days" value={whole.presentEmployeeDays} tone="teal" />
         <KpiCard label="Late Employee-Days" value={whole.lateEmployeeDays} tone="gold" />
         <KpiCard label="Absent Employee-Days" value={whole.absentEmployeeDays} tone="red" />
@@ -99,11 +99,11 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
         <KpiCard label="Approved Overtime" value={`${hours(whole.overtimeMinutes)} h`} wide tone="teal" />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+      <div className="att-analysis-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">Daily totals — employee-days</div>
           <div className="table-wrap" style={{ boxShadow: 'none' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--border)' }}>{['Day', 'Date', 'Present', 'Late', 'Absent', 'Half', 'Leave', 'Pending', 'Hours'].map(h => <th key={h} style={col}>{h}</th>)}</tr>
               </thead>
@@ -150,13 +150,13 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
       </div>
 
       {(lateAlerts.length || missingAlerts.length) > 0 && (
-        <div style={{ background: 'rgba(168,86,34,0.08)', border: '1px solid rgba(168,86,34,0.4)', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#A85622', marginBottom: 10 }}>
+        <div style={{ background: 'rgba(168,86,34,0.08)', border: '1px solid rgba(168,86,34,0.4)', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-accent)', marginBottom: 10 }}>
           ⚠ This week: {lateAlerts.length} employee(s) with late arrivals ({lateAlerts.reduce((s, e) => s + e.lateDays, 0)} occurrence(s)) · {missingAlerts.length} with missing check-out punches.
         </div>
       )}
 
       <div className="table-wrap">
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ borderBottom: '2px solid var(--border)' }}>
               {['Employee', 'ID', 'Department', 'Expected', 'Present', 'Late', 'Absent', 'Half', 'Leave', 'Pending CO', 'Hours', 'OT h', 'Att %'].map(h => <th key={h} style={col}>{h}</th>)}
@@ -185,7 +185,7 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
         {!emps.length && <EmptyState title={`No attendance records for the week of ${start}`} hint="Punches sync every 15 minutes — try the previous week." />}
       </div>
       {canCorrect && (
-        <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 6 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
           Corrections from the Daily or Calendar views recalculate this summary automatically.
         </div>
       )}

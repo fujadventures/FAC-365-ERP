@@ -301,7 +301,7 @@ export default function FinanceView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Finance & Charges</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Allocation → commitment → actual → invoice → payment. Reconciles with the shared Finance records without duplicate postings.
           </div>
         </div>
@@ -347,17 +347,17 @@ export default function FinanceView() {
             <>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead><tr>{['Cost', 'Destination', 'WO / PO', 'Category', 'Amount', 'Paid', 'Approval', 'Payment status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                  <thead><tr>{['Cost', 'Destination', 'WO / PO', 'Category', 'Amount', 'Paid', 'Approval', 'Payment status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                   <tbody>
                     {costPaged.map(c => (
-                      <tr key={c.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                        <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{c.costNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{c.description?.slice(0, 42)}</div></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{c.destName}</td>
-                        <td style={{ padding: 6, fontSize: 10.5 }}>{c.workOrderNo || '—'}<div style={{ color: 'var(--text-sub)' }}>{c.poRef || c.invoiceRef || ''}</div></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{c.category}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(c.amount))}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(c.paidAmount))}</td>
-                        <td style={{ padding: 6, fontSize: 10.5 }}>{c.approvedBy ? <span style={{ color: '#2E6B4F' }}>Approved · {c.approvedDate}</span> : <span style={{ color: '#B45309' }}>Pending</span>}</td>
+                      <tr key={c.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                        <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{c.costNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{c.description?.slice(0, 42)}</div></td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{c.destName}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{c.workOrderNo || '—'}<div style={{ color: 'var(--text-sub)' }}>{c.poRef || c.invoiceRef || ''}</div></td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{c.category}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(c.amount))}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(c.paidAmount))}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{c.approvedBy ? <span style={{ color: '#2E6B4F' }}>Approved · {c.approvedDate}</span> : <span style={{ color: '#B45309' }}>Pending</span>}</td>
                         <td style={{ padding: 6 }}><EvBadge s={c.paymentStatus} /></td>
                         <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                           {!c.approvedBy && <button className="btn-sm" onClick={() => setDecision({ row: c, kind: 'cost' })}>Approve</button>}{' '}
@@ -384,21 +384,21 @@ export default function FinanceView() {
               )}
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead><tr>{['Invoice', 'Destination', 'Vendor', 'WO / PO', 'Amount', 'Paid', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                  <thead><tr>{['Invoice', 'Destination', 'Vendor', 'WO / PO', 'Amount', 'Paid', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                   <tbody>
                     {invoicePaged.map(i => {
                       const dup = findDuplicateInvoice(i.invoiceNo, i.vendor, i.workOrderId, i.id);
                       return (
-                        <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                          <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{i.invoiceNo}
-                            {dup && <div className="badge badge-red" style={{ fontSize: 8.5, marginTop: 2 }}>duplicate</div>}
-                            <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.date}</div>
+                        <tr key={i.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                          <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{i.invoiceNo}
+                            {dup && <div className="badge badge-red" style={{ fontSize: 12, marginTop: 2 }}>duplicate</div>}
+                            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.date}</div>
                           </td>
-                          <td style={{ padding: 6, fontSize: 11 }}>{i.destName}</td>
-                          <td style={{ padding: 6, fontSize: 11 }}>{i.vendor}</td>
-                          <td style={{ padding: 6, fontSize: 10.5 }}>{d.workOrders.rows.find(w => w.id === i.workOrderId)?.workOrderNo || '—'}<div style={{ color: 'var(--text-sub)' }}>{i.poRef}</div></td>
-                          <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(i.amount))}</td>
-                          <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(i.paidAmount))}</td>
+                          <td style={{ padding: 6, fontSize: 12 }}>{i.destName}</td>
+                          <td style={{ padding: 6, fontSize: 12 }}>{i.vendor}</td>
+                          <td style={{ padding: 6, fontSize: 12 }}>{d.workOrders.rows.find(w => w.id === i.workOrderId)?.workOrderNo || '—'}<div style={{ color: 'var(--text-sub)' }}>{i.poRef}</div></td>
+                          <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(i.amount))}</td>
+                          <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(i.paidAmount))}</td>
                           <td style={{ padding: 6 }}><EvBadge s={i.status} /></td>
                           <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                             {['Pending'].includes(i.status) && <button className="btn-sm" onClick={() => validateInvoice(i)}>Validate</button>}{' '}
@@ -423,7 +423,7 @@ export default function FinanceView() {
         <div>
           <Panel title="Reconciliation control"
             action={<button className="btn-submit" onClick={reconcile}>Re-derive budget position</button>}>
-            <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               Allocation comes from the approved/revised budget line. Commitment, actual and paid are derived from approved
               cost records; invoiced amounts come from validated invoices. Running reconciliation updates the budget line
               position only — it never creates another financial posting.
@@ -441,18 +441,18 @@ export default function FinanceView() {
           <Panel title={`Work-order cost breakdown (${woBreakdown.length})`}>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Work order', 'Destination', 'Estimate', 'Actual cost ledger', 'Variance', 'Invoiced', 'Paid', 'Outstanding'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Work order', 'Destination', 'Estimate', 'Actual cost ledger', 'Variance', 'Invoiced', 'Paid', 'Outstanding'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {woBreakdown.map(x => (
-                    <tr key={x.wo.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11 }}>{x.wo.workOrderNo}<div style={{ fontSize: 9.5 }}><EvBadge s={x.wo.status} /></div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{x.wo.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(x.wo.estimatedCost))}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(x.actual)}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: x.variance > 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(x.variance)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(x.invoiced)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(x.paid)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(Math.max(0, x.invoiced - x.paid))}</td>
+                    <tr key={x.wo.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12 }}>{x.wo.workOrderNo}<div style={{ fontSize: 12 }}><EvBadge s={x.wo.status} /></div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{x.wo.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(x.wo.estimatedCost))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.actual)}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: x.variance > 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(x.variance)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.invoiced)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.paid)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(Math.max(0, x.invoiced - x.paid))}</td>
                     </tr>
                   ))}
                   {!woBreakdown.length && <EmptyRow colSpan={8} msg="No work orders with financial activity yet." />}

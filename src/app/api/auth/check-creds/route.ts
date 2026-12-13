@@ -24,6 +24,9 @@ export async function POST(req: NextRequest) {
     if (!username || !password) {
       return NextResponse.json({ error: 'Username and password required' }, { status: 400 });
     }
+    if (username.length > 128 || password.length > 128) {
+      return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
+    }
     const userKey = `check-creds:user:${username.toLowerCase()}`;
     const ipKey = `check-creds:ip:${ip}`;
     if (!checkRateLimit(userKey, 10, 60000) || !checkRateLimit(ipKey, 30, 60000)) {

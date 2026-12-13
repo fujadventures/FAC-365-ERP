@@ -344,7 +344,7 @@ const BADGE_MAP: Record<string, string> = {
 };
 
 export function EvBadge({ s, color }: { s: string; color?: string }) {
-  return <span className={`badge ${color || BADGE_MAP[s] || 'badge-gray'}`} style={{ fontSize: 10, whiteSpace: 'nowrap' }}>{s}</span>;
+  return <span className={`badge ${color || BADGE_MAP[s] || 'badge-gray'}`} style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{s}</span>;
 }
 
 export const thStyle: React.CSSProperties = {
@@ -429,7 +429,7 @@ export function RecordForm({ title, fields, initial, onSubmit, onClose, submitLa
                   : (f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
               </select>
             ) : f.type === 'check' ? (
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
                 <input type="checkbox" checked={!!form[f.key]} onChange={e => set(f.key, e.target.checked)} /> {f.placeholder || 'Yes'}
               </label>
             ) : (
@@ -449,7 +449,7 @@ export function Kpi({ label, value, warn, onClick, hint }: { label: string; valu
   return (
     <DashboardMetric data-warning={warn||undefined} className="kpi-card" style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', border: warn ? '2px solid #A32A22' : undefined }} onClick={onClick} title={hint}>
       <div data-metric-value className="kpi-value" style={{ fontSize: 18, color: warn ? '#A32A22' : undefined }}>{value}</div>
-      <div data-metric-label className="kpi-label" style={{ fontSize: 9.5 }}>{label}</div>
+      <div data-metric-label className="kpi-label" style={{ fontSize: 12 }}>{label}</div>
     </DashboardMetric>
   );
 }
@@ -459,7 +459,7 @@ export function Panel({ title, children, action }: { title: string; children: Re
     <DashboardPanel className="card" style={{ padding: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
         <strong style={{ fontSize: 12 }}>{title}</strong>
-        {typeof action === 'string' ? <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{action}</span> : action}
+        {typeof action === 'string' ? <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{action}</span> : action}
       </div>
       {children}
     </DashboardPanel>
@@ -470,11 +470,11 @@ export function BarRow({ label, value, max, color, onClick, suffix }: { label: s
   const pct = max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 2;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, cursor: onClick ? 'pointer' : 'default' }} onClick={onClick} title={`${label}: ${value}${suffix || ''}`}>
-      <span style={{ width: 118, fontSize: 10.5, color: 'var(--text-main)', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-      <div style={{ flex: 1, height: 14, background: 'var(--input-bg)', borderRadius: 7, overflow: 'hidden' }}>
-        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 7 }} />
+      <span style={{ width: 118, fontSize: 12, color: 'var(--text-main)', flexShrink: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      <div style={{ flex: 1, height: 14, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 6 }} />
       </div>
-      <strong style={{ minWidth: 40, fontSize: 11, textAlign: 'right' }}>{value}{suffix || ''}</strong>
+      <strong style={{ minWidth: 40, fontSize: 12, textAlign: 'right' }}>{value}{suffix || ''}</strong>
     </div>
   );
 }
@@ -484,7 +484,7 @@ export function Toolbar({ children }: { children: React.ReactNode }) {
 }
 
 export function EmptyRow({ colSpan, msg = 'No records yet.' }: { colSpan: number; msg?: string }) {
-  return <tr><td colSpan={colSpan} style={{ padding: 18, textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>{msg}</td></tr>;
+  return <tr><td colSpan={colSpan} style={{ padding: 18, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>{msg}</td></tr>;
 }
 
 /** Pagination bar. */
@@ -492,7 +492,7 @@ export function Pager({ page, size, total, setPage }: { page: number; size: numb
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return null;
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 11 }}>
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12 }}>
       <button className="btn-sm" disabled={page <= 0} onClick={() => setPage(page - 1)}>◀ Prev</button>
       <span>Page {page + 1} / {pages}</span>
       <button className="btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>Next ▶</button>

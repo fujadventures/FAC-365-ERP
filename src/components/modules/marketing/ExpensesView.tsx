@@ -1,6 +1,6 @@
 ﻿/*
- * Marketing Expenses â€” expense lifecycle:
- * Draft â†’ Pending Approval â†’ Approved/Rejected/Returned â†’ Sent to Finance â†’
+ * Marketing Expenses — expense lifecycle:
+ * Draft → Pending Approval → Approved/Rejected/Returned → Sent to Finance →
  * Partially Paid / Paid. Paid status requires an explicit manual finance
  * confirmation with a reference. Duplicate invoice numbers are blocked and
  * budget availability is validated against the linked budget line.
@@ -100,7 +100,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
     m.setExpenses(prev => exists ? prev.map(e => e.id === rec.id ? rec : e) : [...prev, rec]);
     m.addActivity('Expense', rec.id, exists ? 'Expense updated' : (submit ? 'Expense submitted for approval' : 'Expense draft saved'), rec.description);
     if (submit) {
-      m.notify(rec.submittedBy, `Expense ${rec.id} submitted â€” awaiting approval`, rec.id);
+      m.notify(rec.submittedBy, `Expense ${rec.id} submitted — awaiting approval`, rec.id);
       m.toast('Expense submitted for approval');
     } else {
       m.toast('Expense saved');
@@ -124,12 +124,12 @@ export default function ExpensesView({ m }: { m: Ctx }) {
       status: to,
       decisionReason: opts?.reason || '',
       paymentStatus: to === 'Approved' ? 'Sent to Finance' : to === 'Rejected' ? 'Rejected' : to === 'Cancelled' ? 'Cancelled' : e.paymentStatus,
-      history: [...(e.history || []), { time: nowStr(), user: m.userName, action: `Status: ${e.status} â†’ ${to}`, details: opts?.reason }],
+      history: [...(e.history || []), { time: nowStr(), user: m.userName, action: `Status: ${e.status} → ${to}`, details: opts?.reason }],
     };
     m.setExpenses(prev => prev.map(x => x.id === e.id ? updated : x));
     m.addActivity('Expense', e.id, `Expense status changed to ${to}`, e.description);
     if (to === 'Approved') {
-      m.notify(e.submittedBy, `Expense ${e.id} approved by ${m.userName} â€” ready to send to Finance`, e.id);
+      m.notify(e.submittedBy, `Expense ${e.id} approved by ${m.userName} — ready to send to Finance`, e.id);
     }
     if (to === 'Rejected' && opts?.reason) {
       m.notify(e.submittedBy, `Expense ${e.id} rejected by ${m.userName}: ${opts.reason}`, e.id);
@@ -141,7 +141,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
   };
 
   const sendToFinance = (e: MktExpenseRec) => {
-    const updated: MktExpenseRec = { ...e, status: 'Sent to Finance', paymentStatus: 'Sent to Finance', history: [...(e.history || []), { time: nowStr(), user: m.userName, action: 'Status: Approved â†’ Sent to Finance', details: 'Forwarded to Finance for payment processing' }] };
+    const updated: MktExpenseRec = { ...e, status: 'Sent to Finance', paymentStatus: 'Sent to Finance', history: [...(e.history || []), { time: nowStr(), user: m.userName, action: 'Status: Approved → Sent to Finance', details: 'Forwarded to Finance for payment processing' }] };
     m.setExpenses(prev => prev.map(x => x.id === e.id ? updated : x));
     m.addActivity('Expense', e.id, 'Expense sent to Finance', e.description);
     m.toast('Expense sent to Finance');
@@ -153,10 +153,10 @@ export default function ExpensesView({ m }: { m: Ctx }) {
     if (!ref.trim()) { alert('A finance reference (payment number / receipt) is required to record payment.'); return; }
     const updated: MktExpenseRec = {
       ...e, status, paymentStatus: status,
-      history: [...(e.history || []), { time: nowStr(), user: m.userName, action: `Payment recorded: ${status}`, details: `Finance reference: ${ref} â€” manual finance confirmation` }],
+      history: [...(e.history || []), { time: nowStr(), user: m.userName, action: `Payment recorded: ${status}`, details: `Finance reference: ${ref} — manual finance confirmation` }],
     };
     m.setExpenses(prev => prev.map(x => x.id === e.id ? updated : x));
-    m.addActivity('Expense', e.id, `Payment confirmed: ${status}`, `${e.description} Â· ref ${ref}`);
+    m.addActivity('Expense', e.id, `Payment confirmed: ${status}`, `${e.description} · ref ${ref}`);
     m.notify(e.submittedBy, `Expense ${e.id} payment status: ${status} (ref ${ref})`, e.id);
     m.toast(`Payment recorded as ${status} (manual confirmation)`);
     setPayModal(p => ({ ...p, open: false }));
@@ -190,8 +190,8 @@ export default function ExpensesView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Marketing Expenses</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Expenses Â· paid status is only set through manual finance confirmation</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Expenses</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Expenses · paid status is only set through manual finance confirmation</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-expenses', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Expenses exported'); }}>Export CSV</button>
@@ -215,7 +215,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
 
       {/* Toolbar */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-        <input placeholder="ðŸ” Search description, invoice, vendorâ€¦" value={search} onChange={e => setSearch(e.target.value)} style={{ ...inputStyle, minWidth: 220 }} />
+        <input placeholder="ðŸ” Search description, invoice, vendor…" value={search} onChange={e => setSearch(e.target.value)} style={{ ...inputStyle, minWidth: 220 }} />
         <select value={statusF} onChange={e => setStatusF(e.target.value)} style={selStyle}><option value="all">All Statuses</option>{['Draft', 'Pending Approval', 'Approved', 'Rejected', 'Sent to Finance', 'Partially Paid', 'Paid', 'Cancelled'].map(s => <option key={s}>{s}</option>)}</select>
         <select value={categoryF} onChange={e => setCategoryF(e.target.value)} style={selStyle}><option value="all">All Categories</option>{EXPENSE_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
         <select value={campaignF} onChange={e => setCampaignF(e.target.value)} style={selStyle}><option value="all">All Campaigns</option>{m.campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -226,23 +226,23 @@ export default function ExpensesView({ m }: { m: Ctx }) {
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 400px)', marginBottom: 14 }}>
         {listing.length ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Expense ID', 'Date', 'Description', 'Campaign', 'Category', 'Vendor', 'Invoice â„–', 'Amount', 'Tax %', 'Total', 'Approval', 'Payment', 'Actions'].map(h => (
-              <th key={h} style={{ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: /Amount|Total|Tax/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC' }}>{h}</th>
+              <th key={h} style={{ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', color: 'var(--fac-text-sub)', borderBottom: '1px solid var(--fac-line)', textAlign: /Amount|Total|Tax/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: 'var(--fac-surface-2)' }}>{h}</th>
             ))}</tr></thead>
             <tbody>
               {listing.map(e => (
                 <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                  <td style={td()}><span style={{ fontFamily: 'monospace', color: '#4D5F64' }}>{e.id}</span></td>
+                  <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{e.id}</span></td>
                   <td style={td()}>{fmtDate(e.date)}</td>
                   <td style={td()}>
                     <span onClick={() => setDetailId(e.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{e.description}</span>
-                    {e.decisionReason && e.status === 'Rejected' ? <div style={{ fontSize: 9.5, color: '#B91C1C' }}>{e.decisionReason}</div> : null}
+                    {e.decisionReason && e.status === 'Rejected' ? <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{e.decisionReason}</div> : null}
                   </td>
-                  <td style={td()}>{e.campaignName || 'â€”'}</td>
+                  <td style={td()}>{e.campaignName || '—'}</td>
                   <td style={td()}>{e.category}</td>
-                  <td style={td()}>{e.vendor || 'â€”'}</td>
-                  <td style={td()}>{e.invoiceNo || 'â€”'}</td>
+                  <td style={td()}>{e.vendor || '—'}</td>
+                  <td style={td()}>{e.invoiceNo || '—'}</td>
                   <td style={td(true)}>{fmtMoney(e.amount, m.settings.currency)}</td>
                   <td style={td(true)}>{e.taxPct}%</td>
                   <td style={td(true)}><b>{fmtMoney(e.total, m.settings.currency)}</b></td>
@@ -258,12 +258,12 @@ export default function ExpensesView({ m }: { m: Ctx }) {
               ))}
             </tbody>
           </table>
-        ) : <Empty text={m.expenses.length ? 'No expenses match the filters' : 'No marketing expenses recorded yet â€” submit the first expense'} />}
+        ) : <Empty text={m.expenses.length ? 'No expenses match the filters' : 'No marketing expenses recorded yet — submit the first expense'} />}
       </div>
 
       {/* Submit / edit modal */}
       {formOpen && (
-        <Modal open onClose={guard.ask} title={`Submit Expense â€” ${form.id}`} size="lg" footer={
+        <Modal open onClose={guard.ask} title={`Submit Expense — ${form.id}`} size="lg" footer={
           <>
             <button className="btn-outline btn-sm" onClick={guard.ask}>Cancel</button>
             <button className="btn-secondary btn-sm" onClick={() => save(false)}>Save Draft</button>
@@ -272,46 +272,46 @@ export default function ExpensesView({ m }: { m: Ctx }) {
         }>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense ID</label>
-                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#4D5F64' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense Date *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense ID</label>
+                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense Date *</label>
                 <input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Campaign</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Campaign</label>
                 <select value={form.campaignId} onChange={e => setForm(f => ({ ...f, campaignId: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
-                  <option value="">â€” none â€”</option>
+                  <option value="">— none —</option>
                   {m.campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense Category *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Expense Category *</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{EXPENSE_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Vendor</label>
                 <input value={form.vendor} onChange={e => setForm(f => ({ ...f, vendor: e.target.value }))} list="mkt-vendor-list" style={{ ...inputStyle, width: '100%' }} />
                 <datalist id="mkt-vendor-list">{m.vendors.map(v => <option key={v.id} value={v.name} />)}</datalist></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Purchase Order Reference</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Purchase Order Reference</label>
                 <input value={form.poRef} onChange={e => setForm(f => ({ ...f, poRef: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Invoice Number</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Invoice Number</label>
                 <input value={form.invoiceNo} onChange={e => setForm(f => ({ ...f, invoiceNo: e.target.value }))} style={{ ...inputStyle, width: '100%' }} />
-                {dupInvoice && <div style={{ fontSize: 10, color: '#B91C1C', marginTop: 2 }}>âš  Duplicate: invoice already recorded on expense {dupInvoice.id}</div>}</div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Line</label>
+                {dupInvoice && <div style={{ fontSize: 12, color: 'var(--fac-danger)', marginTop: 2 }}>âš  Duplicate: invoice already recorded on expense {dupInvoice.id}</div>}</div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Line</label>
                 <select value={form.budgetId} onChange={e => setForm(f => ({ ...f, budgetId: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
-                  <option value="">â€” none â€”</option>
-                  {m.budgets.filter(b => b.status === 'Approved').map(b => <option key={b.id} value={b.id}>{b.id} Â· {b.category} (avail. check on save)</option>)}
+                  <option value="">— none —</option>
+                  {m.budgets.filter(b => b.status === 'Approved').map(b => <option key={b.id} value={b.id}>{b.id} · {b.category} (avail. check on save)</option>)}
                 </select>
                 {budgetHealth && (
-                  <div style={{ fontSize: 10, marginTop: 2, color: budgetHealth.over ? '#B91C1C' : '#15803D' }}>
-                    {budgetHealth.over ? `âš  Over budget by ${fmtMoney(total - budgetHealth.available, m.settings.currency)} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})` : `âœ“ Within budget ${budgetHealth.b.id} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})`}
+                  <div style={{ fontSize: 12, marginTop: 2, color: budgetHealth.over ? '#B91C1C' : '#15803D' }}>
+                    {budgetHealth.over ? `âš  Over budget by ${fmtMoney(total - budgetHealth.available, m.settings.currency)} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})` : `✓ Within budget ${budgetHealth.b.id} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})`}
                   </div>
                 )}</div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Description *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Description *</label>
                 <input value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Amount (AED) *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Amount (AED) *</label>
                 <input type="number" min={0} step="0.01" value={form.amount || ''} onChange={e => setForm(f => ({ ...f, amount: Number(e.target.value) || 0 }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Tax %</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Tax %</label>
                 <input type="number" min={0} max={100} value={form.taxPct} onChange={e => setForm(f => ({ ...f, taxPct: Number(e.target.value) || 0 }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Total (auto)</label>
-                <input value={fmtMoney(total, m.settings.currency)} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#0F172A', fontWeight: 700 }} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Total (auto)</label>
+                <input value={fmtMoney(total, m.settings.currency)} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text)', fontWeight: 700 }} /></div>
             </div>
             <FileField files={files} setFiles={setFiles} />
-            <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
+            <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Notes</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} style={{ ...inputStyle, width: '100%', resize: 'vertical' }} /></div>
           </div>
         </Modal>
@@ -319,7 +319,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
 
       {/* Detail */}
       {detail && (
-        <Modal open onClose={() => setDetailId(null)} title={`Expense ${detail.id} â€” ${detail.description}`} size="md" footer={
+        <Modal open onClose={() => setDetailId(null)} title={`Expense ${detail.id} — ${detail.description}`} size="md" footer={
           <>
             {detail.status === 'Draft' && <button className="btn-primary btn-sm" onClick={() => transition(detail, 'Pending Approval')}>Submit for Approval</button>}
             {detail.status === 'Pending Approval' && m.canApprove && (
@@ -347,39 +347,39 @@ export default function ExpensesView({ m }: { m: Ctx }) {
             <button className="btn-ghost btn-sm" onClick={() => { setForm({ ...detail }); setFiles(detail.attachments || []); setFormOpen(true); setDetailId(null); }}>Edit Draft</button>
           </>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#F8FAFC', border: '1px solid #EDF1F7', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <StatusChip status={detail.paymentStatus} />
-            <span style={{ fontSize: 11, color: '#475569' }}>Submitted by <b>{detail.submittedBy || 'â€”'}</b></span>
-            <span style={{ fontSize: 11, color: '#475569' }}>Total <b>{fmtMoney(detail.total, m.settings.currency)}</b></span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Submitted by <b>{detail.submittedBy || '—'}</b></span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Total <b>{fmtMoney(detail.total, m.settings.currency)}</b></span>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5, marginBottom: 12 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 12 }}>
             <tbody>
               {[
                 ['Date', fmtDate(detail.date)],
-                ['Campaign', detail.campaignName || 'â€”'],
+                ['Campaign', detail.campaignName || '—'],
                 ['Category', detail.category],
-                ['Vendor', detail.vendor || 'â€”'],
-                ['PO Reference', detail.poRef || 'â€”'],
-                ['Invoice â„–', detail.invoiceNo || 'â€”'],
+                ['Vendor', detail.vendor || '—'],
+                ['PO Reference', detail.poRef || '—'],
+                ['Invoice â„–', detail.invoiceNo || '—'],
                 ['Amount', fmtMoney(detail.amount, m.settings.currency)],
                 ['Tax', `${detail.taxPct}% (${fmtMoney(Math.round((detail.total - detail.amount) * 100) / 100, m.settings.currency)})`],
                 ['Total', fmtMoney(detail.total, m.settings.currency)],
-                ['Budget Line', detail.budgetId || 'â€”'],
+                ['Budget Line', detail.budgetId || '—'],
               ].map(([k, v]) => (
                 <tr key={k} style={{ borderBottom: '1px solid #F1F5F9' }}><td style={td()}><b>{k}</b></td><td style={td()}>{v}</td></tr>
               ))}
             </tbody>
           </table>
-          {detail.decisionReason && <div style={{ fontSize: 11, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>Decision note: {detail.decisionReason}</div>}
-          <div style={{ marginBottom: 10 }}><b style={{ fontSize: 11, color: '#475569' }}>Attachments:</b> <AttachmentList files={detail.attachments || []} /></div>
-          {detail.notes && <div style={{ fontSize: 11, color: '#475569', marginBottom: 10 }}>Notes: {detail.notes}</div>}
-          <b style={{ fontSize: 11, color: '#475569' }}>Approval & payment history:</b>
+          {detail.decisionReason && <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>Decision note: {detail.decisionReason}</div>}
+          <div style={{ marginBottom: 10 }}><b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Attachments:</b> <AttachmentList files={detail.attachments || []} /></div>
+          {detail.notes && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 10 }}>Notes: {detail.notes}</div>}
+          <b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Approval & payment history:</b>
           {(detail.history || []).length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 200, overflow: 'auto', marginTop: 6 }}>
               {[...(detail.history || [])].reverse().map((h, i) => (
-                <div key={i} style={{ fontSize: 10.5, background: '#F8FAFC', borderRadius: 6, padding: '5px 8px', color: '#475569' }}>
-                  <b>{h.user}</b> Â· {h.action}{h.details ? <> â€” <span style={{ color: '#4D5F64' }}>{h.details}</span></> : null} <span style={{ color: '#94A3B8' }}>Â· {h.time}</span>
+                <div key={i} style={{ fontSize: 12, background: 'var(--fac-surface-2)', borderRadius: 6, padding: '5px 8px', color: 'var(--fac-text-sub)' }}>
+                  <b>{h.user}</b> · {h.action}{h.details ? <> — <span style={{ color: 'var(--fac-text-sub)' }}>{h.details}</span></> : null} <span style={{ color: 'var(--fac-text-mute)' }}>· {h.time}</span>
                 </div>
               ))}
             </div>
@@ -388,16 +388,16 @@ export default function ExpensesView({ m }: { m: Ctx }) {
       )}
 
       {/* Finance confirmation */}
-      <Modal open={payModal.open} onClose={() => setPayModal(p => ({ ...p, open: false }))} title={`Finance Confirmation â€” ${payModal.status}`} size="sm" footer={
+      <Modal open={payModal.open} onClose={() => setPayModal(p => ({ ...p, open: false }))} title={`Finance Confirmation — ${payModal.status}`} size="sm" footer={
         <>
           <button className="btn-outline btn-sm" onClick={() => setPayModal(p => ({ ...p, open: false }))}>Cancel</button>
           <button className="btn-primary btn-sm" onClick={() => confirmPayment(payModal.status, payModal.ref)}>Record {payModal.status}</button>
         </>
       }>
-        <p style={{ fontSize: 11.5, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 8, padding: '8px 10px' }}>
+        <p style={{ fontSize: 12, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px' }}>
           This records payment manually after confirmation from the Finance system. The status becomes <b>{payModal.status}</b> only through this explicit confirmation.
         </p>
-        <label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Finance Reference (payment â„– / receipt) *</label>
+        <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Finance Reference (payment â„– / receipt) *</label>
         <input value={payModal.ref} onChange={e => setPayModal(p => ({ ...p, ref: e.target.value }))} style={{ ...inputStyle, width: '100%' }} />
       </Modal>
 

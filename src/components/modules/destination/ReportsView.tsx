@@ -751,12 +751,11 @@ export default function ReportsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Reports & Analytics</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             {REPORTS.length} live reports across destinations, maintenance, finance, safety, inventory and governance. All figures reconcile with the source registers.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={exportRows}>Export CSV</button>
           <button className="btn-sm" onClick={print}>Print / PDF</button>
         </div>
       </div>
@@ -771,15 +770,15 @@ export default function ReportsView() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 260px) 1fr', gap: 10, alignItems: 'start' }}>
         <div className="card" style={{ padding: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-sub)', padding: '4px 6px' }}>Report library</div>
+          <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-sub)', padding: '4px 6px' }}>Report library</div>
           <div style={{ maxHeight: 520, overflowY: 'auto' }}>
             {GROUPS.map(g => (
               <div key={g} style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--text-sub)', padding: '6px 6px 2px', textTransform: 'uppercase' }}>{g}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', padding: '6px 6px 2px', textTransform: 'uppercase' }}>{g}</div>
                 {REPORTS.filter(r => r.group === g).map(r => (
                   <button key={r.id} onClick={() => { setReportId(r.id); setDetail(null); }} style={{
-                    display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', borderRadius: 5,
-                    fontSize: 10.5, border: 'none', cursor: 'pointer',
+                    display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', borderRadius: 6,
+                    fontSize: 12, border: 'none', cursor: 'pointer',
                     background: r.id === report.id ? 'var(--primary, #006B97)' : 'transparent',
                     color: r.id === report.id ? '#fff' : 'var(--text-main, #1e293b)',
                   }}>{r.title}</button>
@@ -793,9 +792,9 @@ export default function ReportsView() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
             <div>
               <h3 style={{ margin: 0, fontSize: 14 }}>{report.title}</h3>
-              <div style={{ fontSize: 10.5, color: 'var(--text-sub)', maxWidth: 620 }}>{report.description}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)', maxWidth: 620 }}>{report.description}</div>
             </div>
-            <span className={`badge badge-blue`} style={{ fontSize: 9 }}>{rows.length} row(s)</span>
+            <span className={`badge badge-blue`} style={{ fontSize: 12 }}>{rows.length} row(s)</span>
           </div>
 
           <Toolbar>
@@ -814,7 +813,7 @@ export default function ReportsView() {
             </div>
           </Toolbar>
 
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', margin: '6px 0' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', margin: '6px 0' }}>
             Period: {from || 'all records'} → {to || 'today'} · Destination: {destFilter ? (dests.find(x => x.id === destFilter)?.name || destFilter) : 'all'} ·
             Generated from live records on {today()}.
           </div>
@@ -824,16 +823,16 @@ export default function ReportsView() {
               <thead>
                 <tr>
                   {report.columns.map(c => (
-                    <th key={c.key} style={{ padding: 6, fontSize: 10, textAlign: c.money || c.total ? 'right' : 'left', whiteSpace: 'nowrap' }}>{c.label}</th>
+                    <th key={c.key} style={{ padding: 6, fontSize: 12, textAlign: c.money || c.total ? 'right' : 'left', whiteSpace: 'nowrap' }}>{c.label}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {rows.slice(0, 300).map((r, idx) => (
-                  <tr key={idx} onClick={() => setDetail(r)} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }}>
+                  <tr key={idx} onClick={() => setDetail(r)} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }}>
                     {report.columns.map(c => (
                       <td key={c.key} style={{
-                        padding: 6, fontSize: 10.5, whiteSpace: c.key === 'details' || c.key === 'description' ? 'normal' : 'nowrap',
+                        padding: 6, fontSize: 12, whiteSpace: c.key === 'details' || c.key === 'description' ? 'normal' : 'nowrap',
                         textAlign: c.money || c.total ? 'right' : 'left', maxWidth: c.key === 'details' ? 320 : undefined,
                       }}>
                         {c.money ? formatMoney(toNum(r[c.key])) : String(r[c.key] ?? '—')}
@@ -842,9 +841,9 @@ export default function ReportsView() {
                   </tr>
                 ))}
                 {!!rows.length && (
-                  <tr style={{ borderTop: '2px solid var(--border-color, #cbd5e1)', background: 'var(--input-bg, #f8fafc)' }}>
+                  <tr style={{ borderTop: '2px solid var(--border-color, var(--fac-line))', background: 'var(--input-bg, #f8fafc)' }}>
                     {report.columns.map((c, i) => (
-                      <td key={c.key} style={{ padding: 6, fontSize: 10.5, fontWeight: 700, textAlign: c.money || c.total ? 'right' : 'left' }}>
+                      <td key={c.key} style={{ padding: 6, fontSize: 12, fontWeight: 700, textAlign: c.money || c.total ? 'right' : 'left' }}>
                         {c.total ? formatMoney(totals[c.key]) : i === 0 ? `TOTAL (${rows.length})` : ''}
                       </td>
                     ))}
@@ -855,8 +854,8 @@ export default function ReportsView() {
             </table>
           </div>
           {rows.length > 300 && (
-            <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 4 }}>
-              Showing the first 300 of {rows.length} rows on screen. Export CSV for the complete dataset.
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
+              Showing the first 300 of {rows.length} rows on screen. Use Excel or PDF above for the complete dataset.
             </div>
           )}
         </div>
@@ -869,21 +868,21 @@ export default function ReportsView() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {report.columns.map(c => (
               <div key={c.key} style={c.key === 'details' || c.key === 'description' ? { gridColumn: '1 / -1' } : undefined}>
-                <div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{c.label}</div>
-                <div style={{ fontSize: 11 }}>{c.money ? formatMoney(toNum(detail[c.key])) : String(detail[c.key] ?? '—')}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{c.label}</div>
+                <div style={{ fontSize: 12 }}>{c.money ? formatMoney(toNum(detail[c.key])) : String(detail[c.key] ?? '—')}</div>
               </div>
             ))}
           </div>
           <div style={{ marginTop: 10 }}>
             <EvBadge s={report.group} />
-            <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>Source: {report.view} module · filtered live data</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 8 }}>Source: {report.view} module · filtered live data</span>
           </div>
         </Modal>
       )}
 
       <div style={{ height: 10 }} />
       <Panel title="Data sources used by these reports">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 6, fontSize: 10.5 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 6, fontSize: 12 }}>
           {[
             ['Destinations', d.destinations.rows.length], ['Work orders', d.workOrders.rows.length],
             ['Maintenance requests', d.requests.rows.length], ['Preventive schedules', d.schedules.rows.length],
@@ -895,12 +894,12 @@ export default function ReportsView() {
             ['Documents', d.documents.rows.length], ['Approvals', d.approvals.rows.length],
             ['Audit entries', d.auditLog.rows.length], ['ERP stock items', (ctx.assets || []).length],
           ].map(([label, count]) => (
-            <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div key={String(label)} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
               <span>{label}</span><strong>{count}</strong>
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
           COST_CATEGORIES in use: {COST_CATEGORIES.length}. Reports never write data — they are read-only projections, so they cannot create duplicate postings.
         </div>
       </Panel>

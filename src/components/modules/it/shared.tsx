@@ -4,6 +4,8 @@
  * Includes reusable premium UI primitives for a consistent enterprise SaaS look.
  */
 'use client';
+import { useSyncExternalStore } from 'react';
+import { subscribeToNavigation } from '@/lib/erp-routes';
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import { uid, today, nowStr, nextRef } from '@/data/it';
@@ -42,13 +44,14 @@ import type {
 export type View =
   | 'dashboard' | 'tickets' | 'projects' | 'digital' | 'assets' | 'security'
   | 'requests' | 'calendar' | 'notifications' | 'budget' | 'reports' | 'settings'
-  | 'mywork' | 'responsibilities';
+  | 'mywork' | 'responsibilities' | 'changes';
 
 /* Sidebar child id (it-*) → internal view. Mirrors NAV_ITEMS children of 'it'. */
 export const VIEW_MAP: Record<string, View> = {
   it: 'dashboard', 'it-dashboard': 'dashboard',
   'it-tickets': 'tickets', 'it-projects': 'projects', 'it-digital': 'digital',
-  'it-assets': 'assets', 'it-security': 'security', 'it-requests': 'requests',
+  'it-assets': 'assets', 'device-management': 'assets', 'it-security': 'security',
+  'it-requests': 'requests', 'help-desk': 'tickets',
   'it-calendar': 'calendar', 'it-notifications': 'notifications',
   'it-budget': 'budget', 'it-reports': 'reports', 'it-settings': 'settings',
   'it-mywork': 'mywork', 'it-responsibilities': 'responsibilities',
@@ -73,6 +76,7 @@ export const ICONS = {
 export const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: ICONS.dashboard },
   { id: 'tickets', label: 'Tickets', icon: ICONS.tickets },
+  { id: 'changes', label: 'Changes', icon: ICONS.projects },
   { id: 'projects', label: 'Projects', icon: ICONS.projects },
   { id: 'digital', label: 'Digital', icon: ICONS.digital },
   { id: 'assets', label: 'Assets', icon: ICONS.assets },
@@ -85,6 +89,15 @@ export const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'settings', label: 'Settings', icon: ICONS.settings },
   { id: 'mywork', label: 'My Work', icon: ICONS.dashboard },
   { id: 'responsibilities', label: 'Responsibilities', icon: ICONS.security },
+];
+
+export const IT_WORKSPACE_GROUPS: { id: View; label: string; views: View[] }[] = [
+  { id: 'dashboard', label: 'Dashboard', views: ['dashboard', 'notifications'] },
+  { id: 'tickets', label: 'Service Desk', views: ['tickets', 'requests', 'mywork'] },
+  { id: 'assets', label: 'Systems & Assets', views: ['assets', 'digital'] },
+  { id: 'security', label: 'Security', views: ['security'] },
+  { id: 'projects', label: 'Projects & Changes', views: ['projects', 'changes', 'calendar'] },
+  { id: 'reports', label: 'Reports', views: ['reports', 'budget', 'settings', 'responsibilities'] },
 ];
 
 /* ─── Server persistence (same dataset-bridge pattern as marketing/HR) ─── */
@@ -102,7 +115,7 @@ export function decodeRows<T extends { id: string }>(rows: Record<string, unknow
   });
 }
 
-export function useItDataset<T extends { id: string }>(table: string, initial: T[]) {
+export function useItDataset<T extends { id: string }>(table: string, initial: T[], endpoint = '/api/data?table=' + encodeURIComponent(table)) {
   const [rows, setRows] = useState<T[]>(initial);
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,10 +123,11 @@ export function useItDataset<T extends { id: string }>(table: string, initial: T
   useEffect(() => {
     let cancelled = false;
     const load = (attempt = 0): void => {
-      apiFetch(`/api/data?table=${encodeURIComponent(table)}`)
+      apiFetch(endpoint)
         .then(r => {
           if (r.status === 401 && attempt < 3) { setTimeout(() => load(attempt + 1), 1500); return null; }
-          return r.ok ? r.json() : null;
+          if (!r.ok) throw new Error('Could not load this register.');
+          return r.json();
         })
         .then((d: unknown) => {
           if (cancelled) return;
@@ -125,7 +139,7 @@ export function useItDataset<T extends { id: string }>(table: string, initial: T
     };
     load();
     return () => { cancelled = true; };
-  }, [table]);
+  }, [endpoint]);
 
   const pushRow = useCallback((row: T) => {
     apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table, data: row }) }).catch(() => { /* offline → retry on next edit */ });
@@ -173,7 +187,7 @@ export function ITBadge({ s, color }: { s: string; color?: string }) {
     Warning: 'badge-gold', Pending: 'badge-gold', Submitted: 'badge-gold', 'Pending User': 'badge-gold',
     'Under Investigation': 'badge-gold', Open: 'badge-gold', 'Pending Approval': 'badge-gold', Scheduled: 'badge-blue',
   };
-  return <span className={`badge ${color || m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
+  return <span className={`badge ${color || m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 }
 
 export const thStyle: React.CSSProperties = {
@@ -245,6 +259,7 @@ export interface ITCtx {
   setNotifications: React.Dispatch<React.SetStateAction<ITNotification[]>>;
   notifsHydrated: boolean;
   goto: (view: View) => void;
+  workflow: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
   audit: (action: string, entity: string, entityId: string, details?: string) => void;
   notify: (category: string, title: string, message: string, recordRef: string, recordType: string) => void;
   toast: (msg: string) => void;
@@ -310,11 +325,11 @@ export function ITStatCard({ label, value, trend, color, caption, onClick }: {
       onMouseLeave={onClick ? (e: any) => { e.currentTarget.style.boxShadow = 'var(--card-shadow)'; } : undefined}
       onClick={onClick}>
       <div data-metric-label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-        <div style={{ fontSize: 10, color: 'var(--text-sub)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
-        {trend && <span style={{ fontSize: 9, color: chipColor, fontWeight: 700 }}>{trend}</span>}
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+        {trend && <span style={{ fontSize: 12, color: chipColor, fontWeight: 700 }}>{trend}</span>}
       </div>
       <div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.02em' }}>{value}</div>
-      {caption && <div style={{ marginTop: 6, fontSize: 9.5, color: 'var(--text-muted)', lineHeight: 1.35 }}>{caption}</div>}
+      {caption && <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.35 }}>{caption}</div>}
     </div>
   );
 }
@@ -325,7 +340,7 @@ export function ITSectionHeader({ title, subtitle, action }: { title: string; su
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
       <div>
         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>{title}</div>
-        {subtitle && <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div>}
+        {subtitle && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div>}
       </div>
       {action && <div style={{ display: 'flex', gap: 6 }}>{action}</div>}
     </div>
@@ -374,31 +389,10 @@ export function ITDataTable({ columns, rows, rowKey = 'id', className }: {
   );
 }
 
-/** Filter toolbar: text search + select filters + action buttons. */
-export function ITFilterToolbar({ search, setSearch, filters, setFilters, actions }: {
-  search: string; setSearch: (v: string) => void;
-  filters: Record<string, string>; setFilters: (f: Record<string, string>) => void;
-  actions?: React.ReactNode;
-}) {
-  return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-      <div style={{ flex: 1, minWidth: 200, position: 'relative' }}>
-        <input className="form-input" placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', paddingLeft: 30 }} />
-      </div>
-      {Object.entries(filters).map(([key, label]) => (
-        <select key={key} className="form-select" value={filters[key]} onChange={e => setFilters({ ...filters, [key]: e.target.value })} style={{ minWidth: 150 }}>
-          <option value="">{label}</option>
-        </select>
-      ))}
-      {actions && <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>{actions}</div>}
-    </div>
-  );
-}
-
 /** Primary action button group helper. */
 export function ITActionButton({ children, variant = 'primary', ...rest }: { children: React.ReactNode; variant?: 'primary' | 'secondary' | 'outline' | 'destructive'; } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const cls = variant === 'primary' ? 'btn-primary' : variant === 'destructive' ? 'btn-danger' : variant === 'outline' ? 'btn-outline' : 'btn-secondary';
-  return <button className={`${cls} btn-sm`} style={{ fontSize: 11, fontWeight: 600, padding: '6px 12px' }} {...rest}>{children}</button>;
+  return <button className={`${cls} btn-sm`} style={{ fontSize: 12, fontWeight: 600, padding: '6px 12px' }} {...rest}>{children}</button>;
 }
 
 /** Status pill with colour. */
@@ -416,7 +410,7 @@ export function ITStatusPill({ status, colorOverride }: { status: string; colorO
   const color = colorOverride || m[status] || '#6B7280';
   return (
     <span style={{
-      display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 9,
+      display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 12,
       fontWeight: 700, color: '#fff', background: color,
     }}>{status}</span>
   );
@@ -429,7 +423,7 @@ export function ITNavSection({ title, items, activeId, onSelect }: {
 }) {
   return (
     <div style={{ marginBottom: 14, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
-      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.1em', padding: '8px 14px', marginBottom: 6 }}>{title}</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.1em', padding: '8px 14px', marginBottom: 6 }}>{title}</div>
       {items.map((item) => {
         const active = activeId === item.id;
         return (
@@ -437,10 +431,10 @@ export function ITNavSection({ title, items, activeId, onSelect }: {
             display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px',
             fontSize: 12.5, fontWeight: 500, color: active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
             background: active ? 'var(--ocean-lt)' : 'transparent',
-            borderRadius: 8, cursor: 'pointer', borderLeft: active ? '3px solid var(--table-head)' : '3px solid transparent',
+            borderRadius: 10, cursor: 'pointer', borderLeft: active ? '3px solid var(--table-head)' : '3px solid transparent',
           }} onMouseEnter={() => { }} onMouseLeave={() => { }}>
             {item.label}
-            {item.badge && <span style={{ fontSize: 8, fontWeight: 800, color: '#fff', background: 'var(--table-head)', padding: '1px 6px', borderRadius: 8 }}>{item.badge}</span>}
+            {item.badge && <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', background: 'var(--table-head)', padding: '1px 6px', borderRadius: 10 }}>{item.badge}</span>}
           </div>
         );
       })}
@@ -451,29 +445,13 @@ export function ITNavSection({ title, items, activeId, onSelect }: {
 /** Breadcrumb. */
 export function ITBreadcrumbs({ crumbs }: { crumbs: { label: string; href?: string }[] }) {
   return (
-    <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
       {crumbs.map((c, i) => (
         <React.Fragment key={c.label}>
           {i > 0 && <span style={{ color: 'var(--text-muted)' }}>/</span>}
           <span style={{ color: c.href ? '#005172' : 'var(--text-main)', fontWeight: c.href ? 600 : 500, cursor: c.href ? 'pointer' : 'default' }}>{c.label}</span>
         </React.Fragment>
       ))}
-    </div>
-  );
-}
-
-/** Page title bar (breadcrumb + title + actions). */
-export function ITPageHeader({ crumbs, title, subtitle, actions }: { crumbs: { label: string; href?: string }[]; title: string; subtitle?: string; actions?: React.ReactNode }) {
-  return (
-    <div style={{ marginBottom: 14 }}>
-      {crumbs.length && <ITBreadcrumbs crumbs={crumbs} />}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-        <div>
-          <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>{title}</div>
-          {subtitle && <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div>}
-        </div>
-        {actions && <div style={{ display: 'flex', gap: 6 }}>{actions}</div>}
-      </div>
     </div>
   );
 }
@@ -489,9 +467,21 @@ export function ITAlert({ type, message }: { type: 'info' | 'success' | 'warning
   const c = conf[type];
   return (
     <div style={{
-      padding: '10px 14px', borderRadius: 8, border: `1px solid ${c.border}`,
-      background: c.bg, color: c.color, fontSize: 11, fontWeight: 600, marginBottom: 10,
+      padding: '10px 14px', borderRadius: 10, border: `1px solid ${c.border}`,
+      background: c.bg, color: c.color, fontSize: 12, fontWeight: 600, marginBottom: 10,
       display: 'flex', alignItems: 'center', gap: 8,
     }}>{message}</div>
   );
+}
+
+
+const currentItRecord = () => new URLSearchParams(window.location.search).get('record') || '';
+export function useItRecordId() {
+  return useSyncExternalStore(subscribeToNavigation, currentItRecord, () => '');
+}
+
+export async function saveNewItRecord(table: string, row: object) {
+  const response = await apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table, data: row }) });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the record.');
 }

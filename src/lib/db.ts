@@ -989,6 +989,34 @@ function runMigrations(db: SqlJsDatabase) {
     priority TEXT, status TEXT, desc TEXT, notes TEXT
   );`);
 
+  // Meeting action items and the Records & Retention file plan. Both were
+  // browser-only (action items) or did not exist yet (file plan). Additive.
+  db.run(`CREATE TABLE IF NOT EXISTS admin_action_items (
+    id TEXT PRIMARY KEY, meetingId TEXT, description TEXT, assignee TEXT,
+    dueDate TEXT, priority TEXT, status TEXT, notes TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS admin_record_classes (
+    id TEXT PRIMARY KEY, code TEXT, name TEXT, examples TEXT, keepFor TEXT,
+    keepThen TEXT, itemsDue INTEGER, owner TEXT, status TEXT
+  );`);
+
+  // The Administration registers carry more fields than these tables have
+  // columns, so the whole record travels as JSON in `data` beside the headline
+  // columns the registers, dashboards and cross-module readers query directly.
+  // Additive and idempotent: existing rows keep working, nothing is rewritten.
+  addColumnIfMissing(db, 'admin_letters', 'data', 'TEXT');
+  /* Supplier fields the approved Suppliers page shows and edits. Additive. */
+  addColumnIfMissing(db, 'suppliers', 'category', 'TEXT');
+  addColumnIfMissing(db, 'suppliers', 'documents', 'TEXT');
+  addColumnIfMissing(db, 'suppliers', 'eInvoiceId', 'TEXT');
+  addColumnIfMissing(db, 'suppliers', 'comments', 'TEXT');
+  addColumnIfMissing(db, 'supplier_invoices', 'comments', 'TEXT');
+  addColumnIfMissing(db, 'admin_meetings', 'data', 'TEXT');
+  addColumnIfMissing(db, 'admin_documents', 'data', 'TEXT');
+  addColumnIfMissing(db, 'admin_action_items', 'data', 'TEXT');
+  addColumnIfMissing(db, 'admin_record_classes', 'data', 'TEXT');
+
   // Strategy local types
   db.run(`CREATE TABLE IF NOT EXISTS biz_processes (
     id TEXT PRIMARY KEY, name TEXT, dept TEXT, owner TEXT, desc TEXT,
@@ -2758,6 +2786,97 @@ export function ensureAssetWorkflowSchema(db: SqlJsDatabase) {
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] asset workflow schema DDL failed:', e); }
+  }
+
+  /* ── Asset operations: columns and tables (Phase 1, additive only) ────── */
+  const assetColumns: [string, string][] = [
+    ['parentAssetId', 'TEXT'], ['healthScore', 'INTEGER'], ['healthUpdatedAt', 'TEXT'],
+    ['useLimit', 'INTEGER'], ['meterType', 'TEXT'], ['meterValue', 'REAL'],
+    ['retireBy', 'TEXT'], ['lastScannedAt', 'TEXT'], ['isLifeSafety', 'INTEGER'],
+    ['serviceEvery', 'TEXT'],
+    ['quarantineStatus', 'TEXT'], ['quarantineReason', 'TEXT'], ['quarantinedAt', 'TEXT'],
+    ['quarantinedBy', 'TEXT'], ['repairsCost', 'REAL'], ['replaceSuggested', 'INTEGER'],
+  ];
+  for (const [column, type] of assetColumns) addColumnIfMissing(db, 'assets', column, type);
+
+  const requestColumns: [string, string][] = [
+    ['signature', 'TEXT'], ['photos', 'TEXT'], ['conditionOut', 'TEXT'], ['conditionIn', 'TEXT'],
+    ['issuedBy', 'TEXT'], ['issuedAt', 'TEXT'], ['returnedCondition', 'TEXT'], ['returnedAt', 'TEXT'],
+    ['overdueDays', 'INTEGER'], ['clashStatus', 'TEXT'], ['clashNote', 'TEXT'], ['kitId', 'TEXT'],
+    ['people', 'INTEGER'], ['items', 'TEXT'], ['workOrderId', 'TEXT'], ['data', 'TEXT'], ['assetId', 'TEXT'],
+  ];
+  for (const [column, type] of requestColumns) addColumnIfMissing(db, 'asset_requests', column, type);
+
+  const inspectionColumns: [string, string][] = [
+    ['items', 'TEXT'], ['photos', 'TEXT'], ['score', 'INTEGER'],
+    ['missed', 'INTEGER'], ['templateId', 'TEXT'],
+  ];
+  for (const [column, type] of inspectionColumns) addColumnIfMissing(db, 'asset_inspections', column, type);
+
+  const opsDdl = [
+    `CREATE TABLE IF NOT EXISTS asset_kits (
+      id TEXT PRIMARY KEY, name TEXT, description TEXT, status TEXT,
+      createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS asset_kit_items (
+      id TEXT PRIMARY KEY, kitId TEXT, assetId TEXT, qty INTEGER
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_akit_kit ON asset_kit_items(kitId);`,
+    `CREATE TABLE IF NOT EXISTS asset_bookings (
+      id TEXT PRIMARY KEY, assetId TEXT, requestId TEXT, fromDate TEXT, toDate TEXT,
+      status TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_abook_asset ON asset_bookings(assetId, fromDate, toDate);`,
+    `CREATE TABLE IF NOT EXISTS asset_meter_readings (
+      id TEXT PRIMARY KEY, assetId TEXT, type TEXT, value REAL, date TEXT,
+      byPerson TEXT, notes TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_ameter_asset ON asset_meter_readings(assetId);`,
+    `CREATE TABLE IF NOT EXISTS maintenance_plans (
+      id TEXT PRIMARY KEY, name TEXT, appliesTo TEXT, triggerType TEXT, interval INTEGER,
+      warnBefore INTEGER, checklistId TEXT, assignedTo TEXT, status TEXT,
+      lastDone TEXT, nextDue TEXT, createdBy TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS maintenance_plan_assets (
+      id TEXT PRIMARY KEY, planId TEXT, assetId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mplan_assets ON maintenance_plan_assets(planId);`,
+    `CREATE TABLE IF NOT EXISTS warranty_claims (
+      id TEXT PRIMARY KEY, warrantyId TEXT, assetId TEXT, workOrderId TEXT,
+      amount REAL, savedAmount REAL, status TEXT, filedAt TEXT, decidedAt TEXT,
+      notes TEXT, createdBy TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_wclaim_asset ON warranty_claims(assetId);`,
+    `CREATE TABLE IF NOT EXISTS asset_comments (
+      id TEXT PRIMARY KEY, entity TEXT, entityId TEXT, author TEXT, text TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_acomment_entity ON asset_comments(entityId);`,
+    `CREATE TABLE IF NOT EXISTS asset_stock_counts (
+      id TEXT PRIMARY KEY, sites TEXT, counters TEXT, startDate TEXT, finishBy TEXT,
+      status TEXT, notes TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS asset_stock_count_lines (
+      id TEXT PRIMARY KEY, countId TEXT, assetId TEXT, foundAt TEXT, status TEXT,
+      tagCondition TEXT, countedBy TEXT, countedAt TEXT, photos TEXT, notes TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_scount_lines ON asset_stock_count_lines(countId);`,
+    `CREATE TABLE IF NOT EXISTS asset_disposals (
+      id TEXT PRIMARY KEY, assetId TEXT, reason TEXT, method TEXT, saleValue REAL,
+      explanation TEXT, photos TEXT, status TEXT, stage TEXT, requestedBy TEXT,
+      approvedBy TEXT, approvedAt TEXT, disposedAt TEXT, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_adisp_status ON asset_disposals(status);`,
+    `CREATE TABLE IF NOT EXISTS asset_report_schedules (
+      id TEXT PRIMARY KEY, report TEXT, owner TEXT, schedule TEXT, format TEXT,
+      lastRun TEXT, status TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS asset_providers (
+      id TEXT PRIMARY KEY, name TEXT, slaScore INTEGER, responseHours REAL,
+      firstTimeFix REAL, notes TEXT, createdAt TEXT, updatedAt TEXT
+    );`,
+  ];
+  for (const sql of opsDdl) {
+    try { db.run(sql); } catch (e) { console.error('[db] asset operations DDL failed:', e); }
   }
 
   // Multi-company support (additive): companyId on the financial register so

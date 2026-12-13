@@ -1,0 +1,283 @@
+/*
+ * Administration inner-page layout — ported from
+ * design-mockups/prototype-v2/assets/admin-redesign.css.
+ *
+ * Everything is scoped under `#content .admin-console` so it can neither leak
+ * into the ERP's global styles nor be broken by them. The prototype's own
+ * `body`/`:root` rules are intentionally dropped: the app owns the shell.
+ */
+
+#content .admin-console{
+  --ocean:#004D72;--ocean-dk:#00344d;--ocean-lt:#0b6a96;--ocean-xl:#2a8bb8;
+  --sun:#A75623;--sun-dk:#7a3a12;--sun-lt:#cf7a40;
+  --moss:#4A4A33;--cave:#5E5555;--dune:#D3D1C5;--ink:#252525;--crit:#8E2A1F;
+  --line:#E9E6DD;--mute:#6B6464;--ease:cubic-bezier(.22,1,.36,1);
+  color:var(--ink);font-family:"FuturaCyrillic",system-ui,sans-serif;font-size:14px;
+  display:flex;flex-direction:column;
+}
+#content .admin-console *{box-sizing:border-box}
+#content .admin-console .pn{
+  background:rgba(255,255,255,.74);backdrop-filter:blur(16px) saturate(1.6);
+  border:1px solid rgba(37,37,37,.08);border-radius:18px;padding:18px 20px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(37,37,37,.04),0 16px 32px -24px rgba(0,77,114,.4);
+  min-width:0;
+}
+
+/* ---------- buttons (prototype base.css, scoped) ---------- */
+#content .admin-console .btn{
+  --h:40px;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:var(--h);padding-inline:16px;border-radius:11px;font:600 13px/1 "FuturaCyrillic",system-ui;
+  letter-spacing:.02em;white-space:nowrap;border:1px solid transparent;cursor:pointer;isolation:isolate;
+  background:transparent;color:var(--ink);
+}
+#content .admin-console .btn svg{width:17px;height:17px;flex:none}
+#content .admin-console .btn-primary{
+  overflow:hidden;color:#fff;border-color:#00293b;text-shadow:0 1px 1px rgba(0,0,0,.22);
+  background:linear-gradient(180deg,var(--ocean-xl) 0%,var(--ocean-lt) 12%,var(--ocean) 55%,var(--ocean-dk) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 1px rgba(0,30,45,.35),0 4px 8px -2px rgba(0,60,90,.35),0 14px 24px -10px rgba(0,77,114,.7);
+}
+#content .admin-console .btn-primary::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 48%,rgba(255,255,255,0) 50%,rgba(0,0,0,.1));
+}
+#content .admin-console .btn-secondary{
+  color:var(--ocean);border-color:rgba(0,77,114,.30);
+  background:linear-gradient(180deg,#fff,#f3f6f7);
+  box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(16,24,32,.06),0 4px 10px -6px rgba(0,77,114,.25);
+}
+#content .admin-console .btn-excel{padding-inline-start:6px;color:#3c3c28;border-color:rgba(74,74,51,.3);background:linear-gradient(180deg,#fbfbf6,#eeeee2)}
+#content .admin-console .btn-pdf{padding-inline-start:6px;color:var(--crit);border-color:rgba(142,42,31,.28);background:linear-gradient(180deg,#fff8f6,#f8e7e3)}
+#content .admin-console .btn-excel svg,#content .admin-console .btn-pdf svg{width:26px;height:26px;padding:5px;border-radius:8px;color:#fff;stroke-width:2}
+#content .admin-console .btn-excel svg{background:linear-gradient(180deg,#6d6d4c,var(--moss) 55%,#33331f)}
+#content .admin-console .btn-pdf svg{background:linear-gradient(180deg,#b9554a,var(--crit) 55%,#5f1a12)}
+#content .admin-console .btn-group{display:inline-flex;gap:8px;padding-left:10px;border-left:1px solid var(--line)}
+#content .admin-console .btn-sm{--h:32px;padding-inline:12px;font-size:12px;border-radius:9px}
+#content .admin-console .btn-xs{height:32px;padding:0 12px;font-size:13px;border-radius:10px}
+#content .admin-console button:focus-visible{outline:3px solid rgba(0,77,114,.35);outline-offset:2px}
+
+/* ---------- page head ---------- */
+#content .admin-console .ol-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:4px 0 14px}
+#content .admin-console .ol-head .ht{display:flex;gap:14px;align-items:center;min-width:0;flex:1}
+#content .admin-console .hic{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;color:var(--ocean);background:linear-gradient(145deg,#fff,#eef2f2);border:1px solid var(--line);box-shadow:inset 0 1px 0 #fff,0 10px 20px -14px rgba(0,77,114,.5);flex:none}
+#content .admin-console .hic svg{width:26px;height:26px}
+#content .admin-console .ol-head h1{margin:0;font-size:28px;letter-spacing:-.015em}
+#content .admin-console .ol-head p{margin:4px 0 0;color:#6B6464;font-size:14px;max-width:420px}
+#content .admin-console .ol-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+#content .admin-console .ol-deleg{display:flex;align-items:center;gap:12px;padding:10px 14px;margin:0 0 14px;border-radius:14px;background:rgba(0,77,114,.07);border:1px solid rgba(0,77,114,.18);color:#00344d;font-size:13px}
+#content .admin-console .ol-deleg b{font-weight:700}
+#content .admin-console .ol-deleg .sp{flex:1}
+#content .admin-console .ol-deleg[hidden]{display:none}
+#content .admin-console .ol-new{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#A75623;background:rgba(167,86,35,.1);padding:2px 8px;border-radius:8px;margin-left:8px;vertical-align:middle}
+
+/* ---------- KPI row ---------- */
+#content .admin-console .ol-k4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:14px}
+#content .admin-console .ol-k4 .pn{padding:14px 16px;cursor:pointer;text-align:left;border:1px solid rgba(37,37,37,.08);font:inherit;color:inherit;display:block;width:100%}
+#content .admin-console .ol-k4 .pn:hover{border-color:rgba(0,77,114,.35)}
+#content .admin-console .ol-k4 small{display:block;font-size:13px;color:#6B6464}
+#content .admin-console .ol-k4 strong{display:block;font-size:22px;margin-top:4px}
+#content .admin-console .ol-k4 em{display:block;font-style:normal;font-size:12px;margin-top:4px;color:#6B6464}
+#content .admin-console .ol-k4 .bad strong{color:#8E2A1F}
+#content .admin-console .ol-k4 [aria-pressed="true"]{box-shadow:inset 0 -3px 0 #004D72}
+@media (max-width:1100px){#content .admin-console .ol-k4{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- table ---------- */
+#content .admin-console .ol-tbl{width:100%;border-collapse:collapse;font-size:13px}
+#content .admin-console .ol-tbl th{background:#F6F5F0;text-align:left;font-weight:600;color:#5E5555;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+#content .admin-console .ol-tbl td{padding:12px;border-top:1px solid #EFEDE6;vertical-align:middle}
+#content .admin-console .ol-tbl tbody tr{cursor:pointer}
+#content .admin-console .ol-tbl tbody tr:hover{background:#FBFAF7}
+#content .admin-console .ol-tbl tbody tr.sel{background:rgba(0,77,114,.06)}
+#content .admin-console .ol-no{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#004D72;font-weight:600;white-space:nowrap}
+#content .admin-console .ol-subj{font-weight:600;color:#252525}
+#content .admin-console .ol-subj small{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:400;color:#6B6464;margin-top:3px;font-size:12px}
+#content .admin-console .ol-thr{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:8px;background:#EEF4F7;color:#00344d;font-size:12px}
+#content .admin-console .ol-stage{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+#content .admin-console .st-draft{background:#F1EFE8;color:#5E5555}
+#content .admin-console .st-review{background:rgba(167,86,35,.12);color:#7a3a12}
+#content .admin-console .st-sign{background:rgba(0,77,114,.1);color:#00344d}
+#content .admin-console .st-ready{background:rgba(74,74,51,.14);color:#3c3c28}
+#content .admin-console .st-sent{background:rgba(74,74,51,.1);color:#4A4A33}
+#content .admin-console .st-returned{background:rgba(142,42,31,.1);color:#8E2A1F}
+#content .admin-console .ol-who{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#content .admin-console .ol-av{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#5E5555;color:#fff;font-size:11px;font-weight:700;flex:none}
+#content .admin-console .ol-sla{display:inline-block;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;vertical-align:middle}
+#content .admin-console .ol-sla i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4A4A33;margin-right:6px;vertical-align:middle}
+#content .admin-console .ol-sla.warn i{background:#A75623}
+#content .admin-console .ol-sla.bad i{background:#8E2A1F}
+#content .admin-console .ol-sla.bad{color:#8E2A1F;font-weight:600}
+#content .admin-console .ol-cm{display:inline-flex;align-items:center;gap:4px;color:#6B6464;font-size:12px}
+#content .admin-console .ol-empty{padding:40px;text-align:center;color:#6B6464}
+
+/* ---------- drawer ---------- */
+#content .admin-console .ol-ov{position:fixed;inset:0;background:rgba(37,37,37,.28);z-index:60;display:none}
+#content .admin-console .ol-ov.on{display:block}
+#content .admin-console .ol-dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,96vw);background:#fff;z-index:61;box-shadow:-20px 0 50px -20px rgba(0,0,0,.3);transform:translateX(100%);transition:transform .25s var(--ease);display:flex;flex-direction:column}
+#content .admin-console .ol-dr.on{transform:none}
+#content .admin-console .ol-dh{padding:18px 20px 12px;border-bottom:1px solid #E9E6DD}
+#content .admin-console .ol-dh .r1{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#content .admin-console .ol-dh h2{margin:6px 0 4px;font-size:20px}
+#content .admin-console .ol-dh .meta{color:#6B6464;font-size:13px}
+#content .admin-console .ol-x{border:0;background:#F1EFE8;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:18px;color:#252525}
+#content .admin-console .ol-steps{display:flex;gap:4px;margin:14px 0 4px}
+#content .admin-console .ol-steps span{flex:1;height:6px;border-radius:3px;background:#E9E6DD}
+#content .admin-console .ol-steps span.done{background:#4A4A33}
+#content .admin-console .ol-steps span.now{background:#A75623}
+#content .admin-console .ol-stepl{display:flex;justify-content:space-between;font-size:12px;color:#6B6464}
+#content .admin-console .ol-da{display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid #E9E6DD;background:#FBFAF7}
+#content .admin-console .ol-dt{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid #E9E6DD}
+#content .admin-console .ol-dt button{border:0;background:none;font:inherit;font-size:14px;padding:11px 10px;color:#5E5555;border-bottom:2px solid transparent;cursor:pointer}
+#content .admin-console .ol-dt button[aria-selected="true"]{color:#004D72;border-bottom-color:#004D72;font-weight:600}
+#content .admin-console .ol-db{flex:1;overflow:auto;padding:18px 20px}
+#content .admin-console .ol-grid{display:grid;grid-template-columns:140px 1fr;gap:10px 14px;font-size:13px}
+#content .admin-console .ol-grid dt{color:#6B6464}
+#content .admin-console .ol-grid dd{margin:0;color:#252525}
+#content .admin-console .ol-qr{display:flex;gap:14px;align-items:center;margin-top:18px;padding:14px;border:1px dashed #D3D1C5;border-radius:14px}
+#content .admin-console .ol-qr p{margin:2px 0 8px;font-size:13px;color:#6B6464}
+#content .admin-console .ol-tl{list-style:none;margin:0;padding:0}
+#content .admin-console .ol-tl li{position:relative;padding:0 0 16px 26px;font-size:13px}
+#content .admin-console .ol-tl li::before{content:"";position:absolute;left:6px;top:4px;width:10px;height:10px;border-radius:50%;background:#D3D1C5}
+#content .admin-console .ol-tl li::after{content:"";position:absolute;left:10px;top:16px;bottom:0;width:2px;background:#EFEDE6}
+#content .admin-console .ol-tl li:last-child::after{display:none}
+#content .admin-console .ol-tl li.in::before{background:#004D72}
+#content .admin-console .ol-tl li.out::before{background:#A75623}
+#content .admin-console .ol-tl li.sys::before{background:#8E2A1F}
+#content .admin-console .ol-tl li.ok::before{background:#4A4A33}
+#content .admin-console .ol-tl b{font-weight:600}
+#content .admin-console .ol-tl small{display:block;color:#6B6464;font-size:12px;margin-top:2px}
+#content .admin-console .ol-tl .lnk{color:#004D72;font-weight:600;cursor:pointer;text-decoration:underline}
+#content .admin-console .ol-rule{margin-top:6px;padding:12px 14px;border-radius:12px;background:#F6F5F0;font-size:13px}
+#content .admin-console .ol-cmt{display:flex;gap:10px;margin-bottom:14px;font-size:13px}
+#content .admin-console .ol-cmt .bub{flex:1;background:#F6F5F0;border-radius:12px;padding:10px 12px}
+#content .admin-console .ol-cmt .bub small{color:#6B6464;font-size:12px;margin-left:6px}
+#content .admin-console .ol-cmt .men{color:#004D72;font-weight:600}
+#content .admin-console .ol-comp{position:relative;border-top:1px solid #E9E6DD;padding:12px 20px;display:flex;gap:8px}
+#content .admin-console .ol-comp[hidden]{display:none}
+#content .admin-console .ol-comp textarea{flex:1;min-height:44px;max-height:120px;resize:vertical;border:1px solid #D3D1C5;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+#content .admin-console .ol-ment{position:absolute;bottom:64px;left:20px;background:#fff;border:1px solid #D3D1C5;border-radius:12px;box-shadow:0 14px 30px -14px rgba(0,0,0,.3);padding:6px;display:none;min-width:240px;z-index:2}
+#content .admin-console .ol-ment.on{display:block}
+#content .admin-console .ol-ment button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:8px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;text-align:left}
+#content .admin-console .ol-ment button:hover,#content .admin-console .ol-ment button:focus{background:#F1EFE8}
+
+/* ---------- modals ---------- */
+#content .admin-console .ol-md{position:fixed;inset:0;display:none;place-items:center;z-index:70;background:rgba(37,37,37,.32)}
+#content .admin-console .ol-md.on{display:grid}
+#content .admin-console .ol-mb{width:min(520px,94vw);background:#fff;border-radius:18px;padding:22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.35)}
+#content .admin-console .ol-mb h3{margin:0 0 4px;font-size:18px}
+#content .admin-console .ol-mb>p{margin:0 0 16px;color:#6B6464;font-size:13px}
+#content .admin-console .ol-f{display:grid;gap:6px;margin-bottom:12px;font-size:13px}
+#content .admin-console .ol-f label{font-weight:600;color:#5E5555}
+#content .admin-console .ol-f input,#content .admin-console .ol-f select{height:40px;border:1px solid #D3D1C5;border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+#content .admin-console .ol-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#content .admin-console .ol-chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-bottom:8px}
+#content .admin-console .ol-mf{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#content .admin-console .ol-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#252525;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;z-index:80;display:none}
+#content .admin-console .ol-toast.on{display:block}
+
+/* ---------- calendar (shared layout, used by the Calendar page later) ---------- */
+#content .admin-console .ar-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid #EFEDE6}
+#content .admin-console .ar-cal .dh{padding:10px;font-size:12px;font-weight:600;color:#5E5555;background:#F6F5F0;text-transform:uppercase;letter-spacing:.03em}
+#content .admin-console .ar-cal .d{min-height:112px;padding:8px;border-right:1px solid #EFEDE6;border-bottom:1px solid #EFEDE6;font-size:12px}
+#content .admin-console .ar-cal .d.mute{background:#FBFAF7;color:#A9A39B}
+#content .admin-console .ar-cal .d.today .dn{background:#004D72;color:#fff}
+#content .admin-console .ar-cal .dn{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:600;margin-bottom:4px}
+
+/* ---------- glass chrome (gx) ---------- */
+#content .admin-console .gxg{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(255,255,255,.5));backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);border:1px solid rgba(255,255,255,.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 1px 2px rgba(37,37,37,.06),0 8px 22px -12px rgba(37,37,37,.28)}
+#content .admin-console .gx-i{flex:none}
+#content .admin-console .gx-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:13px;font:500 14px/1 "FuturaCyrillic",system-ui,sans-serif;color:#252525;cursor:pointer;transition:transform .15s ease,box-shadow .2s ease;overflow:hidden;white-space:nowrap;background:transparent;border:0}
+#content .admin-console .gx-btn:before{content:"";position:absolute;inset:0 0 50% 0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none}
+#content .admin-console .gx-btn:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 #fff,0 2px 4px rgba(37,37,37,.06),0 14px 28px -14px rgba(0,77,114,.45)}
+#content .admin-console .gx-btn:active{transform:scale(.97)}
+#content .admin-console .gx-btn.pri{position:relative;color:#fff;background:linear-gradient(180deg,rgba(0,104,150,.94),rgba(0,77,114,.97));border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 6px rgba(0,0,0,.18),0 10px 24px -10px rgba(0,77,114,.75)}
+#content .admin-console .gx-btn.ico{width:40px;padding:0}
+#content .admin-console .gx-btn.big{height:44px;width:44px}
+#content .admin-console .gx-btn.sm{height:34px;font-size:13px;border-radius:11px;padding:0 12px}
+#content .admin-console .gx-btn.ico.sm{width:34px;padding:0}
+#content .admin-console .gx-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#content .admin-console .gx-fld{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:13px;font-size:14px;color:#5E5555;min-width:0}
+#content .admin-console .gx-fld input,#content .admin-console .gx-fld select{border:0;background:none;outline:none;font:14px "FuturaCyrillic",system-ui,sans-serif;color:#252525;min-width:0;flex:1;height:100%;cursor:pointer}
+#content .admin-console .gx-fld input{cursor:text}
+#content .admin-console .gx-fld input::placeholder{color:#6B6464}
+#content .admin-console .gx-fld:focus-within{box-shadow:inset 0 1px 0 #fff,0 0 0 3px rgba(0,77,114,.2)}
+#content .admin-console .gx-search{flex:1.6;min-width:240px}
+#content .admin-console .gx-sel{flex:.7;min-width:170px}
+#content .admin-console .gx-view{flex:.8;min-width:200px}
+#content .admin-console .gx-view select{font-weight:600}
+#content .admin-console .gx-tbl{border-radius:18px;overflow:hidden;padding:0}
+#content .admin-console .gx-bulk{background:linear-gradient(180deg,rgba(0,104,150,.92),rgba(0,77,114,.96))}
+#content .admin-console .gx-bulk .gx-btn{color:#252525;background:rgba(255,255,255,.94)}
+#content .admin-console .ol-tbl.gx-t{font-size:14px;border-collapse:collapse !important;border-spacing:0 !important}
+#content .admin-console .ol-tbl.gx-t th{background:linear-gradient(180deg,rgba(0,77,114,.09),rgba(0,77,114,.05)) !important;padding:0 12px;height:46px;color:#3d3636 !important;font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;border:0 !important;border-bottom:0 !important;border-radius:0 !important}
+#content .admin-console .ol-tbl.gx-t td{padding:12px;border-top:1px solid rgba(37,37,37,.07) !important;background:transparent !important;color:var(--ink) !important;border-radius:0 !important}
+#content .admin-console .ol-tbl.gx-t tbody tr{transition:background .15s;cursor:pointer}
+#content .admin-console .ol-tbl.gx-t tbody tr:hover td{background:rgba(255,255,255,.6) !important}
+#content .admin-console .ol-tbl.gx-t tbody tr.sel td{background:rgba(0,77,114,.06) !important}
+#content .admin-console .ol-tbl.gx-t .ol-subj{min-width:200px;font-weight:600}
+#content .admin-console .ol-tbl.gx-t td{font-size:14px}
+#content .admin-console .ol-tbl.gx-t th:last-child,
+#content .admin-console .ol-tbl.gx-t td:last-child{padding-left:20px}
+/* At 1440 the approved prototype shows six columns + Actions; the SLA and
+   Priority columns live in the drawer on narrower screens. */
+@media (max-width:1600px){
+  #content .admin-console .ol-tbl.gx-t th:nth-child(8),
+  #content .admin-console .ol-tbl.gx-t th:nth-child(9),
+  #content .admin-console .ol-tbl.gx-t td:nth-child(8),
+  #content .admin-console .ol-tbl.gx-t td:nth-child(9){display:none}
+}
+#content .admin-console .gx-sort{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer}
+#content .admin-console .gx-sort svg{opacity:.5}
+#content .admin-console .gx-sort.on{color:#004D72}
+#content .admin-console .gx-sort.on svg{opacity:1}
+#content .admin-console .gx-ck{width:18px;height:18px;accent-color:#004D72;cursor:pointer}
+#content .admin-console .gx-ra{display:flex;gap:6px;justify-content:flex-start}
+#content .admin-console .gx-cmb{overflow:visible}
+#content .admin-console .gx-cmb i{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#A75623;color:#fff;font:700 11px/18px "FuturaCyrillic",system-ui,sans-serif;font-style:normal}
+#content .admin-console .gx-ft{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid rgba(37,37,37,.07);font-size:14px;color:#5E5555;flex-wrap:wrap}
+#content .admin-console .gx-note{font-size:13px;color:#6B6464}
+#content .admin-console .gx-rpp{height:34px;border-radius:11px;padding:0 10px;display:inline-flex;align-items:center;gap:10px;color:#252525}
+#content .admin-console .gx-pg{display:flex;gap:6px}
+#content .admin-console .gx-bulk{display:none;align-items:center;gap:10px;padding:10px 16px;font-size:13px}
+#content .admin-console .gx-bulk.on{display:flex}
+#content .admin-console .gx-bulk .sp{flex:1}
+#content .admin-console .gx-bulk .gx-btn{border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:0 12px;height:34px;font-size:13px}
+#content .admin-console .ar-legend{display:flex;gap:14px;font-size:12px;color:#5E5555;padding:0 16px 12px}
+#content .admin-console .ar-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#content .admin-console .ar-ev{display:block;width:100%;text-align:left;border:0;border-radius:7px;padding:3px 6px;margin-bottom:3px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .admin-console .ev-meet{background:rgba(0,77,114,.1);color:#00344d}
+#content .admin-console .ev-dead{background:rgba(167,86,35,.13);color:#7a3a12}
+#content .admin-console .ev-over{background:rgba(142,42,31,.12);color:#8E2A1F}
+#content .admin-console .ev-hol{background:rgba(74,74,51,.12);color:#3c3c28}
+
+@media (max-width:1100px){
+  #content .admin-console .ol-head{flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){
+  #content .admin-console .ol-dr,
+  #content .admin-console .gx-btn,
+  #content .admin-console .ol-tbl.gx-t tbody tr{transition:none}
+}
+
+/* The app forces pill corners / app font on every button with !important.
+   Keep the prototype geometry and type inside this console only. */
+#content .admin-console button,
+#content .admin-console .btn,
+#content .admin-console .gx-btn,
+#content .admin-console .gx-sort,
+#content .admin-console .ol-x,
+#content .admin-console .ol-dt button,
+#content .admin-console .ol-ment button,
+#content .admin-console input,
+#content .admin-console select,
+#content .admin-console textarea{font-family:"FuturaCyrillic",system-ui,sans-serif !important}
+#content .admin-console .btn{border-radius:11px !important}
+#content .admin-console .btn-sm{border-radius:9px !important}
+#content .admin-console .btn-xs{border-radius:10px !important}
+#content .admin-console .gx-btn{border-radius:13px !important}
+#content .admin-console .gx-btn.sm{border-radius:11px !important}
+#content .admin-console .ol-x{border-radius:10px !important}
+#content .admin-console .ol-ment button{border-radius:8px !important}
+#content .admin-console .ol-k4 .pn{border-radius:18px !important}
+#content .admin-console .ar-ev{border-radius:7px !important}
+#content .admin-console .gx-sort,
+#content .admin-console .ol-dt button{border-radius:0 !important}
+#content .admin-console button:focus-visible{outline:3px solid rgba(0,77,114,.35) !important;outline-offset:2px !important}

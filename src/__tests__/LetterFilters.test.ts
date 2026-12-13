@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { AdvancedLetter } from '@/types';
 import {
   applyLetterFilters, sortLetters, paginate, resolveDateRange, parseLetterDate,
-  isFilterActive, activeFilterCount, canViewConfidential, isOverdue,
+  isFilterActive, activeFilterCount, canViewConfidential, canReviewOfficialLetter, isOverdue,
   EMPTY_FILTERS, DEFAULT_SORT,
   type LetterFilters,
 } from '@/lib/letter-filters';
@@ -501,5 +501,26 @@ describe('full pipeline matches the table behaviour', () => {
     const p2 = paginate(sorted, 2, 2).rows.map(l => l.id);
     expect(p1).toEqual(['D', 'C']);
     expect(p2).toEqual(['B', 'A']);
+  });
+});
+
+describe('official letter approval permissions', () => {
+  const pending = mk({ status: 'Pending Manager Approval' });
+
+  it('blocks employees even when the letter has no assigned manager', () => {
+    expect(canReviewOfficialLetter(pending, { role: 'Employee', username: 'employee' })).toBe(false);
+  });
+
+  it('allows the assigned manager and administrators to review a pending letter', () => {
+    const assigned = { ...pending, managerAssignedTo: 'reviewer' };
+    expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'other' })).toBe(false);
+    expect(canReviewOfficialLetter(assigned, { role: 'Manager', username: 'reviewer' })).toBe(true);
+    expect(canReviewOfficialLetter(assigned, { role: 'Super Admin', username: 'admin' })).toBe(true);
+  });
+
+  it('excludes archived and already decided letters', () => {
+    const reviewer = { role: 'Manager' };
+    expect(canReviewOfficialLetter({ ...pending, archivedAt: '2026-06-20' }, reviewer)).toBe(false);
+    expect(canReviewOfficialLetter({ ...pending, status: 'Approved' }, reviewer)).toBe(false);
   });
 });

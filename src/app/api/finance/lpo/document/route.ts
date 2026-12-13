@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinanceCsrf } from '@/lib/finance-access';
 import { attachLpoDocument } from '@/lib/lpo-document';
+import { checkRateLimit } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,11 @@ export async function POST(req: NextRequest) {
   const auth = await authenticateFinanceCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (!checkRateLimit(`lpo-document:${auth.username.toLowerCase()}:${ip}`, 20, 60000)) {
+    return NextResponse.json({ error: 'Too many upload requests. Try again in 1 minute.' }, { status: 429 });
+  }
+
   let body: { lpoId?: string; file?: { name?: string; data?: string; type?: string } };
   try {
     body = await req.json();
@@ -21,16 +27,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
 
-  const lpoId = String(body.lpoId || '');
-  const file = body.file || {};
+  const lpoId = String(body.lpoId || '').trim().slice(0, 120);
+  const file = body.file && typeof body.file === 'object' ? body.file : {};
   if (!lpoId) return NextResponse.json({ error: 'LPO id is required.' }, { status: 400 });
+  const fileName = String(file.name || '').slice(0, 160);
+  const fileType = String(file.type || '').slice(0, 120);
+  const fileData = String(file.data || '');
+  if (fileData.length > 7 * 1024 * 1024) return NextResponse.json({ error: 'The signed LPO is larger than 5 MB.' }, { status: 400 });
 
   let result;
   try {
     result = await attachLpoDocument({
       actor: { ...auth.user, username: auth.username },
       lpoId,
-      file: { name: String(file.name || ''), data: String(file.data || ''), type: String(file.type || '') },
+      file: { name: fileName, data: fileData, type: fileType },
     });
   } catch (error) {
     /* A failure here leaves the order half-uploaded, so the reason is reported

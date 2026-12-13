@@ -156,8 +156,8 @@ export default function BudgetView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: '#0F172A', fontFamily: "'Poppins',sans-serif", margin: 0 }}>Marketing Budget</h2>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>Home / Marketing / Budget · FY {m.settings.fiscalYear} · Available = Approved − Committed − Actual</div>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Budget</h2>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Budget · FY {m.settings.fiscalYear} · Available = Approved − Committed − Actual</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-budgets', CSV_COLS, listing.map(b => ({ ...b, ...en(b) })) as unknown as Record<string, unknown>[]); m.toast('Budget list exported'); }}>Export CSV</button>
@@ -177,15 +177,15 @@ export default function BudgetView({ m }: { m: Ctx }) {
       </div>
 
       {highest !== null ? (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#B91C1C', marginBottom: 12 }}>
+        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-danger)', marginBottom: 12 }}>
           ⚠ Budget utilization reached <b>{utilization}%</b> — thresholds crossed: {crossed.join('%, ')}%. Configure thresholds in Settings.
         </div>
       ) : totals.approved > 0 ? (
-        <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#15803D', marginBottom: 12 }}>
+        <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#15803D', marginBottom: 12 }}>
           ✓ Utilization {utilization}% — all configured thresholds ({m.settings.budgetThresholds.join('%, ')}%) are clear.
         </div>
       ) : (
-        <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#4D5F64', marginBottom: 12 }}>
+        <div style={{ background: 'var(--fac-surface-2)', border: '1px solid var(--fac-line)', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 12 }}>
           No approved marketing budget lines yet — submit a budget request to start tracking.
         </div>
       )}
@@ -207,10 +207,10 @@ export default function BudgetView({ m }: { m: Ctx }) {
       {/* Table */}
       <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 430px)', marginBottom: 14 }}>
         {listing.length ? (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>
               {['Budget ID', 'Year', 'Period', 'Category', 'Campaign', 'Requested', 'Approved', 'Committed', 'Actual', 'Available', 'Status', 'Actions'].map(h => (
-                <th key={h} style={{ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: /Requested|Approved|Committed|Actual|Available/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC' }}>{h}</th>
+                <th key={h} style={{ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', color: 'var(--fac-text-sub)', borderBottom: '1px solid var(--fac-line)', textAlign: /Requested|Approved|Committed|Actual|Available/.test(h) ? 'right' : 'left', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: 'var(--fac-surface-2)' }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>
@@ -218,10 +218,10 @@ export default function BudgetView({ m }: { m: Ctx }) {
                 const x = en(b);
                 return (
                   <tr key={b.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                    <td style={td()}><span style={{ fontFamily: 'monospace', color: '#4D5F64' }}>{b.id}</span></td>
+                    <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{b.id}</span></td>
                     <td style={td()}>{b.year}</td>
                     <td style={td()}>{b.period}</td>
-                    <td style={td()}>{b.category}<div style={{ fontSize: 9.5, color: '#94A3B8' }}>{b.type}</div></td>
+                    <td style={td()}>{b.category}<div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>{b.type}</div></td>
                     <td style={td()}>{b.campaignName || '—'}</td>
                     <td style={td(true)}>{fmtMoney(b.requested, cur)}</td>
                     <td style={td(true)}>{b.approved ? fmtMoney(b.approved, cur) : '—'}</td>
@@ -254,31 +254,31 @@ export default function BudgetView({ m }: { m: Ctx }) {
         }>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '62vh', overflow: 'auto', paddingRight: 4 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Request ID (auto)</label>
-                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#4D5F64' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Request Type *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Request ID (auto)</label>
+                <input value={form.id} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Request Type *</label>
                 <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value as BudgetType }))} style={{ ...inputStyle, width: '100%' }}>
                   {(['New Budget', 'Additional Budget', 'Revision', 'Transfer'] as BudgetType[]).map(t => <option key={t}>{t}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Financial Year *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Financial Year *</label>
                 <select value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{YEARS.map(y => <option key={y}>{y}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Period *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Budget Period *</label>
                 <select value={form.period} onChange={e => setForm(f => ({ ...f, period: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{PERIODS.map(p => <option key={p}>{p}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Cost Category *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Cost Category *</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>{BUDGET_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Associated Campaign</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Associated Campaign</label>
                 <select value={form.campaignId} onChange={e => setForm(f => ({ ...f, campaignId: e.target.value }))} style={{ ...inputStyle, width: '100%' }}>
                   <option value="">— none —</option>
                   {m.campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Requested Amount (AED) *</label>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Requested Amount (AED) *</label>
                 <input type="number" min={0} value={form.requested || ''} onChange={e => setForm(f => ({ ...f, requested: Number(e.target.value) || 0 }))} style={{ ...inputStyle, width: '100%' }} /></div>
-              <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Requested By</label>
-                <input value={m.userName} readOnly style={{ ...inputStyle, width: '100%', background: '#F8FAFC', color: '#4D5F64' }} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Requested By</label>
+                <input value={m.userName} readOnly style={{ ...inputStyle, width: '100%', background: 'var(--fac-surface-2)', color: 'var(--fac-text-sub)' }} /></div>
             </div>
-            <div><label style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Business Justification *</label>
+            <div><label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', marginBottom: 3, textTransform: 'uppercase', display: 'block' }}>Business Justification *</label>
               <textarea rows={3} value={form.justification} onChange={e => setForm(f => ({ ...f, justification: e.target.value }))} style={{ ...inputStyle, width: '100%', resize: 'vertical' }} /></div>
-            <div style={{ fontSize: 10, color: '#94A3B8' }}>Approver: routed to holders of approving roles ({APPROVER_USERNAMES.slice(0, 3).join(', ')}{APPROVER_USERNAMES.length > 3 ? '…' : ''}). The budget becomes Committed/Actual-tracked through Marketing Expenses.</div>
+            <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Approver: routed to holders of approving roles ({APPROVER_USERNAMES.slice(0, 3).join(', ')}{APPROVER_USERNAMES.length > 3 ? '…' : ''}). The budget becomes Committed/Actual-tracked through Marketing Expenses.</div>
           </div>
         </Modal>
       )}
@@ -293,15 +293,15 @@ export default function BudgetView({ m }: { m: Ctx }) {
                 <button className="btn-outline btn-sm" onClick={() => { setReasonModal({ open: true, decision: 'Returned' }); }}>Return</button>
                 <button className="btn-danger btn-sm" onClick={() => { setReasonModal({ open: true, decision: 'Rejected' }); }}>Reject</button>
               </>
-            ) : <span style={{ fontSize: 11, color: '#94A3B8' }}>Awaiting approval decision</span>
+            ) : <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Awaiting approval decision</span>
           ) : <button className="btn-outline btn-sm" onClick={() => setDetailId(null)}>Close</button>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: '#F8FAFC', border: '1px solid #EDF1F7', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
-            <span style={{ fontSize: 11, color: '#475569' }}>{detail.type} · {detail.year} · {detail.period}</span>
-            <span style={{ fontSize: 11, color: '#475569' }}>Campaign: <b>{detail.campaignName || '—'}</b></span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{detail.type} · {detail.year} · {detail.period}</span>
+            <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Campaign: <b>{detail.campaignName || '—'}</b></span>
           </div>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5, marginBottom: 12 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginBottom: 12 }}>
             <tbody>
               {[
                 ['Requested', fmtMoney(detail.requested, cur)],
@@ -320,14 +320,14 @@ export default function BudgetView({ m }: { m: Ctx }) {
               ))}
             </tbody>
           </table>
-          <div style={{ fontSize: 11.5, color: '#475569', marginBottom: 10 }}>
+          <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 10 }}>
             <b>Justification:</b> {detail.justification || '—'}
           </div>
           {(detail.history || []).length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflow: 'auto' }}>
               {[...(detail.history || [])].reverse().map((h, i) => (
-                <div key={i} style={{ fontSize: 10.5, background: '#F8FAFC', borderRadius: 6, padding: '5px 8px', color: '#475569' }}>
-                  <b>{h.user}</b> · {h.action}{h.details ? <> — <span style={{ color: '#4D5F64' }}>{h.details}</span></> : null} <span style={{ color: '#94A3B8' }}>· {h.time}</span>
+                <div key={i} style={{ fontSize: 12, background: 'var(--fac-surface-2)', borderRadius: 6, padding: '5px 8px', color: 'var(--fac-text-sub)' }}>
+                  <b>{h.user}</b> · {h.action}{h.details ? <> — <span style={{ color: 'var(--fac-text-sub)' }}>{h.details}</span></> : null} <span style={{ color: 'var(--fac-text-mute)' }}>· {h.time}</span>
                 </div>
               ))}
             </div>

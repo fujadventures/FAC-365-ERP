@@ -3,6 +3,8 @@ import { authenticateCsrf } from '@/lib/auth';
 import { getDb, queryById, upsert, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { writeAudit } from '@/lib/audit-store';
+import { hasOrganizationAccess, inDepartment, normalizeAccess } from '@/lib/access-policy';
+import { parseProjectJson } from '@/lib/project-workspace';
 import type { Project, ProjectChangeRequest } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +13,18 @@ const TYPES = ['Scope', 'Schedule', 'Budget', 'Milestone', 'KPI'];
 
 function newId(): string {
   return `PCR-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const matchesActor = (actor: { username: string; name?: string }, identity: unknown) =>
+  !!identity && [actor.username, actor.name].map(normalizeAccess).includes(normalizeAccess(identity));
+
+function canManageProjectChange(actor: { username: string; name?: string; role?: string; dept?: string }, project: Project) {
+  const fullAccess = hasOrganizationAccess(actor) || inDepartment(actor, 'Projects', 'Project Management');
+  const team = parseProjectJson<unknown>(project.team, []);
+  const members = Array.isArray(team) ? team : [];
+  const isMember = matchesActor(actor, project.pm) || members.some((person) => matchesActor(actor, person));
+  const isDeptManager = normalizeAccess(actor.role) === 'manager' && !!project.dept && inDepartment(actor, String(project.dept));
+  return { fullAccess, isMember, isDeptManager };
 }
 
 /**
@@ -37,6 +51,10 @@ export async function POST(req: NextRequest) {
     const projectRow = queryById(db, 'projects', projectId);
     if (!projectRow) return NextResponse.json({ ok: false, error: 'Project not found' }, { status: 404 });
     const project = projectRow as unknown as Project;
+    const access = canManageProjectChange({ ...auth.user, username: auth.username }, project);
+    if (!(access.fullAccess || access.isMember || access.isDeptManager)) {
+      return NextResponse.json({ ok: false, error: 'You do not have access to this project.' }, { status: 403 });
+    }
     if (String(project.baselineLocked).toLowerCase() !== 'true') {
       return NextResponse.json({ ok: false, error: 'The project baseline is not locked yet; edit the project directly.' }, { status: 400 });
     }
@@ -98,6 +116,13 @@ export async function POST(req: NextRequest) {
     if (!crRow) return NextResponse.json({ ok: false, error: 'Change request not found' }, { status: 404 });
     const cr = crRow as unknown as ProjectChangeRequest;
     if (cr.status !== 'Pending') return NextResponse.json({ ok: false, error: 'This change request has already been decided.' }, { status: 400 });
+    const projectRow = queryById(db, 'projects', cr.projectId);
+    if (!projectRow) return NextResponse.json({ ok: false, error: 'Project not found' }, { status: 404 });
+    const project = projectRow as unknown as Project;
+    const access = canManageProjectChange({ ...auth.user, username: auth.username }, project);
+    if (!(access.fullAccess || access.isDeptManager)) {
+      return NextResponse.json({ ok: false, error: 'You do not have access to decide this change request.' }, { status: 403 });
+    }
     const reason = String(body.reason || '');
     if (decision === 'Rejected' && !reason.trim()) return NextResponse.json({ ok: false, error: 'A reason is required to reject.' }, { status: 400 });
 
@@ -114,6 +139,11 @@ export async function POST(req: NextRequest) {
         if (proposed.endDate) patch.endDate = proposed.endDate;
         if (Number(proposed.budget) > 0) { patch.budget = Number(proposed.budget); patch.approvedBudget = Number(proposed.budget); patch.budgetBaseline = Number(proposed.budget); }
         upsert(db, 'projects', { id: cr.projectId, ...pr, ...patch, baselineSetAt: now });
+        // A changed ceiling has not been checked against Finance funds, so it
+        // returns to Finance for verification and release before work continues.
+        if (Object.hasOwn(patch, 'budget')) db.run(
+          "UPDATE project_finance_allocations SET status='Proposed', verifiedBy='', verifiedDate='', " +
+          "releasedBy='', releasedDate='' WHERE projectId = ? AND status IN ('Verified', 'Released')", [cr.projectId]);
 
         const reviewId = `PRV-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         try {

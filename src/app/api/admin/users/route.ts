@@ -47,36 +47,55 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   try {
     const body = await req.json();
-    const username = String(body?.username || '').trim();
-    const name = String(body?.name || '').trim();
+    const username = String(body?.username || '').trim().slice(0, 64);
+    const name = String(body?.name || '').trim().slice(0, 120);
+    const role = String(body?.role || 'Employee').trim().slice(0, 40);
+    const dept = String(body?.dept || '').trim().slice(0, 80);
+    const email = String(body?.email || '').trim().slice(0, 160);
+    const status = String(body?.status || 'Active').trim();
+    const avatar = String(body?.avatar || name.charAt(0).toUpperCase()).trim().slice(0, 8);
+    const managerUsername = body?.managerUsername ? String(body.managerUsername).trim().slice(0, 64) : undefined;
+    const password = body?.password == null ? '' : String(body.password);
     if (!username || !name) {
       return NextResponse.json({ ok: false, error: 'Username and name are required' }, { status: 400 });
+    }
+    if (!/^[A-Za-z0-9._@-]+$/.test(username)) {
+      return NextResponse.json({ ok: false, error: 'Username contains invalid characters' }, { status: 400 });
+    }
+    if (!['Active', 'Inactive'].includes(status)) {
+      return NextResponse.json({ ok: false, error: 'Invalid status' }, { status: 400 });
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ ok: false, error: 'Invalid email address' }, { status: 400 });
     }
     const dbUsers = await getUsers().catch(() => []);
     const existing = dbUsers.find(u => u.username === username);
     const isNew = !existing;
-    if (isNew && !body?.password) {
+    if (isNew && !password) {
       return NextResponse.json({ ok: false, error: 'Password is required for new users' }, { status: 400 });
+    }
+    if (password && (password.length < 4 || password.length > 128)) {
+      return NextResponse.json({ ok: false, error: 'Password must be 4-128 characters' }, { status: 400 });
     }
     const user = {
       id: existing?.id || `u_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
       username,
       password: existing?.password || '',
       name,
-      role: String(body?.role || 'Employee'),
-      dept: String(body?.dept || ''),
-      email: String(body?.email || ''),
-      status: String(body?.status || 'Active'),
+      role,
+      dept,
+      email,
+      status,
       lastLogin: existing?.lastLogin || null,
-      avatar: String(body?.avatar || name.charAt(0).toUpperCase()),
-      managerUsername: body?.managerUsername ? String(body.managerUsername) : undefined,
+      avatar,
+      managerUsername,
       mfaSecret: existing?.mfaSecret,
       mfaEnabled: existing?.mfaEnabled,
     };
     const ok = await saveUser(user);
     if (!ok) return NextResponse.json({ ok: false, error: 'Save failed' }, { status: 500 });
-    if (body?.password) {
-      const hashed = await hashPassword(String(body.password));
+    if (password) {
+      const hashed = await hashPassword(password);
       await setUserPassword(username, hashed);
     }
     await writeAudit({

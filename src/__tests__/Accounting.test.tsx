@@ -1,13 +1,15 @@
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useERP } from '@/context/ERPContext';
 import { SUPPLIERS, ORG_DEPARTMENTS_FINANCE } from '@/data/finance';
 import { TEMPLATES } from '@/lib/email-templates';
 import { createMockERPContext, mockSuperAdminUser, mockManagerUser, mockEmployeeUser } from './mocks/ERPContextMock';
 import Accounting from '@/components/modules/Accounting';
+import { apiJson } from '@/lib/api-client';
 
 vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
+vi.mock('@/lib/api-client', () => ({ apiJson: vi.fn() }));
 
 // ─── Local interfaces mirroring src/components/modules/Accounting.tsx ───
 type AcctType = 'Asset' | 'Liability' | 'Equity' | 'Revenue' | 'Expense';
@@ -1662,6 +1664,29 @@ describe('Audit Trail', () => {
 describe('Accounting Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState({}, '', '/');
+    vi.mocked(apiJson).mockImplementation(async <T,>(url: string): Promise<T> => {
+      let result: unknown = [];
+      if (url.includes('table=chart_of_accounts')) {
+        result = SEEDED_ACCOUNTS.map(account => ({ ...account, description: account.category, isActive: account.active }));
+      }
+      if (url.includes('table=ledgers')) {
+        result = SEEDED_ACCOUNTS.map(account => ({
+          id: account.id, code: account.code, name: account.name, nameAr: account.nameAr,
+          type: account.type, chartOfAccountId: account.id, currency: 'AED',
+          description: account.category, openingBalance: 0, isActive: 1,
+          createdBy: '', createdAt: '', updatedAt: '',
+        }));
+      }
+      if (url.includes('action=trial-balance')) result = { rows: [] };
+      if (url === '/api/finance/periods') {
+        result = [
+          { id: 'FY26', name: 'FY 2026', startDate: '2026-01-01', endDate: '2026-12-31', status: 'Open' },
+          { id: 'NOV26', name: 'November 2026', startDate: '2026-11-01', endDate: '2026-11-30', status: 'Closed' },
+        ];
+      }
+      return result as T;
+    });
     Object.defineProperty(window, 'localStorage', {
       value: {
         getItem: vi.fn(() => null),
@@ -1674,80 +1699,128 @@ describe('Accounting Component', () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: mockSuperAdminUser }));
   });
 
-  it('renders Chart of Accounts tab with 15 seeded accounts', () => {
+  it('renders Chart of Accounts tab with 15 seeded accounts', async () => {
     render(<Accounting />);
+    await screen.findByText('Chart of Accounts (15)');
     expect(screen.getByText('Chart of Accounts (15)')).toBeInTheDocument();
     expect(screen.getByText('Cash & Bank')).toBeInTheDocument();
     expect(screen.getByText('Sales Revenue')).toBeInTheDocument();
   });
-  it('COA shows account codes and types', () => {
+  it('COA shows account codes and types', async () => {
     render(<Accounting />);
+    await screen.findByText('Chart of Accounts (15)');
     expect(screen.getByText('1000')).toBeInTheDocument();
     expect(screen.getByText('5000')).toBeInTheDocument();
   });
-  it('COA type filter narrows the table', () => {
+  it('COA type filter narrows the table', async () => {
     render(<Accounting />);
+    await screen.findByText('Chart of Accounts (15)');
     const typeSelect = screen.getByDisplayValue('All Types');
     fireEvent.change(typeSelect, { target: { value: 'Expense' } });
     expect(screen.getByText('Salaries & Wages')).toBeInTheDocument();
     expect(screen.queryByText('Cash & Bank')).not.toBeInTheDocument();
   });
-  it('COA search filters by code', () => {
+  it('COA search filters by code', async () => {
     render(<Accounting />);
-    const search = screen.getByPlaceholderText('Search accounts...');
+    await screen.findByText('Chart of Accounts (15)');
+    const search = screen.getByPlaceholderText('Search codes, references, accounts…');
     fireEvent.change(search, { target: { value: '4000' } });
     expect(screen.getByText('Sales Revenue')).toBeInTheDocument();
     expect(screen.queryByText('Utilities')).not.toBeInTheDocument();
   });
-  it('finance user can add an account', () => {
+  it('finance user can add an account', async () => {
     render(<Accounting />);
-    fireEvent.click(screen.getByText('+ Add Account'));
-    expect(screen.getByText('Add Account')).toBeInTheDocument();
+    await screen.findByText('Chart of Accounts (15)');
+    fireEvent.click(screen.getByText('+ New Chart Account'));
+    expect(screen.getByText('New Chart Account')).toBeInTheDocument();
   });
-  it('non-finance user cannot add an account', () => {
+  it('non-finance user cannot add an account', async () => {
     (useERP as any).mockReturnValue(createMockERPContext({ currentUser: { ...mockEmployeeUser, dept: 'IT' } }));
     render(<Accounting />);
-    expect(screen.queryByText('+ Add Account')).not.toBeInTheDocument();
+    await screen.findByText('Chart of Accounts (15)');
+    expect(screen.queryByText('+ New Chart Account')).not.toBeInTheDocument();
   });
-  it('journal tab shows empty state initially', () => {
+  it('journal tab shows empty state initially', async () => {
+    window.history.replaceState({}, '', '/finance/accounting?tx=journal');
     render(<Accounting />);
-    fireEvent.click(screen.getByText(/Journal Entries \(0\)/));
+    await screen.findByText(/Journal Entries \(0\)/);
     expect(screen.getByText('No journal entries yet')).toBeInTheDocument();
   });
-  it('finance user can create a new journal', () => {
+  it('transaction type filter offers and switches between all six voucher registers', async () => {
+    window.history.replaceState({}, '', '/finance/accounting?tx=receipts');
     render(<Accounting />);
-    fireEvent.click(screen.getByText(/Journal Entries \(0\)/));
+    await screen.findByText(/Receipts \(0\)/);
+    const filter = screen.getByLabelText('Filter vouchers by type') as HTMLSelectElement;
+    expect(within(filter).getAllByRole('option').map(option => option.textContent)).toEqual([
+      'Receipts', 'Payments', 'Purchase Invoice', 'Sales Invoice', 'Journal Entries', 'Contra Entries',
+    ]);
+    fireEvent.change(filter, { target: { value: 'sales-invoice' } });
+    expect(await screen.findByText(/Sales Invoice \(0\)/)).toBeInTheDocument();
+    expect(window.location.search).toBe('?tx=sales-invoice');
+    expect(filter.value).toBe('sales-invoice');
+  });
+  it('finance user can create a new journal', async () => {
+    window.history.replaceState({}, '', '/finance/accounting?tx=journal');
+    render(<Accounting />);
+    await screen.findByText(/Journal Entries \(0\)/);
     fireEvent.click(screen.getByText('+ New Journal'));
     expect(screen.getByText('New Journal Entry')).toBeInTheDocument();
   });
-  it('unbalanced journal shows balancing warning', () => {
+  it('unbalanced journal shows balancing warning', async () => {
+    window.history.replaceState({}, '', '/finance/accounting?tx=journal');
     render(<Accounting />);
-    fireEvent.click(screen.getByText(/Journal Entries \(0\)/));
+    await screen.findByText(/Journal Entries \(0\)/);
     fireEvent.click(screen.getByText('+ New Journal'));
     fireEvent.change(screen.getByPlaceholderText('Debit'), { target: { value: '100' } });
     expect(screen.getByText(/Debits and credits must balance/)).toBeInTheDocument();
   });
-  it('ledger tab requires account selection', () => {
+  it.each([
+    ['income', 'Income account', 'a10', ['a1', 'a10']],
+    ['expense', 'Expense account', 'a12', ['a12', 'a1']],
+  ])('saves a guided %s entry with the debit and credit in the shared journal', async (kind, label, category, [debit, credit]) => {
+    window.history.replaceState({}, '', '/finance/accounting?tx=journal');
     render(<Accounting />);
-    fireEvent.click(screen.getByText('General Ledger'));
-    expect(screen.getByText('Select an account to view ledger')).toBeInTheDocument();
+    await screen.findByText(/Journal Entries \(0\)/);
+    fireEvent.click(screen.getByText('+ New Journal'));
+    fireEvent.change(screen.getByLabelText('Transaction type'), { target: { value: kind } });
+    fireEvent.change(screen.getByLabelText('Cash or bank account *'), { target: { value: 'a1' } });
+    fireEvent.change(screen.getByLabelText(label + ' *'), { target: { value: category } });
+    fireEvent.change(screen.getByLabelText('Amount (AED) *'), { target: { value: '12.50' } });
+    fireEvent.change(screen.getByLabelText('Description *'), { target: { value: 'Office transaction' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Draft' }));
+    await waitFor(() => expect(screen.queryByText('New Journal Entry')).not.toBeInTheDocument());
+    const post = vi.mocked(apiJson).mock.calls.find(([, options]) => options?.method === 'POST');
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      action: 'post-entry', table: 'journal_entries', data: { status: 'Draft', postNow: false, lines: [
+        { accountId: debit, debit: 12.5, credit: 0 }, { accountId: credit, debit: 0, credit: 12.5 },
+      ] },
+    });
   });
-  it('fiscal year tab shows the open FY 2026', () => {
+  it('ledger tab requires account selection', async () => {
     render(<Accounting />);
-    fireEvent.click(screen.getByText('Fiscal Year'));
+    await screen.findByText('Chart of Accounts (15)');
+    fireEvent.click(screen.getByText(/General Ledger/));
+    expect(screen.getByText(/Ledgers \(15\)/)).toBeInTheDocument();
+  });
+  it('fiscal periods show the open FY 2026', async () => {
+    render(<Accounting />);
+    await screen.findByText('Chart of Accounts (15)');
+    fireEvent.click(screen.getByText('Fiscal Periods'));
     expect(screen.getByText(/FY 2026/)).toBeInTheDocument();
-    expect(screen.getByText('Open')).toBeInTheDocument();
+    expect(screen.getByText(/2026-12-31 · Open/)).toBeInTheDocument();
   });
-  it('finance user sees Close Fiscal Year button', () => {
+  it('finance user can open the shared Period Close screen', async () => {
     render(<Accounting />);
-    fireEvent.click(screen.getByText('Fiscal Year'));
-    expect(screen.getByText('Close Fiscal Year')).toBeInTheDocument();
+    await screen.findByText('Chart of Accounts (15)');
+    fireEvent.click(screen.getByText('Fiscal Periods'));
+    expect(screen.getByRole('link', { name: 'Open Period Close' })).toHaveAttribute('href', '/finance/statements?tab=periods');
   });
-  it('month labels render on fiscal year card', () => {
+  it('closed periods are visible on the Accounting screen', async () => {
     render(<Accounting />);
-    fireEvent.click(screen.getByText('Fiscal Year'));
-    expect(screen.getByText(/^Jan/)).toBeInTheDocument();
-    expect(screen.getByText(/^Dec/)).toBeInTheDocument();
+    await screen.findByText('Chart of Accounts (15)');
+    fireEvent.click(screen.getByText('Fiscal Periods'));
+    expect(screen.getByText('November 2026')).toBeInTheDocument();
+    expect(screen.getByText(/2026-11-30 · Closed/)).toBeInTheDocument();
   });
 });
 

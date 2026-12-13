@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isFinancePostingLocked } from '@/lib/finance-close';
 import { authenticateCsrf } from '@/lib/auth';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { round2 } from '@/lib/accounting';
@@ -118,6 +119,9 @@ export async function POST(req: NextRequest) {
       totalCredit,
     };
 
+    if (isFinancePostingLocked(db, disposalDate)) {
+      return NextResponse.json({ error: 'Posting date is in a locked fiscal period.' }, { status: 409 });
+    }
     const saved = upsert(db, 'journal_entries', entry);
     if (!saved) {
       return NextResponse.json({ error: 'Failed to save disposal journal entry' }, { status: 500 });

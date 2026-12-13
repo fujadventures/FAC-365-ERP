@@ -4,18 +4,25 @@
  * Banking Center — bank accounts, statement import (JSON or CSV), reconciliation.
  * Backed by /api/bank/* (server DB).
  */
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiJson } from '@/lib/api-client';
+import { ModuleSubNav } from '@/components/ui/ModuleSubNav';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { filterByQuery } from '@/lib/search-filter';
+import type { TrialBalanceRow } from '@/types';
 
 const fc = (n: number) => 'AED ' + (Number(n) || 0).toLocaleString('en-AE', { minimumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 
 type Tab = 'accounts' | 'statements' | 'reconcile';
 
-interface BankAccount { id: string; code: string; name: string; bankName: string; accountNumber: string; currency: string; openingBalance: number; currentBalance: number }
+interface BankAccount { id: string; code: string; name: string; bankName: string; accountNumber: string; currency: string; glAccountId: string; openingBalance: number; currentBalance: number }
+interface LedgerAccount { id: string; code: string; name: string; type: string; isActive: number; isControlAccount: number }
 interface Statement { id: string; bankAccountId: string; statementDate: string; openingBalance: number; closingBalance: number; fileReference: string; status: string; uploadedAt: string }
 interface StmtLine { id: string; statementId: string; date: string; description: string; debit: number; credit: number; balance: number; reference: string; reconciled: number; matchedEntryId: string }
-interface JournalEntry { id: string; entryNo: string; date: string; description: string; totalDebit: number; alreadyMatched: boolean }
+interface JournalEntry { id: string; entryNo: string; date: string; description: string; movement: number; alreadyMatched: boolean }
+interface Reconciliation { statement: Statement; lines: StmtLine[]; availableEntries: JournalEntry[]; needsLedgerAccount: boolean; summary: { totalLines: number; reconciledLines: number; openAmount: number } }
 
 const badge = (s: string) => {
   const m: Record<string, string> = { Imported: 'badge-blue', Reconciled: 'badge-green', Partial: 'badge-gold', Active: 'badge-green' };
@@ -51,7 +58,7 @@ function parseCsv(text: string): { lines: { date: string; description: string; d
     let credit = numAt(iCredit);
     if (!debit && !credit && iAmount >= 0) {
       const amt = numAt(iAmount);
-      if (amt > 0) debit = amt; else credit = Math.abs(amt);
+      if (amt > 0) credit = amt; else debit = Math.abs(amt);
     }
     return {
       date: date.slice(0, 10),
@@ -70,24 +77,31 @@ function parseCsv(text: string): { lines: { date: string; description: string; d
 export default function BankingCenter() {
   const [tab, setTab] = useState<Tab>('accounts');
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
+  const [ledger, setLedger] = useState<LedgerAccount[]>([]);
+  const [ledgerBalances, setLedgerBalances] = useState<TrialBalanceRow[]>([]);
   const [statements, setStatements] = useState<Statement[]>([]);
   const [msg, setMsg] = useState('');
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [accForm, setAccForm] = useState<{ name: string; bankName: string; accountNumber: string; openingBalance: number } | null>(null);
-  const [impForm, setImpForm] = useState<{ bankAccountId: string; statementDate: string; fileReference: string; lines: { date: string; description: string; debit: number; credit: number; balance: number; reference: string }[] } | null>(null);
-  const [recon, setRecon] = useState<{ statement: Statement; lines: StmtLine[]; availableEntries: JournalEntry[]; summary: { totalLines: number; reconciledLines: number; openAmount: number } } | null>(null);
+  const [accForm, setAccForm] = useState<{ id?: string; name: string; bankName: string; accountNumber: string; openingBalance: number; glAccountId: string } | null>(null);
+  const [impForm, setImpForm] = useState<{ bankAccountId: string; statementDate: string; openingBalance: string; closingBalance: string; fileReference: string; lines: { date: string; description: string; debit: number; credit: number; balance: number; reference: string }[] } | null>(null);
+  const [recon, setRecon] = useState<Reconciliation | null>(null);
 
   const accName = useCallback((id: string) => accounts.find(a => a.id === id)?.name || id, [accounts]);
 
   const load = useCallback(async () => {
     try {
-      const [a, s] = await Promise.all([
+      const [a, s, chart, trialBalance] = await Promise.all([
         apiJson<BankAccount[]>('/api/bank/accounts'),
         apiJson<Statement[]>('/api/bank/statements'),
+        apiJson<LedgerAccount[]>('/api/accounting?table=chart_of_accounts'),
+        apiJson<{ rows: TrialBalanceRow[] }>('/api/accounting?action=trial-balance'),
       ]);
       setAccounts(a || []); setStatements(s || []);
+      setLedger(chart.filter(a => a.type === 'Asset' && Number(a.isActive) === 1 && !Number(a.isControlAccount)));
+      setLedgerBalances(trialBalance.rows);
     } catch { setMsg('Failed to load banking data'); }
   }, []);
 
@@ -95,10 +109,11 @@ export default function BankingCenter() {
 
   async function saveAccount() {
     if (!accForm?.name) return setMsg('Account name is required');
+    if (!accForm.glAccountId) return setMsg('Select an asset ledger account');
     setBusy(true);
     try {
-      await apiJson('/api/bank/accounts', { method: 'POST', body: JSON.stringify(accForm) });
-      setMsg('Bank account created'); setAccForm(null); load();
+      await apiJson('/api/bank/accounts', { method: accForm.id ? 'PATCH' : 'POST', body: JSON.stringify(accForm) });
+      setMsg(accForm.id ? 'Ledger account linked' : 'Bank account created'); setAccForm(null); load();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -119,6 +134,8 @@ export default function BankingCenter() {
       setImpForm(prev => ({
         bankAccountId: prev?.bankAccountId || accounts[0]?.id || '',
         statementDate: prev?.statementDate || today(),
+        openingBalance: prev?.openingBalance || '',
+        closingBalance: prev?.closingBalance || '',
         fileReference: file.name,
         lines,
       }));
@@ -128,7 +145,7 @@ export default function BankingCenter() {
 
   async function openRecon(statementId: string) {
     try {
-      const res = await apiJson<{ statement: Statement; lines: StmtLine[]; availableEntries: JournalEntry[]; summary: { totalLines: number; reconciledLines: number; openAmount: number } }>(`/api/bank/reconcile?statementId=${encodeURIComponent(statementId)}`);
+      const res = await apiJson<Reconciliation>(`/api/bank/reconcile?statementId=${encodeURIComponent(statementId)}`);
       setRecon(res);
     } catch (e) { setMsg((e as Error).message); }
   }
@@ -148,33 +165,52 @@ export default function BankingCenter() {
     { id: 'reconcile', label: 'Reconcile' },
   ];
 
+  /* One search box on the action line filters the register and its export. */
+  const shownAccounts = filterByQuery(accounts, query);
+  const shownStatements = filterByQuery(statements, query);
+
+  useFinanceReport(() => {
+    if (tab === 'reconcile' && recon) return financeReport('Bank Reconciliation', filterByQuery(recon.lines, query), [
+      ['Date', 'date'], ['Reference', 'reference'], ['Description', 'description'],
+      ['Debit', 'debit'], ['Credit', 'credit'], ['Balance', 'balance'],
+      ['Status', row => row.reconciled ? 'Reconciled' : 'Open'],
+    ]);
+    if (tab !== 'accounts') return financeReport('Bank Statements', shownStatements, [
+      ['Account', row => accounts.find(account => account.id === row.bankAccountId)?.name || row.bankAccountId],
+      ['Date', 'statementDate'], ['Opening', 'openingBalance'], ['Closing', 'closingBalance'],
+      ['Reference', 'fileReference'], ['Status', 'status'],
+    ]);
+    return financeReport('Bank Accounts', shownAccounts, [
+      ['Code', 'code'], ['Account', 'name'], ['Bank', 'bankName'], ['Currency', 'currency'],
+      ['Opening', 'openingBalance'], ['Balance', 'currentBalance'],
+    ]);
+  });
+
   return (
     <div>
-      <div className="card-header">
-        <div className="card-title">Banking</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {tab === 'accounts' && <button className="btn-primary-alt" onClick={() => setAccForm({ name: '', bankName: '', accountNumber: '', openingBalance: 0 })}>+ New Account</button>}
-          {tab === 'statements' && <button className="btn-primary-alt" onClick={() => setImpForm({ bankAccountId: accounts[0]?.id || '', statementDate: today(), fileReference: '', lines: [] })}>+ Import Statement</button>}
-        </div>
-      </div>
+      <PageActionBar title="Banking">
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search accounts, statements…" />
+        {tab === 'accounts' && <button className="btn-primary-alt" onClick={() => setAccForm({ name: '', bankName: '', accountNumber: '', openingBalance: 0, glAccountId: '' })}>+ Add Bank Account</button>}
+        {tab === 'statements' && <button className="btn-primary-alt" onClick={() => setImpForm({ bankAccountId: accounts[0]?.id || '', statementDate: today(), openingBalance: '', closingBalance: '', fileReference: '', lines: [] })}>+ Import Statement</button>}
+      </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 8, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
 
-      <nav style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
-        {tabs.map(t => (
-          <button key={t.id} className={`btn-sm ${tab === t.id ? 'btn-primary-alt' : 'btn-ghost'}`} onClick={() => setTab(t.id)}>{t.label}</button>
-        ))}
-      </nav>
+      <ModuleSubNav label="Banking screens" tabs={tabs} active={tab}
+        onSelect={id => setTab(id as Tab)} />
 
       {tab === 'accounts' && (
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Code</th><th>Name</th><th>Bank</th><th>Account #</th><th>Currency</th><th>Balance</th></tr></thead>
+            <thead><tr><th>Code</th><th>Name</th><th>Bank</th><th>Account #</th><th>Currency</th><th>Ledger balance</th><th>Ledger account</th></tr></thead>
             <tbody>
-              {accounts.map(a => (
-                <tr key={a.id}><td>{a.code}</td><td>{a.name}</td><td>{a.bankName}</td><td>{a.accountNumber}</td><td>{a.currency}</td><td>{fc(a.currentBalance)}</td></tr>
-              ))}
-              {!accounts.length && <tr><td colSpan={6} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No bank accounts yet</td></tr>}
+              {shownAccounts.map(a => {
+                const balance = ledgerBalances.find(row => row.accountId === a.glAccountId || row.accountCode === a.glAccountId);
+                return <tr key={a.id}><td>{a.code}</td><td>{a.name}</td><td>{a.bankName}</td><td>{a.accountNumber}</td><td>{a.currency}</td><td>{balance ? fc(balance.debit - balance.credit) : '—'}</td>
+                  <td>{a.glAccountId ? (ledger.find(l => l.id === a.glAccountId || l.code === a.glAccountId)?.name || a.glAccountId) : <button className="btn-xs btn-ghost" onClick={() => setAccForm({ ...a, glAccountId: '' })}>Link ledger account</button>}</td>
+                </tr>
+              })}
+              {!shownAccounts.length && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No bank accounts yet</td></tr>}
             </tbody>
           </table>
         </div>
@@ -185,13 +221,13 @@ export default function BankingCenter() {
           <table>
             <thead><tr><th>Account</th><th>Date</th><th>Opening</th><th>Closing</th><th>File</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {statements.map(s => (
+              {shownStatements.map(s => (
                 <tr key={s.id}>
                   <td>{accName(s.bankAccountId)}</td><td>{s.statementDate}</td><td>{fc(s.openingBalance)}</td><td>{fc(s.closingBalance)}</td><td>{s.fileReference || '—'}</td><td>{badge(s.status)}</td>
                   <td><button className="btn-xs btn-ghost" onClick={() => { setTab('reconcile'); openRecon(s.id); }}>Reconcile</button></td>
                 </tr>
               ))}
-              {!statements.length && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No statements imported yet</td></tr>}
+              {!shownStatements.length && <tr><td colSpan={7} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>No statements imported yet</td></tr>}
             </tbody>
           </table>
         </div>
@@ -209,12 +245,13 @@ export default function BankingCenter() {
           </div>
         ) : (
           <>
+            {recon.needsLedgerAccount && <p>Link this bank account to an asset ledger account in Banking → Accounts before matching.</p>}
             <div className="stat-grid-4" style={{ marginBottom: 14 }}>
               <div className="stat-tile"><div className="stat-lbl">Lines</div><div className="stat-val">{recon.summary.totalLines}</div></div>
               <div className="stat-tile"><div className="stat-lbl">Reconciled</div><div className="stat-val">{recon.summary.reconciledLines}</div></div>
               <div className="stat-tile"><div className="stat-lbl">Open Amount</div><div className="stat-val">{fc(recon.summary.openAmount)}</div></div>
               <div className="stat-tile" style={{ display: 'flex', alignItems: 'center' }}>
-                <button className="btn-primary-alt" disabled={busy} onClick={() => reconAction({ action: 'auto_match', statementId: recon.statement.id })}>Auto-Match</button>
+                <button className="btn-primary-alt" disabled={busy || recon.needsLedgerAccount} onClick={() => reconAction({ action: 'auto_match', statementId: recon.statement.id })}>Auto-Match</button>
               </div>
             </div>
             <div className="table-wrap">
@@ -231,8 +268,8 @@ export default function BankingCenter() {
                         ) : (
                           <select className="form-select" style={{ maxWidth: 260 }} value="" onChange={e => e.target.value && reconAction({ action: 'match', statementId: recon.statement.id, lineId: l.id, entryId: e.target.value })}>
                             <option value="">Select journal…</option>
-                            {recon.availableEntries.filter(e => !e.alreadyMatched).map(e => (
-                              <option key={e.id} value={e.id}>{e.entryNo} · {e.date} · {fc(e.totalDebit)}</option>
+                            {recon.availableEntries.filter(e => !e.alreadyMatched && e.movement === Math.round((l.credit - l.debit) * 100)).map(e => (
+                              <option key={e.id} value={e.id}>{e.entryNo} · {e.date} · {fc(Math.abs(e.movement) / 100)}</option>
                             ))}
                           </select>
                         )}
@@ -250,22 +287,32 @@ export default function BankingCenter() {
       {/* ── Modals ─────────────────────────────────────────────────────────── */}
       {accForm && (
         <div className="modal-overlay" onClick={() => setAccForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="card-title" style={{ marginBottom: 14 }}>New Bank Account</div>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()}>
+            <div className="card-title" style={{ marginBottom: 14 }}>{accForm.id ? `Link ledger account for ${accForm.name}` : 'New Bank Account'}</div>
+            {!accForm.id && <>
             <div className="form-group"><label className="form-label">Name *</label><input className="form-input" value={accForm.name} onChange={e => setAccForm({ ...accForm, name: e.target.value })} /></div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Bank</label><input className="form-input" value={accForm.bankName} onChange={e => setAccForm({ ...accForm, bankName: e.target.value })} /></div>
               <div className="form-group"><label className="form-label">Account #</label><input className="form-input" value={accForm.accountNumber} onChange={e => setAccForm({ ...accForm, accountNumber: e.target.value })} /></div>
             </div>
-            <div className="form-group"><label className="form-label">Opening Balance</label><input type="number" className="form-input" value={accForm.openingBalance} onChange={e => setAccForm({ ...accForm, openingBalance: Number(e.target.value) })} /></div>
-            <div className="form-actions"><button className="btn-cancel" onClick={() => setAccForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveAccount}>Save</button></div>
+            <div className="form-group"><label className="form-label">Bank opening balance (reference)</label><input type="number" className="form-input" value={accForm.openingBalance} onChange={e => setAccForm({ ...accForm, openingBalance: Number(e.target.value) })} />
+              <small>Post the verified ledger opening balance separately using a balanced journal.</small>
+            </div>
+            </>}
+            <div className="form-group"><label className="form-label" htmlFor="bank-gl-account">Ledger account *</label>
+              <select id="bank-gl-account" className="form-select" value={accForm.glAccountId} onChange={e => setAccForm({ ...accForm, glAccountId: e.target.value })}>
+                <option value="">Select asset account</option>
+                {ledger.map(a => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+              </select>
+            </div>
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions"><button className="btn-cancel" onClick={() => setAccForm(null)}>Cancel</button><button className="btn-submit" disabled={busy} onClick={saveAccount}>Save</button></div>
           </div>
         </div>
       )}
 
       {impForm && (
         <div className="modal-overlay" onClick={() => setImpForm(null)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
+          <div className="modal finance-entry-form" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
             <div className="card-title" style={{ marginBottom: 14 }}>Import Bank Statement</div>
             <div className="form-row">
               <div className="form-group"><label className="form-label">Account *</label>
@@ -275,8 +322,12 @@ export default function BankingCenter() {
               </div>
               <div className="form-group"><label className="form-label">Statement Date</label><input type="date" className="form-input" value={impForm.statementDate} onChange={e => setImpForm({ ...impForm, statementDate: e.target.value })} /></div>
             </div>
+            <div className="form-row">
+              <div className="form-group"><label className="form-label" htmlFor="statement-opening">Statement opening balance</label><input id="statement-opening" type="number" step="0.01" className="form-input" value={impForm.openingBalance} onChange={e => setImpForm({ ...impForm, openingBalance: e.target.value })} /></div>
+              <div className="form-group"><label className="form-label" htmlFor="statement-closing">Statement closing balance</label><input id="statement-closing" type="number" step="0.01" className="form-input" value={impForm.closingBalance} onChange={e => setImpForm({ ...impForm, closingBalance: e.target.value })} /></div>
+            </div>
             <div className="form-group">
-              <label className="form-label">CSV file (columns: date, description, debit, credit, balance, reference)</label>
+              <label className="form-label">CSV file (date, description, debit for withdrawals, credit for deposits, balance, reference)</label>
               <input ref={fileRef} type="file" accept=".csv,text/csv" className="form-input" onChange={e => { const f = e.target.files?.[0]; if (f) handleCsv(f); }} />
             </div>
             {impForm.lines.length > 0 && (
@@ -291,7 +342,7 @@ export default function BankingCenter() {
                 </table>
               </div>
             )}
-            <div className="form-actions">
+            {msg && <p className="finance-form-message" role="status">{msg}</p>}<div className="form-actions">
               <button className="btn-cancel" onClick={() => setImpForm(null)}>Cancel</button>
               <button className="btn-submit" disabled={busy || !impForm.lines.length} onClick={importStatement}>Import {impForm.lines.length} lines</button>
             </div>

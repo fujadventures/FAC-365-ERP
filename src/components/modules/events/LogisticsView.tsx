@@ -81,7 +81,7 @@ export default function LogisticsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Logistics</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Deliveries, transport, site access and setup scheduling.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Deliveries, transport, site access and setup scheduling.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -116,16 +116,16 @@ export default function LogisticsView() {
           const list = ds.rows.filter(l => l.status === s && (!eventFilter || l.eventId === eventFilter));
           return (
             <div key={s} className="card" style={{ padding: 8, minHeight: 80 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, fontWeight: 700, marginBottom: 5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, marginBottom: 5 }}>
                 <span>{s}</span><span className="badge badge-gray">{list.length}</span>
               </div>
               {list.slice(0, 3).map(l => (
-                <div key={l.id} style={{ fontSize: 9.5, padding: '3px 4px', marginBottom: 3, background: 'var(--card-2)', borderRadius: 4 }}>
+                <div key={l.id} style={{ fontSize: 12, padding: '3px 4px', marginBottom: 3, background: 'var(--card-2)', borderRadius: 6 }}>
                   <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.type}: {l.description}</div>
                   <div style={{ color: 'var(--text-sub)' }}>{l.scheduledDate} {l.scheduledTime}</div>
                 </div>
               ))}
-              {list.length === 0 && <div style={{ fontSize: 9, color: 'var(--text-muted)' }}>—</div>}
+              {list.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>—</div>}
             </div>
           );
         })}
@@ -148,17 +148,17 @@ export default function LogisticsView() {
                   <td style={tdStyle}>{l.description}</td>
                   <td style={tdStyle}>{l.eventTitle || eventTitle(l.eventId)}</td>
                   <td style={tdStyle}>{l.scheduledDate || '—'} {l.scheduledTime || ''}</td>
-                  <td style={tdStyle}>{l.contactPerson || '—'}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{l.contactPhone || ''}</div></td>
+                  <td style={tdStyle}>{l.contactPerson || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{l.contactPhone || ''}</div></td>
                   <td style={tdStyle}><EvBadge s={l.status} /></td>
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                       {l.status !== 'Completed' && l.status !== 'Cancelled' && (
-                        <select className="form-select" style={{ fontSize: 10, padding: '2px 4px', width: 'auto' }} value={l.status} onChange={e => advance(l, e.target.value)}>
+                        <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 'auto' }} value={l.status} onChange={e => advance(l, e.target.value)}>
                           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       )}
-                      <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(l as unknown as Record<string, unknown>)}>Edit</button>
-                      {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => remove(l)}>Delete</button>}
+                      <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(l as unknown as Record<string, unknown>)}>Edit</button>
+                      {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => remove(l)}>Delete</button>}
                     </div>
                   </td>
                 </tr>

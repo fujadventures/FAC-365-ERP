@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
-import { rows, num, str, newId, today, nowIso, type BankStatementRow, type StatementLineRow } from '@/lib/finance-store';
+import { rows, num, str, newId, today, nowIso, type BankAccountRow, type BankStatementRow, type StatementLineRow, type SqlJsDatabase } from '@/lib/finance-store';
+import { round2 } from '@/lib/accounting';
 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
@@ -71,7 +72,7 @@ function parseStatementCsv(csv: string): StatementLineInput[] | { error: string 
     let credit = numAt(cells, iCredit);
     if (!debit && !credit && iAmount >= 0) {
       const amt = numAt(cells, iAmount);
-      if (amt > 0) debit = amt; else credit = Math.abs(amt);
+      if (amt > 0) credit = amt; else debit = Math.abs(amt);
     }
     lines.push({
       date,
@@ -90,6 +91,7 @@ export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
+  let transaction: SqlJsDatabase | undefined;
   try {
     const body = await req.json();
     if (!body.bankAccountId) {
@@ -97,6 +99,9 @@ export async function POST(req: NextRequest) {
     }
 
     const db = await getDb();
+    if (!rows<BankAccountRow>(db, 'bank_accounts').some(account => account.id === body.bankAccountId)) {
+      return NextResponse.json({ error: 'Bank account not found.' }, { status: 404 });
+    }
     const now = nowIso();
 
     // Parse before writing anything so a bad CSV never leaves a partial import.
@@ -123,26 +128,43 @@ export async function POST(req: NextRequest) {
       status: 'Imported',
     };
 
-    upsert(db, 'bank_statements', statement);
-
-    for (const line of inputLines) {
-      upsert(db, 'statement_lines', {
+    const lines = inputLines.map(line => ({
         id: newId('STML'),
         statementId: statement.id,
         date: String(line.date || statement.statementDate),
         description: String(line.description || ''),
-        debit: num(line.debit),
-        credit: num(line.credit),
+        debit: round2(Number(line.debit || 0)),
+        credit: round2(Number(line.credit || 0)),
         balance: num(line.balance),
         reference: String(line.reference || ''),
         reconciled: 0,
         matchedEntryId: '',
-      });
+    }));
+    if (!lines.length || lines.some(line => !Number.isFinite(Date.parse(line.date)) ||
+      !Number.isFinite(line.debit) || !Number.isFinite(line.credit) || line.debit < 0 || line.credit < 0 ||
+      (line.debit > 0) === (line.credit > 0))) {
+      return NextResponse.json({ error: 'Each statement line needs a date and one positive withdrawal or deposit.' }, { status: 400 });
+    }
+    const supplied = (balance: unknown) => balance != null && balance !== '';
+    if (supplied(body.openingBalance) && supplied(body.closingBalance)) {
+      const movement = lines.reduce((sum, line) => sum + line.credit - line.debit, 0);
+      if (round2(Number(body.openingBalance) + movement) !== round2(Number(body.closingBalance))) {
+        return NextResponse.json({ error: 'Statement opening balance plus deposits less withdrawals must equal the closing balance.' }, { status: 400 });
+      }
+    }
+    db.run('BEGIN');
+    transaction = db;
+    if (!upsert(db, 'bank_statements', statement)) throw new Error('Could not save the statement');
+    for (const line of lines) {
+      if (!upsert(db, 'statement_lines', line)) throw new Error('Could not save a statement line');
     }
 
+    db.run('COMMIT');
+    transaction = undefined;
     saveDb();
     return NextResponse.json({ success: true, statement }, { status: 201 });
   } catch {
+    transaction?.run('ROLLBACK');
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 }

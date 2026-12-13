@@ -153,10 +153,9 @@ export default function ContractorsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Contractors & Suppliers</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Assignments reuse the ERP supplier register; compliance, insurance and performance are tracked against live work.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Assignments reuse the ERP supplier register; compliance, insurance and performance are tracked against live work.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('contractor-assignments', rows, a => ({ Assignment: a.assignmentNo, Contractor: a.contractorName, Destination: a.destName, Service: a.serviceCategory, WorkOrder: a.workOrderNo, Rate: toNum(a.agreedRate), Status: a.status, Rating: a.qualityRating, Compliance: a.complianceStatus }))}>Export CSV</button>
           <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Assignment</button>
         </div>
       </div>
@@ -192,24 +191,24 @@ export default function ContractorsView() {
             </Toolbar>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Assignment', 'Contractor', 'Destination', 'Service', 'Work order', 'Rate', 'Dates', 'Rating', 'Compliance', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Assignment', 'Contractor', 'Destination', 'Service', 'Work order', 'Rate', 'Dates', 'Rating', 'Compliance', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {paged.map(a => {
                     const comp = complianceFor(a.contractorName);
                     return (
-                      <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(a)}>
-                        <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{a.assignmentNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{a.assignedDate}</div></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{a.contractorName}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{a.destName}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{a.serviceCategory}</td>
-                        <td style={{ padding: 6, fontSize: 10.5 }}>{a.workOrderNo || '—'}</td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(a.agreedRate))}</td>
-                        <td style={{ padding: 6, fontSize: 10.5 }}>{a.startDate || '—'}<div style={{ color: 'var(--text-sub)' }}>{a.endDate || ''}</div></td>
-                        <td style={{ padding: 6, fontSize: 11 }}>{toNum(a.qualityRating) ? `${a.qualityRating}/5` : '—'}</td>
-                        <td style={{ padding: 6, fontSize: 10.5 }}>
+                      <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(a)}>
+                        <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.assignmentNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.assignedDate}</div></td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{a.contractorName}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{a.destName}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{a.serviceCategory}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{a.workOrderNo || '—'}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(a.agreedRate))}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{a.startDate || '—'}<div style={{ color: 'var(--text-sub)' }}>{a.endDate || ''}</div></td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{toNum(a.qualityRating) ? `${a.qualityRating}/5` : '—'}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>
                           {a.complianceStatus || '—'}
-                          {comp.expired.length > 0 && <div style={{ color: '#A32A22', fontSize: 9 }}>insurance expired</div>}
-                          {!comp.expired.length && comp.expiring.length > 0 && <div style={{ color: '#B45309', fontSize: 9 }}>{comp.expiring.length} expiring</div>}
+                          {comp.expired.length > 0 && <div style={{ color: 'var(--fac-danger)', fontSize: 12 }}>insurance expired</div>}
+                          {!comp.expired.length && comp.expiring.length > 0 && <div style={{ color: '#B45309', fontSize: 12 }}>{comp.expiring.length} expiring</div>}
                         </td>
                         <td style={{ padding: 6 }}><EvBadge s={a.status} /></td>
                         <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
@@ -232,24 +231,24 @@ export default function ContractorsView() {
         {tab === 'directory' && (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>{['Supplier / contractor', 'Assignments', 'Open', 'Completed', 'Rework', 'Total value', 'Avg. rating', 'Last assignment', 'Compliance', 'Status'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Supplier / contractor', 'Assignments', 'Open', 'Completed', 'Rework', 'Total value', 'Avg. rating', 'Last assignment', 'Compliance', 'Status'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
               <tbody>
                 {directory.map(s => {
                   const comp = complianceFor(s.name);
                   const rating = s.ratings.length ? Math.round((s.ratings.reduce((a, b) => a + b, 0) / s.ratings.length) * 10) / 10 : 0;
                   const status = comp.expired.length ? 'Suspended' : s.rework ? 'Pending Approval' : 'Active';
                   return (
-                    <tr key={s.name} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{s.name}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>reused supplier register</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.assignments}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.open}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.completed}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: s.rework ? '#A32A22' : undefined }}>{s.rework}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(s.totalValue)}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{rating ? `${rating}/5` : '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{s.last || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>
-                        {comp.expired.length ? <span style={{ color: '#A32A22' }}>Insurance expired</span>
+                    <tr key={s.name} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{s.name}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>reused supplier register</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.assignments}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.open}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.completed}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: s.rework ? '#A32A22' : undefined }}>{s.rework}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(s.totalValue)}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{rating ? `${rating}/5` : '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{s.last || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>
+                        {comp.expired.length ? <span style={{ color: 'var(--fac-danger)' }}>Insurance expired</span>
                           : comp.expiring.length ? <span style={{ color: '#B45309' }}>{comp.expiring.length} document(s) expiring</span>
                             : comp.docs ? <span style={{ color: '#2E6B4F' }}>Compliant documents on file</span>
                               : <span style={{ color: 'var(--text-sub)' }}>No compliance documents</span>}
@@ -269,22 +268,22 @@ export default function ContractorsView() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 10 }}>
         <Panel title="Compliance & insurance watchlist">
           {directory.map(s => ({ s, c: complianceFor(s.name) })).filter(x => x.c.expired.length || x.c.expiring.length).map(({ s, c }) => (
-            <div key={s.name} style={{ fontSize: 10.5, padding: '3px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div key={s.name} style={{ fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
               <strong>{s.name}</strong>
-              {c.expired.map(x => <div key={x.id} style={{ color: '#A32A22' }}>{x.category} expired {x.expiryDate}</div>)}
+              {c.expired.map(x => <div key={x.id} style={{ color: 'var(--fac-danger)' }}>{x.category} expired {x.expiryDate}</div>)}
               {c.expiring.map(x => <div key={x.id} style={{ color: '#B45309' }}>{x.category} expires {x.expiryDate}</div>)}
             </div>
           ))}
-          {!directory.some(s => { const c = complianceFor(s.name); return c.expired.length || c.expiring.length; }) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No compliance expiries detected. Register insurance and contract documents against the contractor name in Documents.</div>}
+          {!directory.some(s => { const c = complianceFor(s.name); return c.expired.length || c.expiring.length; }) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No compliance expiries detected. Register insurance and contract documents against the contractor name in Documents.</div>}
         </Panel>
         <Panel title="Rework register">
           {rework.map(a => (
-            <div key={a.id} style={{ display: 'flex', gap: 6, fontSize: 10.5, padding: '3px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
-              <span style={{ flex: 1 }}>{a.contractorName} · {a.serviceCategory}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{a.destName} · {a.assignmentNo}</div></span>
+            <div key={a.id} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
+              <span style={{ flex: 1 }}>{a.contractorName} · {a.serviceCategory}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.destName} · {a.assignmentNo}</div></span>
               <button className="btn-sm" onClick={() => setComplete(a)}>Re-assess</button>
             </div>
           ))}
-          {!rework.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No rework outstanding.</div>}
+          {!rework.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No rework outstanding.</div>}
         </Panel>
       </div>
 
@@ -301,14 +300,14 @@ export default function ContractorsView() {
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit assignment</button></>}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[['Contractor', detail.contractorName], ['Destination', detail.destName], ['Service', detail.serviceCategory], ['Work order', detail.workOrderNo || '—'], ['Agreed rate', formatMoney(toNum(detail.agreedRate))], ['Assigned', detail.assignedDate], ['Planned start', detail.startDate], ['Planned completion', detail.endDate], ['Completed', detail.completionTime], ['Quality rating', toNum(detail.qualityRating) ? `${detail.qualityRating}/5` : '—'], ['Compliance', detail.complianceStatus], ['Status', detail.status]].map(([k, v]) => (
-              <div key={k}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>
+              <div key={k}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>
             ))}
           </div>
           <Panel title="Audit trail">
             {d.auditLog.rows.filter(a => a.entityId === detail.id).map(a => (
-              <div key={a.id} style={{ fontSize: 10.5, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
+              <div key={a.id} style={{ fontSize: 12, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
             ))}
-            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries.</div>}
+            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries.</div>}
           </Panel>
         </Modal>
       )}

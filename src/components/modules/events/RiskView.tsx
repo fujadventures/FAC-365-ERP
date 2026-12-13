@@ -115,7 +115,7 @@ export default function RiskView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Risk Register</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>5×5 likelihood / impact assessment with mitigation and review history.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>5×5 likelihood / impact assessment with mitigation and review history.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -138,7 +138,7 @@ export default function RiskView() {
         <Kpi label="Mitigated" value={ds.rows.filter(r => r.status === 'Mitigated').length} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 340px', gap: 12, marginBottom: 12 }}>
+      <div className="split-panel" style={{ ['--rail']: '340px', marginBottom: 12 } as React.CSSProperties}>
         <div className="table-wrap">
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -152,18 +152,18 @@ export default function RiskView() {
                 {rows.map(r => (
                   <tr key={r.id}>
                     <td style={tdStyle}><strong>{r.riskNo}</strong></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => setDetail(r)}>{r.description}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{r.category}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => setDetail(r)}>{r.description}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.category}</div></td>
                     <td style={tdStyle}>{r.eventTitle || eventTitle(r.eventId)}</td>
                     <td style={tdStyle}>{r.likelihood} × {r.impact}</td>
                     <td style={tdStyle}><strong style={{ color: riskSeverityColor(r.severity) }}>{r.riskScore}</strong></td>
                     <td style={tdStyle}><EvBadge s={r.severity} color={`badge-${r.severity === 'Critical' || r.severity === 'High' ? 'red' : r.severity === 'Medium' ? 'gold' : 'green'}`} /></td>
-                    <td style={tdStyle}>{r.owner || '—'}{r.targetDate ? <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>by {r.targetDate}</div> : null}</td>
+                    <td style={tdStyle}>{r.owner || '—'}{r.targetDate ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>by {r.targetDate}</div> : null}</td>
                     <td style={tdStyle}><EvBadge s={r.status} /></td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        {r.status === 'Open' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => changeStatus(r, 'Mitigated')}>Mitigate</button>}
-                        {r.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => changeStatus(r, 'Closed')}>Close</button>}
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setDetail(r)}>View</button>
+                        {r.status === 'Open' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => changeStatus(r, 'Mitigated')}>Mitigate</button>}
+                        {r.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => changeStatus(r, 'Closed')}>Close</button>}
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setDetail(r)}>View</button>
                       </div>
                     </td>
                   </tr>
@@ -175,7 +175,7 @@ export default function RiskView() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Panel title="5 × 5 risk matrix" action={`${open.length} open`}>
-            <div style={{ display: 'grid', gridTemplateColumns: '52px repeat(5,1fr)', gap: 3, fontSize: 8.5 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '52px repeat(5, minmax(44px, 1fr))', gap: 3, fontSize: 12, overflowX: 'auto' }}>
               <div />
               {RISK_IMPACT.map(i => <div key={i} style={{ textAlign: 'center', fontWeight: 700, color: 'var(--text-sub)' }}>{i.slice(0, 4)}</div>)}
               {[...RISK_LIKELIHOOD].reverse().map((l) => {
@@ -188,8 +188,8 @@ export default function RiskView() {
                       const n = matrix[li][ii];
                       return (
                         <div key={imp} title={`${l} × ${imp} — score ${(li + 1) * (ii + 1)}`} style={{
-                          height: 32, borderRadius: 4, background: cellColor(li, ii), opacity: n > 0 ? 1 : 0.28,
-                          color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 11,
+                          height: 32, borderRadius: 6, background: cellColor(li, ii), opacity: n > 0 ? 1 : 0.28,
+                          color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12,
                         }}>{n > 0 ? n : ''}</div>
                       );
                     })}
@@ -197,11 +197,11 @@ export default function RiskView() {
                 );
               })}
             </div>
-            <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 6 }}>Rows: likelihood · Columns: impact · cells show open risk count.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>Rows: likelihood · Columns: impact · cells show open risk count.</div>
           </Panel>
           <Panel title="Top open risks">
-            {open.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No open risks.</div> : open.slice(0, 6).map(r => (
-              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10.5, marginBottom: 4, cursor: 'pointer' }} onClick={() => setDetail(r)}>
+            {open.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No open risks.</div> : open.slice(0, 6).map(r => (
+              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 12, marginBottom: 4, cursor: 'pointer' }} onClick={() => setDetail(r)}>
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.riskNo} · {r.description}</span>
                 <strong style={{ color: riskSeverityColor(r.severity) }}>{r.riskScore}</strong>
               </div>
@@ -223,7 +223,7 @@ export default function RiskView() {
           <option value="">All categories</option>
           {RISK_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} risk(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} risk(s)</span>
       </Toolbar>
 
       {detail && (
@@ -234,7 +234,7 @@ export default function RiskView() {
               <button className="btn-sm" onClick={() => setDetail(null)}>✕</button>
             </div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><EvBadge s={detail.severity} /><EvBadge s={detail.status} /><EvBadge s={detail.category} /></div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
               <div><strong>Event</strong><br />{detail.eventTitle || eventTitle(detail.eventId)}</div>
               <div><strong>Score</strong><br />{detail.riskScore} ({detail.likelihood} × {detail.impact})</div>
               <div><strong>Owner</strong><br />{detail.owner || '—'}</div>
@@ -244,9 +244,9 @@ export default function RiskView() {
               <div style={{ gridColumn: '1 / -1' }}><strong>Residual risk</strong><br />{detail.residualRisk || '—'}</div>
             </div>
             <div style={{ marginTop: 10 }}>
-              <strong style={{ fontSize: 11 }}>Review history</strong>
-              {(detail.reviewHistory || []).length === 0 ? <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No reviews yet.</div> : (
-                <ul style={{ fontSize: 10.5, margin: '4px 0 0 16px', color: 'var(--text-sub)' }}>
+              <strong style={{ fontSize: 12 }}>Review history</strong>
+              {(detail.reviewHistory || []).length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No reviews yet.</div> : (
+                <ul style={{ fontSize: 12, margin: '4px 0 0 16px', color: 'var(--text-sub)' }}>
                   {detail.reviewHistory.map((h, i) => <li key={i}>{h}</li>)}
                 </ul>
               )}

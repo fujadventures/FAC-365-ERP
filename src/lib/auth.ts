@@ -1,3 +1,4 @@
+import {departmentApiDenial} from '@/lib/access-policy';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { resolveSystemUser } from './user-auth';
@@ -12,14 +13,19 @@ let _ephemeralSecret: string | null = null;
 
 function getSecret(): string {
   const secret = process.env.TOKEN_SECRET;
-  if (!secret) {
-    if (!_ephemeralSecret) {
-      console.warn('TOKEN_SECRET not set — using random ephemeral secret.');
-      _ephemeralSecret = crypto.randomBytes(32).toString('hex');
-    }
-    return _ephemeralSecret;
+  if (secret) return secret;
+  /* Production must not fall back to a per-process secret: every restart would
+     silently sign everybody out, and two workers would reject each other's
+     tokens with no clue why. Development keeps the fallback so a fresh clone
+     still runs. */
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('TOKEN_SECRET is not set. Sessions cannot be issued without it - copy .env.example to .env.local and set a fixed secret.');
   }
-  return secret;
+  if (!_ephemeralSecret) {
+    console.warn('TOKEN_SECRET not set — using random ephemeral secret (development only).');
+    _ephemeralSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return _ephemeralSecret;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -163,6 +169,9 @@ export async function authenticate(
   if (!user || user.status !== 'Active') {
     return NextResponse.json({ error: 'User not found or inactive' }, { status: 401 });
   }
+
+  const departmentDenial=departmentApiDenial(user,path);
+  if(departmentDenial)return NextResponse.json({error:departmentDenial},{status:403});
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return NextResponse.json({ error: 'Forbidden: insufficient permissions' }, { status: 403 });

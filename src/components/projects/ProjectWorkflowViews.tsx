@@ -1,11 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import {
   DEFAULT_WORKFLOW, normalizeConfig, projectRolesForUser, availableActions,
   currentStageId, STAGE_LABELS,
 } from '@/lib/project-workflow';
+import { apiJson } from '@/lib/api-client';
+import ModuleHeader from '@/components/ui/ModuleHeader';
+import type { WorkflowAction } from '@/lib/project-workflow';
 import type { Project, ProjectWorkflowConfig } from '@/types';
 import ProjectApprovalPanel, { WorkflowStageStrip } from '@/components/projects/ProjectApprovalPanel';
 
@@ -75,7 +78,7 @@ export function MyTasksView() {
               <div style={{ fontSize: 12, ...muted }}>{pname} · due {t.dueDate || '—'}</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {overdue && <span style={{ fontSize: 11, fontWeight: 700, color: '#C53030' }}>Overdue</span>}
+              {overdue && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-danger)' }}>Overdue</span>}
               <span style={{ fontSize: 12 }}>{t.status}</span>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{t.progress || 0}%</span>
             </div>
@@ -90,7 +93,7 @@ export function MyTasksView() {
 export function PendingApprovalsView({ config, threshold }: ViewProps) {
   const { ctx, roles, name } = useActor();
   const cfg = normalizeConfig(config || DEFAULT_WORKFLOW);
-  const actor = { name, role: ctx.currentUser?.role || '', dept: ctx.currentUser?.dept || '', roles };
+  const actor = { name, username: ctx.currentUser?.username, role: ctx.currentUser?.role || '', dept: ctx.currentUser?.dept || '', roles };
   const pending = ctx.projects.filter(p => availableActions({ project: p, actor, config: cfg, threshold }).length > 0
     && !['draft', 'completed', 'cancelled'].includes(currentStageId(p)));
   if (!pending.length) return <Empty text="Nothing is waiting on you." />;
@@ -117,14 +120,14 @@ export function PendingApprovalsView({ config, threshold }: ViewProps) {
 }
 
 /* ──────────────────────── Activity & Audit ──────────────────────── */
-export function ActivityAuditView() {
+export function ActivityAuditView({ projectId = '' }: { projectId?: string }) {
   const { ctx } = useActor();
   const [tab, setTab] = useState<'reviews' | 'activity' | 'audit'>('reviews');
   const projName = (id: string) => ctx.projects.find(p => p.id === id)?.name || id;
 
-  const reviews = ctx.projectReviews;
-  const activity = ctx.projectActivity;
-  const audit = ctx.auditLogs.filter(a => (a.module || '').startsWith('project'));
+  const reviews = ctx.projectReviews.filter(row => !projectId || row.projectId === projectId);
+  const activity = ctx.projectActivity.filter(row => !projectId || row.projectId === projectId);
+  const audit = ctx.auditLogs.filter(a => (a.module || '').startsWith('project') && !projectId);
 
   const rowStyle: React.CSSProperties = { ...card, padding: '8px 12px', fontSize: 12.5 };
 
@@ -178,4 +181,47 @@ export function ActivityAuditView() {
 export function projectStageLabel(p: Project): string {
   const id = currentStageId(p);
   return STAGE_LABELS[id] || id;
+}
+
+
+type ReviewQueueItem = { project: Project & { procurementNotes?: string }; actions: WorkflowAction[] };
+
+export function AssignedProjectApprovals() {
+  const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try { setQueue(await apiJson<ReviewQueueItem[]>('/api/projects/review')); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load project approvals.'); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  return (
+    <div className="module-content">
+      <ModuleHeader moduleId="projects-approvals" />
+      <div className="page-action-bar">
+        <h2 className="page-action-title">Project Approvals</h2>
+        <button className="btn-sm" disabled={loading} onClick={() => void refresh()}>Refresh</button>
+      </div>
+      {error ? <p role="alert">{error}</p> : loading ? <p role="status">Loading project approvals…</p> :
+        queue.length === 0 ? <Empty text="Nothing is waiting on you." /> :
+        queue.map(({ project, actions }) => (
+          <article key={project.id} style={{ ...card, marginBottom: 12 }}>
+            <h3>{project.name}</h3>
+            <p>{project.dept} · Submitted by {project.submittedBy || '—'}</p>
+            <p>Estimated budget {project.currency || 'AED'} {Number(project.estimatedBudget || project.budget || 0).toLocaleString()}</p>
+            {project.objectives && <p>{project.objectives}</p>}
+            {project.fundingSource && <p>Funding source · {project.fundingSource}</p>}
+            {project.costType && <p>Cost type · {project.costType}</p>}
+            {project.budgetBreakdown && <p>Budget breakdown · {project.budgetBreakdown}</p>}
+            {project.procurementNotes && <p>Procurement · {project.procurementNotes}</p>}
+            {project.strategicAlignment && <p>Strategic alignment · {project.strategicAlignment}</p>}
+            <ProjectApprovalPanel project={project} reviewActions={actions} onUpdated={() => void refresh()} />
+          </article>
+        ))}
+    </div>
+  );
 }

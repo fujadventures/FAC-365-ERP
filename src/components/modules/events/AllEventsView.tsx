@@ -87,23 +87,23 @@ function ApprovalTrail({ event, approvals }: {
       : event.approvalStatus === 'Pending Review' ? 1
         : 0;
   return <Panel title="Approval workflow" action={`${approvals.length} decision(s)`}>
-    <div style={{ fontSize: 11, color: 'var(--muted)', margin: '0 0 6px' }}>
+    <div style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 6px' }}>
       Current stage: <strong>{eventStageName(event)}</strong>
     </div>
     <ol style={{ display: 'flex', flexWrap: 'wrap', gap: 6, listStyle: 'none', margin: '0 0 8px', padding: 0 }}>
       {CHAIN.map((label, position) => <li key={label} style={{
-        fontSize: 10, padding: '3px 8px', borderRadius: 10,
+        fontSize: 12, padding: '3px 8px', borderRadius: 10,
         background: position < reached ? 'rgba(0,81,114,0.10)' : position === reached ? 'var(--accent-lt)' : 'var(--input-bg)',
         color: position === reached ? 'var(--desert-sunset)' : 'var(--text-sub)',
         fontWeight: position === reached ? 700 : 400,
       }}>{label}</li>)}
     </ol>
-    {!approvals.length && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+    {!approvals.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
       {event.approvalStatus === 'Not Submitted'
         ? 'Not submitted yet - submit the event to start the chain.'
         : `Awaiting the ${stage || 'Marketing'} decision.`}
     </div>}
-    {approvals.map(row => <div key={row.id} style={{ borderBottom: '1px solid var(--border)', padding: '5px 0', fontSize: 11 }}>
+    {approvals.map(row => <div key={row.id} style={{ borderBottom: '1px solid var(--border)', padding: '5px 0', fontSize: 12 }}>
       <EvBadge s={row.decision} /> <strong>{row.approver}</strong>
       {row.approverRole ? ` (${row.approverRole})` : ''} · {row.timestamp}
       {row.comments && <div style={{ color: 'var(--text-sub)' }}>“{row.comments}”</div>}
@@ -334,7 +334,7 @@ export default function AllEventsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>{ctx.selectedEventId ? 'Event Overview' : 'Event Portfolio'}</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Full event lifecycle — create, approve, plan, execute and close. {pendingApprovalCount > 0 ? `${pendingApprovalCount} awaiting approval.` : 'No events awaiting approval.'}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Full event lifecycle — create, approve, plan, execute and close. {pendingApprovalCount > 0 ? `${pendingApprovalCount} awaiting approval.` : 'No events awaiting approval.'}</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -370,10 +370,10 @@ export default function AllEventsView() {
           <option value="">All types</option>
           {EVENT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
         </select>
-        <label style={{ fontSize: 11, display: 'flex', gap: 5, alignItems: 'center' }}>
+        <label style={{ fontSize: 12, display: 'flex', gap: 5, alignItems: 'center' }}>
           <input type="checkbox" checked={includeDeleted} onChange={e => setIncludeDeleted(e.target.checked)} /> Include deleted
         </label>
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} record(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} record(s)</span>
       </Toolbar>
 
       </>}
@@ -384,7 +384,7 @@ export default function AllEventsView() {
             {stages.map(stage => {
               const stageEvents = rows.filter(event => (event.status || 'Unassigned') === stage);
               if (!stageEvents.length) return null;
-              return <section key={stage} aria-label={stage} style={{ flex: '0 0 235px', padding: 10, border: '1px solid var(--border)', borderRadius: 8 }}>
+              return <section key={stage} aria-label={stage} style={{ flex: '0 0 235px', padding: 10, border: '1px solid var(--border)', borderRadius: 10 }}>
                 <h3>{stage} ({stageEvents.length})</h3>
                 {stageEvents.map(event => (
                   <button type="button" key={event.id} className="btn-sm btn-outline"
@@ -420,17 +420,17 @@ export default function AllEventsView() {
                           ctx.openEvent?.(e.id);
                         }}>{e.title}</button>
                       : <div style={{ fontWeight: 600 }}>{e.title}</div>}
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{e.category}{e.dept ? ` · ${e.dept}` : ''}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.category}{e.dept ? ` · ${e.dept}` : ''}</div>
                   </td>
                   <td style={tdStyle}>{e.type}</td>
-                  <td style={tdStyle}>{e.startDate || '—'}{e.endDate && e.endDate !== e.startDate ? <><br /><span style={{ fontSize: 10, color: 'var(--text-sub)' }}>to {e.endDate}</span></> : null}</td>
+                  <td style={tdStyle}>{e.startDate || '—'}{e.endDate && e.endDate !== e.startDate ? <><br /><span style={{ fontSize: 12, color: 'var(--text-sub)' }}>to {e.endDate}</span></> : null}</td>
                   <td style={tdStyle}>{e.venue || '—'}</td>
                   <td style={tdStyle}><span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: eventStatusColor(e.status) }} /><EvBadge s={e.status} /></span></td>
                   <td style={tdStyle}>
                     <EvBadge s={e.approvalStatus || 'Not Submitted'} />
                     {/* Marketing has said yes; the money is still being prepared. */}
                     {e.approvalStatus === 'Pending Review' && e.approvalStage && e.approvalStage !== 'Marketing Review'
-                      ? <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{e.approvalStage}</div> : null}
+                      ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.approvalStage}</div> : null}
                   </td>
                   <td style={tdStyle}>{formatMoney(Number(e.budget) || 0)}</td>
                   <td style={tdStyle}>{e.eventManager || '—'}</td>
@@ -465,7 +465,7 @@ export default function AllEventsView() {
             <EvBadge s={detail.status} /><EvBadge s={detail.approvalStatus || 'Not Submitted'} /><EvBadge s={detail.priority || 'Medium'} />
             {detail.softDeleted ? <span className="badge badge-red">Deleted</span> : null}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 8, fontSize: 11, marginBottom: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 8, fontSize: 12, marginBottom: 12 }}>
             <div style={{ gridColumn: '1 / -1' }}>{!detail.softDeleted && <EventOverviewFinanceCards eventId={detail.id} />}</div>
             <div><strong>Type</strong><br />{detail.type} / {detail.category}</div>
             <div><strong>Dates</strong><br />{detail.startDate} {detail.startTime} → {detail.endDate} {detail.endTime}</div>
@@ -480,7 +480,7 @@ export default function AllEventsView() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Panel title="Description & objectives">{detail.description || '—'}<br /><br /><strong>Objectives:</strong> {detail.objectives || '—'}</Panel>
             <Panel title="Operational summary">
-              <div style={{ fontSize: 11, lineHeight: 1.7 }}>
+              <div style={{ fontSize: 12, lineHeight: 1.7 }}>
                 <div>Tasks: {tasks.rows.filter(t => t.eventId === detail.id).length} ({tasks.rows.filter(t => t.eventId === detail.id && t.status === 'Completed').length} completed)</div>
                 <div>Milestones: {milestones.rows.filter(m => m.eventId === detail.id).length}</div>
                 <div>Budget lines: {budgets.rows.filter(b => b.eventId === detail.id).length}</div>
@@ -505,11 +505,11 @@ export default function AllEventsView() {
             {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review' && (
               ctx.canDecideEvent(detail.createdBy || detail.eventManager) ? (
                 <>
-                  <button className="btn-submit" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
-                  <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
+                  <button className="btn-submit" style={{ fontSize: 12 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
+                  <button className="btn-danger" style={{ fontSize: 12 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
                   <button className="btn-sm" style={{ background: 'var(--accent-lt)', color: 'var(--desert-sunset)' }} onClick={() => setDecisionFor({ ev: detail, action: 'Returned for Revision' })}>Return for revision</button>
                 </>
-              ) : <span style={{ fontSize: 11, color: 'var(--text-sub)', alignSelf: 'center' }}>
+              ) : <span style={{ fontSize: 12, color: 'var(--text-sub)', alignSelf: 'center' }}>
                 {ctx.canApproveEvent ? 'You submitted this event - the Marketing Manager decides on it.'
                   : 'Awaiting the Marketing Manager’s decision.'}
               </span>
@@ -545,7 +545,7 @@ export default function AllEventsView() {
             <button className="btn-cancel" onClick={() => { setDecisionFor(null); setComment(''); }}>Cancel</button>
             <button className={decisionFor.action === 'Rejected' ? 'btn-danger' : 'btn-submit'} onClick={() => applyDecision(decisionFor.ev, decisionFor.action)}>Confirm {decisionFor.action}</button>
           </>}>
-          <p style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 0 }}>
+          <p style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 0 }}>
             Segregation of duties is enforced server-side — you cannot decide on a record you created or own.
           </p>
           <label className="form-label">Comments</label>

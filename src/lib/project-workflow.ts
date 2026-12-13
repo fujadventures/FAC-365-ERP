@@ -1,4 +1,5 @@
-﻿import type {
+import { inDepartment, normalizeAccess } from '@/lib/access-policy';
+import type {
   Project,
   ProjectRole,
   ProjectWorkflowStage,
@@ -8,14 +9,14 @@
 } from '@/types';
 
 /**
- * Project approval workflow engine (isomorphic â€” shared by the browser UI and
+ * Project approval workflow engine (isomorphic — shared by the browser UI and
  * the server guard route). Pure functions only: given a project, an actor and
  * an action, it decides whether the transition is legal and what the next
  * stage/status should be. It never touches the database or the DOM.
  *
  * Lifecycle:
- *   Draft â†’ Submitted â†’ [Dept Manager] â†’ [Finance] â†’ [Strategic] â†’ [Final]
- *         â†’ Approved â†’ Planned â†’ In Progress â†’ Closure Review â†’ Completed
+ *   Draft → Submitted → [Dept Manager] → [Finance] → [Strategic] → [Final]
+ *         → Approved → Planned → In Progress → Closure Review → Completed
  *   plus Returned for Correction / Resubmitted / Rejected / On Hold / Cancelled.
  */
 
@@ -50,8 +51,8 @@ export function projectRolesForUser(user: {
   if (user.role === 'Super Admin') return [...ALL_ROLES];
   const set = new Set<ProjectRole>(['team-member', 'project-creator']);
   if (user.role === 'Manager') { set.add('dept-manager'); set.add('project-manager'); }
-  if (user.dept === 'Finance') set.add('finance-reviewer');
-  if (user.dept === 'Strategy') set.add('strategic-reviewer');
+  if (inDepartment(user, 'Finance')) set.add('finance-reviewer');
+  if (inDepartment(user, 'Strategy', 'Strategy & Innovation')) set.add('strategic-reviewer');
   if (user.dept === 'Projects') { set.add('project-manager'); set.add('dept-manager'); }
   if (user.dept === 'Management') set.add('final-approver');
   return [...set];
@@ -211,7 +212,7 @@ export function statusForStage(stageId: string): string {
 export type WorkflowAction =
   | 'Submit' | 'Resubmit' | 'Approve' | 'Reject' | 'Return' | 'Request Clarification'
   | 'Hold' | 'Resume' | 'Cancel' | 'Start Planning' | 'Start Execution'
-  | 'Submit Closure' | 'Approve Closure'
+  | 'Submit Closure' | 'Approve Closure' | 'Return Closure'
   | 'Delegate' | 'Reassign' | 'Escalate'
   | 'Submit Budget Increase' | 'Approve Budget Increase' | 'Reject Budget Increase';
 
@@ -256,6 +257,32 @@ function step(p: {
   };
 }
 
+/**
+ * The Finance answer for one project: has the budget been checked against a real
+ * Finance bucket, verified, and released so the project may start? Supplied by the
+ * caller (the guard route reads the database); never optimistic by default.
+ */
+export interface ProjectBudgetGate {
+  released: boolean;
+  /** AED ceiling released by Finance. */
+  ceiling: number;
+  /** The project's own approved budget, so a short ceiling can be named. */
+  requested: number;
+  blockers: string[];
+}
+
+export const UNRELEASED_BUDGET: ProjectBudgetGate = {
+  released: false, ceiling: 0, requested: 0,
+  blockers: ['Finance has not checked this project against a Finance budget.'],
+};
+
+const MONEY_ACTION = 'Open the project Budget screen so Finance can check it against a real budget, verify it and release the ceiling.';
+
+/** True when the configured workflow routes this project through Finance. */
+export function requiresFinanceGate(config: ProjectWorkflowConfig, project: Partial<Project>, threshold = 0): boolean {
+  return requiredStages(config, project, threshold).some(stage => stage.id === 'finance');
+}
+
 export interface ApplyActionInput {
   project: Partial<Project>;
   action: WorkflowAction;
@@ -269,6 +296,8 @@ export interface ApplyActionInput {
   slaDays?: number;
   /** F3: amount requested for Submit Budget Increase. */
   amount?: number;
+  /** Finance money gate; an absent gate blocks approval and execution. */
+  budgetGate?: ProjectBudgetGate;
 }
 
 /** F1: the governance fields a project must have before it can be submitted. */
@@ -347,11 +376,14 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
   const { action, actor, reason = '', comment = '', delegateTo = '', slaDays = 0, amount = NaN } = input;
   const config = normalizeConfig(input.config || DEFAULT_WORKFLOW);
   const threshold = Number(input.threshold) || 0;
+  // Fail closed: a caller that has not read the Finance state gets blockers.
+  const moneyGate = input.budgetGate || UNRELEASED_BUDGET;
   const p = input.project;
   const stageId = currentStageId(p);
   const stageName = STAGE_LABELS[stageId] || stageId;
   const isAdmin = actor.roles.includes('project-admin');
   const isManagerish = actor.roles.includes('project-manager') || isAdmin;
+  const isOwner = !!p.pm && [actor.username, actor.name].map(normalizeAccess).includes(normalizeAccess(p.pm));
   const fromStatus = statusForStage(stageId);
 
   // Cannot act on a cancelled/completed project except admin re-open paths.
@@ -372,7 +404,7 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
       if (!(actor.roles.includes('project-creator') || isManagerish)) {
         return fail('You do not have permission to submit this project.', p);
       }
-      // F1: submission preconditions â€” the full governance record must be complete.
+      // F1: submission preconditions — the full governance record must be complete.
       const missing = submissionReadiness(p);
       if (missing.length) {
         return fail(`Complete the project brief before submission. Missing: ${missing.join(', ')}.`, p);
@@ -380,7 +412,7 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
       const due = slaDays > 0 ? addDays(slaDays) : undefined;
       const gate = firstStage(p, config, threshold);
       if (!gate) {
-        // No approval gates configured â†’ straight to Approved (baseline locked).
+        // No approval gates configured → straight to Approved (baseline locked).
         return {
           ok: true, toStage: 'approved', toStatus: statusForStage('approved'), nextApprover: undefined,
           patch: {
@@ -416,7 +448,7 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
         return fail('Separation of duties: you cannot approve your own submission.', p);
       }
       if (actor.name === (p.pm || '') && !isAdmin && actor.roles.includes('dept-manager')) {
-        // A project manager reviewing their own project â€” blocked unless admin.
+        // A project manager reviewing their own project — blocked unless admin.
         return fail('Separation of duties: the project manager cannot approve their own project.', p);
       }
       // F3: Finance must see a complete budget/procurement record before approving.
@@ -424,6 +456,11 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
         const fMissing = financeReadiness(p);
         if (fMissing.length) {
           return fail(`Finance review incomplete. Provide: ${fMissing.join(', ')}.`, p);
+        }
+        // The budget has to be checked against real Finance funds, verified and
+        // released before this stage can say yes.
+        if (!moneyGate.released || moneyGate.blockers.length) {
+          return fail(`Finance budget check incomplete: ${moneyGate.blockers.join(' ')} ${MONEY_ACTION}`, p);
         }
       }
       const next = nextStageAfter(stageId, p, config, threshold);
@@ -480,7 +517,7 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
       const isGateApprover = gate && actor.roles.includes(gate.approverRole as ProjectRole);
       if (!isGateApprover && !isAdmin) return fail('You are not the authorized reviewer for this stage.', p);
       if (!comment.trim()) return fail('Please enter the clarification you need.', p);
-      // Stage does not change â€” the request is recorded against the current gate.
+      // Stage does not change — the request is recorded against the current gate.
       return {
         ok: true, toStage: stageId, toStatus: fromStatus, nextApprover: gate?.approverRole,
         patch: {},
@@ -521,7 +558,7 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
     }
 
     case 'Start Planning': {
-      if (!isManagerish) return fail('Only a project manager/administrator can start planning.', p);
+      if (!isManagerish && !isOwner) return fail('Only the project owner or a project manager can start planning.', p);
       if (stageId !== 'approved') return fail('The project must be approved before planning starts.', p);
       if (!p.pm) return fail('Assign a project manager before moving to planning.', p);
       const toStatus = statusForStage('planned');
@@ -533,8 +570,13 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
     }
 
     case 'Start Execution': {
-      if (!isManagerish) return fail('Only a project manager/administrator can start execution.', p);
+      if (!isManagerish && !isOwner) return fail('Only the project owner or a project manager can start execution.', p);
       if (stageId !== 'planned') return fail('The project must be planned before execution starts.', p);
+      // Only projects Finance actually reviews are held to a released ceiling;
+      // a low-budget project skips the finance stage and is not gated on money.
+      if (requiresFinanceGate(config, p, threshold) && (!moneyGate.released || moneyGate.blockers.length)) {
+        return fail(`The project cannot start: ${moneyGate.blockers.join(' ')} ${MONEY_ACTION}`, p);
+      }
       const toStatus = statusForStage('in-progress');
       return {
         ok: true, toStage: 'in-progress', toStatus, nextApprover: undefined,
@@ -544,13 +586,26 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
     }
 
     case 'Submit Closure': {
-      if (!isManagerish) return fail('Only a project manager/administrator can submit for closure.', p);
+      if (!isManagerish && !isOwner) return fail('Only the project owner or a project manager can submit for closure.', p);
       if (stageId !== 'in-progress') return fail('Only an in-progress project can be submitted for closure.', p);
       const toStatus = statusForStage('closure');
       return {
         ok: true, toStage: 'closure', toStatus, nextApprover: 'final-approver',
         patch: { workflowStage: 'closure', status: toStatus, currentApprover: 'final-approver', closureNote: comment },
         step: step({ stage: 'closure', stageName: STAGE_LABELS.closure, action, actor, comment, fromStatus, toStatus }),
+      };
+    }
+
+    case 'Return Closure': {
+      if (!(actor.roles.includes('final-approver') || isAdmin) || stageId !== 'closure') {
+        return fail('Only the final approver can return a pending closure.', p);
+      }
+      if (!reason.trim()) return fail('Enter the reason for returning the closure.', p);
+      const toStatus = statusForStage('in-progress');
+      return {
+        ok: true, toStage: 'in-progress', toStatus,
+        patch: { workflowStage: 'in-progress', status: toStatus, actualEndDate: '', currentApprover: '' },
+        step: step({ stage: 'closure', stageName: STAGE_LABELS.closure, action, actor, reason, comment, fromStatus, toStatus }),
       };
     }
 
@@ -709,6 +764,24 @@ export function isEditable(stageId: string): boolean {
  * Mirrors the guard conditions in `applyAction` so the UI only offers legal
  * actions (the server re-validates regardless).
  */
+const DECISION_ACTIONS: WorkflowAction[] = ['Approve', 'Reject', 'Return', 'Request Clarification'];
+
+export function projectReviewerActions(project: Partial<Project>, actor: Actor, config: ProjectWorkflowConfig, crossDepartment = false): WorkflowAction[] {
+  const stageId = currentStageId(project);
+  if (project.status === 'On Hold' || !APPROVAL_STAGE_IDS.includes(stageId)) return [];
+  if (actor.roles.includes('project-admin')) return DECISION_ACTIONS;
+  const stage = stageById(config, stageId);
+  if (!stage || !actor.roles.includes(stage.approverRole as ProjectRole)) return [];
+  const departmentReview = stage.approverRole === 'dept-manager' && normalizeAccess(actor.dept) === normalizeAccess(project.dept);
+  if (crossDepartment && !departmentReview && !['finance-reviewer', 'strategic-reviewer'].includes(stage.approverRole)) return [];
+  const identities = [actor.username, actor.name].map(normalizeAccess).filter(Boolean);
+  const assigned = normalizeAccess(project.delegatedTo || project.assignedApprover);
+  if (assigned && !identities.includes(assigned)) return [];
+  if (project.submittedBy && identities.includes(normalizeAccess(project.submittedBy))) return [];
+  if (stage.approverRole === 'dept-manager' && identities.includes(normalizeAccess(project.pm))) return [];
+  return DECISION_ACTIONS;
+}
+
 export function availableActions(input: {
   project: Partial<Project>;
   actor: Actor;
@@ -721,9 +794,9 @@ export function availableActions(input: {
   const stageId = currentStageId(p);
   const isAdmin = actor.roles.includes('project-admin');
   const isManagerish = actor.roles.includes('project-manager') || isAdmin;
+  const isOwner = !!p.pm && [actor.username, actor.name].map(normalizeAccess).includes(normalizeAccess(p.pm));
   const stage = stageById(config, stageId);
   const isGateApprover = Boolean(stage && actor.roles.includes(stage.approverRole as ProjectRole));
-  const ownSubmission = Boolean(p.submittedBy) && p.submittedBy === actor.name;
   const onHold = p.status === statusForStage('on-hold');
   const out: WorkflowAction[] = [];
 
@@ -733,9 +806,7 @@ export function availableActions(input: {
     }
   }
   if (APPROVAL_STAGE_IDS.includes(stageId) && !onHold) {
-    if ((isGateApprover || isAdmin) && !(ownSubmission && !isAdmin)) {
-      out.push('Approve', 'Reject', 'Return', 'Request Clarification');
-    }
+    out.push(...projectReviewerActions(p, actor, config));
     if ((isGateApprover || isManagerish || isAdmin)) out.push('Delegate');
     if (isManagerish || isAdmin || isApprovalOverdue(p)) out.push('Reassign', 'Escalate');
   }
@@ -749,16 +820,16 @@ export function availableActions(input: {
       out.push('Approve Budget Increase', 'Reject Budget Increase');
     }
   }
-  if (stageId === 'approved' && isManagerish) out.push('Start Planning');
-  if (stageId === 'planned' && isManagerish) out.push('Start Execution');
-  if (stageId === 'in-progress' && isManagerish) out.push('Submit Closure');
-  if (stageId === 'closure' && (actor.roles.includes('final-approver') || isAdmin)) out.push('Approve Closure');
+  if (stageId === 'approved' && (isManagerish || isOwner)) out.push('Start Planning');
+  if (stageId === 'planned' && (isManagerish || isOwner)) out.push('Start Execution');
+  if (stageId === 'in-progress' && (isManagerish || isOwner)) out.push('Submit Closure');
+  if (stageId === 'closure' && (actor.roles.includes('final-approver') || isAdmin)) out.push('Approve Closure', 'Return Closure');
   return out;
 }
 
 /** Actions that require the actor to supply a reason. */
 export function actionRequiresReason(action: WorkflowAction): boolean {
-  return action === 'Reject' || action === 'Return' || action === 'Cancel' || action === 'Hold';
+  return action === 'Reject' || action === 'Return' || action === 'Cancel' || action === 'Hold' || action === 'Return Closure';
 }
 
 /* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ project number + validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */

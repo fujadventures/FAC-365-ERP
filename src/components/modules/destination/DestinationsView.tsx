@@ -18,8 +18,8 @@ type ProfileTab = typeof PROFILE_TABS[number];
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 8 }}>
-      <div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
-      <div style={{ fontSize: 11.5 }}>{value || '—'}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</div>
+      <div style={{ fontSize: 12 }}>{value || '—'}</div>
     </div>
   );
 }
@@ -210,7 +210,7 @@ export default function DestinationsView() {
   const tableHead = (
     <tr>
       {['Code', 'Name', 'Category', 'Region', 'Status', 'Condition', 'Manager', 'Open risks', 'Next maintenance', ''].map(h => (
-        <th key={h} style={{ padding: '8px 10px', fontSize: 10, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</th>
+        <th key={h} style={{ padding: '8px 10px', fontSize: 12, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{h}</th>
       ))}
     </tr>
   );
@@ -220,7 +220,7 @@ export default function DestinationsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Destination Registry</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Complete location profiles, operational status, hierarchy and maintenance history.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Complete location profiles, operational status, hierarchy and maintenance history.</div>
         </div>
         <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Destination</button>
       </div>
@@ -240,7 +240,7 @@ export default function DestinationsView() {
             <option value="">All statuses</option>
             {DESTINATION_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <span style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{filtered.length} destination{filtered.length === 1 ? '' : 's'}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{filtered.length} destination{filtered.length === 1 ? '' : 's'}</span>
         </Toolbar>
 
         <div style={{ overflowX: 'auto' }}>
@@ -248,16 +248,16 @@ export default function DestinationsView() {
             <thead>{tableHead}</thead>
             <tbody>
               {paged.map(row => (
-                <tr key={row.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => openProfile(row)}>
-                  <td style={{ padding: '8px 10px', fontSize: 11, fontWeight: 600 }}>{row.destNo}</td>
-                  <td style={{ padding: '8px 10px', fontSize: 11 }}>{row.name}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{row.address}</div></td>
-                  <td style={{ padding: '8px 10px', fontSize: 11 }}>{row.category}</td>
-                  <td style={{ padding: '8px 10px', fontSize: 11 }}>{row.region}</td>
+                <tr key={row.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => openProfile(row)}>
+                  <td style={{ padding: '8px 10px', fontSize: 12, fontWeight: 600 }}>{row.destNo}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12 }}>{row.name}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{row.address}</div></td>
+                  <td style={{ padding: '8px 10px', fontSize: 12 }}>{row.category}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12 }}>{row.region}</td>
                   <td style={{ padding: '8px 10px' }}><EvBadge s={row.status} /></td>
-                  <td style={{ padding: '8px 10px', fontSize: 11, color: conditionColor(row.condition) }}>{row.condition}</td>
-                  <td style={{ padding: '8px 10px', fontSize: 11 }}>{row.manager || '—'}</td>
-                  <td style={{ padding: '8px 10px', fontSize: 11, color: toNum(row.openRisks) > 0 ? '#A32A22' : undefined }}>{row.openRisks || 0}</td>
-                  <td style={{ padding: '8px 10px', fontSize: 11 }}>{row.nextMaintenance || '—'}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12, color: conditionColor(row.condition) }}>{row.condition}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12 }}>{row.manager || '—'}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12, color: toNum(row.openRisks) > 0 ? '#A32A22' : undefined }}>{row.openRisks || 0}</td>
+                  <td style={{ padding: '8px 10px', fontSize: 12 }}>{row.nextMaintenance || '—'}</td>
                   <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     <button className="btn-sm" onClick={() => openProfile(row)}>Profile</button>{' '}
                     <button className="btn-sm" onClick={() => setForm({ mode: 'edit', row })}>Edit</button>{' '}
@@ -283,11 +283,11 @@ export default function DestinationsView() {
           footer={<><button className="btn-cancel" onClick={() => setProfile(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: profile }); setProfile(null); }}>Edit destination</button></>}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
             <EvBadge s={profile.status} />
-            <span style={{ fontSize: 10.5 }}>{profile.category} · {profile.region} · {profile.condition} condition</span>
-            {toNum(profile.openRisks) > 0 && <span className="badge badge-red" style={{ fontSize: 9 }}>{profile.openRisks} open risks</span>}
-            <span style={{ marginLeft: 'auto', fontSize: 10.5, color: 'var(--text-sub)' }}>Last inspection {profile.lastInspection || '—'} · Next maintenance {profile.nextMaintenance || '—'}</span>
+            <span style={{ fontSize: 12 }}>{profile.category} · {profile.region} · {profile.condition} condition</span>
+            {toNum(profile.openRisks) > 0 && <span className="badge badge-red" style={{ fontSize: 12 }}>{profile.openRisks} open risks</span>}
+            <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-sub)' }}>Last inspection {profile.lastInspection || '—'} · Next maintenance {profile.nextMaintenance || '—'}</span>
           </div>
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', borderBottom: '1px solid var(--border-color, #e2e8f0)', paddingBottom: 8, marginBottom: 10 }}>
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', borderBottom: '1px solid var(--border-color, var(--fac-line))', paddingBottom: 8, marginBottom: 10 }}>
             {PROFILE_TABS.map(t => (
               <button key={t} className="btn-sm" style={{ background: profileTab === t ? 'var(--primary, #006B97)' : undefined, color: profileTab === t ? '#fff' : undefined }} onClick={() => setProfileTab(t)}>{t}</button>
             ))}
@@ -313,21 +313,21 @@ export default function DestinationsView() {
               </div>
               <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8 }}>
                 <Panel title="Maintenance position">
-                  <div style={{ fontSize: 11 }}>{profileRows.wos.filter(w => !['Closed', 'Cancelled'].includes(w.status)).length} open work orders</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{profileRows.requests.filter(r => !['Converted', 'Cancelled', 'Rejected'].includes(r.status)).length} open requests</div>
-                  <div style={{ fontSize: 11, marginTop: 4 }}>Cumulative {formatMoney(profileRows.costs.reduce((s, c) => s + toNum(c.amount), 0))}</div>
+                  <div style={{ fontSize: 12 }}>{profileRows.wos.filter(w => !['Closed', 'Cancelled'].includes(w.status)).length} open work orders</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{profileRows.requests.filter(r => !['Converted', 'Cancelled', 'Rejected'].includes(r.status)).length} open requests</div>
+                  <div style={{ fontSize: 12, marginTop: 4 }}>Cumulative {formatMoney(profileRows.costs.reduce((s, c) => s + toNum(c.amount), 0))}</div>
                 </Panel>
                 <Panel title="Safety position">
-                  <div style={{ fontSize: 11 }}>{profileRows.warnings.filter(w => !['Closed', 'Resolved', 'Rejected'].includes(w.status)).length} open warnings</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{profileRows.incidents.filter(i => i.status !== 'Closed').length} unresolved incidents</div>
+                  <div style={{ fontSize: 12 }}>{profileRows.warnings.filter(w => !['Closed', 'Resolved', 'Rejected'].includes(w.status)).length} open warnings</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{profileRows.incidents.filter(i => i.status !== 'Closed').length} unresolved incidents</div>
                 </Panel>
                 <Panel title="Inspection position">
-                  <div style={{ fontSize: 11 }}>{profileRows.inspections.filter(i => ['Fail', 'Needs Attention'].includes(i.result)).length} failed / attention</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{profileRows.inspections.length} inspections recorded</div>
+                  <div style={{ fontSize: 12 }}>{profileRows.inspections.filter(i => ['Fail', 'Needs Attention'].includes(i.result)).length} failed / attention</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{profileRows.inspections.length} inspections recorded</div>
                 </Panel>
                 <Panel title="Finance position">
-                  <div style={{ fontSize: 11 }}>{formatMoney(profileRows.budgets.reduce((s, b) => s + toNum(b.revised || b.planned), 0))} budget</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{formatMoney(profileRows.costs.reduce((s, c) => s + toNum(c.amount), 0))} actual cost</div>
+                  <div style={{ fontSize: 12 }}>{formatMoney(profileRows.budgets.reduce((s, b) => s + toNum(b.revised || b.planned), 0))} budget</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{formatMoney(profileRows.costs.reduce((s, c) => s + toNum(c.amount), 0))} actual cost</div>
                 </Panel>
               </div>
             </div>
@@ -348,12 +348,12 @@ export default function DestinationsView() {
                   <div>
                     <div style={{ fontSize: 30 }}>📍</div>
                     <div style={{ fontSize: 12, fontWeight: 600 }}>{profile.latitude}, {profile.longitude}</div>
-                    <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginTop: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
                       Stored coordinates. External map tiles are not embedded to keep the ERP offline-capable.
                     </div>
                     <a className="btn-sm" style={{ display: 'inline-block', marginTop: 8 }} href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(profile.latitude)}&mlon=${encodeURIComponent(profile.longitude)}#map=14/${encodeURIComponent(profile.latitude)}/${encodeURIComponent(profile.longitude)}`} target="_blank" rel="noreferrer">Open map</a>
                   </div>
-                ) : <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No coordinates stored for this destination. Edit the profile to add latitude and longitude.</div>}
+                ) : <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No coordinates stored for this destination. Edit the profile to add latitude and longitude.</div>}
               </div>
             </div>
           )}
@@ -361,108 +361,108 @@ export default function DestinationsView() {
           {profileTab === 'Zones & Facilities' && (
             <div>
               <Panel title={`Zones (${profileRows.zones.length})`} action={<button className="btn-sm" onClick={() => setQuick('zone')}>+ Add zone</button>}>
-                <table style={{ width: '100%' }}><thead><tr>{['Code', 'Zone', 'Type', 'Capacity', 'Status'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-                  <tbody>{profileRows.zones.map(z => <tr key={z.id}><td style={{ fontSize: 11, padding: 4 }}>{z.zoneNo}</td><td style={{ fontSize: 11, padding: 4 }}>{z.name}</td><td style={{ fontSize: 11, padding: 4 }}>{z.type}</td><td style={{ fontSize: 11, padding: 4 }}>{z.capacity}</td><td style={{ padding: 4 }}><EvBadge s={z.status} /></td></tr>)}
-                    {!profileRows.zones.length && <tr><td colSpan={5} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: 8 }}>No zones recorded.</td></tr>}</tbody></table>
+                <table style={{ width: '100%' }}><thead><tr>{['Code', 'Zone', 'Type', 'Capacity', 'Status'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+                  <tbody>{profileRows.zones.map(z => <tr key={z.id}><td style={{ fontSize: 12, padding: 4 }}>{z.zoneNo}</td><td style={{ fontSize: 12, padding: 4 }}>{z.name}</td><td style={{ fontSize: 12, padding: 4 }}>{z.type}</td><td style={{ fontSize: 12, padding: 4 }}>{z.capacity}</td><td style={{ padding: 4 }}><EvBadge s={z.status} /></td></tr>)}
+                    {!profileRows.zones.length && <tr><td colSpan={5} style={{ fontSize: 12, color: 'var(--text-sub)', padding: 8 }}>No zones recorded.</td></tr>}</tbody></table>
               </Panel>
               <div style={{ height: 10 }} />
               <Panel title={`Facilities (${profileRows.facilities.length})`} action={<button className="btn-sm" onClick={() => setQuick('facility')}>+ Add facility</button>}>
-                <table style={{ width: '100%' }}><thead><tr>{['Code', 'Facility', 'Type', 'Zone', 'Condition', 'Next service'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-                  <tbody>{profileRows.facilities.map(f => <tr key={f.id}><td style={{ fontSize: 11, padding: 4 }}>{f.facilityNo}</td><td style={{ fontSize: 11, padding: 4 }}>{f.name}</td><td style={{ fontSize: 11, padding: 4 }}>{f.type}</td><td style={{ fontSize: 11, padding: 4 }}>{d.zones.rows.find(z => z.id === f.zoneId)?.name || '—'}</td><td style={{ fontSize: 11, padding: 4, color: conditionColor(f.condition) }}>{f.condition}</td><td style={{ fontSize: 11, padding: 4 }}>{f.nextService || '—'}</td></tr>)}
-                    {!profileRows.facilities.length && <tr><td colSpan={6} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: 8 }}>No facilities recorded.</td></tr>}</tbody></table>
+                <table style={{ width: '100%' }}><thead><tr>{['Code', 'Facility', 'Type', 'Zone', 'Condition', 'Next service'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+                  <tbody>{profileRows.facilities.map(f => <tr key={f.id}><td style={{ fontSize: 12, padding: 4 }}>{f.facilityNo}</td><td style={{ fontSize: 12, padding: 4 }}>{f.name}</td><td style={{ fontSize: 12, padding: 4 }}>{f.type}</td><td style={{ fontSize: 12, padding: 4 }}>{d.zones.rows.find(z => z.id === f.zoneId)?.name || '—'}</td><td style={{ fontSize: 12, padding: 4, color: conditionColor(f.condition) }}>{f.condition}</td><td style={{ fontSize: 12, padding: 4 }}>{f.nextService || '—'}</td></tr>)}
+                    {!profileRows.facilities.length && <tr><td colSpan={6} style={{ fontSize: 12, color: 'var(--text-sub)', padding: 8 }}>No facilities recorded.</td></tr>}</tbody></table>
               </Panel>
             </div>
           )}
 
           {profileTab === 'Assets' && (
             <Panel title={`Destination assets (${profileRows.assets.length})`} action={<button className="btn-sm" onClick={() => setQuick('asset')}>+ Add asset</button>}>
-              <table style={{ width: '100%' }}><thead><tr>{['Code', 'Asset', 'Category', 'Condition', 'Status', 'Replacement value'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-                <tbody>{profileRows.assets.map(a => <tr key={a.id}><td style={{ fontSize: 11, padding: 4 }}>{a.assetNo}</td><td style={{ fontSize: 11, padding: 4 }}>{a.name}</td><td style={{ fontSize: 11, padding: 4 }}>{a.category}</td><td style={{ fontSize: 11, padding: 4, color: conditionColor(a.condition) }}>{a.condition}</td><td style={{ padding: 4 }}><EvBadge s={a.status} /></td><td style={{ fontSize: 11, padding: 4 }}>{formatMoney(toNum(a.replacementValue))}</td></tr>)}
-                  {!profileRows.assets.length && <tr><td colSpan={6} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: 8 }}>No destination assets recorded.</td></tr>}</tbody></table>
+              <table style={{ width: '100%' }}><thead><tr>{['Code', 'Asset', 'Category', 'Condition', 'Status', 'Replacement value'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+                <tbody>{profileRows.assets.map(a => <tr key={a.id}><td style={{ fontSize: 12, padding: 4 }}>{a.assetNo}</td><td style={{ fontSize: 12, padding: 4 }}>{a.name}</td><td style={{ fontSize: 12, padding: 4 }}>{a.category}</td><td style={{ fontSize: 12, padding: 4, color: conditionColor(a.condition) }}>{a.condition}</td><td style={{ padding: 4 }}><EvBadge s={a.status} /></td><td style={{ fontSize: 12, padding: 4 }}>{formatMoney(toNum(a.replacementValue))}</td></tr>)}
+                  {!profileRows.assets.length && <tr><td colSpan={6} style={{ fontSize: 12, color: 'var(--text-sub)', padding: 8 }}>No destination assets recorded.</td></tr>}</tbody></table>
             </Panel>
           )}
 
           {profileTab === 'Maintenance History' && (
             <Panel title="Work order history" action={<button className="btn-sm" onClick={() => ctx.goto('maintenance')}>Open maintenance</button>}>
-              <table style={{ width: '100%' }}><thead><tr>{['WO', 'Scope', 'Assigned', 'Scheduled', 'Status', 'Actual cost'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-                <tbody>{profileRows.wos.map(w => <tr key={w.id}><td style={{ fontSize: 11, padding: 4 }}>{w.workOrderNo}</td><td style={{ fontSize: 11, padding: 4 }}>{String(w.scopeOfWork || '').slice(0, 60)}</td><td style={{ fontSize: 11, padding: 4 }}>{w.assignedTo}</td><td style={{ fontSize: 11, padding: 4 }}>{w.scheduledStart || '—'}</td><td style={{ padding: 4 }}><EvBadge s={w.status} /></td><td style={{ fontSize: 11, padding: 4 }}>{formatMoney(toNum(w.actualCost))}</td></tr>)}
-                  {!profileRows.wos.length && <tr><td colSpan={6} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: 8 }}>No work orders for this destination.</td></tr>}</tbody></table>
+              <table style={{ width: '100%' }}><thead><tr>{['WO', 'Scope', 'Assigned', 'Scheduled', 'Status', 'Actual cost'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+                <tbody>{profileRows.wos.map(w => <tr key={w.id}><td style={{ fontSize: 12, padding: 4 }}>{w.workOrderNo}</td><td style={{ fontSize: 12, padding: 4 }}>{String(w.scopeOfWork || '').slice(0, 60)}</td><td style={{ fontSize: 12, padding: 4 }}>{w.assignedTo}</td><td style={{ fontSize: 12, padding: 4 }}>{w.scheduledStart || '—'}</td><td style={{ padding: 4 }}><EvBadge s={w.status} /></td><td style={{ fontSize: 12, padding: 4 }}>{formatMoney(toNum(w.actualCost))}</td></tr>)}
+                  {!profileRows.wos.length && <tr><td colSpan={6} style={{ fontSize: 12, color: 'var(--text-sub)', padding: 8 }}>No work orders for this destination.</td></tr>}</tbody></table>
             </Panel>
           )}
 
           {profileTab === 'Maintenance Reports' && (
             <Panel title="Completion reports">
               {profileRows.wos.filter(w => w.completionReport || w.status === 'Closed').length ? profileRows.wos.filter(w => w.completionReport || w.status === 'Closed').map(w => (
-                <div key={w.id} style={{ borderBottom: '1px solid var(--border-color, #e2e8f0)', padding: '6px 0' }}>
-                  <div style={{ fontSize: 11, fontWeight: 600 }}>{w.workOrderNo} · {w.actualEnd || w.updatedDate}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{w.completionReport || w.technicalNotes || 'No narrative recorded.'}</div>
-                  <div style={{ fontSize: 10.5 }}>Actual {formatMoney(toNum(w.actualCost))} · Approved {formatMoney(toNum(w.approvedCost))}</div>
+                <div key={w.id} style={{ borderBottom: '1px solid var(--border-color, var(--fac-line))', padding: '6px 0' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600 }}>{w.workOrderNo} · {w.actualEnd || w.updatedDate}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{w.completionReport || w.technicalNotes || 'No narrative recorded.'}</div>
+                  <div style={{ fontSize: 12 }}>Actual {formatMoney(toNum(w.actualCost))} · Approved {formatMoney(toNum(w.approvedCost))}</div>
                 </div>
-              )) : <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No completed maintenance reports.</div>}
+              )) : <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No completed maintenance reports.</div>}
             </Panel>
           )}
 
           {profileTab === 'Modifications' && (
             <Panel title="Modification projects" action={<button className="btn-sm" onClick={() => ctx.goto('modifications')}>Open module</button>}>
-              {profileRows.mods.map(m => <div key={m.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{m.modNo} · {String(m.proposedWork || '').slice(0, 70)} <EvBadge s={m.status} /> <span style={{ color: 'var(--text-sub)' }}>{m.progress || 0}%</span></div>)}
-              {!profileRows.mods.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No modification projects.</div>}
+              {profileRows.mods.map(m => <div key={m.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{m.modNo} · {String(m.proposedWork || '').slice(0, 70)} <EvBadge s={m.status} /> <span style={{ color: 'var(--text-sub)' }}>{m.progress || 0}%</span></div>)}
+              {!profileRows.mods.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No modification projects.</div>}
             </Panel>
           )}
 
           {profileTab === 'Inspections' && (
             <Panel title="Inspection history" action={<button className="btn-sm" onClick={() => ctx.goto('inspections')}>Open module</button>}>
-              {profileRows.inspections.map(i => <div key={i.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{i.inspectionNo} · {i.inspectionType} · {i.inspectionDate} <EvBadge s={i.result} /></div>)}
-              {!profileRows.inspections.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No inspections recorded.</div>}
+              {profileRows.inspections.map(i => <div key={i.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{i.inspectionNo} · {i.inspectionType} · {i.inspectionDate} <EvBadge s={i.result} /></div>)}
+              {!profileRows.inspections.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No inspections recorded.</div>}
             </Panel>
           )}
 
           {profileTab === 'Rangers' && (
             <Panel title="Ranger assignments" action={<button className="btn-sm" onClick={() => ctx.goto('rangers')}>Open module</button>}>
-              {profileRows.assignments.map(a => <div key={a.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{a.assignmentNo} · {a.rangerName} · {a.type} · {a.scheduledDate} <EvBadge s={a.status} /></div>)}
-              {!profileRows.assignments.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No ranger assignments for this destination.</div>}
+              {profileRows.assignments.map(a => <div key={a.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{a.assignmentNo} · {a.rangerName} · {a.type} · {a.scheduledDate} <EvBadge s={a.status} /></div>)}
+              {!profileRows.assignments.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No ranger assignments for this destination.</div>}
             </Panel>
           )}
 
           {profileTab === 'Contractors' && (
             <Panel title="Contractor assignments" action={<button className="btn-sm" onClick={() => ctx.goto('contractors')}>Open module</button>}>
-              {profileRows.contractors.map(a => <div key={a.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{a.assignmentNo} · {a.contractorName} · {a.serviceCategory} · {formatMoney(toNum(a.agreedRate))} <EvBadge s={a.status} /></div>)}
-              {!profileRows.contractors.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No contractor assignments.</div>}
+              {profileRows.contractors.map(a => <div key={a.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{a.assignmentNo} · {a.contractorName} · {a.serviceCategory} · {formatMoney(toNum(a.agreedRate))} <EvBadge s={a.status} /></div>)}
+              {!profileRows.contractors.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No contractor assignments.</div>}
             </Panel>
           )}
 
           {profileTab === 'Budget & Charges' && (
             <div>
               <Panel title="Budget lines" action={<button className="btn-sm" onClick={() => ctx.goto('budget')}>Open budget</button>}>
-                {profileRows.budgets.map(b => <div key={b.id} style={{ fontSize: 11, padding: '4px 0', display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color, #e2e8f0)' }}><span style={{ flex: 1 }}>{b.budgetNo} · {b.category}</span><span>{formatMoney(toNum(b.revised || b.planned))}</span><EvBadge s={b.status} /></div>)}
-                {!profileRows.budgets.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No budget allocated.</div>}
+                {profileRows.budgets.map(b => <div key={b.id} style={{ fontSize: 12, padding: '4px 0', display: 'flex', gap: 8, borderBottom: '1px solid var(--border-color, var(--fac-line))' }}><span style={{ flex: 1 }}>{b.budgetNo} · {b.category}</span><span>{formatMoney(toNum(b.revised || b.planned))}</span><EvBadge s={b.status} /></div>)}
+                {!profileRows.budgets.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No budget allocated.</div>}
               </Panel>
               <div style={{ height: 8 }} />
               <Panel title="Costs and invoices" action={<button className="btn-sm" onClick={() => ctx.goto('finance')}>Open finance</button>}>
-                {profileRows.costs.map(c => <div key={c.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{c.costNo} · {c.category} · {formatMoney(toNum(c.amount))} <EvBadge s={c.paymentStatus} /></div>)}
-                {profileRows.invoices.map(i => <div key={i.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{i.invoiceNo} · {i.vendor} · {formatMoney(toNum(i.amount))} <EvBadge s={i.status} /></div>)}
-                {!profileRows.costs.length && !profileRows.invoices.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No charges recorded.</div>}
+                {profileRows.costs.map(c => <div key={c.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{c.costNo} · {c.category} · {formatMoney(toNum(c.amount))} <EvBadge s={c.paymentStatus} /></div>)}
+                {profileRows.invoices.map(i => <div key={i.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{i.invoiceNo} · {i.vendor} · {formatMoney(toNum(i.amount))} <EvBadge s={i.status} /></div>)}
+                {!profileRows.costs.length && !profileRows.invoices.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No charges recorded.</div>}
               </Panel>
             </div>
           )}
 
           {profileTab === 'Warnings & Safety' && (
             <Panel title="Safety warnings" action={<button className="btn-sm" onClick={() => ctx.goto('warnings')}>Open module</button>}>
-              {profileRows.warnings.map(w => <div key={w.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{w.warningNo} · {w.riskDescription} <EvBadge s={w.severity} /> <EvBadge s={w.status} /></div>)}
-              {!profileRows.warnings.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No warnings recorded.</div>}
+              {profileRows.warnings.map(w => <div key={w.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{w.warningNo} · {w.riskDescription} <EvBadge s={w.severity} /> <EvBadge s={w.status} /></div>)}
+              {!profileRows.warnings.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No warnings recorded.</div>}
             </Panel>
           )}
 
           {profileTab === 'Incidents' && (
             <Panel title="Incidents" action={<button className="btn-sm" onClick={() => ctx.goto('incidents')}>Open module</button>}>
-              {profileRows.incidents.map(i => <div key={i.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{i.incidentNo} · {i.type} · {i.dateTime} <EvBadge s={i.severity} /> <EvBadge s={i.status} /></div>)}
-              {!profileRows.incidents.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No incidents recorded.</div>}
+              {profileRows.incidents.map(i => <div key={i.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{i.incidentNo} · {i.type} · {i.dateTime} <EvBadge s={i.severity} /> <EvBadge s={i.status} /></div>)}
+              {!profileRows.incidents.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No incidents recorded.</div>}
             </Panel>
           )}
 
           {profileTab === 'Documents' && (
             <Panel title="Documents & photographs" action={<button className="btn-sm" onClick={() => ctx.goto('documents')}>Open module</button>}>
-              {profileRows.documents.map(doc => <div key={doc.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{doc.documentNo} · {doc.name} · {doc.category} {doc.expiryDate ? `· expires ${doc.expiryDate}` : ''}</div>)}
-              {!profileRows.documents.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No documents linked.</div>}
+              {profileRows.documents.map(doc => <div key={doc.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{doc.documentNo} · {doc.name} · {doc.category} {doc.expiryDate ? `· expires ${doc.expiryDate}` : ''}</div>)}
+              {!profileRows.documents.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No documents linked.</div>}
             </Panel>
           )}
 
@@ -474,15 +474,15 @@ export default function DestinationsView() {
                 ...profileRows.wos.filter(w => w.scheduledStart).map(w => ({ id: w.id, date: w.scheduledStart, label: `Work order ${w.workOrderNo}` })),
                 ...profileRows.mods.map(m => ({ id: m.id, date: m.completionDate || m.projectSchedule?.slice(0, 10) || '', label: `Modification ${m.modNo}` })),
               ].filter(x => x.date).sort((a, b) => String(a.date).localeCompare(String(b.date))).map(x => (
-                <div key={x.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>{x.date} · {x.label}</div>
+                <div key={x.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>{x.date} · {x.label}</div>
               ))}
             </Panel>
           )}
 
           {profileTab === 'Audit' && (
             <Panel title="Activity and audit history">
-              {profileRows.audit.map(a => <div key={a.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{a.details}</div></div>)}
-              {!profileRows.audit.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries for this destination yet.</div>}
+              {profileRows.audit.map(a => <div key={a.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.details}</div></div>)}
+              {!profileRows.audit.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries for this destination yet.</div>}
             </Panel>
           )}
         </Modal>

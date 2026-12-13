@@ -31,6 +31,9 @@ import {
   missingSubmissions, computeAnalytics,
 } from '@/lib/work-reports';
 import { DashboardMetric, DashboardPanel, DashboardSurface } from "@/components/ui/DashboardPrimitives";
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { filterByQuery } from '@/lib/search-filter';
 
 
 const DEPTS = [...new Set(EMPLOYEES.map(e => e.dept))].filter(Boolean).sort();
@@ -68,11 +71,11 @@ function Card({ label, value, color, bg, suffix, hint }: { label: string; value:
   return (
     <DashboardMetric className="kpi-card">
       <div data-metric-label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-        <div data-metric-label style={{ fontSize: 11, fontWeight: 500, color: '#8A8670' }}>{label}</div>
-        <div style={{ width: 28, height: 28, borderRadius: 7, background: bg, flexShrink: 0 }} />
+        <div data-metric-label style={{ fontSize: 12, fontWeight: 500, color: 'var(--fac-text-sub)' }}>{label}</div>
+        <div style={{ width: 28, height: 28, borderRadius: 6, background: bg, flexShrink: 0 }} />
       </div>
-      <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: '#3C3625', lineHeight: 1.1, fontFamily: "'Poppins',sans-serif" }}>{value}{suffix || ''}</div>
-      {hint && <div style={{ fontSize: 10, color: '#8A8670', marginTop: 4 }}>{hint}</div>}
+      <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: 'var(--fac-text)', lineHeight: 1.1 }}>{value}{suffix || ''}</div>
+      {hint && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>{hint}</div>}
     </DashboardMetric>
   );
 }
@@ -80,8 +83,8 @@ function Card({ label, value, color, bg, suffix, hint }: { label: string; value:
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <DashboardPanel className="panel">
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#3C3625', marginBottom: 4, fontFamily: "'Poppins',sans-serif" }}>{title}</div>
-      {subtitle && <div style={{ fontSize: 10, color: '#8A8670', marginBottom: 8 }}>{subtitle}</div>}
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>{title}</div>
+      {subtitle && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 8 }}>{subtitle}</div>}
       {children}
     </DashboardPanel>
   );
@@ -163,6 +166,20 @@ export default function MyWorkReports() {
       const mo = periodFor('monthly', d, tz);
       out.push({ offset: i, periodType: 'monthly', ...mo });
     }
+    for (let i = 0; i < 4; i++) {
+      const d = new Date();
+      d.setUTCDate(15);
+      d.setUTCMonth(d.getUTCMonth() - (i * 3));
+      const q = periodFor('quarterly', d, tz);
+      out.push({ offset: i, periodType: 'quarterly', ...q });
+    }
+    for (let i = 0; i < 3; i++) {
+      const d = new Date();
+      d.setUTCMonth(5);
+      d.setUTCFullYear(d.getUTCFullYear() - i);
+      const y = periodFor('yearly', d, tz);
+      out.push({ offset: i, periodType: 'yearly', ...y });
+    }
     return out;
   }, [config?.timezone]);
 
@@ -239,6 +256,10 @@ export default function MyWorkReports() {
   const [aManager, setAManager] = useState('');
   const [aType, setAType] = useState<'all' | WorkReportPeriodType>('all');
 
+  // ── action-line search (per view) ──────────────────────────────────────────
+  const [dashQuery, setDashQuery] = useState('');
+  const [aQuery, setAQuery] = useState('');
+
   // ── actions ────────────────────────────────────────────────────────────────
   const act = useCallback(async (report: EmployeeWorkReport, action: string, comment?: string) => {
     const updated = await apiJson<{ success: boolean; report: EmployeeWorkReport }>(`/api/work-reports/${report.id}/actions`, {
@@ -287,11 +308,19 @@ export default function MyWorkReports() {
   }, [refresh]);
 
   // ── derive open periods for overdue/missing analytics (server TZ) ──────────
+  // derive open periods for overdue/missing analytics (server TZ)
   const openPeriods = useMemo(() => {
     const tz = config?.timezone || 'Asia/Dubai';
     const w = periodFor('weekly', new Date(), tz);
     const m = periodFor('monthly', new Date(), tz);
-    return { weekly: { periodKey: w.periodKey, periodStart: w.periodStart }, monthly: { periodKey: m.periodKey, periodStart: m.periodStart } };
+    const q = periodFor('quarterly', new Date(), tz);
+    const y = periodFor('yearly', new Date(), tz);
+    return {
+      weekly: { periodKey: w.periodKey, periodStart: w.periodStart },
+      monthly: { periodKey: m.periodKey, periodStart: m.periodStart },
+      quarterly: { periodKey: q.periodKey, periodStart: q.periodStart },
+      yearly: { periodKey: y.periodKey, periodStart: y.periodStart },
+    };
   }, [config?.timezone]);
 
   const missing = useMemo(() => {
@@ -302,16 +331,16 @@ export default function MyWorkReports() {
   const overdueCount = useMemo(() => {
     if (!config) return 0;
     return missing.filter(m => {
-      const start = m.periodType === 'weekly' ? openPeriods.weekly.periodStart : openPeriods.monthly.periodStart;
-      return isOverdueFor(m.periodType, start, config, new Date());
+      const start = openPeriods[m.periodType as keyof typeof openPeriods]?.periodStart;
+      return !!start && isOverdueFor(m.periodType, start, config, new Date());
     }).length;
   }, [missing, config, openPeriods]);
 
   // ── filtered sets ───────────────────────────────────────────────────────────
+  /* The action line owns the text search, so it lands on the rows via
+     filterByQuery below rather than inside this memo. */
   const mgmtList = useMemo(() => {
     let list = [...reports];
-    const q = fSearch.trim().toLowerCase();
-    if (q) list = list.filter(r => [r.reportNo, r.empName, r.empId, r.empDept, r.periodLabel].some(v => String(v || '').toLowerCase().includes(q)));
     if (fStatus) list = list.filter(r => r.status === fStatus);
     if (fType) list = list.filter(r => r.periodType === fType);
     if (fDept) list = list.filter(r => r.empDept === fDept);
@@ -319,7 +348,7 @@ export default function MyWorkReports() {
     if (fFrom) list = list.filter(r => r.periodStart >= fFrom);
     if (fTo) list = list.filter(r => r.periodStart <= fTo);
     return list;
-  }, [reports, fSearch, fStatus, fType, fDept, fManager, fFrom, fTo]);
+  }, [reports, fStatus, fType, fDept, fManager, fFrom, fTo]);
 
   const myReports = useMemo(() =>
     reports.filter(r => r.empId === user?.username).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '')),
@@ -337,31 +366,39 @@ export default function MyWorkReports() {
     periodType: aType,
   }), [reports, aFrom, aTo, aDept, aEmp, aManager, aType]);
 
-  // ── export helpers (existing ERP pattern: dynamic imports) ─────────────────
-  const exportXlsx = useCallback(async (rows: Record<string, unknown>[], name: string) => {
-    const XLSX = await import('xlsx');
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Work Reports');
-    XLSX.writeFile(wb, `${name}.xlsx`);
-  }, []);
+  // ── rows on screen + the download of exactly those rows ────────────────────
+  /* Each view gates its registration, so only the tab the user is looking at
+     owns the Excel/PDF pair on its action line. */
+  const dashList = isAdmin || isManager ? reports : myReports;
+  const dashShown = filterByQuery(dashList, dashQuery);
+  const dashPending = filterByQuery(myPending, dashQuery);
+  const mgmtShown = filterByQuery(mgmtList, fSearch);
+  const histShown = filterByQuery(isAdmin || isManager ? mgmtList : myReports, fSearch);
+  const analyticsShown = filterByQuery(analytics.deptCompliance, aQuery);
 
-  const exportPdf = useCallback(async (rows: Record<string, unknown>[], name: string) => {
-    const { jsPDF } = await import('jspdf');
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    doc.setFontSize(13);
-    doc.text(name.replaceAll('-', ' '), 14, 14);
-    doc.setFontSize(9);
-    let y = 24;
-    const keys = rows.length ? Object.keys(rows[0]) : [];
-    rows.forEach(r => {
-      const line = keys.map(k => `${k}: ${String(r[k] ?? '')}`).join(' | ');
-      if (y > 190) { doc.addPage(); y = 16; }
-      doc.text(line.slice(0, 220), 14, y);
-      y += 6;
-    });
-    doc.save(`${name}.pdf`);
-  }, []);
+  useFinanceReport(() => financeReport('Work Reports Dashboard', dashShown, [
+    ['Report No', 'reportNo'], ['Employee', 'empName'], ['Department', 'empDept'], ['Type', 'periodType'],
+    ['Period', 'periodLabel'], ['Status', 'status'], ['Manager', 'managerName'],
+    ['Submitted', r => fmtDT(r.lastSubmittedAt || r.submittedAt)], ['Last Updated', r => fmtDT(r.updatedAt)],
+  ]), tab === 'dashboard');
+
+  useFinanceReport(() => financeReport('Report Management', mgmtShown, [
+    ['Report No', 'reportNo'], ['Employee', 'empName'], ['Emp ID', 'empId'], ['Department', 'empDept'],
+    ['Type', 'periodType'], ['Period', 'periodLabel'],
+    ['Submitted', r => fmtDT(r.lastSubmittedAt || r.submittedAt)], ['Assigned Manager', 'managerName'],
+    ['Status', 'status'], ['Last Updated', r => fmtDT(r.updatedAt)],
+  ]), tab === 'management');
+
+  useFinanceReport(() => financeReport(isAdmin || isManager ? 'All Reports' : 'My Reports', histShown, [
+    ['Report No', 'reportNo'], ['Type', 'periodType'], ['Period', 'periodLabel'],
+    ['Submitted', r => fmtDT(r.lastSubmittedAt || r.submittedAt)], ['Status', 'status'],
+    ['Comments', r => r.returnReason || r.adminComments || ''], ['Last Updated', r => fmtDT(r.updatedAt)],
+  ]), tab === 'history');
+
+  useFinanceReport(() => financeReport('Work Report Analytics', analyticsShown, [
+    ['Department', 'dept'], ['Submitted Employees', 'submitted'], ['Active Employees', 'total'],
+    ['Compliance %', d => d.total ? Math.round((d.submitted / d.total) * 100) : 0],
+  ]), tab === 'analytics');
 
   // ── reminder polling (Administration dashboard) ────────────────────────────
   const sentRemindersRef = useRef<Set<string> | null>(null);
@@ -485,33 +522,33 @@ export default function MyWorkReports() {
   // ── shared table row actions ────────────────────────────────────────────────
   const RowActions = ({ r }: { r: EmployeeWorkReport }) => (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-      <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10 }} onClick={() => setViewer(r)}>View</button>
-      {canEdit(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10 }} onClick={() => openForm(r)}>Edit</button>}
-      {canSubmitDraft(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#005172' }} onClick={() => submitReport(r, 'submit').catch(e => setError(String((e as Error).message || e)))}>Submit</button>}
-      {canResubmit(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#005172' }} onClick={() => submitReport(r, 'resubmit').catch(e => setError(String((e as Error).message || e)))}>Resubmit</button>}
+      <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => setViewer(r)}>View</button>
+      {canEdit(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12 }} onClick={() => openForm(r)}>Edit</button>}
+      {canSubmitDraft(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-primary)' }} onClick={() => submitReport(r, 'submit').catch(e => setError(String((e as Error).message || e)))}>Submit</button>}
+      {canResubmit(r) && <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-primary)' }} onClick={() => submitReport(r, 'resubmit').catch(e => setError(String((e as Error).message || e)))}>Resubmit</button>}
       {canEdit(r) && r.status === 'Draft' && (
-        <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#A32A22' }}
+        <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
           onClick={() => { if (window.confirm(`Delete draft ${r.reportNo}?`)) deleteDraft(r).catch(e => setError(String((e as Error).message || e))); }}>
           Delete
         </button>
       )}
       {canActAdmin(r) && (
         <>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10 }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12 }}
             onClick={() => setDialog({ kind: 'mark-reviewed', report: r, comment: '' })}>Mark Reviewed</button>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#A32A22' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
             onClick={() => setDialog({ kind: 'return', report: r, comment: '' })}>Return</button>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#2E6B4F' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#2E6B4F' }}
             onClick={() => setDialog({ kind: 'forward', report: r, comment: '' })}>Forward to Manager</button>
         </>
       )}
       {canActManager(r) && (
         <>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#2E6B4F' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#2E6B4F' }}
             onClick={() => setDialog({ kind: 'approve', report: r, comment: '' })}>Approve</button>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#A32A22' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
             onClick={() => setDialog({ kind: 'reject', report: r, comment: '' })}>Reject</button>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 10, color: '#A32A22' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
             onClick={() => setDialog({ kind: 'manager-return', report: r, comment: '' })}>Return</button>
         </>
       )}
@@ -519,10 +556,10 @@ export default function MyWorkReports() {
   );
 
   const Th = ({ label, w }: { label: string; w?: number }) => (
-    <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 10, color: '#8A8670', fontWeight: 600, whiteSpace: 'nowrap', width: w }}>{label}</th>
+    <th style={{ textAlign: 'left', padding: '6px 8px', fontSize: 12, color: 'var(--fac-text-sub)', fontWeight: 600, whiteSpace: 'nowrap', width: w }}>{label}</th>
   );
   const Td = ({ children, small }: { children: React.ReactNode; small?: boolean }) => (
-    <td style={{ padding: '6px 8px', fontSize: small ? 10 : 11, color: '#3C3625', borderBottom: '1px solid #EDEBE2' }}>{children}</td>
+    <td style={{ padding: '6px 8px', fontSize: small ? 10 : 11, color: 'var(--fac-text)', borderBottom: '1px solid #EDEBE2' }}>{children}</td>
   );
 
   // ── settings ────────────────────────────────────────────────────────────────
@@ -544,38 +581,31 @@ export default function MyWorkReports() {
 
   const TABS = tabs.map(t => ({ id: t.id, label: t.label }));
 
-  const mgmtExportRows = () => mgmtList.map(r => ({
-    ReportNo: r.reportNo, Employee: r.empName, EmpId: r.empId, Dept: r.empDept,
-    Type: r.periodType, Period: r.periodLabel, Submitted: fmtDT(r.lastSubmittedAt || r.submittedAt),
-    Manager: r.managerName, Status: r.status, LastUpdated: fmtDT(r.updatedAt),
-  }));
-
-  const analyticsExportRows = () => ([{
-    Generated: fmtDT(nowStr()), From: aFrom || 'start', To: aTo || 'now', Dept: aDept || 'All', Type: aType,
-    Total: analytics.total, Weekly: analytics.weekly, Monthly: analytics.monthly,
-    PendingAdminReview: analytics.pendingAdmin, PendingManagerApproval: analytics.pendingManager,
-    Approved: analytics.approved, Rejected: analytics.rejected, Returned: analytics.returned,
-    OverdueOpenPeriods: overdueCount, AvgAdminReviewHours: analytics.avgAdminReviewHours ?? '',
-    AvgManagerDecisionHours: analytics.avgManagerDecisionHours ?? '',
-  }] as Record<string, unknown>[]);
-
   const activeHeadcount = EMPLOYEES.filter(e => !e.status || e.status === 'Active').length;
   const reportCompliancePct = activeHeadcount
     ? Math.round((new Set([...reports.filter(r => r.status !== 'Draft').map(r => r.empId)]).size / activeHeadcount) * 100)
     : 0;
 
+  /* The section switch is a control on the line, not a row above it. */
+  const sectionTabs = <ModuleTabs inline active={tab} onChange={(id) => setTab(id as Tab)} ariaLabel="Work report sections" tabs={TABS} />;
+
   return (
     <div id="module" style={{ paddingBottom: 100 }}>
-      <ModuleHeader moduleId="my-work-reports" />
 
-      <ModuleTabs active={tab} onChange={(id) => setTab(id as Tab)} ariaLabel="Work report sections" tabs={TABS} />
-
-      {error && <div style={{ margin: '8px 0', padding: '8px 12px', borderRadius: 8, background: '#FCE8E8', color: '#A32A22', fontSize: 11 }}>{error}</div>}
-      {loading && <div style={{ padding: 24, color: '#8A8670', fontSize: 12 }}>Loading reports…</div>}
+      {error && <div style={{ margin: '8px 0', padding: '8px 12px', borderRadius: 10, background: '#FCE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>{error}</div>}
+      {loading && <div style={{ padding: 24, color: 'var(--fac-text-sub)', fontSize: 12 }}>Loading reports…</div>}
 
       {/* ═══ DASHBOARD (role-adaptive) ═══ */}
       {!loading && tab === 'dashboard' && (
         <DashboardSurface><div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* One action line high on the page: search, create, the reports list and the export pair. */}
+          <PageActionBar>
+            {sectionTabs}
+            <ActionSearch value={dashQuery} onChange={setDashQuery} placeholder="Search report, employee, period…" />
+            {/* Kept because it clears the form state; the New Report tab does not.
+                The All Reports button was dropped — that tab already exists. */}
+            <button className="btn-primary btn-sm" onClick={() => openForm(null)}>+ New Report</button>
+          </PageActionBar>
           {isAdmin ? (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
@@ -585,23 +615,23 @@ export default function MyWorkReports() {
                 <Card label="Forwarded to Managers" value={reports.filter(r => r.status === 'Pending Manager Approval').length} color="#0A3E56" bg="#E4EEF0" />
                 <Card label="Approved" value={reports.filter(r => r.status === 'Approved').length} color="#2E6B4F" bg="#E4F2EA" />
                 <Card label="Rejected" value={reports.filter(r => r.status === 'Rejected').length} color="#C0392B" bg="#FCE8E8" />
-                <Card label="Overdue / Missing" value={overdueCount} color="#A32A22" bg="#FCE8E8" hint={`${missing.length} missing across open weekly & monthly periods`} />
+                <Card label="Overdue / Missing" value={overdueCount} color="#A32A22" bg="#FCE8E8" hint={`${missing.length} missing across open weekly, monthly, quarterly & yearly periods`} />
               </div>
-              <Panel title="Follow-up on overdue submissions" subtitle="Employees who have not submitted the currently open weekly / monthly reports">
+              <Panel title="Follow-up on overdue submissions" subtitle="Employees who have not submitted the currently open weekly, monthly, quarterly or yearly reports">
                 {missing.length === 0 ? (
-                  <div style={{ fontSize: 11, color: '#8A8670' }}>All caught up — no missing submissions for the open periods.</div>
+                  <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>All caught up — no missing submissions for the open periods.</div>
                 ) : (
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr><Th label="Employee" /><Th label="Employee ID" /><Th label="Department" /><Th label="Report Type" /><Th label="Period" /><Th label="State" /></tr></thead>
                     <tbody>
                       {missing.slice(0, 25).map((m, i) => {
-                        const start = m.periodType === 'weekly' ? openPeriods.weekly.periodStart : openPeriods.monthly.periodStart;
+                        const start = openPeriods[m.periodType as keyof typeof openPeriods]?.periodStart || openPeriods.monthly.periodStart;
                         const od = config ? isOverdueFor(m.periodType, start, config, new Date()) : false;
                         return (
                           <tr key={`${m.empId}-${m.periodType}`}>
                             <Td>{m.empName}</Td><Td small>{m.empId}</Td><Td small>{m.dept}</Td>
                             <Td small>{m.periodType}</Td><Td small>{m.periodKey}</Td>
-                            <Td>{od ? <StatusBadge status="Returned to Employee" size={9} /> : <span style={{ fontSize: 10, color: '#8A8670' }}>open</span>}</Td>
+                            <Td>{od ? <StatusBadge status="Returned to Employee" size={9} /> : <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>open</span>}</Td>
                           </tr>
                         );
                       })}
@@ -612,7 +642,7 @@ export default function MyWorkReports() {
 
               {/* ── Recently Submitted Reports (Admin quick view) ── */}
               {(() => {
-                const pendingAdmin = reports
+                const pendingAdmin = dashShown
                   .filter(r => r.status === 'Submitted' || r.status === 'Pending Administration Review')
                   .sort((a, b) => (b.lastSubmittedAt || b.submittedAt || '').localeCompare(a.lastSubmittedAt || a.submittedAt || ''))
                   .slice(0, 10);
@@ -651,11 +681,11 @@ export default function MyWorkReports() {
                 <Card label="Rejected (by you)" value={reports.filter(r => r.status === 'Rejected' && r.managerUsername === user.username).length} color="#C0392B" bg="#FCE8E8" />
                 <Card label="My Own Drafts" value={myReports.filter(r => r.status === 'Draft').length} color="#6B7280" bg="#EFEDE4" />
               </div>
-              {myPending.length > 0 && (
+              {dashPending.length > 0 && (
                 <Panel title="Reports awaiting your decision" subtitle="Reports forwarded by the Administration Department">
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead><tr><Th label="Report No" /><Th label="Employee" /><Th label="Department" /><Th label="Period" /><Th label="Submitted" /><Th label="Days Pending" /><Th label="Actions" /></tr></thead>
-                    <tbody>{myPending.map(r => (
+                    <tbody>{dashPending.map(r => (
                       <tr key={r.id}>
                         <Td small>{r.reportNo}</Td><Td>{r.empName}</Td><Td small>{r.empDept}</Td><Td small>{r.periodLabel}</Td><Td small>{fmtDT(r.lastSubmittedAt || r.submittedAt)}</Td><Td>{daysSince(r.lastSubmittedAt || r.submittedAt)}</Td>
                         <Td><RowActions r={r} /></Td>
@@ -679,48 +709,47 @@ export default function MyWorkReports() {
               </div>
             </>
           )}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-primary" style={{ padding: '8px 16px', fontSize: 12 }} onClick={() => openForm(null)}>+ New Report</button>
-            <button className="btn-ghost" style={{ padding: '8px 16px', fontSize: 12 }} onClick={() => setTab('history')}>{isAdmin || isManager ? 'All Reports' : 'My Reports'}</button>
-          </div>
         </div></DashboardSurface>
       )}
 
       {/* ═══ REPORT MANAGEMENT (Administration) ═══ */}
       {!loading && tab === 'management' && isAdmin && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Panel title="Filters">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
-              <input className="form-input" placeholder="Search employee / report no…" value={fSearch} onChange={e => { setFSearch(e.target.value); setPage(1); }} />
-              <select className="form-input" value={fStatus} onChange={e => { setFStatus(e.target.value); setPage(1); }}>
-                <option value="">All statuses</option>
-                {(['Draft', 'Submitted', 'Pending Administration Review', 'Returned to Employee', 'Pending Manager Approval', 'Returned by Manager', 'Approved', 'Rejected'] as WorkReportStatus[]).map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <select className="form-input" value={fType} onChange={e => { setFType(e.target.value); setPage(1); }}>
-                <option value="">Weekly & Monthly</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-              </select>
-              <select className="form-input" value={fDept} onChange={e => { setFDept(e.target.value); setPage(1); }}>
-                <option value="">All departments</option>{DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <select className="form-input" value={fManager} onChange={e => { setFManager(e.target.value); setPage(1); }}>
-                <option value="">All managers</option>{USERS.filter(u => u.role === 'Manager' || u.role === 'Super Admin').map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
-              </select>
-              <input className="form-input" type="date" value={fFrom} onChange={e => { setFFrom(e.target.value); setPage(1); }} />
-              <input className="form-input" type="date" value={fTo} onChange={e => { setFTo(e.target.value); setPage(1); }} />
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn-ghost" style={{ fontSize: 10, padding: '4px 10px' }} onClick={() => exportXlsx(mgmtExportRows(), 'work-reports-management')}>Excel</button>
-                <button className="btn-ghost" style={{ fontSize: 10, padding: '4px 10px' }} onClick={() => exportPdf(mgmtExportRows(), 'work-reports-management')}>PDF</button>
-              </div>
-            </div>
-          </Panel>
-          <Panel title={`Reports (${mgmtList.length})`}>
+          <PageActionBar>
+            {sectionTabs}
+            <ActionSearch value={fSearch} onChange={v => { setFSearch(v); setPage(1); }} placeholder="Search employee / report no…" />
+            <select className="form-select pa-filter" value={fStatus} onChange={e => { setFStatus(e.target.value); setPage(1); }} aria-label="Filter reports by status">
+              <option value="">All statuses</option>
+              {(['Draft', 'Submitted', 'Pending Administration Review', 'Returned to Employee', 'Pending Manager Approval', 'Returned by Manager', 'Approved', 'Rejected'] as WorkReportStatus[]).map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <select className="form-select pa-filter" value={fType} onChange={e => { setFType(e.target.value); setPage(1); }} aria-label="Filter reports by type">
+              <option value="">All periods</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option>
+            </select>
+            <select className="form-select pa-filter" value={fDept} onChange={e => { setFDept(e.target.value); setPage(1); }} aria-label="Filter reports by department">
+              <option value="">All departments</option>{DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select className="form-select pa-filter" value={fManager} onChange={e => { setFManager(e.target.value); setPage(1); }} aria-label="Filter reports by manager">
+              <option value="">All managers</option>{USERS.filter(u => u.role === 'Manager' || u.role === 'Super Admin').map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
+            </select>
+            <span className="pa-dates">
+              <input className="form-input" type="date" value={fFrom} onChange={e => { setFFrom(e.target.value); setPage(1); }} aria-label="Period from" />
+              <span>to</span>
+              <input className="form-input" type="date" value={fTo} onChange={e => { setFTo(e.target.value); setPage(1); }} aria-label="Period to" />
+            </span>
+            {(fSearch || fStatus || fType || fDept || fManager || fFrom || fTo) && (
+              <button className="btn-sm btn-outline" onClick={() => {
+                setFSearch(''); setFStatus(''); setFType(''); setFDept(''); setFManager(''); setFFrom(''); setFTo(''); setPage(1);
+              }}>Clear</button>
+            )}
+          </PageActionBar>
+          <Panel title={`Reports (${mgmtShown.length})`}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead><tr>
                 <Th label="Report No" /><Th label="Employee" /><Th label="Emp ID" /><Th label="Dept" /><Th label="Type" />
                 <Th label="Period" /><Th label="Submitted" /><Th label="Assigned Manager" /><Th label="Status" /><Th label="Days Pending" /><Th label="Actions" />
               </tr></thead>
               <tbody>
-                {mgmtList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(r => (
+                {mgmtShown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(r => (
                   <tr key={r.id}>
                     <Td small>{r.reportNo}</Td>
                     <Td>{r.empName}</Td>
@@ -735,14 +764,14 @@ export default function MyWorkReports() {
                     <Td><RowActions r={r} /></Td>
                   </tr>
                 ))}
-                {mgmtList.length === 0 && <tr><td colSpan={11} style={{ padding: 16, textAlign: 'center', color: '#8A8670', fontSize: 11 }}>No reports match the filters.</td></tr>}
+                {mgmtShown.length === 0 && <tr><td colSpan={11} style={{ padding: 16, textAlign: 'center', color: 'var(--fac-text-sub)', fontSize: 12 }}>No reports match the filters.</td></tr>}
               </tbody>
             </table>
-            {mgmtList.length > PAGE_SIZE && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 11, color: '#8A8670' }}>
-                <button className="btn-ghost" disabled={page === 1} onClick={() => setPage(p => p - 1)} style={{ fontSize: 10, padding: '3px 10px' }}>Prev</button>
-                <span>Page {page} of {Math.ceil(mgmtList.length / PAGE_SIZE)}</span>
-                <button className="btn-ghost" disabled={page * PAGE_SIZE >= mgmtList.length} onClick={() => setPage(p => p + 1)} style={{ fontSize: 10, padding: '3px 10px' }}>Next</button>
+            {mgmtShown.length > PAGE_SIZE && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 12, color: 'var(--fac-text-sub)' }}>
+                <button className="btn-ghost" disabled={page === 1} onClick={() => setPage(p => p - 1)} style={{ fontSize: 12, padding: '3px 10px' }}>Prev</button>
+                <span>Page {page} of {Math.ceil(mgmtShown.length / PAGE_SIZE)}</span>
+                <button className="btn-ghost" disabled={page * PAGE_SIZE >= mgmtShown.length} onClick={() => setPage(p => p + 1)} style={{ fontSize: 12, padding: '3px 10px' }}>Next</button>
               </div>
             )}
           </Panel>
@@ -754,7 +783,7 @@ export default function MyWorkReports() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <Panel title="Reports awaiting your approval" subtitle="Only reports assigned to you per the ERP reporting hierarchy are shown">
             {myPending.length === 0 ? (
-              <div style={{ fontSize: 11, color: '#8A8670' }}>Nothing pending. All assigned reports have been decided.</div>
+              <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Nothing pending. All assigned reports have been decided.</div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead><tr><Th label="Report No" /><Th label="Employee" /><Th label="Type" /><Th label="Period" /><Th label="Submitted" /><Th label="Days Pending" /><Th label="Actions" /></tr></thead>
@@ -774,24 +803,25 @@ export default function MyWorkReports() {
       {/* ═══ MY / ALL REPORTS (history) ═══ */}
       {!loading && tab === 'history' && (
         <Panel title={isAdmin || isManager ? 'All Reports' : 'My Report History'}>
-          {isAdmin || isManager ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginBottom: 10 }}>
-              <input className="form-input" placeholder="Search…" value={fSearch} onChange={e => { setFSearch(e.target.value); setPage(1); }} />
-              <select className="form-input" value={fStatus} onChange={e => { setFStatus(e.target.value); setPage(1); }}>
+          <PageActionBar>
+            {sectionTabs}
+            <ActionSearch value={fSearch} onChange={v => { setFSearch(v); setPage(1); }} placeholder="Search report, period, status…" />
+            {(isAdmin || isManager) && (
+              <select className="form-select pa-filter" value={fStatus} onChange={e => { setFStatus(e.target.value); setPage(1); }} aria-label="Filter reports by status">
                 <option value="">All statuses</option>{(['Draft', 'Submitted', 'Pending Administration Review', 'Returned to Employee', 'Pending Manager Approval', 'Returned by Manager', 'Approved', 'Rejected'] as WorkReportStatus[]).map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-            </div>
-          ) : null}
+            )}
+          </PageActionBar>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <Th label="Report No" /><Th label="Type" /><Th label="Period" /><Th label="Submitted" />
               <Th label="Status" /><Th label="Reviewer Comments" /><Th label="Last Updated" /><Th label="Actions" />
             </tr></thead>
             <tbody>
-              {(isAdmin || isManager
-                ? mgmtList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-                : myReports
-              ).map(r => (
+              {((isAdmin || isManager
+                ? histShown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+                : histShown
+              )).map(r => (
                 <tr key={r.id}>
                   <Td small>{r.reportNo}</Td>
                   <Td small>{r.periodType}</Td>
@@ -807,16 +837,16 @@ export default function MyWorkReports() {
                   <Td><RowActions r={r} /></Td>
                 </tr>
               ))}
-              {((isAdmin || isManager ? mgmtList : myReports)).length === 0 && (
-                <tr><td colSpan={8} style={{ padding: 16, textAlign: 'center', color: '#8A8670', fontSize: 11 }}>No reports yet{isAdmin || isManager ? '' : ' — start your first report from the Dashboard'}.</td></tr>
+              {(histShown).length === 0 && (
+                <tr><td colSpan={8} style={{ padding: 16, textAlign: 'center', color: 'var(--fac-text-sub)', fontSize: 12 }}>No reports yet{isAdmin || isManager ? '' : ' — start your first report from the Dashboard'}.</td></tr>
               )}
             </tbody>
           </table>
-          {(isAdmin || isManager) && mgmtList.length > PAGE_SIZE && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 11, color: '#8A8670' }}>
-              <button className="btn-ghost" disabled={page === 1} onClick={() => setPage(p => p - 1)} style={{ fontSize: 10, padding: '3px 10px' }}>Prev</button>
-              <span>Page {page} of {Math.ceil(mgmtList.length / PAGE_SIZE)}</span>
-              <button className="btn-ghost" disabled={page * PAGE_SIZE >= mgmtList.length} onClick={() => setPage(p => p + 1)} style={{ fontSize: 10, padding: '3px 10px' }}>Next</button>
+          {(isAdmin || isManager) && histShown.length > PAGE_SIZE && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, fontSize: 12, color: 'var(--fac-text-sub)' }}>
+              <button className="btn-ghost" disabled={page === 1} onClick={() => setPage(p => p - 1)} style={{ fontSize: 12, padding: '3px 10px' }}>Prev</button>
+              <span>Page {page} of {Math.ceil(histShown.length / PAGE_SIZE)}</span>
+              <button className="btn-ghost" disabled={page * PAGE_SIZE >= histShown.length} onClick={() => setPage(p => p + 1)} style={{ fontSize: 12, padding: '3px 10px' }}>Next</button>
             </div>
           )}
         </Panel>
@@ -833,6 +863,8 @@ export default function MyWorkReports() {
                   onChange={e => { setFormPeriodType(e.target.value as WorkReportPeriodType); setFormPeriodOffset(0); }}>
                   <option value="weekly">Weekly Report</option>
                   <option value="monthly">Monthly Report</option>
+                  <option value="quarterly">Quarterly Report</option>
+                  <option value="yearly">Yearly Report</option>
                 </select>
               </div>
               <div className="form-group">
@@ -863,7 +895,7 @@ export default function MyWorkReports() {
               </div>
             </div>
             {currentPeriod?.periodKey && draftForPeriod && editingId !== draftForPeriod.id && (
-              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: '#F7EFDD', fontSize: 11, color: '#926A16' }}>
+              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, background: '#F7EFDD', fontSize: 12, color: '#926A16' }}>
                 A report ({draftForPeriod.reportNo}) already exists for this period — duplicate submissions are not allowed. Open it from My Reports instead.
               </div>
             )}
@@ -878,7 +910,7 @@ export default function MyWorkReports() {
             ))}
             <FileUpload files={formAttachments} setFiles={setFormAttachments} color="#005172" />
             {formMsg && (
-              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, fontSize: 11, background: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#E4F2EA' : '#FCE8E8', color: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#2E6B4F' : '#A32A22' }}>
+              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, fontSize: 12, background: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#E4F2EA' : '#FCE8E8', color: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#2E6B4F' : '#A32A22' }}>
                 {formMsg}{formMissing.length > 0 && formMsg.includes('required fields') ? ` (missing: ${formMissing.join(', ')})` : ''}
               </div>
             )}
@@ -898,34 +930,35 @@ export default function MyWorkReports() {
       {/* ═══ ANALYTICS (Administration / Manager) ═══ */}
       {!loading && tab === 'analytics' && (isAdmin || isManager) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Panel title="Filters">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
-              <input className="form-input" type="date" value={aFrom} onChange={e => setAFrom(e.target.value)} />
-              <input className="form-input" type="date" value={aTo} onChange={e => setATo(e.target.value)} />
-              <select className="form-input" value={aDept} onChange={e => setADept(e.target.value)}>
-                <option value="">All departments</option>{DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-              <select className="form-input" value={aEmp} onChange={e => setAEmp(e.target.value)}>
-                <option value="">All employees</option>
-                {EMPLOYEES.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-              </select>
-              <select className="form-input" value={aManager} onChange={e => setAManager(e.target.value)}>
-                <option value="">All managers</option>
-                {USERS.filter(u => u.role === 'Manager' || u.role === 'Super Admin').map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
-              </select>
-              <select className="form-input" value={aType} onChange={e => setAType(e.target.value as typeof aType)}>
-                <option value="all">Weekly & Monthly</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-              </select>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button className="btn-ghost" style={{ fontSize: 10, padding: '4px 10px' }} onClick={() => exportXlsx(analyticsExportRows(), 'work-reports-analytics')}>Excel</button>
-                <button className="btn-ghost" style={{ fontSize: 10, padding: '4px 10px' }} onClick={() => exportPdf(analyticsExportRows(), 'work-reports-analytics')}>PDF</button>
-              </div>
-            </div>
-          </Panel>
+          <PageActionBar>
+            {sectionTabs}
+            <ActionSearch value={aQuery} onChange={setAQuery} placeholder="Search department…" />
+            <select className="form-select pa-filter" value={aDept} onChange={e => setADept(e.target.value)} aria-label="Filter analytics by department">
+              <option value="">All departments</option>{DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+            <select className="form-select pa-filter" value={aEmp} onChange={e => setAEmp(e.target.value)} aria-label="Filter analytics by employee">
+              <option value="">All employees</option>
+              {EMPLOYEES.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+            <select className="form-select pa-filter" value={aManager} onChange={e => setAManager(e.target.value)} aria-label="Filter analytics by manager">
+              <option value="">All managers</option>
+              {USERS.filter(u => u.role === 'Manager' || u.role === 'Super Admin').map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
+            </select>
+            <select className="form-select pa-filter" value={aType} onChange={e => setAType(e.target.value as typeof aType)} aria-label="Filter analytics by report type">
+              <option value="all">All periods</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option>
+            </select>
+            <span className="pa-dates">
+              <input className="form-input" type="date" value={aFrom} onChange={e => setAFrom(e.target.value)} aria-label="Analytics range from" />
+              <span>to</span>
+              <input className="form-input" type="date" value={aTo} onChange={e => setATo(e.target.value)} aria-label="Analytics range to" />
+            </span>
+          </PageActionBar>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
             <Card label="Submission Compliance" value={reportCompliancePct} suffix="%" color="#2E6B4F" bg="#E4F2EA" hint="employees with ≥1 submitted report vs. total active" />
             <Card label="Weekly Submissions" value={analytics.weekly} color="#005172" bg="#DFEEF3" />
             <Card label="Monthly Submissions" value={analytics.monthly} color="#0A3E56" bg="#E4EEF0" />
+                <Card label="Quarterly" value={(analytics as any).quarterly ?? reports.filter(r=>r.periodType==='quarterly').length} color="#4B471A" bg="#F3F1D8" />
+                <Card label="Yearly" value={(analytics as any).yearly ?? reports.filter(r=>r.periodType==='yearly').length} color="#5A3A22" bg="#F6EEE8" />
             <Card label="Pending Admin Review" value={analytics.pendingAdmin} color="#C98A1B" bg="#F7EFDD" />
             <Card label="Pending Manager Approval" value={analytics.pendingManager} color="#13262D" bg="#EFEDE4" />
             <Card label="Approved" value={analytics.approved} color="#2E6B4F" bg="#E4F2EA" />
@@ -937,18 +970,18 @@ export default function MyWorkReports() {
           </div>
           <Panel title="Department compliance" subtitle="Employees with at least one submitted report vs. active headcount">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {analytics.deptCompliance.map(d => {
+              {analyticsShown.map(d => {
                 const pct = d.total ? Math.round((d.submitted / d.total) * 100) : 0;
                 return (
                   <div key={d.dept}>
-                    <div style={{ fontSize: 11, marginBottom: 2, color: '#3C3625' }}>{d.dept} — {d.submitted}/{d.total} ({pct}%)</div>
-                    <div style={{ height: 6, background: '#EFEDE4', borderRadius: 4 }}>
-                      <div style={{ height: 6, width: `${pct}%`, background: '#2E6B4F', borderRadius: 4 }} />
+                    <div style={{ fontSize: 12, marginBottom: 2, color: 'var(--fac-text)' }}>{d.dept} — {d.submitted}/{d.total} ({pct}%)</div>
+                    <div style={{ height: 6, background: '#EFEDE4', borderRadius: 6 }}>
+                      <div style={{ height: 6, width: `${pct}%`, background: '#2E6B4F', borderRadius: 6 }} />
                     </div>
                   </div>
                 );
               })}
-              {analytics.deptCompliance.length === 0 && <div style={{ fontSize: 11, color: '#8A8670' }}>No data for the selected filters.</div>}
+              {analyticsShown.length === 0 && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>No data for the selected filters.</div>}
             </div>
           </Panel>
         </div>
@@ -965,9 +998,17 @@ export default function MyWorkReports() {
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
                 </select>
               </div>
-              <div className="form-group">
-                <label className="form-label">Monthly deadline — day of month</label>
+                            <div className="form-group">
+                <label className="form-label">Monthly deadline - day of month</label>
                 <input className="form-input" type="number" min={1} max={28} value={settings.monthlyDeadlineDay ?? config.monthlyDeadlineDay} onChange={e => setSettings(s => ({ ...s, monthlyDeadlineDay: Number(e.target.value) }))} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Quarterly deadline - day of next quarter month</label>
+                <input className="form-input" type="number" min={1} max={28} value={(settings as any).quarterlyDeadlineDay ?? (config as any).quarterlyDeadlineDay ?? 10} onChange={e => setSettings(s => ({ ...s, quarterlyDeadlineDay: Number(e.target.value) } as any))} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Yearly deadline - day of January</label>
+                <input className="form-input" type="number" min={1} max={28} value={(settings as any).yearlyDeadlineDay ?? (config as any).yearlyDeadlineDay ?? 20} onChange={e => setSettings(s => ({ ...s, yearlyDeadlineDay: Number(e.target.value) } as any))} />
               </div>
               <div className="form-group">
                 <label className="form-label">Deadline hour (org timezone)</label>
@@ -987,20 +1028,20 @@ export default function MyWorkReports() {
                 <label className="form-label">Remind N days before deadline</label>
                 <input className="form-input" type="number" min={0} max={10} value={settings.remindDaysBefore ?? config.remindDaysBefore} onChange={e => setSettings(s => ({ ...s, remindDaysBefore: Number(e.target.value) }))} />
               </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#3C3625' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fac-text)' }}>
                 <input type="checkbox" checked={settings.requireAttachments ?? config.requireAttachments} onChange={e => setSettings(s => ({ ...s, requireAttachments: e.target.checked }))} />
                 Require supporting attachments
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#3C3625' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fac-text)' }}>
                 <input type="checkbox" checked={settings.requirePlanned ?? config.requirePlanned} onChange={e => setSettings(s => ({ ...s, requirePlanned: e.target.checked }))} />
                 Require next-period plan
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#3C3625' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fac-text)' }}>
                 <input type="checkbox" checked={settings.remindersEnabled ?? config.remindersEnabled} onChange={e => setSettings(s => ({ ...s, remindersEnabled: e.target.checked }))} />
                 Deadline reminders enabled
               </label>
             </div>
-            {settingsMsg && <div style={{ marginTop: 8, fontSize: 11, color: settingsMsg.includes('saved') ? '#2E6B4F' : '#A32A22' }}>{settingsMsg}</div>}
+            {settingsMsg && <div style={{ marginTop: 8, fontSize: 12, color: settingsMsg.includes('saved') ? '#2E6B4F' : '#A32A22' }}>{settingsMsg}</div>}
             <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
               <button className="btn-primary" disabled={settingsBusy} onClick={saveSettings} style={{ padding: '8px 16px', fontSize: 12 }}>{settingsBusy ? 'Saving…' : 'Save Configuration'}</button>
             </div>
@@ -1014,62 +1055,62 @@ export default function MyWorkReports() {
           <div style={{ background: '#FDFCF8', borderRadius: 14, width: 'min(860px, 95vw)', maxHeight: '85vh', overflow: 'auto', padding: 20 }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: '#3C3625', fontFamily: "'Poppins',sans-serif" }}>{viewer.reportNo}</div>
-                <div style={{ fontSize: 11, color: '#8A8670' }}>{viewer.periodType === 'weekly' ? 'Weekly' : 'Monthly'} report · {viewer.periodLabel} · {fmtD(viewer.periodStart)} — {fmtD(viewer.periodEnd)}</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--fac-text)' }}>{viewer.reportNo}</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{viewer.periodType === 'weekly' ? 'Weekly' : 'Monthly'} report · {viewer.periodLabel} · {fmtD(viewer.periodStart)} — {fmtD(viewer.periodEnd)}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <StatusBadge status={viewer.status} />
-                <button className="btn-ghost" onClick={() => setViewer(null)} style={{ padding: '4px 10px', fontSize: 11 }}>Close</button>
+                <button className="btn-ghost" onClick={() => setViewer(null)} style={{ padding: '4px 10px', fontSize: 12 }}>Close</button>
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 8, marginBottom: 12 }}>
               {[['Employee', viewer.empName], ['Employee ID', viewer.empId], ['Department', viewer.empDept], ['Designation', viewer.designation || '—'], ['Assigned Manager', viewer.managerName]].map(([l, v]) => (
-                <div key={l} style={{ background: '#F5F3EC', borderRadius: 8, padding: '6px 10px' }}>
-                  <div style={{ fontSize: 9, color: '#8A8670', textTransform: 'uppercase' }}>{l}</div>
-                  <div style={{ fontSize: 11, color: '#3C3625', fontWeight: 600 }}>{v}</div>
+                <div key={l} style={{ background: '#F5F3EC', borderRadius: 10, padding: '6px 10px' }}>
+                  <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{l}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fac-text)', fontWeight: 600 }}>{v}</div>
                 </div>
               ))}
             </div>
             {([['Key Responsibilities & Tasks Completed', viewer.responsibilities], ['Work Activities & Progress', viewer.activities], ['Achievements & Deliverables', viewer.achievements], ['Pending Tasks & Incomplete Activities', viewer.pending], ['Challenges or Issues Encountered', viewer.challenges], ['Planned Activities for Next Period', viewer.planned], ['Support or Resources Required', viewer.support], ['Additional Remarks', viewer.remarks]] as [string, string][]).map(([l, v]) => v ? (
               <div key={l} style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#005172', marginBottom: 2 }}>{l}</div>
-                <div style={{ fontSize: 11, color: '#3C3625', whiteSpace: 'pre-wrap', background: '#F5F3EC', borderRadius: 8, padding: 8 }}>{v}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 2 }}>{l}</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text)', whiteSpace: 'pre-wrap', background: '#F5F3EC', borderRadius: 10, padding: 8 }}>{v}</div>
               </div>
             ) : null)}
             {viewer.returnReason && (
-              <div style={{ marginTop: 6, padding: 8, borderRadius: 8, background: '#FCE8E8', fontSize: 11, color: '#A32A22' }}>
+              <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: '#FCE8E8', fontSize: 12, color: 'var(--fac-danger)' }}>
                 <strong>Return / rejection reason:</strong> {viewer.returnReason}
               </div>
             )}
             {(viewer.attachments || []).length > 0 && (
               <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#005172', marginBottom: 4 }}>Supporting Attachments</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>Supporting Attachments</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {viewer.attachments.map((a, i) => (
-                    <button key={i} className="btn-ghost" style={{ fontSize: 10, padding: '3px 8px' }}
+                    <button key={i} className="btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }}
                       onClick={() => downloadAttachment(a as Attachment)}>{a.name}{a.data ? '' : ' (metadata only)'}</button>
                   ))}
                 </div>
               </div>
             )}
             {viewer.adminComments && (isAdmin || isManager) && (
-              <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: '#F7EFDD', fontSize: 11, color: '#926A16' }}>
+              <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: '#F7EFDD', fontSize: 12, color: '#926A16' }}>
                 <strong>Administration review notes (internal):</strong> {viewer.adminComments}
               </div>
             )}
             <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#005172', marginBottom: 6 }}>Approval History</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 6 }}>Approval History</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {visibleHistory(viewer).map(h => (
                   <div key={h.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <div style={{ width: 8, height: 8, borderRadius: 4, background: '#005172', marginTop: 4, flexShrink: 0 }} />
+                    <div style={{ width: 8, height: 8, borderRadius: 6, background: 'var(--fac-primary)', marginTop: 4, flexShrink: 0 }} />
                     <div>
-                      <div style={{ fontSize: 11, color: '#3C3625' }}><strong>{h.action}</strong> — {h.actorName} ({h.actorRole}) · {fmtDT(h.date)}</div>
-                      {h.comment && <div style={{ fontSize: 10, color: '#8A8670', whiteSpace: 'pre-wrap' }}>{h.comment}</div>}
+                      <div style={{ fontSize: 12, color: 'var(--fac-text)' }}><strong>{h.action}</strong> — {h.actorName} ({h.actorRole}) · {fmtDT(h.date)}</div>
+                      {h.comment && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', whiteSpace: 'pre-wrap' }}>{h.comment}</div>}
                     </div>
                   </div>
                 ))}
-                {visibleHistory(viewer).length === 0 && <div style={{ fontSize: 10, color: '#8A8670' }}>No history yet.</div>}
+                {visibleHistory(viewer).length === 0 && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>No history yet.</div>}
               </div>
             </div>
           </div>
@@ -1080,7 +1121,7 @@ export default function MyWorkReports() {
       {dialog && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setDialog(null)}>
           <div style={{ background: '#FDFCF8', borderRadius: 14, width: 'min(520px, 94vw)', padding: 20 }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#3C3625', marginBottom: 4, fontFamily: "'Poppins',sans-serif" }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--fac-text)', marginBottom: 4 }}>
               {dialog.kind === 'return' && `Return ${dialog.report.reportNo} to ${dialog.report.empName}`}
               {dialog.kind === 'forward' && `Forward ${dialog.report.reportNo} to ${dialog.report.managerName}`}
               {dialog.kind === 'mark-reviewed' && `Mark ${dialog.report.reportNo} as reviewed`}
@@ -1089,11 +1130,11 @@ export default function MyWorkReports() {
               {dialog.kind === 'manager-return' && `Return ${dialog.report.reportNo} for revision`}
             </div>
             {dialog.kind === 'forward' ? (
-              <p style={{ fontSize: 11, color: '#3C3625', margin: '6px 0 12px' }}>
+              <p style={{ fontSize: 12, color: 'var(--fac-text)', margin: '6px 0 12px' }}>
                 The report will be sent to <strong>{dialog.report.managerName}</strong> for final approval. The employee and the assigned Manager will be notified. Continue?
               </p>
             ) : (
-              <p style={{ fontSize: 11, color: '#8A8670', margin: '6px 0 12px' }}>
+              <p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: '6px 0 12px' }}>
                 {dialog.kind === 'return' || dialog.kind === 'reject' || dialog.kind === 'manager-return'
                   ? 'A written reason is mandatory and will be visible to the employee.'
                   : 'Optional comment for the record.'}
@@ -1101,7 +1142,7 @@ export default function MyWorkReports() {
             )}
             <textarea className="form-input" rows={3} autoFocus placeholder={dialog.kind === 'return' || dialog.kind === 'reject' || dialog.kind === 'manager-return' ? 'Reason (required)…' : 'Comment (optional)…'}
               value={dialog.comment} onChange={e => setDialog(d => d ? { ...d, comment: e.target.value } : d)} />
-            {actionError && <div style={{ marginTop: 8, fontSize: 11, color: '#A32A22' }}>{actionError}</div>}
+            {actionError && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--fac-danger)' }}>{actionError}</div>}
             <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
               <button className="btn-ghost" disabled={dialogBusy} onClick={() => { setDialog(null); setActionError(''); }} style={{ padding: '7px 14px', fontSize: 12 }}>Cancel</button>
               <button className="btn-primary" data-testid="wr-dialog-confirm" disabled={dialogBusy} onClick={async () => {

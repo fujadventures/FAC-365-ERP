@@ -78,7 +78,7 @@ export default function ResponsibilitiesView(): React.ReactElement {
         <ITStatCard label="Open Tickets" value={openTickets} trend={breachedTickets + ' SLA breached'} color={breachedTickets ? '#A32A22' : '#005172'} />
       </div>
 
-      <ITCard title="Responsibility register" action={<span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{resp.length} responsibilities · {compliant} compliant</span>}>
+      <ITCard title="Responsibility register" action={<span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{resp.length} responsibilities · {compliant} compliant</span>}>
         <ITDataTable
           columns={[
             { key: 'no', label: 'ID', width: '95' },
@@ -96,25 +96,25 @@ export default function ResponsibilitiesView(): React.ReactElement {
       <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 10 }}>
         <ITCard title="Compliance evidence snapshot" padded>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Open tickets</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Open tickets</div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{openTickets}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>SLA breaches</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>SLA breaches</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: breachedTickets ? '#A32A22' : 'var(--text-main)' }}>{breachedTickets}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Pending requests</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending requests</div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{pendingRequests}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Expiring licences (30d)</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Expiring licences (30d)</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: expiringLicences ? '#A32A22' : 'var(--text-main)' }}>{expiringLicences}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Recent backup failures</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Recent backup failures</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: failedBackups ? '#A32A22' : 'var(--text-main)' }}>{failedBackups}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Open security incidents</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Open security incidents</div>
             <div style={{ fontSize: 15, fontWeight: 700, color: openIncidents ? '#A32A22' : 'var(--text-main)' }}>{openIncidents}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Pending access items</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending access items</div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{pendingAccess + pendingReviews}</div>
           </div>
         </ITCard>
 
         <ITCard title="How compliance is calculated" padded>
-          <ul style={{ fontSize: 10.5, color: 'var(--text-sub)', lineHeight: 1.6, margin: 0, paddingLeft: 16 }}>
+          <ul style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.6, margin: 0, paddingLeft: 16 }}>
             <li>Status is derived from linked operational records (tickets, requests, licences, backups, incidents, access, changes).</li>
             <li>'At Risk' is set when linked records have open actions, breaches or overdue items.</li>
             <li>'On Track' when linked records are current with no open critical actions.</li>

@@ -10,6 +10,11 @@ let _ephemeralSecret: string | null = null;
 
 function getCsrfSecret(): string {
   if (process.env.CSRF_SECRET) return process.env.CSRF_SECRET;
+  /* Same rule as the session secret: an ephemeral CSRF key silently breaks
+     writes after a restart, so production refuses to start without one. */
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('CSRF_SECRET is not set. Write requests cannot be protected without it.');
+  }
   if (!_ephemeralSecret) _ephemeralSecret = crypto.randomBytes(32).toString('hex');
   return _ephemeralSecret;
 }

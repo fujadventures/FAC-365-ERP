@@ -137,43 +137,43 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
         <div style={{ display: 'flex' }}>
           {(Object.keys(MODE_TITLE) as Mode[]).map((m, i) => (
             <button key={m} className="btn-outline" style={{
-              fontSize: 10, padding: '4px 10px',
+              fontSize: 12, padding: '4px 10px',
               borderRadius: i === 0 ? '8px 0 0 8px' : i === 3 ? '0 8px 8px 0' : 0,
               borderRight: i < 3 ? 'none' : undefined,
               background: mode === m ? '#005172' : undefined, color: mode === m ? '#fff' : undefined,
             }} onClick={() => setMode(m)}>{MODE_TITLE[m]}</button>
           ))}
         </div>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={prev}>← Prev</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={prev}>← Prev</button>
         {mode !== 'year' && (
-          <input type="date" className="form-input" style={{ width: 148, fontSize: 11, padding: '4px 8px' }} value={cursor} onChange={e => e.target.value && onCursorChange(e.target.value)} />
+          <input type="date" className="form-input" style={{ width: 148, fontSize: 12, padding: '4px 8px' }} value={cursor} onChange={e => e.target.value && onCursorChange(e.target.value)} />
         )}
-        {mode === 'month' && <span className="badge badge-teal" style={{ fontSize: 11 }}>{MONTH_SHORT[Number(cursor.slice(5, 7)) - 1]} {year}</span>}
+        {mode === 'month' && <span className="badge badge-teal" style={{ fontSize: 12 }}>{MONTH_SHORT[Number(cursor.slice(5, 7)) - 1]} {year}</span>}
         {mode !== 'year' && (
-          <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => onCursorChange(today)}>Today</button>
+          <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => onCursorChange(today)}>Today</button>
         )}
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={next}
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={next}
           disabled={mode === 'year' && year >= new Date().getFullYear()}>Next →</button>
 
         {!ownEmpId && (
           <>
-            <select className="form-input" style={{ width: 148, fontSize: 11, padding: '4px 8px' }} value={dept} onChange={e => { setDept(e.target.value); setEmpFilter(''); }}>
+            <select className="form-input" style={{ width: 148, fontSize: 12, padding: '4px 8px' }} value={dept} onChange={e => { setDept(e.target.value); setEmpFilter(''); }}>
               <option value="">Department: All</option>
               {deptNames.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
-            <select className="form-input" style={{ width: 176, fontSize: 11, padding: '4px 8px' }} value={empFilter} onChange={e => setEmpFilter(e.target.value)}>
+            <select className="form-input" style={{ width: 176, fontSize: 12, padding: '4px 8px' }} value={empFilter} onChange={e => setEmpFilter(e.target.value)}>
               <option value="">All Employees</option>
               {[...new Map(scoped.emps.filter(e => !dept || e.dept === dept).map(e => [e.id, e])).values()]
                 .map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
           </>
         )}
-        <select className="form-input" style={{ width: 168, fontSize: 11, padding: '4px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
+        <select className="form-input" style={{ width: 168, fontSize: 12, padding: '4px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
           <option value="">Status: All</option>
           {STATUS_FILTERS.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!buckets.length} onClick={() => exportXlsx(exportRows(), reportName('calendar', win.from, win.to))}>⭳ Excel</button>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} disabled={!buckets.length}
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!buckets.length} onClick={() => exportXlsx(exportRows(), reportName('calendar', win.from, win.to))}>⭳ Excel</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} disabled={!buckets.length}
           onClick={() => { void exportPdf(
             [['Date', 'Date'], ['Employee ID', 'Employee ID'], ['Employee', 'Employee'], ['Department', 'Department'], ['Check In', 'Check In'], ['Check Out', 'Check Out'], ['Worked (h)', 'Worked (h)'], ['Status', 'Status'], ['Exception', 'Exception']]
               .map(([h, k]) => ({ header: h, key: k })),
@@ -181,7 +181,7 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
       </ViewHeader>
 
       {mode !== 'year' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))', gap: 8, marginBottom: 12 }}>
+        <div className="att-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(112px, 1fr))', gap: 8, marginBottom: 12 }}>
           <KpiCard label="Present Days" value={whole.presentEmployeeDays} tone="teal" />
           <KpiCard label="Late Days" value={whole.lateEmployeeDays} tone="gold" />
           <KpiCard label="Absent Days" value={whole.absentEmployeeDays} tone="red" />
@@ -194,7 +194,7 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
       )}
 
       {mode !== 'year' && (
-        <div style={{ display: 'grid', gridTemplateColumns: mode === 'day' ? '1fr' : mode === 'week' ? '1.2fr 1fr' : '1.4fr 1fr', gap: 14, alignItems: 'start' }}>
+        <div className="att-analysis-grid" style={{ display: 'grid', gridTemplateColumns: mode === 'day' ? '1fr' : mode === 'week' ? '1.2fr 1fr' : '1.4fr 1fr', gap: 14, alignItems: 'start' }}>
           {/* left: the grid */}
           <div>
             {mode === 'month' && <MonthGrid buckets={buckets} cursor={cursor} today={today} onPick={onCursorChange} />}
@@ -233,17 +233,17 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
               return (
                 <button key={i} className="card-sm" onClick={() => { onCursorChange(`${year}-${String(i + 1).padStart(2, '0')}-01`); setMode('month'); }}
                   style={{ padding: 8, textAlign: 'left', borderTop: `3px solid ${s.absentEmployeeDays > 0 ? '#A32A22' : s.lateEmployeeDays > 0 ? '#A85622' : denom > 0 ? '#2E6B4F' : 'var(--border)'}`, cursor: 'pointer' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700 }}>{MONTH_SHORT[i]}</div>
-                  <div style={{ fontSize: 10, color: '#2E6B4F' }}>P {s.presentEmployeeDays}</div>
-                  <div style={{ fontSize: 10, color: '#A85622' }}>L {s.lateEmployeeDays}</div>
-                  <div style={{ fontSize: 10, color: '#A32A22' }}>A {s.absentEmployeeDays}</div>
-                  <div style={{ fontSize: 10, color: '#0A3E56' }}>Lv {s.leaveEmployeeDays}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.attendancePct}%</div>
+                  <div style={{ fontSize: 12, fontWeight: 700 }}>{MONTH_SHORT[i]}</div>
+                  <div style={{ fontSize: 12, color: '#2E6B4F' }}>P {s.presentEmployeeDays}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fac-accent)' }}>L {s.lateEmployeeDays}</div>
+                  <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>A {s.absentEmployeeDays}</div>
+                  <div style={{ fontSize: 12, color: '#0A3E56' }}>Lv {s.leaveEmployeeDays}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.attendancePct}%</div>
                 </button>
               );
             })}
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
             P present · L late · A absent · Lv approved leave — employee-days, not unique employees. Click a month to open it.
           </div>
         </div>
@@ -257,10 +257,10 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
             <button className="btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setPeek(null)}>Close</button>
           </div>
           <div className="table-wrap" style={{ boxShadow: 'none', maxHeight: 320, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr style={{ borderBottom: '2px solid var(--border)', position: 'sticky', top: 0, background: 'var(--card)' }}>
                 {['Date', 'Check In', 'Check Out', 'Worked', 'Overtime', 'Status', 'Exception', 'Source'].map(h =>
-                  <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 10, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{h}</th>)}
+                  <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{h}</th>)}
               </tr></thead>
               <tbody>
                 {peekHistory.map(d => (
@@ -271,10 +271,10 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
                     <td style={{ padding: '5px 8px' }}>{d.workedMinutes ? `${(d.workedMinutes / 60).toFixed(1)} h` : '—'}</td>
                     <td style={{ padding: '5px 8px' }}>{d.overtimeMinutes ? `${(d.overtimeMinutes / 60).toFixed(1)} h` : '—'}</td>
                     <td style={{ padding: '5px 8px' }}><AttBadge status={d.displayStatus} /></td>
-                    <td style={{ padding: '5px 8px', fontSize: 10, color: d.pendingCheckout ? '#A85622' : 'var(--text-sub)' }}>
+                    <td style={{ padding: '5px 8px', fontSize: 12, color: d.pendingCheckout ? '#A85622' : 'var(--text-sub)' }}>
                       {d.pendingCheckout ? 'Missing check-out' : d.missingPunchAlert ? 'Day ended pending' : ''}
                     </td>
-                    <td style={{ padding: '5px 8px', fontSize: 10, color: 'var(--text-sub)' }}>{d.source || '—'}</td>
+                    <td style={{ padding: '5px 8px', fontSize: 12, color: 'var(--text-sub)' }}>{d.source || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -283,7 +283,7 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
           </div>
           {previewRow && canCorrect && isHRAdmin && previewRow.date <= today && (
             <div style={{ marginTop: 8 }}>
-              <button className="btn-primary" style={{ fontSize: 11, padding: '5px 12px' }} onClick={() => setCorrect(peek)}>
+              <button className="btn-primary" style={{ fontSize: 12, padding: '5px 12px' }} onClick={() => setCorrect(peek)}>
                 Correct {previewRow.date}
               </button>
             </div>
@@ -338,16 +338,16 @@ function MonthGrid({ buckets, cursor, today, onPick }: {
         }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700 }}>{day}</span>
-          <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{b.holiday ? 'HOL' : b.weekend ? 'OFF' : ''}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{b.holiday ? 'HOL' : b.weekend ? 'OFF' : ''}</span>
         </div>
-        <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 3, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 3, lineHeight: 1.5 }}>
           {s && (s.presentEmployeeDays || s.lateEmployeeDays || s.absentEmployeeDays || s.leaveEmployeeDays || s.pendingEmployeeDays) ? (
             <>
               {s.presentEmployeeDays + s.lateEmployeeDays}:present&nbsp;
-              {s.absentEmployeeDays > 0 && <span style={{ color: '#A32A22' }}>{s.absentEmployeeDays}:absent</span>}{s.absentEmployeeDays > 0 && s.leaveEmployeeDays > 0 ? ' · ' : ''}
+              {s.absentEmployeeDays > 0 && <span style={{ color: 'var(--fac-danger)' }}>{s.absentEmployeeDays}:absent</span>}{s.absentEmployeeDays > 0 && s.leaveEmployeeDays > 0 ? ' · ' : ''}
               {s.leaveEmployeeDays > 0 && <span>{s.leaveEmployeeDays}:leave</span>}
-              {s.pendingEmployeeDays > 0 && <span style={{ color: '#A85622' }}> · {s.pendingEmployeeDays}:pending</span>}
-              {s.missingCheckouts > 0 && <span style={{ color: '#A85622' }}> · ⚠missing</span>}
+              {s.pendingEmployeeDays > 0 && <span style={{ color: 'var(--fac-accent)' }}> · {s.pendingEmployeeDays}:pending</span>}
+              {s.missingCheckouts > 0 && <span style={{ color: 'var(--fac-accent)' }}> · ⚠missing</span>}
             </>
           ) : b.holiday ? <span style={{ color: '#1A6B8A' }}>Public Holiday</span> : b.weekend ? 'Weekly off' : (b.date <= today ? 'No records' : '—')}
         </div>
@@ -356,17 +356,17 @@ function MonthGrid({ buckets, cursor, today, onPick }: {
             <AttBadge status={d.displayStatus} text={d.name.split(' ')[0]} />
           </div>
         ))}
-        {b.details.length > 3 && <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>+{b.details.length - 3} more</div>}
+        {b.details.length > 3 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>+{b.details.length - 3} more</div>}
       </div>,
     );
   }
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginBottom: 4 }}>
-        {DOW_MON_FIRST.map(d => <div key={d} style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-sub)', textAlign: 'center' }}>{d}</div>)}
+        {DOW_MON_FIRST.map(d => <div key={d} style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textAlign: 'center' }}>{d}</div>)}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>{cells}</div>
-      <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
         Click a day to open its summary. Colors are paired with text labels — counts are employee-days.
       </div>
     </>
@@ -383,9 +383,9 @@ function DayList({ buckets, onPick, onPeek, canCorrect, today }: {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
             <div>
               <span style={{ fontWeight: 700, fontSize: 12 }}>{b.date}</span>
-              <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>{dowOf(b.date)} · {hours(b.s.workMinutes)} h{b.holiday ? ' · holiday' : b.weekend ? ' · weekly off' : ''}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 8 }}>{dowOf(b.date)} · {hours(b.s.workMinutes)} h{b.holiday ? ' · holiday' : b.weekend ? ' · weekly off' : ''}</span>
             </div>
-            <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               {b.s.presentEmployeeDays + b.s.lateEmployeeDays} attended · {b.s.absentEmployeeDays} absent · {b.s.leaveEmployeeDays} leave{b.s.pendingEmployeeDays ? ` · ${b.s.pendingEmployeeDays} pending` : ''}
               {b.s.missingCheckouts ? ' · ⚠' : ''}
             </span>
@@ -399,7 +399,7 @@ function DayList({ buckets, onPick, onPeek, canCorrect, today }: {
           )}
           {canCorrect && b.details.some(d => d.date <= today) && (
             <div style={{ marginTop: 6 }}>
-              <button className="btn-sm" style={{ fontSize: 9 }} onClick={(e) => { e.stopPropagation(); const first = b.details.find(d => d.date <= today && d.date <= today); if (first) onPeek(first); }}>correction for first row</button>
+              <button className="btn-sm" style={{ fontSize: 12 }} onClick={(e) => { e.stopPropagation(); const first = b.details.find(d => d.date <= today && d.date <= today); if (first) onPeek(first); }}>correction for first row</button>
             </div>
           )}
         </div>
@@ -419,15 +419,15 @@ function DayDetailsPanel({ date, details, summary, holiday, weekend, onCorrect, 
   return (
     <div className="card" style={{ padding: 12, maxHeight: 560, overflow: 'auto' }}>
       <div className="card-title">Day summary — {date}</div>
-      <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>
         {holiday ? 'Public holiday · ' : ''}{weekend ? 'Weekly off · ' : ''}
         {summary ? `${present + (summary.lateEmployeeDays || 0)} attended · ${summary.absentEmployeeDays} absent · ${summary.leaveEmployeeDays} on leave · ${summary.pendingEmployeeDays} pending check-out · ${hours(summary.workMinutes)} h worked` : ''}
       </div>
       {details.map(d => (
         <div key={d.empId} style={{ borderBottom: '1px solid var(--border)', padding: '6px 2px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 600 }}>{d.name} <span style={{ color: 'var(--text-sub)', fontWeight: 400 }}>({d.empId})</span></div>
-            <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>
+            <div style={{ fontSize: 12, fontWeight: 600 }}>{d.name} <span style={{ color: 'var(--text-sub)', fontWeight: 400 }}>({d.empId})</span></div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               {d.dept || '—'} · in {d.checkIn || '—'} · out {d.pendingCheckout && d.checkOut ? `${d.checkOut} ⚠` : d.checkOut || '—'} · {(d.workedMinutes / 60).toFixed(1)} h
               {d.overtimeMinutes ? ` · OT ${(d.overtimeMinutes / 60).toFixed(1)} h` : ''}
               {d.pendingCheckout ? ' · missing punch' : ''} {d.source ? `· ${d.source}` : ''}
@@ -435,9 +435,9 @@ function DayDetailsPanel({ date, details, summary, holiday, weekend, onCorrect, 
           </div>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0 }}>
             <AttBadge status={d.displayStatus} />
-            <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => onPeek(d)}>History</button>
+            <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => onPeek(d)}>History</button>
             {canCorrect && onCorrect && d.date <= today && (
-              <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => onCorrect(d)}>Correct</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => onCorrect(d)}>Correct</button>
             )}
           </div>
         </div>

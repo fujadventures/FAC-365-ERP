@@ -290,7 +290,7 @@ export default function ReportsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Reports & Analytics</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Live portfolio, financial, attendance and risk reporting — computed from records, not sample data.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Live portfolio, financial, attendance and risk reporting — computed from records, not sample data.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={exportReport}>Export CSV</button>
@@ -303,12 +303,12 @@ export default function ReportsView() {
           <option value="">Portfolio — all events</option>
           {ds.events.rows.filter(e => !Number(e.softDeleted || 0)).map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
         </select>
-        <label style={{ fontSize: 11, color: 'var(--text-sub)' }}>From</label>
+        <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>From</label>
         <input className="form-input" type="date" style={{ maxWidth: 150 }} value={from} onChange={e => setFrom(e.target.value)} />
-        <label style={{ fontSize: 11, color: 'var(--text-sub)' }}>To</label>
+        <label style={{ fontSize: 12, color: 'var(--text-sub)' }}>To</label>
         <input className="form-input" type="date" style={{ maxWidth: 150 }} value={to} onChange={e => setTo(e.target.value)} />
         {(from || to || eventFilter) && <button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => { setFrom(''); setTo(''); setEventFilter(''); }}>Clear</button>}
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{events.length} event(s) in scope</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{events.length} event(s) in scope</span>
       </Toolbar>
 
       <div className="stat-grid-4" style={{ marginBottom: 12 }}>
@@ -328,15 +328,15 @@ export default function ReportsView() {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 12, marginBottom: 12 }}>
         <Panel title="Events by status">
-          {statusCounts.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No events in scope.</div> : statusCounts.map(([s, n]) => (
+          {statusCounts.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No events in scope.</div> : statusCounts.map(([s, n]) => (
             <BarRow key={s} label={s} value={n} max={Math.max(1, ...statusCounts.map(x => x[1]))} color="#005172" />
           ))}
         </Panel>
 
         <Panel title="Budget by category" action="planned vs actual">
-          {budgetByCategory.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No budget lines.</div> : budgetByCategory.map(([cat, v]) => (
+          {budgetByCategory.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No budget lines.</div> : budgetByCategory.map(([cat, v]) => (
             <div key={cat} style={{ marginBottom: 7 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                 <span>{cat}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{formatMoney(v.actual)} / {formatMoney(v.planned)}</span>
               </div>
@@ -348,43 +348,43 @@ export default function ReportsView() {
         </Panel>
 
         <Panel title="Expenses by category">
-          {expenseByCategory.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No expenses recorded.</div> : expenseByCategory.slice(0, 10).map(([cat, v]) => (
+          {expenseByCategory.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No expenses recorded.</div> : expenseByCategory.slice(0, 10).map(([cat, v]) => (
             <BarRow key={cat} label={cat} value={v} max={Math.max(1, ...expenseByCategory.map(x => x[1]))} color="#B45309" suffix="" />
           ))}
         </Panel>
 
         <Panel title="Top events by budget">
-          {topEvents.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No events.</div> : topEvents.map(e => (
+          {topEvents.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No events.</div> : topEvents.map(e => (
             <BarRow key={e.title} label={e.title} value={e.budget} max={Math.max(1, ...topEvents.map(x => x.budget))} color="#0A3E56" />
           ))}
         </Panel>
 
         <Panel title="Attendance by event" action="registered attendees">
-          {attendanceByEvent.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No registrations.</div> : attendanceByEvent.map(a => (
+          {attendanceByEvent.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No registrations.</div> : attendanceByEvent.map(a => (
             <BarRow key={a.title} label={a.title} value={a.count} max={Math.max(1, ...attendanceByEvent.map(x => x.count))} color="#10B981" />
           ))}
         </Panel>
 
         <Panel title="Risk & incident profile">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)', marginBottom: 6 }}>Risk register by severity</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>Risk register by severity</div>
           {riskSeverity.map(r => (
             <BarRow key={`r-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...riskSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#C2A96B' : '#1F6E43'} />
           ))}
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)', margin: '8px 0 6px' }}>Incidents by severity</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', margin: '8px 0 6px' }}>Incidents by severity</div>
           {incidentSeverity.map(r => (
             <BarRow key={`i-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...incidentSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#C2A96B' : '#1F6E43'} />
           ))}
         </Panel>
 
         <Panel title="Sponsorship by tier" action="cash received">
-          {sponsorTiers.length === 0 ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No sponsorship cash recorded.</div> : sponsorTiers.map(([tier, v]) => (
+          {sponsorTiers.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No sponsorship cash recorded.</div> : sponsorTiers.map(([tier, v]) => (
             <BarRow key={tier} label={tier} value={v} max={Math.max(1, ...sponsorTiers.map(x => x[1]))} color="#7A3B15" />
           ))}
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>In-kind value: {formatMoney(sponsorshipInKind)}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>In-kind value: {formatMoney(sponsorshipInKind)}</div>
         </Panel>
 
         <Panel title="Operational health">
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
             <div><strong>Task completion</strong><br />{taskRate}% ({openTasks.length} open)</div>
             <div><strong>Overdue tasks</strong><br /><span style={{ color: overdueTasks.length ? '#A32A22' : undefined }}>{overdueTasks.length}</span></div>
             <div><strong>Open incidents</strong><br /><span style={{ color: openIncidents.length ? '#A32A22' : undefined }}>{openIncidents.length}</span></div>
@@ -394,7 +394,7 @@ export default function ReportsView() {
             <div><strong>Purchase requests</strong><br />{purchaseRequests.length} ({purchaseRequests.filter(p => p.status === 'Submitted').length} pending)</div>
             <div><strong>Evaluations</strong><br />{evaluations.filter(e => e.status === 'Approved').length} approved / {evaluations.length}</div>
           </div>
-          <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 6, fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 6, fontSize: 12, color: 'var(--text-sub)' }}>
             Decisions: {decisionCounts.approved} approved · {decisionCounts.rejected} rejected · {decisionCounts.returned} returned for revision.
           </div>
         </Panel>
@@ -407,7 +407,7 @@ export default function ReportsView() {
             aria-pressed={report === item.id} onClick={() => setReport(item.id)}>{item.label}</button>)}
         </div>
         {!financeTable.rows.length
-          ? <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
               {ctx.eventFinance.error ? 'The Finance service is unavailable.' : financeTable.note}
             </div>
           : <div style={{ overflowX: 'auto' }}>
@@ -436,7 +436,7 @@ export default function ReportsView() {
                 const variance = r.actual - r.planned;
                 return (
                   <tr key={r.event.id}>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{r.event.title}</div><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{r.event.eventNo} · {r.event.eventManager || 'unassigned'}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{r.event.title}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.event.eventNo} · {r.event.eventManager || 'unassigned'}</div></td>
                     <td style={tdStyle}>{r.event.status}</td>
                     <td style={tdStyle}>{r.event.startDate || '—'}{r.event.endDate ? ` → ${r.event.endDate}` : ''}</td>
                     <td style={tdStyle}>{formatMoney(Number(r.event.budget) || 0)}</td>

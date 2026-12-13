@@ -167,10 +167,9 @@ export default function InventoryView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Inventory & Spare Parts</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Reservations, issues, returns and reorder alerts against the shared ERP stock register.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Reservations, issues, returns and reorder alerts against the shared ERP stock register.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('inventory-usage', usage, u => ({ Usage: u.usageNo, Item: u.itemName, Destination: u.destName, WorkOrder: u.workOrderNo, Qty: toNum(u.quantity), UnitCost: toNum(u.unitCost), Total: toNum(u.totalCost), Status: u.status || 'Issued', Returned: toNum(u.returnedQty) }))}>Export CSV</button>
           <button className="btn-sm" onClick={() => setForm('reserve')}>Reserve</button>
           <button className="btn-submit" onClick={() => setForm('issue')}>Issue Stock</button>
         </div>
@@ -212,19 +211,19 @@ export default function InventoryView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Usage', 'Item', 'Destination', 'Work order', 'Qty', 'Unit cost', 'Total', 'Returned', 'Issued to', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Usage', 'Item', 'Destination', 'Work order', 'Qty', 'Unit cost', 'Total', 'Returned', 'Issued to', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {paged.map(u => (
-                    <tr key={u.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{u.usageNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{u.issuedDate}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{u.itemName}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{u.category}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{u.destName}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{u.workOrderNo || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{toNum(u.quantity)} {u.unitOfMeasure}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(u.unitCost))}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(u.totalCost))}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{toNum(u.returnedQty) || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{u.issuedBy}</td>
+                    <tr key={u.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{u.usageNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{u.issuedDate}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{u.itemName}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{u.category}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{u.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{u.workOrderNo || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{toNum(u.quantity)} {u.unitOfMeasure}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(u.unitCost))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(u.totalCost))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{toNum(u.returnedQty) || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{u.issuedBy}</td>
                       <td style={{ padding: 6 }}><EvBadge s={u.status || 'Issued'} /></td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         {u.status === 'Reserved' && <button className="btn-sm" onClick={() => issueReserved(u)}>Issue</button>}{' '}
@@ -244,20 +243,20 @@ export default function InventoryView() {
         {(tab === 'stock' || tab === 'reorder') && (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>{['Item', 'Category', 'Location', 'On hand', 'Minimum', 'Unit', 'Value', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Item', 'Category', 'Location', 'On hand', 'Minimum', 'Unit', 'Value', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
               <tbody>
                 {(tab === 'reorder' ? reorder : stockPaged).map(a => {
                   const qty = Number(a.qty || 0);
                   const min = Number(a.minStock || 0);
                   return (
-                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{a.name}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{a.assetTag || a.id}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.cat || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.location || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: qty <= min ? '#A32A22' : undefined }}>{qty}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{min}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.unit || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(Number(a.value || 0))}</td>
+                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.name}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.assetTag || a.id}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.cat || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.location || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: qty <= min ? '#A32A22' : undefined }}>{qty}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{min}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.unit || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(Number(a.value || 0))}</td>
                       <td style={{ padding: 6 }}><EvBadge s={qty <= 0 ? 'Out of Stock' : qty <= min ? 'Low Stock' : 'In Stock'} /></td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                         <button className="btn-sm" onClick={() => { setForm('issue'); }}>Issue</button>{' '}
@@ -269,7 +268,7 @@ export default function InventoryView() {
                 {!(tab === 'reorder' ? reorder : stockPaged).length && <EmptyRow colSpan={9} msg={tab === 'reorder' ? 'No items at or below their minimum stock level.' : 'No stock items in the ERP register.'} />}
               </tbody>
             </table>
-            {tab === 'reorder' && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 6 }}>Reorder thresholds come from the shared ERP asset register (quantity on hand vs minimum stock).</div>}
+            {tab === 'reorder' && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>Reorder thresholds come from the shared ERP asset register (quantity on hand vs minimum stock).</div>}
           </div>
         )}
       </div>
@@ -279,20 +278,20 @@ export default function InventoryView() {
         <Panel title="Consumption by destination">
           {Array.from(issued.reduce((m, u) => m.set(u.destName || '—', (m.get(u.destName || '—') || 0) + toNum(u.totalCost)), new Map<string, number>()).entries())
             .sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '2px 0' }}>
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
                 <span>{k}</span><strong>{formatMoney(v)}</strong>
               </div>
             ))}
-          {!issued.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No issued stock yet.</div>}
+          {!issued.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No issued stock yet.</div>}
         </Panel>
         <Panel title="Most-used spare parts">
           {Array.from(issued.reduce((m, u) => m.set(u.itemName || '—', (m.get(u.itemName || '—') || 0) + toNum(u.totalCost)), new Map<string, number>()).entries())
             .sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => (
-              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, padding: '2px 0' }}>
+              <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
                 <span>{k}</span><strong>{formatMoney(v)}</strong>
               </div>
             ))}
-          {!issued.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No consumption recorded.</div>}
+          {!issued.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No consumption recorded.</div>}
         </Panel>
       </div>
 

@@ -1,0 +1,17 @@
+{
+  "03-Finance.html": "/finance",
+  "03-Finance--approvals.html": "/finance/approvals",
+  "03-Finance--requests.html": "/finance/requests",
+  "03-Finance--procurement.html": "/finance/procurement",
+  "03-Finance--payables.html": "/finance/payables",
+  "03-Finance--suppliers.html": "/finance/suppliers",
+  "03-Finance--receivables.html": "/finance/receivables",
+  "03-Finance--banking.html": "/finance/banking",
+  "03-Finance--budgets.html": "/finance/budgets",
+  "03-Finance--event-finance.html": "/finance/event-finance",
+  "03-Finance--ledger.html": "/finance/ledger",
+  "03-Finance--vat.html": "/finance/vat",
+  "03-Finance--fixed-assets.html": "/finance/fixed-assets",
+  "03-Finance--reports.html": "/finance/reports",
+  "03-Finance--settings.html": "/finance/settings"
+}

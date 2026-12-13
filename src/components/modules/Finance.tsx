@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { FinanceReportScope, financeReport } from '@/components/reports/FinanceReportDownloads';
 import { lpoToRecord } from '@/lib/lpo-store';
@@ -7,19 +7,33 @@ import { apiJson } from '@/lib/api-client';
 import { nextFacRequestNo, shortRequestRef } from '@/lib/request-number';
 import { dubaiDate } from '@/lib/department-kpis';
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
-import { FINANCE_VIEWS as VIEWS, FINANCE_VIEW_ALIAS, type FinanceView as View } from '@/data/finance-navigation';
+import { FINANCE_VIEWS as VIEWS, FINANCE_VIEW_ALIAS, FINANCE_VIEW_ROUTES, type FinanceView as View } from '@/data/finance-navigation';
 import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 import { useModuleView } from '@/lib/use-module-view';
 
 import FinanceOverview from './FinanceOverview';
+import FinanceDashboard from './finance/FinanceDashboard';
+import ProtoDashboard from '@/components/proto/ProtoDashboard';
+import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
+import BudgetManagement from './finance/BudgetManagement';
+import PurchaseRequests from './finance/PurchaseRequests';
 import EventFinance from './EventFinance';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
+import type { ButtonVariant } from '@/components/ui/FAC360Buttons';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import CalendarView from '@/components/ui/CalendarView';
 import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
+import FinanceRequestsV2 from '@/components/modules/finance/FinanceRequestsV2';
+import FinanceApprovalsV2 from '@/components/modules/finance/FinanceApprovalsV2';
+import FinanceProcurementV2 from '@/components/modules/finance/FinanceProcurementV2';
+import FinanceBudgetsV2 from '@/components/modules/finance/FinanceBudgetsV2';
+import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2';
+import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
+import FinanceSettingsV2 from '@/components/modules/finance/FinanceSettingsV2';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
 import LPOSystem from '@/components/modules/LPOSystem';
@@ -126,7 +140,7 @@ const statusBadge = (s: string) => {
   return <span className={`badge ${m[s] || 'badge-gray'}`}>{s}</span>;
 };
 
-/* ─── Screen scaffold ───
+/* â”€â”€â”€ Screen scaffold â”€â”€â”€
    Every Finance tab opens with the same title row, keeps its actions in one
    right-aligned cluster, and puts filters in their own row above the register. */
 function FinHead({ title, count, children }: { title: string; count?: number; children?: React.ReactNode }) {
@@ -137,7 +151,7 @@ function FinQueueNote({ label, onClear }: { label: string; onClear: () => void }
   return (
     <div className="fin-note" role="status">
       <span>{label}</span>
-      <div className="fin-actions"><button type="button" className="btn-sm fin-chip" onClick={onClear}>Show all</button></div>
+      <div className="fin-actions"><Button size="sm" className="fin-chip" type="button" onClick={onClear}>Show all</Button></div>
     </div>
   );
 }
@@ -249,7 +263,7 @@ const defaultBudget = (dept: string): FinanceBudget => ({
 export default function Finance() {
   const { currentUser, syncDeptBudgets, syncBudgetHistory, lpoData } = useERP();
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
-  const [view, , viewHref] = useModuleView<View>('finance', 'dashboard', VIEWS, FINANCE_VIEW_ALIAS);
+  const [view, , viewHref] = useModuleView<View>('finance', 'dashboard', VIEWS, FINANCE_VIEW_ALIAS, undefined, FINANCE_VIEW_ROUTES);
   const { rows: budgets, setRows: setBudgets, acceptServerRow: acceptBudget } = useServerDataset<FinanceBudget>(
     FIN_TABLES.BUDGETS, LS.BUDGETS, INITIAL_FINANCE_BUDGETS, budgetCodec);
   const [budgetHistory, setBudgetHistory] = useState<BudgetHistoryEntry[]>(() => loadPersisted(LS.HISTORY, INITIAL_BUDGET_HISTORY));
@@ -827,7 +841,7 @@ export default function Finance() {
     return null;
   };
 
-  /* ── Petty-cash approval + month-end reconciliation ── */
+  /* â”€â”€ Petty-cash approval + month-end reconciliation â”€â”€ */
   const [pettyDecision, setPettyDecision] = useState<PettyCashEntry | null>(null);
   const [pettyError, setPettyError] = useState('');
 
@@ -882,15 +896,20 @@ export default function Finance() {
 
   return (
     <div>
-      <ModuleHeader moduleId="finance" />
+      {/* Rebuilt pages draw their own prototype header, so the legacy module
+          header is skipped for them to avoid two titles. */}
+      {view !== 'dashboard' && view !== 'finreq' && view !== 'approvals' && view !== 'procurement' && view !== 'settings' && (
+        <ModuleHeader moduleId="finance" title={VIEWS.find(v => v.id === view)?.label} />
+      )}
 
       <div>
           <FinanceReportScope key={view} fallback={buildFinanceReport}>
           {purchaseError && view !== 'purchases' && <p role="alert">{purchaseError}</p>}
           {budgetError && (view === 'budget' || view === 'dashboard') && <p className="fin-note" role="alert">{budgetError}</p>}
-          {/* ─── DASHBOARD ─── */}
-          {view === 'dashboard' && (
-            <FinanceOverview year={selectedYear} years={overviewYears} setYear={setOverviewYear}
+          {/* â”€â”€â”€ DASHBOARD â”€â”€â”€ */}
+          {view === 'dashboard' && USE_PROTO_DASHBOARD && <ProtoDashboard module="finance" />}
+          {view === 'dashboard' && !USE_PROTO_DASHBOARD && (
+            <FinanceDashboard year={selectedYear} years={overviewYears} setYear={setOverviewYear}
               budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
               pending={register.filter(row => FILTER_STATUSES.pending.includes(row.status)).length}
               readyToOrder={register.filter(row => FILTER_STATUSES.approved.includes(row.status)).length}
@@ -898,20 +917,35 @@ export default function Finance() {
                 budget: viewHref('budget'), approvals: viewHref('purchases') + '?queue=pending',
                 ordering: viewHref('purchases') + '?queue=approved', payables: viewHref('payables') + '?tab=aging',
                 receivables: viewHref('receivables') + '?tab=aging', close: viewHref('statements') + '?tab=periods',
-              }} />
+              }}
+              onQuickAction={key => {
+                if (key === 'budget') { window.location.assign(viewHref('budget')); return; }
+                else window.location.assign(viewHref('accounting') + '?tx=' + (key === 'receipt' ? 'receipts' : key === 'payment' ? 'payments' : 'purchase-invoice'));
+              }}
+            />
           )}
 
-          {/* ─── BUDGET ─── */}
+          {/* â”€â”€â”€ BUDGET â”€â”€â”€ */}
           {view === 'budget' && (
+            typeof window !== 'undefined' && window.location.search.includes('legacy')
+              ? <BudgetManagement
+                budgets={visibleBudgets}
+                year={selectedYear}
+                canManage={isFinanceAdmin}
+                onCreate={() => { setEditId(null); setShowForm('budget'); }}
+              />
+              : <FinanceBudgetsV2 />
+          )}
+          {(view as string) === 'budget-legacy' && (
             <>
               <FinHead title="Budgets">
-                <button type="button" className="btn-sm btn-outline" onClick={() => printContent('Budget Overview — All Departments',
+                <Button type="button" variant="outline-premium" size="sm" onClick={() => printContent('Budget Overview — All Departments',
                   `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
                   <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
                   <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`)}>
                   Print
-                </button>
-                {isFinanceAdmin && <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</button>}
+                </Button>
+                {isFinanceAdmin && <Button variant="primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</Button>}
               </FinHead>
 
               {queue === 'frozen' && <FinQueueNote label="Showing frozen budget lines" onClear={() => navigateTo(viewHref('budget'))} />}
@@ -937,7 +971,7 @@ export default function Finance() {
                   {key:'committed',label:'Committed (AED)',numeric:true,value:r=>r.budget?funds(r.budget).committed:null,render:(_,r)=>r.budget?formatCurrency(funds(r.budget).committed):'—'},
                   {key:'status',label:'Status',value:r=>r.budget?.status||'Not allocated',render:(_,r)=>r.budget?statusBadge(r.budget.status):<span className="badge badge-gray">Not allocated</span>},
                   {key:'description',label:'Notes',hidden:true,value:r=>r.budget?.description||''},
-                  {key:'actions',label:'Actions',sortable:false,render:(_,r)=>{const draft=r.budget?.status==='Draft';return isFinanceAdmin||draft?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{isFinanceAdmin&&<button type="button" className="btn-xs btn-outline" onClick={e=>{e.stopPropagation();setEditId(r.budget?.id||null);setBudgetFormDept(r.budget?'':r.department);setShowForm('budget');}}>{r.budget?'Edit':'Create'}</button>}{draft&&isManager&&<><button type="button" className="btn-xs btn-primary" onClick={e=>{e.stopPropagation();void decideBudget(r.budget!,'approve');}}>Approve</button><button type="button" className="btn-xs btn-danger" onClick={e=>{e.stopPropagation();setBudgetDecision(r.budget!);}}>Return</button></>}{r.budget&&isFinanceAdmin&&<button type="button" className="btn-xs btn-danger" onClick={e=>{e.stopPropagation();if(confirm('Delete this budget?'))void saveBudget(null,r.budget!.id);}}>Delete</button>}</div>:null}},
+                  {key:'actions',label:'Actions',sortable:false,render:(_,r)=>{const draft=r.budget?.status==='Draft';return isFinanceAdmin||draft?<div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{isFinanceAdmin&&<Button type="button" variant="outline-premium" size="sm" onClick={e=>{e.stopPropagation();setEditId(r.budget?.id||null);setBudgetFormDept(r.budget?'':r.department);setShowForm('budget');}}>{r.budget?'Edit':'Create'}</Button>}{draft&&isManager&&<><Button type="button" variant="primary" size="sm" onClick={e=>{e.stopPropagation();void decideBudget(r.budget!,'approve');}}>Approve</Button><Button type="button" variant="danger" size="sm" onClick={e=>{e.stopPropagation();setBudgetDecision(r.budget!);}}>Return</Button></>}{r.budget&&isFinanceAdmin&&<Button type="button" variant="danger" size="sm" onClick={e=>{e.stopPropagation();if(confirm('Delete this budget?'))void saveBudget(null,r.budget!.id);}}>Delete</Button>}</div>:null}},
                 ]}
               />
 
@@ -980,8 +1014,16 @@ export default function Finance() {
             </>
           )}
 
-          {/* ─── PURCHASE REQUESTS ─── */}
+          {/* â”€â”€â”€ PURCHASE REQUESTS â”€â”€â”€ */}
           {view === 'purchases' && (
+            <PurchaseRequests
+              rows={register as unknown as import('./finance/PurchaseRequests').PurchaseRow[]}
+              year={selectedYear}
+              canCreate={isFinanceAdmin}
+              onCreate={() => { setEditId(null); setShowForm('purchase'); }}
+            />
+          )}
+          {(view as string) === 'purchases-legacy' && (
             <>
               <FinHead title="Purchase Requests" count={visiblePurchases.length}>
                 <ActionSearch value={prQuery} onChange={setPrQuery} placeholder="Search requests, items or people…" />
@@ -1000,13 +1042,13 @@ export default function Finance() {
                 <select className="form-select pa-filter" aria-label="Filter purchase requests by period" value={prPeriod} onChange={e => setPrPeriod(e.target.value)}>
                   {PERIODS.map(([value, label]) => <option key={value || 'all'} value={value}>{label}</option>)}
                 </select>
-                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                <Button type="button" variant="outline-premium" size="sm" onClick={() => {
                   if (!visiblePurchases.length) return;
                   printContent('Purchase Requests',
                     `<table><thead><tr><th>ID</th><th>Source</th><th>Item</th><th>Dept</th><th>Qty</th><th>Total Cost</th><th>Priority</th><th>Status</th></tr></thead>
                     <tbody>${visiblePurchases.map(p => `<tr><td>${p.id}</td><td>${p.source}</td><td>${p.itemName}</td><td>${p.department}</td><td>${p.quantity}</td><td>${formatCurrency(p.totalCost)}</td><td>${p.priority}</td><td>${p.status}</td></tr>`).join('')}</tbody></table>`);
-                }}>Print</button>
-                <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('purchase'); }}>+ New Purchase Request</button>
+                }}>Print</Button>
+                <Button variant="primary" onClick={() => { setEditId(null); setShowForm('purchase'); }}>+ New Purchase Request</Button>
               </FinHead>
 
               <DashboardMetricGrid>
@@ -1100,15 +1142,15 @@ export default function Finance() {
                       const actions = purchaseActions(p);
                       return (
                         <details className="fin-menu" onClick={e => e.stopPropagation()}>
-                          <summary aria-label={`Actions for ${p.id}`}>⋯</summary>
+                          <summary aria-label={`Actions for ${p.id}`}>â‹¯</summary>
                           <div className="fin-menu-panel">
-                            <button type="button" className="btn-sm btn-outline" onClick={() => setPrDetail(p)}>View details</button>
+                            <Button type="button" variant="outline-premium" size="sm" onClick={() => setPrDetail(p)}>View details</Button>
                             {p.source === 'Procurement' ? (
                               <a className="btn-sm btn-outline" href={viewHref('procurement') + '?request=' + encodeURIComponent(p.id)}>Open in Procurement</a>
                             ) : actions.length
                               ? actions.map(a => (
-                                <button key={a.label} type="button" className={`btn-sm btn-${a.variant}`}
-                                  disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</button>
+                                <Button key={a.label} type="button" size="sm" variant={a.variant as ButtonVariant}
+                                  disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</Button>
                               ))
                               : <span className="fin-sub fin-menu-empty">No action for your role</span>}
                           </div>
@@ -1165,11 +1207,11 @@ export default function Finance() {
                         <a className="btn btn-primary" href={viewHref('procurement') + '?request=' + encodeURIComponent(detailRow.id)}>Open in Procurement</a>
                       ) : (
                         <>
-                          <button type="button" className="btn btn-primary"
-                            onClick={() => { setEditId(detailRow.id); setShowForm('purchase'); }}>Open Request</button>
+                          <Button type="button" variant="primary"
+                            onClick={() => { setEditId(detailRow.id); setShowForm('purchase'); }}>Open Request</Button>
                           {actions.map(a => (
-                            <button key={a.label} type="button" className={`btn-sm btn-${a.variant}`}
-                              disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</button>
+                            <Button key={a.label} type="button" size="sm" variant={a.variant as ButtonVariant}
+                              disabled={postingPurchase} onClick={() => void a.run()}>{a.label}</Button>
                           ))}
                         </>
                       )}
@@ -1181,7 +1223,7 @@ export default function Finance() {
             </>
           )}
 
-          {/* ─── PETTY CASH ─── */}
+          {/* â”€â”€â”€ PETTY CASH â”€â”€â”€ */}
           {view === 'pettycash' && (
             <>
               <>{pettyLoadError&&<p role="alert">{pettyLoadError}</p>}
@@ -1191,20 +1233,20 @@ export default function Finance() {
                   <option value="">All months</option>
                   {pettyMonths.map(m => <option key={m} value={m}>{m}</option>)}
                 </select>
-                {pettyMonthFilter && <button type="button" className="btn-sm btn-outline" onClick={() => setPettyMonthFilter(null)}>Clear month</button>}
-                {selectedDate && <button type="button" className="btn-sm btn-outline" onClick={() => setSelectedDate(null)}>Clear {selectedDate}</button>}
+                {pettyMonthFilter && <Button type="button" variant="outline-premium" size="sm" onClick={() => setPettyMonthFilter(null)}>Clear month</Button>}
+                {selectedDate && <Button type="button" variant="outline-premium" size="sm" onClick={() => setSelectedDate(null)}>Clear {selectedDate}</Button>}
                 {(pettyMonthFilter || selectedDate) && (
                   <span className="pa-note">Net for selection <strong className={pettyNet >= 0 ? 'fin-in' : 'fin-out'}>{formatCurrency(pettyNet)}</strong></span>
                 )}
-                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                <Button type="button" variant="outline-premium" size="sm" onClick={() => {
                   if (!pettyRows.length) return;
                   printContent('Petty Cash History',
                     `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Category</th><th>Receipt</th><th>Amount</th></tr></thead>
                     <tbody>${pettyRows.map(e => `<tr><td>${e.date}</td><td>${pettyMovementLabel(e)}</td><td>${e.description}</td><td>${e.category || '—'}</td><td>${e.receiptNo || '—'}</td><td>${formatCurrency(e.amount)}</td></tr>`).join('')}</tbody></table>
                     <div class="section"><h3>Summary</h3><p style="font-size:13px">Current Balance: ${formatCurrency(pettyCashBalance)} · Total Cash In: ${formatCurrency(pettyTopUps)} · Total Cash Out: ${formatCurrency(pettyExpenses)}</p></div>`);
-                }}>Print</button>
-                {isFinanceAdmin && <button className="btn btn-secondary" onClick={() => { setEditId(null); setShowForm('petty-topup'); }}>+ Replenish Petty Cash</button>}
-                <button className="btn btn-primary" onClick={() => { setEditId(null); setShowForm('petty-expense'); }}>+ Record Expense</button>
+                }}>Print</Button>
+                {isFinanceAdmin && <Button variant="secondary" onClick={() => { setEditId(null); setShowForm('petty-topup'); }}>+ Replenish Petty Cash</Button>}
+                <Button variant="primary" onClick={() => { setEditId(null); setShowForm('petty-expense'); }}>+ Record Expense</Button>
               </FinHead>
 
               {queue === 'expenses' && <FinQueueNote label="Showing expense entries" onClear={() => navigateTo(viewHref('pettycash'))} />}
@@ -1284,8 +1326,8 @@ export default function Finance() {
                     value: () => '', csv: () => '',
                     render: (_, e) => pettyStatus(e) === 'Pending Approval' && canApprovePetty ? (
                       <div style={{ display: 'flex', gap: 4 }} onClick={event => event.stopPropagation()}>
-                        <button type="button" className="btn-sm btn-primary" onClick={() => void approvePetty(e)}>Approve</button>
-                        <button type="button" className="btn-sm btn-danger" onClick={() => setPettyDecision(e)}>Reject</button>
+                        <Button type="button" variant="primary" size="sm" onClick={() => void approvePetty(e)}>Approve</Button>
+                        <Button type="button" variant="danger" size="sm" onClick={() => setPettyDecision(e)}>Reject</Button>
                       </div>
                     ) : null,
                   },
@@ -1298,7 +1340,7 @@ export default function Finance() {
             </>
           )}
 
-          {/* ─── CALENDAR ─── */}
+          {/* â”€â”€â”€ CALENDAR â”€â”€â”€ */}
           {view === 'calendar' && (
             <CalendarView
               moduleName="Finance"
@@ -1322,17 +1364,17 @@ export default function Finance() {
             />
           )}
 
-          {/* ─── ACTIVITY ─── */}
+          {/* â”€â”€â”€ ACTIVITY â”€â”€â”€ */}
           {view === 'activity' && (
             <>
               {auditError && <p role="alert">The posted accounting and workflow activity could not be refreshed. Existing activity remains visible; refresh this page to retry.</p>}
               <FinHead title="Finance Activity Log" count={activities.length}>
-                <button type="button" className="btn-sm btn-outline" onClick={() => {
+                <Button type="button" variant="outline-premium" size="sm" onClick={() => {
                   if (!activities.length) return;
                   printContent('Finance Activity Log',
                     `<table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Department</th><th>Amount</th><th>User</th></tr></thead>
                     <tbody>${activities.map(a => `<tr><td>${a.date}</td><td>${a.type}</td><td>${a.description}</td><td>${a.department}</td><td>${formatCurrency(a.amount)}</td><td>${a.user}</td></tr>`).join('')}</tbody></table>`);
-                }}>Print</button>
+                }}>Print</Button>
               </FinHead>
 
               <DashboardMetricGrid>
@@ -1371,24 +1413,35 @@ export default function Finance() {
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
           {view === 'project-budgets' && <ProjectFinanceQueue />}
-          {view === 'finreq' && <FinanceRequestWorkflow />}
+          {/* Rebuilt Requests page (prototype-v2 layout, real records).
+              The old three-dashboard screen stays reachable at ?legacy. */}
+          {view === 'finreq' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
+            ? <FinanceRequestWorkflow />
+            : <FinanceRequestsV2 />)}
+          {view === 'approvals' && <FinanceApprovalsV2 />}
+          {view === 'suppliers' && <FinanceSuppliersV2 />}
+          {view === 'settings' && <FinanceSettingsV2 />}
           {view === 'lpos' && <LPOSystem embedded />}
           {view === 'lpo-mgmt' && <LPOManagementSystem />}
-          {view === 'procurement' && <Procurement embedded />}
+          {view === 'procurement' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
+            ? <Procurement embedded />
+            : <FinanceProcurementV2 />)}
           {view === 'accounting' && <Accounting embedded />}
           {view === 'vat' && <VATCompliance embedded />}
           {view === 'receivables' && <ReceivablesCenter />}
-          {view === 'payables' && <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {
-            acceptBudget(budget);
-            setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
-          }} />}
+          {view === 'payables' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
+            ? <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {
+              acceptBudget(budget);
+              setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
+            }} />
+            : <FinancePayablesV2 />)}
           {view === 'banking' && <BankingCenter />}
           {view === 'fixedassets' && <FixedAssetsCenter />}
           {view === 'statements' && <FinancialStatements />}
           </FinanceReportScope>
       </div>
 
-      {/* ─── FORMS ─── */}
+      {/* â”€â”€â”€ FORMS â”€â”€â”€ */}
       {showForm === 'budget' && (
         <BudgetForm editBudget={editId ? budgets.find(b => b.id === editId) : null} presetDept={budgetFormDept}
           onSave={budget => void saveBudget(budget, editId || 'BGT-' + crypto.randomUUID())}
@@ -1432,7 +1485,7 @@ export default function Finance() {
           <div className="form-window finance-entry-form" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
             <div className="form-head">
               <div className="form-title">Petty Cash Entry Details</div>
-              <button className="form-close" onClick={() => setPettyDetail(null)}>✕</button>
+              <button className="form-close" onClick={() => setPettyDetail(null)}>âœ•</button>
             </div>
             <div className="form-body">
               <DetailRow label="Date" value={pettyDetail.date} />
@@ -1488,7 +1541,7 @@ export default function Finance() {
   );
 }
 
-/* ── Budget Form ── */
+/* â”€â”€ Budget Form â”€â”€ */
 function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: FinanceBudget | null; presetDept?: string | null; onSave: (b: FinanceBudget) => void; onClose: () => void }) {
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
   const [department, setDepartment] = useState(editBudget?.department || presetDept || '');
@@ -1517,7 +1570,7 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window finance-entry-form" style={{ width: 480 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editBudget ? 'Edit Budget' : 'Create Budget'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editBudget ? 'Edit Budget' : 'Create Budget'}</div><button className="form-close" onClick={onClose}>âœ•</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Department *</label>
@@ -1540,8 +1593,8 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
           </div>
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
           <div className="form-actions">
-            <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
-            <button type="submit" className="btn-submit">{editBudget ? 'Update' : 'Create'} Budget</button>
+            <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="submit" variant="primary">{editBudget ? 'Update' : 'Create'} Budget</Button>
           </div>
         </form>
       </div>
@@ -1549,7 +1602,7 @@ function BudgetForm({ editBudget, presetDept, onSave, onClose }: { editBudget?: 
   );
 }
 
-/* ── Purchase Request Form ── */
+/* â”€â”€ Purchase Request Form â”€â”€ */
 function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: PurchaseRequest | null; onSave: (p: PurchaseRequest) => void; onClose: () => void }) {
   const ORG_DEPARTMENTS_FINANCE = useAdminDeptNames(STATIC_ORG_DEPARTMENTS_FINANCE);
   const [itemName, setItemName] = useState(editPurchase?.itemName || '');
@@ -1581,7 +1634,7 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window finance-entry-form" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editPurchase ? ' Edit Purchase Request' : ' New Purchase Request'}</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">{editPurchase ? ' Edit Purchase Request' : ' New Purchase Request'}</div><button className="form-close" onClick={onClose}>âœ•</button></div>
         <form className="form-body" onSubmit={handleSubmit}>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Item Name *</label><input className="form-input" value={itemName} onChange={e => setItemName(e.target.value)} required /></div>
@@ -1602,7 +1655,7 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
             </div>
           </div>
           {quantity > 0 && estimatedCost > 0 && (
-            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)', textAlign: 'center', padding: '8px 0', background: 'var(--row-hover)', borderRadius: 8, marginBottom: 8 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)', textAlign: 'center', padding: '8px 0', background: 'var(--row-hover)', borderRadius: 10, marginBottom: 8 }}>
               Total Estimated: {formatCurrency(quantity * estimatedCost)}
             </div>
           )}
@@ -1610,14 +1663,14 @@ function PurchaseForm({ editPurchase, onSave, onClose }: { editPurchase?: Purcha
           <div className="form-group"><label className="form-label"> Attachment (Quotation/Spec)</label><input className="form-input" value={attachName} onChange={e => setAttachName(e.target.value)} placeholder="File name..." /></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder="Justification, delivery address, etc." /></div>
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editPurchase ? 'Update' : 'Create'} Request</button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">{editPurchase ? 'Update' : 'Create'} Request</Button></div>
         </form>
       </div>
     </div>
   );
 }
 
-/* ── Petty Cash month-end reconciliation ── */
+/* â”€â”€ Petty Cash month-end reconciliation â”€â”€ */
 function pettyMovementLabel(entry: PettyCashEntry) {
   if (entry.fromVoucher) return entry.type === 'topup' ? 'Cash In' : 'Cash Out';
   return entry.type === 'topup' ? 'Top Up' : 'Expense';
@@ -1664,7 +1717,7 @@ function PettyReconciliationPanel({ months, recons, canApprove, approved, openin
         {signedOff && record && <span className="fin-sub">Counted {formatCurrency(record.countedCash)} · Variance {formatCurrency(record.difference)}</span>}
         <span style={{ flex: 1 }} />
         {signedOff && canApprove && (
-          <button type="button" className="btn-sm btn-outline" onClick={() => onReopen(month)}>Reopen month</button>
+          <Button type="button" variant="outline-premium" size="sm" onClick={() => onReopen(month)}>Reopen month</Button>
         )}
       </div>
       {!signedOff && canApprove && (
@@ -1683,17 +1736,17 @@ function PettyReconciliationPanel({ months, recons, canApprove, approved, openin
               Variance {formatCurrency(variance)}
             </span>
           )}
-          <button type="button" className="btn-sm btn-primary" disabled={counted === ''}
+          <Button type="button" variant="primary" size="sm" disabled={counted === ''}
             onClick={() => { onSignOff(month, countedValue, notes); setCounted(''); setNotes(''); }}>
             Sign off {month}
-          </button>
+          </Button>
         </div>
       )}
     </div>
   );
 }
 
-/* ── Petty Cash Form ── */
+/* â”€â”€ Petty Cash Form â”€â”€ */
 function PettyCashForm({ mode, existing, reconciledMonths, canApprove, onSave, onClose }: {
   mode: 'topup' | 'expense';
   existing: PettyCashEntry[];
@@ -1805,7 +1858,7 @@ function PettyCashForm({ mode, existing, reconciledMonths, canApprove, onSave, o
         <div className="form-head"><div className="form-title">{mode === 'topup' ? ' Petty Cash Top Up' : ' Record Expense'}</div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="form-close" onClick={() => setMinimized(p => !p)} style={{ fontSize: 14, padding: '4px 8px' }}>{minimized ? '+' : '−'}</button>
-            <button className="form-close" onClick={onClose}>✕</button>
+            <button className="form-close" onClick={onClose}>âœ•</button>
           </div>
         </div>
         {!minimized && (
@@ -1871,7 +1924,7 @@ function PettyCashForm({ mode, existing, reconciledMonths, canApprove, onSave, o
             </>
           )}
           <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" disabled={saving || monthClosed} className="btn-submit">{mode === 'topup' ? 'Top Up' : (canApprove ? 'Record Expense' : 'Submit for Approval')}</button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={saving || monthClosed}>{mode === 'topup' ? 'Top Up' : (canApprove ? 'Record Expense' : 'Submit for Approval')}</Button></div>
         </form>
         )}
       </div>
@@ -1885,3 +1938,5 @@ const DetailRow = ({ label, value }: { label: string; value: string }) => (
     <div style={{ flex: 1, color: 'var(--text-main)', wordBreak: 'break-word' }}>{value}</div>
   </div>
 );
+
+

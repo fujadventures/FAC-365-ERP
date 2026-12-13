@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FAC360 — All Department Dashboards (React)</title>
+<!-- React via CDN (internet needed on first load). This is a standalone UI showcase file. -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script>
+  // Force the classic JSX runtime (React.createElement) so Babel never emits an
+  // ESM `import "react/jsx-runtime"` into a classic <script>.
+  if (window.Babel && Babel.availablePresets && Babel.availablePresets.react) {
+    Babel.registerPreset('react-classic', {
+      presets: [[Babel.availablePresets.react, { runtime: 'classic', pragma: 'React.createElement', pragmaFrag: 'React.Fragment' }]]
+    });
+  }
+</script>
+<style>
+  :root{
+    --teal:#005172; --teal-dk:#003347; --navy:#13262d; --sub:#4c6169; --muted:#7a8a8f;
+    --bg:#f1efe7; --card:#ffffff; --line:#e7e4da; --line-soft:#efece3; --sand:#f4f3ee;
+    --green:#2e6b4f; --amber:#c98a1b; --red:#a32a22; --blue:#006b97;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:var(--navy);background:var(--bg)}
+  button{font:inherit;cursor:pointer}
+  .app{display:flex;min-height:100vh}
+  /* Sidebar */
+  .side{width:270px;flex:none;background:#fff;border-right:1px solid var(--line);padding:16px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow:auto}
+  .brand{display:flex;align-items:baseline;gap:2px;font-weight:800;color:var(--teal);font-size:22px;letter-spacing:-.5px;padding:6px 8px 14px}
+  .brand span{background:var(--navy);color:#fff;border-radius:5px;padding:0 4px;font-size:15px;margin-left:4px}
+  .side small.eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 10px 2px}
+  .navitem{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;border:0;background:transparent;color:var(--sub);font-weight:600;font-size:13px;text-align:left;width:100%;transition:background .12s,color .12s}
+  .navitem:hover{background:var(--sand);color:var(--teal)}
+  .navitem.active{background:var(--teal);color:#fff}
+  .navitem:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .dot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--sand);color:var(--teal);flex:none}
+  .navitem.active .dot{background:rgba(255,255,255,.2);color:#fff}
+  /* Main */
+  .main{flex:1;min-width:0;padding:22px 26px 40px;max-width:1300px;margin:0 auto}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .crumb{font-size:12px;color:var(--muted)}
+  .period{font-size:12px;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+  .pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .pagehead h1{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px;font-weight:700}
+  .pagehead p{margin:0;font-size:13px;color:var(--sub);max-width:640px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--teal);font-weight:600;font-size:13px;transition:background .12s,border-color .12s,transform .12s}
+  .btn:hover{border-color:var(--teal);background:#f1f7fa}
+  .btn.primary{background:linear-gradient(180deg,#0b7099,#005172 55%,#003347);color:#fff;border-color:#003347;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 6px 14px -8px rgba(0,81,114,.7)}
+  .btn.primary:hover{filter:brightness(1.05);transform:translateY(-1px)}
+  .btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  /* KPI grid */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 2px rgba(19,38,45,.05)}
+  .kpi .ico{width:38px;height:38px;border-radius:10px;background:var(--sand);color:var(--teal);display:grid;place-items:center;flex:none}
+  .kpi[data-warn] .ico{background:#fbe9d6;color:var(--amber)}
+  .kpi[data-bad] .ico{background:#f8ddd9;color:var(--red)}
+  .kpi .val{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+  .kpi .lab{margin-top:4px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sub)}
+  .kpi .delta{font-size:11px;font-weight:700;margin-top:3px}
+  .up{color:var(--green)} .down{color:var(--red)}
+  /* panels */
+  .cols{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+  @media(max-width:900px){.cols{grid-template-columns:1fr}.side{position:static;height:auto;width:100%}.app{flex-direction:column}.main{padding:18px}}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 2px rgba(19,38,45,.04)}
+  .panel h2{margin:0 0 4px;font-size:14px;font-weight:700}
+  .panel .sub{margin:0 0 14px;font-size:11.5px;color:var(--muted)}
+  .attn{display:flex;flex-direction:column}
+  .attn .row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line-soft);cursor:pointer;background:none;border-inline:0;border-top:0;text-align:left;width:100%;font:inherit;color:inherit}
+  .attn .row:last-child{border-bottom:0}
+  .attn .row:hover .t{color:var(--teal)}
+  .attn .row:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+  .attn .t{font-weight:600;font-size:13px}
+  .attn .m{font-size:11px;color:var(--muted)}
+  .attn .spacer{flex:1}
+  .pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--sand);color:var(--sub);white-space:nowrap}
+  .pill.p-high{background:#f8ddd9;color:var(--red)} .pill.p-med{background:#f6e8c6;color:var(--amber)} .pill.p-ok{background:#dfefe5;color:var(--green)}
+  /* chart */
+  .bars{display:flex;flex-direction:column;gap:9px}
+  .barrow{display:flex;align-items:center;gap:10px}
+  .barrow .bl{width:120px;font-size:11.5px;color:var(--sub);flex:none}
+  .barr{flex:1;height:12px;background:var(--sand);border-radius:6px;overflow:hidden}
+  .barr i{display:block;height:100%;border-radius:6px}
+  .barrow .bv{width:34px;text-align:right;font-size:11.5px;font-weight:700}
+  /* quick actions */
+  .quick{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:16px}
+  .qa{display:flex;align-items:center;gap:9px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:600;font-size:12.5px;color:var(--navy);transition:transform .12s,border-color .12s,box-shadow .12s}
+  .qa:hover{transform:translateY(-1px);border-color:var(--teal);box-shadow:0 6px 16px rgba(0,81,114,.1)}
+  .qa .ic{color:var(--teal)}
+  .foot{margin-top:26px;font-size:11px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react-classic">
+const { useState } = React;
+
+/* ---------- Department data (representative showcase data) ---------- */
+const DEPTS = {
+  home: { name:'Home', color:'#005172', desc:'Organisation-wide overview across every department.', kpis:[
+      {label:'Departments', value:13, icon:'grid'},
+      {label:'Employees', value:248, icon:'users', delta:'+6 this month', up:true},
+      {label:'Open requests', value:37, icon:'file', warn:true},
+      {label:'Pending approvals', value:12, icon:'check', warn:true},
+      {label:'Projects at risk', value:4, icon:'folder', bad:true},
+    ], attn:[
+      {t:'12 approvals awaiting decision', m:'Across Finance, HR and Events', st:'Pending', pr:'High'},
+      {t:'4 projects delayed', m:'Milestone slippage detected', st:'Delayed', pr:'High'},
+      {t:'7 licences expiring in 30 days', m:'IT & Assets', st:'Renew', pr:'Medium'},
+      {t:'Overdue customer invoices', m:'Finance · AED 18,400', st:'Overdue', pr:'High'},
+    ], chartTitle:'Activity by department', chart:[
+      {l:'Finance', v:32, c:'#005172'}, {l:'HR', v:24, c:'#2e6b4f'},
+      {l:'Administration', v:19, c:'#4d5f64'}, {l:'IT', v:15, c:'#006b97'},
+      {l:'Projects', v:11, c:'#a85622'}, {l:'Marketing', v:8, c:'#7a3b15'},
+    ], quick:['New request','View approvals','Org reports','Departments'] },
+
+  admin: { name:'Administration', color:'#4d5f64', desc:'Official correspondence, meetings, documents and administrative tasks.', kpis:[
+      {label:'Letters awaiting approval', value:3, icon:'file', warn:true},
+      {label:'Urgent correspondence', value:1, icon:'mail', bad:true},
+      {label:'Open action items', value:7, icon:'check'},
+      {label:'Meetings this week', value:5, icon:'cal'},
+      {label:'Documents pending', value:2, icon:'folder', warn:true},
+    ], attn:[
+      {t:'3 letters awaiting approval', m:'Finance & HR correspondence', st:'Pending', pr:'Medium'},
+      {t:'1 urgent letter', m:'From Ministry — respond today', st:'Urgent', pr:'High'},
+      {t:'Meetings needing minutes', m:'2 meetings completed', st:'Draft', pr:'Medium'},
+    ], chartTitle:'Correspondence status', chart:[
+      {l:'Approved', v:46, c:'#2e6b4f'}, {l:'Pending', v:3, c:'#c98a1b'},
+      {l:'Draft', v:5, c:'#7a8a8f'}, {l:'Returned', v:2, c:'#a32a22'},
+    ], quick:['Create letter','Receive letter','Schedule meeting','Upload document','Approvals'] },
+
+  strategy: { name:'Strategy & Innovation', color:'#0a3e56', desc:'Strategic objectives, initiatives, KPIs and performance scorecards.', kpis:[
+      {label:'Active initiatives', value:9, icon:'target'},
+      {label:'Goals at risk', value:2, icon:'target', warn:true},
+      {label:'KPIs below target', value:3, icon:'chart', bad:true},
+      {label:'Goals completed', value:6, icon:'check', delta:'+2 this quarter', up:true},
+    ], attn:[
+      {t:'2 initiatives delayed', m:'Dependency on Finance approval', st:'At risk', pr:'High'},
+      {t:'3 KPIs below target', m:'Q4 scorecard', st:'Review', pr:'Medium'},
+    ], chartTitle:'Goal status', chart:[
+      {l:'On track', v:11, c:'#2e6b4f'}, {l:'At risk', v:4, c:'#c98a1b'},
+      {l:'Delayed', v:2, c:'#a32a22'}, {l:'Completed', v:6, c:'#005172'},
+    ], quick:['New initiative','Objectives','KPI scorecard','Strategy report'] },
+
+  finance: { name:'Finance & Accounts', color:'#a85622', desc:'Budgets, commitments, spending, payments and financial reporting.', kpis:[
+      {label:'Approved budget', value:'AED 61.04M', icon:'wallet'},
+      {label:'Open commitments', value:'AED 0.67M', icon:'wallet'},
+      {label:'Actual spending', value:'AED 100', icon:'wallet'},
+      {label:'Available budget', value:'AED 60.37M', icon:'wallet', delta:'98% remaining', up:true},
+      {label:'Purchases awaiting approval', value:0, icon:'check'},
+    ], attn:[
+      {t:'Purchases awaiting approval · 0', m:'No purchase decisions pending', st:'Clear', pr:'ok'},
+      {t:'Supplier bills due in 7 days · 0', m:'AED 0 outstanding', st:'Clear', pr:'ok'},
+      {t:'Overdue customer invoices · 0', m:'AED 0 outstanding', st:'Clear', pr:'ok'},
+    ], chartTitle:'Budget utilisation', chart:[
+      {l:'Committed', v:1, c:'#a85622'}, {l:'Spent', v:1, c:'#c98a1b'},
+      {l:'Available', v:98, c:'#2e6b4f'},
+    ], quick:['Create budget','New purchase','Record expense','Petty cash','Reports'] },
+
+  hr: { name:'Human Resources', color:'#2e6b4f', desc:'Employees, attendance, leave, recruitment, payroll and approvals.', kpis:[
+      {label:'Present today', value:22, icon:'users'},
+      {label:'Absences today', value:2, icon:'users', warn:true},
+      {label:'Leave awaiting approval', value:4, icon:'cal', warn:true},
+      {label:'Open vacancies', value:6, icon:'folder'},
+      {label:'Onboarding in progress', value:3, icon:'users'},
+      {label:'Docs expiring (7d)', value:2, icon:'file', bad:true},
+    ], attn:[
+      {t:'4 leave requests awaiting approval', m:'Submitted this week', st:'Pending', pr:'Medium'},
+      {t:'2 documents expiring in 7 days', m:'Visa / Emirates ID', st:'Renew', pr:'High'},
+      {t:'3 onboarding checklists open', m:'New joiners', st:'In progress', pr:'ok'},
+    ], chartTitle:'Attendance today', chart:[
+      {l:'Present', v:22, c:'#2e6b4f'}, {l:'Late', v:2, c:'#c98a1b'},
+      {l:'Absent', v:2, c:'#a32a22'}, {l:'Leave', v:1, c:'#006b97'},
+    ], quick:['Add employee','New leave','Run payroll','Recruitment','Approvals'] },
+
+  assets: { name:'Asset Management', color:'#7a3b15', desc:'Asset inventory, allocation, maintenance, inspections and warranties.', kpis:[
+      {label:'Total assets', value:412, icon:'package'},
+      {label:'Available', value:180, icon:'package'},
+      {label:'Deployed', value:196, icon:'package'},
+      {label:'Under maintenance', value:24, icon:'package', warn:true},
+      {label:'Damaged', value:12, icon:'package', bad:true},
+    ], attn:[
+      {t:'24 assets under maintenance', m:'Work orders open', st:'In progress', pr:'Medium'},
+      {t:'12 damaged assets', m:'Awaiting repair decision', st:'Repair', pr:'High'},
+      {t:'5 warranty expiring soon', m:'Next 30 days', st:'Renew', pr:'Medium'},
+    ], chartTitle:'Asset status', chart:[
+      {l:'Available', v:180, c:'#2e6b4f'}, {l:'Deployed', v:196, c:'#005172'},
+      {l:'Maintenance', v:24, c:'#c98a1b'}, {l:'Damaged', v:12, c:'#a32a22'},
+    ], quick:['Add asset','New inspection','Requests','Work orders','Warranties'] },
+
+  marketing: { name:'Marketing Management', color:'#7a3b15', desc:'Campaigns, social media, content, spend and performance.', kpis:[
+      {label:'Active campaigns', value:7, icon:'mail'},
+      {label:'Campaign approvals pending', value:3, icon:'check', warn:true},
+      {label:'Scheduled posts', value:14, icon:'cal'},
+      {label:'Recorded spend', value:'AED 23,500', icon:'wallet'},
+    ], attn:[
+      {t:'3 campaigns awaiting approval', m:'Submitted this week', st:'Pending', pr:'Medium'},
+      {t:'2 failed social posts', m:'Retry required', st:'Failed', pr:'High'},
+    ], chartTitle:'Campaign status', chart:[
+      {l:'Active', v:7, c:'#2e6b4f'}, {l:'Pending', v:3, c:'#c98a1b'},
+      {l:'Scheduled', v:14, c:'#005172'}, {l:'Completed', v:9, c:'#7a8a8f'},
+    ], quick:['New campaign','Schedule post','Requests','Budget','Reports'] },
+
+  it: { name:'IT & System Admin', color:'#13262d', desc:'Support tickets, incidents, assets, security and licences.', kpis:[
+      {label:'Open tickets', value:18, icon:'folder', warn:true},
+      {label:'High-priority open', value:4, icon:'alert', bad:true},
+      {label:'Overdue tickets', value:2, icon:'alert', bad:true},
+      {label:'Licences expiring (30d)', value:3, icon:'file', warn:true},
+    ], attn:[
+      {t:'4 high-priority tickets', m:'SLA at risk', st:'Open', pr:'High'},
+      {t:'2 overdue tickets', m:'Breach pending', st:'Overdue', pr:'High'},
+      {t:'3 licences expiring', m:'Next 30 days', st:'Renew', pr:'Medium'},
+    ], chartTitle:'Tickets by status', chart:[
+      {l:'Open', v:18, c:'#005172'}, {l:'In progress', v:9, c:'#006b97'},
+      {l:'Resolved', v:41, c:'#2e6b4f'}, {l:'Overdue', v:2, c:'#a32a22'},
+    ], quick:['New ticket','Projects','Requests','Calendar','Reports'] },
+
+  destination: { name:'Destinations', color:'#006b97', desc:'Destination operations, rangers, maintenance, incidents and safety.', kpis:[
+      {label:'Closed destinations', value:2, icon:'pin', warn:true},
+      {label:'Needing attention', value:3, icon:'pin', warn:true},
+      {label:'Open incidents', value:1, icon:'alert', bad:true},
+      {label:'Maintenance overdue', value:4, icon:'package', warn:true},
+      {label:'Active warnings', value:2, icon:'alert', warn:true},
+    ], attn:[
+      {t:'4 maintenance overdue', m:'Work orders past due', st:'Overdue', pr:'High'},
+      {t:'1 open incident', m:'Corrective action open', st:'Open', pr:'High'},
+      {t:'2 active safety warnings', m:'Visitor-facing', st:'Active', pr:'Medium'},
+    ], chartTitle:'Operational status', chart:[
+      {l:'Operational', v:21, c:'#2e6b4f'}, {l:'Maintenance', v:4, c:'#c98a1b'},
+      {l:'Closed', v:2, c:'#7a8a8f'}, {l:'Attention', v:3, c:'#a32a22'},
+    ], quick:['Inspections','Work order','Raise warning','Incident','Reports'] },
+
+  exploration: { name:'Exploration Office', color:'#c46a35', desc:'Field missions, sites, discoveries and heritage records.', kpis:[
+      {label:'Active missions', value:5, icon:'target'},
+      {label:'Missions planned', value:3, icon:'cal'},
+      {label:'Overdue missions', value:1, icon:'alert', bad:true},
+      {label:'Sites awaiting review', value:4, icon:'folder', warn:true},
+      {label:'High-risk sites', value:2, icon:'alert', warn:true},
+    ], attn:[
+      {t:'1 mission overdue', m:'Field team checkpoint missed', st:'Overdue', pr:'High'},
+      {t:'4 sites awaiting review', m:'Submitted for approval', st:'Review', pr:'Medium'},
+      {t:'2 unprotected high-risk sites', m:'Safety action required', st:'Action', pr:'High'},
+    ], chartTitle:'Mission status', chart:[
+      {l:'Active', v:5, c:'#c46a35'}, {l:'Planned', v:3, c:'#005172'},
+      {l:'Completed', v:12, c:'#2e6b4f'}, {l:'Overdue', v:1, c:'#a32a22'},
+    ], quick:['New mission','New site','Record petroglyph','Reports'] },
+
+  training: { name:'Training Management', color:'#006b97', desc:'Courses, learners, logbooks, assessments and certification.', kpis:[
+      {label:'Active courses', value:8, icon:'target'},
+      {label:'Learners in training', value:64, icon:'users'},
+      {label:'Logbooks awaiting review', value:5, icon:'folder', warn:true},
+      {label:'Certificates to issue', value:3, icon:'check', warn:true},
+    ], attn:[
+      {t:'5 logbooks awaiting review', m:'Submitted by learners', st:'Review', pr:'Medium'},
+      {t:'3 certificates awaiting issue', m:'Course completion', st:'Issue', pr:'Medium'},
+      {t:'2 learner balances outstanding', m:'AED 4,200', st:'Finance', pr:'High'},
+    ], chartTitle:'Enrollment by course', chart:[
+      {l:'First Aid', v:22, c:'#006b97'}, {l:'Climbing', v:18, c:'#2e6b4f'},
+      {l:'Navigation', v:14, c:'#a85622'}, {l:'Safety', v:10, c:'#7a3b15'},
+    ], quick:['New course','Schedule session','Assessments','Certificates','Reports'] },
+
+  projects: { name:'Project Management', color:'#006b97', desc:'Projects, tasks, milestones, budgets and approvals.', kpis:[
+      {label:'In progress', value:11, icon:'folder'},
+      {label:'Delayed', value:3, icon:'alert', bad:true},
+      {label:'Overdue tasks', value:6, icon:'check', warn:true},
+      {label:'Approvals pending', value:2, icon:'check', warn:true},
+    ], attn:[
+      {t:'3 projects delayed', m:'Milestone slippage', st:'At risk', pr:'High'},
+      {t:'6 overdue tasks', m:'Across active projects', st:'Overdue', pr:'Medium'},
+      {t:'2 project approvals pending', m:'Awaiting finance gate', st:'Pending', pr:'Medium'},
+    ], chartTitle:'Project health', chart:[
+      {l:'On track', v:8, c:'#2e6b4f'}, {l:'At risk', v:3, c:'#c98a1b'},
+      {l:'Delayed', v:3, c:'#a32a22'}, {l:'Completed', v:14, c:'#005172'},
+    ], quick:['New project','New task','Milestones','Budget','Approvals'] },
+
+  services: { name:'Services Portal', color:'#2e6b4f', desc:'Permits, applications, complaints, guides and government requests.', kpis:[
+      {label:'Applications awaiting review', value:9, icon:'file', warn:true},
+      {label:'Requiring correction', value:2, icon:'alert', warn:true},
+      {label:'Expired permits', value:1, icon:'alert', bad:true},
+      {label:'Open complaints', value:3, icon:'mail', warn:true},
+    ], attn:[
+      {t:'9 applications awaiting review', m:'Permits queue', st:'Review', pr:'Medium'},
+      {t:'2 applications require correction', m:'Returned to applicant', st:'Returned', pr:'Medium'},
+      {t:'3 open complaints', m:'Assigned to officers', st:'Open', pr:'High'},
+    ], chartTitle:'Applications status', chart:[
+      {l:'Approved', v:34, c:'#2e6b4f'}, {l:'Pending', v:9, c:'#c98a1b'},
+      {l:'Correction', v:2, c:'#a56a22'}, {l:'Expired', v:1, c:'#a32a22'},
+    ], quick:['New permit','Complaints','Guide approvals','Government requests'] },
+};
+
+const ORDER = ['home','admin','strategy','finance','hr','assets','marketing','it','destination','exploration','training','projects','services'];
+const ABBR = {home:'H',admin:'A',strategy:'S',finance:'F',hr:'HR',assets:'AS',marketing:'M',it:'IT',destination:'D',exploration:'E',training:'T',projects:'P',services:'SV'};
+
+function Icon({name}){
+  const p={
+    grid:<><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></>,
+    users:<><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5c1.7.4 3 2 3 3.9s-1.3 3.5-3 3.9"/></>,
+    file:<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></>,
+    check:<><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></>,
+    folder:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></>,
+    mail:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></>,
+    cal:<><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></>,
+    wallet:<><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/></>,
+    target:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></>,
+    chart:<><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></>,
+    alert:<><path d="M10.3 4 2.7 17.5A2 2 0 0 0 4.4 20.5h15.2a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></>,
+    package:<><path d="M3 7 12 3l9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></>,
+    pin:<><path d="M12 21s-7-5.2-7-11a7 7 0 0 1 14 0c0 5.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/></>,
+  };
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{p[name]||p.grid}</svg>;
+}
+function iconFor(label){
+  const l=label.toLowerCase();
+  if(/budget|spend|value|avail|commit|money/.test(l))return 'wallet';
+  if(/approv|request|pending/.test(l))return 'check';
+  if(/letter|correspond|mail|doc/.test(l))return 'file';
+  if(/meeting|session|schedule/.test(l))return 'cal';
+  if(/employee|learner|present|absent|vacan|onboard/.test(l))return 'users';
+  if(/asset|ticket|licenc|inspection/.test(l))return 'package';
+  if(/mission|course|initiative|goal|project/.test(l))return 'target';
+  if(/overdue|urgent|damaged|incident|expired|risk/.test(l))return 'alert';
+  if(/destination/.test(l))return 'pin';
+  return 'grid';
+}
+function prioClass(pr){return pr==='High'?'p-high':pr==='Medium'?'p-med':pr==='ok'?'p-ok':''}
+
+function Dashboard(){
+  const [active,setActive]=useState('home');
+  const d=DEPTS[active];
+  const max=Math.max(1,...d.chart.map(c=>c.v));
+  return (
+    <div className="app">
+      <aside className="side">
+        <div className="brand">FAC<span>360</span></div>
+        <small className="eyebrow">Workspace</small>
+        {ORDER.map(id=>(
+          <button key={id} className={'navitem'+(active===id?' active':'')} onClick={()=>setActive(id)} aria-current={active===id?'page':undefined}>
+            <span className="dot">{ABBR[id]}</span>{DEPTS[id].name}
+          </button>
+        ))}
+      </aside>
+      <main className="main">
+        <div className="topbar">
+          <span className="crumb">FAC 360 Workspace › {d.name}</span>
+          <span className="period">◷ Data as of 2026-12-10</span>
+        </div>
+        <div className="pagehead">
+          <div>
+            <h1>{d.name}</h1>
+            <p>{d.desc}</p>
+          </div>
+          <div className="toolbar">
+            <button className="btn">Refresh</button>
+            <button className="btn">Export</button>
+            <button className="btn primary">+ New</button>
+          </div>
+        </div>
+
+        <section className="kpis" aria-label="Key indicators">
+          {d.kpis.map(k=>(
+            <div key={k.label} className="kpi" data-warn={k.warn?'':undefined} data-bad={k.bad?'':undefined}>
+              <span className="ico"><Icon name={k.icon||iconFor(k.label)}/></span>
+              <div>
+                <div className="val">{typeof k.value==='number'?k.value.toLocaleString('en-AE'):k.value}</div>
+                <div className="lab">{k.label}</div>
+                {k.delta&&<div className={'delta '+(k.up?'up':'down')}>{k.delta}</div>}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <div className="cols">
+          <section className="panel" aria-label="Needs attention">
+            <h2>Needs attention</h2>
+            <p className="sub">The items that most need a decision this period</p>
+            <div className="attn">
+              {d.attn.map((a,i)=>(
+                <button className="row" key={i} onClick={()=>{}}>
+                  <span className="ico" style={{display:'none'}}/>
+                  <span style={{flex:1,minWidth:0}}>
+                    <span className="t" style={{display:'block'}}>{a.t}</span>
+                    <span className="m">{a.m}</span>
+                  </span>
+                  <span className={'pill ' + prioClass(a.pr)}>{a.st}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel" aria-label="Distribution">
+            <h2>{d.chartTitle}</h2>
+            <p className="sub">Current distribution · live records</p>
+            <div className="bars">
+              {d.chart.map(c=>(
+                <div className="barrow" key={c.l}>
+                  <span className="bl">{c.l}</span>
+                  <span className="barr"><i style={{width:(c.v/max*100)+'%',background:c.c}}/></span>
+                  <span className="bv">{c.v}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <section className="panel" style={{marginTop:16}} aria-label="Quick actions">
+          <h2>Quick actions</h2>
+          <p className="sub">Common tasks for {d.name}</p>
+          <div className="quick">
+            {d.quick.map(q=>(
+              <button className="qa" key={q} onClick={()=>{}}>
+                <span className="ic"><Icon name={iconFor(q)}/></span>{q}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <p className="foot">FAC360 — standalone department dashboard showcase · React 18 · representative sample data. Not connected to the live ERP.</p>
+      </main>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<Dashboard/>);
+</script>
+</body>
+</html>

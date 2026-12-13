@@ -1,5 +1,6 @@
+import { issueDocumentNumber } from '@/lib/document-number';
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { rows, str, newId, today, nowIso, type ReceiptRow } from '@/lib/finance-store';
 
@@ -30,18 +31,28 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    if (!String(body.customerId || '').trim() || !Number.isFinite(Number(body.amount)) || Number(body.amount) <= 0) {
+      return NextResponse.json({ error: 'A customer and positive receipt amount are required.' }, { status: 400 });
+    }
     const db = await getDb();
+    if (!rows<{ id: string }>(db, 'customers').some(customer => customer.id === body.customerId)) return NextResponse.json({ error: 'Customer not found.' }, { status: 404 });
+    const date=String(body.date||today());
+    const parsed=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)return NextResponse.json({error:'Valid receipt date required.'},{status:400});
+    if((body.paymentMethod || 'Cash') !== 'Cash' && !body.bankAccountId)return NextResponse.json({error:'Select the receiving bank account.'},{status:400});
+    if(body.bankAccountId && !rows<{id:string;glAccountId:string;isActive:number}>(db,'bank_accounts').some(b=>b.id===body.bankAccountId&&b.glAccountId&&Number(b.isActive)===1))return NextResponse.json({error:'Select an active bank account linked to the ledger.'},{status:400});
     const now = nowIso();
 
     const id = newId('RCT');
     const receipt = {
       id,
-      receiptNo: id,
+      receiptNo: issueDocumentNumber(db, 'RV', date, 'receipt:' + id),
       customerId: String(body.customerId || ''),
       date: String(body.date || today()),
       amount: Number(body.amount) || 0,
       currency: String(body.currency || 'AED'),
-      paymentMethod: String(body.paymentMethod || 'Bank Transfer'),
+      paymentMethod: String(body.paymentMethod || 'Cash'),
+      bankAccountId: String(body.bankAccountId || ''),
       reference: String(body.reference || ''),
       allocatedAmount: 0,
       status: 'Unallocated',
@@ -49,7 +60,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     };
 
-    upsert(db, 'receipts', receipt);
+    if (!upsert(db, 'receipts', receipt)) return NextResponse.json({error:'Receipt could not be saved.'},{status:409});
     saveDb();
 
     return NextResponse.json({ success: true, receipt }, { status: 201 });

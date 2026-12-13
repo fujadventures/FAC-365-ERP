@@ -1,0 +1,109 @@
+import type { ReactNode } from 'react';
+import type { IconName } from './icons';
+
+/** Prototype pill tones: ok green, at amber, in blue, cr red, nu neutral. */
+export type Tone = 'ok' | 'at' | 'in' | 'cr' | 'nu';
+
+/** Cell kinds match the prototype's column specs (build.py `col_parts`). */
+export type ColumnKind = 'text' | 'money' | 'date' | 'person' | 'status' | 'num' | 'ref' | 'progress';
+
+export interface Column<T> {
+  key: string;
+  label: string;
+  kind?: ColumnKind;
+  /** Text for one row. Falls back to `row[key]`. */
+  value?: (row: T) => string;
+  /** Status pill tone. Falls back to `statusTone[row.status]`. */
+  tone?: (row: T) => Tone;
+  /** Hide the column and its amount (used when the user may not see money). */
+  hidden?: boolean;
+}
+
+export interface Kpi {
+  label: string;
+  value: string;
+  note: string;
+  tone?: Tone;
+  icon?: IconName;
+  /** Tab this tile opens when clicked. */
+  tab?: string;
+}
+
+export interface Tab<T> {
+  label: string;
+  match?: (row: T) => boolean;
+}
+
+export interface RowAction<T> {
+  label: string;
+  tone?: 'primary' | 'secondary' | 'danger';
+  show?: (row: T) => boolean;
+  run: (row: T) => void;
+}
+
+export interface FormField {
+  name: string;
+  label: string;
+  kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file';
+  options?: string[];
+  required?: boolean;
+  wide?: boolean;
+}
+
+export interface FormSection {
+  legend: string;
+  fields: FormField[];
+}
+
+export interface PageConfig<T> {
+  title: string;
+  purpose: string;
+  crumb: string;
+  /** Department home in the breadcrumb. Defaults to Finance. */
+  home?: { label: string; href: string };
+  icon: IconName;
+  columns: Column<T>[];
+  kpis: (rows: T[]) => Kpi[];
+  tabs?: Tab<T>[];
+  chips?: string[];
+  /** Prototype `rnote` line above the panels. */
+  note?: ReactNode;
+  /** Prototype `rgrid` panels (bars, lists). */
+  panels?: (rows: T[]) => ReactNode;
+  /** Status pill tones for the real status strings. */
+  statusTone?: Record<string, Tone>;
+  /** Approval stages shown in the drawer. */
+  flow?: string[];
+  actions?: RowAction<T>[];
+  history?: (row: T) => { title: string; meta: string }[];
+  documents?: (row: T) => { name: string; meta: string; href?: string }[];
+  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void };
+  createLabel?: string;
+  onCreate?: () => void;
+  listTitle?: string;
+  listSub?: string;
+  emptyText?: string;
+  idOf: (row: T) => string;
+  /** Drawer heading. Defaults to the second column, then the first. */
+  detailTitle?: (row: T) => string;
+  /** Text used by the search box. */
+  searchText?: (row: T) => string;
+  statusOf: (row: T) => string;
+  /**
+   * Label shown for the record on screen, when the design names its stages
+   * differently from the stored status. The record keeps `statusOf`; the pill
+   * and the stage strip show this. Omit it when the design uses the same names.
+   */
+  stageOf?: (row: T) => string;
+  /** Several `rnote` lines (the design can show more than one). Shown after `note`. */
+  notes?: { text: ReactNode; tone?: Tone }[];
+  /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in. */
+  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => void; disabledReason?: string; preset?: Record<string, string> }[];
+  /** Drawer Comments tab. */
+  comments?: (row: T) => { who: string; when: string; text: string }[];
+  onComment?: (row: T, text: string) => void;
+  /** Drawer "Edit" button (left side of the drawer footer, as in the design). */
+  onEdit?: (row: T) => void;
+  /** Extra key/value pairs in the drawer, under the columns. */
+  more?: (row: T) => [string, string][];
+}

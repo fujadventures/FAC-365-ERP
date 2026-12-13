@@ -38,8 +38,10 @@ export const shortMoney = (n: number): string => {
 };
 export const daysUntil = (d: string | undefined): number | null => {
   if (!d) return null;
-  const now = new Date(); now.setHours(0, 0, 0, 0);
-  const target = new Date(d); target.setHours(0, 0, 0, 0);
+  /* today() and addDays() both work in UTC calendar days, so the countdown has
+     to compare the same way — local midnight would drift by a day before 04:00. */
+  const now = new Date(today());
+  const target = new Date(d);
   return Math.round((target.getTime() - now.getTime()) / 86400000);
 };
 export const toNum = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) ? n : 0; };

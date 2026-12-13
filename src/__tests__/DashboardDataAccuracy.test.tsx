@@ -113,7 +113,7 @@ describe('Data Accuracy - EmployeeDashboard', () => {
 
   beforeEach(() => {
     vi.mocked(apiFetch).mockResolvedValue({ ok: true, json: async () => employeeSnapshot(items) } as Response);
-    vi.mocked(useERP).mockReturnValue(createMockERPContext({ currentUser: { ...EMPLOYEE_VIEWER } }));
+    vi.mocked(useERP).mockReturnValue(createMockERPContext({ currentUser: { ...EMPLOYEE_VIEWER } }) as any);
   });
 
   it('derives the four work counters from the returned items', async () => {

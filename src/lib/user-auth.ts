@@ -1,5 +1,5 @@
-import { getUserByUsername, getUsers } from '@/lib/user-store';
-import { verifyPassword } from '@/lib/crypto';
+import { getUserByUsername, getUsers, setUserPassword } from '@/lib/user-store';
+import { hashPassword, verifyPassword } from '@/lib/crypto';
 import { USERS } from '@/data/users';
 import { LEGACY_PASSWORD_HASHES, adminPasswordOverride } from '@/lib/legacy-users';
 import type { SystemUser } from '@/types';
@@ -84,10 +84,26 @@ const HASHED = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 export async function checkUserPassword(user: ResolvedUser, password: string): Promise<boolean> {
   const stored = user.password || '';
   if (!stored) return false;
-  if (HASHED.test(stored) || /^[0-9a-f]{64}$/i.test(stored)) return verifyPassword(password, stored);
-  // Legacy rows created before password hashing may still hold plaintext.
-  // Keep the comparison server-side only; new writes are always hashed.
-  return stored === password;
+
+  if (HASHED.test(stored)) {
+    return verifyPassword(password, stored);
+  }
+
+  // Legacy SHA-256 hashes: accept for compatibility, then upgrade to bcrypt.
+  if (/^[0-9a-f]{64}$/i.test(stored)) {
+    const ok = await verifyPassword(password, stored);
+    if (ok) {
+      try { await setUserPassword(user.username, await hashPassword(password)); } catch { /* upgrade best-effort */ }
+    }
+    return ok;
+  }
+
+  // Legacy plaintext rows: compare server-side only, then upgrade to bcrypt.
+  const ok = stored === password;
+  if (ok) {
+    try { await setUserPassword(user.username, await hashPassword(password)); } catch { /* upgrade best-effort */ }
+  }
+  return ok;
 }
 
 export function isUserActive(user: ResolvedUser): boolean {

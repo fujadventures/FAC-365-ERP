@@ -29,31 +29,20 @@ export function sanitizeHtml(str: string): string {
 /**
  * Rich-text sanitiser used at every innerHTML sink (letters, budgets, print).
  *
- * The previous implementation was a set of regexes, which is easy to bypass
- * with malformed markup. In the browser we now use DOMPurify; the server/SSR
- * path falls back to the legacy regex pass because there is no DOM to parse.
+ * Browser: DOMPurify allowlist. Server/SSR: fail closed to plain text (no DOM,
+ * and regex HTML sanitizers are bypass-prone). Callers should render rich HTML
+ * only in client components after hydration.
  */
 export function sanitizeRichHtml(html: string): string {
   const input = String(html ?? '');
   if (!input) return '';
   if (typeof window === 'undefined' || typeof DOMPurify.sanitize !== 'function') {
-    return input
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-      .replace(/<iframe[^>]*>[\s\S]*?<\/iframe>/gi, '')
-      .replace(/<object[^>]*>[\s\S]*?<\/object>/gi, '')
-      .replace(/<embed[^>]*>[\s\S]*?<\/embed>/gi, '')
-      .replace(/on\w+=["'][^"']*["']/gi, '')
-      .replace(/on\w+=\S+/gi, '')
-      .replace(/javascript:/gi, '')
-      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-      .replace(/<link[^>]*>/gi, '')
-      .replace(/<meta[^>]*>/gi, '')
-      .replace(/<base[^>]*>/gi, '');
+    return input.replace(/<[^>]*>/g, '');
   }
   return DOMPurify.sanitize(input, {
     USE_PROFILES: { html: true },
-    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'link', 'meta', 'base'],
-    FORBID_ATTR: ['style'],
+    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'link', 'meta', 'base', 'svg', 'math'],
+    FORBID_ATTR: ['style', 'srcdoc', 'formaction'],
     ALLOW_DATA_ATTR: false,
   });
 }

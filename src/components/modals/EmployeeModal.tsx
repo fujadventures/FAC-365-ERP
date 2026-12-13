@@ -78,7 +78,7 @@ export function EmployeeModal() {
     return (
       <div className="modal-overlay" onClick={closeEmpEditModal}>
         <div className="modal-dialog" onClick={e => e.stopPropagation()} style={{ maxWidth: 1100, width: '90vw' }}>
-          <div className="modal-content" style={{ borderRadius: 12, background: 'var(--card-bg)', boxShadow: '0 24px 64px rgba(0,0,0,.35)', border: '1px solid var(--card-border)' }}>
+          <div className="modal-content" style={{ borderRadius: 14, background: 'var(--card-bg)', boxShadow: '0 24px 64px rgba(0,0,0,.35)', border: '1px solid var(--card-border)' }}>
             <div className="form-head" style={{ padding: '16px 24px' }}>
               <span className="form-title" style={{ fontSize: 16, fontWeight: 700 }}>Edit Employee — {editEmp.id}</span>
               <button className="form-close" onClick={closeEmpEditModal}>✕</button>
@@ -155,8 +155,8 @@ export function EmployeeModal() {
               </div>
             </div>
             <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, padding: '16px 24px', borderTop: '1px solid var(--border)' }}>
-              <button className="btn-cancel" onClick={closeEmpEditModal} style={{ height: 44, padding: '0 24px', borderRadius: 8, fontSize: 14, fontWeight: 600 }}>Cancel</button>
-              <button className="btn-submit" onClick={saveEdit} style={{ height: 44, padding: '0 24px', borderRadius: 8, fontSize: 14, fontWeight: 600 }}>Update</button>
+              <button className="btn-cancel" onClick={closeEmpEditModal} style={{ height: 44, padding: '0 24px', borderRadius: 10, fontSize: 14, fontWeight: 600 }}>Cancel</button>
+              <button className="btn-submit" onClick={saveEdit} style={{ height: 44, padding: '0 24px', borderRadius: 10, fontSize: 14, fontWeight: 600 }}>Update</button>
             </div>
           </div>
         </div>
@@ -172,7 +172,7 @@ export function EmployeeModal() {
   const docStatusBadge = (s: string) => {
     const m: Record<string, string> = { Active: '#166534', Expired: '#A32A22', 'Expiring Soon': '#92400e' };
     const b: Record<string, string> = { Active: '#dcfce7', Expired: '#fee2e2', 'Expiring Soon': '#fef3c7' };
-    return <span style={{ background: b[s] || '#f1f5f9', color: m[s] || '#475569', padding: '2px 8px', borderRadius: 10, fontSize: 10, fontWeight: 600 }}>{s}</span>;
+    return <span style={{ background: b[s] || '#f1f5f9', color: m[s] || '#475569', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 600 }}>{s}</span>;
   };
 
   return (
@@ -198,7 +198,7 @@ export function EmployeeModal() {
         </div>
         <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border)', padding: '0 20px' }}>
           <button onClick={() => setTab('details')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'details' ? 700 : 500, color: tab === 'details' ? col : 'var(--muted)', borderBottom: tab === 'details' ? `2px solid ${col}` : '2px solid transparent', fontSize: 13 }}>Details</button>
-          <button onClick={() => setTab('documents')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'documents' ? 700 : 500, color: tab === 'documents' ? col : 'var(--muted)', borderBottom: tab === 'documents' ? `2px solid ${col}` : '2px solid transparent', fontSize: 13 }}>Documents {empDocs.length > 0 && <span style={{ background: col, color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 10, marginLeft: 4 }}>{empDocs.length}</span>}</button>
+          <button onClick={() => setTab('documents')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'documents' ? 700 : 500, color: tab === 'documents' ? col : 'var(--muted)', borderBottom: tab === 'documents' ? `2px solid ${col}` : '2px solid transparent', fontSize: 13 }}>Documents {empDocs.length > 0 && <span style={{ background: col, color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 12, marginLeft: 4 }}>{empDocs.length}</span>}</button>
         </div>
         <div className="emp-modal-body">
           {tab === 'details' && (

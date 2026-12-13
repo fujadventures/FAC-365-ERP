@@ -1,6 +1,7 @@
 'use client';
 
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard from '@/components/ui/EnterpriseDashboard';
+import { CalendarDays, FileText } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
@@ -9,6 +10,10 @@ import { loadData, saveData, uid, today, num } from '@/data/marketing-data';
 import CalendarView from '@/components/ui/CalendarView';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import { DashboardMetric, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { filterByQuery } from '@/lib/search-filter';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtSize = (b: number) => b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
@@ -69,6 +74,8 @@ export default function Photographers() {
   const [assignments, setAssignments] = useState<Assignment[]>(() => loadData('photo_assignments', []));
   const [team, setTeam] = useState<PhotoTeam[]>(() => loadData('photo_team', []));
   const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const [teamQuery, setTeamQuery] = useState('');
   const [assignModal, setAssignModal] = useState(false);
   const [assignEdit, setAssignEdit] = useState<string | null>(null);
   const [assignForm, setAssignForm] = useState({ eventName: '', location: '', dateTime: '', coverageType: 'Photography' as Assignment['coverageType'], description: '', staffRequired: 1, specialInstructions: '', files: [] as Attachment[] });
@@ -90,6 +97,10 @@ export default function Photographers() {
     return assignments.filter(a => a.status === filter || a.coverageType === filter);
   }, [assignments, filter]);
 
+  /* The bar's search drives the rows on screen and its download; each tab owns the download only while it is active. */
+  const shown = filterByQuery(filtered, query);
+  const teamShown = filterByQuery(team, teamQuery);
+
   const submitAssign = (e: React.FormEvent) => {
     e.preventDefault();
     if (assignEdit) { setAssignments(prev => prev.map(a => a.id === assignEdit ? { ...a, ...assignForm } : a)); }
@@ -108,6 +119,17 @@ export default function Photographers() {
 
   const navView: Tab = VIEW_PARENT[tab] ?? tab;
   const groupTabs = SUB_TABS[navView] ?? [];
+
+  useFinanceReport(() => financeReport('Photography Assignments', shown, [
+    ['ID', 'id'], ['Event', 'eventName'], ['Coverage', 'coverageType'], ['Location', 'location'],
+    ['Date', 'dateTime'], ['Status', 'status'], ['Photos', 'photos'], ['Videos', 'videos'],
+    ['Drone', 'droneFootage'], ['Edited', 'editedFiles'],
+  ]), tab === 'assignments');
+
+  useFinanceReport(() => financeReport('Media Team', teamShown, [
+    ['Name', 'name'], ['Role', 'role'], ['Speciality', 'speciality'], ['Status', 'status'],
+    ['Assignments Completed', 'assignmentsCompleted'], ['Rating', 'rating'],
+  ]), tab === 'team');
 
   return (
     <div>
@@ -134,14 +156,23 @@ export default function Photographers() {
           
           {tab === 'dashboard' && (
             <DashboardSurface><div>
-              <DepartmentKpiDeck department="Photography" sources={{assignments,multiStaffAssignments:assignments.filter(r=>r.staffRequired>1&&!['Completed','Published'].includes(r.status)),scheduledAssignments:assignments.filter(r=>r.status==='Scheduled')}}/>
+              <EnterpriseDashboard
+                department="Photography"
+                description="Photo and video assignments, coverage scheduling and delivery tracking for the photography unit."
+                sources={{assignments,multiStaffAssignments:assignments.filter(r=>r.staffRequired>1&&!['Completed','Published'].includes(r.status)),scheduledAssignments:assignments.filter(r=>r.status==='Scheduled')}}
+                quickActions={[
+                  { label: 'All assignments', icon: <CalendarDays size={16} />, onClick: () => setTab('assignments') },
+                  { label: 'Calendar', icon: <CalendarDays size={16} />, onClick: () => setTab('calendar') },
+                  { label: 'Reports', icon: <FileText size={16} />, onClick: () => setTab('reports') },
+                ]}
+              />
 
               {(scheduled.length > 0 || active.length > 0) && <MoreAnalysis>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 12 }}>
                   {scheduled.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Upcoming assignments ({scheduled.length})</div>
                     {scheduled.slice(0, 6).map(a => (
-                      <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{a.eventName}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{a.coverageType}</span></span>
                         <span style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>{a.dateTime.slice(0, 10)}</span>
                       </div>
@@ -150,7 +181,7 @@ export default function Photographers() {
                   {active.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>In production ({active.length})</div>
                     {active.slice(0, 6).map(a => (
-                      <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{a.eventName}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{a.coverageType}</span></span>
                         <span style={{ color: STATUS_C(a.status), fontWeight: 600 }}>{a.status}</span>
                       </div>
@@ -163,17 +194,15 @@ export default function Photographers() {
 
           {tab === 'assignments' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                <div className="section-label">Assignments ({assignments.length})</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <select className="form-select" value={filter} onChange={e => setFilter(e.target.value)} style={{ width: 130, padding: '6px 10px', fontSize: 11 }}>
-                    <option value="all">All</option>
-                    {ASSIGN_STATUSES.map(s => <option key={s}>{s}</option>)}
-                    {COVERAGE_TYPES.map(t => <option key={t}>{t}</option>)}
-                  </select>
-                  <button className="btn-primary" style={{ fontSize: 11, padding: '6px 14px' }} onClick={() => { setAssignEdit(null); setAssignForm({ eventName: '', location: '', dateTime: '', coverageType: 'Photography', description: '', staffRequired: 1, specialInstructions: '', files: [] }); setAssignModal(true); }}>+ New Assignment</button>
-                </div>
-              </div>
+              <PageActionBar>
+                <ActionSearch value={query} onChange={setQuery} placeholder="Search assignments…" />
+                <select className="form-select pa-filter" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter assignments by status or coverage">
+                  <option value="all">All</option>
+                  {ASSIGN_STATUSES.map(s => <option key={s}>{s}</option>)}
+                  {COVERAGE_TYPES.map(t => <option key={t}>{t}</option>)}
+                </select>
+                <Button variant="primary" size="sm" onClick={() => { setAssignEdit(null); setAssignForm({ eventName: '', location: '', dateTime: '', coverageType: 'Photography', description: '', staffRequired: 1, specialInstructions: '', files: [] }); setAssignModal(true); }}>+ New Assignment</Button>
+              </PageActionBar>
 
               <div className="table-wrap">
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -191,32 +220,32 @@ export default function Photographers() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.length === 0 ? (
+                    {shown.length === 0 ? (
                       <tr><td colSpan={9} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>No assignments</td></tr>
-                    ) : filtered.map(a => (
+                    ) : shown.map(a => (
                       <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '8px 10px', fontSize: 10, color: 'var(--muted)' }}>{a.id.slice(-8)}</td>
+                        <td style={{ padding: '8px 10px', fontSize: 12, color: 'var(--muted)' }}>{a.id.slice(-8)}</td>
                         <td style={{ padding: '8px 10px', fontWeight: 500 }}>{a.eventName}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{a.coverageType}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{a.location}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{a.dateTime.slice(0, 10)}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{a.coverageType}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{a.location}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{a.dateTime.slice(0, 10)}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           <select value={a.status} onChange={e => updateStatus(a.id, e.target.value)}
-                            style={{ padding: '4px 6px', borderRadius: 4, border: `1px solid ${STATUS_C(a.status)}30`, background: STATUS_C(a.status) + '10', color: STATUS_C(a.status), fontSize: 10, fontWeight: 600, cursor: 'pointer' }}>
+                            style={{ padding: '4px 6px', borderRadius: 6, border: `1px solid ${STATUS_C(a.status)}30`, background: STATUS_C(a.status) + '10', color: STATUS_C(a.status), fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                             {ASSIGN_STATUSES.map(s => <option key={s}>{s}</option>)}
                           </select>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{a.photos + a.videos + a.droneFootage + a.editedFiles}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{a.photos + a.videos + a.droneFootage + a.editedFiles}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           {a.files && a.files.length > 0 ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, color: '#006B97', cursor: 'pointer' }}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: '#006B97', cursor: 'pointer' }}
                               title={a.files.map(f => `${f.name} (${fmtSize(f.size)})`).join('\n')}>
                               <span style={{ fontSize: 12 }}>&#x1F4CE;</span>{a.files.length}
                             </span>
-                          ) : <span style={{ color: 'var(--muted)', fontSize: 10 }}>—</span>}
+                          ) : <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>}
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <button className="btn-sm" style={{ fontSize: 10, padding: '4px 8px' }} onClick={() => { setAssignEdit(a.id); setAssignForm(a); setAssignModal(true); }}>Edit</button>
+                          <Button size="sm" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => { setAssignEdit(a.id); setAssignForm(a); setAssignModal(true); }}>Edit</Button>
                         </td>
                       </tr>
                     ))}
@@ -228,23 +257,23 @@ export default function Photographers() {
 
           {tab === 'team' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label">Media Team ({totalTeam})</div>
-                <button className="btn-primary" style={{ fontSize: 11, padding: '6px 14px' }} onClick={() => { setTeamEdit(null); setTeamForm({ name: '', role: 'Photographer', speciality: '', status: 'Active', assignmentsCompleted: 0, rating: 0 }); setTeamModal(true); }}>+ Add Member</button>
-              </div>
-              {team.length === 0 ? (
+              <PageActionBar>
+                <ActionSearch value={teamQuery} onChange={setTeamQuery} placeholder="Search team…" />
+                <Button variant="primary" size="sm" onClick={() => { setTeamEdit(null); setTeamForm({ name: '', role: 'Photographer', speciality: '', status: 'Active', assignmentsCompleted: 0, rating: 0 }); setTeamModal(true); }}>+ Add Member</Button>
+              </PageActionBar>
+              {teamShown.length === 0 ? (
                 <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>No team members</div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
-                  {team.map(t => (
+                  {teamShown.map(t => (
                     <div key={t.id} className="card" style={{ borderLeft: `4px solid ${t.status === 'Active' ? '#006B97' : '#4D5F64'}` }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
-                        <div><div className="card-title" style={{ marginBottom: 2 }}>{t.name}</div><div style={{ fontSize: 11, color: 'var(--muted)' }}>{t.role} · {t.speciality}</div></div>
-                        <span className="badge" style={{ background: (t.status === 'Active' ? '#006B97' : '#4D5F64') + '18', color: t.status === 'Active' ? '#006B97' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#006B97' : '#4D5F64'}30`, fontWeight: 600, fontSize: 10 }}>{t.status}</span>
+                        <div><div className="card-title" style={{ marginBottom: 2 }}>{t.name}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{t.role} · {t.speciality}</div></div>
+                        <span className="badge" style={{ background: (t.status === 'Active' ? '#006B97' : '#4D5F64') + '18', color: t.status === 'Active' ? '#006B97' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#006B97' : '#4D5F64'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
                       </div>
-                      <div style={{ fontSize: 11, marginBottom: 2 }}>Assignments: <strong>{t.assignmentsCompleted}</strong></div>
-                      <div style={{ fontSize: 11 }}>Rating: {'★'.repeat(Math.round(t.rating))} ({t.rating})</div>
-                      <button className="btn-sm" style={{ marginTop: 8, fontSize: 10 }} onClick={() => { setTeamEdit(t.id); setTeamForm(t); setTeamModal(true); }}>Edit</button>
+                      <div style={{ fontSize: 12, marginBottom: 2 }}>Assignments: <strong>{t.assignmentsCompleted}</strong></div>
+                      <div style={{ fontSize: 12 }}>Rating: {'★'.repeat(Math.round(t.rating))} ({t.rating})</div>
+                      <Button size="sm" style={{ marginTop: 8, fontSize: 12 }} onClick={() => { setTeamEdit(t.id); setTeamForm(t); setTeamModal(true); }}>Edit</Button>
                     </div>
                   ))}
                 </div>
@@ -262,8 +291,8 @@ export default function Photographers() {
                   {assignments.filter(a => a.photos + a.videos + a.droneFootage + a.editedFiles > 0).map(a => (
                     <div key={a.id} className="card" style={{ padding: 14 }}>
                       <div className="card-title" style={{ fontSize: 13, marginBottom: 6 }}>{a.eventName}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>{a.coverageType} · {a.dateTime.slice(0, 10)}</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 11 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{a.coverageType} · {a.dateTime.slice(0, 10)}</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 12 }}>
                         <span>Photos: {a.photos}</span><span>Videos: {a.videos}</span>
                         <span>Drone: {a.droneFootage}</span><span>Edited: {a.editedFiles}</span>
                       </div>
@@ -296,11 +325,11 @@ export default function Photographers() {
                   <div className="card-title">Team Performance</div>
                   {team.map(t => (
                     <div key={t.id} style={{ marginBottom: 6 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>{t.name}</span><span>{t.assignmentsCompleted} assignments</span></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}><span>{t.name}</span><span>{t.assignmentsCompleted} assignments</span></div>
                       <ProgressBar label="" value={Math.min(100, t.assignmentsCompleted > 0 ? (t.assignmentsCompleted / Math.max(...team.map(x => x.assignmentsCompleted), 1)) * 100 : 0)} color="#006B97" />
                     </div>
                   ))}
-                  {team.length === 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>No data</span>}
+                  {team.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>No data</span>}
                 </div>
                 <div className="card">
                   <div className="card-title">Monthly Activity</div>
@@ -312,7 +341,7 @@ export default function Photographers() {
                       return (
                         <div key={m} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
                           <div style={{ width: '100%', background: 'linear-gradient(180deg,#006B97,#006B97cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
-                          <div style={{ fontSize: 8, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
                         </div>
                       );
                     })}
@@ -323,8 +352,8 @@ export default function Photographers() {
                 <div className="card-title">Quick Summary</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, fontSize: 12 }}>
                   <div><div style={{ fontWeight: 700, color: '#006B97', marginBottom: 4 }}>Assignments</div><div>Total: {assignments.length}</div><div>Scheduled: {scheduled.length}</div><div>Active: {active.length}</div><div>Completed: {completed.length}</div></div>
-                  <div><div style={{ fontWeight: 700, color: '#005172', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {team.filter(t => t.status === 'Active').length}</div><div>Total Assignments: {team.reduce((s, t) => s + t.assignmentsCompleted, 0)}</div><div>Avg Rating: {team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : 0}</div></div>
-                  <div><div style={{ fontWeight: 700, color: '#A85622', marginBottom: 4 }}>Media</div><div>Total Files: {num(totalMedia)}</div><div>Photos: {assignments.reduce((s, a) => s + a.photos, 0)}</div><div>Videos: {assignments.reduce((s, a) => s + a.videos, 0)}</div><div>Drone: {assignments.reduce((s, a) => s + a.droneFootage, 0)}</div></div>
+                  <div><div style={{ fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {team.filter(t => t.status === 'Active').length}</div><div>Total Assignments: {team.reduce((s, t) => s + t.assignmentsCompleted, 0)}</div><div>Avg Rating: {team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : 0}</div></div>
+                  <div><div style={{ fontWeight: 700, color: 'var(--fac-accent)', marginBottom: 4 }}>Media</div><div>Total Files: {num(totalMedia)}</div><div>Photos: {assignments.reduce((s, a) => s + a.photos, 0)}</div><div>Videos: {assignments.reduce((s, a) => s + a.videos, 0)}</div><div>Drone: {assignments.reduce((s, a) => s + a.droneFootage, 0)}</div></div>
                 </div>
               </div>
             </div>
@@ -377,25 +406,25 @@ export default function Photographers() {
               </div>
               <div className="form-group">
                 <label className="form-label">Attachments</label>
-                <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 11 }} onChange={e => {
+                <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 12 }} onChange={e => {
                   const picked = Array.from(e.target.files || []).map(f => ({ name: f.name, size: f.size, type: f.type }));
                   setAssignForm(f => ({ ...f, files: [...f.files, ...picked] }));
                 }} />
                 {assignForm.files.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
                     {assignForm.files.map((file, i) => (
-                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#006B9710', border: '1px solid #006B9730', borderRadius: 4, padding: '2px 8px', fontSize: 10, color: '#006B97' }}>
+                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#006B9710', border: '1px solid #006B9730', borderRadius: 6, padding: '2px 8px', fontSize: 12, color: '#006B97' }}>
                         <span>{file.name}</span>
                         <span style={{ color: 'var(--muted)' }}>({fmtSize(file.size)})</span>
-                        <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#C53030', fontSize: 12, padding: 0, lineHeight: 1 }} onClick={() => setAssignForm(f => ({ ...f, files: f.files.filter((_, j) => j !== i) }))}>&times;</button>
+                        <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 12, padding: 0, lineHeight: 1 }} onClick={() => setAssignForm(f => ({ ...f, files: f.files.filter((_, j) => j !== i) }))}>&times;</button>
                       </span>
                     ))}
                   </div>
                 )}
               </div>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setAssignModal(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{assignEdit ? 'Save' : 'Create'}</button>
+                <Button type="button" variant="secondary" onClick={() => setAssignModal(false)}>Cancel</Button>
+                <Button type="submit" variant="primary">{assignEdit ? 'Save' : 'Create'}</Button>
               </div>
             </form>
           </div>
@@ -444,8 +473,8 @@ export default function Photographers() {
                 </div>
               </div>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setTeamModal(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{teamEdit ? 'Save' : 'Add'}</button>
+                <Button type="button" variant="secondary" onClick={() => setTeamModal(false)}>Cancel</Button>
+                <Button type="submit" variant="primary">{teamEdit ? 'Save' : 'Add'}</Button>
               </div>
             </form>
           </div>

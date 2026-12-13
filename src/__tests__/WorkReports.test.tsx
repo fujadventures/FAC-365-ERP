@@ -32,6 +32,8 @@ const DEFAULT_CONFIG: WorkReportConfig = {
   id: 'default',
   weeklyDeadlineDay: 2,
   monthlyDeadlineDay: 10,
+  quarterlyDeadlineDay: 10,
+  yearlyDeadlineDay: 20,
   deadlineHour: 17,
   timezone: 'Asia/Dubai',
   requireAttachments: false,
@@ -137,12 +139,13 @@ describe('WorkReport statuses & transitions', () => {
     expect(validateTransition(makeReport({ status: 'Submitted' }), 'approve', MGR_USER)).toBe('invalid-transition');
     expect(validateTransition(makeReport({ status: 'Pending Manager Approval', managerUsername: 'manager1' }), 'approve', OTHER_MGR_USER)).toBe('not-assigned-manager');
     expect(isWorkReportManager(MGR_USER)).toBe(true);
-    expect(isWorkReportManager(ADMIN_USER)).toBe(false);
+    expect(isWorkReportManager(ADMIN_USER)).toBe(true); // Super Admin has full permission
     expect(isWorkReportAdmin(MGR_USER)).toBe(false); // Finance Manager is NOT an Administration reviewer
   });
 
-  it(' Administration cannot manager-approve (role separation)', () => {
-    expect(validateTransition(makeReport({ status: 'Pending Manager Approval', managerUsername: 'manager1' }), 'approve', ADMIN_USER)).toBe('not-employee-action');
+  it('Super Admin may manager-approve any report', () => {
+    expect(validateTransition(makeReport({ status: 'Pending Manager Approval', managerUsername: 'manager1' }), 'approve', ADMIN_USER)).toBeNull();
+    expect(validateTransition(makeReport({ status: 'Pending Manager Approval', managerUsername: 'manager9' }), 'approve', ADMIN_USER)).toBeNull();
   });
 
   it('unknown actions are rejected', () => {
@@ -201,18 +204,18 @@ describe('WorkReport periods', () => {
 
   it('weekly deadline lands on the configured weekday of the following week at deadline hour', () => {
     // Week starting Mon 2026-07-13, deadline Tuesday (day 2) next week 17:00 UTC-based
-    const dl = periodDeadline('weekly', '2026-07-13', { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, deadlineHour: 17 });
+    const dl = periodDeadline('weekly', '2026-07-13', { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, quarterlyDeadlineDay: 10, yearlyDeadlineDay: 20, deadlineHour: 17 });
     expect(dl).toBe('2026-07-21T17:00:00.000Z');
   });
 
   it('monthly deadline lands on the configured day of the following month', () => {
-    const dl = periodDeadline('monthly', '2026-06-01', { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, deadlineHour: 17 });
+    const dl = periodDeadline('monthly', '2026-06-01', { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, quarterlyDeadlineDay: 10, yearlyDeadlineDay: 20, deadlineHour: 17 });
     expect(dl).toBe('2026-07-10T17:00:00.000Z');
   });
 
   it('overdue detection flips exactly at the deadline', () => {
     const start = '2026-07-13';
-    const cfg = { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, deadlineHour: 17 };
+    const cfg = { weeklyDeadlineDay: 2, monthlyDeadlineDay: 10, quarterlyDeadlineDay: 10, yearlyDeadlineDay: 20, deadlineHour: 17 };
     const justBefore = new Date('2026-07-21T16:59:59Z');
     const justAfter = new Date('2026-07-21T17:00:01Z');
     expect(isOverdueFor('weekly', start, cfg, justBefore)).toBe(false);

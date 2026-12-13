@@ -70,7 +70,7 @@ export function calculatePayrollRun(input: PayrollCalculationInput): {
       basic: s.basic || 0,
       housing: s.housing || 0,
       transport: s.transport || 0,
-      otherAllowances: s.otherAllowances || 0,
+      otherAllowances: round2((s.otherAllowances || 0)+(additionalAllowances[emp.id]||0)),
       grossSalary: gross,
       totalDeductions: deductions,
       netSalary: net,

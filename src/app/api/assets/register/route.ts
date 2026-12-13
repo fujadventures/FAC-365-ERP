@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
-import { getDb, upsert, saveDb, queryAll, tableColumns } from '@/lib/db';
+import { hasOrganizationAccess, inDepartment } from '@/lib/access-policy';
+
+const canAccessAssets = (user: { role?: string; dept?: string }) =>
+  hasOrganizationAccess(user) || inDepartment(user, 'Assets', 'Asset Management', 'Maintenance', 'Finance', 'Accounting', 'Administration');
+import { getDb, upsert, saveDb, queryAll, queryById, tableColumns } from '@/lib/db';
+import { IT_ASSET_FIELDS, isItAsset } from '@/lib/it-workflow';
 import { rows, num, str, newId, nowIso } from '@/lib/finance-store';
 
 /* ════════════════════════════════════════════════════════════════════════════════
@@ -80,6 +85,7 @@ async function migrateList(
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   const db = await getDb();
   const { searchParams } = new URL(req.url);
@@ -126,6 +132,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   let body: Record<string, unknown>;
   try {
@@ -160,6 +167,8 @@ export async function POST(req: NextRequest) {
     for (const raw of items) {
       const a = sanitize(db, raw);
       if (!a) { rejected.push({ id: str(raw?.id), reason: 'missing id or name' }); continue; }
+      const current = queryById(db, 'assets', String(a.id));
+      if (current && isItAsset(current)) for (const field of IT_ASSET_FIELDS) delete a[field];
       if (!upsert(db, 'assets', a)) {
         rejected.push({ id: str(a.id), reason: 'upsert failed' });
         continue;
@@ -188,6 +197,17 @@ export async function POST(req: NextRequest) {
   const id = str(a.id);
   const existing = queryAll(db, 'assets').find(x => str(x.id) === id);
   if (existing) {
+    const previous = body.previous as Record<string, unknown> | undefined;
+    if (previous && isItAsset(existing)) {
+      for (const field of IT_ASSET_FIELDS) {
+        if (a[field] === undefined) continue;
+        const before = str(previous[field]);
+        if (str(a[field]) === before) delete a[field];
+        else if (str(existing[field]) !== before) {
+          return NextResponse.json({ error: 'IT asset details changed. Reload the register before saving.' }, { status: 409 });
+        }
+      }
+    }
     // Field-level diff for the audit/history trail
     const cols = tableColumns(db, 'assets');
     for (const c of cols) {

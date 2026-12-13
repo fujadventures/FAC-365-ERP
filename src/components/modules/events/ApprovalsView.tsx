@@ -46,21 +46,12 @@ export default function ApprovalsView() {
     .filter(e => e.approvalStatus === 'Pending Review' && !Number(e.softDeleted || 0))
     .forEach(e => {
       const make = (action: Action, comments: string) => {
-        const approvalStatus = action === 'Approved' ? 'Approved' : 'Rejected';
-        const status = action === 'Approved'
-          ? (e.status === 'Submitted for Approval' ? 'Planning' : e.status)
-          : 'Draft';
         apply({
           comments,
-          table: 'events', id: e.id, patch: { approvalStatus, status },
+          table: 'events', id: e.id,
           entity: 'Event', entityId: e.id, eventId: e.id, eventTitle: e.title,
-          decision: action, previousStatus: e.approvalStatus, newStatus: approvalStatus,
+          decision: action, previousStatus: e.approvalStatus, newStatus: action,
           submittedBy: e.createdBy || e.eventManager,
-          apply: () => {
-            const patch = { approvalStatus, status, updatedDate: nowStr() };
-            ds.events.setRows(prev => prev.map(x => x.id === e.id ? { ...x, ...patch } : x));
-            ctx.audit(`Event ${action.toLowerCase()}`, 'events', e.id, `${e.eventNo} · ${e.title}`);
-          },
         });
       };
       items.push({
@@ -320,15 +311,14 @@ export default function ApprovalsView() {
     table: string; id: string; patch?: Record<string, unknown>;
     entity: string; entityId: string; eventId?: string; eventTitle?: string;
     decision: Action; previousStatus: string; newStatus: string; submittedBy?: string;
-    apply: () => void;
+    apply?: () => void;
   }) {
-    const ok = decide({
+    decide({
       table: p.table, id: p.id, patch: p.patch,
       entity: p.entity, entityId: p.entityId, eventId: p.eventId, eventTitle: p.eventTitle,
       decision: p.decision, previousStatus: p.previousStatus, newStatus: p.newStatus,
       comments: p.comments, submittedBy: p.submittedBy, apply: p.apply,
     });
-    if (ok) ctx.toast(`${p.entity} ${p.decision.toLowerCase()}.`);
   }
 
   const openDecision = (item: QueueItem, action: Action) => { setTarget({ item, action }); setComment(''); };
@@ -361,7 +351,7 @@ export default function ApprovalsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Approvals</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             One queue for every pending Event Management decision. Segregation of duties is enforced server-side.
           </div>
         </div>
@@ -391,7 +381,7 @@ export default function ApprovalsView() {
           {KINDS.map(k => <option key={k} value={k}>{k}</option>)}
         </select>
         <input className="form-input" style={{ maxWidth: 260 }} placeholder="Search reference / event / submitter…" value={search} onChange={e => setSearch(e.target.value)} />
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{filtered.length} awaiting decision</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{filtered.length} awaiting decision</span>
       </Toolbar>
 
       <div className="table-wrap" style={{ marginBottom: 14 }}>
@@ -405,23 +395,26 @@ export default function ApprovalsView() {
             <tbody>
               {filtered.length === 0 && <EmptyRow colSpan={8} msg="Nothing is awaiting approval." />}
               {filtered.map(i => {
-                const blocked = !ctx.canDecide(i.submittedBy);
+                /* An event is signed off by the Marketing Manager seat; the
+                   other registers stay with the events administrator. */
+                const isEvent = i.kind === 'Events';
+                const blocked = isEvent ? !ctx.canDecideEvent(i.submittedBy) : !ctx.canDecide(i.submittedBy);
                 return (
                   <tr key={i.key}>
-                    <td style={tdStyle}><span className="badge badge-blue" style={{ fontSize: 9.5 }}>{i.kind}</span></td>
+                    <td style={tdStyle}><span className="badge badge-blue" style={{ fontSize: 12 }}>{i.kind}</span></td>
                     <td style={tdStyle}><strong>{i.ref}</strong></td>
-                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{i.title}</div><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{i.submittedDate}</div></td>
+                    <td style={tdStyle}><div style={{ fontWeight: 600 }}>{i.title}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{i.submittedDate}</div></td>
                     <td style={tdStyle}>{i.event || '—'}</td>
                     <td style={tdStyle}>{i.submittedBy || '—'}</td>
                     <td style={tdStyle}>{i.amount ? formatMoney(i.amount) : '—'}</td>
                     <td style={tdStyle}><span style={{ display: 'inline-block', maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={i.detail}>{i.detail}</span></td>
                     <td style={tdStyle}>
-                      {!ctx.canApprove ? <EvBadge s="Pending" /> : blocked ? (
-                        <span style={{ fontSize: 9.5, color: '#A32A22' }}>Self-owned — blocked</span>
+                      {!(isEvent ? ctx.canApproveEvent : ctx.canApprove) ? <EvBadge s="Pending" /> : blocked ? (
+                        <span style={{ fontSize: 12, color: 'var(--fac-danger)' }}>Self-owned — blocked</span>
                       ) : (
                         <div style={{ display: 'flex', gap: 3 }}>
-                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => openDecision(i, 'Approved')}>Approve</button>
-                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => openDecision(i, 'Rejected')}>Reject</button>
+                          <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => openDecision(i, 'Approved')}>Approve</button>
+                          <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => openDecision(i, 'Rejected')}>Reject</button>
                         </div>
                       )}
                     </td>
@@ -445,7 +438,7 @@ export default function ApprovalsView() {
               {history.slice(0, 100).map(a => (
                 <tr key={a.id}>
                   <td style={tdStyle}><EvBadge s={a.decision} /></td>
-                  <td style={tdStyle}><div style={{ fontWeight: 600 }}>{a.eventTitle || a.eventId || '—'}</div><div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{a.approvalNo || a.id}</div></td>
+                  <td style={tdStyle}><div style={{ fontWeight: 600 }}>{a.eventTitle || a.eventId || '—'}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.approvalNo || a.id}</div></td>
                   <td style={tdStyle}>{a.approver || '—'}</td>
                   <td style={tdStyle}>{a.approverRole || '—'}</td>
                   <td style={tdStyle}>{a.previousStatus || '—'} → {a.newStatus || '—'}</td>
@@ -456,7 +449,7 @@ export default function ApprovalsView() {
             </tbody>
           </table>
         </div>
-        <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
           Decisions are append-only. Self-approval is rejected by the server (segregation of duties), and every action is written to the event audit log.
         </div>
       </Panel>
@@ -467,14 +460,14 @@ export default function ApprovalsView() {
             <button className="btn-cancel" onClick={() => setTarget(null)}>Cancel</button>
             <button className="btn-submit" onClick={confirmDecision}>{target.action === 'Approved' ? 'Confirm approval' : 'Confirm rejection'}</button>
           </>}>
-          <div style={{ fontSize: 11, marginBottom: 8 }}>
+          <div style={{ fontSize: 12, marginBottom: 8 }}>
             <div style={{ fontWeight: 600 }}>{target.item.title}</div>
             <div style={{ color: 'var(--text-sub)' }}>{target.item.kind} · {target.item.event} · submitted by {target.item.submittedBy || 'unknown'}</div>
           </div>
           <label className="form-label">Decision comments</label>
           <textarea className="form-input" style={{ minHeight: 70, width: '100%' }} value={comment} onChange={e => setComment(e.target.value)}
             placeholder="Rationale or conditions (recorded in the immutable approval trail)" />
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
             This decision cannot be edited afterwards. Approving your own submission will be rejected by the server.
           </div>
         </Modal>

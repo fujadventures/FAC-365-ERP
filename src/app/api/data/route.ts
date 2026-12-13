@@ -3,6 +3,7 @@ import {isHrAdmin} from '@/lib/hr-roles';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAll, createOrUpdate, deleteById, bumpDataStamp } from '@/app/api/sync/store';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rate-limiter';
 import { getDb, queryById, remove, saveDb, upsert } from '@/lib/db';
 import {canReadFinance,isFinanceStaff} from '@/lib/finance-access';
 import { eventBudgetHold } from '@/lib/event-finance';
@@ -58,6 +59,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (!checkRateLimit(`data-post:${auth.username.toLowerCase()}:${ip}`, 300, 60000)) {
+    return NextResponse.json({ error: 'Too many requests. Try again in 1 minute.' }, { status: 429 });
+  }
   try {
     const body = await req.json();
     const { table, data } = body;
@@ -336,6 +341,10 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const auth = await authenticateCsrf(req, ['Super Admin', 'Manager']);
   if (auth instanceof NextResponse) return auth;
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (!checkRateLimit(`data-delete:${auth.username.toLowerCase()}:${ip}`, 120, 60000)) {
+    return NextResponse.json({ error: 'Too many requests. Try again in 1 minute.' }, { status: 429 });
+  }
   const { searchParams } = new URL(req.url);
   const table = searchParams.get('table');
   if(['finance_budgets','finance_activities','finance_petty_cash','finance_calendar','finance_petty_reconciliations','finance_budget_history','lpos'].includes(table||'')&&!isFinanceStaff(auth.user))return NextResponse.json({error:'Finance access required.'},{status:403});

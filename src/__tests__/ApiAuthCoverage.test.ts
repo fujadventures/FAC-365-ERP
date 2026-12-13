@@ -1,0 +1,52 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+
+const ROOT = process.cwd();
+const API_DIR = path.join(ROOT, 'src', 'app', 'api');
+
+// Public routes that intentionally do not require authenticate/authenticateCsrf.
+// Any new public route must be reviewed and added here explicitly.
+const PUBLIC_ALLOWLIST = new Set([
+  'src/app/api/auth/check-creds/route.ts',
+  'src/app/api/auth/login/route.ts',
+  'src/app/api/auth/login-users/route.ts',
+  'src/app/api/auth/logout/route.ts',
+  'src/app/api/auth/refresh/route.ts',
+  'src/app/api/auth/token/route.ts',
+  'src/app/api/health/route.ts',
+]);
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full));
+    else if (entry.isFile() && entry.name === 'route.ts') out.push(full);
+  }
+  return out;
+}
+
+describe('API auth coverage', () => {
+  it('every non-public API route calls authenticate/authenticateCsrf', () => {
+    const routes = walk(API_DIR)
+      .map((full) => path.relative(ROOT, full).replace(/\\/g, '/'))
+      .sort();
+
+    const missing: string[] = [];
+    for (const rel of routes) {
+      if (PUBLIC_ALLOWLIST.has(rel)) continue;
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(/.test(src)) {
+        missing.push(rel);
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  it('public allowlist entries still exist', () => {
+    const stale = [...PUBLIC_ALLOWLIST].filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+    expect(stale).toEqual([]);
+  });
+});

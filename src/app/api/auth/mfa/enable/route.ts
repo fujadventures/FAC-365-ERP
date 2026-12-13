@@ -3,6 +3,7 @@ import { authenticateCsrf } from '@/lib/auth';
 import { verifyTOTP } from '@/lib/mfa';
 import { setUserMfa } from '@/lib/user-store';
 import { writeAudit } from '@/lib/audit-store';
+import { checkRateLimit } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,11 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+    const key = `mfa-enable:${auth.username.toLowerCase()}:${ip}`;
+    if (!checkRateLimit(key, 10, 60000)) {
+      return NextResponse.json({ ok: false, error: 'Too many attempts. Try again in 1 minute.' }, { status: 429 });
+    }
     const { code } = await req.json();
     if (!code || String(code).length !== 6) {
       return NextResponse.json({ ok: false, error: 'Enter a 6-digit code' }, { status: 400 });

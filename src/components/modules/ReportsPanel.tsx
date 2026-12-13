@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
-import { DashboardMetric, DashboardMetricGrid } from "@/components/ui/DashboardPrimitives";
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 
 
 interface Col { key: string; label: string }
@@ -17,17 +18,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
 export default function ReportsPanel() {
   const state = useERP();
   const [open, setOpen] = useState<ReportDef | null>(null);
-
-  const kpis = useMemo(() => [
-    { label: 'Employees', value: state.employees?.length || 0, color: '#005172' },
-    { label: 'Assets', value: state.assets?.length || 0, color: '#2E6B4F' },
-    { label: 'Projects', value: state.projects?.length || 0, color: '#0A3E56' },
-    { label: 'LPOs', value: state.lpoData?.length || 0, color: '#A85622' },
-    { label: 'Requests', value: state.requests?.length || 0, color: '#C9A124' },
-    { label: 'Courses', value: state.courses?.length || 0, color: '#006B97' },
-    { label: 'Permits', value: state.permits?.length || 0, color: '#C98A1B' },
-    { label: 'Notifications', value: state.notifications?.length || 0, color: '#C46A35' },
-  ], [state]);
+  const [query, setQuery] = useState('');
 
   const reports: ReportDef[] = useMemo(() => [
     {
@@ -85,6 +76,18 @@ export default function ReportsPanel() {
     },
   ], [state]);
 
+  /* The hub's own action line: search narrows the cards and the pair on the
+     same line writes out the register of what this hub can report on. */
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? reports.filter(r => `${r.label} ${r.desc}`.toLowerCase().includes(q)) : reports;
+  }, [reports, query]);
+  useFinanceReport(() => financeReport('Reports', shown, [
+    ['Report', (r: ReportDef) => r.label],
+    ['Records', (r: ReportDef) => r.rows().length],
+    ['Covers', (r: ReportDef) => r.desc],
+  ]));
+
   const exportCsv = (rep: ReportDef) => {
     const rows = rep.rows();
     if (!rows.length) return;
@@ -121,10 +124,13 @@ export default function ReportsPanel() {
     <div>
       <ModuleHeader moduleId="reports" />
 
-      
+      <PageActionBar title="Reports" count={shown.length}>
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search reports…" />
+        {query && <button type="button" className="btn-sm btn-outline" onClick={() => setQuery('')}>Clear</button>}
+      </PageActionBar>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(240px,1fr))', gap: 12 }}>
-        {reports.map(rep => {
+        {shown.map(rep => {
           const count = rep.rows().length;
           return (
             <div key={rep.key} className="card" style={{ padding: 16, cursor: 'pointer', borderLeft: `4px solid ${rep.color}`, transition: 'transform .12s ease' }}
@@ -133,10 +139,10 @@ export default function ReportsPanel() {
                 <svg viewBox="0 0 20 20" fill="none" stroke={rep.color} strokeWidth="1.5" width="22" height="22"><path d={rep.icon} /></svg>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0B2B3B' }}>{rep.label}</div>
-                  <div style={{ fontSize: 11, color: '#6B7280', marginTop: 1 }}>{count} rows · open report</div>
+                  <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 1 }}>{count} rows · open report</div>
                 </div>
               </div>
-              <div style={{ fontSize: 11.5, color: '#9CA3AF', marginTop: 10 }}>{rep.desc}</div>
+              <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 10 }}>{rep.desc}</div>
             </div>
           );
         })}
@@ -148,7 +154,7 @@ export default function ReportsPanel() {
             <div className="form-head" style={{ alignItems: 'center' }}>
               <div>
                 <div className="form-title">{open.label} — {open.rows().length} records</div>
-                <div style={{ fontSize: 11.5, color: '#6B7280' }}>{open.desc}</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{open.desc}</div>
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <button className="btn btn-sm" onClick={() => exportCsv(open)}>Export CSV</button>
@@ -166,7 +172,7 @@ export default function ReportsPanel() {
                     ))}
                   </tbody>
                 </table>
-                {!open.rows().length && <div style={{ padding: 26, textAlign: 'center', color: '#9CA3AF', fontSize: 13 }}>{open.empty}</div>}
+                {!open.rows().length && <div style={{ padding: 26, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 13 }}>{open.empty}</div>}
               </div>
             </div>
           </div>

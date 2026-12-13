@@ -5,6 +5,9 @@ import type { CSSProperties } from 'react';
 import { apiJson } from '@/lib/api-client';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { filterByQuery } from '@/lib/search-filter';
 import type { ModuleId } from '@/types';
 
 type Tab = 'overview' | 'modules' | 'users' | 'settings' | 'audit';
@@ -38,11 +41,11 @@ function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boo
       disabled={disabled}
       onClick={onChange}
       style={{
-        width: 42, height: 23, borderRadius: 12, border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
+        width: 42, height: 23, borderRadius: 14, border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
         background: on ? 'var(--success, #2E6B4F)' : 'var(--border)', position: 'relative', opacity: disabled ? 0.55 : 1,
       }}
     >
-      <span style={{ position: 'absolute', top: 2.5, left: on ? 21 : 2.5, width: 18, height: 18, borderRadius: 9, background: '#fff', transition: 'left .15s' }} />
+      <span style={{ position: 'absolute', top: 2.5, left: on ? 21 : 2.5, width: 18, height: 18, borderRadius: 10, background: '#fff', transition: 'left .15s' }} />
     </button>
   );
 }
@@ -339,6 +342,7 @@ function UsersRolesTab() {
   const [showRoleForm, setShowRoleForm] = useState(false);
   const [editingUser, setEditingUser] = useState<UserRow | null>(null);
   const [showUserForm, setShowUserForm] = useState(false);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(() => {
     apiJson<{ ok: boolean; roles: RoleRow[] }>('/api/admin/roles').then(d => setRoles(d.roles)).catch(e => setErr(e.message));
@@ -346,6 +350,16 @@ function UsersRolesTab() {
     apiJson<{ ok: boolean; modules: ModuleRow[] }>('/api/admin/modules').then(d => setModules(d.modules)).catch(e => setErr(e.message));
   }, []);
   useEffect(load, [load]);
+
+  /* One action line for the whole tab: its search drives both lists and the
+     download exports the user register. */
+  const shownRoles = filterByQuery(roles, query);
+  const shownUsers = filterByQuery(users, query);
+  useFinanceReport(() => financeReport('Users', shownUsers, [
+    ['Name', 'name'], ['Username', 'username'], ['Department', 'dept'], ['Role', 'role'],
+    ['Status', 'status'], ['Last Login', 'lastLogin'],
+    ['MFA', (u: UserRow) => (u.mfaEnabled ? 'Enabled' : 'Disabled')],
+  ]));
 
   const saveRole = (r: { name: string; description: string; permissions: Record<string, string[]> }) => {
     apiJson<{ ok: boolean; role: RoleRow }>('/api/admin/roles', {
@@ -380,15 +394,19 @@ function UsersRolesTab() {
     <div style={{ display: 'grid', gap: 14 }}>
       {err && <div className="card"><div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div></div>}
       {msg && <div className="card"><div style={{ color: 'var(--text-mid)', fontSize: 13 }}>{msg}</div></div>}
+      <PageActionBar>
+        <ActionSearch value={query} onChange={setQuery} placeholder="Search users and roles…" />
+        <button className="btn-primary btn-sm" onClick={() => { setEditingRole(null); setShowRoleForm(true); }}>New Role</button>
+        <button className="btn-primary btn-sm" onClick={() => { setEditingUser(null); setShowUserForm(true); }}>New User</button>
+      </PageActionBar>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) 2fr', gap: 14, alignItems: 'start' }}>
         {/* Roles */}
         <div className="card">
           <div className="card-header">
-            <div className="card-title">Roles ({roles.length})</div>
-            <button className="btn-sm btn-primary" onClick={() => { setEditingRole(null); setShowRoleForm(true); }}>New Role</button>
+            <div className="card-title">Roles ({shownRoles.length})</div>
           </div>
           <div style={{ display: 'grid', gap: 8 }}>
-            {roles.map(r => (
+            {shownRoles.map(r => (
               <div key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div>
@@ -400,7 +418,7 @@ function UsersRolesTab() {
                     {!r.isSystem && <button className="btn-xs btn-danger" onClick={() => deleteRole(r)}>Delete</button>}
                   </div>
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--text-soft)', marginTop: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-soft)', marginTop: 4 }}>
                   {r.description || 'No description'} · {Object.keys(r.permissions).length} module(s) configured
                 </div>
               </div>
@@ -414,8 +432,7 @@ function UsersRolesTab() {
         {/* Users */}
         <div className="card">
           <div className="card-header">
-            <div className="card-title">Users ({users.length})</div>
-            <button className="btn-sm btn-primary" onClick={() => { setEditingUser(null); setShowUserForm(true); }}>New User</button>
+            <div className="card-title">Users ({shownUsers.length})</div>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
@@ -431,7 +448,7 @@ function UsersRolesTab() {
                 </tr>
               </thead>
               <tbody>
-                {users.map(u => (
+                {shownUsers.map(u => (
                   <tr key={u.username}>
                     <td style={tdStyle}><b>{u.name}</b></td>
                     <td style={tdStyle}>{u.username}</td>
@@ -513,6 +530,9 @@ function SettingsTab() {
         {msg && <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{msg}</span>}
       </div>
       {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      <PageActionBar>
+        <button className="btn-primary btn-sm" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Settings'}</button>
+      </PageActionBar>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
         {Object.entries(SETTING_FIELDS).map(([k, f]) => (
           <div key={k}>
@@ -528,9 +548,6 @@ function SettingsTab() {
             )}
           </div>
         ))}
-      </div>
-      <div style={{ marginTop: 14 }}>
-        <button className="btn-sm btn-primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Settings'}</button>
       </div>
     </div>
   );
@@ -566,20 +583,30 @@ function AuditTab() {
   }, [q, module, actor, from, to, offset]);
   useEffect(load, [load]);
 
-  const filterStyle: CSSProperties = { ...inputStyle, width: 150 };
+  /* The audit register is searched and paginated server-side, so the bar's
+     search feeds the query and the download exports the page on screen. */
+  useFinanceReport(() => financeReport('Audit Log', rows, [
+    ['When', (a: AuditRow) => new Date(a.date).toLocaleString()], ['Action', 'action'], ['Actor', 'actor'],
+    ['Module', 'module'], ['Target', 'target'], ['Details', 'details'], ['IP', 'ip'],
+  ]));
+
+  const clearFilters = () => { setQ(''); setModule(''); setActor(''); setFrom(''); setTo(''); setOffset(0); };
   return (
     <div className="card">
       <div className="card-header">
         <div className="card-title">Audit Log ({total} events)</div>
       </div>
       {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-        <input style={filterStyle} placeholder="Search…" value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} aria-label="Search audit" />
-        <input style={filterStyle} placeholder="Module" value={module} onChange={e => { setModule(e.target.value); setOffset(0); }} aria-label="Filter by module" />
-        <input style={filterStyle} placeholder="Actor" value={actor} onChange={e => { setActor(e.target.value); setOffset(0); }} aria-label="Filter by actor" />
-        <input type="date" style={filterStyle} value={from} onChange={e => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" />
-        <input type="date" style={filterStyle} value={to} onChange={e => { setTo(e.target.value); setOffset(0); }} aria-label="To date" />
-      </div>
+      <PageActionBar>
+        <ActionSearch value={q} onChange={v => { setQ(v); setOffset(0); }} placeholder="Search audit" />
+        <input className="form-input pa-filter" placeholder="Module" value={module} onChange={e => { setModule(e.target.value); setOffset(0); }} aria-label="Filter by module" />
+        <input className="form-input pa-filter" placeholder="Actor" value={actor} onChange={e => { setActor(e.target.value); setOffset(0); }} aria-label="Filter by actor" />
+        <input className="form-input pa-filter" type="date" value={from} onChange={e => { setFrom(e.target.value); setOffset(0); }} aria-label="From date" />
+        <input className="form-input pa-filter" type="date" value={to} onChange={e => { setTo(e.target.value); setOffset(0); }} aria-label="To date" />
+        {(q || module || actor || from || to) && (
+          <button className="btn-sm btn-outline" onClick={clearFilters}>Clear</button>
+        )}
+      </PageActionBar>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
           <thead>

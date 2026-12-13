@@ -32,6 +32,9 @@ function baseProject(over: Partial<Project> = {}): Partial<Project> {
   };
 }
 
+/** Finance has checked, verified and released the ceiling for a AED 100,000 project. */
+const RELEASED = { released: true, ceiling: 100000, requested: 100000, blockers: [] as string[] };
+
 describe('project roles', () => {
   it('grants all PM roles to Super Admin', () => {
     expect(admin.roles).toContain('project-admin');
@@ -103,13 +106,51 @@ describe('workflow transitions', () => {
     expect(p1.toStage).toBe('approved');
     const p2 = applyAction({ project: { ...baseProject(), workflowStage: 'approved', pm: 'Dana' }, action: 'Start Planning', actor: admin, config: DEFAULT_WORKFLOW });
     expect(p2.toStage).toBe('planned');
-    const p3 = applyAction({ project: { ...baseProject(), workflowStage: 'planned', pm: 'Dana' }, action: 'Start Execution', actor: admin, config: DEFAULT_WORKFLOW });
+    const p3 = applyAction({
+      project: { ...baseProject(), workflowStage: 'planned', pm: 'Dana' }, action: 'Start Execution',
+      actor: admin, config: DEFAULT_WORKFLOW, budgetGate: RELEASED,
+    });
     expect(p3.toStage).toBe('in-progress');
     const p4 = applyAction({ project: { ...baseProject(), workflowStage: 'in-progress' }, action: 'Submit Closure', actor: admin, config: DEFAULT_WORKFLOW });
     expect(p4.toStage).toBe('closure');
     const p5 = applyAction({ project: { ...baseProject(), workflowStage: 'closure', finalDeliverables: 'fd', acceptanceEvidence: 'ae', lessonsLearned: 'll', sponsorSignOff: 'Sp', actualFinalCost: 95000 }, action: 'Approve Closure', actor: finalApprover, config: DEFAULT_WORKFLOW });
     expect(p5.toStage).toBe('completed');
     expect(p5.patch?.completion).toBe(100);
+  });
+});
+
+describe('finance money gate', () => {
+  it('blocks the Finance stage until the ceiling is released', () => {
+    const p = baseProject({
+      workflowStage: 'finance', submittedBy: 'Alice', fundingSource: 'Dept OPEX', costType: 'Operating',
+      budgetBreakdown: '[{"item":"Works","amount":1000}]',
+    });
+    const blocked = applyAction({
+      project: p, action: 'Approve', actor: finance, config: DEFAULT_WORKFLOW,
+      budgetGate: { ...RELEASED, released: false, blockers: ['Finance has not allocated a Finance budget to this project.'] },
+    });
+    expect(blocked.ok).toBe(false);
+    expect(blocked.error).toMatch(/budget check incomplete/i);
+    const allowed = applyAction({ project: p, action: 'Approve', actor: finance, config: DEFAULT_WORKFLOW, budgetGate: RELEASED });
+    expect(allowed.ok).toBe(true);
+  });
+
+  it('blocks the start when the released ceiling is below the approved budget', () => {
+    const r = applyAction({
+      project: { ...baseProject(), workflowStage: 'planned', pm: 'Dana' }, action: 'Start Execution', actor: admin,
+      config: DEFAULT_WORKFLOW,
+      budgetGate: { released: false, ceiling: 40000, requested: 100000, blockers: ['The released ceiling of AED 40,000 is below the approved project budget of AED 100,000.'] },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/below the approved project budget/i);
+  });
+
+  it('lets a project that skips the Finance stage start', () => {
+    const r = applyAction({
+      project: { ...baseProject(), workflowStage: 'planned', pm: 'Dana', estimatedBudget: 1000 },
+      action: 'Start Execution', actor: admin, config: DEFAULT_WORKFLOW, threshold: 50000,
+    });
+    expect(r.toStage).toBe('in-progress');
   });
 });
 

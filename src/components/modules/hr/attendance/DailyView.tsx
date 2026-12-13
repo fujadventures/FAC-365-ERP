@@ -1,4 +1,5 @@
 'use client';
+import CompactHRActions from '../CompactHRActions';
 import { useMemo, useState } from 'react';
 import type { AttendanceRecord, Employee, LeaveRequest } from '@/types';
 import { detailRows, todayISO, type AttendancePolicy, type DayDetail } from '@/lib/attendance';
@@ -41,18 +42,18 @@ export default function DailyView({ rows, employees, leaves, policy, date, onDat
   return (
     <>
       <ViewHeader title="Daily Attendance" subtitle={`${date} · ${details.length} employees · worked ${fmtHours(worked)} · overtime ${fmtHours(overtime)}`}>
-        <input type="date" className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={date} onChange={e => onDateChange(e.target.value)} />
-        <select className="form-input" style={{ width: 150, fontSize: 11, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
+        <input type="date" className="form-input" style={{ width: 150, fontSize: 12, padding: '4px 8px' }} value={date} onChange={e => onDateChange(e.target.value)} />
+        <select className="form-input" style={{ width: 150, fontSize: 12, padding: '4px 8px' }} value={dept} onChange={e => setDept(e.target.value)}>
           <option value="">All departments</option>
           {deptNames.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
-        <select className="form-input" style={{ width: 160, fontSize: 11, padding: '4px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
+        <select className="form-input" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
           <option value="">All statuses</option>
           {['Present', 'Late', 'Half Day', 'Absent', 'Pending Check-out', 'On Leave', 'No Record Yet'].map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <input className="form-input" placeholder="Search employee…" style={{ width: 170, fontSize: 11, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => exportXlsx(detailRows(details), reportName('daily', date, ''))} disabled={!details.length}>⭳ Excel</button>
-        <button className="btn-outline" style={{ fontSize: 11, padding: '4px 10px' }} onClick={() => { void exportPdf(
+        <input className="form-input" placeholder="Search employee…" style={{ width: 170, fontSize: 12, padding: '4px 8px' }} value={q} onChange={e => setQ(e.target.value)} />
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => exportXlsx(detailRows(details), reportName('daily', date, ''))} disabled={!details.length}>⭳ Excel</button>
+        <button className="btn-outline" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { void exportPdf(
           [
             ['Date', 'date'], ['Employee ID', 'empId'], ['Employee', 'name'], ['Department', 'dept'],
             ['Designation', 'designation'], ['Check In', 'checkIn'], ['Check Out', 'checkOut'],
@@ -64,17 +65,17 @@ export default function DailyView({ rows, employees, leaves, policy, date, onDat
       </ViewHeader>
 
       {missing > 0 && (
-        <div style={{ background: 'rgba(168,86,34,0.08)', border: '1px solid rgba(168,86,34,0.4)', borderRadius: 8, padding: '8px 12px', fontSize: 11, color: '#A85622', marginBottom: 10 }}>
+        <div style={{ background: 'rgba(168,86,34,0.08)', border: '1px solid rgba(168,86,34,0.4)', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-accent)', marginBottom: 10 }}>
           ⚠ Missing punch alerts: {missing} employee(s) have a check-in without a later check-out — no working hours are counted until the punch pair is valid.
         </div>
       )}
 
       <div className="table-wrap">
-        <table style={{ width: '100%', fontSize: 11, borderCollapse: 'collapse' }}>
+        <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ borderBottom: '2px solid var(--border)' }}>
               {['Employee', 'ID', 'Department', 'Designation', 'Check-in', 'Check-out', 'Worked', 'Overtime', 'Break', 'Status', ''].map(h => (
-                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 10, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={h} style={{ padding: '6px 8px', textAlign: 'left', fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -87,7 +88,7 @@ export default function DailyView({ rows, employees, leaves, policy, date, onDat
                 <td style={{ padding: '6px 8px' }}>{d.designation || '—'}</td>
                 <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>{d.checkIn || '—'}</td>
                 <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>
-                  {d.checkOut ? (d.pendingCheckout ? <span title="identical single punch">{d.checkOut} ⚠</span> : d.checkOut) : <span style={{ color: '#A85622' }}>Pending</span>}
+                  {d.checkOut ? (d.pendingCheckout ? <span title="identical single punch">{d.checkOut} ⚠</span> : d.checkOut) : <span style={{ color: 'var(--fac-accent)' }}>Pending</span>}
                   {d.crossMidnight ? ' (+1d)' : ''}
                 </td>
                 <td style={{ padding: '6px 8px', fontVariantNumeric: 'tabular-nums' }}>{fmtHours(d.workedMinutes)}</td>
@@ -96,7 +97,7 @@ export default function DailyView({ rows, employees, leaves, policy, date, onDat
                 <td style={{ padding: '6px 8px' }}><AttBadge status={d.displayStatus} /></td>
                 <td style={{ padding: '6px 8px' }}>
                   {canCorrect && isHRAdmin && (
-                    <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => setSelected(d)}>Correct</button>
+                    <CompactHRActions><button className="btn-sm" onClick={() => setSelected(d)}>Correct attendance</button></CompactHRActions>
                   )}
                 </td>
               </tr>

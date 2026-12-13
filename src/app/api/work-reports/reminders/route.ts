@@ -1,12 +1,5 @@
 /**
- * My Work Reports — deadline reminders (Administration).
- *
- * GET /api/work-reports/reminders
- *   Computes deadline/overdue reminder payloads for the currently open
- *   weekly and monthly periods. The client turns these into in-app
- *   notifications + emails, deduplicated by the deterministic reminder key.
- *
- * Scope: Administration (dept) or Super Admin only.
+ * My Work Reports - deadline reminders (Administration).
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
@@ -16,7 +9,6 @@ import { EMPLOYEES } from '@/data/employees';
 import type { WorkReportPeriodType } from '@/types/work-reports';
 
 export interface WorkReportReminder {
-  /** Deterministic key — the client uses it to avoid duplicate notifications. */
   key: string;
   kind: 'deadline-approaching' | 'overdue';
   periodType: WorkReportPeriodType;
@@ -28,6 +20,8 @@ export interface WorkReportReminder {
   message: string;
 }
 
+const PERIOD_TYPES: WorkReportPeriodType[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
+
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
@@ -38,22 +32,17 @@ export async function GET(req: NextRequest) {
   const reports = await getAllReports();
   const now = new Date();
 
-  const openWeekly = periodFor('weekly', now, cfg.timezone);
-  const openMonthly = periodFor('monthly', now, cfg.timezone);
-  const open: Record<WorkReportPeriodType, { periodKey: string }> = {
-    weekly: { periodKey: openWeekly.periodKey },
-    monthly: { periodKey: openMonthly.periodKey },
-  };
+  const openPeriods = Object.fromEntries(PERIOD_TYPES.map(pt => [pt, periodFor(pt, now, cfg.timezone)])) as Record<WorkReportPeriodType, { periodKey: string; periodStart: string; periodEnd: string; periodLabel: string }>;
+  const open: Record<WorkReportPeriodType, { periodKey: string }> = Object.fromEntries(PERIOD_TYPES.map(pt => [pt, { periodKey: openPeriods[pt].periodKey }])) as Record<WorkReportPeriodType, { periodKey: string }>;
 
   const reminders: WorkReportReminder[] = [];
 
   if (cfg.remindersEnabled) {
-    // Missing submissions (overdue only counts once the deadline passed).
     const missing = missingSubmissions(reports, EMPLOYEES, open);
     for (const m of missing) {
-      const overdue = isOverdueFor(m.periodType, m.periodType === 'weekly' ? openWeekly.periodStart : openMonthly.periodStart, cfg, now);
+      const start = openPeriods[m.periodType].periodStart;
+      const overdue = isOverdueFor(m.periodType, start, cfg, now);
       if (!overdue) continue;
-      const deadline = '—';
       reminders.push({
         key: `WR-REM-${m.empId}-${m.periodType}-${m.periodKey}-overdue`,
         kind: 'overdue',
@@ -62,44 +51,44 @@ export async function GET(req: NextRequest) {
         empId: m.empId,
         empName: m.empName,
         dept: m.dept,
-        deadline,
+        deadline: periodDeadline(m.periodType, start, cfg),
         message: `${m.empName} has not submitted their ${m.periodType} report for ${m.periodKey}.`,
       });
     }
 
-    // Deadline approaching for employees with a Draft or nothing (not yet submitted).
     const deadlineDaysAhead = cfg.remindDaysBefore ?? 2;
-    const submittedIdsPerType: Record<WorkReportPeriodType, Set<string>> = { weekly: new Set(), monthly: new Set() };
-    (['weekly', 'monthly'] as WorkReportPeriodType[]).forEach(pt => {
+    const submittedIdsPerType = Object.fromEntries(PERIOD_TYPES.map(pt => [pt, new Set()])) as Record<WorkReportPeriodType, Set<string>>;
+    PERIOD_TYPES.forEach(pt => {
       reports.filter(r => r.periodType === pt && r.periodKey === open[pt].periodKey && r.status !== 'Draft')
         .forEach(r => submittedIdsPerType[pt].add(r.empId));
     });
     const activeEmps = EMPLOYEES.filter(e => !e.status || e.status === 'Active');
-    for (const pt of ['weekly', 'monthly'] as WorkReportPeriodType[]) {
-      const start = pt === 'weekly' ? openWeekly.periodStart : openMonthly.periodStart;
+    for (const pt of PERIOD_TYPES) {
+      const start = openPeriods[pt].periodStart;
       const dlIso = periodDeadline(pt, start, cfg);
       const msLeft = new Date(dlIso).getTime() - now.getTime();
       if (msLeft > 0 && msLeft <= deadlineDaysAhead * 86400000) {
         for (const e of activeEmps) {
-          if (submittedIdsPerType[pt].has(e.id)) continue;
-          const draft = reports.find(r => r.empId === e.id && r.periodType === pt && r.periodKey === open[pt].periodKey && r.status === 'Draft');
+          const empId = (e as any).id || (e as any).username;
+          if (submittedIdsPerType[pt].has(empId)) continue;
+          const draft = reports.find(r => r.empId === empId && r.periodType === pt && r.periodKey === open[pt].periodKey && r.status === 'Draft');
           reminders.push({
-            key: `WR-REM-${e.id}-${pt}-${open[pt].periodKey}-approaching`,
+            key: `WR-REM-${empId}-${pt}-${open[pt].periodKey}-approaching`,
             kind: 'deadline-approaching',
             periodType: pt,
             periodKey: open[pt].periodKey,
-            empId: e.id,
+            empId,
             empName: e.name,
             dept: e.dept,
             deadline: dlIso,
             message: draft
-              ? `${e.name} has a ${pt} report draft for ${open[pt].periodKey} — the deadline is approaching.`
-              : `${e.name} has not started their ${pt} report for ${open[pt].periodKey} — the deadline is approaching.`,
+              ? `${e.name} has a ${pt} report draft for ${open[pt].periodKey} - the deadline is approaching.`
+              : `${e.name} has not started their ${pt} report for ${open[pt].periodKey} - the deadline is approaching.`,
           });
         }
       }
     }
   }
 
-  return NextResponse.json({ reminders, openWeekly, openMonthly });
+  return NextResponse.json({ reminders, openWeekly: openPeriods.weekly, openMonthly: openPeriods.monthly, openQuarterly: openPeriods.quarterly, openYearly: openPeriods.yearly, openPeriods });
 }

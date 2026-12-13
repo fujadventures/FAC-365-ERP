@@ -17,15 +17,17 @@ export interface ModuleTabsProps {
   style?: React.CSSProperties;
   /** Rendered at the end of the pill bar (e.g. notifications). */
   trailing?: React.ReactNode;
+  /** Sit on the page's action line instead of opening a row of its own. */
+  inline?: boolean;
 }
 
 /**
  * The one sanctioned horizontal tab bar. Teal active tint, optional
  * Lucide icons — never emoji, never per-tab colors.
  */
-export function ModuleTabs({ tabs, active, onChange, ariaLabel = 'Module sections', style, trailing }: ModuleTabsProps) {
+export function ModuleTabs({ tabs, active, onChange, ariaLabel = 'Module sections', style, trailing, inline }: ModuleTabsProps) {
   return (
-    <div className="tab-bar" role="group" aria-label={ariaLabel} style={style}>
+    <div className={inline ? 'tab-bar tab-bar--inline' : 'tab-bar'} role="group" aria-label={ariaLabel} style={style}>
       {tabs.map((t) => (
         <button
           key={t.id}

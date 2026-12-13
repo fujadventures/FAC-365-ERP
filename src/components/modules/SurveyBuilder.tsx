@@ -1,7 +1,10 @@
 'use client';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { ModuleTabs } from '@/components/ui/ModuleTabs';
@@ -70,13 +73,13 @@ function StatCard({ label, value, color, icon, sub, onClick }: {
       <div style={{ color: c, display: 'flex' }}>{typeof icon === 'string' ? (CX_ICONS[icon] ?? null) : null}</div>
       <div data-metric-value style={{ fontSize: 28, fontWeight: 800, color: c, margin: '4px 0' }}>{value}</div>
       <div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)', fontWeight: 600 }}>{label}</div>
-      {sub && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{sub}</div>}
     </DashboardMetric>
   );
 }
 
 function Badge({ color, children }: { color: string; children: React.ReactNode }) {
-  return <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, background: color + '18', color, border: `1px solid ${color}30` }}>{children}</span>;
+  return <span style={{ display: 'inline-block', padding: '3px 10px', borderRadius: 20, fontSize: 12, fontWeight: 700, background: color + '18', color, border: `1px solid ${color}30` }}>{children}</span>;
 }
 
 function StatusBadge({ status }: { status: SurveyStatus }) {
@@ -130,7 +133,7 @@ function Select({ label, value, onChange, options, style: ex }: {
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-      <div onClick={() => onChange(!checked)} style={{ width: 40, height: 22, borderRadius: 11, position: 'relative', background: checked ? 'var(--accent, #005172)' : '#ccc', transition: 'background .2s' }}>
+      <div onClick={() => onChange(!checked)} style={{ width: 40, height: 22, borderRadius: 10, position: 'relative', background: checked ? 'var(--accent, #005172)' : '#ccc', transition: 'background .2s' }}>
         <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#fff', position: 'absolute', top: 2, left: checked ? 20 : 2, transition: 'left .2s', boxShadow: '0 1px 3px rgba(0,0,0,.3)' }} />
       </div>
       {label}
@@ -165,9 +168,9 @@ function QuestionPreview({ q, showNum }: { q: SurveyQuestion; showNum: boolean }
     <div style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>
         {showNum && <span style={{ color: 'var(--text-sub)' }}>{idx + 1}. </span>}
-        {q.text || 'Untitled question'}{q.required && <span style={{ color: '#B4432E' }}> *</span>}
+        {q.text || 'Untitled question'}{q.required && <span style={{ color: 'var(--fac-danger)' }}> *</span>}
       </div>
-      {q.description && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 6 }}>{q.description}</div>}
+      {q.description && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>{q.description}</div>}
       {['short_text', 'email', 'phone', 'number'].includes(q.type) && <input disabled placeholder={q.placeholder || 'Type here...'} style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12 }} />}
       {q.type === 'long_text' && <textarea disabled placeholder={q.placeholder || 'Type here...'} rows={2} style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12 }} />}
       {(q.type === 'single_choice' || q.type === 'dropdown') && q.options.map((o, j) => <label key={j} style={{ display: 'flex', gap: 6, padding: '3px 0', fontSize: 12 }}><input type="radio" disabled /> {o}</label>)}
@@ -196,8 +199,8 @@ function ConditionRow({ cond, onChange, onRemove, questions }: {
   ];
   const sel: React.CSSProperties = { padding: '5px 8px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 12, background: 'var(--card)' };
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6, padding: '8px 10px', background: 'var(--bg)', borderRadius: 8 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-sub)' }}>IF</span>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6, padding: '8px 10px', background: 'var(--bg)', borderRadius: 10 }}>
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)' }}>IF</span>
       <select value={cond.sourceQuestionId} onChange={e => onChange({ ...cond, sourceQuestionId: e.target.value })} style={sel}>
         <option value="">Select question...</option>
         {questions.filter(q => !STRUCTURAL_TYPES.includes(q.type)).map(q => <option key={q.id} value={q.id}>{q.text || q.type}</option>)}
@@ -206,7 +209,7 @@ function ConditionRow({ cond, onChange, onRemove, questions }: {
         {ops.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       <input value={cond.value} onChange={e => onChange({ ...cond, value: e.target.value })} placeholder="Value" style={{ ...sel, width: 90 }} />
-      <span style={{ fontSize: 11, fontWeight: 700 }}>THEN</span>
+      <span style={{ fontSize: 12, fontWeight: 700 }}>THEN</span>
       <select value={cond.action} onChange={e => onChange({ ...cond, action: e.target.value })} style={sel}>
         {acts.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
       </select>
@@ -216,7 +219,7 @@ function ConditionRow({ cond, onChange, onRemove, questions }: {
           {questions.filter(q => q.id !== cond.sourceQuestionId).map(q => <option key={q.id} value={q.id}>{q.text || q.type}</option>)}
         </select>
       )}
-      <button onClick={onRemove} style={{ background: '#B4432E', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 11 }}>✕</button>
+      <button onClick={onRemove} style={{ background: 'var(--fac-danger)', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
     </div>
   );
 }
@@ -228,17 +231,17 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
   const [tab, setTab] = useState<'general' | 'options' | 'validation' | 'logic' | 'preview'>('general');
   const update = (patch: Partial<SurveyQuestion>) => onChange({ ...q, ...patch });
   const pill = (t: typeof tab, label: string) => (
-    <button key={t} onClick={() => setTab(t)} style={{ padding: '6px 14px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 700, background: tab === t ? '#005172' : 'var(--bg)', color: tab === t ? '#fff' : 'var(--text-main)', cursor: 'pointer' }}>{label}</button>
+    <button key={t} onClick={() => setTab(t)} style={{ padding: '6px 14px', borderRadius: 10, border: 'none', fontSize: 12, fontWeight: 700, background: tab === t ? '#005172' : 'var(--bg)', color: tab === t ? '#fff' : 'var(--text-main)', cursor: 'pointer' }}>{label}</button>
   );
 
   return (
-    <div style={{ background: 'var(--card)', borderRadius: 14, padding: 24, border: '2px solid #005172', boxShadow: 'var(--shadow-md)' }}>
+    <div style={{ background: 'var(--card)', borderRadius: 14, padding: 24, border: '2px solid var(--fac-primary)', boxShadow: 'var(--shadow-md)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 24 }}>{QUESTION_TYPE_ICONS[q.type]}</span>
-          <div><h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Edit Question</h3><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]}</div></div>
+          <div><h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Edit Question</h3><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]}</div></div>
         </div>
-        <button onClick={onClose} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 14px', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>Done</button>
+        <button onClick={onClose} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 14px', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}>Done</button>
       </div>
       <div style={{ display: 'flex', gap: 4, marginBottom: 16, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>
         {pill('general', 'General')}{pill('options', 'Options')}{pill('validation', 'Validation')}{pill('logic', 'Logic')}{pill('preview', 'Preview')}
@@ -277,7 +280,7 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
                 {q.emojiOptions.map((em, i) => (
                   <div key={i} style={{ textAlign: 'center' }}>
                     <div style={{ fontSize: 28 }}>{em}</div>
-                    <input value={q.emojiLabels[i] || ''} onChange={e => { const l = [...q.emojiLabels]; l[i] = e.target.value; update({ emojiLabels: l }); }} style={{ width: 70, padding: '3px 6px', fontSize: 10, borderRadius: 4, border: '1px solid var(--border)', textAlign: 'center' }} placeholder="Label" />
+                    <input value={q.emojiLabels[i] || ''} onChange={e => { const l = [...q.emojiLabels]; l[i] = e.target.value; update({ emojiLabels: l }); }} style={{ width: 70, padding: '3px 6px', fontSize: 12, borderRadius: 6, border: '1px solid var(--border)', textAlign: 'center' }} placeholder="Label" />
                   </div>
                 ))}
               </div>
@@ -296,10 +299,10 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
                   <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center' }}>
                     <span style={{ fontSize: 12, color: 'var(--text-sub)', width: 20 }}>{i + 1}.</span>
                     <input value={opt} onChange={e => { const o = [...q.options]; o[i] = e.target.value; update({ options: o }); }} style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13 }} />
-                    <button onClick={() => update({ options: q.options.filter((_, j) => j !== i), optionsAr: q.optionsAr.filter((_, j) => j !== i) })} style={{ background: '#B4432E', color: '#fff', border: 'none', borderRadius: 4, padding: '3px 8px', cursor: 'pointer', fontSize: 11 }}>✕</button>
+                    <button onClick={() => update({ options: q.options.filter((_, j) => j !== i), optionsAr: q.optionsAr.filter((_, j) => j !== i) })} style={{ background: 'var(--fac-danger)', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
                   </div>
                 ))}
-                <button onClick={() => update({ options: [...q.options, `Option ${q.options.length + 1}`], optionsAr: [...q.optionsAr, ''] })} style={{ background: '#00517220', color: '#005172', border: '1px dashed #005172', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>+ Add Option</button>
+                <button onClick={() => update({ options: [...q.options, `Option ${q.options.length + 1}`], optionsAr: [...q.optionsAr, ''] })} style={{ background: '#00517220', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 10, padding: '8px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>+ Add Option</button>
               </div>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Options (AR)</div>
@@ -322,7 +325,7 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
                   <input value={q.likertScaleAr[i] || ''} dir="rtl" onChange={e => { const s = [...q.likertScaleAr]; s[i] = e.target.value; update({ likertScaleAr: s }); }} style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13 }} />
                 </div>
               ))}
-              <button onClick={() => update({ likertScale: [...q.likertScale, 'New point'], likertScaleAr: [...q.likertScaleAr, ''] })} style={{ background: '#00517220', color: '#005172', border: '1px dashed #005172', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>+ Add Point</button>
+              <button onClick={() => update({ likertScale: [...q.likertScale, 'New point'], likertScaleAr: [...q.likertScaleAr, ''] })} style={{ background: '#00517220', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 10, padding: '8px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>+ Add Point</button>
             </div>
           )}
           {q.type === 'matrix' && (
@@ -332,20 +335,20 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
                 {q.matrixRows.map((r, i) => (
                   <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                     <input value={r} onChange={e => { const rr = [...q.matrixRows]; rr[i] = e.target.value; update({ matrixRows: rr }); }} style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13 }} />
-                    <button onClick={() => update({ matrixRows: q.matrixRows.filter((_, j) => j !== i) })} style={{ background: '#B4432E', color: '#fff', border: 'none', borderRadius: 4, padding: '3px 8px', cursor: 'pointer', fontSize: 11 }}>✕</button>
+                    <button onClick={() => update({ matrixRows: q.matrixRows.filter((_, j) => j !== i) })} style={{ background: 'var(--fac-danger)', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
                   </div>
                 ))}
-                <button onClick={() => update({ matrixRows: [...q.matrixRows, `Row ${q.matrixRows.length + 1}`] })} style={{ background: '#00517220', color: '#005172', border: '1px dashed #005172', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Row</button>
+                <button onClick={() => update({ matrixRows: [...q.matrixRows, `Row ${q.matrixRows.length + 1}`] })} style={{ background: '#00517220', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 10, padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Row</button>
               </div>
               <div style={{ flex: '1 1 300px' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Columns</div>
                 {q.matrixCols.map((c, i) => (
                   <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
                     <input value={c} onChange={e => { const cc = [...q.matrixCols]; cc[i] = e.target.value; update({ matrixCols: cc }); }} style={{ flex: 1, padding: '7px 10px', borderRadius: 6, border: '1px solid var(--border)', fontSize: 13 }} />
-                    <button onClick={() => update({ matrixCols: q.matrixCols.filter((_, j) => j !== i) })} style={{ background: '#B4432E', color: '#fff', border: 'none', borderRadius: 4, padding: '3px 8px', cursor: 'pointer', fontSize: 11 }}>✕</button>
+                    <button onClick={() => update({ matrixCols: q.matrixCols.filter((_, j) => j !== i) })} style={{ background: 'var(--fac-danger)', color: '#fff', border: 'none', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
                   </div>
                 ))}
-                <button onClick={() => update({ matrixCols: [...q.matrixCols, `Col ${q.matrixCols.length + 1}`] })} style={{ background: '#00517220', color: '#005172', border: '1px dashed #005172', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Column</button>
+                <button onClick={() => update({ matrixCols: [...q.matrixCols, `Col ${q.matrixCols.length + 1}`] })} style={{ background: '#00517220', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 10, padding: '6px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Column</button>
               </div>
             </div>
           )}
@@ -388,21 +391,21 @@ function QuestionEditor({ q, onChange, onClose, allQuestions }: {
               onRemove={() => update({ conditions: q.conditions.filter((_, j) => j !== i) })} />
           ))}
           <button onClick={() => update({ conditions: [...q.conditions, { id: uid(), sourceQuestionId: '', operator: 'equals' as ConditionOperator, value: '', action: 'show' as any, targetId: '' }] })}
-            style={{ background: '#00517220', color: '#005172', border: '1px dashed #005172', borderRadius: 8, padding: '10px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Add Logic Rule</button>
+            style={{ background: '#00517220', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 10, padding: '10px 16px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Add Logic Rule</button>
         </div>
       )}
 
       {tab === 'preview' && (
         <div style={{ padding: 20, background: 'var(--bg)', borderRadius: 10 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', marginBottom: 12 }}>Question Preview</div>
-          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{q.text || 'Untitled question'}{q.required && <span style={{ color: '#B4432E' }}> *</span>}</div>
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>{q.text || 'Untitled question'}{q.required && <span style={{ color: 'var(--fac-danger)' }}> *</span>}</div>
           {q.description && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>{q.description}</div>}
-          {['short_text', 'email', 'phone', 'number'].includes(q.type) && <input disabled placeholder={q.placeholder || 'Short answer...'} style={{ width: '100%', padding: '10px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }} />}
-          {q.type === 'long_text' && <textarea disabled placeholder={q.placeholder || 'Long answer...'} rows={3} style={{ width: '100%', padding: '10px', borderRadius: 8, border: '1px solid var(--border)', fontSize: 13 }} />}
+          {['short_text', 'email', 'phone', 'number'].includes(q.type) && <input disabled placeholder={q.placeholder || 'Short answer...'} style={{ width: '100%', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 13 }} />}
+          {q.type === 'long_text' && <textarea disabled placeholder={q.placeholder || 'Long answer...'} rows={3} style={{ width: '100%', padding: '10px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 13 }} />}
           {(q.type === 'single_choice' || q.type === 'dropdown') && q.options.map((o, i) => <label key={i} style={{ display: 'flex', gap: 8, padding: '6px 0', fontSize: 13, alignItems: 'center' }}><input type="radio" disabled name={`p-${q.id}`} /> {o}</label>)}
           {q.type === 'multiple_choice' && q.options.map((o, i) => <label key={i} style={{ display: 'flex', gap: 8, padding: '6px 0', fontSize: 13, alignItems: 'center' }}><input type="checkbox" disabled /> {o}</label>)}
-          {SCALED_TYPES.includes(q.type) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{Array.from({ length: (q.maxRating || 5) - (q.minRating || 0) + 1 }, (_, i) => (q.minRating || 0) + i).map(n => <div key={n} style={{ width: 36, height: 36, borderRadius: 8, border: '1.5px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-sub)' }}>{n}</div>)}</div>}
-          {q.type === 'yes_no' && <div style={{ display: 'flex', gap: 12 }}><span style={{ padding: '8px 20px', borderRadius: 8, border: '1.5px solid var(--border)', fontSize: 13 }}>Yes</span><span style={{ padding: '8px 20px', borderRadius: 8, border: '1.5px solid var(--border)', fontSize: 13 }}>No</span></div>}
+          {SCALED_TYPES.includes(q.type) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{Array.from({ length: (q.maxRating || 5) - (q.minRating || 0) + 1 }, (_, i) => (q.minRating || 0) + i).map(n => <div key={n} style={{ width: 36, height: 36, borderRadius: 10, border: '1.5px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text-sub)' }}>{n}</div>)}</div>}
+          {q.type === 'yes_no' && <div style={{ display: 'flex', gap: 12 }}><span style={{ padding: '8px 20px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 13 }}>Yes</span><span style={{ padding: '8px 20px', borderRadius: 10, border: '1.5px solid var(--border)', fontSize: 13 }}>No</span></div>}
           {q.type === 'emoji' && <div style={{ display: 'flex', gap: 12 }}>{q.emojiOptions.map((em, i) => <span key={i} style={{ fontSize: 28, cursor: 'default' }}>{em}</span>)}</div>}
           {q.type === 'likert' && q.likertScale.map((pt, i) => <div key={i} style={{ padding: '6px 0', fontSize: 13 }}>{i + 1}. {pt}</div>)}
         </div>
@@ -464,6 +467,12 @@ export default function SurveyBuilder() {
       return true;
     });
   }, [surveys, statusFilter, catFilter, search]);
+  /* The register downloads exactly the rows passing the bar's search and filters. */
+  useFinanceReport(() => financeReport('Surveys', filtered, [
+    ['Survey', 'name'], ['Department', 'department'], ['Category', 'category'], ['Type', 'surveyType'],
+    ['Status', 'status'], ['Questions', s => s.questions.length], ['Responses', 'responseCount'],
+    ['Average score', s => s.averageScore || '—'], ['Created', s => (s.createdAt || '').slice(0, 10)],
+  ]), tab === 'all');
 
   const deptStats = useMemo(() => sampleDeparmentStats(), []);
 
@@ -617,6 +626,53 @@ const deleteSurvey = useCallback((id: string) => {
 
   const navigateTab = useCallback((t: Tab) => { setTab(t); setDetailId(null); setEditingSurvey(null); setEditingQ(null); }, []);
 
+  /* Dashboard shell needs-attention items: flagged/detractor feedback and drafts. */
+  const cxFlagged = responses.filter(r => r.flagged);
+  const cxDetractors = responses.filter(r => r.answers.some(a => a.questionType === 'nps' && a.value !== '' && Number.isFinite(Number(a.value)) && Number(a.value) <= 6));
+  const cxDrafts = surveys.filter(s => s.status === 'Draft');
+  const openResponse = (id: string) => { setViewResponseId(id); setTab('responses'); setDetailId(null); };
+
+  const cxPending: PendingItem[] = [
+    ...cxFlagged.slice(0, 2).map(r => ({
+      id: `flag-${r.id}`,
+      title: `Flagged response — ${r.customerName}`,
+      refNo: String(r.responseNo),
+      owner: r.surveyName,
+      submitted: r.submittedAt.slice(0, 10),
+      priority: 'High',
+      status: 'Flagged',
+      onClick: () => openResponse(r.id),
+    })),
+    ...cxDetractors.slice(0, 2).map(r => ({
+      id: `nps-${r.id}`,
+      title: `Low NPS — ${r.customerName}`,
+      refNo: String(r.responseNo),
+      owner: r.surveyName,
+      submitted: r.submittedAt.slice(0, 10),
+      priority: 'Critical',
+      status: 'Detractor',
+      onClick: () => openResponse(r.id),
+    })),
+    ...cxDrafts.slice(0, 1).map(s => ({
+      id: `draft-${s.id}`,
+      title: `${s.name} — not published`,
+      refNo: s.category,
+      owner: s.department,
+      submitted: s.createdAt.slice(0, 10),
+      status: s.status,
+      onClick: () => startEdit(s),
+    })),
+  ].slice(0, 5);
+
+  const cxActions: DashboardAction[] = [
+    { label: 'New survey', icon: '＋', tone: 'teal', primary: true, onClick: createNew },
+    { label: 'All surveys', icon: '≡', tone: 'ghost', onClick: () => navigateTab('all') },
+    { label: 'Responses', icon: '💬', tone: 'teal', onClick: () => navigateTab('responses') },
+    { label: 'Analytics', icon: '📈', tone: 'green', onClick: () => navigateTab('analytics') },
+    { label: 'Templates', icon: '▤', tone: 'orange', onClick: () => navigateTab('templates') },
+    { label: 'Question library', icon: '◈', tone: 'ghost', onClick: () => navigateTab('library') },
+  ];
+
   const navTab: Tab =
     tab === 'templates' ? 'all'
     : tab === 'reports' || tab === 'departments' ? 'analytics'
@@ -629,37 +685,46 @@ const deleteSurvey = useCallback((id: string) => {
   return (
     <div>
       <ModuleHeader moduleId="client-experience" />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-          <ModuleTabs
-            active={tab}
-            onChange={(id) => { if (id === 'create') createNew(); else navigateTab(id as Tab); }}
-            ariaLabel="Customer experience sections"
-            style={{ marginBottom: 0 }}
-            tabs={[
-              { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-              { id: 'all', label: 'All Surveys', icon: <ClipboardList size={14} /> },
-              { id: 'create', label: 'Create Survey', icon: <Plus size={14} /> },
-              { id: 'templates', label: 'Templates', icon: <ClipboardList size={14} /> },
-              { id: 'library', label: 'Question Library', icon: <Inbox size={14} /> },
-              { id: 'responses', label: 'Responses', icon: <CheckCircle size={14} /> },
-              { id: 'analytics', label: 'Analytics', icon: <TrendingUp size={14} /> },
-              { id: 'reports', label: 'PDF Reports', icon: <ClipboardList size={14} /> },
-              { id: 'departments', label: 'By Department', icon: <LayoutDashboard size={14} /> },
-            ]}
-          />
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search surveys..." style={{ padding: '8px 14px', borderRadius: 10, border: '1.5px solid var(--border)', background: 'var(--card)', fontSize: 13, width: 220 }} />
-        </div>
-      </div>
+      {/* One action line: the section nav, then search plus that tab's commands. */}
+      <PageActionBar>
+        <ModuleTabs
+          inline
+          active={tab}
+          onChange={(id) => { if (id === 'create') createNew(); else navigateTab(id as Tab); }}
+          ariaLabel="Customer experience sections"
+          tabs={[
+            { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
+            { id: 'all', label: 'All Surveys', icon: <ClipboardList size={14} /> },
+            { id: 'create', label: 'Create Survey', icon: <Plus size={14} /> },
+            { id: 'templates', label: 'Templates', icon: <ClipboardList size={14} /> },
+            { id: 'library', label: 'Question Library', icon: <Inbox size={14} /> },
+            { id: 'responses', label: 'Responses', icon: <CheckCircle size={14} /> },
+            { id: 'analytics', label: 'Analytics', icon: <TrendingUp size={14} /> },
+            { id: 'reports', label: 'PDF Reports', icon: <ClipboardList size={14} /> },
+            { id: 'departments', label: 'By Department', icon: <LayoutDashboard size={14} /> },
+          ]}
+        />
+        <ActionSearch value={search} onChange={setSearch} placeholder="Search surveys…" />
+        {tab === 'all' && <>
+          <Select value={statusFilter} onChange={v => setStatusFilter(v as SurveyStatus | 'All')} options={[{ label: 'All Statuses', value: 'All' }, ...Object.keys(SURVEY_STATUS_COLORS).map(s => ({ label: s, value: s }))]} style={{ width: 160, flex: 'none' }} />
+          <Select value={catFilter} onChange={v => setCatFilter(v)} options={[{ label: 'All Categories', value: 'All' }, ...SURVEY_CATEGORIES.map(c => ({ label: c, value: c }))]} style={{ width: 200, flex: 'none' }} />
+          <button className="btn-danger btn-sm" onClick={deleteAllSurveys}>Delete All</button>
+          <button className="btn-primary btn-sm" onClick={createNew}>+ New Survey</button>
+        </>}
+      </PageActionBar>
 
       
 
       {/* ═══ DASHBOARD ═══ */}
       {tab === 'dashboard' && (
         <DashboardSurface><div>
-          <DepartmentKpiDeck department="CustomerExperience" sources={{surveys,responses,promoterResponses:responses.filter(r=>r.answers.some(a=>a.questionType==='nps'&&Number.isFinite(Number(a.value))&&Number(a.value)>=9&&Number(a.value)<=10)),flaggedResponses:responses.filter(r=>r.flagged),detractorResponses:responses.filter(r=>r.answers.some(a=>a.questionType==='nps'&&a.value!==''&&Number.isFinite(Number(a.value))&&Number(a.value)<=6))}}/>
+          <EnterpriseDashboard
+            department="CustomerExperience"
+            sources={{surveys,responses,promoterResponses:responses.filter(r=>r.answers.some(a=>a.questionType==='nps'&&Number.isFinite(Number(a.value))&&Number(a.value)>=9&&Number(a.value)<=10)),flaggedResponses:responses.filter(r=>r.flagged),detractorResponses:responses.filter(r=>r.answers.some(a=>a.questionType==='nps'&&a.value!==''&&Number.isFinite(Number(a.value))&&Number(a.value)<=6))}}
+            description="Monitor your surveys, responses and NPS signals in one place, with flagged feedback, detractors and unpublished drafts surfaced for follow-up."
+            pending={cxPending}
+            quickActions={cxActions}
+          />
           {(surveys.length > 0 || deptStats.length > 0) && <MoreAnalysis>
           {surveys.length > 0 && <SectionCard title="Recent Surveys" actions={<Btn color="#005172" small onClick={() => setTab('all')}>View All</Btn>}>
             <div style={{ overflowX: 'auto' }}>
@@ -670,7 +735,7 @@ const deleteSurvey = useCallback((id: string) => {
                 <tbody>
                   {surveys.slice(0, 5).map(s => (
                     <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '8px 10px' }}><div style={{ fontWeight: 700 }}>{s.name}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{s.category} • {s.department}</div></td>
+                      <td style={{ padding: '8px 10px' }}><div style={{ fontWeight: 700 }}>{s.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.category} • {s.department}</div></td>
                       <td style={{ padding: '8px 10px' }}><StatusBadge status={s.status} /></td>
                       <td style={{ padding: '8px 10px', fontWeight: 700 }}>{num(s.responseCount)}</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700 }}>{s.averageScore > 0 ? s.averageScore + '/10' : '—'}</td>
@@ -694,7 +759,7 @@ const deleteSurvey = useCallback((id: string) => {
                       <td style={{ padding: '8px 10px', fontWeight: 700 }}>{d.department}</td>
                       <td style={{ padding: '8px 10px' }}>{d.activeSurveys}</td>
                       <td style={{ padding: '8px 10px' }}>{num(d.totalResponses)}</td>
-                      <td style={{ padding: '8px 10px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 60, height: 6, borderRadius: 3, background: '#e5e7eb', overflow: 'hidden' }}><div style={{ width: d.satisfactionRate + '%', height: '100%', borderRadius: 3, background: d.satisfactionRate >= 85 ? '#2E6B4F' : d.satisfactionRate >= 70 ? '#C98A1B' : '#B4432E' }} /></div><span style={{ fontWeight: 700 }}>{d.satisfactionRate}%</span></div></td>
+                      <td style={{ padding: '8px 10px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><div style={{ width: 60, height: 6, borderRadius: 3, background: 'var(--fac-line)', overflow: 'hidden' }}><div style={{ width: d.satisfactionRate + '%', height: '100%', borderRadius: 3, background: d.satisfactionRate >= 85 ? '#2E6B4F' : d.satisfactionRate >= 70 ? '#C98A1B' : '#B4432E' }} /></div><span style={{ fontWeight: 700 }}>{d.satisfactionRate}%</span></div></td>
                       <td style={{ padding: '8px 10px', fontWeight: 800, color: d.npsScore >= 50 ? '#2E6B4F' : d.npsScore >= 0 ? '#C98A1B' : '#B4432E' }}>{d.npsScore}</td>
                       <td style={{ padding: '8px 10px' }}><span style={{ color: d.trend === 'up' ? '#2E6B4F' : d.trend === 'down' ? '#B4432E' : '#C98A1B', fontWeight: 700 }}>{d.trend === 'up' ? '↑' : d.trend === 'down' ? '↓' : '→'} {d.trend}</span></td>
                     </tr>
@@ -710,12 +775,6 @@ const deleteSurvey = useCallback((id: string) => {
       {/* ═══ ALL SURVEYS ═══ */}
       {tab === 'all' && !detailId && (
         <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-            <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={createNew}>+ New Survey</button>
-            <Btn color="#B4432E" onClick={deleteAllSurveys}>🗑 Delete All</Btn>
-            <Select value={statusFilter} onChange={v => setStatusFilter(v as SurveyStatus | 'All')} options={[{ label: 'All Statuses', value: 'All' }, ...Object.keys(SURVEY_STATUS_COLORS).map(s => ({ label: s, value: s }))]} style={{ width: 160, flex: 'none' }} />
-            <Select value={catFilter} onChange={v => setCatFilter(v)} options={[{ label: 'All Categories', value: 'All' }, ...SURVEY_CATEGORIES.map(c => ({ label: c, value: c }))]} style={{ width: 200, flex: 'none' }} />
-          </div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead><tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left' }}>
@@ -724,7 +783,7 @@ const deleteSurvey = useCallback((id: string) => {
               <tbody>
                 {filtered.map(s => (
                   <tr key={s.id} style={{ borderBottom: '1px solid var(--border)' }} onMouseEnter={e => (e.currentTarget.style.background = 'var(--bg)')} onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                    <td style={{ padding: '10px' }}><div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{s.name}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{s.nameAr}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{s.department} • Created {s.createdAt.slice(0, 10)}</div></td>
+                    <td style={{ padding: '10px' }}><div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{s.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.nameAr}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.department} • Created {s.createdAt.slice(0, 10)}</div></td>
                     <td style={{ padding: '10px' }}><Badge color="#13262D">{s.surveyType}</Badge></td>
                     <td style={{ padding: '10px' }}><StatusBadge status={s.status} /></td>
                     <td style={{ padding: '10px', fontWeight: 700 }}>{s.questions.length}</td>
@@ -788,9 +847,9 @@ const deleteSurvey = useCallback((id: string) => {
           </div>
           <SectionCard title={`Questions (${detail.questions.length})`}>
             {detail.questions.length === 0 ? <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-sub)' }}>No questions yet.</div> : detail.questions.map((q, i) => (
-              <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--bg)', borderRadius: 8, marginBottom: 6 }}>
+              <div key={q.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', background: 'var(--bg)', borderRadius: 10, marginBottom: 6 }}>
                 <span>{QUESTION_TYPE_ICONS[q.type]}</span>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 13, fontWeight: 700 }}>{i + 1}. {q.text || 'Untitled'}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]} {q.required && '• Required'}</div></div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13, fontWeight: 700 }}>{i + 1}. {q.text || 'Untitled'}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]} {q.required && '• Required'}</div></div>
               </div>
             ))}
           </SectionCard>
@@ -817,7 +876,7 @@ const deleteSurvey = useCallback((id: string) => {
         <div>
           <div style={{ display: 'flex', gap: 4, marginBottom: 18, overflowX: 'auto', paddingBottom: 4 }}>
             {WIZARD_STEPS.map((step, i) => (
-              <button key={i} onClick={() => setEditStep(i)} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: editStep === i ? '#005172' : editStep > i ? '#2E6B4F20' : 'var(--card)', color: editStep === i ? '#fff' : editStep > i ? '#2E6B4F' : 'var(--text-sub)', cursor: 'pointer' }}>
+              <button key={i} onClick={() => setEditStep(i)} style={{ padding: '8px 16px', borderRadius: 10, border: 'none', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: editStep === i ? '#005172' : editStep > i ? '#2E6B4F20' : 'var(--card)', color: editStep === i ? '#fff' : editStep > i ? '#2E6B4F' : 'var(--text-sub)', cursor: 'pointer' }}>
                 {editStep > i ? '✓ ' : ''}{i + 1}. {step}
               </button>
             ))}
@@ -858,7 +917,7 @@ const deleteSurvey = useCallback((id: string) => {
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--text-sub)' }}>Assign to Platform Tabs</div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {PLATFORM_TABS.map(t => (
-                      <label key={t} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12, fontWeight: 600, background: editingSurvey.assignment.tabs.includes(t) ? '#00517210' : 'transparent' }}>
+                      <label key={t} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12, fontWeight: 600, background: editingSurvey.assignment.tabs.includes(t) ? '#00517210' : 'transparent' }}>
                         <input type="checkbox" checked={editingSurvey.assignment.tabs.includes(t)} onChange={e => { const tabs = e.target.checked ? [...editingSurvey.assignment.tabs, t] : editingSurvey.assignment.tabs.filter(x => x !== t); setEditingSurvey({ ...editingSurvey, assignment: { ...editingSurvey.assignment, tabs } }); }} />{t}
                       </label>
                     ))}
@@ -868,7 +927,7 @@ const deleteSurvey = useCallback((id: string) => {
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--text-sub)' }}>Triggers</div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {TRIGGER_OPTIONS.map(tr => (
-                      <label key={tr.value} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12, fontWeight: 600, background: editingSurvey.triggers.includes(tr.value) ? '#00517210' : 'transparent' }}>
+                      <label key={tr.value} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10, border: '1px solid var(--border)', cursor: 'pointer', fontSize: 12, fontWeight: 600, background: editingSurvey.triggers.includes(tr.value) ? '#00517210' : 'transparent' }}>
                         <input type="checkbox" checked={editingSurvey.triggers.includes(tr.value)} onChange={e => { const triggers = e.target.checked ? [...editingSurvey.triggers, tr.value] : editingSurvey.triggers.filter(x => x !== tr.value); setEditingSurvey({ ...editingSurvey, triggers }); }} /><span>{tr.icon}</span> {tr.label}
                       </label>
                     ))}
@@ -886,18 +945,18 @@ const deleteSurvey = useCallback((id: string) => {
                   <div style={{ marginBottom: 12, position: 'relative' }}>
                     <Btn color="#005172" onClick={() => setShowQTypeMenu(!showQTypeMenu)}>+ Add Question</Btn>
                     {showQTypeMenu && (
-                      <div style={{ position: 'absolute', top: 40, left: 0, zIndex: 100, background: 'var(--card)', borderRadius: 12, padding: 16, boxShadow: 'var(--shadow-lg)', border: '1px solid var(--border)', maxHeight: 400, overflowY: 'auto', minWidth: 300 }}>
+                      <div style={{ position: 'absolute', top: 40, left: 0, zIndex: 100, background: 'var(--card)', borderRadius: 14, padding: 16, boxShadow: 'var(--shadow-lg)', border: '1px solid var(--border)', maxHeight: 400, overflowY: 'auto', minWidth: 300 }}>
                         {QUESTION_GROUPS.map(g => (
                           <div key={g.label} style={{ marginBottom: 12 }}>
-                            <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-sub)', marginBottom: 6, textTransform: 'uppercase' }}>{g.label}</div>
+                            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-sub)', marginBottom: 6, textTransform: 'uppercase' }}>{g.label}</div>
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               {g.types.map(t => (
-                                <button key={t} onClick={() => addQuestion(t)} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><span>{QUESTION_TYPE_ICONS[t]}</span> {QUESTION_TYPE_LABELS[t]}</button>
+                                <button key={t} onClick={() => addQuestion(t)} style={{ padding: '6px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg)', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}><span>{QUESTION_TYPE_ICONS[t]}</span> {QUESTION_TYPE_LABELS[t]}</button>
                               ))}
                             </div>
                           </div>
                         ))}
-                        <button onClick={() => setShowQTypeMenu(false)} style={{ width: '100%', padding: 6, borderRadius: 6, border: 'none', background: '#B4432E20', color: '#B4432E', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>Close</button>
+                        <button onClick={() => setShowQTypeMenu(false)} style={{ width: '100%', padding: 6, borderRadius: 6, border: 'none', background: '#B4432E20', color: 'var(--fac-danger)', cursor: 'pointer', fontSize: 12, fontWeight: 700, marginTop: 4 }}>Close</button>
                       </div>
                     )}
                   </div>
@@ -909,21 +968,21 @@ const deleteSurvey = useCallback((id: string) => {
                     {editingSurvey.sections.map(sec => (
                       <div key={sec.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', background: '#13262D10', borderRadius: 6, marginBottom: 4, fontSize: 12 }}>
                         <span style={{ fontWeight: 700 }}>📑 {sec.title}</span>
-                        <button onClick={() => deleteSection(sec.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#B4432E', fontSize: 14 }}>✕</button>
+                        <button onClick={() => deleteSection(sec.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 14 }}>✕</button>
                       </div>
                     ))}
                   </div>
                   {editingSurvey.questions.length === 0 ? (
                     <div style={{ padding: 30, textAlign: 'center', color: 'var(--text-sub)', border: '2px dashed var(--border)', borderRadius: 10 }}>No questions yet. Click "+ Add Question" to start.</div>
                   ) : editingSurvey.questions.map((q, i) => (
-                    <div key={q.id} style={{ padding: '8px 10px', borderRadius: 8, marginBottom: 4, background: editingQ?.id === q.id ? '#00517210' : 'var(--bg)', border: editingQ?.id === q.id ? '2px solid #005172' : '1px solid transparent', cursor: 'pointer' }} onClick={() => setEditingQ(q)}>
+                    <div key={q.id} style={{ padding: '8px 10px', borderRadius: 10, marginBottom: 4, background: editingQ?.id === q.id ? '#00517210' : 'var(--bg)', border: editingQ?.id === q.id ? '2px solid #005172' : '1px solid transparent', cursor: 'pointer' }} onClick={() => setEditingQ(q)}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ fontSize: 14 }}>{QUESTION_TYPE_ICONS[q.type]}</span>
-                        <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 700 }}>{i + 1}. {q.text || 'Untitled'}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]} {q.required && '• Required'} {q.conditions.length > 0 && '• Logic'}</div></div>
+                        <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 700 }}>{i + 1}. {q.text || 'Untitled'}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{QUESTION_TYPE_LABELS[q.type]} {q.required && '• Required'} {q.conditions.length > 0 && '• Logic'}</div></div>
                         <div style={{ display: 'flex', gap: 3 }}>
                           {i > 0 && <button onClick={e => { e.stopPropagation(); moveQuestion(i, i - 1); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }}>↑</button>}
                           {i < editingSurvey.questions.length - 1 && <button onClick={e => { e.stopPropagation(); moveQuestion(i, i + 1); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }}>↓</button>}
-                          <button onClick={e => { e.stopPropagation(); deleteQuestion(q.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: '#B4432E' }}>✕</button>
+                          <button onClick={e => { e.stopPropagation(); deleteQuestion(q.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, color: 'var(--fac-danger)' }}>✕</button>
                         </div>
                       </div>
                     </div>
@@ -949,7 +1008,7 @@ const deleteSurvey = useCallback((id: string) => {
                       onRemove={() => { const qs = editingSurvey.questions.map(qq => qq.id !== q.id ? qq : { ...qq, conditions: qq.conditions.filter((_, j) => j !== i) }); setEditingSurvey({ ...editingSurvey, questions: qs }); }} />
                   ))}
                   <button onClick={() => { const qs = editingSurvey.questions.map(qq => qq.id !== q.id ? qq : { ...qq, conditions: [...qq.conditions, { id: uid(), sourceQuestionId: '', operator: 'equals' as ConditionOperator, value: '', action: 'show' as any, targetId: '' }] }); setEditingSurvey({ ...editingSurvey, questions: qs }); }}
-                    style={{ background: '#00517215', color: '#005172', border: '1px dashed #005172', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>+ Add Rule</button>
+                    style={{ background: '#00517215', color: 'var(--fac-primary)', border: '1px dashed var(--fac-primary)', borderRadius: 6, padding: '5px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>+ Add Rule</button>
                 </div>
               ))}
             </SectionCard>
@@ -962,7 +1021,7 @@ const deleteSurvey = useCallback((id: string) => {
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: 'var(--text-sub)' }}>Theme Color</label>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={editingSurvey.appearance.themeColor} onChange={e => setEditingSurvey({ ...editingSurvey, appearance: { ...editingSurvey.appearance, themeColor: e.target.value } })} style={{ width: 40, height: 36, borderRadius: 8, border: 'none', cursor: 'pointer' }} /><span style={{ fontSize: 13, fontWeight: 700 }}>{editingSurvey.appearance.themeColor}</span></div>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="color" value={editingSurvey.appearance.themeColor} onChange={e => setEditingSurvey({ ...editingSurvey, appearance: { ...editingSurvey.appearance, themeColor: e.target.value } })} style={{ width: 40, height: 36, borderRadius: 10, border: 'none', cursor: 'pointer' }} /><span style={{ fontSize: 13, fontWeight: 700 }}>{editingSurvey.appearance.themeColor}</span></div>
                   </div>
                   <Select label="Font" value={editingSurvey.appearance.fontFamily} onChange={v => setEditingSurvey({ ...editingSurvey, appearance: { ...editingSurvey.appearance, fontFamily: v } })} options={[{ label: 'Poppins', value: 'Poppins' }, { label: 'Arial', value: 'Arial' }, { label: 'Inter', value: 'Inter' }, { label: 'Cairo (AR)', value: 'Cairo' }]} />
                   <Select label="Layout" value={editingSurvey.appearance.layout} onChange={v => setEditingSurvey({ ...editingSurvey, appearance: { ...editingSurvey.appearance, layout: v as 'single' | 'paginated' } })} options={[{ label: 'Paginated', value: 'paginated' }, { label: 'Single Page', value: 'single' }]} />
@@ -977,14 +1036,14 @@ const deleteSurvey = useCallback((id: string) => {
                         <button
                           key={p.key}
                           onClick={() => setEditingSurvey({ ...editingSurvey, appearance: { ...editingSurvey.appearance, backgroundPattern: p.key as SurveyPatternKey } })}
-                          style={{ border: selected ? '2px solid #005172' : '1.5px solid var(--border)', borderRadius: 12, padding: 10, cursor: 'pointer', background: '#fff', textAlign: 'left', fontFamily: 'inherit', boxShadow: selected ? '0 4px 14px rgba(0,81,114,.2)' : 'none' }}
+                          style={{ border: selected ? '2px solid #005172' : '1.5px solid var(--border)', borderRadius: 14, padding: 10, cursor: 'pointer', background: '#fff', textAlign: 'left', fontFamily: 'inherit', boxShadow: selected ? '0 4px 14px rgba(0,81,114,.2)' : 'none' }}
                         >
-                          <div style={{ height: 52, borderRadius: 8, overflow: 'hidden', border: '1px solid #eef1f4', ...patternSwatchStyle(p.key as SurveyPatternKey, editingSurvey.appearance.themeColor) }} />
+                          <div style={{ height: 52, borderRadius: 10, overflow: 'hidden', border: '1px solid #eef1f4', ...patternSwatchStyle(p.key as SurveyPatternKey, editingSurvey.appearance.themeColor) }} />
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12, fontWeight: 800, color: selected ? '#005172' : 'var(--text-main)' }}>
                             <span>{p.icon}</span>{p.label}
                             {selected && <span style={{ marginLeft: 'auto', fontSize: 12 }}>✓</span>}
                           </div>
-                          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 3, lineHeight: 1.4 }}>{p.description}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 3, lineHeight: 1.4 }}>{p.description}</div>
                         </button>
                       );
                     })}
@@ -1047,8 +1106,8 @@ const deleteSurvey = useCallback((id: string) => {
           {/* Step 6: Preview */}
           {editStep === 5 && (
             <SectionCard title="Step 6: Preview Survey">
-<div style={{ background: 'var(--bg)', borderRadius: 12, padding: 24, maxWidth: 600, margin: '0 auto' }}>
-                <div style={{ textAlign: 'center', marginBottom: 20, padding: 20, borderRadius: 12, background: editingSurvey.appearance.themeColor, color: '#fff', position: 'relative', overflow: 'hidden' }}>
+<div style={{ background: 'var(--bg)', borderRadius: 14, padding: 24, maxWidth: 600, margin: '0 auto' }}>
+                <div style={{ textAlign: 'center', marginBottom: 20, padding: 20, borderRadius: 14, background: editingSurvey.appearance.themeColor, color: '#fff', position: 'relative', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...patternBackground(editingSurvey.appearance.backgroundPattern as SurveyPatternKey, hexToRgba('#ffffff', 0.14)) }} />
                   <div style={{ position: 'relative', zIndex: 1 }}>
                     {editingSurvey.appearance.showLogo && <div style={{ fontSize: 28, marginBottom: 8 }}>🏔️</div>}
@@ -1057,7 +1116,7 @@ const deleteSurvey = useCallback((id: string) => {
                     {editingSurvey.description && <div style={{ fontSize: 13, opacity: 0.9, marginTop: 8 }}>{editingSurvey.description}</div>}
                   </div>
                 </div>
-                {editingSurvey.settings.showProgressBar && <div style={{ height: 6, borderRadius: 3, background: '#e5e7eb', marginBottom: 20, overflow: 'hidden' }}><div style={{ width: '0%', height: '100%', borderRadius: 3, background: editingSurvey.appearance.themeColor }} /></div>}
+                {editingSurvey.settings.showProgressBar && <div style={{ height: 6, borderRadius: 3, background: 'var(--fac-line)', marginBottom: 20, overflow: 'hidden' }}><div style={{ width: '0%', height: '100%', borderRadius: 3, background: editingSurvey.appearance.themeColor }} /></div>}
                 {editingSurvey.sections.map(sec => (
                   <div key={sec.id} style={{ marginBottom: 16 }}>
                     <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 8, paddingBottom: 4, borderBottom: `2px solid ${editingSurvey.appearance.themeColor}` }}>{sec.title}</h3>
@@ -1066,7 +1125,7 @@ const deleteSurvey = useCallback((id: string) => {
                   </div>
                 ))}
                 {editingSurvey.questions.filter(q => !q.sectionId).map((q, i) => <QuestionPreview key={q.id} q={{ ...q, text: editingSurvey.appearance.showQuestionNumber ? `${i + 1}. ${q.text}` : q.text }} showNum={false} />)}
-                {editingSurvey.appearance.thankYouPage.enabled && <div style={{ marginTop: 20, padding: 16, background: '#2E6B4F10', borderRadius: 8, textAlign: 'center' }}><div style={{ fontSize: 20, marginBottom: 6 }}>✅</div><div style={{ fontSize: 13, fontWeight: 700 }}>{editingSurvey.appearance.thankYouPage.message}</div></div>}
+                {editingSurvey.appearance.thankYouPage.enabled && <div style={{ marginTop: 20, padding: 16, background: '#2E6B4F10', borderRadius: 10, textAlign: 'center' }}><div style={{ fontSize: 20, marginBottom: 6 }}>✅</div><div style={{ fontSize: 13, fontWeight: 700 }}>{editingSurvey.appearance.thankYouPage.message}</div></div>}
               </div>
             </SectionCard>
           )}
@@ -1120,7 +1179,7 @@ const deleteSurvey = useCallback((id: string) => {
                 <tbody>
                   {library.map(item => (
                     <tr key={item.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '8px 10px' }}><div style={{ fontWeight: 700 }}>{item.text}</div><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{item.textAr}</div></td>
+                      <td style={{ padding: '8px 10px' }}><div style={{ fontWeight: 700 }}>{item.text}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{item.textAr}</div></td>
                       <td style={{ padding: '8px 10px' }}><Badge color="#13262D">{QUESTION_TYPE_LABELS[item.type]}</Badge></td>
                       <td style={{ padding: '8px 10px' }}>{item.category}</td>
                       <td style={{ padding: '8px 10px' }}>{item.department}</td>
@@ -1264,19 +1323,19 @@ const deleteSurvey = useCallback((id: string) => {
                   <StatCard label="Status" value={vr.status} color="#C98A1B" icon="✅" />
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10, marginBottom: 14, fontSize: 13 }}>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Survey</div><div style={{ fontWeight: 700 }}>{vr.surveyName}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Customer</div><div style={{ fontWeight: 700 }}>{vr.customerName}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Nationality</div><div style={{ fontWeight: 700 }}>{vr.nationality}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Channel</div><div style={{ fontWeight: 700 }}>{vr.channel}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Language</div><div style={{ fontWeight: 700 }}>{vr.language}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Submitted</div><div style={{ fontWeight: 700 }}>{vr.submittedAt.slice(0, 16).replace('T', ' ')}</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Completion Time</div><div style={{ fontWeight: 700 }}>{vr.completionTime}s</div></div>
-                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 8 }}><div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Device / IP</div><div style={{ fontWeight: 700 }}>{vr.deviceInfo} • {vr.ipAddress}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Survey</div><div style={{ fontWeight: 700 }}>{vr.surveyName}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Customer</div><div style={{ fontWeight: 700 }}>{vr.customerName}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Nationality</div><div style={{ fontWeight: 700 }}>{vr.nationality}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Channel</div><div style={{ fontWeight: 700 }}>{vr.channel}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Language</div><div style={{ fontWeight: 700 }}>{vr.language}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Submitted</div><div style={{ fontWeight: 700 }}>{vr.submittedAt.slice(0, 16).replace('T', ' ')}</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Completion Time</div><div style={{ fontWeight: 700 }}>{vr.completionTime}s</div></div>
+                  <div style={{ padding: '8px 12px', background: 'var(--bg)', borderRadius: 10 }}><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Device / IP</div><div style={{ fontWeight: 700 }}>{vr.deviceInfo} • {vr.ipAddress}</div></div>
                 </div>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: 'var(--text-sub)' }}>Answers ({vr.answers.length})</div>
                   {vr.answers.map((a, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 10, padding: '8px 12px', background: 'var(--bg)', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>
+                    <div key={i} style={{ display: 'flex', gap: 10, padding: '8px 12px', background: 'var(--bg)', borderRadius: 10, marginBottom: 6, fontSize: 13 }}>
                       <span>{QUESTION_TYPE_ICONS[a.questionType]}</span>
                       <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>{a.questionText}</div>
                         <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{Array.isArray(a.value) ? a.value.join(', ') : String(a.value)}{a.textResponse ? ` — ${a.textResponse}` : ''} {a.score > 0 ? `• Score ${a.score}/${a.maxScore}` : ''}</div>
@@ -1322,20 +1381,20 @@ const deleteSurvey = useCallback((id: string) => {
                 <div style={{ marginBottom: 18 }}>
                   <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>Question Breakdown</div>
                   {analytics.questionAnalytics.map(qa => (
-                    <div key={qa.questionId} style={{ padding: '8px 10px', background: 'var(--bg)', borderRadius: 8, marginBottom: 6 }}>
+                    <div key={qa.questionId} style={{ padding: '8px 10px', background: 'var(--bg)', borderRadius: 10, marginBottom: 6 }}>
                       <div style={{ fontSize: 12, fontWeight: 700 }}>{qa.questionText}</div>
-                      <div style={{ display: 'flex', gap: 10, fontSize: 11, marginTop: 4 }}><span>Responses: {qa.totalResponses}</span><span>Avg: {qa.averageScore}</span><Badge color={qa.sentiment === 'Positive' ? '#2E6B4F' : qa.sentiment === 'Negative' ? '#B4432E' : '#C98A1B'}>{qa.sentiment}</Badge></div>
-                      {qa.comments.length > 0 && <div style={{ marginTop: 4 }}>{qa.comments.slice(0, 2).map((c, i) => <div key={i} style={{ fontSize: 11, color: 'var(--text-sub)', fontStyle: 'italic' }}>"{c}"</div>)}</div>}
+                      <div style={{ display: 'flex', gap: 10, fontSize: 12, marginTop: 4 }}><span>Responses: {qa.totalResponses}</span><span>Avg: {qa.averageScore}</span><Badge color={qa.sentiment === 'Positive' ? '#2E6B4F' : qa.sentiment === 'Negative' ? '#B4432E' : '#C98A1B'}>{qa.sentiment}</Badge></div>
+                      {qa.comments.length > 0 && <div style={{ marginTop: 4 }}>{qa.comments.slice(0, 2).map((c, i) => <div key={i} style={{ fontSize: 12, color: 'var(--text-sub)', fontStyle: 'italic' }}>"{c}"</div>)}</div>}
                     </div>
                   ))}
                 </div>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>🤖 AI Insights</div>
                   {analytics.aiInsights.map(insight => (
-                    <div key={insight.id} style={{ padding: '10px 14px', borderRadius: 8, marginBottom: 6, background: insight.type === 'issue' ? '#B4432E10' : insight.type === 'recommendation' ? '#00517210' : '#C98A1B10', borderLeft: `3px solid ${insight.type === 'issue' ? '#B4432E' : insight.type === 'recommendation' ? '#005172' : '#C98A1B'}` }}>
+                    <div key={insight.id} style={{ padding: '10px 14px', borderRadius: 10, marginBottom: 6, background: insight.type === 'issue' ? '#B4432E10' : insight.type === 'recommendation' ? '#00517210' : '#C98A1B10', borderLeft: `3px solid ${insight.type === 'issue' ? '#B4432E' : insight.type === 'recommendation' ? '#005172' : '#C98A1B'}` }}>
                       <div style={{ fontSize: 12, fontWeight: 800 }}>{insight.title}</div>
                       <div style={{ fontSize: 12, marginTop: 4 }}>{insight.description}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>Confidence: {Math.round(insight.confidence * 100)}%</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>Confidence: {Math.round(insight.confidence * 100)}%</div>
                     </div>
                   ))}
                 </div>
@@ -1365,7 +1424,7 @@ const deleteSurvey = useCallback((id: string) => {
                       <td style={{ padding: '10px', fontWeight: 800 }}>{d.department}</td>
                       <td style={{ padding: '10px' }}>{d.activeSurveys}</td>
                       <td style={{ padding: '10px', fontWeight: 700 }}>{num(d.totalResponses)}</td>
-                      <td style={{ padding: '10px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ width: 80, height: 6, borderRadius: 3, background: '#e5e7eb', overflow: 'hidden' }}><div style={{ width: d.satisfactionRate + '%', height: '100%', borderRadius: 3, background: d.satisfactionRate >= 85 ? '#2E6B4F' : d.satisfactionRate >= 70 ? '#C98A1B' : '#B4432E' }} /></div><span style={{ fontWeight: 800 }}>{d.satisfactionRate}%</span></div></td>
+                      <td style={{ padding: '10px' }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ width: 80, height: 6, borderRadius: 3, background: 'var(--fac-line)', overflow: 'hidden' }}><div style={{ width: d.satisfactionRate + '%', height: '100%', borderRadius: 3, background: d.satisfactionRate >= 85 ? '#2E6B4F' : d.satisfactionRate >= 70 ? '#C98A1B' : '#B4432E' }} /></div><span style={{ fontWeight: 800 }}>{d.satisfactionRate}%</span></div></td>
                       <td style={{ padding: '10px', fontWeight: 800, color: d.npsScore >= 50 ? '#2E6B4F' : d.npsScore >= 0 ? '#C98A1B' : '#B4432E' }}>{d.npsScore}</td>
                       <td style={{ padding: '10px', fontWeight: 700 }}>{d.averageScore}/10</td>
                       <td style={{ padding: '10px' }}>{d.responseRate}%</td>
@@ -1384,15 +1443,15 @@ const deleteSurvey = useCallback((id: string) => {
       {/* ═══ QR MODAL ═══ */}
       {qrModal && (
         <div onClick={() => { setQrModal(null); setQrImage(''); }} style={{ position: 'fixed', inset: 0, background: '#00000060', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: 16, padding: 30, minWidth: 320, boxShadow: 'var(--shadow-lg)', textAlign: 'center' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--card)', borderRadius: 14, padding: 30, minWidth: 320, boxShadow: 'var(--shadow-lg)', textAlign: 'center' }}>
             <h3 style={{ margin: '0 0 10px' }}>Survey QR Code</h3>
             <p style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 16 }}>Scan to open the survey</p>
             {qrImage ? <img src={qrImage} alt="QR Code" style={{ width: 260, height: 260, borderRadius: 10 }} /> : <div style={{ width: 260, height: 260, borderRadius: 10, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, color: 'var(--text-sub)' }}>Generating...</div>}
-<div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 12, wordBreak: 'break-all' }}>{qrModal}</div>
+<div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 12, wordBreak: 'break-all' }}>{qrModal}</div>
             <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
               <Btn color="#2E6B4F" small onClick={() => { if (qrModal) { navigator.clipboard?.writeText(qrModal); notify('Survey link copied to clipboard'); } }}>🔗 Copy Link</Btn>
               <Btn color="#005172" small onClick={() => { if (qrImage) { const a = document.createElement('a'); a.href = qrImage; a.download = 'survey-qr.png'; a.click(); } }}>Download QR</Btn>
-              <button onClick={() => { setQrModal(null); setQrImage(''); }} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 14px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Close</button>
+              <button onClick={() => { setQrModal(null); setQrImage(''); }} style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 10, padding: '6px 14px', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>Close</button>
             </div>
           </div>
         </div>

@@ -219,10 +219,7 @@ export default function CalendarView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Destination Calendar</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Consolidated schedule of maintenance, inspections, rangers, contractor visits, milestones and document expiry.</div>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('destination-calendar', events, e => ({ Date: e.date, Time: e.time || '', Type: e.type, Title: e.title, Destination: e.destName, Reference: e.ref, Status: e.status, Owner: e.owner || '' }))}>Export CSV</button>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Consolidated schedule of maintenance, inspections, rangers, contractor visits, milestones and document expiry.</div>
         </div>
       </div>
 
@@ -258,7 +255,7 @@ export default function CalendarView() {
         {mode === 'month' && (
           <div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4, marginBottom: 4 }}>
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => <div key={x} style={{ fontSize: 10, fontWeight: 600, textAlign: 'center', color: 'var(--text-sub)' }}>{x}</div>)}
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => <div key={x} style={{ fontSize: 12, fontWeight: 600, textAlign: 'center', color: 'var(--text-sub)' }}>{x}</div>)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4 }}>
               {days.map(day => {
@@ -271,15 +268,15 @@ export default function CalendarView() {
                     background: inMonth ? 'var(--card-bg, #fff)' : 'var(--input-bg, #f8fafc)',
                     opacity: inMonth ? 1 : 0.55,
                   }}>
-                    <div style={{ fontSize: 10, fontWeight: day === today() ? 700 : 500 }}>{parse(day).getDate()}</div>
+                    <div style={{ fontSize: 12, fontWeight: day === today() ? 700 : 500 }}>{parse(day).getDate()}</div>
                     {dayEvents.slice(0, 3).map(e => (
                       <div key={e.id} title={e.title} style={{
-                        fontSize: 8.5, marginTop: 2, padding: '1px 3px', borderRadius: 3,
+                        fontSize: 12, marginTop: 2, padding: '1px 3px', borderRadius: 3,
                         background: statusColor(e.status) + '22', color: statusColor(e.status),
                         overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                       }}>{e.title}</div>
                     ))}
-                    {dayEvents.length > 3 && <div style={{ fontSize: 8, color: 'var(--text-sub)' }}>+{dayEvents.length - 3} more</div>}
+                    {dayEvents.length > 3 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>+{dayEvents.length - 3} more</div>}
                   </div>
                 );
               })}
@@ -290,15 +287,15 @@ export default function CalendarView() {
         {mode === 'week' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 6 }}>
             {days.map(day => (
-              <div key={day} style={{ border: '1px solid var(--border-color, #e2e8f0)', borderRadius: 6, padding: 6, minHeight: 180 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 600, marginBottom: 4 }}>{parse(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+              <div key={day} style={{ border: '1px solid var(--border-color, var(--fac-line))', borderRadius: 6, padding: 6, minHeight: 180 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{parse(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                 {events.filter(e => e.date === day).map(e => (
-                  <div key={e.id} onClick={() => setDetail(e)} style={{ cursor: 'pointer', fontSize: 9.5, marginBottom: 4, padding: 3, borderRadius: 4, background: 'var(--input-bg, #f8fafc)' }}>
+                  <div key={e.id} onClick={() => setDetail(e)} style={{ cursor: 'pointer', fontSize: 12, marginBottom: 4, padding: 3, borderRadius: 6, background: 'var(--input-bg, #f8fafc)' }}>
                     <div style={{ fontWeight: 600 }}>{e.time || ''} {e.title.slice(0, 44)}</div>
                     <div style={{ color: 'var(--text-sub)' }}>{e.destName}</div>
                   </div>
                 ))}
-                {!events.some(e => e.date === day) && <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>No activities</div>}
+                {!events.some(e => e.date === day) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No activities</div>}
               </div>
             ))}
           </div>
@@ -307,24 +304,24 @@ export default function CalendarView() {
         {mode === 'agenda' && (
           <div>
             {agenda.map(e => (
-              <div key={e.id} onClick={() => setDetail(e)} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer', fontSize: 11 }}>
+              <div key={e.id} onClick={() => setDetail(e)} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer', fontSize: 12 }}>
                 <span style={{ width: 82, color: 'var(--text-sub)' }}>{e.date}</span>
-                <span className={`badge ${badgeFor(e.type)}`} style={{ fontSize: 8.5, minWidth: 96, textAlign: 'center' }}>{e.type}</span>
+                <span className={`badge ${badgeFor(e.type)}`} style={{ fontSize: 12, minWidth: 96, textAlign: 'center' }}>{e.type}</span>
                 <span style={{ flex: 1 }}>{e.title}</span>
-                <span style={{ color: 'var(--text-sub)', fontSize: 10 }}>{e.destName}</span>
+                <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>{e.destName}</span>
                 <EvBadge s={e.status} />
               </div>
             ))}
-            {!agenda.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No upcoming activities.</div>}
+            {!agenda.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No upcoming activities.</div>}
           </div>
         )}
       </div>
 
       {!!conflicts.length && (
-        <div className="card" style={{ padding: 10, marginTop: 10, borderLeft: '4px solid #A32A22' }}>
+        <div className="card" style={{ padding: 10, marginTop: 10, borderLeft: '4px solid var(--fac-danger)' }}>
           <strong style={{ fontSize: 12 }}>Scheduling conflicts & warnings ({conflicts.length})</strong>
-          {conflicts.slice(0, 12).map(c => <div key={c.key} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: '3px 0' }}>• {c.message}</div>)}
-          {conflicts.length > 12 && <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>…and {conflicts.length - 12} more.</div>}
+          {conflicts.slice(0, 12).map(c => <div key={c.key} style={{ fontSize: 12, color: 'var(--text-sub)', padding: '3px 0' }}>• {c.message}</div>)}
+          {conflicts.length > 12 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>…and {conflicts.length - 12} more.</div>}
         </div>
       )}
 
@@ -332,25 +329,25 @@ export default function CalendarView() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 10 }}>
         <Panel title="Next 7 days">
           {dueSoon.slice(0, 8).map(e => (
-            <div key={e.id} style={{ display: 'flex', gap: 6, fontSize: 10.5, padding: '3px 0' }}>
+            <div key={e.id} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '3px 0' }}>
               <span style={{ width: 70, color: 'var(--text-sub)' }}>{e.date}</span>
               <span style={{ flex: 1 }}>{e.title.slice(0, 52)}</span>
               <EvBadge s={e.type} color={badgeFor(e.type)} />
             </div>
           ))}
-          {!dueSoon.length && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>Nothing scheduled in the next 7 days.</div>}
+          {!dueSoon.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Nothing scheduled in the next 7 days.</div>}
         </Panel>
         <Panel title="Document & permit expiry">
           {events.filter(e => e.type === 'Permit Expiry' || e.type === 'Equipment Service').slice(0, 8).map(e => {
             const days = daysUntil(e.date);
             return (
-              <div key={e.id} style={{ display: 'flex', gap: 6, fontSize: 10.5, padding: '3px 0' }}>
+              <div key={e.id} style={{ display: 'flex', gap: 6, fontSize: 12, padding: '3px 0' }}>
                 <span style={{ flex: 1 }}>{e.title.slice(0, 56)}</span>
                 <span style={{ color: days !== null && days <= 30 ? '#A32A22' : 'var(--text-sub)' }}>{e.date}</span>
               </div>
             );
           })}
-          {!events.some(e => e.type === 'Permit Expiry' || e.type === 'Equipment Service') && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No expiring permits or documents.</div>}
+          {!events.some(e => e.type === 'Permit Expiry' || e.type === 'Equipment Service') && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No expiring permits or documents.</div>}
         </Panel>
       </div>
 
@@ -358,27 +355,27 @@ export default function CalendarView() {
         <Modal title={`Activities on ${selected}`} onClose={() => setSelected(null)} width={640}
           footer={<button className="btn-cancel" onClick={() => setSelected(null)}>Close</button>}>
           {selectedEvents.map(e => (
-            <div key={e.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border-color, #e2e8f0)' }}>
+            <div key={e.id} style={{ padding: '6px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span className={`badge ${badgeFor(e.type)}`} style={{ fontSize: 8.5 }}>{e.type}</span>
-                <strong style={{ fontSize: 11 }}>{e.title}</strong>
+                <span className={`badge ${badgeFor(e.type)}`} style={{ fontSize: 12 }}>{e.type}</span>
+                <strong style={{ fontSize: 12 }}>{e.title}</strong>
                 <span style={{ marginLeft: 'auto' }}><EvBadge s={e.status} /></span>
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>{e.destName} · {e.ref}{e.owner ? ` · ${e.owner}` : ''}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.destName} · {e.ref}{e.owner ? ` · ${e.owner}` : ''}</div>
               <button className="btn-sm" style={{ marginTop: 4 }} onClick={() => { setSelected(null); ctx.goto(e.view); }}>Open module</button>
             </div>
           ))}
-          {!selectedEvents.length && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No activities on this day.</div>}
+          {!selectedEvents.length && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No activities on this day.</div>}
         </Modal>
       )}
 
       {detail && (
         <Modal title={detail.title} onClose={() => setDetail(null)} width={560}
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { const v = detail.view; setDetail(null); ctx.goto(v); }}>Open module</button></>}>
-          <div style={{ fontSize: 11 }}><strong>{detail.type}</strong> · {detail.date}{detail.time ? ` ${detail.time}` : ''}</div>
-          <div style={{ fontSize: 11 }}>{detail.destName} · {detail.ref}</div>
-          {detail.owner && <div style={{ fontSize: 11 }}>Owner / assigned: {detail.owner}</div>}
-          {detail.detail && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>{detail.detail}</div>}
+          <div style={{ fontSize: 12 }}><strong>{detail.type}</strong> · {detail.date}{detail.time ? ` ${detail.time}` : ''}</div>
+          <div style={{ fontSize: 12 }}>{detail.destName} · {detail.ref}</div>
+          {detail.owner && <div style={{ fontSize: 12 }}>Owner / assigned: {detail.owner}</div>}
+          {detail.detail && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>{detail.detail}</div>}
           <div style={{ marginTop: 8 }}><EvBadge s={detail.status} /></div>
         </Modal>
       )}

@@ -55,7 +55,7 @@ export function isWorkReportAdmin(user: WRUser | null): boolean {
 
 /** Manager approval scope (assigned manager decides; Super Admin may monitor only). */
 export function isWorkReportManager(user: WRUser | null): boolean {
-  return !!user && user.role === 'Manager';
+  return !!user && (user.role === 'Manager' || user.role === 'Super Admin');
 }
 
 /* ── Transition matrix ─────────────────────────────────────────────────────────── */
@@ -111,7 +111,7 @@ export function validateTransition(
     case 'manager-return': {
       if (status !== 'Pending Manager Approval') return 'invalid-transition';
       if (!isWorkReportManager(actor)) return 'not-employee-action';
-      if (report.managerUsername !== actor.username) return 'not-assigned-manager';
+      if (actor.role !== 'Super Admin' && report.managerUsername !== actor.username) return 'not-assigned-manager';
       if ((action === 'reject' || action === 'manager-return') && (!extra?.comment || !extra.comment.trim())) return 'missing-reason';
       return null;
     }
@@ -190,9 +190,9 @@ function shiftTz(d: Date, tzOffsetMinutes: number): Date {
 }
 
 /**
- * Reporting period for a "completed period" (the week / month just ended).
+ * Reporting period for the current in-progress period.
  * Uses the organization's configured calendar & timezone, not the server's.
- * Weekly periods run Monday→Sunday; the `now` date is shifted into org time first.
+ * Weekly: Mon-Sun. Monthly: calendar month. Quarterly: calendar quarter. Yearly: calendar year.
  */
 export function periodFor(
   periodType: WorkReportPeriodType,
@@ -204,16 +204,17 @@ export function periodFor(
   const offMin = tzOffsets[timezone] ?? 0;
   const local = shiftTz(now, offMin); // shift so its UTC wall clock == org wall clock
 
+  const monthName = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const fmt = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+
   if (periodType === 'weekly') {
-    // Current (in-progress) week's Monday
-    const dow = local.getUTCDay() || 7; // Mon=1…Sun=7
+    const dow = local.getUTCDay() || 7; // Mon=1..Sun=7
     const monday = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - (dow - 1)));
     const sunday = new Date(monday.getTime() + 6 * 86400000);
     const week = isoWeekNumber(local);
-    const fmt = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
     return {
       periodKey: `${monday.getUTCFullYear()}-W${String(week).padStart(2, '0')}`,
-      periodLabel: `Week ${week} · ${fmt(monday)} – ${fmt(sunday)}`,
+      periodLabel: `Week ${week} - ${fmt(monday)} to ${fmt(sunday)}`,
       periodStart: monday.toISOString().slice(0, 10),
       periodEnd: sunday.toISOString().slice(0, 10),
     };
@@ -221,12 +222,38 @@ export function periodFor(
 
   const y = local.getUTCFullYear();
   const m = local.getUTCMonth();
-  const first = new Date(Date.UTC(y, m, 1));
-  const last = new Date(Date.UTC(y, m + 1, 0));
-  const monthName = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m];
+
+  if (periodType === 'monthly') {
+    const first = new Date(Date.UTC(y, m, 1));
+    const last = new Date(Date.UTC(y, m + 1, 0));
+    return {
+      periodKey: `${y}-${String(m + 1).padStart(2, '0')}`,
+      periodLabel: `${monthName[m]} ${y}`,
+      periodStart: first.toISOString().slice(0, 10),
+      periodEnd: last.toISOString().slice(0, 10),
+    };
+  }
+
+  if (periodType === 'quarterly') {
+    const q = Math.floor(m / 3) + 1; // 1..4
+    const qStartMonth = (q - 1) * 3;
+    const first = new Date(Date.UTC(y, qStartMonth, 1));
+    const last = new Date(Date.UTC(y, qStartMonth + 3, 0));
+    const qNames = ['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'];
+    return {
+      periodKey: `${y}-Q${q}`,
+      periodLabel: `${qNames[q - 1]} ${y}`,
+      periodStart: first.toISOString().slice(0, 10),
+      periodEnd: last.toISOString().slice(0, 10),
+    };
+  }
+
+  // yearly
+  const first = new Date(Date.UTC(y, 0, 1));
+  const last = new Date(Date.UTC(y, 11, 31));
   return {
-    periodKey: `${y}-${String(m + 1).padStart(2, '0')}`,
-    periodLabel: `${monthName} ${y}`,
+    periodKey: `${y}`,
+    periodLabel: `Year ${y}`,
     periodStart: first.toISOString().slice(0, 10),
     periodEnd: last.toISOString().slice(0, 10),
   };
@@ -236,20 +263,33 @@ export function periodFor(
 export function periodDeadline(
   periodType: WorkReportPeriodType,
   periodStart: string,
-  config: Pick<WorkReportConfig, 'weeklyDeadlineDay' | 'monthlyDeadlineDay' | 'deadlineHour'>,
+  config: Pick<WorkReportConfig, 'weeklyDeadlineDay' | 'monthlyDeadlineDay' | 'quarterlyDeadlineDay' | 'yearlyDeadlineDay' | 'deadlineHour'>,
 ): string {
   const start = new Date(periodStart + 'T00:00:00Z');
   const hour = Math.max(0, Math.min(23, config.deadlineHour ?? 17));
   if (periodType === 'weekly') {
     // Due on the configured weekday of the NEXT week (submit last week by e.g. Monday 17:00)
-    const day = Math.max(1, Math.min(7, config.weeklyDeadlineDay ?? 1)); // 1=Mon … 7=Sun
+    const day = Math.max(1, Math.min(7, config.weeklyDeadlineDay ?? 1)); // 1=Mon..7=Sun
     const due = new Date(start.getTime() + (7 + (day - 1)) * 86400000);
     due.setUTCHours(hour, 0, 0, 0);
     return due.toISOString();
   }
-  // Monthly: due on the configured day of the FOLLOWING month
-  const day = Math.max(1, Math.min(28, config.monthlyDeadlineDay ?? 10));
-  const due = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, day, hour, 0, 0, 0));
+  if (periodType === 'monthly') {
+    // Due on the configured day of the FOLLOWING month
+    const day = Math.max(1, Math.min(28, config.monthlyDeadlineDay ?? 10));
+    const due = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, day, hour, 0, 0, 0));
+    return due.toISOString();
+  }
+  if (periodType === 'quarterly') {
+    // periodStart is the first day of the quarter. Due on configured day of the month AFTER the quarter ends.
+    const qStartMonth = start.getUTCMonth(); // 0,3,6,9
+    const day = Math.max(1, Math.min(28, config.quarterlyDeadlineDay ?? 10));
+    const due = new Date(Date.UTC(start.getUTCFullYear(), qStartMonth + 3, day, hour, 0, 0, 0));
+    return due.toISOString();
+  }
+  // yearly: due on configured day of January of the following year
+  const day = Math.max(1, Math.min(28, config.yearlyDeadlineDay ?? 20));
+  const due = new Date(Date.UTC(start.getUTCFullYear() + 1, 0, day, hour, 0, 0, 0));
   return due.toISOString();
 }
 
@@ -257,7 +297,7 @@ export function periodDeadline(
 export function isOverdueFor(
   periodType: WorkReportPeriodType,
   periodStart: string,
-  config: Pick<WorkReportConfig, 'weeklyDeadlineDay' | 'monthlyDeadlineDay' | 'deadlineHour'>,
+  config: Pick<WorkReportConfig, 'weeklyDeadlineDay' | 'monthlyDeadlineDay' | 'quarterlyDeadlineDay' | 'yearlyDeadlineDay' | 'deadlineHour'>,
   now: Date = new Date(),
 ): boolean {
   return now.getTime() > new Date(periodDeadline(periodType, periodStart, config)).getTime();
@@ -399,14 +439,15 @@ export function computeAnalytics(
 export function missingSubmissions(
   reports: EmployeeWorkReport[],
   employees: { id: string; username?: string; name: string; dept: string; status?: string }[],
-  open: Record<WorkReportPeriodType, { periodKey: string }>,
+  open: Partial<Record<WorkReportPeriodType, { periodKey: string }>>,
   opts: { dept?: string; manager?: string } = {},
 ): { empId: string; empName: string; dept: string; periodType: WorkReportPeriodType; periodKey: string }[] {
   const out: { empId: string; empName: string; dept: string; periodType: WorkReportPeriodType; periodKey: string }[] = [];
   const empIdOf = (e: { id: string; username?: string }) => e.username || e.id;
   const active = employees.filter(e => (!e.status || e.status === 'Active') && (!opts.dept || e.dept === opts.dept));
-  (['weekly', 'monthly'] as WorkReportPeriodType[]).forEach(pt => {
-    const key = open[pt].periodKey;
+  (['weekly', 'monthly', 'quarterly', 'yearly'] as WorkReportPeriodType[]).forEach(pt => {
+    const key = open[pt]?.periodKey;
+    if (!key) return;
     const submittedIds = new Set(reports.filter(r => r.periodType === pt && r.periodKey === key && r.status !== 'Draft').map(r => r.empId));
     active.forEach(e => {
       const id = empIdOf(e);

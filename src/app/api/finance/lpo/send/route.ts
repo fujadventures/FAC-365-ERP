@@ -7,6 +7,7 @@ import { sendEmail, isEmailConfigured } from '@/lib/email';
 import { writeAudit } from '@/lib/audit-store';
 import { dubaiDate } from '@/lib/department-kpis';
 import { notifications } from '@/app/api/sync/store';
+import { checkRateLimit } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,13 +25,18 @@ export async function POST(req: NextRequest) {
   const auth = await authenticateFinanceCsrf(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+  if (!checkRateLimit(`lpo-send:${auth.username.toLowerCase()}:${ip}`, 15, 60000)) {
+    return NextResponse.json({ error: 'Too many send requests. Try again in 1 minute.' }, { status: 429 });
+  }
+
   let body: { lpoId?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
-  const lpoId = String(body.lpoId || '');
+  const lpoId = String(body.lpoId || '').trim().slice(0, 120);
   if (!lpoId) return NextResponse.json({ error: 'LPO id is required.' }, { status: 400 });
 
   const db = await getDb();

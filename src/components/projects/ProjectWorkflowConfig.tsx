@@ -103,7 +103,7 @@ export default function ProjectWorkflowConfig() {
           </div>
         </div>
         {msg && <div style={{ marginTop: 8, fontSize: 12, color: '#2E6B4F' }}>{msg}</div>}
-        {error && <div style={{ marginTop: 8, fontSize: 12, color: '#C53030' }}>{error}</div>}
+        {error && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--fac-danger)' }}>{error}</div>}
       </div>
 
       {config.stages.map((s, i) => (
@@ -119,7 +119,7 @@ export default function ProjectWorkflowConfig() {
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="btn-sm" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
             <button className="btn-sm" onClick={() => move(i, 1)} disabled={i === config.stages.length - 1}>↓</button>
-            <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={() => removeStage(i)}>✕</button>
+            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => removeStage(i)}>✕</button>
           </div>
         </div>
       ))}

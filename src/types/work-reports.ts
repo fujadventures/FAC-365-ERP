@@ -6,7 +6,7 @@
  * Draft → Submitted → Administration review → Manager approval.
  */
 
-export type WorkReportPeriodType = 'weekly' | 'monthly';
+export type WorkReportPeriodType = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 
 export type WorkReportStatus =
   | 'Draft'
@@ -99,7 +99,9 @@ export interface EmployeeWorkReport {
 export interface WorkReportConfig {
   id: 'default';
   weeklyDeadlineDay: number;       // 1 (Mon) … 7 (Sun) — submit previous week by this weekday
-  monthlyDeadlineDay: number;      // 1 … 28 — submit previous month by this day of month
+  monthlyDeadlineDay: number;       // 1..28 - submit previous month by this day of month
+  quarterlyDeadlineDay: number;     // 1..28 - submit previous quarter by this day of the following quarter's first month
+  yearlyDeadlineDay: number;        // 1..28 - submit previous year by this day of January
   deadlineHour: number;            // 0–23 (org timezone)
   timezone: string;                // IANA or fixed-offset area, default Asia/Dubai
   requireAttachments: boolean;

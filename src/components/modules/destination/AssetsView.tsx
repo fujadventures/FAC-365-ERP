@@ -178,10 +178,9 @@ export default function AssetsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Assets & Facilities</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Destination hierarchy: Organization → Region → Destination → Zone → Facility → Asset.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Destination hierarchy: Organization → Region → Destination → Zone → Facility → Asset.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('destination-assets', assets, a => ({ Asset: a.assetNo, Name: a.name, Destination: a.destName, Category: a.category, Condition: a.condition, Status: a.status, ReplacementValue: toNum(a.replacementValue), ERPAsset: a.erpAssetId }))}>Export CSV</button>
           {tab === 'assets' && <button className="btn-submit" onClick={() => setAssetForm({ mode: 'new' })}>+ New Asset</button>}
           {tab === 'facilities' && <button className="btn-submit" onClick={() => setFacilityForm({ mode: 'new' })}>+ New Facility</button>}
           {tab === 'zones' && <button className="btn-submit" onClick={() => setZoneForm({ mode: 'new' })}>+ New Zone</button>}
@@ -220,19 +219,19 @@ export default function AssetsView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Asset', 'Destination', 'Category', 'Serial / ERP', 'Installed', 'Warranty', 'Condition', 'Status', 'Value', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Asset', 'Destination', 'Category', 'Serial / ERP', 'Installed', 'Warranty', 'Condition', 'Status', 'Value', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {assetPaged.map(a => (
-                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(a)}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{a.assetNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{a.name}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.category}</td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{a.serialNumber || '—'}{a.erpAssetId ? ' · ERP' : ''}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{a.installationDate || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: a.warrantyExpiry && (daysUntil(a.warrantyExpiry) ?? 99) < 30 ? '#A32A22' : undefined }}>{a.warrantyExpiry || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: conditionColor(a.condition) }}>{a.condition}</td>
+                    <tr key={a.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(a)}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{a.assetNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.name}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.category}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.serialNumber || '—'}{a.erpAssetId ? ' · ERP' : ''}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{a.installationDate || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: a.warrantyExpiry && (daysUntil(a.warrantyExpiry) ?? 99) < 30 ? '#A32A22' : undefined }}>{a.warrantyExpiry || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: conditionColor(a.condition) }}>{a.condition}</td>
                       <td style={{ padding: 6 }}><EvBadge s={a.status} /></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{formatMoney(toNum(a.replacementValue))}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(a.replacementValue))}</td>
                       <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                         <button className="btn-sm" onClick={() => setDetail(a)}>History</button>{' '}
                         <button className="btn-sm" onClick={() => setAssetForm({ mode: 'edit', row: a })}>Edit</button>{' '}
@@ -252,17 +251,17 @@ export default function AssetsView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Facility', 'Destination', 'Zone', 'Type', 'Condition', 'Next service', 'Responsible', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Facility', 'Destination', 'Zone', 'Type', 'Condition', 'Next service', 'Responsible', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {facPaged.map(f => (
-                    <tr key={f.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{f.facilityNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{f.name}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{f.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{f.zoneName || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{f.type}</td>
-                      <td style={{ padding: 6, fontSize: 11, color: conditionColor(f.condition) }}>{f.condition}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{f.nextService || '—'}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{f.responsible}</td>
+                    <tr key={f.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{f.facilityNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{f.name}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{f.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{f.zoneName || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{f.type}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: conditionColor(f.condition) }}>{f.condition}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{f.nextService || '—'}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{f.responsible}</td>
                       <td style={{ padding: 6 }}><EvBadge s={f.status} /></td>
                       <td style={{ padding: 6 }}><button className="btn-sm" onClick={() => setFacilityForm({ mode: 'edit', row: f })}>Edit</button></td>
                     </tr>
@@ -279,16 +278,16 @@ export default function AssetsView() {
           <>
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead><tr>{['Zone', 'Destination', 'Type', 'Capacity', 'Status', 'Access', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Zone', 'Destination', 'Type', 'Capacity', 'Status', 'Access', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {zonePaged.map(z => (
-                    <tr key={z.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)' }}>
-                      <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{z.zoneNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{z.name}</div></td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{z.destName}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{z.type}</td>
-                      <td style={{ padding: 6, fontSize: 11 }}>{z.capacity}</td>
+                    <tr key={z.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))' }}>
+                      <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{z.zoneNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{z.name}</div></td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{z.destName}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{z.type}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{z.capacity}</td>
                       <td style={{ padding: 6 }}><EvBadge s={z.status} /></td>
-                      <td style={{ padding: 6, fontSize: 10.5 }}>{z.accessInstructions}</td>
+                      <td style={{ padding: 6, fontSize: 12 }}>{z.accessInstructions}</td>
                       <td style={{ padding: 6 }}><button className="btn-sm" onClick={() => setZoneForm({ mode: 'edit', row: z })}>Edit</button></td>
                     </tr>
                   ))}
@@ -318,13 +317,13 @@ export default function AssetsView() {
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setAssetForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit asset</button></>}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             {[['Destination', detail.destName], ['Category', detail.category], ['Manufacturer / model', `${detail.manufacturer} ${detail.model}`], ['Serial number', detail.serialNumber], ['Installed', detail.installationDate], ['Warranty expiry', detail.warrantyExpiry], ['Expected life', `${detail.expectedLifeYears} years`], ['Condition', detail.condition], ['Status', detail.status], ['Replacement value', formatMoney(toNum(detail.replacementValue))], ['Responsible', detail.responsiblePerson], ['ERP asset link', detail.erpAssetId]].map(([k, v]) => (
-              <div key={k}><div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 11 }}>{v || '—'}</div></div>
+              <div key={k}><div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div><div style={{ fontSize: 12 }}>{v || '—'}</div></div>
             ))}
           </div>
           <Panel title={`Maintenance history (${history.length})`}>
-            <table style={{ width: '100%' }}><thead><tr>{['WO', 'Date', 'Assigned', 'Status', 'Actual cost'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 10, padding: 4 }}>{h}</th>)}</tr></thead>
-              <tbody>{history.map(w => <tr key={w.id}><td style={{ fontSize: 11, padding: 4 }}>{w.workOrderNo}</td><td style={{ fontSize: 11, padding: 4 }}>{w.actualEnd || w.scheduledEnd}</td><td style={{ fontSize: 11, padding: 4 }}>{w.assignedTo}</td><td style={{ padding: 4 }}><EvBadge s={w.status} /></td><td style={{ fontSize: 11, padding: 4 }}>{formatMoney(toNum(w.actualCost))}</td></tr>)}
-                {!history.length && <tr><td colSpan={5} style={{ fontSize: 10.5, color: 'var(--text-sub)', padding: 8 }}>No maintenance history for this asset.</td></tr>}</tbody></table>
+            <table style={{ width: '100%' }}><thead><tr>{['WO', 'Date', 'Assigned', 'Status', 'Actual cost'].map(h => <th key={h} style={{ textAlign: 'left', fontSize: 12, padding: 4 }}>{h}</th>)}</tr></thead>
+              <tbody>{history.map(w => <tr key={w.id}><td style={{ fontSize: 12, padding: 4 }}>{w.workOrderNo}</td><td style={{ fontSize: 12, padding: 4 }}>{w.actualEnd || w.scheduledEnd}</td><td style={{ fontSize: 12, padding: 4 }}>{w.assignedTo}</td><td style={{ padding: 4 }}><EvBadge s={w.status} /></td><td style={{ fontSize: 12, padding: 4 }}>{formatMoney(toNum(w.actualCost))}</td></tr>)}
+                {!history.length && <tr><td colSpan={5} style={{ fontSize: 12, color: 'var(--text-sub)', padding: 8 }}>No maintenance history for this asset.</td></tr>}</tbody></table>
           </Panel>
         </Modal>
       )}

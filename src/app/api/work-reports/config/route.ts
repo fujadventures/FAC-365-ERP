@@ -28,6 +28,8 @@ export async function PUT(req: NextRequest) {
     const next = await saveWrConfig({
       weeklyDeadlineDay: NUM(body.weeklyDeadlineDay, 1, 7, current.weeklyDeadlineDay),
       monthlyDeadlineDay: NUM(body.monthlyDeadlineDay, 1, 28, current.monthlyDeadlineDay),
+      quarterlyDeadlineDay: NUM(body.quarterlyDeadlineDay, 1, 28, current.quarterlyDeadlineDay ?? 10),
+      yearlyDeadlineDay: NUM(body.yearlyDeadlineDay, 1, 28, current.yearlyDeadlineDay ?? 20),
       deadlineHour: NUM(body.deadlineHour, 0, 23, current.deadlineHour),
       timezone: typeof body.timezone === 'string' && body.timezone.trim() ? body.timezone.trim() : current.timezone,
       requireAttachments: !!body.requireAttachments,

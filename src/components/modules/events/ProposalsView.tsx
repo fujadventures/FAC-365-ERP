@@ -117,7 +117,7 @@ export default function ProposalsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Proposals</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Proposal pipeline — draft, submit for approval and transition into planning.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Proposal pipeline — draft, submit for approval and transition into planning.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-proposals', proposals, r => ({
@@ -139,7 +139,7 @@ export default function ProposalsView() {
           <option value="">All proposal stages</option>
           {STAGES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{proposals.length} proposal(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{proposals.length} proposal(s)</span>
       </Toolbar>
 
       <div className="table-wrap">
@@ -159,21 +159,21 @@ export default function ProposalsView() {
                     <td style={tdStyle}><strong>{p.eventNo}</strong></td>
                     <td style={tdStyle}>
                       <div style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => setDetail(p)}>{p.title}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{p.category} · {p.dept || '—'}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.category} · {p.dept || '—'}</div>
                     </td>
                     <td style={tdStyle}>{p.type}</td>
-                    <td style={tdStyle}>{p.startDate || '—'}{d !== null && <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{d < 0 ? `${Math.abs(d)} days ago` : `in ${d} days`}</div>}</td>
+                    <td style={tdStyle}>{p.startDate || '—'}{d !== null && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d < 0 ? `${Math.abs(d)} days ago` : `in ${d} days`}</div>}</td>
                     <td style={tdStyle}>{formatMoney(Number(p.budget) || 0)}</td>
                     <td style={tdStyle}><EvBadge s={p.status} /></td>
                     <td style={tdStyle}><EvBadge s={p.approvalStatus || 'Not Submitted'} /></td>
                     <td style={tdStyle}>{p.eventManager || '—'}</td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setDetail(p)}>View</button>
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setDetail(p)}>View</button>
                         {(ctx.isEventsAdmin || p.createdBy === ctx.currentUser?.name) && p.status !== 'Submitted for Approval' && (
                           <>
-                            <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>
-                            <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => submit(p)}>Submit</button>
+                            <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(p as unknown as Record<string, unknown>)}>Edit</button>
+                            <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => submit(p)}>Submit</button>
                           </>
                         )}
                       </div>
@@ -189,17 +189,18 @@ export default function ProposalsView() {
       {detail && (
         <Modal title={`${detail.eventNo} · ${detail.title}`} onClose={() => setDetail(null)} width={720}
           footer={<>
-            {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review' && ctx.canApprove && (
+            {detail.status === 'Submitted for Approval' && detail.approvalStatus === 'Pending Review'
+              && ctx.canDecideEvent(detail.createdBy || detail.eventManager) && (
               <>
-                <button className="btn-submit" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
-                <button className="btn-danger" style={{ fontSize: 11 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
+                <button className="btn-submit" style={{ fontSize: 12 }} onClick={() => setDecisionFor({ ev: detail, action: 'Approved' })}>Approve</button>
+                <button className="btn-danger" style={{ fontSize: 12 }} onClick={() => setDecisionFor({ ev: detail, action: 'Rejected' })}>Reject</button>
                 <button className="btn-sm" style={{ background: 'var(--accent-lt)', color: 'var(--desert-sunset)' }} onClick={() => setDecisionFor({ ev: detail, action: 'Returned for Revision' })}>Return</button>
               </>
             )}
             <button className="btn-cancel" onClick={() => setDetail(null)}>Close</button>
           </>}>
           <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><EvBadge s={detail.status} /><EvBadge s={detail.approvalStatus} /><EvBadge s={detail.priority} /></div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
             <div><strong>Type</strong><br />{detail.type} / {detail.category}</div>
             <div><strong>Proposed date</strong><br />{detail.startDate} → {detail.endDate || detail.startDate}</div>
             <div><strong>Venue</strong><br />{detail.venue || '—'}</div>
@@ -209,7 +210,7 @@ export default function ProposalsView() {
             <div style={{ gridColumn: '1 / -1' }}><strong>Summary</strong><br />{detail.description || '—'}</div>
             <div style={{ gridColumn: '1 / -1' }}><strong>Objectives</strong><br />{detail.objectives || '—'}</div>
           </div>
-          <div style={{ marginTop: 10, fontSize: 10.5 }}>
+          <div style={{ marginTop: 10, fontSize: 12 }}>
             <strong>Approval trail for this proposal</strong>
             {approvals.rows.filter(a => a.eventId === detail.id).length === 0 ? <div style={{ color: 'var(--text-sub)' }}>No decisions recorded.</div> : (
               <table style={{ width: '100%', marginTop: 4 }}>
@@ -235,7 +236,7 @@ export default function ProposalsView() {
             <button className="btn-cancel" onClick={() => { setDecisionFor(null); setComment(''); }}>Cancel</button>
             <button className={decisionFor.action === 'Rejected' ? 'btn-danger' : 'btn-submit'} onClick={() => decideProposal(decisionFor.ev, decisionFor.action)}>Confirm {decisionFor.action}</button>
           </>}>
-          <p style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 0 }}>Segregation of duties is enforced: a proposal cannot be approved by its creator.</p>
+          <p style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 0 }}>Segregation of duties is enforced: a proposal cannot be approved by its creator.</p>
           <label className="form-label">Comments</label>
           <textarea className="form-input" style={{ minHeight: 70, width: '100%' }} value={comment} onChange={e => setComment(e.target.value)} />
         </Modal>

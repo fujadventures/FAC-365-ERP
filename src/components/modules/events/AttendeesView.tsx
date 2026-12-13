@@ -138,7 +138,7 @@ export default function AttendeesView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Attendees & Registrations</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Registration, ticketing and on-site check-in.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Registration, ticketing and on-site check-in.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-attendees', rows, r => ({
@@ -178,7 +178,7 @@ export default function AttendeesView() {
               {ATTENDEE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
             <input className="form-input" style={{ maxWidth: 210 }} placeholder="Search name / email…" value={search} onChange={e => setSearch(e.target.value)} />
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} attendee(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} attendee(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -195,7 +195,7 @@ export default function AttendeesView() {
                       <td style={tdStyle}><strong>{a.registrationNo}</strong></td>
                       <td style={tdStyle}>
                         <div style={{ fontWeight: 600 }}>{a.fullName}</div>
-                        <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{a.organization || '—'} · {a.email || '—'}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.organization || '—'} · {a.email || '—'}</div>
                       </td>
                       <td style={tdStyle}>{titleOf(a.eventId)}</td>
                       <td style={tdStyle}><EvBadge s={a.category || 'General'} /></td>
@@ -204,12 +204,12 @@ export default function AttendeesView() {
                       <td style={tdStyle}>{a.checkInTime || '—'}</td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditing(a as unknown as Record<string, unknown>)}>Edit</button>
-                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => { setTicketFor(a); setTicketForm({ category: a.category || 'General', type: 'Complimentary', price: '0' }); }}>
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(a as unknown as Record<string, unknown>)}>Edit</button>
+                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => { setTicketFor(a); setTicketForm({ category: a.category || 'General', type: 'Complimentary', price: '0' }); }}>
                             {a.ticketId ? 'Ticket' : 'Issue ticket'}
                           </button>
-                          {!checkedSet.has(a.id) && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => doCheckIn(a, 'Manual')}>Check in</button>}
-                          {checkedSet.has(a.id) && a.attendanceStatus !== 'Checked Out' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => doCheckOut(a)}>Check out</button>}
+                          {!checkedSet.has(a.id) && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => doCheckIn(a, 'Manual')}>Check in</button>}
+                          {checkedSet.has(a.id) && a.attendanceStatus !== 'Checked Out' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => doCheckOut(a)}>Check out</button>}
                         </div>
                       </td>
                     </tr>
@@ -243,7 +243,7 @@ export default function AttendeesView() {
                       <td style={tdStyle}>{t.type}</td>
                       <td style={tdStyle}>{formatMoney(Number(t.price) || 0)}</td>
                       <td style={tdStyle}><EvBadge s={t.status} /></td>
-                      <td style={tdStyle}><code style={{ fontSize: 9 }}>{t.qrCode}</code></td>
+                      <td style={tdStyle}><code style={{ fontSize: 12 }}>{t.qrCode}</code></td>
                       <td style={tdStyle}>{t.issuedDate}</td>
                     </tr>
                   );
@@ -273,8 +273,8 @@ export default function AttendeesView() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
                     <div>
                       <strong style={{ fontSize: 12 }}>{a.fullName}</strong>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{a.registrationNo} · {a.organization || '—'}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{titleOf(a.eventId)}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.registrationNo} · {a.organization || '—'}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{titleOf(a.eventId)}</div>
                     </div>
                     <EvBadge s={isIn ? 'Checked In' : (a.registrationStatus || 'Registered')} />
                   </div>
@@ -285,7 +285,7 @@ export default function AttendeesView() {
                     <button className="btn-sm" style={{ background: 'var(--input-bg)' }} onClick={() => setTicketFor(a)}>Issue ticket</button>
                   </div>
                   {(a.dietaryRequirements || a.accessibilityRequirements) && (
-                    <div style={{ fontSize: 9.5, color: 'var(--text-sub)', marginTop: 6 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
                       {a.dietaryRequirements && <div>Dietary: {a.dietaryRequirements}</div>}
                       {a.accessibilityRequirements && <div>Accessibility: {a.accessibilityRequirements}</div>}
                     </div>
@@ -332,7 +332,7 @@ export default function AttendeesView() {
             <div><label className="form-label">Price (AED)</label>
               <input className="form-input" type="number" value={ticketForm.price} onChange={e => setTicketForm(f => ({ ...f, price: e.target.value }))} />
             </div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>A unique QR code and badge ID are generated automatically.</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>A unique QR code and badge ID are generated automatically.</div>
           </div>
         </Modal>
       )}

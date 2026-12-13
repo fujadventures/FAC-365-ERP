@@ -1,18 +1,32 @@
 'use client';
 
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import ContextNavigation from '@/components/ui/ContextNavigation';
+import { ADMINISTRATION_VIEWS as VIEWS, type AdministrationView as View } from '@/data/administration-navigation';
+import { ADMINISTRATION_VIEWS as VIEW_MAP_OBJ } from '@/data/administration-navigation';
+const VIEW_MAP: Record<string, View> = Object.fromEntries(VIEW_MAP_OBJ.map(v => [v.id, v.id]));
+import { useModuleView } from '@/lib/use-module-view';
+
 import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useERP } from '@/context/ERPContext';
+import PageActionBar from '@/components/ui/PageActionBar';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import DeptEmployees from '@/components/ui/DeptEmployees';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import {
-  INITIAL_LETTERS, INITIAL_MEETINGS, INITIAL_DOCUMENTS,
+  INITIAL_MEETINGS, INITIAL_DOCUMENTS,
   INITIAL_ADMIN_TASKS, INITIAL_ADMIN_NOTIFS,
   ADMIN_STAFF, ORG_DEPARTMENTS as STATIC_ORG_DEPARTMENTS, generateLetterNo,
 } from '@/data/administration';
+import { useServerDataset } from '@/lib/use-server-dataset';
+import {
+  ADMIN_TABLES, ADMIN_LS,
+  adminLetterCodec, adminMeetingCodec, adminDocumentCodec,
+  adminActionItemCodec, adminRecordClassCodec,
+  seedAdvancedLetters, toAdvancedLetter,
+} from '@/lib/admin-datasets';
 import FilterToolbar from './letters/FilterToolbar';
 import {
   type LetterFilters, type SortState, type SortKey,
@@ -23,36 +37,34 @@ import {
 import type {
   AdminLetter, AdminMeeting, AdminDocument, AdminTask,
   AdminAttachment, AdminComment, AdminNotification, AdminActionItem,
-  AdvancedLetter,
+  AdminRecordClass, AdvancedLetter,
 } from '@/types';
 import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import { useAdminDeptNames } from '@/hooks/useAdminDepts';
 import FACOfficialLetters from './FACOfficialLetters';
-import OutgoingLetters from './OutgoingLetters';
+import OfficialLetters from './OfficialLetters';
+import LetterShell from './letters/LetterShell';
 import MinutesOfMeeting from './meetings/MinutesOfMeeting';
-import MyWorkReports from './MyWorkReports';
 import { sanitizeRichHtml } from '@/lib/crypto';
 import { printContent } from '@/lib/print';
 import { isActionOverdue, momMeetingStatus } from '@/lib/mom';
-import { DashboardMetric, DashboardMetricGrid, DashboardPanel, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { DashboardPanel, DashboardSurface } from "@/components/ui/DashboardPrimitives";
+import Modal from '@/components/ui/Modal';
+import FacKpiCards from '@/components/ui/FacKpiCards';
+import AdminOverview from './administration/AdminOverview';
+import AdminDashboardV2 from './administration/AdminDashboardV2';
+import AdminMyBudgetV2 from './administration/AdminMyBudgetV2';
+import AdminOutgoingV2 from './administration/AdminOutgoingV2';
+import AdminIncomingV2 from './administration/AdminIncomingV2';
+import AdminFacLettersV2 from './administration/AdminFacLettersV2';
+import AdminApprovalsV2 from './administration/AdminApprovalsV2';
+import AdminMeetingsV2 from './administration/AdminMeetingsV2';
+import AdminDocumentsV2 from './administration/AdminDocumentsV2';
+import AdminSearchV2 from './administration/AdminSearchV2';
+import AdminCalendarV2 from './administration/AdminCalendarV2';
+import AdminRecordsV2 from './administration/AdminRecordsV2';
 
-
-type View = 'dashboard' | 'outgoing' | 'incoming' | 'meetings' | 'documents' | 'facfiles' | 'approvals' | 'reports' | 'calendar' | 'fac-official' | 'outgoing-letters' | 'official' | 'letters' | 'my-budget' | 'work-reports';
-
-const VIEWS: { id: View; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></svg>' },
-  { id: 'outgoing-letters', label: 'Outgoing Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 17l14-7L3 3l3 7-3 7z"/><path d="M6 10h8"/></svg>' },
-  { id: 'incoming', label: 'Incoming Letters', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 13h4l1 2h4l1-2h4"/><path d="M3 13V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v9"/><path d="M10 3v7M7 7l3 3 3-3"/></svg>' },
-  { id: 'fac-official', label: 'FAC Official Letter', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 7h5l1-2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/></svg>' },
-  { id: 'approvals', label: 'Pending Approvals', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><circle cx="10" cy="10" r="7"/><path d="M6 10l3 3 5-5"/></svg>' },
-  { id: 'meetings', label: 'Meetings', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
-  { id: 'work-reports', label: 'Work Reports', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M3 3h14v14H3z"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>' },
-  { id: 'documents', label: 'Documents', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M5 3h6l5 5v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M11 3v5h5M7 9h6M7 12h4"/></svg>' },
-  { id: 'reports', label: 'Search & Reports', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><path d="M4 16V8M9 16V4M14 16v-5M19 16H2"/></svg>' },
-  { id: 'calendar', label: 'Calendar', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v3M13 2v3"/></svg>' },
-  { id: 'my-budget', label: 'My Budget', icon: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16"><rect x="2" y="5" width="16" height="11" rx="2"/><path d="M2 9h16"/></svg>' },
-];
 
 /* Views grouped under one sidebar entry become tabs above the content. */
 const VIEW_TABS: Partial<Record<View, { id: View; label: string }[]>> = {
@@ -60,21 +72,19 @@ const VIEW_TABS: Partial<Record<View, { id: View; label: string }[]>> = {
     { id: 'dashboard', label: 'Overview' },
     { id: 'calendar', label: 'Calendar' },
   ],
-  'outgoing-letters': [
-    { id: 'outgoing-letters', label: 'Outgoing Letters' },
-    { id: 'incoming', label: 'Incoming Letters' },
-    { id: 'fac-official', label: 'FAC Official Letter' },
-  ],
+
 };
+
+const ROUTABLE_VIEWS: { id: View }[] = [...VIEWS, { id: 'letters' }, { id: 'official' }];
 
 const VIEW_PARENT: Partial<Record<View, View>> = {
   calendar: 'dashboard',
   incoming: 'outgoing-letters',
   'fac-official': 'outgoing-letters',
-  facfiles: 'outgoing-letters',
-  letters: 'outgoing-letters',
   outgoing: 'outgoing-letters',
   official: 'outgoing-letters',
+  letters: 'outgoing-letters',
+  facfiles: 'outgoing-letters',
 };
 
 const loadPersisted = <T,>(key: string, fallback: T): T => {
@@ -87,6 +97,10 @@ const savePersisted = (key: string, data: unknown) => {
 };
 
 const LS = { LETTERS: 'admin_letters', MEETINGS: 'admin_meetings', DOCS: 'admin_docs', TASKS: 'admin_tasks', NOTIFS: 'admin_notifs', ACTIONS: 'admin_action_items' };
+
+/* The old screens for the rebuilt views stay in this file, unreachable, until
+   the owner says they can go. The rebuilt page renders above each one. */
+const LEGACY_VIEWS = false;
 
 const priorityColor = (p: string) => ({ Low: '#6B7280', Medium: '#7A3B15', High: '#C46A35', Urgent: '#A32A22' }[p] || '#888');
 const statusColor = (s: string) => ({
@@ -129,7 +143,7 @@ const statusBadge = (s: string) => {
     Completed: 'badge-green', 'Minutes Pending': 'badge-gold', Submitted: 'badge-purple',
     Closed: 'badge-gray', Cancelled: 'badge-gray',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
@@ -138,57 +152,103 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function Administration() {
   const { currentUser, focusRequestId, setFocusRequestId, lang } = useERP();
   const isArMain = lang === 'ar';
-  const [view, setView] = useState<View>('dashboard');
+  const [view, setView, viewHref] = useModuleView<View>('administration', 'dashboard', ROUTABLE_VIEWS, { view: 'outgoing-letters', slug: 'outgoing' }, undefined, VIEW_MAP);
+
 
   useEffect(() => {
     if (focusRequestId && (focusRequestId.startsWith('ADV-') || focusRequestId.startsWith('INC-'))) {
       try { localStorage.setItem('adv_tab', focusRequestId.startsWith('INC-') ? 'incoming' : 'fac'); } catch {}
-      setView('fac-official');
+      setView('outgoing-letters');
     }
   }, [focusRequestId]);
-  const [letters, setLetters] = useState<AdminLetter[]>(() => loadPersisted(LS.LETTERS, INITIAL_LETTERS));
-  const [meetings, setMeetings] = useState<AdminMeeting[]>(() => loadPersisted(LS.MEETINGS, INITIAL_MEETINGS));
-  const [docs, setDocs] = useState<AdminDocument[]>(() => loadPersisted(LS.DOCS, INITIAL_DOCUMENTS));
+  const letterSeed = useMemo(() => seedAdvancedLetters(), []);
+  const { rows: letters, setRows: setLetters } = useServerDataset<AdvancedLetter>(
+    ADMIN_TABLES.LETTERS, ADMIN_LS.LETTERS, letterSeed, adminLetterCodec);
+  const { rows: meetings, setRows: setMeetings } = useServerDataset<AdminMeeting>(
+    ADMIN_TABLES.MEETINGS, ADMIN_LS.MEETINGS, INITIAL_MEETINGS, adminMeetingCodec);
+  const { rows: docs, setRows: setDocs, syncError: documentSyncError } = useServerDataset<AdminDocument>(
+    ADMIN_TABLES.DOCUMENTS, ADMIN_LS.DOCUMENTS, INITIAL_DOCUMENTS, adminDocumentCodec);
+  const [documentError, setDocumentError] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [exportingReport, setExportingReport] = useState(false);
   const [tasks, setTasks] = useState<AdminTask[]>(() => loadPersisted(LS.TASKS, INITIAL_ADMIN_TASKS));
   const [notifs, setNotifs] = useState<AdminNotification[]>(() => loadPersisted(LS.NOTIFS, INITIAL_ADMIN_NOTIFS));
-  const [actionItems, setActionItems] = useState<AdminActionItem[]>(() => loadPersisted(LS.ACTIONS, []));
+  /* Action items used to live only in this browser. The hook seeds from that
+     browser copy, then reads and writes the server table, so nothing is lost. */
+  const { rows: actionItems, setRows: setActionItems } = useServerDataset<AdminActionItem>(
+    ADMIN_TABLES.ACTION_ITEMS, ADMIN_LS.ACTION_ITEMS, loadPersisted<AdminActionItem[]>(LS.ACTIONS, []), adminActionItemCodec);
+  const { rows: recordClasses, setRows: setRecordClasses } = useServerDataset<AdminRecordClass>(
+    ADMIN_TABLES.RECORD_CLASSES, ADMIN_LS.RECORD_CLASSES, [], adminRecordClassCodec);
   const [showForm, setShowForm] = useState<'letter' | 'incoming' | 'meeting' | 'document' | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState('');
   const [meetingSubView, setMeetingSubView] = useState<'calendar' | 'history' | 'actions'>('calendar');
+  const [outgoingEditor, setOutgoingEditor] = useState<string | null>(null);
+  const [facEditor, setFacEditor] = useState<string | null>(null);
+  const [minutesId, setMinutesId] = useState<string | null>(null);
 
-  useEffect(() => { try { const v = localStorage.getItem('admin_meetings_v'); if (v !== '9') { localStorage.removeItem('admin_meetings'); 
-  localStorage.removeItem('admin_letters'); localStorage.removeItem('admin_docs'); 
-  localStorage.removeItem('admin_tasks'); localStorage.removeItem('admin_notifs'); setMeetings(INITIAL_MEETINGS); 
-  setLetters(INITIAL_LETTERS); setDocs(INITIAL_DOCUMENTS); setTasks(INITIAL_ADMIN_TASKS); 
-  setNotifs(INITIAL_ADMIN_NOTIFS); localStorage.setItem('admin_meetings_v', '9'); } } catch {} }, []);
-  useEffect(() => { savePersisted(LS.LETTERS, letters); }, [letters]);
-  useEffect(() => { savePersisted(LS.MEETINGS, meetings); }, [meetings]);
-  useEffect(() => { savePersisted(LS.DOCS, docs); }, [docs]);
   useEffect(() => { savePersisted(LS.TASKS, tasks); }, [tasks]);
   useEffect(() => { savePersisted(LS.NOTIFS, notifs); }, [notifs]);
-  useEffect(() => { savePersisted(LS.ACTIONS, actionItems); }, [actionItems]);
+  useEffect(() => { if (documentSyncError) setDocumentError(documentSyncError); }, [documentSyncError]);
 
-  const isManager = currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager';
+  const isManager = canViewConfidential(currentUser?.role);
   const isAdmin = currentUser?.dept === 'Administration' || currentUser?.role === 'Super Admin';
 
-  const pendingApprovals = letters.filter(l => l.status === 'Pending Manager Approval');
-  const myLetters = isAdmin ? letters : letters.filter(l => l.createdBy === currentUser?.username);
+  const visibleLetters = letters.filter(letter => isManager || !letter.isConfidential);
+  const pendingApprovals = visibleLetters.filter(letter =>
+    letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted'
+  );
+  const myLetters = isAdmin ? visibleLetters : visibleLetters.filter(l => l.createdBy === currentUser?.username);
   const upcomMeetings = meetings.filter(m => m.status === 'Scheduled' || m.status === 'Confirmed' || m.status === 'In Progress');
   const unreadNotifs = notifs.filter(n => !n.read).length;
 
-  const calcStats = () => ({
-    totalOutgoing: letters.filter(l => l.direction === 'Outgoing').length,
-    totalIncoming: letters.filter(l => l.direction === 'Incoming').length,
-    pendingApprovals: pendingApprovals.length,
-    approved: letters.filter(l => l.status === 'Approved').length,
-    rejected: letters.filter(l => l.status === 'Rejected').length,
-    upcomMeetings: upcomMeetings.length,
-    totalDocs: docs.length,
-    openTasks: tasks.filter(t => t.status !== 'Completed').length,
-  });
+  const dashboardLetters = (view === 'dashboard' || view === 'reports')
+    ? new Map<string, AdvancedLetter>(visibleLetters.map(letter => [letter.id, letter]))
+    : null;
+  const correspondence = Array.from(dashboardLetters?.values() ?? [])
+    .filter(letter => isManager || !letter.isConfidential)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  const activeLetters = correspondence.filter(letter =>
+    !letter.archivedAt && !['Archived', 'Sent', 'Completed', 'Rejected'].includes(letter.status)
+  );
+  const letterSummary = [
+    { label: 'Active letters', count: activeLetters.length, color: 'var(--ocean-blue)' },
+    { label: 'Approved', count: correspondence.filter(letter => letter.status === 'Approved' && !letter.archivedAt).length, color: 'var(--mountain-green)' },
+    { label: 'Overdue', count: activeLetters.filter(letter => isOverdue(letter)).length, color: 'var(--desert-sunset)' },
+    { label: 'Pending', count: activeLetters.filter(letter => letter.status === 'Pending Manager Approval' || letter.status === 'Resubmitted').length, color: 'var(--ocean-mid)' },
+  ];
 
-  const stats = calcStats();
+  /* FAC KPI workflow cards (fac-kpi-cards.html) — counts derived from the module's live data. */
+  const facKpi = {
+    lettersAwaitingApproval: correspondence.filter(l =>
+      ['Pending Manager Approval', 'Resubmitted', 'Submitted'].includes(l.status) && !l.archivedAt
+    ).length,
+    urgentCorrespondence: correspondence.filter(l =>
+      ['Urgent', 'High'].includes(l.priority) && !['Archived', 'Sent', 'Completed', 'Rejected'].includes(l.status)
+    ).length,
+    returnedCorrespondence: correspondence.filter(l =>
+      ['Returned', 'Returned for Correction'].includes(l.status) && !l.archivedAt
+    ).length,
+    openActionItems: actionItems.filter(a =>
+      ['Pending', 'In Progress', 'Open'].includes(a.status)
+    ).length,
+    overdueActionItems: actionItems.filter(a => isActionOverdue(a)).length,
+    meetingsNeedingMinutes: meetings.filter(m =>
+      ['Minutes Pending', 'Minutes Draft'].includes(m.status)
+    ).length,
+    meetingsAwaitingApproval: meetings.filter(m =>
+      ['Pending Approval', 'Submitted'].includes(m.status)
+    ).length,
+  };
+  const facKpiOnClick = (key: string) => {
+    switch (key) {
+      case 'lettersAwaitingApproval': setView('approvals'); break;
+      case 'urgentCorrespondence': case 'returnedCorrespondence': setView('outgoing-letters'); break;
+      case 'openActionItems': case 'overdueActionItems': setView('meetings'); break;
+      case 'meetingsNeedingMinutes': case 'meetingsAwaitingApproval': setView('meetings'); break;
+    }
+  };
+
 
   const addAuditNotif = (type: string, message: string) => {
     setNotifs(prev => [{ id: `AN-${Date.now()}`, type, message, date: now(), read: false }, ...prev]);
@@ -206,16 +266,19 @@ export default function Administration() {
 
   const handleSaveLetter = (letter: AdminLetter) => {
     if (editingId) {
-      setLetters(prev => prev.map(l => l.id === editingId ? letter : l));
+      // Merge over the stored record so the rich body/signatures/audit trail
+      // written by the letter editor are not dropped by this lighter form.
+      setLetters(prev => prev.map(l => l.id === editingId ? { ...l, ...letter } : l));
       addAuditNotif('letter', `Letter "${letter.subject}" updated`);
     } else {
-      setLetters(prev => [{ ...letter, id: `L-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
+      setLetters(prev => [{ ...toAdvancedLetter(letter), id: `L-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]);
       addAuditNotif('letter', `New letter "${letter.subject}" created`);
     }
     setShowForm(null); setEditingId(null);
   };
 
   const handleApprove = (id: string) => {
+    if (!isManager || !pendingApprovals.some(letter => letter.id === id)) return;
     setLetters(prev => prev.map(l => l.id === id ? {
       ...l, status: 'Approved', approvedBy: currentUser?.name,
       approvalDate: today(), comments: [...l.comments, { id: `C-${Date.now()}`, user: currentUser?.username || '', userName: currentUser?.name || '', text: 'Approved ', date: now() }],
@@ -224,6 +287,7 @@ export default function Administration() {
   };
 
   const handleReject = (id: string) => {
+    if (!isManager || !pendingApprovals.some(letter => letter.id === id)) return;
     const reason = prompt('Reason for rejection:');
     if (!reason) return;
     setLetters(prev => prev.map(l => l.id === id ? {
@@ -233,6 +297,7 @@ export default function Administration() {
   };
 
   const handleReturnForCorrection = (id: string) => {
+    if (!isManager || !pendingApprovals.some(letter => letter.id === id)) return;
     const reason = prompt('Comments for correction:');
     if (!reason) return;
     setLetters(prev => prev.map(l => l.id === id ? {
@@ -334,133 +399,176 @@ export default function Administration() {
     );
   };
 
+  const handleSaveDocument = (doc: AdminDocument) => {
+    const nextDoc = { ...doc, id: editingId || 'D-' + crypto.randomUUID(), uploadedBy: currentUser?.name || '' };
+    const next = editingId ? docs.map(existing => existing.id === editingId ? nextDoc : existing) : [nextDoc, ...docs];
+    setDocs(next);
+    setDocumentError('');
+    setShowForm(null);
+    setEditingId(null);
+  };
+
+  const reportSheets: Record<string, () => (string | number)[][]> = {
+    'Correspondence Log': () => [
+      ['Reference', 'Subject', 'Direction', 'Date', 'Sender', 'Recipient', 'Priority', 'Status'],
+      ...correspondence.map(l => [l.letterNo, l.subject, l.direction, l.date, l.senderName || l.createdByName, l.recipient, l.priority, l.status]),
+    ],
+    'Approval Summary Report': () => [
+      ['Status', 'Count'],
+      ...Array.from(new Set(correspondence.map(l => l.status))).map(status =>
+        [status, correspondence.filter(l => l.status === status).length]),
+    ],
+    'Meetings Overview': () => [
+      ['Title', 'Date', 'Time', 'Status', 'Organizer', 'Attended', 'Invited'],
+      ...meetings.map(m => [m.title, m.date, m.time, m.status, m.organizer, m.attendance?.length ?? 0, m.participants?.length ?? 0]),
+    ],
+    'Document Inventory': () => [
+      ['Name', 'Type', 'Category', 'Size (bytes)', 'Uploaded by', 'Date', 'Status'],
+      ...docs.map(d => [d.name, d.type, d.category, d.size, d.uploadedBy, d.uploadDate, d.status]),
+    ],
+    'Department Performance': () => [
+      ['Indicator', 'Count'], ['Active letters', activeLetters.length],
+      ['Letters overdue', activeLetters.filter(l => isOverdue(l)).length],
+      ['Tasks', tasks.length], ['Tasks completed', tasks.filter(t => t.status === 'Completed').length],
+      ['Action items', actionItems.length], ['Action items completed', actionItems.filter(a => a.status === 'Completed').length],
+    ],
+  };
+
+  const exportReport = async (title: string) => {
+    setReportError('');
+    setExportingReport(true);
+    try {
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.utils.book_new();
+      for (const name of title === 'Export All Reports' ? Object.keys(reportSheets) : [title]) {
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(reportSheets[name]()), name);
+      }
+      XLSX.writeFile(workbook, 'administration-' + title.toLowerCase().replaceAll(' ', '-') + '-' + today() + '.xlsx');
+    } catch {
+      setReportError('The Excel report could not be created. Please try again.');
+    } finally {
+      setExportingReport(false);
+    }
+  };
+
   const groupTabs = VIEW_TABS[view] ?? VIEW_TABS[VIEW_PARENT[view] ?? 'dashboard'] ?? [];
   const navView: View = VIEW_PARENT[view] ?? view;
 
   return (
     <div>
-      <ModuleHeader moduleId="administration" />
+      {!(['dashboard', 'outgoing-letters', 'incoming', 'fac-official', 'approvals', 'meetings', 'documents', 'records', 'reports', 'calendar'] as View[]).includes(view) && (
+        <ModuleHeader moduleId="administration" title={VIEWS.find(v => v.id === view)?.label || (view === 'letters' ? 'Letters' : view === 'official' ? 'Official Letters' : undefined)} />
+      )}
 
       <div style={{ display: 'flex', gap: 20 }}>
-        <nav className="module-nav">
+        {view !== 'dashboard' && <ContextNavigation><nav className="module-nav">
           <div className="mn-label">Administration</div>
           {VIEWS.map(v => (
-            <div key={v.id} className={`mn-item${view === v.id ? ' active' : ''}`} onClick={() => { if (v.id === 'outgoing-letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {} } setView(v.id); }}>
+            <a
+              key={v.id}
+              href={viewHref(v.id)}
+              className={`mn-item${view === v.id ? ' active' : ''}`}
+              aria-current={view === v.id ? 'page' : undefined}
+              style={{ textDecoration: 'none' }}
+              onClick={e => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                if (v.id === 'outgoing-letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {} }
+                setView(v.id);
+              }}
+            >
               <span dangerouslySetInnerHTML={{ __html: v.icon }} />
               <span>{v.label}</span>
               {v.id === 'approvals' && pendingApprovals.length > 0 && (
                 <span className="mn-count">{pendingApprovals.length}</span>
               )}
-            </div>
+            </a>
           ))}
-        </nav>
+          {/* Separator */}
+          <div style={{ height: 1, width: '100%', borderBottom: '1px solid var(--border)', margin: '8px 0' }}/>
+        </nav></ContextNavigation>}
 
         {/* Main */}
         <div style={{ flex: 1, minWidth: 0 }}>
           
-          {/* DASHBOARD */}
+          {/* DASHBOARD — the approved design (15-Administration.html), filled
+              with real letters, users, audit rows, deadlines and budget. */}
           {view === 'dashboard' && (
-            <DashboardSurface><>
-              <DeptEmployees dept="Administration" />
-              <DepartmentKpiDeck department="Administration" sources={{letters,meetings,actions:actionItems,tasks}}/>
-
-              <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-                <button className="btn-primary" onClick={() => { try { localStorage.setItem('adv_tab', 'compose'); } catch {}; setView('fac-official'); }}> Create Letter</button>
-                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}> Receive Letter</button>
-                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('meeting'); }}> Schedule Meeting</button>
-                <button className="btn-secondary" onClick={() => { setEditingId(null); setShowForm('document'); }}> Upload Document</button>
-                {isManager && <button className="btn-outline" onClick={() => setView('approvals')}> View Approvals ({pendingApprovals.length})</button>}
-              </div>
-
-              {(letters.length > 0 || upcomMeetings.length > 0 || tasks.length > 0) && (
-                <MoreAnalysis>
-                  <div className="panel-row">
-                    {letters.length > 0 && (
-                      <DashboardPanel className="panel">
-                        <div className="panel-head">
-                          <div>
-                            <div className="panel-title">Recent Correspondence ({letters.length})</div>
-                            <div className="panel-sub">Latest letters and communications</div>
-                          </div>
-                        </div>
-                        <div>
-                          {letters.slice(0, 5).map(l => (
-                            <div key={l.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}
-                              onClick={() => { try { localStorage.setItem('adv_tab', 'fac'); } catch {}; setView('fac-official'); }}>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.subject}</div>
-                                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{l.letterNo} · {l.date}</div>
-                              </div>
-                              <span className={`status-tag ${l.status === 'Approved' || l.status === 'Sent' ? 'tag-completed' : l.status === 'Rejected' ? 'rejected' : l.status === 'Pending Manager Approval' ? 'pending' : 'draft'}`}>{l.status}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </DashboardPanel>
-                    )}
-
-                    {upcomMeetings.length > 0 && (
-                      <DashboardPanel className="panel">
-                        <div className="panel-head">
-                          <div>
-                            <div className="panel-title">Upcoming Meetings ({upcomMeetings.length})</div>
-                            <div className="panel-sub">Next scheduled meetings</div>
-                          </div>
-                        </div>
-                        <div>
-                          {upcomMeetings.slice(0, 5).map(m => (
-                            <div key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setView('meetings')}>
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</div>
-                                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.date} {m.time?.slice(0,5)} · {m.location || 'No location'}</div>
-                              </div>
-                              <span className="status-tag" style={{ background: statusColor(m.status), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{m.status}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </DashboardPanel>
-                    )}
-
-                    {tasks.length > 0 && (
-                      <DashboardPanel className="panel">
-                        <div className="panel-head">
-                          <div>
-                            <div className="panel-title">Admin Tasks ({tasks.length})</div>
-                            <div className="panel-sub">Open and pending tasks</div>
-                          </div>
-                        </div>
-                        <div>
-                          {tasks.slice(0, 6).map(t => (
-                            <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)' }}>
-                              <div style={{ flex: 1 }}>
-                                <span style={{ fontSize: 12, color: 'var(--text-main)', fontWeight: 500 }}>{t.name}</span>
-                                <span style={{ fontSize: 10, color: 'var(--text-sub)', marginLeft: 8 }}>— {t.assignee}</span>
-                              </div>
-                              <div style={{ display: 'flex', gap: 6 }}>
-                                <span className={`status-tag ${t.priority === 'Urgent' ? 'overdue' : t.priority === 'High' ? 'rejected' : 'pending'}`} style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.priority}</span>
-                                <span className={`status-tag ${t.status === 'Completed' ? 'completed' : t.status === 'Cancelled' || t.status === 'Rejected' ? 'rejected' : t.status === 'Pending Manager Approval' || t.status === 'Draft' ? 'draft' : 'progress'}`} style={{ background: statusColor(t.status) !== '#888' ? statusColor(t.status) : '#6B7280', color: '#fff', fontSize: 9, padding: '2px 8px' }}>{t.status}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </DashboardPanel>
-                    )}
-                  </div>
-                </MoreAnalysis>
-              )}
-            </></DashboardSurface>
+            <AdminDashboardV2
+              letters={letters}
+              meetings={meetings}
+              documents={docs}
+              tasks={tasks}
+            />
           )}
 
-          {/* FAC OFFICIAL LETTERS */}
-          {view === 'fac-official' && <FACOfficialLetters key="fac" />}
-          {/* OUTGOING LETTERS */}
-          {view === 'outgoing-letters' && <OutgoingLetters key="outgoing" />}
+          {/* OUTGOING LETTERS — shared Administration layout (Phase 2) */}
+          {view === 'outgoing-letters' && (
+            outgoingEditor === null ? (
+              <AdminOutgoingV2
+                letters={letters}
+                setLetters={setLetters}
+                currentUser={currentUser}
+                isManager={isManager}
+                isAdmin={isAdmin}
+                onNew={() => {
+                  setEditingId(null);
+                  try { localStorage.setItem('adv_tab', 'compose'); } catch {}
+                  setOutgoingEditor('');
+                }}
+                onEdit={(id) => {
+                  setFocusRequestId(id);
+                  try { localStorage.setItem('adv_tab', 'outgoing'); } catch {}
+                  setOutgoingEditor(id);
+                }}
+                onNotify={addAuditNotif}
+              />
+            ) : (
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setOutgoingEditor(null)} style={{ marginBottom: 12 }}>
+                  ← Back to letters
+                </Button>
+                <OfficialLetters key={outgoingEditor || 'new'} embedded />
+              </div>
+            )
+          )}
+
+          {/* FAC OFFICIAL LETTERS — approved layout; the editor stays for New and Open */}
+          {view === 'fac-official' && (
+            facEditor === null ? (
+              <AdminFacLettersV2
+                letters={letters}
+                setLetters={setLetters}
+                currentUser={currentUser}
+                isManager={isManager}
+                isAdmin={isAdmin}
+                onNew={() => {
+                  try { localStorage.setItem('adv_tab', 'fac'); } catch {}
+                  setFacEditor('');
+                }}
+                onEdit={(id) => {
+                  setFocusRequestId(id);
+                  try { localStorage.setItem('adv_tab', 'fac'); } catch {}
+                  setFacEditor(id);
+                }}
+              />
+            ) : (
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setFacEditor(null)} style={{ marginBottom: 12 }}>
+                  ← Back to official letters
+                </Button>
+                <OfficialLetters key={`fac-${facEditor}`} mode="fac" embedded />
+              </div>
+            )
+          )}
+          {LEGACY_VIEWS && view === 'fac-official' && <FACOfficialLetters key="fac-old" embedded />}
 
           {view === 'letters' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div className="section-label" style={{ margin: 0 }}>Outgoing Letters ({letters.filter(l => l.direction === 'Outgoing').length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 11 }}>
+                  <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 12 }}>
                     <option value="">All Status</option>
                     <option value="Draft">Draft</option>
                     <option value="Pending Manager Approval">Pending Approval</option>
@@ -469,7 +577,7 @@ export default function Administration() {
                     <option value="Archived">Archived</option>
                     <option value="Rejected">Rejected</option>
                   </select>
-                  <button className="btn-sm" onClick={() => {
+                  <Button size="sm" onClick={() => {
                     const out = letters.filter(l => l.direction === 'Outgoing');
                     if (!out.length) return;
                     printContent('Outgoing Letters', `
@@ -477,33 +585,40 @@ export default function Administration() {
                       <tbody>${out.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.recipient}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
                       <div class="section"><h3>Summary</h3><p style="font-size:13px">Total outgoing: ${out.length} · Sent: ${out.filter(l => l.status === 'Sent').length} · Pending: ${out.filter(l => l.status === 'Pending Manager Approval').length} · Draft: ${out.filter(l => l.status === 'Draft').length}</p></div>
                     `);
-                  }}></button>
-                  <button className="btn-primary" onClick={() => setView('official')}>+ New Letter</button>
+                  }}>Print</Button>
+                  <Button variant="primary" onClick={() => setView('official')}>+ New Letter</Button>
                 </div>
               </div>
               <LetterList letters={filteredLetters.filter(l => l.direction === 'Outgoing')} isManager={isManager} onApprove={handleApprove} onReject={handleReject} onReturn={handleReturnForCorrection} onMarkSent={handleMarkSent} onEdit={(id) => setView('official')} />
             </>
           )}
 
-          {/* INCOMING LETTERS */}
+          {/* INCOMING LETTERS — approved layout on the real register */}
           {view === 'incoming' && (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-                <div className="section-label" style={{ margin: 0 }}>{isArMain ? 'الخطابات الواردة' : 'Incoming Letters'} ({letters.filter(l => l.direction === 'Incoming').length})</div>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button className="btn-sm" onClick={() => {
-                    const inc = letters.filter(l => l.direction === 'Incoming');
-                    if (!inc.length) return;
-                    printContent(isArMain ? 'الخطابات الواردة' : 'Incoming Letters', `
-                      <table><thead><tr><th>Letter No</th><th>Subject</th><th>Sender</th><th>Date</th><th>Priority</th><th>Status</th></tr></thead>
-                      <tbody>${inc.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.senderName || ''}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Approved' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
-                      <div class="section"><h3>Summary</h3><p style="font-size:13px">Total incoming: ${inc.length} · Approved: ${inc.filter(l => l.status === 'Approved').length} · Pending: ${inc.filter(l => l.status === 'Pending Manager Approval').length}</p></div>
-                    `);
-                  }}>⎙ {isArMain ? 'طباعة القائمة' : 'Print List'}</button>
-                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('incoming'); }}>+ {isArMain ? 'تسجيل خطاب وارد' : 'Receive Letter'}</button>
-                </div>
-              </div>
+            <AdminIncomingV2
+              letters={letters}
+              setLetters={setLetters}
+              currentUser={currentUser}
+              isManager={isManager}
+              isAdmin={isAdmin}
+              onNew={() => { setEditingId(null); setShowForm('incoming'); }}
+              onEdit={(id) => { setEditingId(id); setShowForm('incoming'); }}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'incoming' && (
+            <LetterShell
+              title={isArMain ? 'الخطابات الواردة' : 'Incoming Letters'}
+              tabs={groupTabs}
+              activeTab={view}
+              onTab={id => setView(id as View)}
+              subtitle={`${isArMain ? 'الخطابات الواردة' : 'Incoming register'} · ${visibleLetters.filter(l => l.direction === 'Incoming').length}`}
+              actions={<>
+                  <button className="oc-btn-pri" onClick={() => { setEditingId(null); setShowForm('incoming'); }}>+ {isArMain ? 'تسجيل خطاب وارد' : 'Receive Letter'}</button>
+              </>}
+            >
               <IncomingRegister
+                onPrint={() => {
+                }}
                 items={filteredLetters.filter(l => l.direction === 'Incoming')}
                 isManager={isManager}
                 onApprove={handleApprove}
@@ -512,25 +627,38 @@ export default function Administration() {
                 onMarkSent={handleMarkSent}
                 onEdit={(id) => { setEditingId(id); setShowForm('incoming'); }}
               />
-            </>
+            </LetterShell>
           )}
 
-          {/* APPROVALS */}
+          {/* APPROVALS — approved layout on letters and documents */}
           {view === 'approvals' && (
+            <AdminApprovalsV2
+              letters={letters}
+              setLetters={setLetters}
+              documents={docs}
+              setDocuments={setDocs}
+              currentUser={currentUser}
+              isManager={isManager}
+              isAdmin={isAdmin}
+              onOpenLetter={(id) => { setOutgoingEditor(id); setView('outgoing-letters'); }}
+              onOpenDocument={(id) => { setEditingId(id); setShowForm('document'); }}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'approvals' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <div className="section-label" style={{ margin: 0 }}>Pending Manager Approvals ({pendingApprovals.length})</div>
-                <button className="btn-sm" onClick={() => {
+                <div className="section-label" style={{ margin: 0 }}>Incoming and legacy letter approvals ({pendingApprovals.length})</div>
+                <Button size="sm" onClick={() => {
                   if (pendingApprovals.length === 0) return;
                   printContent('Pending Approvals', `
                     <table><thead><tr><th>Letter No</th><th>Subject</th><th>From</th><th>Date</th><th>Priority</th><th>Status</th></tr></thead>
                     <tbody>${pendingApprovals.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-gold">${l.status}</span></td></tr>`).join('')}</tbody></table>
                     <div class="section"><h3>Summary</h3><p style="font-size:13px">Total pending: ${pendingApprovals.length}</p></div>
                   `);
-                }}> Print All</button>
+                }}> Print All</Button>
               </div>
               {pendingApprovals.length === 0 ? (
-                <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No pending approvals</div><div className="ph-desc">All letters have been reviewed.</div></div>
+                <div className="placeholder"><div className="ph-icon"></div><div className="ph-title">No pending approvals</div><div className="ph-desc">No visible incoming or legacy letters are waiting for review.</div></div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {pendingApprovals.map(l => (
@@ -538,21 +666,21 @@ export default function Administration() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{l.subject}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 4 }}>{l.letterNo} · {l.date} · {l.type} · {l.direction}</div>
-                          <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 4 }}>From: {l.direction === 'Outgoing' ? l.createdByName : l.senderName} → To: {l.recipient}</div>
-                          {l.description && <div style={{ fontSize: 11, color: 'var(--text-sub)', marginBottom: 8, lineHeight: 1.5 }}>{l.description.slice(0, 200)}{l.description.length > 200 ? '...' : ''}</div>}
+                          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{l.letterNo} · {l.date} · {l.type} · {l.direction}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>From: {l.direction === 'Outgoing' ? l.createdByName : l.senderName} → To: {l.recipient}</div>
+                          {l.description && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8, lineHeight: 1.5 }}>{l.description.slice(0, 200)}{l.description.length > 200 ? '...' : ''}</div>}
                           {l.attachments.length > 0 && (
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
                               {l.attachments.map((a, i) => (
-                                <span key={i} className="badge badge-blue" style={{ fontSize: 9 }}> {a.name}</span>
+                                <span key={i} className="badge badge-blue" style={{ fontSize: 12 }}> {a.name}</span>
                               ))}
                             </div>
                           )}
                           {l.comments.length > 0 && (
                             <div style={{ marginTop: 8 }}>
                               {l.comments.map(c => (
-                                <div key={c.id} style={{ fontSize: 11, color: 'var(--text-sub)', padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6, marginBottom: 4 }}>
-                                  <strong>{c.userName}</strong>: {c.text} <span style={{ fontSize: 9, color: 'var(--muted)' }}>{c.date}</span>
+                                <div key={c.id} style={{ fontSize: 12, color: 'var(--text-sub)', padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6, marginBottom: 4 }}>
+                                  <strong>{c.userName}</strong>: {c.text} <span style={{ fontSize: 12, color: 'var(--muted)' }}>{c.date}</span>
                                 </div>
                               ))}
                             </div>
@@ -560,8 +688,8 @@ export default function Administration() {
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginLeft: 12 }}>
                           {statusBadge(l.status)}
-                          <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 9 }}>{l.priority}</span>
-                          <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }}
+                          <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 12 }}>{l.priority}</span>
+                          <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }}
                             onClick={() => printContent(`Approval: ${l.subject}`, `
                               <div class="section"><h3>Letter for Approval</h3>
                               <table><tr><td style="width:140px;font-weight:600">Letter No</td><td>${l.letterNo}</td></tr>
@@ -573,31 +701,49 @@ export default function Administration() {
                               <tr><td style="font-weight:600">To</td><td>${l.recipient}</td></tr></table></div>
                               ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
                               ${l.attachments.length ? `<div class="section"><h3>Attachments</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
-                            `)}></button>
+                            `)}>Print</Button>
                         </div>
                       </div>
                       {isManager && (
                         <div style={{ display: 'flex', gap: 6, marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                          <button className="btn-submit" onClick={() => handleApprove(l.id)}> Approve</button>
-                          <button className="btn-danger" onClick={() => handleReject(l.id)}> Reject</button>
-                          <button className="btn-cancel" onClick={() => handleReturnForCorrection(l.id)}> Return for Correction</button>
+                          <Button variant="primary" size="sm" onClick={() => handleApprove(l.id)}> Approve</Button>
+                          <Button variant="danger" size="sm" onClick={() => handleReject(l.id)}> Reject</Button>
+                          <Button variant="secondary" size="sm" onClick={() => handleReturnForCorrection(l.id)}> Return for Correction</Button>
                         </div>
                       )}
                     </div>
                   ))}
                 </div>
               )}
+              {isManager && <section aria-label="Official letter approvals" style={{ marginTop: 18 }}>
+                <div className="section-label">Outgoing and FAC letter approvals</div>
+                <OfficialLetters embedded reviewOnly />
+              </section>}
             </>
           )}
 
-          {/* MEETINGS — Mini Calendar */}
+          {/* MEETINGS — approved layout; minutes stay in the existing MoM editor */}
           {view === 'meetings' && (
+            <AdminMeetingsV2
+              meetings={meetings}
+              setMeetings={setMeetings}
+              actionItems={actionItems}
+              setActionItems={setActionItems}
+              currentUser={currentUser}
+              isManager={isManager}
+              isAdmin={isAdmin}
+              onNew={() => { setEditingId(null); setShowForm('meeting'); }}
+              onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }}
+              onMinutes={(id) => setMinutesId(id)}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'meetings' && (
             <>
               <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                <button className={meetingSubView === 'calendar' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('calendar')} style={{ fontSize: 11 }}>📅 Calendar</button>
-                <button className={meetingSubView === 'history' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('history')} style={{ fontSize: 11 }}> History</button>
-                <button className={meetingSubView === 'actions' ? 'btn-primary' : 'btn-sm'} onClick={() => setMeetingSubView('actions')} style={{ fontSize: 11 }}> Action Items</button>
-                <button className="btn-sm" style={{ fontSize: 11, borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => {
+                <Button variant={meetingSubView === 'calendar' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('calendar')} style={{ fontSize: 12 }}>📅 Calendar</Button>
+                <Button variant={meetingSubView === 'history' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('history')} style={{ fontSize: 12 }}> History</Button>
+                <Button variant={meetingSubView === 'actions' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('actions')} style={{ fontSize: 12 }}> Action Items</Button>
+                <Button size="sm" style={{ fontSize: 12, borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => {
                   const completed = meetings.filter(m => ['Completed','Minutes Pending','Submitted','Closed'].includes(m.status));
                   const upcoming = meetings.filter(m => ['Scheduled','Confirmed','In Progress'].includes(m.status));
                   const cancelled = meetings.filter(m => m.status === 'Cancelled');
@@ -627,7 +773,7 @@ export default function Administration() {
                       <tbody>${relatedActions.map(a => `<tr><td>${a.description}</td><td>${a.assignee}</td><td>${a.dueDate}</td><td><span class="badge badge-${a.priority === 'Urgent' ? 'red' : a.priority === 'High' ? 'gold' : 'blue'}">${a.priority}</span></td><td>${a.status}</td></tr>`).join('')}</tbody></table>
                     </div>` : ''}
                   `);
-                }}>📊 Report</button>
+                }}>📊 Report</Button>
               </div>
               {meetingSubView === 'calendar' ? (
                 <MiniMeetings meetings={meetings} isAdmin={isAdmin} statusFlow={statusFlow} onStatusChange={handleStatusChange} onSaveMoM={handleSaveMoM} allActionItems={actionItems} privileged={isManager} onEdit={(id) => { setEditingId(id); setShowForm('meeting'); }} onAdd={() => { setEditingId(null); setShowForm('meeting'); }} />
@@ -639,20 +785,30 @@ export default function Administration() {
             </>
           )}
 
-          {/* DOCUMENTS */}
+          {/* DOCUMENTS — approved layout on the real document library */}
           {view === 'documents' && (
+            <AdminDocumentsV2
+              documents={docs}
+              setDocuments={setDocs}
+              currentUser={currentUser}
+              isManager={isManager}
+              isAdmin={isAdmin}
+              onNew={() => { setEditingId(null); setShowForm('document'); }}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'documents' && (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div className="section-label" style={{ margin: 0 }}>Documents ({docs.length})</div>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-sm" onClick={() => {
+                  <Button size="sm" onClick={() => {
                     if (!docs.length) return;
                     printContent('Document Inventory', `
                       <table><thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Category</th><th>Uploaded By</th><th>Date</th><th>Status</th></tr></thead>
                       <tbody>${docs.map(d => `<tr><td>${d.name}</td><td>${d.type}</td><td>${(d.size / 1024).toFixed(0)} KB</td><td>${d.category}</td><td>${d.uploadedBy}</td><td>${d.uploadDate}</td><td><span class="badge badge-${d.status === 'Approved' ? 'green' : 'gray'}">${d.status}</span></td></tr>`).join('')}</tbody></table>
                     `);
-                  }}></button>
-                  <button className="btn-primary" onClick={() => { setEditingId(null); setShowForm('document'); }}>+ Upload</button>
+                  }}>Print</Button>
+                  <Button variant="primary" onClick={() => { setEditingId(null); setShowForm('document'); }}>+ Upload</Button>
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
@@ -662,14 +818,17 @@ export default function Administration() {
                       {d.type === 'PDF' ? '' : d.type === 'DOCX' ? '' : d.type === 'XLSX' ? '' : ''}
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>{d.name}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)', marginBottom: 4 }}>{d.type} · {(d.size / 1024).toFixed(0)} KB · {d.category}</div>
-                    <div style={{ fontSize: 10, color: 'var(--muted)', marginBottom: 6 }}>By {d.uploadedBy} · {d.uploadDate}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{d.type} · {(d.size / 1024).toFixed(0)} KB · {d.category}</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>By {d.uploadedBy} · {d.uploadDate}</div>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      {d.tags.map(t => <span key={t} className="badge badge-gray" style={{ fontSize: 8, padding: '1px 6px' }}>{t}</span>)}
+                      {d.tags.map(t => <span key={t} className="badge badge-gray" style={{ fontSize: 12, padding: '1px 6px' }}>{t}</span>)}
                     </div>
                     <div style={{ marginTop: 6, display: 'flex', gap: 4, alignItems: 'center' }}>
                       {statusBadge(d.status)}
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', marginLeft: 'auto' }}
+                      {d.attachments?.filter(file => file.url?.startsWith('data:')).map((file, index) =>
+                        <a key={index} className="btn-sm" href={file.url} download={file.name}>Download {file.name}</a>
+                      )}
+                      <Button size="sm" style={{ fontSize: 12, padding: '2px 6px', marginLeft: 'auto' }}
                         onClick={() => printContent(`Document: ${d.name}`, `
                           <div class="section"><h3>Document Details</h3>
                           <table><tr><td style="width:140px;font-weight:600">Name</td><td>${d.name}</td></tr>
@@ -681,7 +840,7 @@ export default function Administration() {
                           <tr><td style="font-weight:600">Upload Date</td><td>${d.uploadDate}</td></tr>
                           <tr><td style="font-weight:600">Tags</td><td>${d.tags.join(', ')}</td></tr></table></div>
                           ${d.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${d.description}</p></div>` : ''}
-                        `)}></button>
+                        `)}>🖨</Button>
                     </div>
                   </div>
                 ))}
@@ -689,8 +848,21 @@ export default function Administration() {
             </>
           )}
 
-          {/* SEARCH & REPORTS */}
+          {/* SEARCH & REPORTS — approved layout over all three registers */}
           {view === 'reports' && (
+            <AdminSearchV2
+              letters={letters}
+              meetings={meetings}
+              documents={docs}
+              onOpenLetter={(id) => { setOutgoingEditor(id); setView('outgoing-letters'); }}
+              onOpenMeeting={() => setView('meetings')}
+              onOpenDocument={(id) => { setEditingId(id); setShowForm('document'); }}
+              onReport={(title) => void exportReport(title)}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'reports' && (
+            <>
+              {reportError && <p role="alert">{reportError}</p>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
               {[
                 { icon: '', title: 'Correspondence Log', desc: 'Complete log of all outgoing and incoming letters with status and dates.', color: '#005172' },
@@ -698,20 +870,33 @@ export default function Administration() {
                 { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#2E6B4F' },
                 { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#7A3B15' },
                 { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#13262D' },
-                { icon: '', title: 'Export All Reports', desc: 'Download comprehensive reports in PDF or Excel format.', color: '#A85622' },
+                { icon: '', title: 'Export All Reports', desc: 'Download all Administration reports in one Excel workbook.', color: '#A85622' },
               ].map(r => (
-                <div key={r.title} className="card-sm" style={{ cursor: 'pointer', textAlign: 'center', padding: 28, borderTop: `3px solid ${r.color}` }}
-                  onClick={() => alert(`Report: ${r.title}\n\n${r.desc}\n\nThis will generate a detailed PDF/Excel report.`)}>
-                  <div style={{ fontSize: 36, marginBottom: 10 }}>{r.icon}</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{r.title}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>{r.desc}</div>
-                </div>
+                <button type="button" key={r.title} className="card-sm" disabled={exportingReport}
+                  style={{ cursor: 'pointer', textAlign: 'center', padding: 20, borderTop: '3px solid ' + r.color }}
+                  onClick={() => void exportReport(r.title)}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, marginBottom: 6 }}>{r.title}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--text-sub)' }}>{r.desc}</span>
+                  <span style={{ display: 'block', marginTop: 8 }}>Download Excel</span>
+                </button>
               ))}
             </div>
+            </>
           )}
 
+          {/* CALENDAR — approved month grid from real meetings and reply dates */}
           {view === 'calendar' && (
-            <CalendarView moduleName="Administration" lsKey="admin_calendar" initialEvents={meetings.map(m => ({
+            <AdminCalendarV2
+              meetings={meetings}
+              letters={letters}
+              onNewMeeting={() => { setEditingId(null); setShowForm('meeting'); }}
+              onOpenMeeting={() => setView('meetings')}
+            />
+          )}
+          {LEGACY_VIEWS && view === 'calendar' && (
+            <CalendarView moduleName="Administration" lsKey="admin_calendar"
+              ignoreStoredEvent={event => event.type === 'Meeting' && /^(?:ADM-MTG-|M-)/.test(event.id)}
+              extraEvents={meetings.filter(m => m.status !== 'Cancelled').map(m => ({
               id: m.id, date: m.date, title: m.title, type: 'Meeting',
               description: `${m.time} · ${m.location} · ${m.organizer}`,
             }))} eventTypes={[
@@ -722,10 +907,46 @@ export default function Administration() {
               { type: 'Task', color: '#A85622', icon: '' },
             ]} />
           )}
-          {view === 'my-budget' && <EnterpriseBudgetModule noHeader department="Administration" />}
-          {view === 'work-reports' && <MyWorkReports />}
+          {/* RECORDS & RETENTION — new page, file plan on the server */}
+          {view === 'records' && (
+            <AdminRecordsV2
+              classes={recordClasses}
+              setClasses={setRecordClasses}
+              otherRecords={{
+                total: letters.length + docs.length,
+                classified: [...letters, ...docs].filter(r => (r.tags ?? []).some(t => t.startsWith('class:'))).length,
+                scanned: [...letters, ...docs].filter(r => (r.attachments ?? []).length > 0).length,
+              }}
+              currentUser={currentUser}
+              isManager={isManager}
+              isAdmin={isAdmin}
+            />
+          )}
+          {view === 'my-budget' && (
+            typeof window !== 'undefined' && window.location.search.includes('legacy')
+              ? <EnterpriseBudgetModule noHeader department="Administration" />
+              : <AdminMyBudgetV2 />
+          )}
         </div>
       </div>
+
+      {/* MINUTES OF MEETING — the existing editor, kept as it was */}
+      {minutesId ? (() => {
+        const meeting = meetings.find(m => m.id === minutesId);
+        if (!meeting) return null;
+        return (
+          <MinutesOfMeeting
+            meeting={meeting}
+            allMeetings={meetings}
+            allActionItems={actionItems}
+            onSave={(next, actionsForThisMeeting) => {
+              handleSaveMoM(next, actionsForThisMeeting);
+              setMinutesId(null);
+            }}
+            onClose={() => setMinutesId(null)}
+          />
+        );
+      })() : null}
 
       {/* FORMS */}
       {showForm === 'letter' && (
@@ -738,7 +959,9 @@ export default function Administration() {
         <MeetingForm editMeeting={editingId ? meetings.find(m => m.id === editingId) : null} onSave={handleSaveMeeting} onClose={() => { setShowForm(null); setEditingId(null); }} />
       )}
       {showForm === 'document' && (
-        <DocumentForm editDoc={editingId ? docs.find(d => d.id === editingId) : null} onSave={(doc) => { if (editingId) { setDocs(prev => prev.map(d => d.id === editingId ? doc : d)); } else { setDocs(prev => [{ ...doc, id: `D-${String(prev.length + 1).padStart(3, '0')}` }, ...prev]); } setShowForm(null); setEditingId(null); }} onClose={() => { setShowForm(null); setEditingId(null); }} />
+        <DocumentForm editDoc={editingId ? docs.find(d => d.id === editingId) : null}
+          error={documentError} onSave={handleSaveDocument}
+          onClose={() => { setShowForm(null); setEditingId(null); setDocumentError(''); }} />
       )}
     </div>
   );
@@ -750,9 +973,10 @@ export default function Administration() {
  * filtered Excel/PDF exports as the Outgoing Letters view — running over the
  * real stored incoming records, with the review actions preserved.
  */
-function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onMarkSent, onEdit }: {
+function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onMarkSent, onEdit, onPrint }: {
   items: AdminLetter[]; isManager: boolean; onApprove: (id: string) => void; onReject: (id: string) => void;
   onReturn: (id: string) => void; onMarkSent: (id: string) => void; onEdit: (id: string) => void;
+  onPrint?: () => void;
 }) {
   const { currentUser, lang } = useERP();
   const isAr = lang === 'ar';
@@ -837,32 +1061,30 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
     if (!data.length) { setExportError(isAr ? 'لا يوجد ما يمكن تصديره — لا توجد خطابات مطابقة للفلاتر الحالية.' : 'Nothing to export — no letters match the current filters.'); return; }
     setBusy(true);
     try {
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF({ format: 'a4', unit: 'mm', orientation: 'landscape' });
-      doc.setFontSize(14);
-      doc.text(`${isAr ? 'الخطابات الواردة' : 'Incoming Letters'}${isFilterActive(advFilters) ? (isAr ? ' - مفلتر' : ' - Filtered') : ''}`, 14, 14);
-      doc.setFontSize(8);
-      doc.text(`${isAr ? 'تم إنشاؤه' : 'Generated'} ${isAr ? new Date().toLocaleDateString('ar-AE') : new Date().toLocaleString()} - ${data.length}`, 14, 19);
-      let y = 26;
-      doc.setFontSize(9);
-      doc.text('#', 14, y); doc.text(isAr ? 'المرجع' : 'No.', 20, y); doc.text(isAr ? 'الموضوع' : 'Subject', 48, y);
-      doc.text(isAr ? 'الجهة' : 'Party', 130, y); doc.text(isAr ? 'المرسل' : 'Sender', 168, y);
-      doc.text(isAr ? 'التاريخ' : 'Date', 205, y); doc.text(isAr ? 'الحالة' : 'Status', 232, y); doc.text(isAr ? 'الأولوية' : 'Priority', 262, y);
-      y += 2; doc.setDrawColor(180); doc.line(14, y, 283, y); y += 5;
-      doc.setFontSize(8);
-      data.forEach((l, i) => {
-        if (y > 195) { doc.addPage(); y = 20; }
-        doc.text(String(i + 1), 14, y);
-        doc.text(String(l.letterNo || l.referenceNo || ''), 20, y);
-        doc.text(String(l.subject || '').slice(0, 46), 48, y);
-        doc.text(String(l.senderDept || '').slice(0, 22), 130, y);
-        doc.text(String(l.senderName || '').slice(0, 20), 168, y);
-        doc.text(String(l.date || ''), 205, y);
-        doc.text(String(l.status || '').slice(0, 16), 232, y);
-        doc.text(String(l.priority || ''), 262, y);
-        y += 5;
+      const { exportToPdf } = await import('@/lib/pdf-export');
+      await exportToPdf({
+        title: isAr ? 'الخطابات الواردة' : 'Incoming' + ' Letters',
+        subtitle: isFilterActive(advFilters) ? (isAr ? 'النتائج المفلترة' : 'Filtered results') : undefined,
+        section: 'Administration',
+        language: isAr ? 'ar' : 'en',
+        multilingual: true,
+        timeZone: 'Asia/Dubai',
+        filename: 'incoming' + '-letters-filtered-' + new Date().toISOString().slice(0, 10) + '.pdf',
+        columns: [
+          { header: '#', key: 'index', width: 3 },
+          { header: isAr ? 'المرجع' : 'Reference', key: 'reference', width: 11 },
+          { header: isAr ? 'الموضوع' : 'Subject', key: 'subject', width: 28 },
+          { header: isAr ? 'الجهة' : 'Party', key: 'party', width: 13 },
+          { header: isAr ? 'المرسل' : 'Sender', key: 'contact', width: 13 },
+          { header: isAr ? 'التاريخ' : 'Date', key: 'date', width: 10 },
+          { header: isAr ? 'الحالة' : 'Status', key: 'status', width: 15 },
+          { header: isAr ? 'الأولوية' : 'Priority', key: 'priority', width: 8 },
+        ],
+        rows: data.map((l, index) => ({
+          index: index + 1, reference: l.letterNo || l.referenceNo, subject: l.subject,
+          party: l.senderDept, contact: l.senderName, date: l.date, status: l.status, priority: l.priority,
+        })),
       });
-      doc.save(`incoming-letters-filtered-${new Date().toISOString().slice(0, 10)}.pdf`);
     } catch { setExportError(isAr ? 'تعذّر إنشاء ملف PDF.' : 'Failed to create PDF file.'); }
     finally { setBusy(false); }
   };
@@ -900,25 +1122,22 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
       employees={empOptions}
       authors={authorOptions}
       showDirection={false}
-      resultCount={total}
-      totalCount={items.length}
       isAr={isAr}
-      rightSlot={<div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <label style={{ fontSize: 10, color: 'var(--text-sub)', fontWeight: 600 }}>{isAr ? 'صفوف' : 'Rows'}</label>
-          <select className="form-select" style={{ width: 72, fontSize: 11, padding: '6px 8px', height: 34, boxSizing: 'border-box' }} value={pageSize} aria-label="Page size" onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>
-            {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }} disabled={busy} onClick={exportExcel}>{busy ? '…' : '📊 Excel'}</button>
-          <button className="btn-sm" style={{ background: '#A32A22', color: '#fff', height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 4 }} disabled={busy} onClick={exportPdf}>{busy ? '…' : '📄 PDF'}</button>
-        </div>
+      rightSlot={<div className="oc-expgrp">
+        {onPrint && <button className="oc-exp" onClick={onPrint}>⎙ {isAr ? 'طباعة القائمة' : 'Print List'}</button>}
+        <button className="oc-exp xls" disabled={busy} onClick={exportExcel}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+          Excel
+        </button>
+        <button className="oc-exp pdf" disabled={busy} onClick={exportPdf}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+          PDF
+        </button>
       </div>}
     />
 
-    {exportError && <div style={{ marginBottom: 10, padding: '8px 12px', borderRadius: 6, background: '#A32A2215', color: '#A32A22', fontSize: 11 }}>{exportError}</div>}
-    {busy && <div style={{ marginBottom: 10, fontSize: 11, color: 'var(--text-sub)' }}>{isAr ? 'جارٍ تحضير الملف…' : 'Preparing file…'}</div>}
+    {exportError && <div style={{ marginBottom: 10, padding: '8px 12px', borderRadius: 6, background: '#A32A2215', color: 'var(--fac-danger)', fontSize: 12 }}>{exportError}</div>}
+    {busy && <div style={{ marginBottom: 10, fontSize: 12, color: 'var(--text-sub)' }}>{isAr ? 'جارٍ تحضير الملف…' : 'Preparing file…'}</div>}
 
     {total === 0 ? (
       <div className="placeholder">
@@ -928,21 +1147,21 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
     ) : (
       <div className={isAr ? 'corr rtl' : 'corr ltr'}>
         {/* KPI tiles */}
-        <div className="corr-kpis">
+        <div className="oc-stats">
           {[
-            { label: isAr ? 'الإجمالي' : 'Total', value: stats.total, color: '#005172' },
-            { label: isAr ? 'معتمدة' : 'Approved', value: stats.approved, color: '#2E6B4F' },
-            { label: isAr ? 'قيد الاعتماد' : 'Pending review', value: stats.pending, color: '#A85622' },
-            { label: isAr ? 'أولوية عالية' : 'High priority', value: stats.high, color: '#8A6D3B' },
+            { label: isAr ? 'الإجمالي' : 'Total', value: stats.total, rail: 'var(--oc-ocean)' },
+            { label: isAr ? 'معتمدة' : 'Approved', value: stats.approved, rail: 'var(--oc-green)' },
+            { label: isAr ? 'قيد الاعتماد' : 'Pending review', value: stats.pending, rail: 'var(--oc-sunset)' },
+            { label: isAr ? 'أولوية عالية' : 'High priority', value: stats.high, rail: 'var(--oc-ink)' },
           ].map(k => (
-            <div key={k.label} className="corr-kpi" style={{ borderInlineStartColor: k.color }}>
-              <b>{k.value}</b>
-              <span>{k.label}</span>
+            <div key={k.label} className="oc-stat" style={{ ['--oc-rail' as any]: k.rail }}>
+              <div className="lab">{k.label}</div>
+              <div className="val">{k.value}</div>
             </div>
           ))}
         </div>
 
-        <div className="corr-card">
+        <div className="oc-tblwrap">
           <div className="corr-scroll">
             <table className="corr-table">
               <thead>
@@ -950,7 +1169,7 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                   <th style={{ width: 36, textAlign: 'center' }}>#</th>
                   <SortableTh label={isAr ? 'الموضوع' : 'Subject'} k="subject" sort={sort} onSort={toggleSort} style={{ width: 'auto' }} />
                   <th style={{ width: 46, textAlign: 'center' }}>{isAr ? 'مرفق' : 'Attach.'}</th>
-                  <SortableTh label={isAr ? 'الجهة' : 'Party'} k="recipient" sort={sort} onSort={toggleSort} style={{ width: 110 }} />
+                  <SortableTh label={isAr ? 'المرسل' : 'Sender'} k="sender" sort={sort} onSort={toggleSort} style={{ width: 110 }} />
                   <SortableTh label={isAr ? 'رقم المرجع' : 'Reference No.'} k="letterNo" sort={sort} onSort={toggleSort} style={{ width: 100, textAlign: 'center' }} />
                   <SortableTh label={isAr ? 'التاريخ' : 'Date'} k="date" sort={sort} onSort={toggleSort} style={{ width: 86, textAlign: 'center' }} />
                   <SortableTh label={isAr ? 'الأولوية' : 'Priority'} k="priority" sort={sort} onSort={toggleSort} style={{ width: 76, textAlign: 'center' }} />
@@ -992,7 +1211,7 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                         <td style={{ textAlign: 'center' }}>
                           <span className="corr-date">{l.date || '—'}</span>
                           {l.dueDate && (
-                            <div className={late ? 'corr-due-late' : 'corr-muted'} style={{ fontSize: 10, marginTop: 2 }}>
+                            <div className={late ? 'corr-due-late' : 'corr-muted'} style={{ fontSize: 12, marginTop: 2 }}>
                               {late ? '⚠ ' : ''}{isAr ? 'استحقاق' : 'Due'} {l.dueDate}
                             </div>
                           )}
@@ -1016,7 +1235,7 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                               <button type="button" className="corr-ic" style={{ color: '#C46A35' }} title={isAr ? 'إعادة للتصحيح' : 'Return'} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩</button>
                             )}
                             {l.status === 'Approved' && !l.sentDate && (
-                              <button type="button" className="corr-ic" style={{ color: '#005172' }} title={isAr ? 'تعيين مرسل' : 'Mark sent'} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤</button>
+                              <button type="button" className="corr-ic" style={{ color: 'var(--fac-primary)' }} title={isAr ? 'تعيين مرسل' : 'Mark sent'} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤</button>
                             )}
                           </div>
                         </td>
@@ -1038,7 +1257,7 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                                   ...(l.approvedBy ? [{ k: isAr ? 'اعتمد من' : 'Approved by', v: `${l.approvedBy}${l.approvalDate ? ` · ${l.approvalDate}` : ''}` }] : []),
                                   ...(l.sentDate ? [{ k: isAr ? 'تاريخ الإرسال' : 'Sent date', v: l.sentDate }] : []),
                                 ].map((m, i) => (
-                                  <div key={i} style={{ fontSize: 10 }}>
+                                  <div key={i} style={{ fontSize: 12 }}>
                                     <span style={{ fontWeight: 600, color: 'var(--text-sub)', display: 'block' }}>{m.k}</span>
                                     <span style={{ fontSize: 12 }}>{m.v}</span>
                                   </div>
@@ -1047,23 +1266,23 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
 
                               {l.description && (
                                 <div style={{ marginBottom: 10 }}>
-                                  <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'الوصف' : 'Description'}</div>
-                                  <div style={{ fontSize: 11, lineHeight: 1.6, whiteSpace: 'pre-wrap', padding: 8, background: 'var(--input-bg)', borderRadius: 6, maxHeight: 150, overflow: 'auto' }}>{l.description}</div>
+                                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'الوصف' : 'Description'}</div>
+                                  <div style={{ fontSize: 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', padding: 8, background: 'var(--input-bg)', borderRadius: 6, maxHeight: 150, overflow: 'auto' }}>{l.description}</div>
                                 </div>
                               )}
 
                               {l.attachments.length > 0 && <div style={{ marginBottom: 10 }}>
-                                <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'المرفقات' : 'Attachments'}</div>
-                                {l.attachments.map((a, i) => <div key={i} style={{ fontSize: 9, padding: '2px 0', display: 'flex', alignItems: 'center', gap: 6 }}>📎 {a.name}
-                                  {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: '#005172', fontSize: 9, fontWeight: 600, textDecoration: 'underline' }}>{isAr ? 'فتح' : 'Open'}</a>}
+                                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'المرفقات' : 'Attachments'}</div>
+                                {l.attachments.map((a, i) => <div key={i} style={{ fontSize: 12, padding: '2px 0', display: 'flex', alignItems: 'center', gap: 6 }}>📎 {a.name}
+                                  {a.url && <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--fac-primary)', fontSize: 12, fontWeight: 600, textDecoration: 'underline' }}>{isAr ? 'فتح' : 'Open'}</a>}
                                 </div>)}
                               </div>}
 
                               {l.comments.length > 0 && <div style={{ marginBottom: 10 }}>
-                                <div style={{ fontSize: 10, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'التعليقات' : 'Comments'}</div>
-                                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 9 }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{isAr ? 'التعليقات' : 'Comments'}</div>
+                                <div style={{ maxHeight: 120, overflow: 'auto', fontSize: 12 }}>
                                   {l.comments.map((c, ci) => <div key={c.id || ci} style={{ padding: '2px 0', borderBottom: '1px solid var(--border)', display: 'flex', gap: 8 }}>
-                                    <span style={{ color: '#005172', fontWeight: 600 }}>{c.userName}</span>
+                                    <span style={{ color: 'var(--fac-primary)', fontWeight: 600 }}>{c.userName}</span>
                                     <span style={{ color: 'var(--text-sub)' }}>{c.text}</span>
                                     <span style={{ color: 'var(--muted)' }}>{c.date}</span>
                                   </div>)}
@@ -1071,12 +1290,12 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                               </div>}
 
                               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                <button className="btn-sm" style={{ background: '#005172', color: '#fff' }} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨 {isAr ? 'طباعة PDF' : 'Print PDF'}</button>
-                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓ {isAr ? 'اعتماد' : 'Approve'}</button>}
-                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C53030', color: '#fff' }} onClick={e => { e.stopPropagation(); onReject(l.id); }}>✕ {isAr ? 'رفض' : 'Reject'}</button>}
-                                {isManager && l.status === 'Pending Manager Approval' && <button className="btn-sm" style={{ background: '#C46A35', color: '#fff' }} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩ {isAr ? 'إعادة للتصحيح' : 'Return'}</button>}
-                                {l.status === 'Approved' && !l.sentDate && <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤ {isAr ? 'تعيين مرسل' : 'Mark sent'}</button>}
-                                <button className="btn-sm" onClick={e => { e.stopPropagation(); onEdit(l.id); }}>✎ {isAr ? 'تعديل' : 'Edit'}</button>
+                                <Button size="sm" variant="primary" onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨 {isAr ? 'طباعة PDF' : 'Print PDF'}</Button>
+                                {isManager && l.status === 'Pending Manager Approval' && <Button size="sm" variant="success" onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓ {isAr ? 'اعتماد' : 'Approve'}</Button>}
+                                {isManager && l.status === 'Pending Manager Approval' && <Button size="sm" variant="danger" onClick={e => { e.stopPropagation(); onReject(l.id); }}>✕ {isAr ? 'رفض' : 'Reject'}</Button>}
+                                {isManager && l.status === 'Pending Manager Approval' && <Button size="sm" variant="accent" onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩ {isAr ? 'إعادة للتصحيح' : 'Return'}</Button>}
+                                {l.status === 'Approved' && !l.sentDate && <Button size="sm" variant="primary" onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤ {isAr ? 'تعيين مرسل' : 'Mark sent'}</Button>}
+                                <Button size="sm" onClick={e => { e.stopPropagation(); onEdit(l.id); }}>✎ {isAr ? 'تعديل' : 'Edit'}</Button>
                               </div>
                             </div>
                           </td>
@@ -1089,9 +1308,15 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
             </table>
           </div>
 
-          {/* Footer: count + numbered pagination */}
+          {/* Footer: count + rows per page + numbered pagination */}
           <div className="corr-foot">
             <span>{isAr ? 'عرض' : 'Showing'} <strong style={{ color: 'var(--text-main)' }}>{rows.length}</strong> {isAr ? 'من' : 'of'} <strong style={{ color: 'var(--text-main)' }}>{total}</strong> {isAr ? 'خطاب' : 'letters'}{total !== items.length ? ` (${isAr ? 'من إجمالي' : 'of'} ${items.length})` : ''}</span>
+            <span className="oc-rows">
+              {isAr ? 'صفوف' : 'Rows'}
+              <select value={pageSize} aria-label="Page size" onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>
+                {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </span>
             {pageCount > 1 && (
               <div className="corr-pg">
                 <button disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page">«</button>
@@ -1140,10 +1365,10 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
   return (
     <>
       <div dir="rtl">
-        <div style={{ overflowX: 'auto', borderRadius: 8, border: '1px solid var(--border)' }}>
+        <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--border)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#005172', color: '#fff' }}>
+            <tr style={{ background: 'var(--fac-primary)', color: '#fff' }}>
               <th style={th}>#</th>
               <th style={th}>الموضوع</th>
               <th style={{ ...th, textAlign: 'center' }}>مرفق</th>
@@ -1158,22 +1383,22 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
           <tbody>
             {letters.map((l, idx) => (
               <tr key={l.id} onClick={() => setDetailLetter(l)} style={{ cursor: 'pointer', borderBottom: '1px solid var(--border)', background: idx % 2 === 0 ? 'var(--card)' : 'var(--row-hover)' }}>
-                <td style={{ ...tc, color: 'var(--muted)', fontSize: 11 }}>{idx + 1}</td>
+                <td style={{ ...tc, color: 'var(--muted)', fontSize: 12 }}>{idx + 1}</td>
                 <td style={{ ...tc, fontWeight: 600, maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.subject}</td>
                 <td style={{ ...tc, textAlign: 'center' }}>
                   {l.attachments.length > 0 ? <span style={{ fontSize: 14, cursor: 'default' }} title={l.attachments.map(a => a.name).join(', ')}>📎</span> : '—'}
                 </td>
                 <td style={tc}>{l.direction === 'Outgoing' ? l.createdByName : (l.senderName || '—')}</td>
-                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 11 }}>{l.referenceNo || '—'}</td>
-                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 11, whiteSpace: 'nowrap' }}>{l.date}</td>
+                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 12 }}>{l.referenceNo || '—'}</td>
+                <td style={{ ...tc, color: 'var(--text-sub)', fontSize: 12, whiteSpace: 'nowrap' }}>{l.date}</td>
                 <td style={{ ...tc, textAlign: 'center' }}>
-                  <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 9 }}>{l.priority}</span>
+                  <span className="badge" style={{ background: priorityColor(l.priority), color: '#fff', fontSize: 12 }}>{l.priority}</span>
                 </td>
                 <td style={{ ...tc, textAlign: 'center' }}>{statusBadge(l.status)}</td>
                 <td style={{ ...tc, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
                   <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
-                    <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px' }} onClick={() => onEdit(l.id)} title="تعديل"></button>
-                    <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px' }} onClick={() => printContent(`Letter: ${l.subject}`, `
+                    <Button size="sm" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => onEdit(l.id)} title="تعديل">✎</Button>
+                    <Button size="sm" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => printContent(`Letter: ${l.subject}`, `
                       <div class="section"><h3>Letter Details</h3>
                       <table><tr><td style="width:140px;font-weight:600">Letter No</td><td>${l.letterNo}</td></tr>
                       <tr><td style="font-weight:600">Date</td><td>${l.date}</td></tr>
@@ -1188,15 +1413,15 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
                       ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
                       ${l.attachments.length ? `<div class="section"><h3>Attachments (${l.attachments.length})</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
                       ${l.comments.length ? `<div class="section"><h3>Comments (${l.comments.length})</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
-                    `)} title="طباعة"></button>
+                    `)} title="طباعة">🖨</Button>
                     {l.status === 'Approved' && !l.sentDate && (
-                      <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => onMarkSent(l.id)} title="تعيين مرسل"></button>
+                      <Button size="sm" variant="success" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => onMarkSent(l.id)} title="تعيين مرسل">➤</Button>
                     )}
                     {isManager && l.status === 'Pending Manager Approval' && (
                       <>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => onApprove(l.id)} title="اعتماد"></button>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#A32A22', color: '#A32A22' }} onClick={() => onReject(l.id)} title="رفض"></button>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '3px 7px', borderColor: '#C46A35', color: '#C46A35' }} onClick={() => onReturn(l.id)} title="إعادة"></button>
+                        <Button size="sm" variant="success" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => onApprove(l.id)} title="اعتماد">✓</Button>
+                        <Button size="sm" variant="danger" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => onReject(l.id)} title="رفض">✕</Button>
+                        <Button size="sm" variant="accent" style={{ fontSize: 12, padding: '3px 7px' }} onClick={() => onReturn(l.id)} title="إعادة">↩</Button>
                       </>
                     )}
                   </div>
@@ -1208,26 +1433,23 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
           </div>
       </div>
 
-      {detailLetter && (
-        <div className="modal-overlay" onClick={() => setDetailLetter(null)}>
-          <div className="form-window" style={{ width: 560 }} onClick={e => e.stopPropagation()} dir="rtl">
-            <div className="form-head">
-              <div className="form-title">تفاصيل الخطاب — {detailLetter.letterNo}</div>
-              <button className="form-close" onClick={() => setDetailLetter(null)}>✕</button>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 13 }}>{detailLetter.letterNo}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 13 }}>{detailLetter.date}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 13 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>رقم المرجع</span><span style={{ fontSize: 13 }}>{detailLetter.referenceNo || '—'}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الأولوية</span><span>{statusBadge(detailLetter.priority)}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الحالة</span><span>{statusBadge(detailLetter.status)}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>من</span><span style={{ fontSize: 13 }}>{detailLetter.direction === 'Outgoing' ? detailLetter.createdByName : (detailLetter.senderName || '—')}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>الجهة</span><span style={{ fontSize: 13 }}>{detailLetter.senderDept || '—'}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>إلى</span><span style={{ fontSize: 13 }}>{detailLetter.recipient}</span></div>
-                {detailLetter.assignTo && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>مسند إلى</span><span style={{ fontSize: 13 }}>{detailLetter.assignTo}</span></div>}
-                {detailLetter.approvedBy && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>اعتمد من</span><span style={{ fontSize: 13 }}>{detailLetter.approvedBy} في {detailLetter.approvalDate}</span></div>}
-                {detailLetter.sentDate && <div><span style={{ fontWeight: 600, fontSize: 11, color: 'var(--text-sub)', display: 'block' }}>تاريخ الإرسال</span><span style={{ fontSize: 13 }}>{detailLetter.sentDate}</span></div>}
+      <Modal open={!!detailLetter} onClose={() => setDetailLetter(null)} title={`تفاصيل الخطاب — ${detailLetter?.letterNo ?? ''}`} size="lg" ariaLabel="Letter details">
+        {detailLetter && (<>
+          <div dir="rtl">
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 13 }}>{detailLetter.letterNo}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 13 }}>{detailLetter.date}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 13 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم المرجع</span><span style={{ fontSize: 13 }}>{detailLetter.referenceNo || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الأولوية</span><span>{statusBadge(detailLetter.priority)}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الحالة</span><span>{statusBadge(detailLetter.status)}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>من</span><span style={{ fontSize: 13 }}>{detailLetter.direction === 'Outgoing' ? detailLetter.createdByName : (detailLetter.senderName || '—')}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الجهة</span><span style={{ fontSize: 13 }}>{detailLetter.senderDept || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>إلى</span><span style={{ fontSize: 13 }}>{detailLetter.recipient}</span></div>
+                {detailLetter.assignTo && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>مسند إلى</span><span style={{ fontSize: 13 }}>{detailLetter.assignTo}</span></div>}
+                {detailLetter.approvedBy && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>اعتمد من</span><span style={{ fontSize: 13 }}>{detailLetter.approvedBy} في {detailLetter.approvalDate}</span></div>}
+                {detailLetter.sentDate && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>تاريخ الإرسال</span><span style={{ fontSize: 13 }}>{detailLetter.sentDate}</span></div>}
 
-              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12, paddingBottom: 8, borderBottom: '2px solid #005172', color: '#005172' }}>{detailLetter.subject}</div>
+              <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12, paddingBottom: 8, borderBottom: '2px solid var(--fac-primary)', color: 'var(--fac-primary)' }}>{detailLetter.subject}</div>
 
               {detailLetter.description && (
                 <div style={{ marginTop: 12 }}>
@@ -1247,7 +1469,7 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
                           <span style={{ fontSize: 12, color: 'var(--text-main)' }}>{a.name}</span>
                         </div>
                         {a.url && (
-                          <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration: 'none', fontSize: 10, padding: '4px 10px', background: '#005172', color: '#fff', borderRadius: 4 }}>فتح</a>
+                          <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration: 'none', fontSize: 12, padding: '4px 10px', background: 'var(--fac-primary)', color: '#fff', borderRadius: 6 }}>فتح</a>
                         )}
                       </div>
                     ))}
@@ -1260,17 +1482,16 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
                   <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>التعليقات ({detailLetter.comments.length})</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {detailLetter.comments.map(c => (
-                      <div key={c.id} style={{ fontSize: 11, color: 'var(--text-sub)', padding: '6px 10px', background: 'var(--row-hover)', borderRadius: 6 }}>
-                        <strong>{c.userName}</strong>: {c.text} <span style={{ color: 'var(--muted)', fontSize: 10 }}>{c.date}</span>
+                      <div key={c.id} style={{ fontSize: 12, color: 'var(--text-sub)', padding: '6px 10px', background: 'var(--row-hover)', borderRadius: 6 }}>
+                        <strong>{c.userName}</strong>: {c.text} <span style={{ color: 'var(--muted)', fontSize: 12 }}>{c.date}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+        </>)}
+      </Modal>
     </>
   );
 }
@@ -1317,9 +1538,9 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
           <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
           <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions">
-            <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
-            <button type="button" className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={(e) => handleSubmit(e, true)}> Save as Draft</button>
-            <button type="submit" className="btn-submit">Submit for Approval</button>
+            <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" style={{ borderColor: '#6B7280' }} onClick={(e) => handleSubmit(e, true)}> Save as Draft</Button>
+            <Button type="submit" variant="primary">Submit for Approval</Button>
           </div>
         </form>
       </div>
@@ -1370,7 +1591,7 @@ function IncomingLetterForm({ editLetter, onSave, onClose }: { editLetter?: Admi
           <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
           <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
           <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Receive Letter</button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Receive Letter</Button></div>
         </form>
       </div>
     </div>
@@ -1500,7 +1721,7 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
           <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
           <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
           <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editMeeting ? 'Update' : 'Schedule'} Meeting</button></div>
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">{editMeeting ? 'Update' : 'Schedule'} Meeting</Button></div>
         </form>
       </div>
     </div>
@@ -1508,7 +1729,7 @@ function MeetingForm({ editMeeting, onSave, onClose }: { editMeeting?: AdminMeet
 }
 
 /* ── Document Form ── */
-function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | null; onSave: (d: AdminDocument) => void; onClose: () => void }) {
+function DocumentForm({ editDoc, error, onSave, onClose }: { editDoc?: AdminDocument | null; error?: string; onSave: (d: AdminDocument) => void; onClose: () => void }) {
   const [name, setName] = useState(editDoc?.name || '');
   const [category, setCategory] = useState(editDoc?.category || 'Policies');
   const [desc, setDesc] = useState(editDoc?.description || '');
@@ -1520,11 +1741,12 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
     e.preventDefault();
     if (!name) return;
     const allFiles = [...files, ...filesB, ...filesC];
+    if (!allFiles.length) return;
     const f = allFiles[0];
     onSave({
       id: editDoc?.id || '', name: f?.name || name, type: f?.type || name.split('.').pop()?.toUpperCase() || 'PDF',
       category, uploadedBy: '', uploadDate: today(), size: f?.size || 0,
-      status: 'Draft', description: desc, tags: [],
+      status: 'Draft', description: desc, tags: [], attachments: allFiles.map(({ data, ...file }) => ({ ...file, url: data })),
     });
   };
 
@@ -1539,7 +1761,8 @@ function DocumentForm({ editDoc, onSave, onClose }: { editDoc?: AdminDocument | 
           <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#A85622"/>
           <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#A85622"/>
           <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
-          <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Upload</button></div>
+          {error && <p role="alert">{error}</p>}
+          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={files.length + filesB.length + filesC.length === 0}>Upload</Button></div>
         </form>
       </div>
     </div>
@@ -1606,19 +1829,19 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
           {selectedDate && <span style={{ fontWeight: 400, color: 'var(--text-sub)', marginLeft: 4 }}>({selectedMeetings.length})</span>}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 11 }}>
+          <select className="form-select" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ width: 140, padding: '5px 10px', fontSize: 12 }}>
             <option value="">All</option><option value="Scheduled">Scheduled</option><option value="Confirmed">Confirmed</option>
             <option value="In Progress">In Progress</option><option value="Completed">Completed</option>
             <option value="Minutes Pending">Minutes Pending</option><option value="Submitted">Submitted</option>
             <option value="Closed">Closed</option><option value="Cancelled">Cancelled</option>
           </select>
-          <button className="btn-sm" onClick={() => { const d = new Date(); setCalMonth(d.getMonth()); setCalYear(d.getFullYear()); setSelectedDate(null); }}>Today</button>
-          <button className="btn-sm" onClick={() => printContent('Meetings Calendar', `
+          <Button size="sm" onClick={() => { const d = new Date(); setCalMonth(d.getMonth()); setCalYear(d.getFullYear()); setSelectedDate(null); }}>Today</Button>
+          <Button size="sm" onClick={() => printContent('Meetings Calendar', `
             <table><thead><tr><th>Title</th><th>Date</th><th>Time</th><th>Location</th><th>Organizer</th><th>Participants</th><th>Status</th></tr></thead>
             <tbody>${visible.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time}</td><td>${m.location}</td><td>${m.organizer}</td><td>${m.participants.length}</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>`).join('')}</tbody></table>
             <div class="section"><h3>Summary</h3><p style="font-size:13px">Total: ${visible.length} · Upcoming: ${visible.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${visible.filter(m => m.status === 'Completed').length} · Cancelled: ${visible.filter(m => m.status === 'Cancelled').length}</p></div>
-          `)}></button>
-          <button className="btn-primary" onClick={onAdd}>+ Schedule</button>
+          `)}>Print</Button>
+          <Button variant="primary" onClick={onAdd}>+ Schedule</Button>
         </div>
       </div>
 
@@ -1626,12 +1849,12 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
         {/* Mini Calendar Grid */}
         <div style={{ flex: '0 0 340px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <button className="btn-sm" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }}></button>
+            <Button size="sm" icon="chev" style={{ transform: 'rotate(90deg)' }} aria-label="Previous month" onClick={() => { if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else setCalMonth(calMonth - 1); }}>‹</Button>
             <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>{monthNames[calMonth]} {calYear}</span>
-            <button className="btn-sm" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }}></button>
+            <Button size="sm" aria-label="Next month" onClick={() => { if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else setCalMonth(calMonth + 1); }}>›</Button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 2, marginBottom: 2 }}>
-            {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:9, fontWeight:700, color:'var(--text-sub)', padding:'4px 0', textTransform:'uppercase' }}>{d}</div>)}
+            {dayLabels.map(d => <div key={d} style={{ textAlign:'center', fontSize:12, fontWeight:700, color:'var(--text-sub)', padding:'4px 0', textTransform:'uppercase' }}>{d}</div>)}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1 }}>
             {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
@@ -1643,7 +1866,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
               const ms = meetingDates.get(dateStr) || [];
               return (
                 <div key={day} onClick={() => setSelectedDate(isSel ? null : dateStr)} style={{
-                  textAlign:'center', padding:'6px 0', cursor:'pointer', borderRadius:8,
+                  textAlign:'center', padding:'6px 0', cursor:'pointer', borderRadius:10,
                   fontSize: 12, fontWeight: isToday ? 800 : 500,
                   background: isSel ? '#005172' : isToday ? '#F0EED8' : 'transparent',
                   color: isSel ? '#fff' : 'var(--text-main)',
@@ -1653,7 +1876,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                   {ms.length > 0 && (
                     <div style={{ display:'flex', justifyContent:'center', gap: 1, marginTop: 2 }}>
                       {ms.slice(0,3).map(x => <div key={x.id} style={{ width:5, height:5, borderRadius:'50%', background:getStatusColor(x.status), display:'inline-block' }} />)}
-                      {ms.length > 3 && <span style={{ fontSize:7, color:'var(--text-sub)' }}>+</span>}
+                      {ms.length > 3 && <span style={{ fontSize:12, color:'var(--text-sub)' }}>+</span>}
                     </div>
                   )}
                 </div>
@@ -1669,7 +1892,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
               {selectedDate ? ` ${selectedDate}` : fallbackAll ? 'All Meetings' : ` ${monthNames[calMonth]}`}
             </div>
             {fallbackAll && (
-              <div style={{ padding:'8px 12px 2px', fontSize:10, color:'var(--muted)' }}>
+              <div style={{ padding:'8px 12px 2px', fontSize:12, color:'var(--muted)' }}>
                 No meetings in {monthNames[calMonth]} — showing all {displayMeetings.length}, most recent first
               </div>
             )}
@@ -1678,13 +1901,13 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                 {selectedDate ? 'No meetings on this date' : 'No meetings this month'}
               </div>
             ) : displayMeetings.map(m => (
-              <div key={m.id} onClick={() => setDetailMeeting(m)} style={{ cursor:'pointer', padding:10, borderRadius:8, marginBottom:8, background:'var(--row-hover)', border:'1px solid var(--border)', borderLeft:`3px solid ${getStatusColor(m.status)}` }}>
+              <div key={m.id} onClick={() => setDetailMeeting(m)} style={{ cursor:'pointer', padding:10, borderRadius:10, marginBottom:8, background:'var(--row-hover)', border:'1px solid var(--border)', borderLeft:`3px solid ${getStatusColor(m.status)}` }}>
                 <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:4 }}>
                   <div><span style={{ fontSize:12, fontWeight:700, color:'var(--text-main)' }}>{m.title}</span></div>
                   <div style={{ display:'flex', gap:4, alignItems:'center' }}>
                     {statusBadge(m.status)}
-                    {isAdmin && <button className="btn-sm" style={{ fontSize:9, padding:'2px 6px' }} onClick={(e) => { e.stopPropagation(); onEdit(m.id); }}></button>}
-                    <button className="btn-sm" style={{ fontSize:9, padding:'2px 6px' }}
+                    {isAdmin && <Button size="sm" style={{ fontSize:12, padding:'2px 6px' }} title="Edit" onClick={(e) => { e.stopPropagation(); onEdit(m.id); }}>✎</Button>}
+                    <Button size="sm" style={{ fontSize:12, padding:'2px 6px' }}
                       onClick={(e) => { e.stopPropagation(); printContent(`Meeting: ${m.title}`, `
                         <div class="section"><h3>Meeting Details</h3>
                         <table><tr><td style="width:140px;font-weight:600">Title</td><td>${m.title}</td></tr>
@@ -1702,13 +1925,13 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                         <tr><td style="font-weight:600">Recurrence</td><td>${m.recurrence || 'None'}</td></tr></table></div>
                         ${m.agenda ? `<div class="section"><h3>Agenda</h3><p style="font-size:13px;white-space:pre-line">${m.agenda}</p></div>` : ''}
                         ${m.attendance.length ? `<div class="section"><h3>Attendance</h3><p style="font-size:13px">${m.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ')}</p></div>` : ''}
-                      `); }}></button>
+                      `); }}>🖨</Button>
                   </div>
                 </div>
-                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}> {m.date} ·  {m.time.slice(0,5)} ·  {m.meetingType === 'Online' ? (m.onlineLink || m.location) : m.location}</div>
-                <div style={{ fontSize:10, color:'var(--text-sub)', marginBottom:2 }}> {m.organizer} ·  {m.participants.length} participants ·  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 8, padding: '1px 6px' }}>{m.priority || 'Medium'}</span></div>
-                {m.agenda && <div style={{ fontSize:10, color:'var(--text-sub)', marginTop:4, lineHeight:1.4, whiteSpace:'pre-line' }}> {m.agenda.split('\n').slice(0,3).join(' · ')}</div>}
-                <div style={{ fontSize:10, color:'var(--muted)', marginTop:4 }}> {m.attendance.length}/{m.participants.length} attended{m.reminderSent && ' ·  Reminder sent'}{m.recurrence && m.recurrence !== 'None' ? ` ·  Repeats: ${m.recurrence}` : ''}</div>
+                <div style={{ fontSize:12, color:'var(--text-sub)', marginBottom:2 }}> {m.date} ·  {m.time.slice(0,5)} ·  {m.meetingType === 'Online' ? (m.onlineLink || m.location) : m.location}</div>
+                <div style={{ fontSize:12, color:'var(--text-sub)', marginBottom:2 }}> {m.organizer} ·  {m.participants.length} participants ·  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 12, padding: '1px 6px' }}>{m.priority || 'Medium'}</span></div>
+                {m.agenda && <div style={{ fontSize:12, color:'var(--text-sub)', marginTop:4, lineHeight:1.4, whiteSpace:'pre-line' }}> {m.agenda.split('\n').slice(0,3).join(' · ')}</div>}
+                <div style={{ fontSize:12, color:'var(--muted)', marginTop:4 }}> {m.attendance.length}/{m.participants.length} attended{m.reminderSent && ' ·  Reminder sent'}{m.recurrence && m.recurrence !== 'None' ? ` ·  Repeats: ${m.recurrence}` : ''}</div>
               </div>
             ))}
           </div>
@@ -1730,7 +1953,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.time || '—'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Type</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType || 'Internal'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Location</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType === 'Online' ? (detailMeeting.onlineLink || '—') : (detailMeeting.location || '—')}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Priority</td><td style={{ padding:'6px 10px', fontSize:13 }}><span className="badge" style={{ background: priorityColor(detailMeeting.priority || 'Medium'), color: '#fff', fontSize: 9 }}>{detailMeeting.priority || 'Medium'}</span></td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Priority</td><td style={{ padding:'6px 10px', fontSize:13 }}><span className="badge" style={{ background: priorityColor(detailMeeting.priority || 'Medium'), color: '#fff', fontSize: 12 }}>{detailMeeting.priority || 'Medium'}</span></td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Organizer</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.organizer || '—'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Status</td><td style={{ padding:'6px 10px' }}>{statusBadge(detailMeeting.status)}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Participants</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.participants.length ? detailMeeting.participants.join(', ') : '—'}</td></tr>
@@ -1738,8 +1961,8 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Department</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.department || 'Administration'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Reminder</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Recurrence</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.recurrence || 'None'}</td></tr>
-                  {detailMeeting.refNo && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>MoM Ref</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.refNo}{detailMeeting.chairperson ? <> · Chair: {detailMeeting.chairperson}</> : null}{detailMeeting.endTime ? <> · Ends {detailMeeting.endTime}</> : null}{detailMeeting.confidential ? <> · <span className="badge badge-red" style={{ fontSize: 9 }}>Confidential</span></> : null}</td></tr>}
-                  {detailMeeting.mom && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Minutes Status</td><td style={{ padding:'6px 10px' }}><span className={`badge ${detailMeeting.mom.status === 'Approved' || detailMeeting.mom.status === 'Finalized' ? 'badge-green' : detailMeeting.mom.status === 'Submitted for Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 9 }}>{detailMeeting.mom.status}</span></td></tr>}
+                  {detailMeeting.refNo && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>MoM Ref</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.refNo}{detailMeeting.chairperson ? <> · Chair: {detailMeeting.chairperson}</> : null}{detailMeeting.endTime ? <> · Ends {detailMeeting.endTime}</> : null}{detailMeeting.confidential ? <> · <span className="badge badge-red" style={{ fontSize: 12 }}>Confidential</span></> : null}</td></tr>}
+                  {detailMeeting.mom && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Minutes Status</td><td style={{ padding:'6px 10px' }}><span className={`badge ${detailMeeting.mom.status === 'Approved' || detailMeeting.mom.status === 'Finalized' ? 'badge-green' : detailMeeting.mom.status === 'Submitted for Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{detailMeeting.mom.status}</span></td></tr>}
                 </tbody>
               </table>
               {detailMeeting.agenda && (
@@ -1755,16 +1978,16 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                 </div>
               )}
               {['Completed','Minutes Pending','Submitted','Closed'].includes(detailMeeting.status) && (detailMeeting.minutes || detailMeeting.attachments.length > 0) && (
-                <div style={{ marginTop: 12, padding: 10, background: '#F8FAFB', borderRadius: 8, border: '1px solid var(--border)' }}>
-                  <div style={{ fontWeight:700, fontSize:12, marginBottom:6, color: '#005172' }}> Meeting Minutes</div>
+                <div style={{ marginTop: 12, padding: 10, background: '#F8FAFB', borderRadius: 10, border: '1px solid var(--border)' }}>
+                  <div style={{ fontWeight:700, fontSize:12, marginBottom:6, color: 'var(--fac-primary)' }}> Meeting Minutes</div>
                   {detailMeeting.attachments.length > 0 && (
                     <div style={{ marginBottom: detailMeeting.minutes ? 8 : 0 }}>
-                      <div style={{ fontWeight:600, fontSize:11, marginBottom:4, color:'var(--text-sub)' }}>Attachments ({detailMeeting.attachments.length})</div>
+                      <div style={{ fontWeight:600, fontSize:12, marginBottom:4, color:'var(--text-sub)' }}>Attachments ({detailMeeting.attachments.length})</div>
                       <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
                         {detailMeeting.attachments.map((a, i) => (
                           <div key={i} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'6px 10px', background:'var(--card)', borderRadius:6, border:'1px solid var(--border)' }}>
                             <span style={{ fontSize:12 }}>{a.name}</span>
-                            <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration:'none', fontSize:10, padding:'4px 10px', background:'#005172', color:'#fff', borderRadius:4 }}>Open</a>
+                            <a href={a.url} target="_blank" rel="noopener noreferrer" className="btn-sm" style={{ textDecoration:'none', fontSize:12, padding:'4px 10px', background: 'var(--fac-primary)', color:'#fff', borderRadius:6 }}>Open</a>
                           </div>
                         ))}
                       </div>
@@ -1772,23 +1995,22 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                   )}
                   {detailMeeting.minutes && (
                     <div>
-                      <div style={{ fontWeight:600, fontSize:11, marginBottom:4, color:'var(--text-sub)' }}>Minutes Text</div>
+                      <div style={{ fontWeight:600, fontSize:12, marginBottom:4, color:'var(--text-sub)' }}>Minutes Text</div>
                       <div style={{ fontSize:12, color:'var(--text-main)', whiteSpace:'pre-line', lineHeight:1.5, padding:'8px 10px', background:'var(--card)', borderRadius:6, maxHeight:180, overflow:'auto' }}>{detailMeeting.minutes}</div>
                     </div>
                   )}
                 </div>
               )}
               <div className="form-actions" style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={() => {
+                <Button type="button" variant="primary" style={{ fontSize: 12 }} onClick={() => {
                   setMinutesEdit(detailMeeting);
-                }}>📝 Minutes of Meeting</button>
+                }}>📝 Minutes of Meeting</Button>
                 {isAdmin && (statusFlow[detailMeeting.status] || []).map(nextStatus => (
-                  <button key={nextStatus} type="button" className="btn-sm" style={{
-                    fontSize: 10, borderColor: nextStatus === 'Cancelled' ? '#A32A22' : '#005172',
-                    color: nextStatus === 'Cancelled' ? '#A32A22' : '#005172',
+                  <Button key={nextStatus} type="button" size="sm" variant={nextStatus === 'Cancelled' ? 'danger' : 'primary'} style={{
+                    fontSize: 12,
                   }} onClick={() => { onStatusChange(detailMeeting.id, nextStatus); setDetailMeeting(null); }}>
                     → {nextStatus}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -1838,16 +2060,16 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input className="form-input" style={{ width: 200, padding: '5px 10px', fontSize: 11 }} placeholder="Search title or date..." value={search} onChange={e => setSearch(e.target.value)} />
-        <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 11 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <input className="form-input" style={{ width: 200, padding: '5px 10px', fontSize: 12 }} placeholder="Search title or date..." value={search} onChange={e => setSearch(e.target.value)} />
+        <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 12 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           <option value="">All Status</option>
           {statusOptions.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 11 }} value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
+        <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 12 }} value={deptFilter} onChange={e => setDeptFilter(e.target.value)}>
           <option value="">All Departments</option>
           {ORG_DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
         </select>
-        <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>{filtered.length} meetings</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{filtered.length} meetings</span>
       </div>
 
       {filtered.length === 0 ? (
@@ -1860,15 +2082,15 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{m.title}</div>
-                  <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{m.date} · {m.time.slice(0,5)} · {m.organizer || '—'} · {m.department || 'Administration'}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{m.date} · {m.time.slice(0,5)} · {m.organizer || '—'} · {m.department || 'Administration'}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   {statusBadge(m.status)}
-                  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 8 }}>{m.priority || 'Medium'}</span>
+                  <span className="badge" style={{ background: priorityColor(m.priority || 'Medium'), color: '#fff', fontSize: 12 }}>{m.priority || 'Medium'}</span>
                 </div>
               </div>
               {m.history && m.history.length > 0 && (
-                <div style={{ marginTop: 6, fontSize: 10, color: 'var(--muted)' }}>
+                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
                   Last: {m.history[m.history.length - 1].action} — {m.history[m.history.length - 1].date}
                 </div>
               )}
@@ -1884,11 +2106,11 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
             <div className="form-body">
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <tbody>
-                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)', width: 120 }}>Date</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.date}</td></tr>
-                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Time</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.time || '—'}</td></tr>
-                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Status</td><td style={{ padding: '4px 8px' }}>{statusBadge(viewDetail.status)}</td></tr>
-                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Priority</td><td style={{ padding: '4px 8px' }}><span className="badge" style={{ background: priorityColor(viewDetail.priority || 'Medium'), color: '#fff', fontSize: 9 }}>{viewDetail.priority || 'Medium'}</span></td></tr>
-                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 11, color: 'var(--text-sub)' }}>Organizer</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.organizer || '—'}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 12, color: 'var(--text-sub)', width: 120 }}>Date</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.date}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 12, color: 'var(--text-sub)' }}>Time</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.time || '—'}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 12, color: 'var(--text-sub)' }}>Status</td><td style={{ padding: '4px 8px' }}>{statusBadge(viewDetail.status)}</td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 12, color: 'var(--text-sub)' }}>Priority</td><td style={{ padding: '4px 8px' }}><span className="badge" style={{ background: priorityColor(viewDetail.priority || 'Medium'), color: '#fff', fontSize: 12 }}>{viewDetail.priority || 'Medium'}</span></td></tr>
+                  <tr><td style={{ fontWeight: 600, padding: '4px 8px', fontSize: 12, color: 'var(--text-sub)' }}>Organizer</td><td style={{ padding: '4px 8px', fontSize: 12 }}>{viewDetail.organizer || '—'}</td></tr>
                 </tbody>
               </table>
               {viewDetail.history && viewDetail.history.length > 0 && (
@@ -1896,8 +2118,8 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
                   <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 6 }}>History</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 200, overflow: 'auto' }}>
                     {viewDetail.history.map((h, i) => (
-                      <div key={i} style={{ fontSize: 11, color: 'var(--text-sub)', padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 4 }}>
-                        <span style={{ fontWeight: 600 }}>{h.action}</span> — {h.user} <span style={{ color: 'var(--muted)', fontSize: 10 }}>{h.date}</span>
+                      <div key={i} style={{ fontSize: 12, color: 'var(--text-sub)', padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>
+                        <span style={{ fontWeight: 600 }}>{h.action}</span> — {h.user} <span style={{ color: 'var(--muted)', fontSize: 12 }}>{h.date}</span>
                       </div>
                     ))}
                   </div>
@@ -1910,12 +2132,12 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
                 </div>
               )}
               <div className="form-actions" style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button className="btn-cancel" onClick={() => setViewDetail(null)}>Close</button>
+                <Button variant="secondary" onClick={() => setViewDetail(null)}>Close</Button>
                 {onSaveMoM && (
-                  <button type="button" className="btn-submit" style={{ fontSize: 11 }} onClick={() => {
+                  <Button type="button" variant="primary" style={{ fontSize: 12 }} onClick={() => {
                     setMinutesEdit(viewDetail);
                     setViewDetail(null);
-                  }}>📝 Minutes of Meeting</button>
+                  }}>📝 Minutes of Meeting</Button>
                 )}
               </div>
             </div>
@@ -2042,45 +2264,45 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <div className="section-label" style={{ margin: 0 }}>Action Items ({actionItems.length})</div>
-          {overdueItems.length > 0 && <span style={{ fontSize: 11, color: '#A32A22', fontWeight: 600 }}> ⏰ {overdueItems.length} overdue</span>}
+          {overdueItems.length > 0 && <span style={{ fontSize: 12, color: 'var(--fac-danger)', fontWeight: 600 }}> ⏰ {overdueItems.length} overdue</span>}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <input className="form-input" style={{ width: 150, padding: '5px 10px', fontSize: 11 }} placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
-          <select className="form-select" style={{ width: 120, padding: '5px 10px', fontSize: 11 }} value={filter} onChange={e => setFilter(e.target.value)}>
+          <input className="form-input" style={{ width: 150, padding: '5px 10px', fontSize: 12 }} placeholder="Search…" value={search} onChange={e => setSearch(e.target.value)} />
+          <select className="form-select" style={{ width: 120, padding: '5px 10px', fontSize: 12 }} value={filter} onChange={e => setFilter(e.target.value)}>
             <option value="">All Status</option>
             {['Pending', 'In Progress', 'On Hold', 'Completed', 'Cancelled', 'Overdue'].map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 11 }} value={assigneeFilter} onChange={e => setAssigneeFilter(e.target.value)}>
+          <select className="form-select" style={{ width: 140, padding: '5px 10px', fontSize: 12 }} value={assigneeFilter} onChange={e => setAssigneeFilter(e.target.value)}>
             <option value="">All Assignees</option>
             {assigneeOptions.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
-          <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 11 }} value={meetingFilter} onChange={e => setMeetingFilter(e.target.value)}>
+          <select className="form-select" style={{ width: 160, padding: '5px 10px', fontSize: 12 }} value={meetingFilter} onChange={e => setMeetingFilter(e.target.value)}>
             <option value="">All Meetings</option>
             {meetings.map(m => <option key={m.id} value={m.id}>{m.refNo ? `{m.refNo} · ` : ''}{m.title}</option>)}
           </select>
-          {isAdmin && <button className="btn-primary" onClick={openNew}>+ New Item</button>}
+          {isAdmin && <Button variant="primary" onClick={openNew}>+ New Item</Button>}
         </div>
       </div>
 
       {/* Stats cards */}
-      <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 16 }}>
-        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #D4A017' }}>
-          <div data-metric-value className="stat-val" style={{ color: '#D4A017' }}>{pendingItems.length}</div>
-          <div data-metric-label className="stat-lbl">Pending</div>
-        </DashboardMetric>
-        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #005172' }}>
-          <div data-metric-value className="stat-val" style={{ color: '#005172' }}>{inProgressItems.length}</div>
-          <div data-metric-label className="stat-lbl">In Progress</div>
-        </DashboardMetric>
-        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #2E6B4F' }}>
-          <div data-metric-value className="stat-val" style={{ color: '#2E6B4F' }}>{completedItems.length}</div>
-          <div data-metric-label className="stat-lbl">Completed</div>
-        </DashboardMetric>
-        <DashboardMetric className="stat-tile" style={{ borderTop: '3px solid #A32A22' }}>
-          <div data-metric-value className="stat-val" style={{ color: '#A32A22' }}>{overdueItems.length}</div>
-          <div data-metric-label className="stat-lbl">Overdue</div>
-        </DashboardMetric>
-      </DashboardMetricGrid>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <div className="kp" style={{ borderTopColor: 'var(--fac-primary)', borderTopStyle: 'solid', borderTopWidth: '4px', flex: '1 1 150px' }}>
+          <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fac-primary)', letterSpacing: '0', marginTop: 2 }}>{pendingItems.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--fac-text)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Pending</div>
+        </div>
+        <div className="kp" style={{ borderTopColor: '#4B471A', borderTopStyle: 'solid', borderTopWidth: '4px', flex: '1 1 150px' }}>
+          <div style={{ fontSize: 28, fontWeight: 800, color: '#4B471A', letterSpacing: '0', marginTop: 2 }}>{inProgressItems.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--fac-text)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>In Progress</div>
+        </div>
+        <div className="kp" style={{ borderTopColor: 'var(--fac-accent)', borderTopStyle: 'solid', borderTopWidth: '4px', flex: '1 1 150px' }}>
+          <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fac-accent)', letterSpacing: '0', marginTop: 2 }}>{completedItems.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--fac-text)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Completed</div>
+        </div>
+        <div className="kp" style={{ borderTopColor: 'var(--fac-accent)', borderTopStyle: 'solid', borderTopWidth: '4px', flex: '1 1 150px' }}>
+          <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--fac-accent)', letterSpacing: '0', marginTop: 2 }}>{overdueItems.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--fac-text)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Overdue</div>
+        </div>
+      </div>
 
       {filteredItems.length === 0 ? (
         <div className="placeholder"><div className="ph-title">No action items</div></div>
@@ -2097,12 +2319,12 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{a.description}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                       {a.id} · Assigned to: {a.assignee}
                       {a.startDate && <> · Start: {a.startDate}</>} · Due: {a.dueDate}
-                      {isOverdue && a.status !== 'Completed' && <span style={{ color: '#A32A22', fontWeight: 600 }}> (OVERDUE)</span>}
+                      {isOverdue && a.status !== 'Completed' && <span style={{ color: 'var(--fac-danger)', fontWeight: 600 }}> (OVERDUE)</span>}
                     </div>
-                    {meeting && <div style={{ fontSize: 10, color: 'var(--muted)' }}>From: {meeting.refNo ? `{meeting.refNo} — ` : ''}{meeting.title}</div>}
+                    {meeting && <div style={{ fontSize: 12, color: 'var(--muted)' }}>From: {meeting.refNo ? `{meeting.refNo} — ` : ''}{meeting.title}</div>}
                     {a.progress != null && (
                       <div style={{ marginTop: 4, maxWidth: 220 }}>
                         <div style={{ height: 4, background: 'var(--border)', borderRadius: 2 }}>
@@ -2110,18 +2332,18 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
                         </div>
                       </div>
                     )}
-                    {(a.remarks || a.notes) && <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>{a.remarks || a.notes}</div>}
-                    {a.completedAt && <div style={{ fontSize: 10, color: '#2E6B4F', marginTop: 2 }}>✓ Completed on {a.completedAt}</div>}
+                    {(a.remarks || a.notes) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{a.remarks || a.notes}</div>}
+                    {a.completedAt && <div style={{ fontSize: 12, color: '#2E6B4F', marginTop: 2 }}>✓ Completed on {a.completedAt}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
-                    <span className="badge" style={{ background: priorityColor(a.priority), color: '#fff', fontSize: 8 }}>{a.priority}</span>
-                    <span className={`badge {statusBadgeCl(a.status)}`} style={{ fontSize: 9 }}>{a.status}</span>
+                    <span className="badge" style={{ background: priorityColor(a.priority), color: '#fff', fontSize: 12 }}>{a.priority}</span>
+                    <span className={`badge {statusBadgeCl(a.status)}`} style={{ fontSize: 12 }}>{a.status}</span>
                     {isAdmin && a.status !== 'Completed' && (
                       <>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px' }} onClick={() => openEdit(a)} title="Edit">✎</button>
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#D4A017', color: '#8A5F00' }} onClick={() => remindDue(a)} title="Send reminder">🔔</button>
-                        {a.status === 'Pending' && <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#005172', color: '#005172' }} onClick={() => markInProgress(a.id)}>Start</button>}
-                        <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => markComplete(a.id)}>Done</button>
+                        <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => openEdit(a)} title="Edit">✎</Button>
+                        <Button size="sm" variant="accent" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => remindDue(a)} title="Send reminder">🔔</Button>
+                        {a.status === 'Pending' && <Button size="sm" variant="primary" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => markInProgress(a.id)}>Start</Button>}
+                        <Button size="sm" variant="success" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => markComplete(a.id)}>Done</Button>
                       </>
                     )}
                   </div>
@@ -2166,7 +2388,7 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
               </div>
               <div className="form-group"><label className="form-label">Remarks</label><textarea className="form-input" value={remarks} onChange={e => setRemarks(e.target.value)} rows={2} /></div>
               <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" value={notes} onChange={e => setNotes(e.target.value)} rows={2} /></div>
-              <div className="form-actions"><button type="button" className="btn-cancel" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="btn-submit">{editId ? 'Update' : 'Create'} Item</button></div>
+              <div className="form-actions"><Button type="button" variant="secondary" onClick={() => setShowForm(false)}>Cancel</Button><Button type="submit" variant="primary">{editId ? 'Update' : 'Create'} Item</Button></div>
             </form>
           </div>
         </div>

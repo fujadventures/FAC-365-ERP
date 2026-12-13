@@ -30,6 +30,7 @@ const S = {
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Manager Dashboard', labelAr: 'لوحة التحكم', icon: S.dash, color: '#005172', group: 'main' },
   { id: 'administration', label: 'Administration', labelAr: 'الإدارة', icon: S.admin, color: '#4D5F64', group: 'main' },
+
   { id: 'strategy', label: 'Strategy & Innovation', labelAr: 'الاستراتيجية', icon: S.strategy, color: '#0A3E56', group: 'main' },
   { id: 'finance', label: 'Finance & Accounts', labelAr: 'المالية والحسابات', icon: S.finance, color: '#A85622', group: 'main' },
   { id: 'hr', label: 'Human Resources', labelAr: 'الموارد البشرية', icon: S.hr, color: '#2E6B4F', group: 'main', children: [
@@ -139,13 +140,11 @@ export const NAV_ITEMS: NavItem[] = [
     { id: 'projects-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.projects, group: 'main' },
   ] },
   { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#006B97', group: 'main' },
-  { id: 'adventure', label: 'Adventure Equipment', labelAr: 'معدات المغامرات', icon: S.adv, color: '#C46A35', group: 'main' },
   { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: S.requests, color: '#006B97', group: 'system' },
   { id: 'employee-strategy', label: 'My Strategy', labelAr: 'استراتيجيتي', icon: S.emp, color: '#0A3E56', group: 'system' },
   { id: 'designers', label: 'Design Studio', labelAr: 'استوديو التصميم', icon: S.design, color: '#0A3E56', group: 'system' },
   { id: 'photographers', label: 'Photography Unit', labelAr: 'وحدة التصوير', icon: S.photo, color: '#006B97', group: 'system' },
   { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#13262D', group: 'system' },
-  { id: 'work-report', label: 'Work Reports', labelAr: 'تقارير العمل', icon: S.report, color: '#006B97', group: 'system' },
   { id: 'my-work-reports', label: 'My Work Reports', labelAr: 'تقاريري', icon: S.report, color: '#005172', group: 'system' },
   { id: 'my-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.budget, color: '#A85622', group: 'system' },
   { id: 'employee-grievances', label: 'Employee Grievances', labelAr: 'تظلمات الموظفين', icon: S.requests, color: '#005172', group: 'system' },
@@ -162,7 +161,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'help-desk', label: 'Help Desk', labelAr: 'مكتب المساعدة', icon: S.services, color: '#4D5F64', group: 'system' },
   { id: 'document-management', label: 'Documents', labelAr: 'إدارة المستندات', icon: S.requests, color: '#006B97', group: 'system' },
   { id: 'official-letters', label: 'Official Letters', labelAr: 'الرسائل الرسمية', icon: S.admin, color: '#A32A22', group: 'system' },
-  { id: 'notifications-center', label: 'Notifications Center', labelAr: 'مركز الإشعارات', icon: S.mkt, color: '#7A3B15', group: 'system' },
   { id: 'approvals-inbox', label: 'My Approvals', labelAr: 'موافقاتي', icon: S.requests, color: '#005172', group: 'system' },
   { id: 'admin-panel', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#005172', group: 'system' },
   { id: 'vat', label: 'VAT Compliance', labelAr: 'الامتثال لضريبة القيمة المضافة', icon: S.finance, color: '#A85622', group: 'system' },
@@ -221,7 +219,6 @@ export const DEPT_TO_MODULE: Record<string, string> = {
   Exploration: 'exploration',
   Services: 'services',
   Support: 'support',
-  'Adventure Equipment': 'adventure',
   Permits: 'services',
   Rangers: 'destination',
   Management: 'administration',
@@ -245,7 +242,7 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 // never sees another department's module door. Company-wide reporting stays
 // with Manager / Super Admin.
 const EMPLOYEE_BASE_MODULES = [
-  'dashboard', 'requests', 'employee-strategy', 'kpi', 'work-report',
+  'dashboard', 'requests', 'employee-strategy', 'kpi',
   'my-work-reports', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
 ];
 
@@ -321,12 +318,10 @@ export const MODULE_LABELS: Record<string, string> = {
   it: 'IT',
   requests: 'Requests',
   services: 'Services Portal',
-  adventure: 'Adventure Equipment',
   admin: 'Admin',
   'employee-strategy': 'My Strategy',
   kpi: 'KPI Management',
   planner: 'My To-Do & Planner',
-  'work-report': 'Work Reports',
   'my-work-reports': 'My Work Reports',
   reports: 'Reports',
   procurement: 'Procurement',

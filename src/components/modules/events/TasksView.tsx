@@ -118,7 +118,7 @@ export default function TasksView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Tasks & Run Sheets</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Work breakdown, deadlines and the operational run sheet of the event day.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Work breakdown, deadlines and the operational run sheet of the event day.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -181,26 +181,26 @@ export default function TasksView() {
                   const late = t.dueDate && t.dueDate < today() && !['Completed', 'Cancelled'].includes(t.status);
                   return (
                     <tr key={t.id} style={{ background: late ? 'rgba(184,48,48,0.05)' : undefined }}>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{t.title}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{t.team || '—'}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{t.title}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.team || '—'}</div></td>
                       <td style={tdStyle}>{eventTitle(t.eventId)}</td>
                       <td style={tdStyle}>{t.assignee || '—'}</td>
                       <td style={tdStyle}><EvBadge s={t.priority || 'Medium'} /></td>
-                      <td style={tdStyle}>{t.dueDate || '—'}{late ? <span style={{ color: '#A32A22', fontSize: 9.5 }}> · {daysUntil(t.dueDate)}d</span> : null}</td>
+                      <td style={tdStyle}>{t.dueDate || '—'}{late ? <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}> · {daysUntil(t.dueDate)}d</span> : null}</td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                           <div style={{ width: 52, height: 6, background: 'var(--input-bg)', borderRadius: 3, overflow: 'hidden' }}>
                             <div style={{ width: `${Number(t.progress) || 0}%`, height: '100%', background: t.status === 'Completed' ? '#1F6E43' : '#005172' }} />
                           </div>
-                          <span style={{ fontSize: 10 }}>{Number(t.progress) || 0}%</span>
+                          <span style={{ fontSize: 12 }}>{Number(t.progress) || 0}%</span>
                         </div>
                       </td>
                       <td style={tdStyle}><EvBadge s={t.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          {t.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => advanceTask(t, 'Completed')}>Done</button>}
-                          {t.status === 'Not Started' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => advanceTask(t, 'In Progress')}>Start</button>}
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingTask(t as unknown as Record<string, unknown>)}>Edit</button>
-                          {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => removeTask(t)}>Delete</button>}
+                          {t.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => advanceTask(t, 'Completed')}>Done</button>}
+                          {t.status === 'Not Started' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => advanceTask(t, 'In Progress')}>Start</button>}
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingTask(t as unknown as Record<string, unknown>)}>Edit</button>
+                          {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => removeTask(t)}>Delete</button>}
                         </div>
                       </td>
                     </tr>
@@ -231,14 +231,14 @@ export default function TasksView() {
                     <tr key={s.id}>
                       <td style={tdStyle}>{s.date}</td>
                       <td style={tdStyle}>{s.startTime}–{s.endTime}</td>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{s.activity}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.preparationInstructions || ''}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{s.activity}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.preparationInstructions || ''}</div></td>
                       <td style={tdStyle}>{eventTitle(s.eventId)}</td>
                       <td style={tdStyle}>{s.location || '—'}</td>
-                      <td style={tdStyle}>{s.responsible || '—'}<div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.supportingTeam || ''}</div></td>
+                      <td style={tdStyle}>{s.responsible || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.supportingTeam || ''}</div></td>
                       <td style={tdStyle}>{s.requiredEquipment || '—'}</td>
                       <td style={tdStyle}><EvBadge s={s.status} /></td>
                       <td style={tdStyle}>{s.version}</td>
-                      <td style={tdStyle}><button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingSheet(s as unknown as Record<string, unknown>)}>Edit</button></td>
+                      <td style={tdStyle}><button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingSheet(s as unknown as Record<string, unknown>)}>Edit</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -247,7 +247,7 @@ export default function TasksView() {
           </div>
           <div style={{ marginTop: 10 }}>
             <Panel title="Run sheet notes">
-              <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                 Emergency contact and version history are stored per activity. Use the event selector to filter to a single event before printing.
               </div>
             </Panel>

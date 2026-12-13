@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { isFinancePostingLocked } from '@/lib/finance-close';
+import {authenticateFinance as authenticate,authenticateFinanceCsrf as authenticateCsrf} from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { round2 } from '@/lib/accounting';
 import {
@@ -55,7 +56,7 @@ function runDepreciation(db: SqlJsDatabase, periodStart: string, periodEnd: stri
   return computed;
 }
 
-function executeRun(db: SqlJsDatabase, periodStart: string, periodEnd: string, assetIds?: string[]) {
+function executeRun(db: SqlJsDatabase, periodStart: string, periodEnd: string, assetIds?: string[], createdBy = 'system') {
   const computed = runDepreciation(db, periodStart, periodEnd, assetIds);
   if (!computed.length) return null;
 
@@ -71,7 +72,7 @@ function executeRun(db: SqlJsDatabase, periodStart: string, periodEnd: string, a
     totalDepreciation: 0,
     status: 'Draft',
     journalEntryId: '',
-    createdBy: 'system',
+    createdBy: createdBy,
     createdAt: now,
   };
 
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
         ? body.assetIds.map((v: unknown) => String(v))
         : undefined;
 
-      const result = executeRun(db, periodStart, periodEnd, assetIds);
+      const result = executeRun(db, periodStart, periodEnd, assetIds, auth.user.username);
       if (!result) {
         return NextResponse.json(
           { error: 'No active assets with depreciation due in this period' }, { status: 400 },
@@ -154,6 +155,14 @@ export async function POST(req: NextRequest) {
       if (!run) return NextResponse.json({ error: 'Run not found' }, { status: 404 });
       if (str(run.status) !== 'Draft') {
         return NextResponse.json({ error: 'Only Draft runs can be posted' }, { status: 409 });
+      }
+      /* Two-person rule: the preparer of a depreciation run may not post it. */
+      const preparer = str(run.createdBy);
+      if (preparer && preparer !== 'system' && preparer === auth.user.username) {
+        return NextResponse.json(
+          { error: 'A depreciation run must be posted by a different Finance user than the one who prepared it.' },
+          { status: 403 },
+        );
       }
 
       const lines = rows<DepreciationLineRow>(db, 'depreciation_lines')
@@ -226,6 +235,9 @@ export async function POST(req: NextRequest) {
         totalCredit,
       };
 
+      if (isFinancePostingLocked(db, entry.date)) {
+        return NextResponse.json({ error: 'Posting date is in a locked fiscal period.' }, { status: 409 });
+      }
       const saved = upsert(db, 'journal_entries', entry);
       if (!saved) {
         return NextResponse.json({ error: 'Failed to save journal entry' }, { status: 500 });

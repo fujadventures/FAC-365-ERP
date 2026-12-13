@@ -1,4 +1,5 @@
 'use client';
+import EmployeeHrUpdates from './hr/EmployeeHrUpdates';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,CalendarDays,CheckCircle2,Clock3,RefreshCw,AlertCircle,ClipboardList,X} from 'lucide-react';
 import {useERP} from '@/context/ERPContext';
@@ -42,7 +43,8 @@ const safeShow=()=>{const d=dialog.current as (HTMLDialogElement & { showModal?:
    <section className={styles.panel}><header><div><h2>My reminders</h2><p>Today’s attendance exceptions and document renewal dates</p></div><AlertCircle size={18}/></header>{reminders.length?reminders.slice(0,8).map(row):empty('No personal reminders in the connected sources.')}</section>
    <section className={`${styles.panel} ${styles.full}`}><header><div><h2>Upcoming commitments</h2><p>Your next recorded work deadlines</p></div><Clock3 size={18}/></header>{upcoming.length?upcoming.map(row):empty('No upcoming assigned deadlines recorded.')}</section>
   </div>
-  <footer className={styles.sources}><button aria-expanded={showSources} onClick={()=>setShowSources(s=>!s)}>Connected sources and availability</button>{showSources&&<><p>{data.identityLinked?'Your account is linked to one employee record.':'Your account could not be linked uniquely to an employee record. Personal HR reminders are withheld until that link is resolved.'}</p><p>Only records linked by account or employee identifiers are included. Name-only assignments, private browser-only planner items, KPI evidence, training enrolments and announcements are not yet connected here.</p><ul>{data.sources.map(s=><li key={s.name}>{s.name}: {s.state}</li>)}</ul></>}</footer>
+  <EmployeeHrUpdates/>
+  <footer className={styles.sources}><button aria-expanded={showSources} onClick={()=>setShowSources(s=>!s)}>Connected sources and availability</button>{showSources&&<><p>{data.identityLinked?'Your account is linked to one employee record.':'Your account could not be linked uniquely to an employee record. Personal HR reminders are withheld until that link is resolved.'}</p><p>Only records linked by account or employee identifiers are included. Name-only assignments, private browser-only planner items, KPI evidence, training enrolments are not yet connected here. HR notices and confidential support use their separate protected service below.</p><ul>{data.sources.map(s=><li key={s.name}>{s.name}: {s.state}</li>)}</ul></>}</footer>
   </>}
   {!data&&!error&&loading&&<p role="status" className={styles.empty}>Loading your personal workspace…</p>}
   {!data&&!error&&!loading&&<div role="alert" className={styles.error}><AlertCircle size={19}/>This workspace could not be matched to your signed-in account. Please sign in again.</div>}

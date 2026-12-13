@@ -21,7 +21,7 @@ export default function ResourcesView() {
   const allocations = ctx.datasets.allocations;
   const decide = useDecision();
 
-  const [tab, setTab] = useState<Tab>('resources');
+  const [tab, setTab] = useState<Tab>(ctx.selectedEventId ? 'allocations' : 'resources');
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState('');
   const [editingResource, setEditingResource] = useState<Record<string, unknown> | null>(null);
@@ -173,7 +173,7 @@ export default function ResourcesView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Resources & Equipment</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Equipment register, availability checks and issue/return movements.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Equipment register, availability checks and issue/return movements.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -212,7 +212,7 @@ export default function ResourcesView() {
         <>
           <Toolbar>
             <input className="form-input" style={{ maxWidth: 250 }} placeholder="Search resources…" value={search} onChange={e => setSearch(e.target.value)} />
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} resource(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} resource(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -227,7 +227,7 @@ export default function ResourcesView() {
                   {rows.map(r => (
                     <tr key={r.id}>
                       <td style={tdStyle}><strong>{r.resourceNo}</strong></td>
-                      <td style={tdStyle}>{r.name}{r.assetRef ? <div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>Asset: {r.assetRef}</div> : null}</td>
+                      <td style={tdStyle}>{r.name}{r.assetRef ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Asset: {r.assetRef}</div> : null}</td>
                       <td style={tdStyle}>{r.category}</td>
                       <td style={tdStyle}>{r.type}</td>
                       <td style={tdStyle}>{r.quantity || 0}</td>
@@ -237,8 +237,8 @@ export default function ResourcesView() {
                       <td style={tdStyle}><EvBadge s={r.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingResource(r as unknown as Record<string, unknown>)}>Edit</button>
-                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => { setTab('allocations'); setEditingAlloc({ resourceId: r.id, eventId: ctx.eventOptions[0]?.id || '', status: 'Requested', startDate: today(), quantity: 1 }); }}>Allocate</button>
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingResource(r as unknown as Record<string, unknown>)}>Edit</button>
+                          <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => { setTab('allocations'); setEditingAlloc({ resourceId: r.id, eventId: ctx.eventOptions[0]?.id || '', status: 'Requested', startDate: today(), quantity: 1 }); }}>Allocate</button>
                         </div>
                       </td>
                     </tr>
@@ -257,7 +257,7 @@ export default function ResourcesView() {
               <option value="">All events</option>
               {ctx.eventOptions.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{allocRows.length} allocation(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{allocRows.length} allocation(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -277,17 +277,17 @@ export default function ResourcesView() {
                         <td style={tdStyle}>{a.resourceName || resourceName(a.resourceId)}</td>
                         <td style={tdStyle}>{a.eventTitle || eventTitle(a.eventId)}</td>
                         <td style={tdStyle}>{a.quantity}</td>
-                        <td style={tdStyle}>{a.startDate} → {a.endDate || '—'}{late ? <div style={{ color: '#A32A22', fontSize: 9.5 }}>overdue return</div> : null}</td>
+                        <td style={tdStyle}>{a.startDate} → {a.endDate || '—'}{late ? <div style={{ color: 'var(--fac-danger)', fontSize: 12 }}>overdue return</div> : null}</td>
                         <td style={tdStyle}><EvBadge s={a.status} /></td>
                         <td style={tdStyle}>{a.conditionOnReturn || '—'}</td>
                         <td style={tdStyle}>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                             {a.status === 'Requested' && ctx.canApprove && <>
-                              <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => decideAlloc(a, 'Approved')}>Approve</button>
-                              <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => decideAlloc(a, 'Rejected')}>Reject</button>
+                              <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => decideAlloc(a, 'Approved')}>Approve</button>
+                              <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => decideAlloc(a, 'Rejected')}>Reject</button>
                             </>}
-                            {a.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => issue(a)}>Issue</button>}
-                            {a.status === 'Issued' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => doReturn(a)}>Return</button>}
+                            {a.status === 'Approved' && ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => issue(a)}>Issue</button>}
+                            {a.status === 'Issued' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => doReturn(a)}>Return</button>}
                           </div>
                         </td>
                       </tr>

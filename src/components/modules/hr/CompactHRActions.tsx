@@ -1,0 +1,11 @@
+ 'use client';
+import {Children,cloneElement,isValidElement,type ReactNode,type ReactElement} from 'react';
+import {Eye,Pencil,Check,X,Download,Share2,Printer,RefreshCw,Trash2,FolderOpen,UserPlus,ClipboardCheck,CheckCheck,Send,FileText,Play} from 'lucide-react';
+type ElementProps={children?:ReactNode;className?:string;title?:string;'aria-label'?:string;style?:React.CSSProperties};
+function text(node:ReactNode):string{return Children.toArray(node).map(n=>typeof n==='string'||typeof n==='number'?String(n):isValidElement<ElementProps>(n)?text(n.props.children):'').join(' ').trim();}
+function icon(label:string){if(/preview/i.test(label))return Eye;if(/share/i.test(label))return Share2;if(/print/i.test(label))return Printer;if(/replace/i.test(label))return RefreshCw;if(/delete/i.test(label))return Trash2;if(/reject|decline|cancel/i.test(label))return X;if(/edit|correct/i.test(label))return Pencil;if(/download|print|payslip/i.test(label))return Download;if(/documents|folder/i.test(label))return FolderOpen;if(/add candidate|hire/i.test(label))return UserPlus;if(/complete|accept/i.test(label))return CheckCheck;if(/approve/i.test(label))return Check;if(/process|review/i.test(label))return ClipboardCheck;if(/release|publish|submit/i.test(label))return Send;if(/prepare|start/i.test(label))return Play;if(/view|open|details|checklist/i.test(label))return Eye;return FileText;}
+/** Change presentation only; handlers, disabled states and accessible names remain. */
+export default function CompactHRActions({children}:{children:ReactNode}){
+ function convert(node:ReactNode):ReactNode{return Children.map(node,child=>{if(!isValidElement<ElementProps>(child))return child;const p=child.props;if(child.type==='button'){const content=text(p.children),label=p['aria-label']||(/[a-z0-9]/i.test(content)?content:p.title||content)||'Open action',Icon=icon(label);return cloneElement(child as ReactElement<ElementProps>,{...p,className:[p.className,'hr-row-action',/reject|decline|delete/i.test(label)?'hr-row-action-danger':''].filter(Boolean).join(' '),title:p.title||label,'aria-label':label,children:<Icon size={13} strokeWidth={1.8} aria-hidden="true"/>});}return p.children?cloneElement(child,{children:convert(p.children)}):child;});}
+ return <div className="hr-row-actions">{convert(children)}</div>;
+}

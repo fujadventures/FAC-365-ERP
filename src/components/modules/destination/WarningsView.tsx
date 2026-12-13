@@ -173,10 +173,9 @@ export default function WarningsView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
           <h2 style={{ margin: 0, fontSize: 18 }}>Warnings & Safety</h2>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Hazard lifecycle with access restriction, corrective work linkage and server-verified closure.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Hazard lifecycle with access restriction, corrective work linkage and server-verified closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" onClick={() => ctx.exportCsv('safety-warnings', rows, w => ({ Warning: w.warningNo, Destination: w.destName, Severity: w.severity, Status: w.status, Identified: w.dateIdentified, Review: w.reviewDate, Controls: w.immediateControls, LinkedRequest: w.linkedRequestId }))}>Export CSV</button>
           <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ Raise Warning</button>
         </div>
       </div>
@@ -209,17 +208,17 @@ export default function WarningsView() {
 
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Warning', 'Destination', 'Hazard', 'Severity', 'Identified', 'Access', 'Linked request', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Warning', 'Destination', 'Hazard', 'Severity', 'Identified', 'Access', 'Linked request', 'Status', 'Actions'].map(h => <th key={h} style={{ padding: 6, fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
             <tbody>
               {paged.map(w => (
-                <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, #e2e8f0)', cursor: 'pointer' }} onClick={() => setDetail(w)}>
-                  <td style={{ padding: 6, fontSize: 11, fontWeight: 600 }}>{w.warningNo}<div style={{ fontSize: 9.5, color: 'var(--text-sub)' }}>{w.reportedBy}</div></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{w.destName}</td>
-                  <td style={{ padding: 6, fontSize: 11, maxWidth: 250 }}>{String(w.riskDescription || '').slice(0, 80)}</td>
+                <tr key={w.id} style={{ borderTop: '1px solid var(--border-color, var(--fac-line))', cursor: 'pointer' }} onClick={() => setDetail(w)}>
+                  <td style={{ padding: 6, fontSize: 12, fontWeight: 600 }}>{w.warningNo}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{w.reportedBy}</div></td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.destName}</td>
+                  <td style={{ padding: 6, fontSize: 12, maxWidth: 250 }}>{String(w.riskDescription || '').slice(0, 80)}</td>
                   <td style={{ padding: 6 }}><EvBadge s={w.severity} /></td>
-                  <td style={{ padding: 6, fontSize: 11 }}>{w.dateIdentified}</td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>{w.accessRestriction || 'None'}</td>
-                  <td style={{ padding: 6, fontSize: 10.5 }}>{w.linkedRequestId ? 'Linked' : '—'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.dateIdentified}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.accessRestriction || 'None'}</td>
+                  <td style={{ padding: 6, fontSize: 12 }}>{w.linkedRequestId ? 'Linked' : '—'}</td>
                   <td style={{ padding: 6 }}><EvBadge s={w.status} /></td>
                   <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
                     {w.status === 'Reported' && <button className="btn-sm" onClick={() => setDecision({ row: w, next: 'Active', kind: 'review' })}>Review</button>}{' '}
@@ -261,23 +260,23 @@ export default function WarningsView() {
           footer={<><button className="btn-cancel" onClick={() => setDetail(null)}>Close</button><button className="btn-submit" onClick={() => { setForm({ mode: 'edit', row: detail }); setDetail(null); }}>Edit warning</button></>}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
             <EvBadge s={detail.severity} /><EvBadge s={detail.status} />
-            <span style={{ fontSize: 10.5 }}>Identified {detail.dateIdentified} by {detail.reportedBy}</span>
-            {detail.accessRestriction && detail.accessRestriction !== 'None' && <span className="badge badge-red" style={{ fontSize: 9 }}>Access: {detail.accessRestriction}</span>}
-            {detail.reviewDate && <span className="badge badge-gold" style={{ fontSize: 9 }}>Review {detail.reviewDate}</span>}
+            <span style={{ fontSize: 12 }}>Identified {detail.dateIdentified} by {detail.reportedBy}</span>
+            {detail.accessRestriction && detail.accessRestriction !== 'None' && <span className="badge badge-red" style={{ fontSize: 12 }}>Access: {detail.accessRestriction}</span>}
+            {detail.reviewDate && <span className="badge badge-gold" style={{ fontSize: 12 }}>Review {detail.reviewDate}</span>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {[['Hazard', detail.riskDescription], ['Location', `${detail.zoneId ? d.zones.rows.find(z => z.id === detail.zoneId)?.name || '' : ''} ${detail.location || ''}`], ['Immediate controls', detail.immediateControls], ['Responsible manager', detail.responsibleManager], ['Photographs', detail.photographs], ['Resolution evidence', detail.resolutionEvidence], ['Closure approval', detail.closureApproval], ['Linked request', detail.linkedRequestId ? d.requests.rows.find(r => r.id === detail.linkedRequestId)?.requestNo || detail.linkedRequestId : '—']].map(([k, v]) => (
               <div key={k} style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 9.5, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
-                <div style={{ fontSize: 11 }}>{v || '—'}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase' }}>{k}</div>
+                <div style={{ fontSize: 12 }}>{v || '—'}</div>
               </div>
             ))}
           </div>
           <Panel title="Lifecycle & audit">
             {d.auditLog.rows.filter(a => a.entityId === detail.id).map(a => (
-              <div key={a.id} style={{ fontSize: 10.5, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
+              <div key={a.id} style={{ fontSize: 12, padding: '3px 0' }}><strong>{a.action}</strong> · {a.user} · {a.date}<div style={{ color: 'var(--text-sub)' }}>{a.details}</div></div>
             ))}
-            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>No audit entries.</div>}
+            {!d.auditLog.rows.some(a => a.entityId === detail.id) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No audit entries.</div>}
           </Panel>
         </Modal>
       )}

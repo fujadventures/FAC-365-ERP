@@ -3,6 +3,7 @@ import {apiJson} from '@/lib/api-client';
 import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
@@ -13,6 +14,7 @@ import { DashboardMetric, DashboardMetricGrid } from "@/components/ui/DashboardP
 import type { LPORecord } from '@/lib/lpo-store';
 import { lpoToRecord, recordToLPO } from '@/lib/lpo-store';
 import { ReportDownloads, financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 
 interface FinWfRequest {
   _version?:number;
@@ -61,7 +63,7 @@ const fc = (n: number | null | undefined) => 'AED ' + (Number.isFinite(Number(n)
 
 const statusBadge = (s: string) => {
   const m: Record<string, string> = { Draft: 'badge-gray', Generated: 'badge-blue', Uploaded: 'badge-green' };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 export default function LPOSystem({ embedded }: { embedded?: boolean }) {
@@ -256,11 +258,47 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
   }), [records]);
 
   const createButton = isFinance && (
-    <button className="btn-primary btn-sm" onClick={() => {
+    <Button variant="primary" size="sm" onClick={() => {
       setCreateForm({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' });
       setShowCreateModal(true);
-    }}>+ Create LPO</button>
+    }}>+ Create LPO</Button>
   );
+
+  /* Dashboard shell needs-attention items: generated orders without a signed
+     document, plus approved requests still waiting for an LPO (Finance only). */
+  const lpoPending: PendingItem[] = [];
+  records.filter(r => r.status === 'Generated').slice(0, 3).forEach(r => lpoPending.push({
+    id: `lpo-${r.id}`,
+    title: `${r.lpoNumber} — signed document not uploaded`,
+    refNo: r.requestTitle,
+    owner: r.supplier,
+    submitted: r.createdDate,
+    status: r.status,
+    onClick: () => setSelectedId(r.id),
+  }));
+  if (isFinance) workflowReqs.slice(0, 2).forEach(wf => lpoPending.push({
+    id: `req-${wf.id}`,
+    title: `${wf.title} — LPO pending`,
+    refNo: wf.id,
+    owner: wf.submittedName || wf.dept,
+    submitted: wf.lastUpdated,
+    status: wf.status,
+    onClick: () => {
+      setCreateForm({ requestId: wf.id, supplier: wf.vendorName || wf.supplierCompany || '', amount: wf.estimatedAmount || 0, vat: 0, notes: '' });
+      setShowCreateModal(true);
+    },
+  }));
+
+  const lpoActions: DashboardAction[] = [
+    { label: 'All LPOs', icon: '≡', tone: 'teal', primary: !isFinance, onClick: () => setTab('all') },
+    { label: 'Generated', icon: '▤', tone: 'orange', onClick: () => setTab('generated') },
+    { label: 'Uploaded', icon: '✓', tone: 'green', onClick: () => setTab('uploaded') },
+    { label: 'Refresh records', icon: '⟳', tone: 'ghost', onClick: () => { void refreshWorkflow(); } },
+  ];
+  if (isFinance) lpoActions.unshift({
+    label: 'Create LPO', icon: '＋', tone: 'teal', primary: true,
+    onClick: () => { setCreateForm({ requestId: '', supplier: '', amount: 0, vat: 0, notes: '' }); setShowCreateModal(true); },
+  });
 
   /* One line: the views, then search and status, then the actions. */
   const tabControls = (
@@ -298,31 +336,37 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
         <ModuleHeader moduleId="lpo-system">{filterControls}{createButton}<ReportDownloads /></ModuleHeader>
       )}
 
-      {/* Stats */}
-      <DepartmentKpiDeck department="LPO" sources={{orders:records,draftOrders:records.filter(r=>r.status==='Draft'),generatedOrders:records.filter(r=>r.status==='Generated'),uploadedOrders:records.filter(r=>r.status==='Uploaded')}}/>
+      {/* Stats + enterprise dashboard shell (deck, analytics, needs attention, quick actions) */}
+      <EnterpriseDashboard
+        department="LPO"
+        sources={{orders:records,draftOrders:records.filter(r=>r.status==='Draft'),generatedOrders:records.filter(r=>r.status==='Generated'),uploadedOrders:records.filter(r=>r.status==='Uploaded')}}
+        description="Track purchase orders from generation through the signed document and supplier dispatch, with orders still missing a document and approved requests awaiting an LPO."
+        pending={lpoPending.slice(0, 5)}
+        quickActions={lpoActions}
+      />
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e5e7eb', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+      <div style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--fac-line)', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr style={{ background: '#1e293b', color: '#fff' }}>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>LPO No</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Request</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Supplier</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>Amount</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>VAT</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>Total</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center' }}>Status</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Created By</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Date</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Document</th>
-                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 11, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center' }}>Actions</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>LPO No</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Request</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Supplier</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>Amount</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>VAT</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'right' }}>Total</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center' }}>Status</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Created By</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Date</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Document</th>
+                <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={11} style={{ textAlign: 'center', padding: 40, color: '#9CA3AF', fontSize: 13 }}>No LPOs found.</td></tr>
+                <tr><td colSpan={11} style={{ textAlign: 'center', padding: 40, color: 'var(--fac-text-mute)', fontSize: 13 }}>No LPOs found.</td></tr>
               )}
               {filtered.map((rec, i) => (
                 <tr key={rec.id}
@@ -330,21 +374,21 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                   onMouseEnter={e => e.currentTarget.style.background = '#f0f7ff'}
                   onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
                   onClick={() => setSelectedId(selectedId === rec.id ? null : rec.id)}>
-                  <td style={{ padding: '10px 12px', fontWeight: 700, color: '#005172', fontSize: 11, fontFamily: 'monospace' }}>{rec.lpoNumber}</td>
-                  <td style={{ padding: '10px 12px', fontWeight: 500, color: '#111827' }}>{rec.requestTitle}</td>
+                  <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)', fontSize: 12, fontFamily: 'monospace' }}>{rec.lpoNumber}</td>
+                  <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--fac-text)' }}>{rec.requestTitle}</td>
                   <td style={{ padding: '10px 12px' }}>
-                    <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 4, fontWeight: 600, fontSize: 10 }}>{rec.supplier}</span>
+                    <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 6, fontWeight: 600, fontSize: 12 }}>{rec.supplier}</span>
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 500 }}>{fc(rec.amount)}</td>
                   <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', color: rec.vat ? undefined : '#9CA3AF' }}>{rec.vat ? fc(rec.vat) : '—'}</td>
-                  <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#111827' }}>{fc(rec.totalAmount)}</td>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: 'var(--fac-text)' }}>{fc(rec.totalAmount)}</td>
                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>{statusBadge(rec.status)}</td>
-                  <td style={{ padding: '10px 12px', color: '#6B7280', fontSize: 11 }}>{rec.createdByName}</td>
-                  <td style={{ padding: '10px 12px', color: '#9CA3AF', fontSize: 11, fontFamily: 'monospace' }}>{rec.createdDate}</td>
+                  <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)', fontSize: 12 }}>{rec.createdByName}</td>
+                  <td style={{ padding: '10px 12px', color: 'var(--fac-text-mute)', fontSize: 12, fontFamily: 'monospace' }}>{rec.createdDate}</td>
                   <td style={{ padding: '10px 12px' }}>
                     {rec.attachmentData ? (
-                      <a href={rec.attachmentData} download={rec.attachmentName} onClick={e => e.stopPropagation()} style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 11 }}>{rec.attachmentName}</a>
-                    ) : <span style={{ color: '#9CA3AF' }}>—</span>}
+                      <a href={rec.attachmentData} download={rec.attachmentName} onClick={e => e.stopPropagation()} style={{ color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{rec.attachmentName}</a>
+                    ) : <span style={{ color: 'var(--fac-text-mute)' }}>—</span>}
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>
                     <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
@@ -391,7 +435,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
               )}
 
               {/* Document Section */}
-              <div style={{ marginBottom: 16, padding: 12, background: 'var(--row-hover)', borderRadius: 8 }}>
+              <div style={{ marginBottom: 16, padding: 12, background: 'var(--row-hover)', borderRadius: 10 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', marginBottom: 8 }}>LPO Document</div>
                 {selected.attachmentData ? (
                   <div>
@@ -399,7 +443,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                       <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>Document Ready</div>
                       <div style={{ fontSize: 12 }}>
                         <a href={selected.attachmentData} download={selected.attachmentName} style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'underline' }}>{selected.attachmentName}</a>
-                        <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 11 }}>uploaded by {selected.uploadedBy} on {selected.uploadedDate}</span>
+                        <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 12 }}>uploaded by {selected.uploadedBy} on {selected.uploadedDate}</span>
                       </div>
                     </div>
                     {selected.attachmentData.startsWith('data:image') || selected.attachmentData.startsWith('data:application/pdf') ? (
@@ -422,7 +466,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
 
                 {isFinance && selected.status === 'Generated' && (
                   <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <input type="file" className="form-input" style={{ padding: '4px 8px', fontSize: 11, width: 220 }} accept=".pdf,.doc,.docx,.jpg,.png" onChange={e => {
+                    <input type="file" className="form-input" style={{ padding: '4px 8px', fontSize: 12, width: 220 }} accept=".pdf,.doc,.docx,.jpg,.png" onChange={e => {
                       const f = e.target.files?.[0];
                       if (!f) return;
                       if (f.size > 5 * 1024 * 1024) { alert('File too large. Max 5 MB.'); return; }
@@ -437,7 +481,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                 {/* Issued to the vendor: recorded against the supplier's Payables
                     address, and visible here so nobody re-sends it by hand. */}
                 {selected.sentTo ? (
-                  <div style={{ marginTop: 10, fontSize: 11, color: 'var(--text-sub)' }}>
+                  <div style={{ marginTop: 10, fontSize: 12, color: 'var(--text-sub)' }}>
                     Sent to supplier <strong>{selected.sentTo}</strong> on {selected.sentAt} by {selected.sentBy}
                     {isFinance && (
                       <button className="btn btn-sm btn-ghost" style={{ marginLeft: 8 }} disabled={busy} onClick={handleSendToSupplier}>
@@ -450,7 +494,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                     <button className="btn btn-sm btn-primary" disabled={busy} onClick={handleSendToSupplier}>
                       {busy ? 'Sending…' : `Send LPO to ${selected.supplier || 'supplier'}`}
                     </button>
-                    <span style={{ fontSize: 11, color: 'var(--text-sub)' }}>Emails the signed order to the supplier address held in Payables.</span>
+                    <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Emails the signed order to the supplier address held in Payables.</span>
                   </div>
                 ) : null}
 
@@ -495,7 +539,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                     <option key={wf.id} value={wf.id}>{wf.id} — {wf.title} ({wf.vendorName || wf.supplierCompany || 'No supplier'}) — {fc(wf.estimatedAmount)}</option>
                   ))}
                 </select>
-                {workflowReqs.length === 0 && <div style={{ fontSize: 11, color: '#D97706', marginTop: 4 }}>No approved requests pending LPO generation.</div>}
+                {workflowReqs.length === 0 && <div style={{ fontSize: 12, color: '#D97706', marginTop: 4 }}>No approved requests pending LPO generation.</div>}
               </div>
               <div className="form-row">
                 <div className="form-group">
@@ -522,8 +566,8 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                 <textarea className="form-input" rows={2} value={createForm.notes} onChange={e => setCreateForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional notes" />
               </div>
               <div className="form-actions">
-                <button className="btn-cancel" onClick={() => setShowCreateModal(false)}>Cancel</button>
-                <button className="btn-submit" disabled={loading || !createForm.requestId || !createForm.supplier.trim() || !Number.isFinite(createForm.amount) || createForm.amount <= 0 || !Number.isFinite(createForm.vat) || createForm.vat < 0} onClick={handleCreate}>Generate LPO</button>
+                <Button variant="secondary" onClick={() => setShowCreateModal(false)}>Cancel</Button>
+                <Button variant="primary" disabled={loading || !createForm.requestId || !createForm.supplier.trim() || !Number.isFinite(createForm.amount) || createForm.amount <= 0 || !Number.isFinite(createForm.vat) || createForm.vat < 0} onClick={handleCreate}>Generate LPO</Button>
               </div>
             </div>
           </div>
@@ -541,8 +585,8 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
             <div className="form-body">
               <p style={{ fontSize: 13, marginBottom: 16 }}>Are you sure you want to delete this LPO? This action cannot be undone.</p>
               <div className="form-actions">
-                <button className="btn-cancel" onClick={() => setShowDeleteConfirm(null)}>Cancel</button>
-                <button className="btn btn-danger" onClick={() => handleDelete(showDeleteConfirm)}>Delete</button>
+                <Button variant="secondary" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
+                <Button variant="danger" onClick={() => handleDelete(showDeleteConfirm)}>Delete</Button>
               </div>
             </div>
           </div>

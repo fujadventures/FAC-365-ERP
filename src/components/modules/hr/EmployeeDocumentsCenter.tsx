@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import EmployeeFolders from './EmployeeFolders';
+import CompactHRActions from './CompactHRActions';
 import { apiFetch } from '@/lib/api-client';
 import type { Employee, EmployeeDocument } from '@/types';
 import {
@@ -68,7 +70,7 @@ const statusChip = (status: string) => {
   return (
     <span style={{
       display: 'inline-block', padding: '2px 8px', borderRadius: 999,
-      fontSize: 9, fontWeight: 700, letterSpacing: '.02em',
+      fontSize: 12, fontWeight: 700, letterSpacing: '.02em',
       background: s.bg, color: s.fg, whiteSpace: 'nowrap',
     }}>{status}</span>
   );
@@ -108,7 +110,9 @@ export default function EmployeeDocumentsCenter({
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
   const [expiryWindow, setExpiryWindow] = useState(0);
-  const [empFilter, setEmpFilter] = useState(initialEmpId || 'all');
+  const [empFilter, setEmpFilter] = useState(initialEmpId || (typeof window!=='undefined'?new URLSearchParams(window.location.search).get('employee'):null) || 'all');
+  const [focusedDoc,setFocusedDoc]=useState(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('document')||'':'');
+  const [share,setShare]=useState<{title:string;url:string}|null>(null),[copied,setCopied]=useState(false);
   const [sort, setSort] = useState<'upload' | 'expiry' | 'employee' | 'title'>('upload');
   const [page, setPage] = useState(1);
   const pageSize = 15;
@@ -141,7 +145,7 @@ export default function EmployeeDocumentsCenter({
       documents.map(d => d.category).filter(c => c && !(EMP_DOC_CATEGORIES as readonly string[]).includes(c)),
     ));
     return [...EMP_DOC_CATEGORIES, ...legacy];
-  }, [documents]);
+  }, [documents,empFilter]);
 
   const nameOf = (empId: string) => {
     const e = employeesById.get(String(empId));
@@ -152,6 +156,7 @@ export default function EmployeeDocumentsCenter({
     const needle = q.trim().toLowerCase();
     const rows = documents.filter(d => {
       if (empFilter !== 'all' && d.empId !== empFilter) return false;
+      if(focusedDoc&&d.id!==focusedDoc)return false;
       if (category !== 'all' && d.category !== category) return false;
       const computed = docStatus(d.expiryDate);
       if (status !== 'all' && computed !== status && d.status !== status) return false;
@@ -174,13 +179,13 @@ export default function EmployeeDocumentsCenter({
       return String(b.uploadDate || '').localeCompare(String(a.uploadDate || ''));
     });
     return sorted;
-  }, [documents, empFilter, category, status, expiryWindow, q, sort, employeesById]);
+  }, [documents, empFilter, category, status, expiryWindow, q, sort, employeesById,focusedDoc]);
 
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
 
   const stats = useMemo(() => {
-    const live = documents.filter(d => d.status !== 'Replaced');
+    const live = documents.filter(d => d.status !== 'Replaced'&&(empFilter==='all'||d.empId===empFilter));
     return {
       total: live.length,
       expiring: live.filter(d => docStatus(d.expiryDate) === 'Expiring Soon').length,
@@ -293,17 +298,20 @@ export default function EmployeeDocumentsCenter({
     }
   };
 
-  const openFile = async (doc: EmployeeDocument, mode: 'preview' | 'download') => {
+  const openFile = async (doc: EmployeeDocument, mode: 'preview' | 'download' | 'print') => {
+    const printWindow=mode==='print'?window.open('','_blank'):null;
     try {
-      const res = await apiFetch(`/api/hr/documents/${encodeURIComponent(doc.id)}?mode=${mode}`);
+      const res = await apiFetch(`/api/hr/documents/${encodeURIComponent(doc.id)}?mode=${mode==='print'?'preview':mode}`);
       if (!res.ok) {
         const data = await res.json().catch(() => null);
+        printWindow?.close();
         alert((data && (data.error || data.message)) || 'You cannot open this document.');
         return;
       }
       const blob = await res.blob();
       const name = doc.fileName || doc.name || 'document';
       const mime = blob.type || doc.fileType || '';
+      if(mode==='print'){if(!printWindow){alert('Allow pop-ups to print this document.');return;}if(!mime.includes('pdf')&&!mime.startsWith('image/')){printWindow.close();alert('Download this file and print it from its original application.');return;}const url=URL.createObjectURL(blob);printWindow.opener=null;printWindow.addEventListener('load',()=>{printWindow.focus();printWindow.print()},{once:true});printWindow.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),120000);return;}
       if (mode === 'preview' && (mime.includes('pdf') || mime.startsWith('image/') || mime.startsWith('text/'))) {
         const url = URL.createObjectURL(blob);
         const win = window.open(url, '_blank', 'noopener');
@@ -313,7 +321,7 @@ export default function EmployeeDocumentsCenter({
         downloadBlob(blob, name);
       }
     } catch {
-      alert('Could not reach the document service.');
+      printWindow?.close();alert('Could not reach the document service.');
     }
   };
 
@@ -334,10 +342,10 @@ export default function EmployeeDocumentsCenter({
   const exportFiltered = () => {
     exportCsv(
       `employee-documents-${todayISO()}.csv`,
-      ['Employee ID', 'Employee', 'Department', 'Document', 'Category', 'Document No', 'Issue Date', 'Expiry Date', 'Status', 'Version', 'File', 'Size', 'Uploaded By', 'Uploaded On'],
+      ['Employee ID', 'Employee', 'Department', 'Document', 'Category', 'Document No', 'Issue Date', 'Status', 'Version', 'File', 'Size', 'Uploaded By', 'Uploaded On'],
       filtered.map(d => [
         d.empId, nameOf(d.empId), employeesById.get(d.empId)?.dept || '',
-        d.name, d.category, d.docNumber, d.issueDate, d.expiryDate, docStatus(d.expiryDate),
+        d.name, d.category, d.docNumber, d.issueDate, docStatus(d.expiryDate),
         d.version, d.fileName || '', d.fileSize ? formatFileSize(d.fileSize) : '',
         d.uploadedBy, String(d.uploadDate || '').slice(0, 10),
       ]),
@@ -353,8 +361,9 @@ export default function EmployeeDocumentsCenter({
   };
 
   const printRegister = () => {
-    const rows = filtered.map(d => `<tr><td>${nameOf(d.empId)}<br><span style="color:#666;font-size:10px">${d.empId}</span></td><td>${d.name}</td><td>${d.category}</td><td>${d.docNumber || '—'}</td><td>${fmtDate(d.issueDate)}</td><td>${fmtDate(d.expiryDate)}</td><td>${docStatus(d.expiryDate)}</td><td>v${d.version}</td></tr>`).join('');
-    const html = `<html><head><title>Employee Documents</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#111}h1{color:#005172;font-size:18px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#DAD7CB}</style></head><body><h1>FAC 360 ERP — Employee Documents</h1><p style="font-size:11px;color:#666">Generated ${new Date().toLocaleString()} · ${filtered.length} document(s)</p><table><thead><tr><th>Employee</th><th>Document</th><th>Category</th><th>Number</th><th>Issue</th><th>Expiry</th><th>Status</th><th>Version</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
+    const rows = filtered.map(d => `<tr><td>${escape(nameOf(d.empId))}<br><span style="color:#666;font-size:10px">${escape(d.empId)}</span></td><td>${escape(d.name)}</td><td>${escape(d.category)}</td><td>${escape(d.docNumber||'—')}</td><td>${escape(fmtDate(d.issueDate))}</td><td>${escape(docStatus(d.expiryDate))}</td><td>v${escape(d.version)}</td></tr>`).join('');
+    const html = `<html><head><title>Employee Documents</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#111}h1{color:#005172;font-size:18px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#DAD7CB}</style></head><body><h1>FAC 360 ERP — Employee Documents</h1><p style="font-size:11px;color:#666">Generated ${new Date().toLocaleString()} · ${filtered.length} document(s)</p><table><thead><tr><th>Employee</th><th>Document</th><th>Category</th><th>Number</th><th>Issue</th><th>Status</th><th>Version</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
     const win = window.open('', '_blank');
     if (!win) return;
     win.document.write(html);
@@ -365,12 +374,21 @@ export default function EmployeeDocumentsCenter({
 
   const canStandalone = (d: EmployeeDocument) => docStatus(d.expiryDate);
 
+  const folderEmployees=employees.filter(e=>canManage||documents.some(d=>d.empId===e.id)||(!!currentUser?.email&&e.email?.toLowerCase()===currentUser.email.toLowerCase()));
+  const folder=folderEmployees.find(e=>e.id===empFilter);
+  const openFolder=(emp:Employee)=>{setEmpFilter(emp.id);setFocusedDoc('');setQ('');setCategory('all');setStatus('all');setExpiryWindow(0);};
+  const secureShare=(doc?:EmployeeDocument)=>{const url=new URL('/hr/documents',window.location.origin);url.searchParams.set('employee',doc?.empId||empFilter);if(doc)url.searchParams.set('document',doc.id);setCopied(false);setShare({title:doc?.name||((folder?.name||'Employee')+' document folder'),url:url.toString()});};
+  if(empFilter==='all')return <section><div className="section-label">Employee Document Folders</div><p style={{fontSize:12,color:'var(--text-sub)'}}>Open an employee folder to upload, search, preview, download, print or share secure links. Folders use the existing employee records; documents remain in private storage.</p>{loadError&&<p role="alert">{loadError} <button className="btn-sm btn-outline" onClick={reload}>Retry</button></p>}{loading&&<p role="status">Loading authorised documents…</p>}<EmployeeFolders mode="documents" employees={folderEmployees} departments={[...new Set(folderEmployees.map(e=>e.dept))]} documentCount={id=>documents.filter(d=>d.empId===id&&d.status!=='Replaced').length} canEdit={false} onEdit={()=>{}} onDocuments={openFolder}/></section>;
+  if(!folder&&!loading)return <section><button className="btn-sm btn-outline" onClick={()=>setEmpFilter('all')}>Back to employee folders</button><p role="alert">This employee folder is unavailable or you do not have permission to view it.</p></section>;
   return (
     <>
+      {share&&<div className="modal-overlay" onClick={()=>setShare(null)}><div className="modal" role="dialog" aria-modal="true" aria-label="Share secure employee document link" style={{padding:24,maxWidth:600}} onClick={e=>e.stopPropagation()}><h3>Share secure link</h3><p>{share.title}</p><p>Recipients must sign in and already have permission to access this employee document. This link does not grant access or make the file public.</p><label>Secure link<input readOnly className="form-input" value={share.url} onFocus={e=>e.target.select()}/></label><button className="btn-primary" onClick={async()=>{try{await navigator.clipboard.writeText(share.url);setCopied(true)}catch{setNotice('Select and copy the link manually.')}}}>{copied?'Copied':'Copy link'}</button><button className="btn-sm btn-outline" onClick={()=>setShare(null)}>Close sharing</button></div></div>}
+      <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',marginBottom:16,flexWrap:'wrap'}}><button className="btn-sm btn-outline" onClick={()=>{setEmpFilter('all');setFocusedDoc('');setQ('');}}>← Employee folders</button><strong>{folder?.name||empFilter} · {empFilter}</strong><button className="btn-sm btn-outline" onClick={()=>secureShare()}>Share folder link</button></div>
+      {focusedDoc&&<p>Shared document selected. <button className="btn-sm btn-outline" onClick={()=>setFocusedDoc('')}>Show all folder documents</button></p>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
         <div>
           <div className="section-label" style={{ margin: 0 }}>Employee Files &amp; Documents</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 3 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 3 }}>
             Private per-employee folders · linked by employee ID · access and every download are audited
           </div>
         </div>
@@ -380,19 +398,19 @@ export default function EmployeeDocumentsCenter({
           <button className="btn-sm" onClick={exportFiltered}>⬇ Export CSV</button>
           <button className="btn-sm" style={{ background: '#13262D', color: '#fff' }} onClick={onOpenRequests}>📄 Document Requests</button>
           {manageOnly && (
-            <button className="btn-primary" onClick={() => openUpload()}>＋ Add Document</button>
+            <button className="btn-primary" onClick={() => openUpload(empFilter!=='all'?empFilter:undefined)}>＋ Add Document</button>
           )}
         </div>
       </div>
 
       {notice && (
-        <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: '#E7F4EC', color: '#1E7A46', fontSize: 11, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#E7F4EC', color: '#1E7A46', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <span>✅ {notice}</span>
           <button onClick={() => setNotice('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1E7A46', fontWeight: 700 }}>×</button>
         </div>
       )}
       {loadError && (
-        <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 8, background: '#FDE8E8', color: '#A32A22', fontSize: 11 }}>
+        <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: '#FDE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>
           {loadError}{' '}
           <button className="btn-sm" style={{ marginLeft: 8 }} onClick={reload}>Retry</button>
         </div>
@@ -408,11 +426,11 @@ export default function EmployeeDocumentsCenter({
           <div className="kpi-label">Expiring ≤ {EXPIRING_SOON_DAYS} Days</div>
         </div>
         <div className="kpi-card k3" style={{ padding: 14 }}>
-          <div className="kpi-value" style={{ color: '#A32A22' }}>{loading ? '—' : stats.expired}</div>
+          <div className="kpi-value" style={{ color: 'var(--fac-danger)' }}>{loading ? '—' : stats.expired}</div>
           <div className="kpi-label">Expired</div>
         </div>
         <div className="kpi-card k5" style={{ padding: 14 }}>
-          <div className="kpi-value">{loading ? '—' : `${stats.covered}/${employees.length}`}</div>
+          <div className="kpi-value">{loading ? '—' : `${stats.covered}/${empFilter==='all'?employees.length:1}`}</div>
           <div className="kpi-label">Employees With Files</div>
         </div>
       </div>
@@ -420,38 +438,32 @@ export default function EmployeeDocumentsCenter({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
         <input
           className="form-input"
-          style={{ width: 240, fontSize: 11, padding: '5px 8px' }}
+          style={{ width: 240, fontSize: 12, padding: '5px 8px' }}
           placeholder="Search title, employee, number, notes…"
           value={q}
           onChange={e => setQ(e.target.value)}
         />
-        <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '5px 8px' }} value={empFilter} onChange={e => setEmpFilter(e.target.value)}>
+        <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '5px 8px' }} value={empFilter} onChange={e => {setEmpFilter(e.target.value);setFocusedDoc('');setQ('');}}>
           <option value="all">All employees</option>
-          {employees.map(e => <option key={e.id} value={e.id}>{e.id} — {e.name}</option>)}
+          {folderEmployees.map(e => <option key={e.id} value={e.id}>{e.id} — {e.name}</option>)}
         </select>
-        <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '5px 8px' }} value={category} onChange={e => setCategory(e.target.value)}>
+        <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '5px 8px' }} value={category} onChange={e => setCategory(e.target.value)}>
           <option value="all">All categories</option>
           {categoryOptions.map(c => <option key={c} value={c}>{c}</option>)}        </select>
-        <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '5px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
+        <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '5px 8px' }} value={status} onChange={e => setStatus(e.target.value)}>
           <option value="all">Any status</option>
           <option value="Valid">Valid</option>
           <option value="Expiring Soon">Expiring Soon</option>
           <option value="Expired">Expired</option>
           <option value="No Expiry">No Expiry</option>
         </select>
-        <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '5px 8px' }} value={expiryWindow} onChange={e => setExpiryWindow(Number(e.target.value))}>
-          <option value={0}>Any expiry</option>
-          <option value={30}>Expiring in 30 days</option>
-          <option value={60}>Expiring in 60 days</option>
-          <option value={90}>Expiring in 90 days</option>
-        </select>
-        <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '5px 8px' }} value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
+
+        <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '5px 8px' }} value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
           <option value="upload">Newest upload</option>
-          <option value="expiry">Expiry date</option>
           <option value="employee">Employee name</option>
           <option value="title">Document title</option>
         </select>
-        <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>{filtered.length} shown</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{filtered.length} shown</span>
       </div>
 
       <div className="table-wrap">
@@ -463,7 +475,6 @@ export default function EmployeeDocumentsCenter({
               <th style={th}>Category</th>
               <th style={th}>File</th>
               <th style={th}>Uploaded</th>
-              <th style={th}>Expiry</th>
               <th style={th}>Status</th>
               <th style={th}>Version</th>
               <th style={th}>Actions</th>
@@ -476,42 +487,37 @@ export default function EmployeeDocumentsCenter({
               const emp = employeesById.get(d.empId);
               return (
                 <tr key={d.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ fontSize: 11 }}>
+                  <td style={{ fontSize: 12 }}>
                     <div style={{ fontWeight: 600 }}>{nameOf(d.empId)}</div>
-                    <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{d.empId}{emp?.dept ? ` · ${emp.dept}` : ''}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d.empId}{emp?.dept ? ` · ${emp.dept}` : ''}</div>
                   </td>
-                  <td style={{ fontSize: 11 }}>
+                  <td style={{ fontSize: 12 }}>
                     <div>{d.name}</div>
-                    {d.docNumber && <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>No. {d.docNumber}</div>}
+                    {d.docNumber && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No. {d.docNumber}</div>}
                   </td>
-                  <td style={{ fontSize: 10, color: 'var(--text-sub)', maxWidth: 180 }}>
+                  <td style={{ fontSize: 12, color: 'var(--text-sub)', maxWidth: 180 }}>
                     {d.category}
                     {isSensitiveCategory(d.category) && <span title="Restricted category" style={{ marginLeft: 4 }}>🔒</span>}
                   </td>
-                  <td style={{ fontSize: 9, color: 'var(--text-sub)' }}>
-                    {d.hasFile === false ? <span style={{ color: '#A32A22' }}>no file</span> : <>
+                  <td style={{ fontSize: 12, color: 'var(--text-sub)' }}>
+                    {d.hasFile === false ? <span style={{ color: 'var(--fac-danger)' }}>no file</span> : <>
                       <div>{(fileExtension(d.fileName || '') || d.type || 'file').toUpperCase()}</div>
                       <div>{formatFileSize(Number(d.fileSize) || 0)}</div>
                     </>}
                   </td>
-                  <td style={{ fontSize: 10, textAlign: 'center' }}>{fmtDate(d.uploadDate)}<div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{d.uploadedBy || '—'}</div></td>
-                  <td style={{ fontSize: 10, textAlign: 'center' }}>
-                    {d.expiryDate ? (
-                      <span style={{ color: n !== null && n < 0 ? '#A32A22' : n !== null && n <= EXPIRING_SOON_DAYS ? '#B45309' : 'var(--text-main)', fontWeight: 600 }}>
-                        {fmtDate(d.expiryDate)}
-                        {n !== null && n >= 0 && n <= 90 ? <div style={{ fontSize: 9, fontWeight: 500 }}>{n}d left</div> : null}
-                      </span>
-                    ) : <span style={{ color: 'var(--text-sub)' }}>No expiry</span>}
-                  </td>
+                  <td style={{ fontSize: 12, textAlign: 'center' }}>{fmtDate(d.uploadDate)}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{d.uploadedBy || '—'}</div></td>
+
                   <td style={{ textAlign: 'center' }}>{statusChip(st)}</td>
-                  <td style={{ fontSize: 10, textAlign: 'center' }}>v{d.version || 1}</td>
+                  <td style={{ fontSize: 12, textAlign: 'center' }}>v{d.version || 1}</td>
                   <td>
-                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                    <CompactHRActions>
                       <button className="btn-sm" title="Preview" disabled={d.hasFile === false} onClick={() => openFile(d, 'preview')}>👁</button>
                       <button className="btn-sm" title="Download" disabled={d.hasFile === false} onClick={() => openFile(d, 'download')}>⬇</button>
+                      <button className="btn-sm" title="Print document" aria-label="Print document" disabled={d.hasFile===false} onClick={()=>openFile(d,'print')}>Print document</button>
+                      <button className="btn-sm" title="Share secure document link" aria-label="Share secure document link" disabled={d.hasFile===false} onClick={()=>secureShare(d)}>Share document</button>
                       {canManage && <button className="btn-sm" title="Replace with a new version" onClick={() => openUpload(d.empId, d)}>⟳</button>}
-                      {canManage && <button className="btn-sm" title="Delete" style={{ color: '#A32A22' }} onClick={() => removeDoc(d)}>🗑</button>}
-                    </div>
+                      {canManage && <button className="btn-sm" title="Delete" style={{ color: 'var(--fac-danger)' }} onClick={() => removeDoc(d)}>🗑</button>}
+                    </CompactHRActions>
                   </td>
                 </tr>
               );
@@ -535,7 +541,7 @@ export default function EmployeeDocumentsCenter({
       )}
 
       {pageCount > 1 && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12 }}>
           <button className="btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>‹ Prev</button>
           <span style={{ color: 'var(--text-sub)' }}>Page {page} of {pageCount}</span>
           <button className="btn-sm" disabled={page >= pageCount} onClick={() => setPage(p => Math.min(pageCount, p + 1))}>Next ›</button>
@@ -545,11 +551,11 @@ export default function EmployeeDocumentsCenter({
       {/* ─────────── Upload / replace modal ─────────── */}
       {modalOpen && (
         <div className="modal-overlay" onClick={closeModal}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, width: '95%', padding: 0, borderRadius: 12, maxHeight: '90vh', overflow: 'auto' }}>
-            <div style={{ background: '#005172', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, width: '95%', padding: 0, borderRadius: 14, maxHeight: '90vh', overflow: 'auto' }}>
+            <div style={{ background: 'var(--fac-primary)', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>{replacing ? 'Replace Document' : 'Add Employee Document'}</div>
-                <div style={{ fontSize: 10, opacity: 0.8 }}>
+                <div style={{ fontSize: 12, opacity: 0.8 }}>
                   {replacing ? `New version of "${replacing.name}" — the previous file is kept in history` : 'Stored privately · validated · audit-logged'}
                 </div>
               </div>
@@ -560,7 +566,7 @@ export default function EmployeeDocumentsCenter({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="form-group" style={{ margin: 0 }}>
                   <label className="form-label">Employee *</label>
-                  <select className="form-select" value={form.empId} disabled={!!replacing && busy} onChange={e => setForm(s => ({ ...s, empId: e.target.value }))}>
+                  <select className="form-select" value={form.empId} disabled={busy||empFilter!=='all'||!!replacing} onChange={e => setForm(s => ({ ...s, empId: e.target.value }))}>
                     <option value="">— Select employee —</option>
                     {employees.map(e => <option key={e.id} value={e.id}>{e.id} — {e.name} ({e.dept})</option>)}
                   </select>
@@ -571,7 +577,7 @@ export default function EmployeeDocumentsCenter({
                     {EMP_DOC_CATEGORIES.map(c => <option key={c} value={c}>{c}{isSensitiveCategory(c) ? ' 🔒' : ''}</option>)}
                   </select>
                   {isSensitiveCategory(form.category) && (
-                    <div style={{ fontSize: 9, color: '#B45309', marginTop: 3 }}>Restricted — visible to HR administrators only.</div>
+                    <div style={{ fontSize: 12, color: '#B45309', marginTop: 3 }}>Restricted — visible to HR administrators only.</div>
                   )}
                 </div>
               </div>
@@ -618,30 +624,30 @@ export default function EmployeeDocumentsCenter({
                 }}
               >
                 <div style={{ fontSize: 22 }}>📎</div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: '#005172' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>
                   {file ? file.name : 'Drag & drop a file here, or click to browse'}
                 </div>
-                <div style={{ fontSize: 9, color: 'var(--text-sub)', marginTop: 3 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 3 }}>
                   PDF, Word, Excel, JPG, PNG, WEBP, CSV, TXT · max {MAX_EMPLOYEE_FILE_BYTES / (1024 * 1024)} MB
                 </div>
                 {file && (
-                  <div style={{ fontSize: 9, color: '#13262D', marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: 'var(--fac-text)', marginTop: 4 }}>
                     {formatFileSize(file.size)} · {file.type || 'unknown type'} · {' '}
-                    <span style={{ color: '#A32A22', fontWeight: 600 }} onClick={e => { e.stopPropagation(); setFile(null); }}>remove</span>
+                    <span style={{ color: 'var(--fac-danger)', fontWeight: 600 }} onClick={e => { e.stopPropagation(); setFile(null); }}>remove</span>
                   </div>
                 )}
                 <input ref={fileInput} type="file" style={{ display: 'none' }} accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt" onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
               </div>
 
               {form.expiryDate && (
-                <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                   Status will be recorded as <strong>{docStatus(form.expiryDate)}</strong>
                   {daysToExpiry(form.expiryDate) !== null ? ` (${daysToExpiry(form.expiryDate)} days from today)` : ''}.
                 </div>
               )}
 
               {formError && (
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: '#FDE8E8', color: '#A32A22', fontSize: 11 }}>{formError}</div>
+                <div style={{ padding: '8px 10px', borderRadius: 6, background: '#FDE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>{formError}</div>
               )}
             </div>
 
@@ -656,11 +662,11 @@ export default function EmployeeDocumentsCenter({
       {/* ─────────── Completeness report ─────────── */}
       {reportOpen && (
         <div className="modal-overlay" onClick={() => setReportOpen(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, width: '95%', padding: 0, borderRadius: 12, maxHeight: '88vh', overflow: 'auto' }}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, width: '95%', padding: 0, borderRadius: 14, maxHeight: '88vh', overflow: 'auto' }}>
             <div style={{ background: '#13262D', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontWeight: 700, fontSize: 13 }}>Document Completeness</div>
-                <div style={{ fontSize: 10, opacity: 0.85 }}>Required: {REQUIRED_DOC_CATEGORIES.join(' · ')}</div>
+                <div style={{ fontSize: 12, opacity: 0.85 }}>Required: {REQUIRED_DOC_CATEGORIES.join(' · ')}</div>
               </div>
               <button onClick={() => setReportOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
@@ -679,19 +685,19 @@ export default function EmployeeDocumentsCenter({
                   <tbody>
                     {completeness.map(c => (
                       <tr key={c.empId} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ fontSize: 11 }}>{c.empName}<div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{c.empId}</div></td>
-                        <td style={{ fontSize: 10 }}>{c.dept}</td>
-                        <td style={{ fontSize: 10, textAlign: 'center' }}>{c.requiredPresent}/{c.requiredTotal}</td>
-                        <td style={{ fontSize: 10 }}>
+                        <td style={{ fontSize: 12 }}>{c.empName}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{c.empId}</div></td>
+                        <td style={{ fontSize: 12 }}>{c.dept}</td>
+                        <td style={{ fontSize: 12, textAlign: 'center' }}>{c.requiredPresent}/{c.requiredTotal}</td>
+                        <td style={{ fontSize: 12 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             <div style={{ flex: 1, height: 6, background: '#E7E3D8', borderRadius: 999, overflow: 'hidden', minWidth: 60 }}>
                               <div style={{ width: `${c.pct}%`, height: '100%', background: c.pct === 100 ? '#1E7A46' : c.pct >= 67 ? '#B45309' : '#A32A22' }} />
                             </div>
-                            <span style={{ fontWeight: 700, fontSize: 10 }}>{c.pct}%</span>
+                            <span style={{ fontWeight: 700, fontSize: 12 }}>{c.pct}%</span>
                           </div>
                         </td>
-                        <td style={{ fontSize: 10, textAlign: 'center' }}>{c.total}</td>
-                        <td style={{ fontSize: 9, color: 'var(--text-sub)', maxWidth: 220 }}>{c.missing.length ? c.missing.join(', ') : '—'}</td>
+                        <td style={{ fontSize: 12, textAlign: 'center' }}>{c.total}</td>
+                        <td style={{ fontSize: 12, color: 'var(--text-sub)', maxWidth: 220 }}>{c.missing.length ? c.missing.join(', ') : '—'}</td>
                       </tr>
                     ))}
                   </tbody>

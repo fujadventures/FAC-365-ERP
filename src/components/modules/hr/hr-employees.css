@@ -1,0 +1,53 @@
+/* HR Employees page — ported from design-mockups/prototype-v2/04-HR--employees-new.html
+   Scoped under #content .hrp so it reuses the HR dashboard shell and cannot leak. */
+
+#content .hrp .crumb2{font-size:12px;color:var(--mute);margin:0 0 10px;display:flex;gap:6px;align-items:center}
+#content .hrp .crumb2 b{font-weight:600;color:var(--ocean)}
+
+/* 5-up KPI strip */
+#content .hrp .hr-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
+#content .hrp .k6{padding:14px 16px;cursor:default;transition:transform .15s var(--ease),box-shadow .15s}
+#content .hrp .k6:hover{transform:translateY(-2px)}
+#content .hrp .k6t{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#content .hrp .k6t .li{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(0,77,114,.09);color:var(--ocean);flex:none}
+#content .hrp .k6t .li.at{background:rgba(167,86,35,.12);color:var(--sun)}
+#content .hrp .k6t .li.cr{background:rgba(142,42,31,.10);color:var(--crit)}
+#content .hrp .k6d{margin-left:auto;width:9px;height:9px;border-radius:50%;background:#4A4A33;box-shadow:0 0 0 4px rgba(74,74,51,.15)}
+#content .hrp .k6d.at{background:#A75623;box-shadow:0 0 0 4px rgba(167,86,35,.15)}
+#content .hrp .k6d.cr{background:#8E2A1F;box-shadow:0 0 0 4px rgba(142,42,31,.15)}
+#content .hrp .k6l{font-size:13px;color:#6b6464;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .hrp .k6v{font-size:21px;font-weight:700;margin-top:3px;white-space:nowrap}
+#content .hrp .yoy{font-size:12px;color:#6b6464;margin-top:4px;min-height:16px}
+
+/* tabs */
+#content .hrp .tabs2{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 16px;overflow-x:auto}
+#content .hrp .tabs2 button{all:unset;cursor:pointer;padding:10px 14px;font-size:14px;color:var(--mute);display:inline-flex;gap:6px;align-items:center;border-bottom:2px solid transparent;white-space:nowrap}
+#content .hrp .tabs2 button.on{color:var(--ocean);font-weight:600;border-bottom-color:var(--ocean)}
+#content .hrp .tabs2 button:focus-visible{outline:2px solid var(--ocean);outline-offset:2px}
+
+/* org chart + emiratisation */
+#content .hrp .hr-org{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+#content .hrp .hr-org-dept{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+#content .hrp .hr-org-dept h3{margin:0 0 2px;font-size:15px}
+#content .hrp .hr-org-dept small{font-size:12px;color:var(--mute)}
+#content .hrp .hr-org-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:13px}
+#content .hrp .hr-org-list li{display:flex;align-items:center;gap:8px}
+#content .hrp .hr-org-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700;flex:none}
+#content .hrp .hr-emir{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+#content .hrp .hr-emir-big{font-size:40px;font-weight:700;color:var(--ocean);line-height:1;margin:4px 0 8px}
+#content .hrp .hr-emir-bar{height:12px;border-radius:8px;background:var(--hrp-track,#EFEDE6);overflow:hidden;margin:12px 0}
+#content .hrp .hr-emir-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--ocean-lt),var(--ocean))}
+#content .hrp .hr-emir-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+#content .hrp .hr-emir-row:first-of-type{border-top:0}
+#content .hrp .hr-emir-row b{font-variant-numeric:tabular-nums}
+#content .hrp .hr-folders-panel{padding:16px 18px}
+@media (max-width:1100px){
+  #content .hrp .hr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #content .hrp .hr-emir{grid-template-columns:1fr}
+}
+
+/* Attendance: make the view tabs use the same underline style as Employees. */
+#content .hrp .att-navigation-surface{background:transparent;border:0;border-radius:0;padding:0;margin-bottom:16px}
+#content .hrp .att-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#content .hrp .att-navigation .tabs2{border-bottom:0;margin:0;flex:1}
+#content .hrp .att-navigation-actions{padding-bottom:6px}

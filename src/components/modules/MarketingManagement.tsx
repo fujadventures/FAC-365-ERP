@@ -6,13 +6,19 @@
  */
 'use client';
 
+import ContextNavigation from '@/components/ui/ContextNavigation';
+import ProtoDashboard from '@/components/proto/ProtoDashboard';
+import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
+import { useModuleView } from '@/lib/use-module-view';
+
 import { useState, useEffect, useCallback } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import {
-  View, VIEWS, ICONS, VIEW_GROUPS, GROUPED_VIEW_PARENT, useDataset, useSettings, Ctx,
+  View, VIEWS, ICONS, useDataset, useSettings, Ctx,
 } from './marketing/shared';
 import DashboardView from './marketing/DashboardView';
+import styles from './marketing/MarketingLayout.module.css';
 import CampaignsView from './marketing/CampaignsView';
 import SocialView from './marketing/SocialView';
 import CalendarV from './marketing/CalendarV';
@@ -57,14 +63,10 @@ export default function MarketingManagement() {
   const { settings, saveSettings } = useSettings();
 
   /* ─── Navigation state ─── */
-  const [view, setView] = useState<View>(() => VIEW_MAP[activeModule] || 'dashboard');
+  const [view, setView, viewHref] = useModuleView<View>('marketing', 'dashboard', VIEWS, undefined, VIEW_MAP[activeModule] || 'dashboard', VIEW_MAP);
   const [intent, setIntent] = useState<{ view: View; action: 'create' | 'upload' | 'schedule' | ''; filters: Record<string, string>; nonce: number }>({ view: 'dashboard', action: '', filters: {}, nonce: 0 });
   const [toastMsg, setToastMsg] = useState('');
 
-  useEffect(() => {
-    const v = VIEW_MAP[activeModule];
-    if (v) setView(v);
-  }, [activeModule]);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -77,7 +79,7 @@ export default function MarketingManagement() {
   const go = useCallback((v: View, filters: Record<string, string> = {}, action: 'create' | 'upload' | 'schedule' | '' = '') => {
     setIntent(prev => ({ view: v, action, filters, nonce: prev.nonce + 1 }));
     setView(v);
-  }, []);
+  }, [setView]);
 
   /* ─── Shared helpers ─── */
   const me = currentUser?.username || currentUser?.name || 'system';
@@ -131,55 +133,54 @@ export default function MarketingManagement() {
     expenses.rows.filter(e => e.status === 'Pending Approval').length +
     budgets.rows.filter(b => b.status === 'Pending Approval').length;
 
-  const navView: View = GROUPED_VIEW_PARENT[view] ?? view;
-  const groupTabs = VIEW_GROUPS.find(g => g.tabs.some(t => t.id === view))?.tabs ?? [];
+  const navigation = (
+    <ContextNavigation><nav className={'module-nav-grid ' + styles.navigation} aria-label="Marketing screens">
+      {VIEWS.map(item => (
+        <a key={item.id} className={'mng-item' + (view === item.id ? ' active' : '')}
+          href={viewHref(item.id)} aria-current={view === item.id ? 'page' : undefined}
+          onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            setView(item.id);
+          }}>
+          <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: item.icon }} />
+          <span className="mng-label">{item.label}</span>
+          {item.id === 'approvals' && pendingApprovals > 0 && (
+            <span className="mng-count" aria-label={pendingApprovals + ' pending'}>{pendingApprovals}</span>
+          )}
+        </a>
+      ))}
+    </nav></ContextNavigation>
+  );
 
   return (
     <div className="module-content">
-      <ModuleHeader moduleId="marketing" />
-      <div style={{ display: 'flex', gap: 20 }}>
-        <nav className="module-nav">
-          <div className="mn-label">Marketing Module</div>
-          {VIEWS.map(v => (
-            <div
-              key={v.id}
-              className={`mn-item ${view === v.id ? 'active' : ''}`}
-              onClick={() => setView(v.id)}
-              title={v.label}
-            >
-              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-              <span style={{ flex: 1 }}>{v.label}</span>
-              {v.id === 'approvals' && pendingApprovals > 0 && (
-                <span style={{
-                  background: '#B91C1C', color: '#fff', borderRadius: 10,
-                  fontSize: 9.5, fontWeight: 700, padding: '1px 7px',
-                }}>{pendingApprovals}</span>
-              )}
-            </div>
-          ))}
-        </nav>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          
-          {view === 'dashboard' && <DashboardView m={m} />}
-          {view === 'campaigns' && <CampaignsView m={m} />}
-          {view === 'social' && <SocialView m={m} />}
-          {view === 'calendar' && <CalendarV m={m} />}
-          {view === 'requests' && <RequestsView m={m} />}
-          {view === 'gallery' && <GalleryView m={m} />}
-          {view === 'budget' && <BudgetView m={m} />}
-          {view === 'expenses' && <ExpensesView m={m} />}
-          {view === 'approvals' && <ApprovalsView m={m} />}
-          {view === 'reports' && <ReportsView m={m} />}
-          {view === 'vendors' && <VendorsView m={m} />}
-          {view === 'settings' && <SettingsView m={m} />}
-        </div>
+      <ModuleHeader
+        moduleId="marketing"
+        title={view === 'dashboard' ? undefined : (VIEWS.find(v => v.id === view)?.label)}
+        display={view === 'dashboard'}
+      />
+      <div className={styles.workspace}>
+        {view !== 'dashboard' && navigation}
+        {view === 'dashboard' && (USE_PROTO_DASHBOARD ? <ProtoDashboard module="marketing" /> : <DashboardView m={m} navigation={navigation} />)}
+        {view === 'campaigns' && <CampaignsView m={m} />}
+        {view === 'social' && <SocialView m={m} />}
+        {view === 'calendar' && <CalendarV m={m} />}
+        {view === 'requests' && <RequestsView m={m} />}
+        {view === 'gallery' && <GalleryView m={m} />}
+        {view === 'budget' && <BudgetView m={m} />}
+        {view === 'expenses' && <ExpensesView m={m} />}
+        {view === 'approvals' && <ApprovalsView m={m} />}
+        {view === 'reports' && <ReportsView m={m} />}
+        {view === 'vendors' && <VendorsView m={m} />}
+        {view === 'settings' && <SettingsView m={m} />}
       </div>
 
       {/* Toast banner */}
       {toastMsg && (
         <div style={{
           position: 'fixed', bottom: 22, right: 22, zIndex: 1100,
-          background: '#0F172A', color: '#fff', borderRadius: 8,
+          background: '#0F172A', color: '#fff', borderRadius: 10,
           padding: '10px 16px', fontSize: 12, fontWeight: 600,
           boxShadow: '0 6px 20px rgba(15,23,42,0.35)', maxWidth: 380,
         }}>{toastMsg}</div>

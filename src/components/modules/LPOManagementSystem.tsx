@@ -1,8 +1,13 @@
 'use client';
+import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { BudgetChoiceSummary, type RequestBudgetChoice } from '@/components/modules/RequestBudgetChoice';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { SUPPLIERS } from '@/data/finance';
+import { lpoToRecord, type LPODocStatus, type LPORecord } from '@/lib/lpo-store';
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 
 // ─── Shared helpers ───
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
@@ -23,6 +28,7 @@ interface AuditEntry { action: string; user: string; userName: string; date: str
 interface WfComment { id: string; user: string; userName: string; date: string; text: string; }
 
 interface WfRequest {
+  budgetChoice?: RequestBudgetChoice;
   id: string; type: string; title: string; description: string; status: WfStatus;
   submittedBy: string; submittedName: string; dept: string; date: string;
   vendorName: string; estimatedAmount: number; priority: string; requiredDate: string; purpose: string;
@@ -40,12 +46,6 @@ interface WfRequest {
   history: AuditEntry[]; comments: WfComment[]; lastUpdated: string;
 }
 
-interface LegacyLPO {
-  id: string; supplier: string; description: string; amount: number; status: string;
-  date: string; dept: string; invoiceNo: string; createdBy: string;
-  paymentStatus: string; closedDate: string;
-}
-
 const statusBadge = (s: string) => {
   const m: Record<string, string> = {
     'LPO Created': 'badge-blue', 'LPO Uploaded': 'badge-blue', 'LPO Available for Download': 'badge-green',
@@ -55,12 +55,12 @@ const statusBadge = (s: string) => {
     Draft: 'badge-gray', Submitted: 'badge-blue', Approved: 'badge-green', Rejected: 'badge-red',
     Pending: 'badge-gold', Processing: 'badge-blue', Paid: 'badge-green', Closed: 'badge-gray',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 const payBadge = (s: string) => {
   const m: Record<string, string> = { Pending: 'badge-gold', Processing: 'badge-blue', Paid: 'badge-green' };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 9 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 const sortDir = (k: string, d: 'asc' | 'desc') => `${k}:${d}`;
@@ -119,8 +119,108 @@ interface LPOData {
   lastUpdated: string;
 }
 
+const docStatusToLedger = (s: LPODocStatus): WfStatus =>
+  s === 'Uploaded' ? 'LPO Available for Download' : s === 'Generated' ? 'LPO Created' : 'Draft';
+
+/** A row of the shared LPO store seen through the ledger columns. */
+function docToLedger(rec: LPORecord): LPOData {
+  return {
+    id: rec.id,
+    lpoNumber: rec.lpoNumber,
+    requestId: rec.requestId,
+    requestTitle: rec.requestTitle,
+    type: 'LPO',
+    vendorName: rec.supplier || '—',
+    dept: rec.dept || '—',
+    requester: rec.requestSubmittedBy,
+    requesterName: rec.createdByName || rec.createdBy || '—',
+    lpoDate: rec.createdDate,
+    lpoAmount: rec.totalAmount || rec.amount,
+    invoiceNumber: '',
+    invoiceDate: '',
+    paymentStatus: 'Pending',
+    paymentMethod: '',
+    paymentRef: '',
+    paymentDate: '',
+    status: docStatusToLedger(rec.status),
+    lpoAttachment: rec.attachmentData,
+    lpoAttachmentName: rec.attachmentName,
+    invoiceAttachment: '',
+    invoiceAttachmentName: '',
+    lpoCreatedBy: rec.createdBy,
+    lpoCreatedDate: rec.createdDate,
+    lpoUploadedBy: rec.uploadedBy,
+    lpoUploadedDate: rec.uploadedDate,
+    lpoDownloadedBy: '',
+    lpoDownloadedDate: '',
+    invoiceUploadedBy: '',
+    invoiceUploadedDate: '',
+    invoiceAmount: 0,
+    invoiceVat: rec.vat,
+    managerApproval: 'Pending',
+    managerApprovedBy: '',
+    managerApprovalDate: '',
+    assignedTo: rec.generatedBy,
+    paidBy: rec.uploadedBy,
+    history: [],
+    comments: [],
+    lastUpdated: rec.uploadedDate || rec.createdDate,
+  };
+}
+
+/** Workflow requests that already carry an LPO, richest view first. */
+function wfToLedger(r: WfRequest): LPOData {
+  const paids = ['Payment Completed', 'Completed'].includes(r.status);
+  return {
+    id: r.id,
+    lpoNumber: r.lpoNumber,
+    requestId: r.id,
+    requestTitle: r.title,
+    type: r.type || '—',
+    vendorName: r.vendorName || '—',
+    dept: r.dept || '—',
+    requester: r.submittedBy,
+    requesterName: r.submittedName,
+    lpoDate: r.lpoCreatedDate || r.date,
+    lpoAmount: r.estimatedAmount || 0,
+    invoiceNumber: r.invoiceNumber || '',
+    invoiceDate: r.invoiceUploadedDate || '',
+    paymentStatus: paids ? 'Paid' : r.status === 'Payment Processing' ? 'Processing' : r.status === 'Invoice Approved' ? 'Pending' : r.status === 'Payment Completed' ? 'Paid' : 'Pending',
+    paymentMethod: r.paymentMethod || '',
+    paymentRef: r.paymentRef || '',
+    paymentDate: r.paymentDate || '',
+    status: r.status,
+    lpoAttachment: r.lpoAttachment || '',
+    lpoAttachmentName: r.lpoAttachmentName || '',
+    invoiceAttachment: r.invoiceAttachment || '',
+    invoiceAttachmentName: r.invoiceAttachmentName || '',
+    lpoCreatedBy: r.lpoCreatedBy || '',
+    lpoCreatedDate: r.lpoCreatedDate || '',
+    lpoUploadedBy: r.lpoUploadedBy || '',
+    lpoUploadedDate: r.lpoUploadedDate || '',
+    lpoDownloadedBy: r.lpoDownloadedBy || '',
+    lpoDownloadedDate: r.lpoDownloadedDate || '',
+    invoiceUploadedBy: r.invoiceUploadedBy || '',
+    invoiceUploadedDate: r.invoiceUploadedDate || '',
+    invoiceAmount: r.invoiceAmount || 0,
+    invoiceVat: r.invoiceVat || 0,
+    managerApproval: r.managerApproval || 'Pending',
+    managerApprovedBy: r.managerApprovedBy || '',
+    managerApprovalDate: r.managerApprovalDate || '',
+    assignedTo: r.lpoCreatedBy || r.invoiceReviewedBy || '',
+    paidBy: r.paidBy || '',
+    comments: r.comments || [],
+    history: r.history || [],
+    lastUpdated: r.lastUpdated || r.date,
+  };
+}
+
+const readWfRequests = (): WfRequest[] => {
+  try { return JSON.parse(localStorage.getItem('fin_wf_reqs_v2') || '[]') as WfRequest[]; } catch { return []; }
+};
+
 export default function LPOManagementSystem() {
-  const { currentUser, addAuditLog } = useERP();
+  const { currentUser, addAuditLog, lpoData, deleteLPO } = useERP();
 
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState('lpoCreatedDate:desc');
@@ -138,142 +238,31 @@ export default function LPOManagementSystem() {
   const [filterInvoice, setFilterInvoice] = useState('');
   const [selectedLpo, setSelectedLpo] = useState<LPOData | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [data, setData] = useState<LPOData[]>([]);
+  const {rows:wfReqs,setRows:setWfReqs,error:workflowError}=useFinanceWorkflow<WfRequest>('requests','fin_wf_reqs_v2');
   const [showFilters, setShowFilters] = useState(false);
-  const [depts, setDepts] = useState<string[]>([]);
 
-  const loadData = useCallback(() => {
-    const items: LPOData[] = [];
-
-    // Workflow requests with LPOs
-    try {
-      const raw = localStorage.getItem('fin_wf_reqs_v2');
-      if (raw) {
-        const reqs: WfRequest[] = JSON.parse(raw);
-        reqs.filter(r => r.lpoNumber).forEach(r => {
-          const paids = ['Payment Completed', 'Completed'].includes(r.status);
-          items.push({
-            id: r.id,
-            lpoNumber: r.lpoNumber,
-            requestId: r.id,
-            requestTitle: r.title,
-            type: r.type || '—',
-            vendorName: r.vendorName || '—',
-            dept: r.dept || '—',
-            requester: r.submittedBy,
-            requesterName: r.submittedName,
-            lpoDate: r.lpoCreatedDate || r.date,
-            lpoAmount: r.estimatedAmount || 0,
-            invoiceNumber: r.invoiceNumber || '',
-            invoiceDate: r.invoiceUploadedDate || '',
-            paymentStatus: paids ? 'Paid' : r.status === 'Payment Processing' ? 'Processing' : r.status === 'Invoice Approved' ? 'Pending' : r.status === 'Payment Completed' ? 'Paid' : 'Pending',
-            paymentMethod: r.paymentMethod || '',
-            paymentRef: r.paymentRef || '',
-            paymentDate: r.paymentDate || '',
-            status: r.status,
-            lpoAttachment: r.lpoAttachment || '',
-            lpoAttachmentName: r.lpoAttachmentName || '',
-            invoiceAttachment: r.invoiceAttachment || '',
-            invoiceAttachmentName: r.invoiceAttachmentName || '',
-            lpoCreatedBy: r.lpoCreatedBy || '',
-            lpoCreatedDate: r.lpoCreatedDate || '',
-            lpoUploadedBy: r.lpoUploadedBy || '',
-            lpoUploadedDate: r.lpoUploadedDate || '',
-            lpoDownloadedBy: r.lpoDownloadedBy || '',
-            lpoDownloadedDate: r.lpoDownloadedDate || '',
-            invoiceUploadedBy: r.invoiceUploadedBy || '',
-            invoiceUploadedDate: r.invoiceUploadedDate || '',
-            invoiceAmount: r.invoiceAmount || 0,
-            invoiceVat: r.invoiceVat || 0,
-            managerApproval: r.managerApproval || 'Pending',
-            managerApprovedBy: r.managerApprovedBy || '',
-            managerApprovalDate: r.managerApprovalDate || '',
-            assignedTo: r.lpoCreatedBy || r.invoiceReviewedBy || '',
-            paidBy: r.paidBy || '',
-            comments: r.comments || [],
-            history: r.history || [],
-            lastUpdated: r.lastUpdated || r.date,
-          });
-        });
-      }
-    } catch {}
-
-    // Legacy LPOs from fin_lpos_v2
-    try {
-      const raw = localStorage.getItem('fin_lpos_v2');
-      if (raw) {
-        const legacy: LegacyLPO[] = JSON.parse(raw);
-        legacy.forEach(l => {
-          items.push({
-            id: l.id,
-            lpoNumber: l.id,
-            requestId: '',
-            requestTitle: l.description || '',
-            type: 'Legacy',
-            vendorName: l.supplier || '—',
-            dept: l.dept || '—',
-            requester: '',
-            requesterName: l.createdBy || '—',
-            lpoDate: l.date || '',
-            lpoAmount: l.amount || 0,
-            invoiceNumber: l.invoiceNo || '',
-            invoiceDate: '',
-            paymentStatus: l.paymentStatus || 'Pending',
-            paymentMethod: '',
-            paymentRef: '',
-            paymentDate: '',
-            status: l.status as WfStatus,
-            lpoAttachment: '',
-            lpoAttachmentName: '',
-            invoiceAttachment: '',
-            invoiceAttachmentName: '',
-            lpoCreatedBy: l.createdBy || '',
-            lpoCreatedDate: l.date || '',
-            lpoUploadedBy: '',
-            lpoUploadedDate: '',
-            lpoDownloadedBy: '',
-            lpoDownloadedDate: '',
-            invoiceUploadedBy: '',
-            invoiceUploadedDate: '',
-            invoiceAmount: 0,
-            invoiceVat: 0,
-            managerApproval: 'Pending',
-            managerApprovedBy: '',
-            managerApprovalDate: '',
-            assignedTo: l.createdBy || '',
-            paidBy: '',
-            comments: [],
-            history: [],
-            lastUpdated: l.closedDate || l.date || '',
-          });
-        });
-      }
-    } catch {}
-
-    // Merge duplicates (workflow takes priority)
+  // Single LPO source: the shared store provides every document, the workflow
+  // requests only add the invoice/payment history they hold.
+  const data = useMemo<LPOData[]>(() => {
+    const rows: LPOData[] = [];
     const seen = new Set<string>();
-    const merged: LPOData[] = [];
-    for (const item of items) {
-      if (!seen.has(item.lpoNumber)) {
-        seen.add(item.lpoNumber);
-        merged.push(item);
-      }
+    for (const r of wfReqs) {
+      if (!r.lpoNumber || seen.has(r.lpoNumber)) continue;
+      seen.add(r.lpoNumber);
+      rows.push(wfToLedger(r));
     }
+    for (const rec of lpoData.map(lpoToRecord)) {
+      if (seen.has(rec.lpoNumber)) continue;
+      seen.add(rec.lpoNumber);
+      rows.push(docToLedger(rec));
+    }
+    return rows;
+  }, [wfReqs, lpoData]);
 
-    // Extract unique departments
-    const dSet = new Set(merged.map(i => i.dept).filter(Boolean));
-    setDepts(Array.from(dSet).sort());
-
-    setData(merged);
-  }, []);
-
-  // Initial load + reactive polling + cross-tab sync
-  useEffect(() => {
-    loadData();
-    const poll = setInterval(loadData, 3000);
-    window.addEventListener('storage', loadData);
-    return () => { clearInterval(poll); window.removeEventListener('storage', loadData); };
-  }, [loadData]);
+  const depts = useMemo(
+    () => Array.from(new Set(data.map(i => i.dept).filter(Boolean))).sort(),
+    [data],
+  );
 
   // Filtered + searched
   const filtered = useMemo(() => {
@@ -397,42 +386,63 @@ export default function LPOManagementSystem() {
     w.print();
   };
 
-  const handleExportCsv = () => {
-    const header = 'LPO Number,Request ID,Title,Vendor,Dept,Requester,LPO Date,Amount,Invoice No,Invoice Date,Payment Status,Status,Created,Updated';
-    const rows = filtered.map(i =>
-      `"${i.lpoNumber}","${i.requestId}","${i.requestTitle.replace(/"/g, '""')}","${i.vendorName.replace(/"/g, '""')}","${i.dept}","${i.requesterName.replace(/"/g, '""')}","${i.lpoDate}","${i.lpoAmount}","${i.invoiceNumber}","${toDate(i.invoiceDate)}","${i.paymentStatus}","${i.status}","${toDate(i.lpoCreatedDate)}","${toDate(i.lastUpdated)}"`
-    ).join('\n');
-    const blob = new Blob([`\uFEFF${header}\n${rows}`], { type: 'text/csv;charset=utf-8;' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lpo_report_${today()}.csv`;
-    a.click(); URL.revokeObjectURL(a.href);
-    addAuditLog({ user: currentUser?.username || '', action: 'Export LPO Report', module: 'Finance', ip: '127.0.0.1' });
-  };
+  /* The register's own Excel/PDF pair exports the rows passing these filters. */
+  useFinanceReport(() => {
+    const rows = filtered.map(row => ({ ...row, amountLabel: fc(Number(row.lpoAmount || 0)) }));
+    const totalValue = filtered.reduce((sum, row) => sum + Number(row.lpoAmount || 0), 0);
+    const paid = filtered.filter(row => /paid|completed/i.test(String(row.paymentStatus || ''))).length;
+    const invoices = filtered.filter(row => Boolean(row.invoiceNumber)).length;
+    return financeReport('LPO Ledger Report', rows, [
+      ['LPO Number', 'lpoNumber'], ['Request ID', 'requestId'], ['Title', 'requestTitle'],
+      ['Vendor', 'vendorName'], ['Dept', 'dept'], ['Requester', 'requesterName'], ['LPO Date', 'lpoDate'],
+      ['Amount', 'amountLabel'], ['Invoice No', 'invoiceNumber'], ['Invoice Date', row => toDate(row.invoiceDate)],
+      ['Payment Status', 'paymentStatus'], ['Status', 'status'], ['Created', row => toDate(row.lpoCreatedDate)],
+      ['Updated', row => toDate(row.lastUpdated)],
+    ], {
+      subtitle: 'Fujairah Adventures Centre · Finance · LPO ledger',
+      meta: [
+        { label: 'Register', value: 'LPO ledger' },
+        { label: 'Orders', value: String(filtered.length) },
+        { label: 'Period', value: 'All time' },
+        { label: 'Prepared by', value: currentUser?.name || currentUser?.username || '' },
+        { label: 'Generated', value: today() },
+        { label: 'Currency', value: 'AED' },
+      ],
+      summary: [
+        { label: 'Total LPOs', value: String(filtered.length) },
+        { label: 'Total value', value: fc(totalValue) },
+        { label: 'Paid', value: String(paid) },
+        { label: 'Payment pending', value: String(filtered.length - paid) },
+        { label: 'Invoices linked', value: String(invoices) },
+      ],
+      totals: ['TOTAL', '', '', '', '', '', '', fc(totalValue), '', '', '', '', '', ''],
+      notes: [
+        'Issued LPOs are retained for audit and cannot be deleted.',
+        'Payment status follows the linked invoice and payment records.',
+      ],
+      signatures: ['Prepared by', 'Reviewed by', 'Approved by'],
+      orientation: 'landscape',
+      columnWidths: [11, 11, 17, 12, 8, 11, 9, 10, 10, 9, 10, 12, 9, 9],
+      aligns: ['left', 'left', 'left', 'left', 'left', 'left', 'left', 'right', 'left', 'left', 'left', 'left', 'left', 'left'],
+      generatedBy: currentUser?.name || currentUser?.username || '',
+    });
+  });
 
   const handleDelete = () => {
     if (selected.size === 0) return;
     if (!window.confirm(`Delete ${selected.size} selected LPO record(s)? This cannot be undone.`)) return;
     const toDelete = new Set(selected);
-    // Remove from data state
-    setData(prev => prev.filter(i => !toDelete.has(i.lpoNumber)));
-    // Remove from localStorage — workflow requests
-    try {
-      const raw = localStorage.getItem('fin_wf_reqs_v2');
-      if (raw) {
-        const reqs = JSON.parse(raw);
-        const updated = reqs.filter((r: any) => r.lpoNumber && !toDelete.has(r.lpoNumber));
-        localStorage.setItem('fin_wf_reqs_v2', JSON.stringify(updated));
-      }
-    } catch {}
-    // Remove from localStorage — legacy LPOs
-    try {
-      const raw = localStorage.getItem('fin_lpos_v2');
-      if (raw) {
-        const legacy = JSON.parse(raw);
-        const updated = legacy.filter((l: any) => !toDelete.has(l.id));
-        localStorage.setItem('fin_lpos_v2', JSON.stringify(updated));
-      }
-    } catch {}
-    addAuditLog({ user: currentUser?.username || '', action: `Delete ${selected.size} LPO(s)`, module: 'Finance', ip: '127.0.0.1' });
+    // Documents live in the shared store; the workflow copy is cleared by
+    // dropping its LPO fields — the request itself belongs to the employee.
+    for (const l of lpoData) {
+      if (toDelete.has(lpoToRecord(l).lpoNumber)) deleteLPO(l.id);
+    }
+    /* Requests are cleared through the workflow hook so the change is written
+       to finance_workflow requests, not only to the browser copy. */
+    setWfReqs(reqs => reqs.map(r => (r.lpoNumber && toDelete.has(r.lpoNumber)
+      ? { ...r, lpoNumber: '', lpoAttachment: '', lpoAttachmentName: '', status: 'Approved' as WfStatus }
+      : r)));
+    addAuditLog({ user: currentUser?.username || '', action: `Delete ${selected.size} LPO(s)`, module: 'Finance' });
     setSelected(new Set());
   };
 
@@ -459,7 +469,20 @@ export default function LPOManagementSystem() {
   const hasFilters = dateFrom || dateTo || filterLpoNum || filterReqId || filterVendor || filterDept || filterRequester || filterStatus || filterPayStatus || filterInvoice;
 
   return (
-    <div>
+    <div data-lpo-workspace>
+      {workflowError && <p role="alert">{workflowError}</p>}
+      <PageActionBar title="LPO Ledger" count={filtered.length}>
+        <ActionSearch value={search} onChange={value => { setSearch(value); setPage(1); }}
+          placeholder="Search LPO no, request, title, vendor, invoice…" />
+        <button className="btn-sm btn-outline" onClick={handlePrint}>Print</button>
+        <button className="btn-sm btn-outline" onClick={() => setShowFilters(!showFilters)} aria-pressed={showFilters}
+          style={showFilters ? { background: 'var(--border)' } : undefined}>
+          Filters{hasFilters ? ` (${[dateFrom, dateTo, filterLpoNum, filterReqId, filterVendor, filterDept, filterRequester, filterStatus, filterPayStatus, filterInvoice].filter(Boolean).length})` : ''}
+        </button>
+        {hasFilters && <button className="btn-sm btn-outline" onClick={clearFilters}>Clear</button>}
+        {selected.size > 0 && <button className="btn-danger btn-sm" onClick={handleDelete}>Delete ({selected.size})</button>}
+      </PageActionBar>
+
       {/* Dashboard Summary */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         {[
@@ -473,52 +496,29 @@ export default function LPOManagementSystem() {
         ].map(s => (
           <div key={s.label} className="kpi-card" style={{ minWidth: 100, flex: 1, borderTop: `3px solid ${s.color}` }}>
             <div className="kpi-value" style={{ color: s.color, fontSize: 18 }}>{s.value}</div>
-            <div className="kpi-label" style={{ fontSize: 10 }}>{s.label}</div>
+            <div className="kpi-label" style={{ fontSize: 12 }}>{s.label}</div>
           </div>
         ))}
       </div>
 
-      {/* Toolbar */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <div style={{ flex: 1, minWidth: 200, position: 'relative' }}>
-          <input className="form-input" style={{ width: '100%', padding: '8px 12px 8px 32px', fontSize: 13 }}
-            placeholder="Search LPO No, Request ID, Title, Vendor, Invoice..."
-            value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
-          <span style={{ position: 'absolute', left: 8, top: 8, fontSize: 14, color: '#9CA3AF' }}>🔍</span>
-        </div>
-        <button className="btn btn-sm btn-ghost" onClick={() => setShowFilters(!showFilters)}
-          style={{ background: showFilters ? 'var(--border)' : undefined, fontSize: 11 }}>
-          Filters {hasFilters ? `(${[dateFrom, dateTo, filterLpoNum, filterReqId, filterVendor, filterDept, filterRequester, filterStatus, filterPayStatus, filterInvoice].filter(Boolean).length})` : ''}
-        </button>
-        {hasFilters && <button className="btn btn-sm btn-ghost" onClick={clearFilters} style={{ fontSize: 11 }}>Clear</button>}
-        <button className="btn btn-sm btn-ghost" onClick={handlePrint} style={{ fontSize: 11 }}>🖨️ Print</button>
-        <button className="btn btn-sm btn-ghost" onClick={handleExportCsv} style={{ fontSize: 11 }}>📥 Export CSV</button>
-        {selected.size > 0 && (
-          <button className="btn btn-sm" style={{ background: '#A32A22', color: '#fff', fontSize: 11 }} onClick={handleDelete}>
-            🗑️ Delete ({selected.size})
-          </button>
-        )}
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{filtered.length} records</span>
-      </div>
-
       {/* Advanced Filters */}
       {showFilters && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, padding: 12, background: 'var(--row-hover)', borderRadius: 8, fontSize: 12 }}>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Date From</label><input type="date" className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 11 }} value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Date To</label><input type="date" className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 11 }} value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>LPO No</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 11 }} placeholder="LPO-..." value={filterLpoNum} onChange={e => { setFilterLpoNum(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Request ID</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 11 }} placeholder="FINWF-..." value={filterReqId} onChange={e => { setFilterReqId(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Vendor</label><input className="form-input" style={{ width: 140, padding: '4px 8px', fontSize: 11 }} placeholder="Vendor name" value={filterVendor} onChange={e => { setFilterVendor(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Department</label><select className="form-select" style={{ width: 130, padding: '4px 8px', fontSize: 11 }} value={filterDept} onChange={e => { setFilterDept(e.target.value); setPage(1); }}><option value="">All</option>{depts.map(d => <option key={d}>{d}</option>)}</select></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Requester</label><input className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 11 }} placeholder="Name" value={filterRequester} onChange={e => { setFilterRequester(e.target.value); setPage(1); }} /></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Status</label><select className="form-select" style={{ width: 140, padding: '4px 8px', fontSize: 11 }} value={filterStatus} onChange={e => { setFilterStatus(e.target.value); setPage(1); }}><option value="">All</option>{allStatuses.map(s => <option key={s}>{s}</option>)}</select></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Payment</label><select className="form-select" style={{ width: 120, padding: '4px 8px', fontSize: 11 }} value={filterPayStatus} onChange={e => { setFilterPayStatus(e.target.value); setPage(1); }}><option value="">All</option>{allPayStatuses.map(s => <option key={s}>{s}</option>)}</select></div>
-          <div><label style={{ display: 'block', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>Invoice No</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 11 }} placeholder="INV-..." value={filterInvoice} onChange={e => { setFilterInvoice(e.target.value); setPage(1); }} /></div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, padding: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 12 }}>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Date From</label><input type="date" className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 12 }} value={dateFrom} onChange={e => { setDateFrom(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Date To</label><input type="date" className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 12 }} value={dateTo} onChange={e => { setDateTo(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>LPO No</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 12 }} placeholder="LPO-..." value={filterLpoNum} onChange={e => { setFilterLpoNum(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Request ID</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 12 }} placeholder="FINWF-..." value={filterReqId} onChange={e => { setFilterReqId(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Vendor</label><input className="form-input" style={{ width: 140, padding: '4px 8px', fontSize: 12 }} placeholder="Vendor name" value={filterVendor} onChange={e => { setFilterVendor(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Department</label><select className="form-select" style={{ width: 130, padding: '4px 8px', fontSize: 12 }} value={filterDept} onChange={e => { setFilterDept(e.target.value); setPage(1); }}><option value="">All</option>{depts.map(d => <option key={d}>{d}</option>)}</select></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Requester</label><input className="form-input" style={{ width: 130, padding: '4px 8px', fontSize: 12 }} placeholder="Name" value={filterRequester} onChange={e => { setFilterRequester(e.target.value); setPage(1); }} /></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Status</label><select className="form-select" style={{ width: 140, padding: '4px 8px', fontSize: 12 }} value={filterStatus} onChange={e => { setFilterStatus(e.target.value); setPage(1); }}><option value="">All</option>{allStatuses.map(s => <option key={s}>{s}</option>)}</select></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Payment</label><select className="form-select" style={{ width: 120, padding: '4px 8px', fontSize: 12 }} value={filterPayStatus} onChange={e => { setFilterPayStatus(e.target.value); setPage(1); }}><option value="">All</option>{allPayStatuses.map(s => <option key={s}>{s}</option>)}</select></div>
+          <div><label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 2 }}>Invoice No</label><input className="form-input" style={{ width: 120, padding: '4px 8px', fontSize: 12 }} placeholder="INV-..." value={filterInvoice} onChange={e => { setFilterInvoice(e.target.value); setPage(1); }} /></div>
         </div>
       )}
 
       {/* Table */}
-      <div style={{ overflowX: 'auto', borderRadius: 8, border: '1px solid var(--border)' }}>
+      <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--border)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
             <tr style={{ background: '#1e293b', color: '#fff' }}>
@@ -555,26 +555,26 @@ export default function LPOManagementSystem() {
                 <td style={{ padding: '8px 8px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
                   <input type="checkbox" checked={selected.has(i.lpoNumber)} onChange={e => { const s = new Set(selected); if (e.target.checked) s.add(i.lpoNumber); else s.delete(i.lpoNumber); setSelected(s); }} />
                 </td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{i.type || '—'}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.type || '—'}</td>
                 <td style={{ padding: '8px 12px', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.requestTitle || '—'}</td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{i.requesterName || '—'}</td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{i.dept}</td>
-                <td style={{ padding: '8px 12px' }}><span style={{ background: '#F0F9FF', color: '#005172', padding: '2px 8px', borderRadius: 10, fontSize: 10 }}>{i.vendorName}</span></td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{toDate(i.lpoDate)}</td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{toDate(i.lpoDate)}</td>
-                <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontSize: 11, fontWeight: 600, color: '#005172' }}>{i.lpoNumber}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.requesterName || '—'}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.dept}</td>
+                <td style={{ padding: '8px 12px' }}><span style={{ background: '#F0F9FF', color: 'var(--fac-primary)', padding: '2px 8px', borderRadius: 10, fontSize: 12 }}>{i.vendorName}</span></td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{toDate(i.lpoDate)}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{toDate(i.lpoDate)}</td>
+                <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>{i.lpoNumber}</td>
                 <td style={{ padding: '8px 12px', textAlign: 'center' }}>
                   {i.lpoAttachment ? (
                     <a href={i.lpoAttachment} download={i.lpoAttachmentName} onClick={e => e.stopPropagation()}
-                      style={{ color: '#005172', fontSize: 10, textDecoration: 'underline' }}>View</a>
-                  ) : <span style={{ color: '#D1D5DB', fontSize: 10 }}>—</span>}
+                      style={{ color: 'var(--fac-primary)', fontSize: 12, textDecoration: 'underline' }}>View</a>
+                  ) : <span style={{ color: '#D1D5DB', fontSize: 12 }}>—</span>}
                 </td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{i.invoiceNumber || '—'}</td>
-                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', fontSize: 11, fontWeight: 600 }}>{fc(i.lpoAmount)}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.invoiceNumber || '—'}</td>
+                <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>{fc(i.lpoAmount)}</td>
                 <td style={{ padding: '8px 12px' }}>{statusBadge(i.status)}</td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{i.assignedTo || '—'}</td>
-                <td style={{ padding: '8px 12px' }}><span className={`badge ${i.managerApproval === 'Approved' ? 'badge-green' : i.managerApproval === 'Rejected' ? 'badge-red' : 'badge-gold'}`} style={{ fontSize: 9 }}>{i.managerApproval}</span></td>
-                <td style={{ padding: '8px 12px', fontSize: 11 }}>{toDate(i.lastUpdated)}</td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.assignedTo || '—'}</td>
+                <td style={{ padding: '8px 12px' }}><span className={`badge ${i.managerApproval === 'Approved' ? 'badge-green' : i.managerApproval === 'Rejected' ? 'badge-red' : 'badge-gold'}`} style={{ fontSize: 12 }}>{i.managerApproval}</span></td>
+                <td style={{ padding: '8px 12px', fontSize: 12 }}>{toDate(i.lastUpdated)}</td>
               </tr>
             ))}
           </tbody>
@@ -593,13 +593,13 @@ export default function LPOManagementSystem() {
             else p = page - 3 + i;
             return (
               <button key={p} className={`btn btn-sm ${p === page ? 'btn-primary' : 'btn-ghost'}`}
-                onClick={() => setPage(p)} style={{ minWidth: 28, padding: '4px 6px', fontSize: 11 }}>
+                onClick={() => setPage(p)} style={{ minWidth: 28, padding: '4px 6px', fontSize: 12 }}>
                 {p}
               </button>
             );
           })}
           <button className="btn btn-sm btn-ghost" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>▶</button>
-          <span style={{ marginLeft: 8, color: 'var(--text-sub)', fontSize: 11 }}>Page {page} of {totalPages}</span>
+          <span style={{ marginLeft: 8, color: 'var(--text-sub)', fontSize: 12 }}>Page {page} of {totalPages}</span>
         </div>
       )}
 
@@ -614,29 +614,29 @@ export default function LPOManagementSystem() {
             <div className="form-body" style={{ fontSize: 12 }}>
               {/* Summary row */}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-                <div style={{ flex: 1, minWidth: 140, padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Status</div>
+                <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Status</div>
                   <div style={{ marginTop: 4 }}>{statusBadge(selectedLpo.status)}</div>
                 </div>
-                <div style={{ flex: 1, minWidth: 140, padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Payment</div>
+                <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Payment</div>
                   <div style={{ marginTop: 4 }}>{payBadge(selectedLpo.paymentStatus)}</div>
                 </div>
-                <div style={{ flex: 1, minWidth: 140, padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Amount</div>
-                  <div style={{ marginTop: 4, fontFamily: 'monospace', fontWeight: 700, fontSize: 15, color: '#005172' }}>{fc(selectedLpo.lpoAmount)}</div>
+                <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Amount</div>
+                  <div style={{ marginTop: 4, fontFamily: 'monospace', fontWeight: 700, fontSize: 15, color: 'var(--fac-primary)' }}>{fc(selectedLpo.lpoAmount)}</div>
                 </div>
-                <div style={{ flex: 1, minWidth: 140, padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Updated</div>
-                  <div style={{ marginTop: 4, fontSize: 11 }}>{toDate(selectedLpo.lastUpdated)}</div>
+                <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Updated</div>
+                  <div style={{ marginTop: 4, fontSize: 12 }}>{toDate(selectedLpo.lastUpdated)}</div>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
                 {/* Request Information */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Request Information</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Request Information</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>ID:</span><span style={{ fontFamily: 'monospace' }}>{selectedLpo.requestId || '—'}</span>
                     <span style={{ color: '#888' }}>Title:</span><span style={{ fontWeight: 600 }}>{selectedLpo.requestTitle || '—'}</span>
                     <span style={{ color: '#888' }}>Requester:</span><span>{selectedLpo.requesterName || '—'}</span>
@@ -644,19 +644,20 @@ export default function LPOManagementSystem() {
                   </div>
                 </div>
 
+                <BudgetChoiceSummary choice={wfReqs.find(r => r.id === selectedLpo.requestId)?.budgetChoice || lpoData.find(r => (r.lpoNumber || r.id) === selectedLpo.lpoNumber)?.budgetChoice} amount={selectedLpo.lpoAmount} />
                 {/* Vendor Information */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Vendor Information</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Vendor Information</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>Name:</span><span style={{ fontWeight: 600 }}>{selectedLpo.vendorName}</span>
                     <span style={{ color: '#888' }}>Amount:</span><span style={{ fontFamily: 'monospace' }}>{fc(selectedLpo.lpoAmount)}</span>
                   </div>
                 </div>
 
                 {/* LPO Details */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>LPO Details</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>LPO Details</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>LPO No:</span><span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{selectedLpo.lpoNumber}</span>
                     <span style={{ color: '#888' }}>Created:</span><span>{toDate(selectedLpo.lpoCreatedDate)}</span>
                     <span style={{ color: '#888' }}>Created By:</span><span>{selectedLpo.lpoCreatedBy || '—'}</span>
@@ -667,9 +668,9 @@ export default function LPOManagementSystem() {
                 </div>
 
                 {/* Invoice Information */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Invoice Information</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Invoice Information</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>Invoice No:</span><span>{selectedLpo.invoiceNumber || '—'}</span>
                     <span style={{ color: '#888' }}>Amount:</span><span style={{ fontFamily: 'monospace' }}>{selectedLpo.invoiceAmount ? fc(selectedLpo.invoiceAmount) : '—'}</span>
                     <span style={{ color: '#888' }}>VAT:</span><span style={{ fontFamily: 'monospace' }}>{selectedLpo.invoiceVat ? fc(selectedLpo.invoiceVat) : '—'}</span>
@@ -678,9 +679,9 @@ export default function LPOManagementSystem() {
                 </div>
 
                 {/* Payment Information */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Payment Information</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Payment Information</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>Method:</span><span>{selectedLpo.paymentMethod || '—'}</span>
                     <span style={{ color: '#888' }}>Reference:</span><span style={{ fontFamily: 'monospace' }}>{selectedLpo.paymentRef || '—'}</span>
                     <span style={{ color: '#888' }}>Date:</span><span>{toDate(selectedLpo.paymentDate)}</span>
@@ -689,9 +690,9 @@ export default function LPOManagementSystem() {
                 </div>
 
                 {/* Approval History */}
-                <div style={{ padding: 10, background: '#F8FAFC', borderRadius: 6, border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Approval History</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 11 }}>
+                <div style={{ padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Approval History</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '3px 8px', fontSize: 12 }}>
                     <span style={{ color: '#888' }}>Manager:</span><span>{selectedLpo.managerApprovedBy ? `Approved by ${selectedLpo.managerApprovedBy} on ${toDate(selectedLpo.managerApprovalDate)}` : '—'}</span>
                     <span style={{ color: '#888' }}>LPO Created:</span><span>{selectedLpo.lpoCreatedBy ? `${selectedLpo.lpoCreatedBy} on ${toDate(selectedLpo.lpoCreatedDate)}` : '—'}</span>
                     <span style={{ color: '#888' }}>LPO Uploaded:</span><span>{selectedLpo.lpoUploadedBy ? `${selectedLpo.lpoUploadedBy} on ${toDate(selectedLpo.lpoUploadedDate)}` : '—'}</span>
@@ -703,20 +704,20 @@ export default function LPOManagementSystem() {
 
               {/* Documents */}
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Documents</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Documents</div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {selectedLpo.lpoAttachment ? (
                     <div style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>Signed LPO</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>Signed LPO</div>
                       <a href={selectedLpo.lpoAttachment} download={selectedLpo.lpoAttachmentName}
-                        style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.lpoAttachmentName}</a>
+                        style={{ color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.lpoAttachmentName}</a>
                     </div>
                   ) : null}
                   {selectedLpo.invoiceAttachment ? (
                     <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
-                      <div style={{ fontSize: 11, fontWeight: 600, color: '#92400E', marginBottom: 4 }}>Supplier Invoice</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#92400E', marginBottom: 4 }}>Supplier Invoice</div>
                       <a href={selectedLpo.invoiceAttachment} download={selectedLpo.invoiceAttachmentName}
-                        style={{ color: '#005172', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.invoiceAttachmentName}</a>
+                        style={{ color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.invoiceAttachmentName}</a>
                     </div>
                   ) : null}
                 </div>
@@ -725,18 +726,18 @@ export default function LPOManagementSystem() {
               {/* Activity Timeline */}
               {selectedLpo.history.length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Activity Timeline</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Activity Timeline</div>
                   <div style={{ maxHeight: 180, overflowY: 'auto', padding: '4px 0' }}>
                     {selectedLpo.history.map((h, i) => (
                       <div key={i} style={{ display: 'flex', gap: 10, padding: '3px 8px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 14 }}>
-                          <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#005172', flexShrink: 0 }} />
+                          <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--fac-primary)', flexShrink: 0 }} />
                           {i < selectedLpo.history.length - 1 && <div style={{ width: 1, flex: 1, background: 'var(--border)', marginTop: 2 }} />}
                         </div>
-                        <div style={{ flex: 1, fontSize: 10 }}>
+                        <div style={{ flex: 1, fontSize: 12 }}>
                           <div style={{ fontWeight: 600, color: 'var(--text)' }}>{h.action}</div>
                           <div style={{ color: 'var(--text-sub)' }}>{h.userName} — {h.date}</div>
-                          {h.details && <div style={{ color: 'var(--text-sub)', fontStyle: 'italic', fontSize: 9 }}>{h.details}</div>}
+                          {h.details && <div style={{ color: 'var(--text-sub)', fontStyle: 'italic', fontSize: 12 }}>{h.details}</div>}
                         </div>
                       </div>
                     ))}
@@ -747,12 +748,12 @@ export default function LPOManagementSystem() {
               {/* Comments */}
               {selectedLpo.comments.length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Comments</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Comments</div>
                   <div style={{ maxHeight: 140, overflowY: 'auto' }}>
                     {selectedLpo.comments.map((c, i) => (
-                      <div key={c.id || i} style={{ padding: '6px 10px', background: '#F9FAFB', borderRadius: 6, marginBottom: 4, borderLeft: '3px solid #005172' }}>
-                        <div style={{ fontSize: 10, fontWeight: 600 }}>{c.userName || c.user} <span style={{ fontWeight: 400, color: '#888' }}>— {c.date}</span></div>
-                        <div style={{ fontSize: 11, marginTop: 2 }}>{c.text}</div>
+                      <div key={c.id || i} style={{ padding: '6px 10px', background: 'var(--fac-surface-2)', borderRadius: 6, marginBottom: 4, borderLeft: '3px solid var(--fac-primary)' }}>
+                        <div style={{ fontSize: 12, fontWeight: 600 }}>{c.userName || c.user} <span style={{ fontWeight: 400, color: '#888' }}>— {c.date}</span></div>
+                        <div style={{ fontSize: 12, marginTop: 2 }}>{c.text}</div>
                       </div>
                     ))}
                   </div>

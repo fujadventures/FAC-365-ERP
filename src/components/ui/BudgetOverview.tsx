@@ -11,7 +11,7 @@ const statusBadge = (s: string) => {
   const m: Record<string, string> = {
     Active: 'badge-green', Frozen: 'badge-blue', Closed: 'badge-gray',
   };
-  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 10 }}>{s}</span>;
+  return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
 export default function BudgetOverview({ dept }: { dept: string }) {
@@ -75,13 +75,13 @@ export default function BudgetOverview({ dept }: { dept: string }) {
         opacity: budget ? 1 : 0.65,
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#3C3625' }}>{dept} Budget</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--fac-text)' }}>{dept} Budget</div>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            {budget ? statusBadge(budget.status) : <span className="badge badge-gray" style={{ fontSize: 9 }}>No Budget</span>}
+            {budget ? statusBadge(budget.status) : <span className="badge badge-gray" style={{ fontSize: 12 }}>No Budget</span>}
             {isFinanceAdmin && (
               <button onClick={handleEdit} style={{
-                background: 'rgba(0,81,114,0.08)', color: '#005172', border: 'none',
-                borderRadius: 6, padding: '4px 10px', fontSize: 10, fontWeight: 600, cursor: 'pointer',
+                background: 'rgba(0,81,114,0.08)', color: 'var(--fac-primary)', border: 'none',
+                borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer',
               }}>{budget ? 'Edit' : 'Create'}</button>
             )}
           </div>
@@ -93,22 +93,22 @@ export default function BudgetOverview({ dept }: { dept: string }) {
               <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#A32A22' : pct > 70 ? '#C46A35' : '#2E6B4F', borderRadius: 6, transition: 'width .3s' }} />
               {pending > 0 && <div style={{ position: 'absolute', top: 0, left: `${pct}%`, height: '100%', width: `${Math.min((pending / allocated) * 100, 100 - pct)}%`, background: '#FCD34D', opacity: 0.5, borderRadius: 6 }} />}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, fontSize: 11 }}>
-              <span style={{ color: '#8A8670' }}>Allocated</span>
-              <span style={{ fontWeight: 600, textAlign: 'right', color: '#3C3625' }}>{formatCurrency(allocated)}</span>
-              <span style={{ color: '#8A8670' }}>Used</span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, fontSize: 12 }}>
+              <span style={{ color: 'var(--fac-text-sub)' }}>Allocated</span>
+              <span style={{ fontWeight: 600, textAlign: 'right', color: 'var(--fac-text)' }}>{formatCurrency(allocated)}</span>
+              <span style={{ color: 'var(--fac-text-sub)' }}>Used</span>
               <span style={{ fontWeight: 600, textAlign: 'right', color: pct > 90 ? '#A32A22' : '#3C3625' }}>{formatCurrency(used)} ({pct.toFixed(0)}%)</span>
-              <span style={{ color: '#8A8670' }}>Remaining</span>
+              <span style={{ color: 'var(--fac-text-sub)' }}>Remaining</span>
               <span style={{ fontWeight: 600, textAlign: 'right', color: remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatCurrency(Math.max(0, remaining))}</span>
-              {pending > 0 && <><span style={{ color: '#8A8670' }}>Pending</span><span style={{ fontWeight: 600, textAlign: 'right', color: '#C46A35' }}>{formatCurrency(pending)}</span></>}
+              {pending > 0 && <><span style={{ color: 'var(--fac-text-sub)' }}>Pending</span><span style={{ fontWeight: 600, textAlign: 'right', color: '#C46A35' }}>{formatCurrency(pending)}</span></>}
             </div>
-            {budget.description && <div style={{ fontSize: 10, color: '#8A8670', marginTop: 4 }}>{budget.description}</div>}
-            <div style={{ fontSize: 9, color: '#8A8670', marginTop: 4 }}>{budget.createdAt} · {budget.createdBy || '—'}{budget.approvedBy ? ` · ${budget.approvedBy}` : ''}</div>
+            {budget.description && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>{budget.description}</div>}
+            <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>{budget.createdAt} · {budget.createdBy || '—'}{budget.approvedBy ? ` · ${budget.approvedBy}` : ''}</div>
           </>
         )}
 
         {!budget && (
-          <div style={{ textAlign: 'center', padding: 14, fontSize: 11, color: '#8A8670' }}>No budget allocated. Click Create to set one up.</div>
+          <div style={{ textAlign: 'center', padding: 14, fontSize: 12, color: 'var(--fac-text-sub)' }}>No budget allocated. Click Create to set one up.</div>
         )}
       </div>
 

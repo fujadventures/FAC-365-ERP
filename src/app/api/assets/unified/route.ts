@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { hasOrganizationAccess, inDepartment } from '@/lib/access-policy';
+
+const canAccessAssets = (user: { role?: string; dept?: string }) =>
+  hasOrganizationAccess(user) || inDepartment(user, 'Assets', 'Asset Management', 'Maintenance', 'Finance', 'Accounting', 'Administration');
 import { getDb, upsert, saveDb, queryAll, tableColumns, queryById } from '@/lib/db';
 import { rows, num, str, newId, nowIso, today } from '@/lib/finance-store';
 
@@ -148,6 +152,7 @@ function toUnifiedAsset(row: Record<string, unknown>, register: 'operational' | 
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   const db = await getDb();
   const { searchParams } = new URL(req.url);
@@ -319,6 +324,7 @@ function writeHistory(db: Awaited<ReturnType<typeof getDb>>, entry: {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  if (!canAccessAssets(auth.user)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
 
   let body: Record<string, unknown>;
   try {

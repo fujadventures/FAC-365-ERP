@@ -1,0 +1,10 @@
+export type HrRelationActor={username:string;name:string;role:string;dept:string;status?:string};
+export type HrRelationKind='grievances'|'announcements';
+export const GRIEVANCE_CATEGORIES=['Workplace Conduct','Harassment / Discrimination','Pay / Benefits','Workplace Safety','Other'] as const;
+export type GrievanceStatus='Draft'|'Submitted'|'Acknowledged'|'Investigating'|'Awaiting Employee'|'Resolution Proposed'|'Escalated'|'Closed'|'Withdrawn';
+export type CaseMessage={id:string;author:string;authorName:string;date:string;message:string;internal:boolean};
+export type RelationEvent={actor:string;action:string;date:string;status:string};
+export type Grievance={id:string;reference:string;version:number;owner:string;ownerName:string;dept:string;respondent:string;handler:string;title:string;category:string;description:string;status:GrievanceStatus;priority:'Normal'|'Urgent';dueDate:string;resolution:string;appealFrom?:string;appealed:boolean;messages:CaseMessage[];history:RelationEvent[];createdAt:string;updatedAt:string;submittedAt?:string};
+export type AnnouncementStatus='Draft'|'In Review'|'Approved'|'Published'|'Archived';
+export type Announcement={id:string;reference:string;version:number;author:string;authorName:string;title:string;body:string;category:'Circular'|'Policy'|'Internal Notice';status:AnnouncementStatus;audience:'All Employees'|'Departments';departments:string[];priority:'Normal'|'Urgent';requiresAcknowledgement:boolean;publishAt:string;expiresAt:string;reviewer:string;reviewedBy:string;reviewNote:string;replacesId:string;history:RelationEvent[];createdAt:string;updatedAt:string;publishedAt?:string};
+export type RelationFile={id:string;kind:HrRelationKind;recordId:string;name:string;mime:string;size:number;uploadedBy:string;createdAt:string};

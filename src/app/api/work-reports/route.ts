@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(list);
 }
 
-const VALID_PERIOD_TYPES: WorkReportPeriodType[] = ['weekly', 'monthly'];
+const VALID_PERIOD_TYPES: WorkReportPeriodType[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const periodType = body?.periodType as WorkReportPeriodType;
     if (!VALID_PERIOD_TYPES.includes(periodType)) {
-      return NextResponse.json({ error: 'periodType must be weekly or monthly' }, { status: 400 });
+      return NextResponse.json({ error: 'periodType must be weekly, monthly, quarterly, or yearly' }, { status: 400 });
     }
     // Employees may only create their own drafts.
     const empId = isWorkReportAdmin(user) ? String(body.empId || user.username) : user.username;

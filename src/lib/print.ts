@@ -10,6 +10,7 @@
  */
 
 import { sanitizeRichHtml } from '@/lib/crypto';
+import { withPrintReportDashboard } from '@/lib/print-report-dashboard';
 
 export const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -50,7 +51,7 @@ export const printContent = (title: string, bodyHtml: string) => {
       }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="sub">${title}</div></div>
-    ${sanitizeRichHtml(bodyHtml)}
+    ${withPrintReportDashboard(sanitizeRichHtml(bodyHtml), title)}
     <div class="footer">Generated on ${now()} · Fujairah Adventures Centre ERP System</div>
     <script>window.print();</script>
     </body></html>`);

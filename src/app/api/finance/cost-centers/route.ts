@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authenticateCsrf } from '@/lib/auth';
+import {authenticateFinance as authenticate,authenticateFinanceCsrf as authenticateCsrf} from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
 import { rows, str, newId, nowIso, type CostCenterRow } from '@/lib/finance-store';
 

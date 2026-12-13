@@ -53,11 +53,11 @@ export function ProjectFinanceQueue() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div>
           <div className="card-title">Project Budget Requests</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Finance reviews the estimate, proposes a ceiling against a Finance budget, and the General Manager releases it before the project may commit money.
           </div>
         </div>
-        <label style={{ marginLeft: 'auto', fontSize: 11, display: 'flex', gap: 6, alignItems: 'center' }}>
+        <label style={{ marginLeft: 'auto', fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
           <input type="checkbox" checked={onlyWaiting} onChange={event => setOnlyWaiting(event.target.checked)} />
           Awaiting Finance only
         </label>

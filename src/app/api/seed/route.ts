@@ -8,6 +8,9 @@ export async function POST(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   // Seeding writes demo rows and is destructive on a populated database.
   // It is opt-in only and never runnable on production by accident.
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED_IN_PRODUCTION !== '1') {
+    return NextResponse.json({ error: 'Seeding is disabled in production.' }, { status: 403 });
+  }
   if (process.env.ALLOW_SEED !== '1') {
     return NextResponse.json(
       { error: 'Seeding is disabled. Set ALLOW_SEED=1 in the server environment to enable it.' },

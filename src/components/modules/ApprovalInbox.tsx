@@ -6,6 +6,7 @@ import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
 import { DataTable } from '@/components/ui/DataTable';
 import { apiJson } from '@/lib/api-client';
 import { navigateTo } from '@/lib/erp-routes';
+import ActionCentre from '@/components/ui/ActionCentre';
 import type { InboxItem } from '@/app/api/approvals/inbox/route';
 
 const amount = (value: number | null) => value === null ? '—'
@@ -48,11 +49,15 @@ export default function ApprovalInbox() {
           {modules.map(name => <option key={name} value={name}>{name}</option>)}
         </select>
       </PageActionBar>
-      <div style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 6 }}>
+      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>
         {rows.length === 0 ? 'Nothing is waiting on your decision.'
           : `${rows.length} item(s) waiting. ` + (selfPrepared ? `${selfPrepared} of them you prepared yourself - the module will ask somebody else to decide those.` : '')}
       </div>
       {!!error && <div className="badge badge-red" style={{ display: 'block', padding: 6, marginTop: 8 }}>{error}</div>}
+    </div>
+
+    <div className="card" style={{ marginBottom: 12, padding: 14 }}>
+      <ActionCentre only="notifications" />
     </div>
 
     <DataTable

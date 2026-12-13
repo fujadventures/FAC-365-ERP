@@ -4,6 +4,8 @@
  * in the portfolio. Persisted to `event_requests`.
  */
 'use client';
+import { EventOverviewFinanceCards } from '../EventFinance';
+import { apiJson } from '@/lib/api-client';
 import React, { useMemo, useState } from 'react';
 import {
   useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, useDecision,
@@ -99,7 +101,9 @@ export default function RequestsView() {
     if (ok) { setDecisionFor(null); setComment(''); }
   };
 
-  const convert = (r: EventRequest) => {
+  const [converting, setConverting] = useState(false);
+  const convert = async (r: EventRequest) => {
+    if (converting) return;
     if (!ctx.isEventsAdmin) { ctx.toast('Only event administrators can convert requests.'); return; }
     if (r.status !== 'Approved') { ctx.toast('Only approved requests can be converted into events.'); return; }
     if (r.convertedEventId) { ctx.toast('This request has already been converted.'); return; }
@@ -129,10 +133,18 @@ export default function RequestsView() {
       createdBy: ctx.currentUser?.name || '', createdDate: now, updatedDate: now,
       updatedBy: ctx.currentUser?.name || '', softDeleted: 0,
     };
-    events.setRows(prev => [rec, ...prev]); events.pushRow(rec);
+    setConverting(true);
+    try {
+      await apiJson('/api/events?action=convert-request', {
+        method: 'POST', body: JSON.stringify({ id: r.id, event: rec }),
+      });
+    } catch (error) {
+      ctx.toast(error instanceof Error ? error.message : 'Could not convert this event request.');
+      return;
+    } finally { setConverting(false); }
+    events.setRows(prev => [rec, ...prev]);
     const patch = { status: 'Converted', convertedEventId: rec.id, updatedDate: now };
     ds.setRows(prev => prev.map(x => x.id === r.id ? { ...x, ...patch } : x));
-    ds.pushRow({ ...r, ...patch });
     ctx.audit('Request converted to event', 'event_requests', r.id, `${r.title} → ${rec.eventNo}`);
     ctx.notify('Requests', 'Request converted', `${r.title} was converted into event ${rec.eventNo}.`, rec.id, 'events');
     ctx.toast(`Converted to event ${rec.eventNo}.`);
@@ -144,7 +156,7 @@ export default function RequestsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Event Requests</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Department intake requests. Approved requests convert into the event portfolio.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Department intake requests. Approved requests convert into the event portfolio.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-requests', rows, r => ({
@@ -169,7 +181,7 @@ export default function RequestsView() {
           <option value="">All statuses</option>
           {REQUEST_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} request(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} request(s)</span>
       </Toolbar>
 
       <div className="table-wrap">
@@ -185,7 +197,7 @@ export default function RequestsView() {
               {rows.map(r => (
                 <tr key={r.id}>
                   <td style={tdStyle}><strong>{r.requestNo}</strong></td>
-                  <td style={tdStyle}><div style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => setDetail(r)}>{r.title}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{r.type} · {r.dept}</div></td>
+                  <td style={tdStyle}><div style={{ fontWeight: 600, cursor: 'pointer' }} onClick={() => setDetail(r)}>{r.title}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.type} · {r.dept}</div></td>
                   <td style={tdStyle}>{r.requestedBy}</td>
                   <td style={tdStyle}>{r.preferredDate || '—'}</td>
                   <td style={tdStyle}>{formatMoney(Number(r.estimatedBudget) || 0)}</td>
@@ -193,14 +205,17 @@ export default function RequestsView() {
                   <td style={tdStyle}><EvBadge s={r.status} /></td>
                   <td style={tdStyle}>
                     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                      <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setDetail(r)}>View</button>
-                      {ctx.isEventsAdmin && r.status === 'Submitted' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setUnderReview(r)}>Review</button>}
+                      <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setDetail(r)}>View</button>
+                      {(ctx.currentUser?.name === r.requestedBy || ctx.isEventsAdmin) && !['Approved', 'Converted', 'Rejected'].includes(String(r.status)) && (
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditing(r as unknown as Record<string, unknown>)}>Edit</button>
+                      )}
+                      {ctx.isEventsAdmin && r.status === 'Submitted' && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setUnderReview(r)}>Review</button>}
                       {ctx.isEventsAdmin && ['Submitted', 'Under Review'].includes(r.status) && <>
-                        <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => setDecisionFor({ req: r, action: 'Approved' })}>Approve</button>
-                        <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => setDecisionFor({ req: r, action: 'Rejected' })}>Reject</button>
+                        <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => setDecisionFor({ req: r, action: 'Approved' })}>Approve</button>
+                        <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => setDecisionFor({ req: r, action: 'Rejected' })}>Reject</button>
                       </>}
                       {ctx.isEventsAdmin && r.status === 'Approved' && !r.convertedEventId && (
-                        <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => convert(r)}>Convert</button>
+                        <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => convert(r)}>Convert</button>
                       )}
                     </div>
                   </td>
@@ -214,11 +229,12 @@ export default function RequestsView() {
       {detail && (
         <Modal title={`${detail.requestNo} · ${detail.title}`} onClose={() => setDetail(null)} width={600}
           footer={<>
-            {ctx.isEventsAdmin && detail.status === 'Approved' && !detail.convertedEventId && <button className="btn-submit" onClick={() => convert(detail)}>Convert to event</button>}
+            {ctx.isEventsAdmin && detail.status === 'Approved' && !detail.convertedEventId && <button className="btn-submit" disabled={converting} onClick={() => void convert(detail)}>Convert to event</button>}
             <button className="btn-cancel" onClick={() => setDetail(null)}>Close</button>
           </>}>
+          <EventOverviewFinanceCards requestId={detail.id} />
           <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><EvBadge s={detail.status} /><EvBadge s={detail.priority || 'Medium'} /></div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
             <div><strong>Requester</strong><br />{detail.requestedBy} ({detail.dept || '—'})</div>
             <div><strong>Email</strong><br />{detail.requesterEmail || '—'}</div>
             <div><strong>Preferred date</strong><br />{detail.preferredDate || '—'}{detail.preferredDate ? ` (${daysUntil(detail.preferredDate)} days)` : ''}</div>
@@ -244,7 +260,7 @@ export default function RequestsView() {
             <button className="btn-cancel" onClick={() => { setDecisionFor(null); setComment(''); }}>Cancel</button>
             <button className={decisionFor.action === 'Rejected' ? 'btn-danger' : 'btn-submit'} onClick={() => applyDecision(decisionFor.req, decisionFor.action)}>Confirm {decisionFor.action}</button>
           </>}>
-          <p style={{ fontSize: 11, color: 'var(--text-sub)', marginTop: 0 }}>You cannot decide on a request you created or requested.</p>
+          <p style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 0 }}>You cannot decide on a request you created or requested.</p>
           <label className="form-label">Comments</label>
           <textarea className="form-input" style={{ minHeight: 70, width: '100%' }} value={comment} onChange={e => setComment(e.target.value)} />
         </Modal>

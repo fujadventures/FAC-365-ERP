@@ -207,7 +207,7 @@ export default function PayablesCenter({ onBudgetPosted, currentUser }: {
         }}>Allocate</button>}
       </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 8, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
 
       <ModuleSubNav label="Payables screens" tabs={tabs} active={tab}
         onSelect={id => { setTab(id as Tab); }} />

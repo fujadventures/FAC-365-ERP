@@ -1,0 +1,688 @@
+/* ============================================================
+   FAC 360 ERP — Global Design Consistency Override
+   -----------------------------------------------------------------
+   Colour-safe global normalization applied to EVERY department.
+   Fixes the visible "different per page" drift WITHOUT touching
+   any component file and WITHOUT changing brand colours.
+
+   Loaded last (in src/app/layout.tsx) so it wins the cascade.
+   ============================================================ */
+
+#content {
+  /* One vertical rhythm and panel radius across every module. */
+  --global-radius: 12px;
+  --global-card-bg: var(--card-bg, #ffffff);
+  --global-border: var(--card-border, #e7e4da);
+  --fac-shade: #dad7cb;
+  /* Premium button palette */
+  --fac-teal: #005172; --fac-teal-dk: #003347; --fac-teal-lt: #0b7099; --fac-teal-xl: #1b8db8;
+  --fac-orange: #a85622; --fac-orange-dk: #7e3a10; --fac-orange-lt: #d07a3f;
+  --btn-sand: #dad7cb; --btn-ink: #0f2a36;
+  --fac-gold: #b89443; --fac-gold-lt: #ecdca6; --fac-gold-dk: #8a6a22;
+  --fac-red: #9f2a25; --fac-red-dk: #731a16;
+  --btn-green: #1e7a52; --fac-green-dk: #124d33;
+  --btn-h-sm: 32px; --btn-h-md: 40px; --btn-h-lg: 48px; --btn-radius: 11px;
+}
+
+/* ------------------------------------------------------------------
+   1. TABLE HEADER CONSISTENCY
+   A few modules hardcode `background:#005172` on thead <tr>. Override
+   at the cell level so every register header matches the shared
+   sand-header treatment. Inline styles on <tr> still paint; a
+   stronger th selector also wins the cascade.
+   ------------------------------------------------------------------ */
+#content table:not(:where(.fac-report-root *, [data-table-design="custom"], [data-table-design="custom"] *)) thead th,
+#content table:not(:where(.fac-report-root *, [data-table-design="custom"], [data-table-design="custom"] *)) thead tr th {
+  background: var(--register-head, var(--sand-lt, #f4f3ee)) !important;
+  color: var(--text-sub, #4c6169) !important;
+}
+/* Beat any inline background on the thead <tr> itself. */
+#content table:not(:where(.fac-report-root *, [data-table-design="custom"], [data-table-design="custom"] *)) thead > tr {
+  background: transparent !important;
+}
+/* Uniform cell corners (no round headers on a square body). */
+#content table:not(:where(.fac-report-root *, [data-table-design="custom"], [data-table-design="custom"] *)) th,
+#content table:not(:where(.fac-report-root *, [data-table-design="custom"], [data-table-design="custom"] *)) td {
+  border-radius: 0 !important;
+}
+
+/* ------------------------------------------------------------------
+   2. STATUS BADGES — one pill system.
+   Unify the many ad-hoc tag classes into one readable pill with the
+   brand status palette.
+   ------------------------------------------------------------------ */
+#content .badge,
+#content .status-tag,
+#content [class*="status-tag"],
+#content [class*="tag-"],
+#content [class*="status-badge"],
+#content [class*="statusBadge"] {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  line-height: 1.5 !important;
+  white-space: nowrap;
+  vertical-align: middle;
+  border: 0 !important;
+}
+/* Success / green states */
+#content .badge.badge-green, #content .badge.green,
+#content .status-tag.tag-completed, #content .status-tag.completed,
+#content [class*="status"][class*="complete"],
+#content .badge-green { background: var(--green-bg, #dfefe5) !important; color: var(--green, #1f6e43) !important; }
+/* Pending / warning states */
+#content .badge.badge-gold, #content .badge.gold, #content .badge.warn,
+#content .status-tag.tag-pending, #content .status-tag.pending,
+#content [class*="status"][class*="pending"],
+#content .badge-pending { background: var(--warn-bg, #f6e8c6) !important; color: var(--warn, #7e5200) !important; }
+/* Rejected / danger states */
+#content .badge.badge-red, #content .badge.red, #content .badge.danger,
+#content .status-tag.tag-rejected, #content .status-tag.overdue,
+#content [class*="status"][class*="reject"], #content [class*="status"][class*="overdue"],
+#content .badge-rejected { background: var(--red-lt, #f8ddd9) !important; color: var(--red, #a32a22) !important; }
+/* Neutral / default states */
+#content .badge.badge-gray, #content .badge.gray, #content .badge-neutral,
+#content .status-tag.tag-default, #content .status-tag.draft,
+#content [class*="status"][class*="draft"],
+#content .badge-draft { background: var(--sand-lt, #f4f3ee) !important; color: var(--text-muted, #6c7b80) !important; }
+/* Teal / info states */
+#content .badge.badge-blue, #content .badge.blue, #content .badge.teal,
+#content .status-tag.tag-info, #content .status-tag.submitted,
+#content [class*="status"][class*="submitted"],
+#content .badge-info { background: var(--ocean-lt, #ddebf1) !important; color: var(--ocean-dk, #0a3e56) !important; }
+
+/* ------------------------------------------------------------------
+   3. EMPTY STATES — consistent placeholder card.
+   ------------------------------------------------------------------ */
+#content .placeholder {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 34px 20px !important;
+  background: var(--card-bg, #fff) !important;
+  border: 1px dashed var(--card-border, #e7e4da) !important;
+  border-radius: var(--global-radius) !important;
+  color: var(--text-muted, #6c7b80) !important;
+  min-height: 120px;
+}
+#content .placeholder .ph-icon,
+#content .placeholder [class*="ph-icon"] { font-size: 26px; line-height: 1; }
+#content .placeholder .ph-title,
+#content .placeholder [class*="ph-title"] {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--text-sub, #4c6169) !important;
+}
+#content .placeholder .ph-desc,
+#content .placeholder [class*="ph-desc"] {
+  font-size: 12px !important;
+  color: var(--text-muted, #6c7b80) !important;
+  max-width: 320px;
+}
+
+/* ------------------------------------------------------------------
+   4. CARDS / PANELS — one surface.
+   Normalize the competing panel/card markup to the same treatment.
+   ------------------------------------------------------------------ */
+#content .panel, #content .card,
+#content .panel-row > *,
+#content [class*="panel"]:not([data-inner-kpi]):not([data-dashboard-metric]),
+#content [class*="card"]:not([data-inner-kpi]):not([data-dashboard-metric]) {
+  border-radius: var(--global-radius) !important;
+  border: 1px solid var(--global-border) !important;
+  background: var(--global-card-bg) !important;
+}
+#content .panel-title, #content .card-title, #content [class*="panel-title"] {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  color: var(--text-main, #13262d) !important;
+  margin: 0 0 6px !important;
+  line-height: 1.4 !important;
+}
+#content .panel-sub, #content .card-sub, #content [class*="panel-sub"] {
+  font-size: 12px !important;
+  color: var(--text-muted, #6c7b80) !important;
+}
+
+/* ------------------------------------------------------------------
+   5. SECTION LABELS — one uppercase treatment.
+   ------------------------------------------------------------------ */
+#content .section-label {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+  text-transform: uppercase !important;
+  color: var(--text-sub, #4c6169) !important;
+  margin: 0 0 8px !important;
+  line-height: 1.5 !important;
+}
+
+/* ------------------------------------------------------------------
+   6. FOCUS STATES — consistent ring on all interactive elements.
+   ------------------------------------------------------------------ */
+#content a:focus-visible, #content button:focus-visible,
+#content input:focus-visible, #content select:focus-visible,
+#content textarea:focus-visible, #content [tabindex]:focus-visible {
+  outline: 2px solid var(--ocean-blue, #005172) !important;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------
+   7. BUTTONS — one size/radius inside content everywhere.
+   ------------------------------------------------------------------ */
+#content button:is(.btn, .btn-primary, .btn-secondary, .btn-outline, .btn-danger, .btn-ghost, .btn-success, .btn-sm, .btn-xs) {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+
+/* ------------------------------------------------------------------
+   8. KPI / STAT TILES — one metric surface.
+   Summary KPI tiles adopt the FAC compact horizontal card anatomy
+   (icon left, number + label right, hard offset shadow) so every
+   department matches. Interactive filter chips / buttons and heavily
+   customised tiles keep the plain surface.
+   ------------------------------------------------------------------ */
+#content [data-inner-kpi]:not(button):not([role="button"]),
+#content .stat-tile:not([role="button"]):not([data-inner-kpi]),
+#content .kpi-card:not([role="button"]):not([data-inner-kpi]),
+#content .kpi {
+  box-sizing: border-box !important;
+  display: grid !important;
+  grid-template-columns: 34px minmax(0, 1fr) !important;
+  grid-template-rows: auto auto !important;
+  align-content: center !important;
+  align-items: center !important;
+  column-gap: 10px !important;
+  row-gap: 2px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 58px !important;
+  height: 58px !important;
+  padding: 0 12px !important;
+  background: var(--card-bg, #fff) !important;
+  border: 1px solid var(--global-border, #e7e4da) !important;
+  border-radius: 14px !important;
+  box-shadow: 3px 3px 0 var(--fac-shade, #dad7cb) !important;
+  color: var(--text-main, #13262d) !important;
+  overflow: hidden !important;
+  text-align: start !important;
+}
+#content [data-inner-kpi]:not(button):not([role="button"]) [data-metric-value],
+#content .stat-tile:not([role="button"]):not([data-inner-kpi]) .stat-val,
+#content .kpi-card:not([role="button"]):not([data-inner-kpi]) [class*="value"],
+#content .kpi [class*="val"] {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  letter-spacing: -.3px !important;
+  color: var(--text-main, #13262d) !important;
+  margin: 0 !important;
+}
+#content [data-inner-kpi]:not(button):not([role="button"]) [data-metric-label],
+#content .stat-tile:not([role="button"]):not([data-inner-kpi]) .stat-lbl,
+#content .kpi-card:not([role="button"]):not([data-inner-kpi]) [class*="label"],
+#content .kpi [class*="lab"] {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  letter-spacing: .05em !important;
+  text-transform: uppercase !important;
+  color: var(--text-muted, #6c7b80) !important;
+  margin: 0 !important;
+}
+
+/* ------------------------------------------------------------------
+   9. PREMIUM BUTTON SYSTEM — FAC 360 palette.
+   Applies the approved premium button look to the shared .btn classes so
+   every button in every department is consistent.
+   ------------------------------------------------------------------ */
+.btn,
+button.btn,
+a.btn,
+[role="button"].btn {
+  --h: var(--btn-h-md, 40px);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: var(--h) !important;
+  min-height: 0 !important;
+  padding-inline: 18px;
+  border-radius: var(--btn-radius, 10px) !important;
+  font: 600 13px/1 "Jost", system-ui, sans-serif !important;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  isolation: isolate;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s, border-color 0.3s, color 0.3s, filter 0.3s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.btn:hover { transform: translateY(-2px) !important; }
+.btn:hover svg { transform: scale(1.1) !important; }
+.btn:active { transform: translateY(0) scale(0.975) !important; transition-duration: 0.1s; }
+.btn:focus-visible { outline: none !important; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--fac-teal-lt, #0b7099) !important; }
+.btn-sm { --h: var(--btn-h-sm, 32px); padding-inline: 13px; font-size: 12px !important; border-radius: 10px !important; }
+.btn-lg { --h: var(--btn-h-lg, 48px); padding-inline: 26px; font-size: 14.5px !important; border-radius: 14px !important; }
+.btn-pill { border-radius: 999px !important; }
+
+/* Primary */
+.btn-primary, .btn-accent, .btn-danger, .btn-success, .btn-dark { overflow: hidden; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22); }
+.btn-primary::before, .btn-accent::before, .btn-danger::before, .btn-success::before, .btn-dark::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.1));
+}
+.btn-primary::after, .btn-accent::after, .btn-danger::after, .btn-success::after, .btn-dark::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 60%; z-index: -1; pointer-events: none;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.38) 50%, transparent 80%);
+  transform: translateX(-130%) skewX(-18deg); transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-primary:hover::after, .btn-accent:hover::after, .btn-danger:hover::after, .btn-success:hover::after, .btn-dark:hover::after { transform: translateX(230%) skewX(-18deg); }
+.btn-primary {
+  color: #fff !important;
+  border-color: #00293b !important;
+  background: linear-gradient(180deg, var(--fac-teal-xl, #1b8db8) 0%, var(--fac-teal-lt, #0b7099) 12%, var(--fac-teal, #005172) 55%, var(--fac-teal-dk, #003347) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 30, 45, 0.35), 0 4px 8px -2px rgba(0, 60, 90, 0.35), 0 14px 24px -10px rgba(0, 81, 114, 0.7) !important;
+}
+.btn-primary:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 2px 2px rgba(0, 30, 45, 0.35), 0 8px 14px -3px rgba(0, 60, 90, 0.4), 0 22px 32px -12px rgba(0, 81, 114, 0.8) !important;
+}
+/* Secondary */
+.btn-secondary {
+  color: var(--fac-teal, #005172) !important;
+  border-color: rgba(0, 81, 114, 0.38) !important;
+  background: linear-gradient(180deg, #fff, #f3f7f9) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 32, 0.06), 0 4px 10px -6px rgba(0, 81, 114, 0.25) !important;
+}
+.btn-secondary:hover { background: linear-gradient(180deg, #fff, #e9f2f6) !important; border-color: var(--fac-teal, #005172) !important; box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(16, 24, 32, 0.07), 0 10px 18px -8px rgba(0, 81, 114, 0.35) !important; }
+/* Accent (orange) */
+.btn-accent {
+  color: #fff !important;
+  border-color: #6a2f0b !important;
+  background: linear-gradient(180deg, #e08c52 0%, var(--fac-orange-lt, #d07a3f) 12%, var(--fac-orange, #a85622) 55%, var(--fac-orange-dk, #7e3a10) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 1px 1px rgba(80, 30, 0, 0.35), 0 4px 8px -2px rgba(168, 86, 34, 0.35), 0 14px 24px -10px rgba(168, 86, 34, 0.75) !important;
+}
+.btn-accent:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 2px 2px rgba(80, 30, 0, 0.35), 0 8px 14px -3px rgba(168, 86, 34, 0.4), 0 22px 32px -12px rgba(168, 86, 34, 0.85) !important; }
+/* Soft (tint) */
+.btn-soft { color: var(--fac-teal, #005172) !important; background: linear-gradient(180deg, rgba(0, 81, 114, 0.12), rgba(0, 81, 114, 0.07)) !important; border-color: rgba(0, 81, 114, 0.1) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6) !important; }
+.btn-soft:hover { background: linear-gradient(180deg, rgba(0, 81, 114, 0.2), rgba(0, 81, 114, 0.12)) !important; border-color: rgba(0, 81, 114, 0.2) !important; }
+/* Ghost */
+.btn-ghost { color: var(--fac-ink, #0f2a36) !important; background: transparent !important; }
+.btn-ghost:hover { background: rgba(15, 42, 54, 0.07) !important; }
+/* Danger solid */
+.btn-danger {
+  color: #fff !important;
+  border-color: #561210 !important;
+  background: linear-gradient(180deg, #d05a53 0%, #b8403a 12%, var(--fac-red, #9f2a25) 55%, var(--fac-red-dk, #731a16) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 1px rgba(80, 10, 10, 0.35), 0 14px 24px -10px rgba(159, 42, 37, 0.7) !important;
+}
+/* Danger soft */
+.btn-danger-soft { color: var(--fac-red, #9f2a25) !important; background: linear-gradient(180deg, rgba(159, 42, 37, 0.12), rgba(159, 42, 37, 0.07)) !important; border-color: rgba(159, 42, 37, 0.1) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6) !important; }
+.btn-danger-soft:hover { background: linear-gradient(180deg, rgba(159, 42, 37, 0.2), rgba(159, 42, 37, 0.12)) !important; border-color: rgba(159, 42, 37, 0.22) !important; }
+/* Success */
+.btn-success {
+  color: #fff !important;
+  border-color: #0c3a26 !important;
+  background: linear-gradient(180deg, #3aae7c 0%, #2a9467 12%, var(--btn-green, #1e7a52) 55%, var(--fac-green-dk, #124d33) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 50, 30, 0.35), 0 14px 24px -10px rgba(30, 122, 82, 0.7) !important;
+}
+/* Dark */
+.btn-dark { color: #fff !important; border-color: #08151c !important; background: linear-gradient(180deg, #37596a 0%, #27414d 14%, #122a35 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.3), 0 14px 24px -10px rgba(15, 42, 54, 0.8) !important; }
+/* Icon only */
+.btn-icon {
+  width: var(--h); padding: 0; overflow: hidden; color: var(--fac-teal, #005172) !important;
+  background: radial-gradient(120% 120% at 30% 0%, #fff 0%, #eef5f8 70%, #e1edf2 100%) !important;
+  border-color: rgba(0, 81, 114, 0.22) !important;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 81, 114, 0.08), 0 1px 2px rgba(16, 24, 32, 0.06), 0 6px 12px -8px rgba(0, 81, 114, 0.35) !important;
+}
+.btn-icon:hover { color: #fff !important; border-color: #00293b !important; background: linear-gradient(180deg, var(--fac-teal-xl, #1b8db8) 0%, var(--fac-teal-lt, #0b7099) 14%, var(--fac-teal, #005172) 58%, var(--fac-teal-dk, #003347) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 2px rgba(0, 30, 45, 0.3), 0 0 0 4px rgba(11, 112, 153, 0.14), 0 14px 22px -8px rgba(0, 81, 114, 0.75) !important; }
+.btn-icon.is-danger { color: var(--fac-red, #9f2a25) !important; border-color: rgba(159, 42, 37, 0.24) !important; background: radial-gradient(120% 120% at 30% 0%, #fff 0%, #fdf3f2 70%, #f9e3e1 100%) !important; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 32, 0.06), 0 6px 12px -8px rgba(159, 42, 37, 0.35) !important; }
+.btn-icon.is-danger:hover { color: #fff !important; border-color: #561210 !important; background: linear-gradient(180deg, #d05a53 0%, #b8403a 14%, var(--fac-red, #9f2a25) 58%, var(--fac-red-dk, #731a16) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 2px rgba(80, 10, 10, 0.3), 0 0 0 4px rgba(159, 42, 37, 0.14), 0 14px 22px -8px rgba(159, 42, 37, 0.75) !important; }
+.btn-icon.is-round { border-radius: 50% !important; }
+/* Count badge */
+.btn .count {
+  position: relative; min-width: 22px; height: 22px; padding-inline: 7px; border-radius: 99px; display: inline-grid; place-items: center;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #f1efe6, var(--btn-sand, #dad7cb)) !important; color: var(--btn-ink, #0f2a36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 0 1px rgba(15, 42, 54, 0.08), 0 1px 2px rgba(15, 42, 54, 0.12) !important;
+}
+.btn-primary .count, .btn-accent .count { background: rgba(255, 255, 255, 0.2) !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28) !important; }
+.btn .count.is-alert { color: #fff !important; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2); background: linear-gradient(180deg, #e08c52, var(--fac-orange, #a85622) 60%, var(--fac-orange-dk, #7e3a10)) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 0 2px #fff, 0 3px 8px -1px rgba(168, 86, 34, 0.7) !important; }
+.btn .count.is-alert::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--fac-orange-lt, #d07a3f); opacity: 0; animation: cntping 2.2s ease-out infinite; pointer-events: none; }
+.btn .count.is-ok { color: #fff !important; background: linear-gradient(180deg, #3aae7c, var(--btn-green, #1e7a52) 60%, var(--fac-green-dk, #124d33)) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 0 2px #fff, 0 3px 8px -1px rgba(30, 122, 82, 0.6) !important; }
+@keyframes cntping { 0% { transform: scale(1); opacity: 0.7; } 70%, 100% { transform: scale(1.7); opacity: 0; } }
+/* Loading */
+.btn.is-loading { pointer-events: none; opacity: 0.92; }
+.btn.is-loading::before { content: ""; position: static; inset: auto; z-index: auto; width: 14px; height: 14px; border-radius: 50%; background: none; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: btnspin 0.7s linear infinite; }
+@keyframes btnspin { to { transform: rotate(360deg); } }
+/* Disabled */
+.btn:disabled, .btn.is-disabled { opacity: 0.42; cursor: not-allowed; transform: none !important; box-shadow: none !important; filter: saturate(0.5); }
+.btn:disabled::after, .btn.is-disabled::after { display: none; }
+/* Export tonal pair */
+.btn-excel { color: #14633f; border-color: rgba(20, 99, 63, 0.28); background: linear-gradient(180deg, #f6fcf8, #e3f4ea) !important; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 99, 63, 0.08), 0 6px 12px -8px rgba(20, 99, 63, 0.4) !important; }
+.btn-excel:hover { color: #fff; border-color: #0c3a26; background: linear-gradient(180deg, #3aae7c 0%, #2a9467 14%, var(--btn-green, #1e7a52) 58%, var(--fac-green-dk, #124d33) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 2px rgba(0, 50, 30, 0.3), 0 14px 22px -8px rgba(30, 122, 82, 0.75) !important; }
+.btn-pdf { color: #9f2a25; border-color: rgba(159, 42, 37, 0.28); background: linear-gradient(180deg, #fff7f6, #fbe6e4) !important; box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(159, 42, 37, 0.08), 0 6px 12px -8px rgba(159, 42, 37, 0.4) !important; }
+.btn-pdf:hover { color: #fff; border-color: #561210; background: linear-gradient(180deg, #d05a53 0%, #b8403a 14%, var(--fac-red, #9f2a25) 58%, var(--fac-red-dk, #731a16) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 2px rgba(80, 10, 10, 0.3), 0 14px 22px -8px rgba(159, 42, 37, 0.75) !important; }
+/* Link button */
+.btn-link { height: auto; padding: 4px 2px; border-radius: 6px; color: var(--fac-teal, #005172); background: transparent; font-weight: 600; background-image: linear-gradient(90deg, var(--fac-teal, #005172), var(--fac-orange, #a85622)); background-size: 0 1.5px; background-repeat: no-repeat; background-position: 0 100%; transition: background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.btn-link:hover { transform: none; background-size: 100% 1.5px; }
+/* Gold, Obsidian, gradient outline, glow */
+.btn-gold { color: #3a2a06; border-color: #7a5a16; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45); background: linear-gradient(180deg, #f6ebbd 0%, var(--fac-gold-lt, #ecdca6) 12%, var(--fac-gold, #b89443) 58%, var(--fac-gold-dk, #8a6a22) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(90, 60, 0, 0.3), 0 1px 1px rgba(80, 50, 0, 0.35), 0 14px 24px -10px rgba(184, 148, 67, 0.8) !important; }
+.btn-gold:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(90, 60, 0, 0.3), 0 2px 2px rgba(80, 50, 0, 0.35), 0 22px 32px -12px rgba(184, 148, 67, 0.95) !important; }
+.btn-obsidian { color: var(--fac-gold-lt, #ecdca6); border-color: rgba(236, 220, 166, 0.45); background: linear-gradient(180deg, #1e3a47 0%, #0f2a36 50%, #071922 100%) !important; box-shadow: inset 0 1px 0 rgba(236, 220, 166, 0.3), inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 14px 26px -10px rgba(7, 25, 34, 0.9) !important; }
+.btn-obsidian:hover { border-color: rgba(236, 220, 166, 0.8); color: #fff6d6; }
+.btn-outline-premium { color: var(--btn-ink, #0f2a36); border: 1.5px solid transparent; background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, var(--fac-teal-lt, #0b7099), var(--fac-orange-lt, #d07a3f)) border-box; box-shadow: 0 1px 2px rgba(16, 24, 32, 0.06), 0 8px 16px -10px rgba(0, 81, 114, 0.45) !important; }
+.btn-outline-premium:hover { background: linear-gradient(#f7fbfc, #f7fbfc) padding-box, linear-gradient(135deg, var(--fac-teal-lt, #0b7099), var(--fac-orange-lt, #d07a3f)) border-box; box-shadow: 0 2px 4px rgba(16, 24, 32, 0.07), 0 14px 22px -10px rgba(0, 81, 114, 0.55) !important; }
+.btn-glow { animation: btnglow 2.8s ease-in-out infinite; }
+@keyframes btnglow { 0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 14px 24px -10px rgba(0, 81, 114, 0.7), 0 0 0 0 rgba(11, 112, 153, 0.35); } 50% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 14px 24px -10px rgba(0, 81, 114, 0.7), 0 0 0 7px rgba(11, 112, 153, 0); } }
+/* Segmented control */
+.seg { display: inline-flex; padding: 4px; gap: 3px; border-radius: 14px; background: linear-gradient(180deg, rgba(15, 42, 54, 0.14), rgba(15, 42, 54, 0.06)); box-shadow: inset 0 2px 4px rgba(15, 42, 54, 0.18), inset 0 0 0 1px rgba(15, 42, 54, 0.06), 0 1px 0 rgba(255, 255, 255, 0.8); }
+.seg .btn { height: calc(var(--btn-h-md, 40px) - 8px); padding-inline: 16px; border-radius: 10px; background: transparent; color: #3b5a69; font-weight: 500; overflow: hidden; }
+.seg .btn:hover { transform: none; background: rgba(255, 255, 255, 0.55); color: var(--btn-ink, #0f2a36); }
+.seg .btn.is-active { color: #fff; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); background: linear-gradient(180deg, var(--fac-teal-xl, #1b8db8) 0%, var(--fac-teal-lt, #0b7099) 14%, var(--fac-teal, #005172) 60%, var(--fac-teal-dk, #003347) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 30, 45, 0.35), 0 8px 14px -6px rgba(0, 81, 114, 0.7) !important; }
+/* Toolbar layout helpers */
+.toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 15px; border-radius: 20px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.65)); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: inset 0 1px 0 #fff, 0 10px 28px -14px rgba(15, 42, 54, 0.35); }
+.toolbar .spacer { flex: 1; }
+.btn-group { display: inline-flex; align-items: center; gap: 8px; }
+.btn-group + .btn-group { padding-inline-start: 12px; border-inline-start: 1px solid rgba(15, 42, 54, 0.12); }
+.btn-split { display: inline-flex; border-radius: var(--btn-radius, 10px); }
+.btn-split .btn { border-radius: 0; }
+.btn-split .btn:first-child { border-start-start-radius: var(--btn-radius, 11px); border-end-start-radius: var(--btn-radius, 11px); }
+.btn-split .btn:last-child { border-start-end-radius: var(--btn-radius, 11px); border-end-end-radius: var(--btn-radius, 11px); padding-inline: 11px; border-inline-start: 1px solid rgba(255, 255, 255, 0.28); }
+.btn-split .btn:hover { transform: none; }
+.btn-dropdown svg:last-child { width: 14px; opacity: 0.7; }
+
+/* ------------------------------------------------------------------
+   10. REDUCED MOTION — keep it calm for everyone.
+   ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  #content *, #content *::before, #content *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+   11. BUTTON HARDENING — decisive override for the shared button classes.
+   The ERP has competing per-container rules; this final block forces the
+   premium geometry and palette everywhere.
+   ------------------------------------------------------------------ */
+.btn.btn { height: var(--h, var(--btn-h-md, 40px)) !important; min-height: 0 !important; border-radius: var(--btn-radius, 10px) !important; padding-inline: 18px !important; }
+.btn-sm.btn-sm, #content [class*="btn-sm"] { height: var(--btn-h-sm, 32px) !important; min-height: 0 !important; border-radius: 10px !important; font-size: 12px !important; padding-inline: 13px !important; }
+.btn-lg.btn-lg, #content [class*="btn-lg"] { height: var(--btn-h-lg, 48px) !important; min-height: 0 !important; border-radius: 14px !important; font-size: 14.5px !important; padding-inline: 26px !important; }
+.btn-xs.btn-xs, #content [class*="btn-xs"] { height: 26px !important; min-height: 0 !important; border-radius: 6px !important; font-size: 12px !important; }
+.btn.btn.btn-icon, #content .btn.btn.btn-icon { width: var(--h) !important; padding: 0 !important; border-radius: var(--btn-radius, 10px) !important; }
+/* Force the premium gradients + shadows on the solid variants */
+#content [class*="btn-primary"] {
+  background: linear-gradient(180deg, var(--fac-teal-lt, #0a6a90), var(--fac-teal, #005172) 55%, var(--fac-teal-dk, #003d57)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 40, 60, 0.3), 0 8px 16px -8px rgba(0, 81, 114, 0.65) !important;
+  color: #fff !important;
+}
+#content [class*="btn-secondary"] { background: #fff !important; border-color: rgba(0, 81, 114, 0.45) !important; color: var(--fac-teal, #005172) !important; }
+#content [class*="btn-accent"] {
+  background: linear-gradient(180deg, var(--fac-orange-lt, #c06a33), var(--fac-orange, #a85622) 55%, var(--fac-orange-dk, #8a4318)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(80, 30, 0, 0.3), 0 8px 16px -8px rgba(168, 86, 34, 0.7) !important;
+  color: #fff !important;
+}
+#content [class*="btn-soft"] { background: rgba(0, 81, 114, 0.09) !important; color: var(--fac-teal, #005172) !important; }
+#content [class*="btn-danger"] {
+  background: linear-gradient(180deg, #b8403a, var(--fac-red, #9f2a25) 55%, var(--fac-red-dk, #80201c)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(80, 10, 10, 0.3), 0 8px 16px -8px rgba(159, 42, 37, 0.65) !important;
+  color: #fff !important;
+}
+#content [class*="btn-success"] {
+  background: linear-gradient(180deg, #2a9467, var(--btn-green, #1e7a52) 55%, var(--fac-green-dk, #16603f)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 50, 30, 0.3), 0 8px 16px -8px rgba(30, 122, 82, 0.65) !important;
+  color: #fff !important;
+}
+.btn-ghost.btn-ghost { background: transparent !important; color: var(--fac-ink, #0f2a36) !important; }
+
+/* ------------------------------------------------------------------
+   12. FINAL GUARANTEE — maximum specificity, always wins.
+   ------------------------------------------------------------------ */
+body #content [class*="btn-sm"] {
+  height: var(--btn-h-sm, 32px) !important;
+  min-height: 0 !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  padding-inline: 13px !important;
+}
+body #content [class*="btn-lg"] {
+  height: var(--btn-h-lg, 48px) !important;
+  min-height: 0 !important;
+  border-radius: 14px !important;
+  font-size: 14.5px !important;
+  padding-inline: 26px !important;
+}
+body #content [class*="btn-primary"] {
+  background: linear-gradient(180deg, var(--fac-teal-lt, #0a6a90), var(--fac-teal, #005172) 55%, var(--fac-teal-dk, #003d57)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 40, 60, 0.3), 0 8px 16px -8px rgba(0, 81, 114, 0.65) !important;
+  color: #fff !important;
+}
+body #content [class*="btn-primary"]:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 4px rgba(0, 40, 60, 0.3), 0 12px 22px -8px rgba(0, 81, 114, 0.75) !important;
+}
+body #content [class*="btn-secondary"] { background: #fff !important; border-color: rgba(0, 81, 114, 0.45) !important; color: var(--fac-teal, #005172) !important; }
+
+/* ------------------------------------------------------------------
+   13. COMPLETE COVERAGE — remaining button classes (forms, modals, topbar).
+   ------------------------------------------------------------------ */
+/* Small / extra-small size + ghost */
+body #content .btn-sm, body #content [class*="btn-sm"] {
+  height: var(--btn-h-sm, 32px) !important;
+  min-height: 0 !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+}
+body #content .btn-xs, body #content [class*="btn-xs"] {
+  height: 26px !important;
+  min-height: 0 !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  padding-inline: 10px !important;
+}
+body #content .btn-ghost, body #content [class*="btn-ghost"] {
+  background: transparent !important;
+  color: var(--fac-ink, #0f2a36) !important;
+  border: 1px solid transparent !important;
+}
+body #content .btn-ghost:hover { background: rgba(15, 42, 54, 0.07) !important; }
+/* Submit (primary) */
+body #content .btn-submit, body #content [class*="btn-submit"] {
+  background: linear-gradient(180deg, var(--fac-teal-lt, #0a6a90), var(--fac-teal, #005172) 55%, var(--fac-teal-dk, #003d57)) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(0, 40, 60, 0.3), 0 8px 16px -8px rgba(0, 81, 114, 0.65) !important;
+  border-radius: var(--btn-radius, 10px) !important;
+  font-weight: 700 !important;
+  height: var(--btn-h-md, 40px) !important;
+  min-height: 0 !important;
+}
+body #content .btn-submit:hover { filter: brightness(1.06); }
+/* Primary alt (accent/orange) */
+body #content .btn-primary-alt, body #content [class*="btn-primary-alt"] {
+  background: linear-gradient(180deg, var(--fac-orange-lt, #d07a3f), var(--fac-orange, #a85622) 55%, var(--fac-orange-dk, #7e3a10)) !important;
+  color: #fff !important;
+  border: 0 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(0, 0, 0, 0.22), 0 1px 1px rgba(80, 30, 0, 0.35), 0 14px 24px -10px rgba(168, 86, 34, 0.75) !important;
+  border-radius: var(--btn-radius, 10px) !important;
+  font-weight: 700 !important;
+  height: var(--btn-h-md, 40px) !important;
+  min-height: 0 !important;
+}
+body #content .btn-primary-alt:hover { filter: brightness(1.06); }
+/* Cancel (neutral outline) */
+body #content .btn-cancel, body #content [class*="btn-cancel"] {
+  background: #fff !important;
+  color: var(--btn-ink, #0f2a36) !important;
+  border: 1px solid var(--btn-sand, #dad7cb) !important;
+  border-radius: var(--btn-radius, 10px) !important;
+  font-weight: 600 !important;
+  height: var(--btn-h-md, 40px) !important;
+  min-height: 0 !important;
+}
+body #content .btn-cancel:hover { background: #f4f2ec !important; }
+/* Outline (teal outline) */
+body #content .btn-outline, body #content [class*="btn-outline"] {
+  background: transparent !important;
+  color: var(--fac-teal, #005172) !important;
+  border: 1.5px solid var(--fac-teal, #005172) !important;
+  border-radius: var(--btn-radius, 10px) !important;
+  font-weight: 600 !important;
+}
+body #content .btn-outline:hover { background: rgba(0, 81, 114, 0.06) !important; }
+/* icon-btn (topbar square icon buttons) — global, topbar sits outside #content */
+.icon-btn, button.icon-btn {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  min-height: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.7) !important;
+  color: var(--btn-ink, #0f2a36) !important;
+  border: 1px solid transparent !important;
+  transition: background 0.2s, border-color 0.2s, transform 0.18s;
+}
+.icon-btn:hover { background: #f1f7fa !important; border-color: var(--fac-teal, #005172) !important; }
+.icon-btn:active { transform: scale(0.96) !important; }
+
+/* ------------------------------------------------------------------
+   14. SPLIT / SEGMENTED / TOOLBAR — layout helpers from FAC360Buttons.
+   ------------------------------------------------------------------ */
+.btn-split { display: inline-flex; border-radius: var(--btn-radius, 10px); }
+.btn-split .btn { border-radius: 0; }
+.btn-split .btn:first-child { border-start-start-radius: var(--btn-radius, 11px); border-end-start-radius: var(--btn-radius, 11px); }
+.btn-split .btn:last-child { border-start-end-radius: var(--btn-radius, 11px); border-end-end-radius: var(--btn-radius, 11px); padding-inline: 11px; border-inline-start: 1px solid rgba(255, 255, 255, 0.28); }
+.btn-split .btn:hover { transform: none; }
+.btn-dropdown svg:last-child { width: 14px; opacity: 0.7; }
+.seg { display: inline-flex; padding: 4px; gap: 3px; border-radius: 14px; background: linear-gradient(180deg, rgba(15, 42, 54, 0.14), rgba(15, 42, 54, 0.06)); box-shadow: inset 0 2px 4px rgba(15, 42, 54, 0.18), inset 0 0 0 1px rgba(15, 42, 54, 0.06), 0 1px 0 rgba(255, 255, 255, 0.8); }
+.seg .btn { height: calc(var(--btn-h-md, 40px) - 8px); padding-inline: 16px; border-radius: 10px; background: transparent; color: #3b5a69; font-weight: 500; overflow: hidden; }
+.seg .btn:hover { transform: none; background: rgba(255, 255, 255, 0.55); color: var(--btn-ink, #0f2a36); }
+.seg .btn:active { transform: scale(0.97); }
+.seg .btn.is-active { color: #fff; font-weight: 700; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); background: linear-gradient(180deg, var(--fac-teal-xl, #1b8db8) 0%, var(--fac-teal-lt, #0b7099) 14%, var(--fac-teal, #005172) 60%, var(--fac-teal-dk, #003347) 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 30, 45, 0.35), 0 8px 14px -6px rgba(0, 81, 114, 0.7) !important; }
+.toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 15px; border-radius: 20px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.65)); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: inset 0 1px 0 #fff, 0 10px 28px -14px rgba(15, 42, 54, 0.35); }
+.toolbar .spacer { flex: 1; }
+.btn-group { display: inline-flex; align-items: center; gap: 8px; }
+.btn-group + .btn-group { padding-inline-start: 12px; border-inline-start: 1px solid rgba(15, 42, 54, 0.12); }
+@media (max-width: 640px) { .toolbar { padding: 10px; } .btn { padding-inline: 12px; } }
+
+/* ------------------------------------------------------------------
+   15. TOTAL UNIFORMITY — one look for every button, everywhere.
+   Fixes plain-btn, inline-styled color buttons, loading spinner, and
+   the legacy Button.tsx classes so nothing renders off-palette.
+   ------------------------------------------------------------------ */
+/* Plain btn-sm / btn-md with no variant default to a neutral secondary surface */
+body #content .btn-sm:not([class*="btn-primary"]):not([class*="btn-secondary"]):not([class*="btn-outline"]):not([class*="btn-ghost"]):not([class*="btn-cancel"]):not([class*="btn-submit"]):not([class*="btn-danger"]):not([class*="btn-success"]):not([class*="btn-accent"]):not([class*="btn-icon"]),
+body #content .btn-md:not([class*="btn-primary"]):not([class*="btn-secondary"]):not([class*="btn-outline"]):not([class*="btn-ghost"]):not([class*="btn-cancel"]):not([class*="btn-submit"]):not([class*="btn-danger"]):not([class*="btn-success"]):not([class*="btn-accent"]):not([class*="btn-icon"]) {
+  color: var(--fac-teal, #005172) !important;
+  background: linear-gradient(180deg, #fff, #f3f7f9) !important;
+  border: 1px solid rgba(0, 81, 114, 0.38) !important;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 32, 0.06), 0 4px 10px -6px rgba(0, 81, 114, 0.25) !important;
+}
+/* Inline-styled color buttons inside .btn must not break the palette */
+body #content .btn[style*="background"], body #content button.btn[style*="background"], body #content .btn-sm[style*="background"] {
+  background: linear-gradient(180deg, #fff, #f3f7f9) !important;
+  color: var(--fac-teal, #005172) !important;
+  border: 1px solid rgba(0, 81, 114, 0.38) !important;
+}
+body #content .btn-primary[style*="background"], body #content .btn-danger[style*="background"] {
+  background: linear-gradient(180deg, var(--fac-teal-xl, #1b8db8) 0%, var(--fac-teal-lt, #0b7099) 12%, var(--fac-teal, #005172) 55%, var(--fac-teal-dk, #003347) 100%) !important;
+  color: #fff !important;
+}
+body #content .btn-danger[style*="background"] {
+  background: linear-gradient(180deg, #d05a53 0%, #b8403a 12%, var(--fac-red, #9f2a25) 55%, var(--fac-red-dk, #731a16) 100%) !important;
+  color: #fff !important;
+}
+/* Loading (Button.tsx uses btn-loading/btn-spinner) */
+body #content .btn-loading { pointer-events: none; opacity: 0.9; }
+body #content .btn-loading .btn-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: btnspin 0.7s linear infinite; display: inline-block; }
+/* Legacy Button.tsx classes map to the premium variants */
+body #content .btn-md { --h: var(--btn-h-md, 40px); height: var(--h) !important; min-height: 0 !important; border-radius: var(--btn-radius, 10px) !important; padding-inline: 18px !important; font-size: 13px !important; }
+body #content .btn-xs { height: 26px !important; min-height: 0 !important; border-radius: 6px !important; font-size: 12px !important; padding-inline: 10px !important; }
+/* Login button */
+body #content .login-btn-primary { background: linear-gradient(180deg, #e08c52 0%, var(--fac-orange-lt, #d07a3f) 12%, var(--fac-orange, #a85622) 55%, var(--fac-orange-dk, #7e3a10) 100%) !important; color: #fff !important; border: 1px solid #6a2f0b !important; border-radius: 999px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(80, 30, 0, 0.3), 0 8px 16px -8px rgba(168, 86, 34, 0.7) !important; }
+/* Same height for same size across every variant */
+body #content .btn-sm, body #content button.btn-sm { height: var(--btn-h-sm, 32px) !important; min-height: 0 !important; }
+body #content .btn, body #content button.btn { height: var(--h, var(--btn-h-md, 40px)) !important; min-height: 0 !important; }
+/* Uniformity: force table-row buttons to the same Small size as everywhere else */
+body #content table .btn,
+body #content table .btn-sm,
+body #content table .btn-xs {
+  height: var(--btn-h-sm, 32px) !important;
+  min-height: 0 !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  border-radius: 10px !important;
+}
+body #content table .btn-xs { height: 26px !important; padding: 0 10px !important; font-size: 12px !important; border-radius: 6px !important; }
+
+/* ------------------------------------------------------------------
+   17. SR-ONLY UTILITY — visually hidden but available to screen readers.
+   Used to preserve the page <h1> while removing the visible centered
+   heading (ModuleHeader), keeping the heading hierarchy intact.
+   ------------------------------------------------------------------ */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ------------------------------------------------------------------
+   16. INTERACTION & ACCESSIBILITY HARDENING — app-wide, CSS only.
+   Fixes touch delay, modal scroll chaining, focus contrast, tap
+   highlight, and double-tap zoom without touching per-file JSX.
+   ------------------------------------------------------------------ */
+/* Buttons, links and interactive controls: no double-tap zoom delay */
+button, a, [role="button"], .btn, .icon-btn, .mn-item, input[type="checkbox"], input[type="radio"], select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Modal / drawer / sheet overlays: contain scroll chaining */
+.modal-overlay, .form-overlay, [class*="overlay"] {
+  overscroll-behavior: contain;
+}
+/* Stronger, clearly visible focus for keyboard users (kept on :focus-visible) */
+#content button:focus-visible, #content a:focus-visible, #content .btn:focus-visible,
+#content [role="button"]:focus-visible, #content input:focus-visible,
+#content select:focus-visible, #content textarea:focus-visible, #content [tabindex]:focus-visible,
+body .icon-btn:focus-visible {
+  outline: 2px solid var(--ocean-blue, #005172) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(0, 81, 114, 0.18) !important;
+}
+/* Do not show the focus ring on mouse click, only on keyboard */
+#content button:focus:not(:focus-visible), #content a:focus:not(:focus-visible),
+#content [role="button"]:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+/* Reduced motion: stop all infinite/glow loops and long transitions */
+@media (prefers-reduced-motion: reduce) {
+  .btn-glow, .fac-kpi .card.warn, .fac-kpi .card.bad, .fac-kpi .card .ic::before,
+  .fac-kpi .card.warn .ic::before, .fac-kpi .card.bad .ic::before {
+    animation: none !important;
+  }
+}

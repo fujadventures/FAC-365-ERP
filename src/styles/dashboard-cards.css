@@ -1,0 +1,136 @@
+/* ==================================================================
+   Dashboard card anatomy — prototype 03/04/06 dashboards.
+   Targets the data attributes DashboardPrimitives and DepartmentKpiDeck
+   already emit, so every department dashboard that uses them picks up the
+   new tile look without touching each module.
+   ================================================================== */
+
+/* KPI tiles: vertical card, icon box top-left, status dot top-right */
+#content [data-dashboard-metric] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0 !important;
+  min-height: 104px !important;
+  height: auto !important;
+  padding: 14px 16px !important;
+  background: linear-gradient(180deg, #fff 0%, #fbfaf7 100%) !important;
+  border: 1px solid rgba(0, 0, 0, .08) !important;
+  border-radius: 14px !important;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 32, .05), 0 8px 18px -10px rgba(16, 24, 32, .25) !important;
+  grid-template-columns: none !important;
+  grid-template-rows: none !important;
+}
+
+#content [data-dashboard-metric] [data-metric-top],
+#content [data-dashboard-metric] .kpi-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  order: 0;
+  margin: 0 0 10px !important;
+  min-height: 30px !important;
+}
+
+#content [data-dashboard-metric] [data-metric-icon],
+#content [data-dashboard-metric] .kpi-icon,
+#content [data-dashboard-metric] .stat-icon-wrap {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background: #f3f0e9 !important;
+  color: #252525 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+#content [data-dashboard-metric] [data-metric-icon] svg { width: 17px !important; height: 17px !important; }
+
+#content [data-dashboard-metric] [data-metric-label],
+#content [data-dashboard-metric] .kpi-label,
+#content [data-dashboard-metric] .stat-lbl {
+  order: 1;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: #6B6464 !important;
+  margin: 0 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#content [data-dashboard-metric] [data-metric-value],
+#content [data-dashboard-metric] .kpi-value,
+#content [data-dashboard-metric] .stat-val {
+  order: 2;
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  line-height: 1.1 !important;
+  letter-spacing: -.01em !important;
+  color: #252525 !important;
+  margin: 3px 0 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+#content [data-dashboard-metric] [data-metric-caption],
+#content [data-dashboard-metric] .kpi-trend,
+#content [data-dashboard-metric] .stat-trend {
+  order: 3;
+  display: block !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  color: #6E6862 !important;
+  margin-top: 8px !important;
+}
+
+#content [data-dashboard-metric] [data-metric-warning] { order: 3; font-size: 12px !important; }
+
+/* Panels: 18px radius, soft border, prototype shadow */
+#content [data-dashboard-panel] {
+  background: rgba(255, 255, 255, .74) !important;
+  border: 1px solid rgba(37, 37, 37, .08) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(37, 37, 37, .04), 0 16px 32px -24px rgba(0, 77, 114, .4) !important;
+  padding: 18px 20px !important;
+}
+
+#content [data-dashboard-panel] h2,
+#content [data-dashboard-panel] h3 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  color: #252525 !important;
+}
+
+/* Grid: six across on a wide screen, like the dashboards */
+@media (min-width: 1200px) {
+  #content [data-dashboard-metric-grid] { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  #content [data-dashboard-metric-grid] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+
+/* dark mode */
+body.dark #content [data-dashboard-metric],
+body.dark #content [data-dashboard-panel] {
+  background: #112329 !important;
+  border-color: #1E3740 !important;
+  box-shadow: none !important;
+}
+body.dark #content [data-dashboard-metric] [data-metric-icon],
+body.dark #content [data-dashboard-metric] .kpi-icon { background: #14262c !important; color: #BFE0EC !important; }
+body.dark #content [data-dashboard-metric] [data-metric-label],
+body.dark #content [data-dashboard-metric] [data-metric-caption],
+body.dark #content [data-dashboard-metric] .kpi-label { color: #A8BFCB !important; }
+body.dark #content [data-dashboard-metric] [data-metric-value],
+body.dark #content [data-dashboard-panel] h2,
+body.dark #content [data-dashboard-panel] h3 { color: #E9EFF0 !important; }

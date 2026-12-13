@@ -1,6 +1,8 @@
 'use client';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
+import { Plus, ClipboardList, FileText, Users, ChartNoAxesColumn } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
@@ -9,6 +11,10 @@ import { loadData, saveData, uid, today, num } from '@/data/marketing-data';
 import CalendarView from '@/components/ui/CalendarView';
 import type { CalEventType } from '@/components/ui/CalendarView';
 import { DashboardMetric, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
+import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
+import { filterByQuery } from '@/lib/search-filter';
+import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const fmtSize = (b: number) => b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
@@ -68,6 +74,7 @@ export default function Designers() {
   const [team, setTeam] = useState<DesignerTeam[]>(() => loadData('design_team', []));
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [teamQuery, setTeamQuery] = useState('');
   const [reqModal, setReqModal] = useState(false);
   const [reqEdit, setReqEdit] = useState<string | null>(null);
   const [reqForm, setReqForm] = useState({ title: '', department: 'Marketing', designType: 'Social Media Post', description: '', priority: 'Medium' as DesignRequest['priority'], requiredDate: '', files: [] as Attachment[] });
@@ -90,9 +97,12 @@ export default function Designers() {
     if (filter === 'pending') items = items.filter(r => r.status === 'Pending');
     else if (filter === 'active') items = items.filter(r => ['Assigned', 'In Progress', 'Under Review'].includes(r.status));
     else if (filter === 'completed') items = items.filter(r => r.status === 'Completed');
-    if (search) items = items.filter(r => r.title.toLowerCase().includes(search.toLowerCase()) || r.id.includes(search));
     return items;
-  }, [requests, filter, search]);
+  }, [requests, filter]);
+
+  /* The bar's search drives the rows on screen and its download; each tab owns the download only while it is active. */
+  const shown = filterByQuery(filteredRequests, search);
+  const teamShown = filterByQuery(team, teamQuery);
 
   const submitRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,6 +124,51 @@ export default function Designers() {
   const totalTasks = team.reduce((s, t) => s + t.tasksCompleted, 0);
   const navView: Tab = VIEW_PARENT[tab] ?? tab;
   const groupTabs = SUB_TABS[navView] ?? [];
+
+  useFinanceReport(() => financeReport('Design Requests', shown, [
+    ['ID', 'id'], ['Title', 'title'], ['Type', 'designType'], ['Priority', 'priority'],
+    ['Department', 'department'], ['Status', 'status'], ['Due', 'requiredDate'],
+    ['Assigned To', 'assignedTo'], ['Completed', 'completedDate'],
+  ]), tab === 'requests');
+
+  useFinanceReport(() => financeReport('Design Team', teamShown, [
+    ['Name', 'name'], ['Role', 'role'], ['Speciality', 'speciality'], ['Status', 'status'],
+    ['Tasks Completed', 'tasksCompleted'], ['Rating', 'rating'],
+  ]), tab === 'team');
+
+  const designPending: PendingItem[] = [
+    ...overdueReqs.slice(0, 3).map(r => ({
+      id: `overdue-${r.id}`,
+      title: r.title,
+      refNo: r.id,
+      owner: r.assignedTo || r.department,
+      submitted: r.date,
+      due: r.requiredDate,
+      priority: r.priority,
+      status: r.status,
+      onClick: () => { setFilter('all'); setTab('requests'); },
+    })),
+    ...pendingReqs.slice(0, 2).map(r => ({
+      id: `pending-${r.id}`,
+      title: r.title,
+      refNo: r.id,
+      owner: r.department,
+      submitted: r.date,
+      due: r.requiredDate,
+      priority: r.priority,
+      status: r.status,
+      onClick: () => { setFilter('pending'); setTab('requests'); },
+    })),
+  ].slice(0, 5);
+
+  const designActions: DashboardAction[] = [
+    { label: 'New Request', icon: <Plus size={16} />, primary: true, tone: 'teal', onClick: () => { setReqEdit(null); setReqForm({ title: '', department: 'Marketing', designType: 'Social Media Post', description: '', priority: 'Medium', requiredDate: '', files: [] }); setReqModal(true); } },
+    { label: 'All Requests', icon: <ClipboardList size={16} />, tone: 'orange', onClick: () => { setFilter('all'); setTab('requests'); } },
+    { label: 'Awaiting Assignment', icon: <FileText size={16} />, tone: 'red', onClick: () => { setFilter('pending'); setTab('requests'); } },
+    { label: 'Design Team', icon: <Users size={16} />, tone: 'green', onClick: () => setTab('team') },
+    { label: 'Archive', icon: <FileText size={16} />, tone: 'teal', onClick: () => setTab('archive') },
+    { label: 'Reports', icon: <ChartNoAxesColumn size={16} />, tone: 'ghost', onClick: () => setTab('reports') },
+  ];
 
   return (
     <div>
@@ -140,23 +195,30 @@ export default function Designers() {
           
           {tab === 'dashboard' && (
             <DashboardSurface><div>
-              <DepartmentKpiDeck department="Design" sources={{requests}}/>
+              <EnterpriseDashboard
+                department="Design"
+                sources={{requests}}
+                scope="Current module records"
+                description="Handle incoming design requests from every department, track their status and workload, and open overdue or unassigned work straight from the dashboard."
+                pending={designPending}
+                quickActions={designActions}
+              />
 
               {(overdueReqs.length > 0 || pendingReqs.length > 0 || team.length > 0) && <MoreAnalysis>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 12 }}>
                   {overdueReqs.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Overdue requests ({overdueReqs.length})</div>
                     {overdueReqs.slice(0, 6).map(r => (
-                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{r.title}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{r.department}</span></span>
-                        <span style={{ color: '#C53030', fontWeight: 600, whiteSpace: 'nowrap' }}>{r.requiredDate}</span>
+                        <span style={{ color: 'var(--fac-danger)', fontWeight: 600, whiteSpace: 'nowrap' }}>{r.requiredDate}</span>
                       </div>
                     ))}
                   </div>}
                   {pendingReqs.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Awaiting assignment ({pendingReqs.length})</div>
                     {pendingReqs.slice(0, 6).map(r => (
-                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{r.title}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{r.designType}</span></span>
                         <span style={{ color: PRIORITY_C(r.priority), fontWeight: 600 }}>{r.priority}</span>
                       </div>
@@ -165,7 +227,7 @@ export default function Designers() {
                   {team.length > 0 && <div className="card" style={{ padding: 14 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>Design team ({team.filter(t => t.status === 'Active').length} active)</div>
                     {team.slice(0, 6).map(t => (
-                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 11 }}>
+                      <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span><span style={{ fontWeight: 600 }}>{t.name}</span><span style={{ color: 'var(--muted)', marginLeft: 6 }}>{t.role}</span></span>
                         <span>{t.tasksCompleted} tasks</span>
                       </div>
@@ -178,16 +240,13 @@ export default function Designers() {
 
           {tab === 'requests' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                <div className="section-label">Design Requests ({requests.length})</div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input className="form-input" placeholder="Search..." value={search} onChange={e => setSearch(e.target.value)} style={{ width: 160, padding: '6px 10px', fontSize: 11 }} />
-                  <select className="form-select" value={filter} onChange={e => setFilter(e.target.value)} style={{ width: 110, padding: '6px 10px', fontSize: 11 }}>
-                    <option value="all">All</option><option value="pending">Pending</option><option value="active">Active</option><option value="completed">Completed</option>
-                  </select>
-                  <button className="btn-primary" style={{ fontSize: 11, padding: '6px 14px' }} onClick={() => { setReqEdit(null); setReqForm({ title: '', department: 'Marketing', designType: 'Social Media Post', description: '', priority: 'Medium', requiredDate: '', files: [] }); setReqModal(true); }}>+ New Request</button>
-                </div>
-              </div>
+              <PageActionBar>
+                <ActionSearch value={search} onChange={setSearch} placeholder="Search requests…" />
+                <select className="form-select pa-filter" value={filter} onChange={e => setFilter(e.target.value)} aria-label="Filter requests by status">
+                  <option value="all">All</option><option value="pending">Pending</option><option value="active">Active</option><option value="completed">Completed</option>
+                </select>
+                <Button variant="primary" size="sm" onClick={() => { setReqEdit(null); setReqForm({ title: '', department: 'Marketing', designType: 'Social Media Post', description: '', priority: 'Medium', requiredDate: '', files: [] }); setReqModal(true); }}>+ New Request</Button>
+              </PageActionBar>
 
               <div className="table-wrap">
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -205,34 +264,34 @@ export default function Designers() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRequests.length === 0 ? (
+                    {shown.length === 0 ? (
                       <tr><td colSpan={9} style={{ textAlign: 'center', padding: 24, color: 'var(--muted)' }}>No requests</td></tr>
-                    ) : filteredRequests.map(r => (
+                    ) : shown.map(r => (
                       <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '8px 10px', fontSize: 10, color: 'var(--muted)' }}>{r.id.slice(-8)}</td>
+                        <td style={{ padding: '8px 10px', fontSize: 12, color: 'var(--muted)' }}>{r.id.slice(-8)}</td>
                         <td style={{ padding: '8px 10px', fontWeight: 500 }}>{r.title}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{r.designType}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{r.designType}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <span className="badge" style={{ background: PRIORITY_C(r.priority) + '18', color: PRIORITY_C(r.priority), border: `1px solid ${PRIORITY_C(r.priority)}30`, fontWeight: 600, fontSize: 10 }}>{r.priority}</span>
+                          <span className="badge" style={{ background: PRIORITY_C(r.priority) + '18', color: PRIORITY_C(r.priority), border: `1px solid ${PRIORITY_C(r.priority)}30`, fontWeight: 600, fontSize: 12 }}>{r.priority}</span>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{r.department}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{r.department}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           <select value={r.status} onChange={e => updateStatus(r.id, e.target.value)}
-                            style={{ padding: '4px 6px', borderRadius: 4, border: `1px solid ${STATUS_C(r.status)}30`, background: STATUS_C(r.status) + '10', color: STATUS_C(r.status), fontSize: 10, fontWeight: 600, cursor: 'pointer' }}>
+                            style={{ padding: '4px 6px', borderRadius: 6, border: `1px solid ${STATUS_C(r.status)}30`, background: STATUS_C(r.status) + '10', color: STATUS_C(r.status), fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
                             {STATUSES.map(s => <option key={s}>{s}</option>)}
                           </select>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11, color: r.requiredDate && r.requiredDate < today() && r.status !== 'Completed' ? '#C53030' : 'inherit' }}>{r.requiredDate || '—'}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: r.requiredDate && r.requiredDate < today() && r.status !== 'Completed' ? '#C53030' : 'inherit' }}>{r.requiredDate || '—'}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           {r.files && r.files.length > 0 ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, color: '#005172', cursor: 'pointer' }}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: 'var(--fac-primary)', cursor: 'pointer' }}
                               title={r.files.map(f => `${f.name} (${fmtSize(f.size)})`).join('\n')}>
                               <span style={{ fontSize: 12 }}>&#x1F4CE;</span>{r.files.length}
                             </span>
-                          ) : <span style={{ color: 'var(--muted)', fontSize: 10 }}>—</span>}
+                          ) : <span style={{ color: 'var(--muted)', fontSize: 12 }}>—</span>}
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <button className="btn-sm" style={{ fontSize: 10, padding: '4px 8px' }} onClick={() => { setReqEdit(r.id); setReqForm(r); setReqModal(true); }}>Edit</button>
+                          <Button size="sm" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => { setReqEdit(r.id); setReqForm(r); setReqModal(true); }}>Edit</Button>
                         </td>
                       </tr>
                     ))}
@@ -244,11 +303,11 @@ export default function Designers() {
 
           {tab === 'team' && (
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <div className="section-label">Design Team ({totalTeam})</div>
-                <button className="btn-primary" style={{ fontSize: 11, padding: '6px 14px' }} onClick={() => { setTeamEdit(null); setTeamForm({ name: '', role: 'Graphic Designer', speciality: '', status: 'Active', tasksCompleted: 0, rating: 0 }); setTeamModal(true); }}>+ Add Member</button>
-              </div>
-              {team.length === 0 ? (
+              <PageActionBar>
+                <ActionSearch value={teamQuery} onChange={setTeamQuery} placeholder="Search team…" />
+                <Button variant="primary" size="sm" onClick={() => { setTeamEdit(null); setTeamForm({ name: '', role: 'Graphic Designer', speciality: '', status: 'Active', tasksCompleted: 0, rating: 0 }); setTeamModal(true); }}>+ Add Member</Button>
+              </PageActionBar>
+              {teamShown.length === 0 ? (
                 <div className="card" style={{ textAlign: 'center', padding: 32, color: 'var(--muted)' }}>No team members</div>
               ) : (
                 <div className="table-wrap">
@@ -265,18 +324,18 @@ export default function Designers() {
                       </tr>
                     </thead>
                     <tbody>
-                      {team.map(t => (
+                      {teamShown.map(t => (
                         <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
                           <td style={{ padding: '8px 10px', fontWeight: 500 }}>{t.name}</td>
-                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.role}</td>
-                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.speciality}</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.role}</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.speciality}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                            <span className="badge" style={{ background: (t.status === 'Active' ? '#2E6B4F' : '#4D5F64') + '18', color: t.status === 'Active' ? '#2E6B4F' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#2E6B4F' : '#4D5F64'}30`, fontWeight: 600, fontSize: 10 }}>{t.status}</span>
+                            <span className="badge" style={{ background: (t.status === 'Active' ? '#2E6B4F' : '#4D5F64') + '18', color: t.status === 'Active' ? '#2E6B4F' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#2E6B4F' : '#4D5F64'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
                           </td>
-                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{t.tasksCompleted}</td>
-                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 11 }}>{'★'.repeat(Math.round(t.rating))} ({t.rating})</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.tasksCompleted}</td>
+                          <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{'★'.repeat(Math.round(t.rating))} ({t.rating})</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                            <button className="btn-sm" style={{ fontSize: 10, padding: '4px 8px' }} onClick={() => { setTeamEdit(t.id); setTeamForm(t); setTeamModal(true); }}>Edit</button>
+                            <Button size="sm" style={{ fontSize: 12, padding: '4px 8px' }} onClick={() => { setTeamEdit(t.id); setTeamForm(t); setTeamModal(true); }}>Edit</Button>
                           </td>
                         </tr>
                       ))}
@@ -297,8 +356,8 @@ export default function Designers() {
                   {completedReqs.map(r => (
                     <div key={r.id} className="card" style={{ borderLeft: '3px solid #2E6B4F' }}>
                       <div className="card-title" style={{ marginBottom: 2 }}>{r.title}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>{r.designType} · {r.department} · v{r.version}</div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>Completed: {r.completedDate}</div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{r.designType} · {r.department} · v{r.version}</div>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>Completed: {r.completedDate}</div>
                     </div>
                   ))}
                 </div>
@@ -327,13 +386,13 @@ export default function Designers() {
                   <div className="card-title">Team Performance</div>
                   {team.map(t => (
                     <div key={t.id} style={{ marginBottom: 8 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
                         <span>{t.name}</span><span>{t.tasksCompleted} tasks</span>
                       </div>
                       <ProgressBar label="" value={Math.min(100, t.tasksCompleted > 0 ? (t.tasksCompleted / Math.max(...team.map(x => x.tasksCompleted), 1)) * 100 : 0)} color="#0A3E56" />
                     </div>
                   ))}
-                  {team.length === 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>No data</span>}
+                  {team.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>No data</span>}
                 </div>
                 <div className="card">
                   <div className="card-title">Monthly Activity</div>
@@ -345,7 +404,7 @@ export default function Designers() {
                       return (
                         <div key={m} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
                           <div style={{ width: '100%', background: 'linear-gradient(180deg,#0A3E56,#0A3E56cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
-                          <div style={{ fontSize: 8, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
                         </div>
                       );
                     })}
@@ -356,8 +415,8 @@ export default function Designers() {
                 <div className="card-title">Quick Summary</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, fontSize: 12 }}>
                   <div><div style={{ fontWeight: 700, color: '#0A3E56', marginBottom: 4 }}>Requests</div><div>Total: {requests.length}</div><div>Pending: {pendingReqs.length}</div><div>Completed: {completedReqs.length}</div><div>Overdue: {overdueReqs.length}</div></div>
-                  <div><div style={{ fontWeight: 700, color: '#005172', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {activeTeam}</div><div>Total Tasks: {totalTasks}</div><div>Avg Rating: {teamRating}</div></div>
-                  <div><div style={{ fontWeight: 700, color: '#A85622', marginBottom: 4 }}>Workload</div><div>Design Types: {new Set(requests.map(r => r.designType)).size}</div><div>Departments: {new Set(requests.map(r => r.department)).size}</div><div>Avg Turnaround: {completedReqs.length > 0 ? Math.round(completedReqs.reduce((s, r) => { const d1 = new Date(r.date); const d2 = new Date(r.completedDate); return s + Math.max(0, (d2.getTime() - d1.getTime()) / 86400000); }, 0) / completedReqs.length) : 0} days</div></div>
+                  <div><div style={{ fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {activeTeam}</div><div>Total Tasks: {totalTasks}</div><div>Avg Rating: {teamRating}</div></div>
+                  <div><div style={{ fontWeight: 700, color: 'var(--fac-accent)', marginBottom: 4 }}>Workload</div><div>Design Types: {new Set(requests.map(r => r.designType)).size}</div><div>Departments: {new Set(requests.map(r => r.department)).size}</div><div>Avg Turnaround: {completedReqs.length > 0 ? Math.round(completedReqs.reduce((s, r) => { const d1 = new Date(r.date); const d2 = new Date(r.completedDate); return s + Math.max(0, (d2.getTime() - d1.getTime()) / 86400000); }, 0) / completedReqs.length) : 0} days</div></div>
                 </div>
               </div>
             </div>
@@ -410,25 +469,25 @@ export default function Designers() {
               </div>
               <div className="form-group">
                 <label className="form-label">Attachments</label>
-                <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 11 }} onChange={e => {
+                <input type="file" multiple className="form-input" style={{ padding: '4px 8px', fontSize: 12 }} onChange={e => {
                   const picked = Array.from(e.target.files || []).map(f => ({ name: f.name, size: f.size, type: f.type }));
                   setReqForm(f => ({ ...f, files: [...f.files, ...picked] }));
                 }} />
                 {reqForm.files.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
                     {reqForm.files.map((file, i) => (
-                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#00517210', border: '1px solid #00517230', borderRadius: 4, padding: '2px 8px', fontSize: 10, color: '#005172' }}>
+                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#00517210', border: '1px solid var(--fac-primary)30', borderRadius: 6, padding: '2px 8px', fontSize: 12, color: 'var(--fac-primary)' }}>
                         <span>{file.name}</span>
                         <span style={{ color: 'var(--muted)' }}>({fmtSize(file.size)})</span>
-                        <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#C53030', fontSize: 12, padding: 0, lineHeight: 1 }} onClick={() => setReqForm(f => ({ ...f, files: f.files.filter((_, j) => j !== i) }))}>&times;</button>
+                        <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 12, padding: 0, lineHeight: 1 }} onClick={() => setReqForm(f => ({ ...f, files: f.files.filter((_, j) => j !== i) }))}>&times;</button>
                       </span>
                     ))}
                   </div>
                 )}
               </div>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setReqModal(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{reqEdit ? 'Save' : 'Submit'}</button>
+                <Button type="button" variant="secondary" onClick={() => setReqModal(false)}>Cancel</Button>
+                <Button type="submit" variant="primary">{reqEdit ? 'Save' : 'Submit'}</Button>
               </div>
             </form>
           </div>
@@ -477,8 +536,8 @@ export default function Designers() {
                 </div>
               </div>
               <div className="form-actions">
-                <button type="button" className="btn-cancel" onClick={() => setTeamModal(false)}>Cancel</button>
-                <button type="submit" className="btn-submit">{teamEdit ? 'Save' : 'Add'}</button>
+                <Button type="button" variant="secondary" onClick={() => setTeamModal(false)}>Cancel</Button>
+                <Button type="submit" variant="primary">{teamEdit ? 'Save' : 'Add'}</Button>
               </div>
             </form>
           </div>

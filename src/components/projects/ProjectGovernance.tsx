@@ -11,8 +11,8 @@ function num(n: number | undefined): string {
 }
 
 const bar = (pct: number, color: string) => (
-  <div style={{ height: 6, background: 'var(--input-bg, #eee)', borderRadius: 4, overflow: 'hidden' }}>
-    <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, background: color, borderRadius: 4 }} />
+  <div style={{ height: 6, background: 'var(--input-bg, #eee)', borderRadius: 6, overflow: 'hidden' }}>
+    <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, pct))}%`, background: color, borderRadius: 6 }} />
   </div>
 );
 
@@ -70,31 +70,31 @@ export default function ProjectGovernance({ project }: { project: Project }) {
 
   return (
     <div style={{ marginTop: 12, borderTop: '1px dashed var(--border)', paddingTop: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#005172', marginBottom: 8 }}>Performance &amp; Benefits</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Performance &amp; Benefits</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>Progress</span><span style={{ fontWeight: 700 }}>{perf.progress}%</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>Progress</span><span style={{ fontWeight: 700 }}>{perf.progress}%</span></div>
           {bar(perf.progress, perf.progress >= 100 ? '#2E6B4F' : '#005172')}
         </div>
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
             <span>Budget used</span>
             <span style={{ fontWeight: 700, color: perf.isOverBudget ? '#C53030' : '#2E6B4F' }}>{num(perf.budget.actual)} / {num(perf.budget.budget)}</span>
           </div>
           {bar(perf.budget.budget > 0 ? (perf.budget.actual / perf.budget.budget) * 100 : 0, perf.isOverBudget ? '#C53030' : '#A85622')}
         </div>
-        <div style={{ fontSize: 11 }}>
+        <div style={{ fontSize: 12 }}>
           Schedule: <strong>{perf.schedule.actualPct}%</strong> vs planned {perf.schedule.plannedPct}%
           <span style={{ color: perf.isDelayed ? '#C53030' : '#2E6B4F', marginLeft: 4 }}>({perf.schedule.variancePct >= 0 ? '+' : ''}{perf.schedule.variancePct}%)</span>
         </div>
-        <div style={{ fontSize: 11 }}>
+        <div style={{ fontSize: 12 }}>
           KPI achievement: <strong>{perf.kpiPct}%</strong>{perf.openTasks > 0 ? ` · ${perf.openTasks} open task(s)` : ''}
         </div>
       </div>
 
       {perf.kpis.length > 0 && (
-        <table style={{ width: '100%', fontSize: 11, marginTop: 8, borderCollapse: 'collapse' }}>
-          <thead><tr style={{ textAlign: 'left', color: '#6B7280' }}><th>KPI</th><th>Target</th><th>Actual</th><th>%</th></tr></thead>
+        <table style={{ width: '100%', fontSize: 12, marginTop: 8, borderCollapse: 'collapse' }}>
+          <thead><tr style={{ textAlign: 'left', color: 'var(--fac-text-sub)' }}><th>KPI</th><th>Target</th><th>Actual</th><th>%</th></tr></thead>
           <tbody>
             {perf.kpis.map(k => (
               <tr key={k.id} style={{ borderTop: '1px solid var(--border)' }}>
@@ -113,13 +113,13 @@ export default function ProjectGovernance({ project }: { project: Project }) {
             {showCrForm ? 'Close' : 'New Change Request'}
           </button>
         )}
-        {!locked && <span style={{ fontSize: 11, color: '#6B7280' }}>Baseline not locked yet</span>}
+        {!locked && <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Baseline not locked yet</span>}
       </div>
 
-      {error && <div style={{ fontSize: 11, color: '#C53030', marginTop: 6 }}>{error}</div>}
+      {error && <div style={{ fontSize: 12, color: 'var(--fac-danger)', marginTop: 6 }}>{error}</div>}
 
       {showCrForm && (
-        <div style={{ marginTop: 8, border: '1px solid var(--border)', borderRadius: 8, padding: 10 }}>
+        <div style={{ marginTop: 8, border: '1px solid var(--border)', borderRadius: 10, padding: 10 }}>
           <div className="form-row">
             <div className="form-group">
               <label className="form-label">Type</label>
@@ -159,7 +159,7 @@ export default function ProjectGovernance({ project }: { project: Project }) {
       {changes.length > 0 && (
         <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0 }}>
           {changes.map((c: ProjectChangeRequest) => (
-            <li key={c.id} style={{ fontSize: 11, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+            <li key={c.id} style={{ fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
               <strong>#{c.id.slice(-4)}</strong> {c.type}: {c.title} — <em>{c.status}</em>
               {c.decisionReason ? ` (${c.decisionReason})` : ''}
               {c.status === 'Pending' && canDecide && (

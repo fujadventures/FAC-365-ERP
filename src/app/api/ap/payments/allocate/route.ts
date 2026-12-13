@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticateCsrf } from '@/lib/auth';
+import { isFinancePostingLocked } from '@/lib/finance-close';
+import { authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
+import { hasOrganizationAccess } from '@/lib/access-policy';
 import { getDb, saveDb } from '@/lib/db';
 import {
   rows, num, str, newId, today, findAccountByCode, postJournalEntry, GL_DEFAULTS,
@@ -23,25 +25,51 @@ function invoicePaid(db: SqlJsDatabase, invoiceId: string): number {
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
+  const db = await getDb();
+  let transactionOpen = false;
 
   try {
     const body = await req.json();
     const paymentId = String(body.paymentId || '');
     const invoiceId = String(body.invoiceId || '');
+    const allocationId = typeof body.allocationId === 'string' && /^[a-f0-9]{36}$/i.test(body.allocationId)
+      ? `APALLOC-${body.allocationId}` : '';
     const amount = Math.round((Number(body.amount) || 0) * 100) / 100;
-    if (!paymentId || !invoiceId || amount <= 0) {
+    if (!paymentId || !invoiceId || !Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const db = await getDb();
     const payment = rows<SupplierPaymentRow>(db, 'supplier_payments')
       .find(p => str(p.id) === paymentId);
     if (!payment) return NextResponse.json({ error: 'Payment not found' }, { status: 404 });
+    /* Two-person rule: a second Finance manager must approve the payment
+       before the GL money movement, and the approver may not execute it.
+       Organisation authority (Super Admin / Management) is the trusted
+       cut-through of last resort, as elsewhere in the policy layer. */
+    const orgAuthority = hasOrganizationAccess({ role: auth.user.role, dept: auth.user.dept });
+    if (!orgAuthority) {
+      if (!str(payment.approvedBy)) {
+        return NextResponse.json({ error: 'This payment still needs approval from a second Finance manager before allocation.' }, { status: 409 });
+      }
+      if (str(payment.approvedBy).toLowerCase() === auth.username.toLowerCase()) {
+        return NextResponse.json({ error: 'Segregation of duties: the approving manager cannot process the payment allocation.' }, { status: 403 });
+      }
+    }
 
     const invoice = rows<SupplierInvoiceRow>(db, 'supplier_invoices')
       .find(i => str(i.id) === invoiceId);
     if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
-    if (['Draft', 'Cancelled'].includes(str(invoice.status))) {
+    if (str(payment.supplierId) !== str(invoice.supplierId)) {
+      return NextResponse.json({ error: 'Payment and invoice must belong to the same supplier.' }, { status: 409 });
+    }
+    const prior = allocationId && rows<SupplierPaymentAllocationRow>(db, 'supplier_payment_allocations').find(a => a.id === allocationId);
+    if (prior) {
+      if (prior.paymentId !== paymentId || prior.invoiceId !== invoiceId || num(prior.amount) !== amount) {
+        return NextResponse.json({ error: 'This allocation was already recorded with different details. Reopen the form to start a new allocation.' }, { status: 409 });
+      }
+      return NextResponse.json({ success: true, invoiceStatus: invoice.status });
+    }
+    if (!['Approved', 'Partial', 'Overdue'].includes(str(invoice.status))) {
       return NextResponse.json(
         { error: `Cannot allocate to a ${str(invoice.status)} invoice` }, { status: 409 });
     }
@@ -73,6 +101,7 @@ export async function POST(req: NextRequest) {
           .find(a => str(a.id) === glRef || str(a.code) === glRef);
         cashAccountId = glAcct ? str(glAcct.id) : '';
       }
+      if (!cashAccountId) return NextResponse.json({ error: 'Link the payment bank account to its ledger account before allocating.' }, { status: 409 });
     }
     if (!cashAccountId) {
       const cashAcct = findAccountByCode(db, GL_DEFAULTS.cash);
@@ -84,6 +113,11 @@ export async function POST(req: NextRequest) {
         { status: 400 });
     }
 
+    if (isFinancePostingLocked(db, str(payment.date) || today())) {
+      return NextResponse.json({ error: 'Posting date is in a locked fiscal period.' }, { status: 409 });
+    }
+    db.run('BEGIN');
+    transactionOpen = true;
     const jeId = postJournalEntry(db, {
       date: str(payment.date) || today(),
       reference: `APP-${str(payment.paymentNo)}`,
@@ -96,12 +130,14 @@ export async function POST(req: NextRequest) {
       prefix: 'JE-APP',
     });
     if (!jeId) {
+      db.run('ROLLBACK');
+      transactionOpen = false;
       return NextResponse.json({ error: 'Failed to post payment journal' }, { status: 500 });
     }
 
     db.run(
       `INSERT INTO supplier_payment_allocations (id, paymentId, invoiceId, amount) VALUES (?, ?, ?, ?)`,
-      [newId('APALLOC'), paymentId, invoiceId, amount],
+      [allocationId || newId('APALLOC'), paymentId, invoiceId, amount],
     );
 
     // Refresh payment totals.
@@ -120,9 +156,12 @@ export async function POST(req: NextRequest) {
       newPaid, newInvStatus, nowIsoSafe(), invoiceId,
     ]);
 
+    db.run('COMMIT');
+    transactionOpen = false;
     saveDb();
     return NextResponse.json({ success: true, invoiceStatus: newInvStatus });
   } catch (e) {
+    if (transactionOpen) db.run('ROLLBACK');
     console.error(e);
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
   }

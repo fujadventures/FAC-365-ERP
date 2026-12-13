@@ -19,7 +19,7 @@ export default function SponsorshipsView() {
   const sponsors = ctx.datasets.sponsors;
   const deals = ctx.datasets.sponsorships;
 
-  const [tab, setTab] = useState<Tab>('sponsors');
+  const [tab, setTab] = useState<Tab>(ctx.selectedEventId ? 'sponsorships' : 'sponsors');
   const [search, setSearch] = useState('');
   const [eventFilter, setEventFilter] = useState('');
   const [editingSponsor, setEditingSponsor] = useState<Record<string, unknown> | null>(null);
@@ -138,7 +138,7 @@ export default function SponsorshipsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Sponsorships</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>Sponsor register, tiered agreements and contribution tracking.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Sponsor register, tiered agreements and contribution tracking.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
@@ -176,7 +176,7 @@ export default function SponsorshipsView() {
         <>
           <Toolbar>
             <input className="form-input" style={{ maxWidth: 250 }} placeholder="Search sponsors…" value={search} onChange={e => setSearch(e.target.value)} />
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} sponsor(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} sponsor(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -191,7 +191,7 @@ export default function SponsorshipsView() {
                   {rows.map(s => (
                     <tr key={s.id}>
                       <td style={tdStyle}><strong>{s.sponsorNo}</strong></td>
-                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{s.name}</div><div style={{ fontSize: 10, color: 'var(--text-sub)' }}>{s.contactPerson || '—'} · {s.email || '—'}</div></td>
+                      <td style={tdStyle}><div style={{ fontWeight: 600 }}>{s.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{s.contactPerson || '—'} · {s.email || '—'}</div></td>
                       <td style={tdStyle}><span style={{ color: sponsorTierColor(s.tier), fontWeight: 700 }}>{s.tier}</span></td>
                       <td style={tdStyle}>{formatMoney(Number(s.proposedContribution) || 0)}</td>
                       <td style={tdStyle}>{formatMoney(Number(s.cashContribution) || 0)}</td>
@@ -201,8 +201,8 @@ export default function SponsorshipsView() {
                       <td style={tdStyle}><EvBadge s={s.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingSponsor(s as unknown as Record<string, unknown>)}>Edit</button>
-                          {ctx.isEventsAdmin && s.fulfillmentStatus !== 'Fulfilled' && s.status !== 'Declined' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => fulfill(s)}>Fulfilled</button>}
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingSponsor(s as unknown as Record<string, unknown>)}>Edit</button>
+                          {ctx.isEventsAdmin && s.fulfillmentStatus !== 'Fulfilled' && s.status !== 'Declined' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => fulfill(s)}>Fulfilled</button>}
                         </div>
                       </td>
                     </tr>
@@ -221,7 +221,7 @@ export default function SponsorshipsView() {
               <option value="">All events</option>
               {ctx.eventOptions.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
             </select>
-            <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{dealRows.length} agreement(s)</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{dealRows.length} agreement(s)</span>
           </Toolbar>
           <div className="table-wrap">
             <div style={{ overflowX: 'auto' }}>
@@ -246,10 +246,10 @@ export default function SponsorshipsView() {
                       <td style={tdStyle}><EvBadge s={d.status} /></td>
                       <td style={tdStyle}>
                         <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                          {d.status !== 'Agreement' && d.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => advanceDeal(d, 'Agreement')}>Agreement</button>}
-                          {d.status === 'Agreement' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 10 }} onClick={() => advanceDeal(d, 'Delivery')}>Delivery</button>}
-                          {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => recordCash(d)}>Record cash</button>}
-                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setEditingDeal(d as unknown as Record<string, unknown>)}>Edit</button>
+                          {d.status !== 'Agreement' && d.status !== 'Closed' && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => advanceDeal(d, 'Agreement')}>Agreement</button>}
+                          {d.status === 'Agreement' && <button className="btn-sm" style={{ background: 'var(--good-bg)', color: 'var(--good)', fontSize: 12 }} onClick={() => advanceDeal(d, 'Delivery')}>Delivery</button>}
+                          {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => recordCash(d)}>Record cash</button>}
+                          <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setEditingDeal(d as unknown as Record<string, unknown>)}>Edit</button>
                         </div>
                       </td>
                     </tr>
@@ -263,7 +263,7 @@ export default function SponsorshipsView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Sponsorship deliverables">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Deliverables, branding commitments, exhibition space and logo placement are captured per sponsor.
             Fulfilment is tracked independently from contribution status so finance and marketing can reconcile obligations.
           </div>

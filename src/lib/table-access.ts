@@ -154,6 +154,20 @@ export const TRAINING_DATA_TABLES = [
   'training_audit_log',
 ];
 
+/**
+ * Assets operations registers (Phase 1). Dedicated `/api/assets/*` routes own
+ * the business rules; these tables are also available to the generic bridge
+ * for internal cross-module reads, scoped to the Assets workspace.
+ */
+export const ASSET_DATA_TABLES = [
+  'asset_kits', 'asset_kit_items', 'asset_bookings', 'asset_meter_readings',
+  'maintenance_plans', 'maintenance_plan_assets', 'warranty_claims',
+  'asset_stock_counts', 'asset_stock_count_lines', 'asset_disposals',
+  'asset_report_schedules', 'asset_providers',
+  'asset_transactions', 'asset_transaction_steps', 'asset_audit_log',
+  'asset_notifications', 'asset_lifecycle_events',
+];
+
 /** Customer Experience pipeline. */
 export const CRM_DATA_TABLES = ['crm_leads', 'crm_opportunities', 'crm_quotes', 'customers', 'customer_invoices'];
 
@@ -180,7 +194,7 @@ function workspaceDenial(actor: TableActor, table: string, action: DataAction, s
 export const BRIDGE_TABLES = [
   ...IT_DATA_TABLES,
   ...EVENT_DATA_TABLES, ...MARKETING_DATA_TABLES,
-  ...DESTINATION_DATA_TABLES, ...TRAINING_DATA_TABLES, ...CRM_DATA_TABLES, ...PAYROLL_ADMIN_TABLES,
+  ...DESTINATION_DATA_TABLES, ...TRAINING_DATA_TABLES, ...ASSET_DATA_TABLES, ...CRM_DATA_TABLES, ...PAYROLL_ADMIN_TABLES,
   'employees', 'users', 'permits', 'assets', 'asset_requests', 'asset_inspections',
   'asset_history', 'inventory_transactions', 'finance_budgets', 'finance_activities',
   'finance_petty_cash', 'finance_calendar', 'finance_petty_reconciliations',
@@ -191,6 +205,7 @@ export const BRIDGE_TABLES = [
   'projects', 'project_tasks', 'project_costs', 'project_approvals', 'project_activity',
   'project_reviews', 'project_change_requests', 'courses', 'tickets', 'integrations', 'campaigns',
   'social_posts', 'trails', 'admin_letters', 'admin_meetings', 'admin_documents',
+  'admin_action_items', 'admin_record_classes',
   'admin_tasks', 'biz_processes', 'improvements', 'risks', 'innovations',
   'op_plans', 'attachments', 'hr_service_requests', 'hr_doc_requests',
   'leave_balances', 'hr_activities', 'hr_calendar_events',
@@ -271,6 +286,18 @@ export function tableAccessDenial(actor: TableActor, table: string, action: Data
     return null;
   }
   if (['tickets', 'integrations'].includes(table)) return isItStaff(actor) ? null : 'IT access required.';
+  /* Assets operations: the workspace is self-contained (Assets, Asset
+     Management, Maintenance) plus organisation managers. Deleting is an
+     administrator action; every other workspace keeps its own rules. */
+  if (ASSET_DATA_TABLES.includes(table)) {
+    const staff = hasOrganizationAccess(actor)
+      || inDepartment(actor, 'Assets', 'Asset Management', 'Maintenance');
+    if (!staff) return 'Assets workspace access is required.';
+    if (action === 'delete' && !isSystemAdministrator(actor)) {
+      return 'Only an administrator may delete asset records.';
+    }
+    return null;
+  }
   if(hasOrganizationAccess(actor))return null;
   const departmentRules:Record<string,string[]>={
    hr_activities:['HR','Human Resources'],hr_calendar_events:['HR','Human Resources'],

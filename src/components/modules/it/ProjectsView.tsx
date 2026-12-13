@@ -10,6 +10,7 @@ import { useERP } from '@/context/ERPContext';
 import {
   useIt, ITBadge as B, formatMoney, daysUntil, thStyle, tdStyle, uid, today,
 } from './shared';
+import { useItRecordId } from './shared';
 import type { Project, ProjectTask } from '@/types';
 
 const IT_PROJECT_STATUSES = ['Planning', 'In Progress', 'On Hold', 'Testing', 'Completed', 'Cancelled'];
@@ -30,7 +31,8 @@ export default function ProjectsView(): React.ReactElement {
   [ctx.projects]);
 
   const [filters, setFilters] = useState({ q: '', status: '', priority: '', pm: '', riskMin: '' });
-  const [selId, setSelId] = useState<string | null>(null);
+  const recordId = useItRecordId();
+  const [selId, setSelId] = useState<string | null>(recordId || null);
   const [showForm, setShowForm] = useState(false);
   const pg = useMemo(() => ({ page: 0, size: 999 }), []);
 
@@ -88,18 +90,18 @@ export default function ProjectsView(): React.ReactElement {
       {/* Toolbar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <input className="form-input" style={{ width: 190, fontSize: 11, padding: '4px 8px' }} placeholder="Search name, code, PM…"
+          <input className="form-input" style={{ width: 190, fontSize: 12, padding: '4px 8px' }} placeholder="Search name, code, PM…"
             value={filters.q} onChange={e => setFilters({ ...filters, q: e.target.value })} />
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
             <option value="">All Status</option>{IT_PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
           </select>
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.priority} onChange={e => setFilters({ ...filters, priority: e.target.value })}>
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.priority} onChange={e => setFilters({ ...filters, priority: e.target.value })}>
             <option value="">All Priority</option>{PRIORITIES.map(s => <option key={s}>{s}</option>)}
           </select>
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.riskMin} onChange={e => setFilters({ ...filters, riskMin: e.target.value })}>
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.riskMin} onChange={e => setFilters({ ...filters, riskMin: e.target.value })}>
             <option value="">All Risk</option>{RISKS.map(s => <option key={s}>{s}</option>)}
           </select>
-          <select className="form-select" style={{ width: 'auto', fontSize: 11, padding: '4px 8px' }} value={filters.pm} onChange={e => setFilters({ ...filters, pm: e.target.value })}>
+          <select className="form-select" style={{ width: 'auto', fontSize: 12, padding: '4px 8px' }} value={filters.pm} onChange={e => setFilters({ ...filters, pm: e.target.value })}>
             <option value="">All Managers</option>
             {Array.from(new Set(itProjects.map(p => p.pm).filter(Boolean))).map(m => <option key={m}>{m}</option>)}
           </select>
@@ -126,23 +128,23 @@ export default function ProjectsView(): React.ReactElement {
           const f = projectFinancials(p);
           return (
             <tr key={p.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(p.id)}>
-              <td style={{ ...tdStyle, fontSize: 10, color: 'var(--text-sub)' }}>{p.code || p.id}</td>
+              <td style={{ ...tdStyle, fontSize: 12, color: 'var(--text-sub)' }}>{p.code || p.id}</td>
               <td style={{ ...tdStyle, fontWeight: 600, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</td>
               <td style={tdStyle}>{p.pm || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={p.status} /></td>
               <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{p.priority}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: riskColor(p.riskLevel), fontWeight: 700 }}>{p.riskLevel || '—'}</span></td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
                 {p.startDate?.slice(0, 10) || '—'} → <span style={{ color: p.endDate && (daysUntil(p.endDate) || 0) < 0 && !['Completed', 'Cancelled'].includes(p.status) ? '#A32A22' : undefined }}>{p.endDate?.slice(0, 10) || '—'}</span>
               </td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>
-                {f.approved > 0 ? <>{formatMoney(f.actual)}<div style={{ color: f.remaining < 0 ? '#A32A22' : 'var(--text-sub)', fontSize: 9 }}>{f.remaining < 0 ? '⚠ overrun' : `${f.variancePct}% used`}</div></> : <span style={{ color: 'var(--text-sub)' }}>No budget set</span>}
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
+                {f.approved > 0 ? <>{formatMoney(f.actual)}<div style={{ color: f.remaining < 0 ? '#A32A22' : 'var(--text-sub)', fontSize: 12 }}>{f.remaining < 0 ? '⚠ overrun' : `${f.variancePct}% used`}</div></> : <span style={{ color: 'var(--text-sub)' }}>No budget set</span>}
               </td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
-                <div style={{ width: 70, height: 8, background: 'var(--input-bg)', borderRadius: 4, margin: '0 auto' }}>
-                  <div style={{ width: `${p.progress || 0}%`, height: '100%', background: (p.progress || 0) === 100 ? '#2E6B4F' : '#2563EB', borderRadius: 4 }} />
+                <div style={{ width: 70, height: 8, background: 'var(--input-bg)', borderRadius: 6, margin: '0 auto' }}>
+                  <div style={{ width: `${p.progress || 0}%`, height: '100%', background: (p.progress || 0) === 100 ? '#2E6B4F' : '#2563EB', borderRadius: 6 }} />
                 </div>
-                <span style={{ fontSize: 9 }}>{p.progress || 0}%</span>
+                <span style={{ fontSize: 12 }}>{p.progress || 0}%</span>
               </td>
             </tr>
           );
@@ -163,7 +165,7 @@ export default function ProjectsView(): React.ReactElement {
               <button style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 15 }} onClick={() => setSelId(null)}>✕</button>
             </div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><B s={sel.status} /><B s={sel.priority} /></div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 11.5, marginBottom: 12 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12, marginBottom: 12 }}>
               <span style={{ color: 'var(--text-sub)' }}>Objectives:</span><span>{sel.objectives || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>Scope:</span><span>{sel.scope || '—'}</span>
               <span style={{ color: 'var(--text-sub)' }}>PM / Team:</span><span>{sel.pm || '—'}{sel.team?.length ? ` · ${sel.team.join(', ')}` : ''}</span>
@@ -174,10 +176,10 @@ export default function ProjectsView(): React.ReactElement {
             {it.isItAdmin && (
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
                 {IT_PROJECT_STATUSES.map(s => (
-                  <button key={s} className={`btn-sm ${sel.status === s ? 'btn-primary' : 'btn-ghost'}`} style={{ fontSize: 9 }}
+                  <button key={s} className={`btn-sm ${sel.status === s ? 'btn-primary' : 'btn-ghost'}`} style={{ fontSize: 12 }}
                     onClick={() => { ctx.updateProject(sel.id, { status: s }); it.audit('project status', 'projects', sel.code || sel.id, `${sel.status} → ${s}`); }}>{s}</button>
                 ))}
-                <select className="form-select" style={{ fontSize: 10, padding: '2px 4px', width: 100 }} value={sel.riskLevel}
+                <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 100 }} value={sel.riskLevel}
                   onChange={e => { ctx.updateProject(sel.id, { riskLevel: e.target.value }); it.audit('project risk', 'projects', sel.code || sel.id, e.target.value); }}>
                   {RISKS.map(r => <option key={r}>{r}</option>)}
                 </select>
@@ -187,17 +189,17 @@ export default function ProjectsView(): React.ReactElement {
             {/* Budget & expenses */}
             <div className="card" style={{ padding: 12, marginBottom: 12 }}>
               <strong style={{ fontSize: 12 }}>Budget & Expenses</strong>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 8, fontSize: 11 }}>
-                <div><div style={{ color: 'var(--text-sub)', fontSize: 10 }}>Approved</div><strong>{formatMoney(projectFinancials(sel).approved)}</strong></div>
-                <div><div style={{ color: 'var(--text-sub)', fontSize: 10 }}>Actual</div><strong>{formatMoney(projectFinancials(sel).actual)}</strong></div>
-                <div><div style={{ color: 'var(--text-sub)', fontSize: 10 }}>Remaining</div><strong style={{ color: projectFinancials(sel).remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(projectFinancials(sel).remaining)}</strong></div>
-                <div><div style={{ color: 'var(--text-sub)', fontSize: 10 }}>Variance</div><strong>{projectFinancials(sel).variancePct}%</strong></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 8, fontSize: 12 }}>
+                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Approved</div><strong>{formatMoney(projectFinancials(sel).approved)}</strong></div>
+                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Actual</div><strong>{formatMoney(projectFinancials(sel).actual)}</strong></div>
+                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Remaining</div><strong style={{ color: projectFinancials(sel).remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(projectFinancials(sel).remaining)}</strong></div>
+                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Variance</div><strong>{projectFinancials(sel).variancePct}%</strong></div>
               </div>
               {it.isItAdmin && (
                 <div style={{ display: 'flex', gap: 6, marginTop: 8, alignItems: 'center' }}>
-                  <span style={{ fontSize: 10, color: 'var(--text-sub)' }}>Actual cost / approved budget:</span>
-                  <input type="number" className="form-input" style={{ width: 110, fontSize: 11 }} defaultValue={sel.actualBudget || 0} id="iprj-actual" />
-                  <input type="number" className="form-input" style={{ width: 110, fontSize: 11 }} defaultValue={sel.approvedBudget || sel.budget || 0} id="iprj-approved" />
+                  <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Actual cost / approved budget:</span>
+                  <input type="number" className="form-input" style={{ width: 110, fontSize: 12 }} defaultValue={sel.actualBudget || 0} id="iprj-actual" />
+                  <input type="number" className="form-input" style={{ width: 110, fontSize: 12 }} defaultValue={sel.approvedBudget || sel.budget || 0} id="iprj-approved" />
                   <button className="btn-sm" onClick={() => {
                     const a = Number((document.getElementById('iprj-actual') as HTMLInputElement)?.value || 0);
                     const b = Number((document.getElementById('iprj-approved') as HTMLInputElement)?.value || 0);
@@ -206,7 +208,7 @@ export default function ProjectsView(): React.ReactElement {
                     it.audit('project budget reconciled', 'projects', sel.code || sel.id, `actual=${a} approved=${b}`);
                     if (driven) it.toast('Project budgets updated — Finance sees the same approved figures in the shared register.');
                   }}>Update</button>
-                  <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>Single record — no duplicate finance transactions.</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Single record — no duplicate finance transactions.</span>
                 </div>
               )}
             </div>
@@ -235,10 +237,10 @@ export default function ProjectsView(): React.ReactElement {
                   <tr key={t.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={tdStyle}>{t.title}</td>
                     <td style={tdStyle}>{t.assignee}</td>
-                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 10 }}>{t.dueDate?.slice(0, 10) || '—'}</td>
+                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{t.dueDate?.slice(0, 10) || '—'}</td>
                     <td style={{ ...tdStyle, textAlign: 'center' }}>
                       {it.isItAdmin ? (
-                        <select className="form-select" style={{ fontSize: 10, padding: '1px 4px', width: 90 }} value={t.status}
+                        <select className="form-select" style={{ fontSize: 12, padding: '1px 4px', width: 90 }} value={t.status}
                           onChange={e => ctx.updateTask(t.id, { status: e.target.value, progress: e.target.value === 'Completed' ? 100 : t.progress })}>
                           {['Open', 'In Progress', 'Completed', 'Blocked'].map(s => <option key={s}>{s}</option>)}
                         </select>
@@ -247,7 +249,7 @@ export default function ProjectsView(): React.ReactElement {
                   </tr>
                 ))}</tbody>
               </table></div>
-              {selTasks.length === 0 && <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>No tasks yet. Manage the full workspace in the Projects module.</div>}
+              {selTasks.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No tasks yet. Manage the full workspace in the Projects module.</div>}
             </div>
           </div>
         </div>
@@ -299,7 +301,7 @@ function ProjectCreateForm({ onClose, onCreate, currentUser }: {
               <input className="form-input" type="date" value={f.startDate} onChange={e => setF({ ...f, startDate: e.target.value })} /></div>
             <div className="form-group"><label className="form-label">Target end date *</label>
               <input className="form-input" type="date" value={f.endDate} onChange={e => setF({ ...f, endDate: e.target.value })} />
-              {f.endDate && f.startDate && f.endDate < f.startDate && <div style={{ fontSize: 9, color: '#A32A22' }}>End date must be after start date</div>}</div>
+              {f.endDate && f.startDate && f.endDate < f.startDate && <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>End date must be after start date</div>}</div>
           </div>
           <div className="form-row">
             <div className="form-group"><label className="form-label">Approved budget</label>
@@ -311,7 +313,7 @@ function ProjectCreateForm({ onClose, onCreate, currentUser }: {
             <div className="form-group"><label className="form-label">Status</label>
               <select className="form-select" value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>{IT_PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}</select></div>
           </div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 4 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
             Project code is assigned by the shared Projects register (PRJ-IT-YYYY-###). Budget figures stay reconciled with Finance.
           </div>
           <div className="form-actions">

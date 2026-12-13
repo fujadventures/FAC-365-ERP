@@ -42,6 +42,7 @@ export default function NotificationsView() {
   const [category, setCategory] = useState('');
   const [priority, setPriority] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [mineOnly, setMineOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<EventNotification | null>(null);
 
@@ -49,13 +50,14 @@ export default function NotificationsView() {
     .filter(n => !category || n.category === category)
     .filter(n => !priority || n.priority === priority)
     .filter(n => !unreadOnly || !Number(n.read))
+    .filter(n => !mineOnly || n.recipient === ctx.currentUser?.username)
     .filter(n => {
       if (!search) return true;
       const q = search.toLowerCase();
       return [n.title, n.message, n.recordRef, n.recordType, n.category].some(x => String(x || '').toLowerCase().includes(q));
     })
     .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || ''))),
-  [ctx.notifications, category, priority, unreadOnly, search]);
+  [ctx.notifications, ctx.currentUser, category, priority, unreadOnly, mineOnly, search]);
 
   const unread = ctx.notifications.filter(n => !Number(n.read)).length;
   const urgent = ctx.notifications.filter(n => !Number(n.read) && ['High', 'Critical'].includes(n.priority)).length;
@@ -106,13 +108,13 @@ export default function NotificationsView() {
       <div className="card-header" style={{ marginBottom: 10 }}>
         <div>
           <div className="card-title" style={{ marginBottom: 2 }}>Notifications</div>
-          <div style={{ fontSize: 11, color: 'var(--text-sub)' }}>In-app alerts for approvals, finance, safety and operational events.</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>In-app alerts for approvals, finance, safety and operational events.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
             onClick={() => ctx.exportCsv('event-notifications', rows, n => ({
-              Category: n.category, Title: n.title, Message: n.message, Priority: n.priority,
-              Record: n.recordRef, Type: n.recordType, Read: Number(n.read) ? 'Yes' : 'No', Date: n.createdDate,
+              Category: n.category, Title: n.title, Message: n.message, 'Addressed to': n.recipient || n.recipientRole || '',
+              Priority: n.priority, Record: n.recordRef, Type: n.recordType, Read: Number(n.read) ? 'Yes' : 'No', Date: n.createdDate,
             }))}>Export CSV</button>
           <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)' }} onClick={markAllRead}>Mark all read</button>
         </div>
@@ -134,11 +136,14 @@ export default function NotificationsView() {
           <option value="">All priorities</option>
           {['Critical', 'High', 'Normal', 'Low'].map(p => <option key={p} value={p}>{p}</option>)}
         </select>
-        <label style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 11 }}>
+        <label style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 12 }}>
           <input type="checkbox" checked={unreadOnly} onChange={e => setUnreadOnly(e.target.checked)} /> Unread only
         </label>
+        <label style={{ display: 'flex', gap: 5, alignItems: 'center', fontSize: 12 }}>
+          <input type="checkbox" checked={mineOnly} onChange={e => setMineOnly(e.target.checked)} /> Addressed to me
+        </label>
         <input className="form-input" style={{ maxWidth: 240 }} placeholder="Search notifications…" value={search} onChange={e => setSearch(e.target.value)} />
-        <span style={{ fontSize: 11, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} notification(s)</span>
+        <span style={{ fontSize: 12, color: 'var(--text-sub)', marginLeft: 'auto' }}>{rows.length} notification(s)</span>
       </Toolbar>
 
       <div className="table-wrap">
@@ -146,28 +151,30 @@ export default function NotificationsView() {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>
               <th style={thStyle}>Status</th><th style={thStyle}>Category</th><th style={thStyle}>Notification</th>
+              <th style={thStyle}>Addressed to</th>
               <th style={thStyle}>Priority</th><th style={thStyle}>Record</th><th style={thStyle}>Date</th><th style={thStyle}>Actions</th>
             </tr></thead>
             <tbody>
-              {rows.length === 0 && <EmptyRow colSpan={7} msg="No notifications match the current filter." />}
+              {rows.length === 0 && <EmptyRow colSpan={8} msg="No notifications match the current filter." />}
               {rows.map(n => {
                 const isUnread = !Number(n.read);
                 return (
                   <tr key={n.id} style={{ background: isUnread ? 'var(--ocean-lt)' : undefined, cursor: 'pointer' }} onClick={() => { setRead(n, 1); setDetail(n); }}>
-                    <td style={tdStyle}>{isUnread ? <span className="badge badge-gold" style={{ fontSize: 9.5 }}>Unread</span> : <span className="badge badge-gray" style={{ fontSize: 9.5 }}>Read</span>}</td>
-                    <td style={tdStyle}><span className="badge badge-blue" style={{ fontSize: 9.5 }}>{n.category || 'General'}</span></td>
+                    <td style={tdStyle}>{isUnread ? <span className="badge badge-gold" style={{ fontSize: 12 }}>Unread</span> : <span className="badge badge-gray" style={{ fontSize: 12 }}>Read</span>}</td>
+                    <td style={tdStyle}><span className="badge badge-blue" style={{ fontSize: 12 }}>{n.category || 'General'}</span></td>
                     <td style={tdStyle}>
                       <div style={{ fontWeight: isUnread ? 700 : 500 }}>{n.title}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-sub)', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.message}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-sub)', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.message}</div>
                     </td>
+                    <td style={tdStyle}><span style={{ fontSize: 12 }}>{n.recipient || n.recipientRole || '—'}</span></td>
                     <td style={tdStyle}><EvBadge s={n.priority || 'Normal'} color={`badge-${n.priority === 'Critical' || n.priority === 'High' ? 'red' : n.priority === 'Low' ? 'gray' : 'gold'}`} /></td>
-                    <td style={tdStyle}><span style={{ fontSize: 10 }}>{n.recordRef || '—'}</span><div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{n.recordType || ''}</div></td>
+                    <td style={tdStyle}><span style={{ fontSize: 12 }}>{n.recordRef || '—'}</span><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{n.recordType || ''}</div></td>
                     <td style={tdStyle}>{n.createdDate}</td>
                     <td style={tdStyle} onClick={e => e.stopPropagation()}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 10 }} onClick={() => setRead(n, isUnread ? 1 : 0)}>{isUnread ? 'Mark read' : 'Mark unread'}</button>
-                        {n.recordRef && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 10 }} onClick={() => openRecord(n)}>Open</button>}
-                        {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 10 }} onClick={() => remove(n)}>Delete</button>}
+                        <button className="btn-sm" style={{ background: 'var(--input-bg)', fontSize: 12 }} onClick={() => setRead(n, isUnread ? 1 : 0)}>{isUnread ? 'Mark read' : 'Mark unread'}</button>
+                        {n.recordRef && <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12 }} onClick={() => openRecord(n)}>Open</button>}
+                        {ctx.isEventsAdmin && <button className="btn-sm" style={{ background: 'var(--crit-bg)', color: 'var(--crit)', fontSize: 12 }} onClick={() => remove(n)}>Delete</button>}
                       </div>
                     </td>
                   </tr>
@@ -180,10 +187,10 @@ export default function NotificationsView() {
 
       <div style={{ marginTop: 10 }}>
         <Panel title="Delivery channels">
-          <div style={{ fontSize: 10.5, color: 'var(--text-sub)', lineHeight: 1.7 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.7 }}>
             In-app notifications are generated for every approval decision, submission and critical safety/risk event.
             Read state is stored per notification. Email delivery addresses and reminder windows are configured under
-            <button className="btn-sm" style={{ background: 'transparent', color: 'var(--ocean-blue)', padding: '0 4px', fontSize: 10.5 }} onClick={() => ctx.goto('settings')}>Settings</button>.
+            <button className="btn-sm" style={{ background: 'transparent', color: 'var(--ocean-blue)', padding: '0 4px', fontSize: 12 }} onClick={() => ctx.goto('settings')}>Settings</button>.
           </div>
         </Panel>
       </div>
@@ -200,15 +207,15 @@ export default function NotificationsView() {
               <EvBadge s={detail.priority || 'Normal'} />
               <EvBadge s={Number(detail.read) ? 'Read' : 'Unread'} color={Number(detail.read) ? 'badge-gray' : 'badge-gold'} />
             </div>
-            <div style={{ fontSize: 11.5, lineHeight: 1.7, marginBottom: 10 }}>{detail.message}</div>
-            <div style={{ fontSize: 10.5, color: 'var(--text-sub)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <div style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 10 }}>{detail.message}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-sub)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               <div><strong>Record</strong><br />{detail.recordRef || '—'}</div>
               <div><strong>Record type</strong><br />{detail.recordType || '—'}</div>
               <div><strong>Created</strong><br />{detail.createdDate}</div>
               <div><strong>Channel</strong><br />{detail.channel || 'in-app'}</div>
             </div>
             <div style={{ display: 'flex', gap: 6, marginTop: 14 }}>
-              {detail.recordRef && <button className="btn-submit" style={{ fontSize: 11 }} onClick={() => openRecord(detail)}>Open record</button>}
+              {detail.recordRef && <button className="btn-submit" style={{ fontSize: 12 }} onClick={() => openRecord(detail)}>Open record</button>}
               <button className="btn-cancel" onClick={() => setDetail(null)}>Close</button>
             </div>
           </div>

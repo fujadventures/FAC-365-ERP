@@ -4,8 +4,9 @@
  * panels and quick actions. Security figures only appear for authorised roles.
  */
 'use client';
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import React, { useState, useEffect, useMemo } from 'react';
+import { useItAssets } from './AssetsView';
 import { apiFetch } from '@/lib/api-client';
 import {
   useIt, useItDataset, ITBadge as B, formatMoney, daysUntil, today,
@@ -20,11 +21,11 @@ function BarRow({ label, value, max, color, onClick }: { label: string; value: n
   const pct = max > 0 ? Math.max(0, Math.round((value / max) * 100)) : 0;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5, cursor: onClick ? 'pointer' : 'default' }} onClick={onClick} title={`${label}: ${value}`}>
-      <span style={{ width: 108, fontSize: 10.5, color: 'var(--text-main)', flexShrink: 0 }}>{label}</span>
-      <div style={{ flex: 1, height: 14, background: 'var(--input-bg)', borderRadius: 7, overflow: 'hidden' }}>
-        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 7 }} />
+      <span style={{ width: 108, fontSize: 12, color: 'var(--text-main)', flexShrink: 0 }}>{label}</span>
+      <div style={{ flex: 1, height: 14, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 6 }} />
       </div>
-      <strong style={{ width: 28, fontSize: 11, textAlign: 'right' }}>{value}</strong>
+      <strong style={{ width: 28, fontSize: 12, textAlign: 'right' }}>{value}</strong>
     </div>
   );
 }
@@ -34,7 +35,7 @@ function Kpi({ label, value, warn, onClick, hint }: { label: string; value: Reac
     <DashboardMetric data-warning={warn||undefined} className="kpi-card" style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', border: warn ? '2px solid #A32A22' : undefined }}
       onClick={onClick} title={hint}>
       <div data-metric-value className="kpi-value" style={{ fontSize: 19, color: warn ? '#A32A22' : undefined }}>{value}</div>
-      <div data-metric-label className="kpi-label" style={{ fontSize: 9.5 }}>{label}</div>
+      <div data-metric-label className="kpi-label" style={{ fontSize: 12 }}>{label}</div>
     </DashboardMetric>
   );
 }
@@ -44,7 +45,7 @@ function Panel({ title, children, action }: { title: string; children: React.Rea
     <DashboardPanel className="card" style={{ padding: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
         <strong style={{ fontSize: 12 }}>{title}</strong>
-        {action && <span style={{ fontSize: 9, color: 'var(--text-sub)' }}>{action}</span>}
+        {action && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{action}</span>}
       </div>
       {children}
     </DashboardPanel>
@@ -114,11 +115,39 @@ export default function DashboardView(): React.ReactElement {
   const unassigned = tickets.filter(t => !t.assignee && !['Resolved', 'Closed', 'Cancelled'].includes(t.status));
   const critical = tickets.filter(t => t.priority === 'Critical' && !['Resolved', 'Closed', 'Cancelled'].includes(t.status));
   const slaSoon = tickets.filter(t => t.dueDate && !['Resolved', 'Closed', 'Cancelled'].includes(t.status)
-    && (daysUntil(t.dueDate.slice(0, 10)) || 99) >= 0 && (daysUntil(t.dueDate.slice(0, 10)) || 99) <= 2);
+    && (daysUntil(t.dueDate.slice(0, 10)) ?? 99) >= 0 && (daysUntil(t.dueDate.slice(0, 10)) ?? 99) <= 2);
   const maintDue = assetRows.filter(a => a.nextMaint && (daysUntil(a.nextMaint) || 99) <= 0);
   const warrantySoon = assetRows.filter(a => a.warrantyEnd && (daysUntil(a.warrantyEnd) || 99) >= 0 && (daysUntil(a.warrantyEnd) || 99) <= 60);
-  const licenceSoon = licences.filter(l => l.renewalDate && (daysUntil(l.renewalDate) || 99) >= 0 && (daysUntil(l.renewalDate) || 99) <= 30);
+  const licenceSoon = licences.filter(l => l.renewalDate && (daysUntil(l.renewalDate) ?? 99) >= 0 && (daysUntil(l.renewalDate) ?? 99) <= 30);
   const maxTrend = Math.max(1, ...trend.map(t => t[1]));
+
+  /* ─── Shell attention list + navigation, derived from the live records above ─── */
+  const pendingItems: PendingItem[] = [
+    ...critical.slice(0, 2).map(t => ({
+      id: `crit-${t.id}`, title: t.title || t.id, refNo: t.id,
+      owner: t.assignee || 'Unassigned', due: t.dueDate?.slice(0, 10),
+      priority: t.priority, status: t.status, onClick: () => it.goto('tickets'),
+    })),
+    ...slaSoon.slice(0, 2).map(t => ({
+      id: `sla-${t.id}`, title: t.title || t.id, refNo: t.id,
+      owner: t.assignee || 'Unassigned', due: t.dueDate?.slice(0, 10),
+      priority: t.priority, status: t.status, onClick: () => it.goto('tickets'),
+    })),
+    ...licenceSoon.slice(0, 1).map(l => ({
+      id: `lic-${l.id}`, title: l.name, refNo: l.id, due: l.renewalDate,
+      status: 'Renewal due', onClick: () => it.goto('assets'),
+    })),
+  ];
+
+  const quickActions: DashboardAction[] = [
+    { label: 'Open tickets', onClick: () => it.goto('tickets'), primary: true, tone: 'teal' },
+    { label: 'Change requests', onClick: () => it.goto('changes'), tone: 'orange' },
+    { label: 'Projects', onClick: () => it.goto('projects'), tone: 'green' },
+    { label: 'IT assets', onClick: () => it.goto('assets'), tone: 'teal' },
+    ...(it.isSecurityRole && !restricted
+      ? [{ label: 'Security', onClick: () => it.goto('security'), tone: 'red' as const }]
+      : []),
+  ];
 
   return (
     <DashboardSurface><div>
@@ -128,7 +157,14 @@ export default function DashboardView(): React.ReactElement {
         </div>
       )}
 
-      <DepartmentKpiDeck department="IT" sources={{tickets,openTickets:tickets.filter(r=>!['Resolved','Closed','Cancelled'].includes(r.status)),priorityTickets:tickets.filter(r=>['High','Critical'].includes(r.priority)&&!['Resolved','Closed','Cancelled'].includes(r.status)),projects:projects.rows,licences,vulnerabilities:it.isSecurityRole&&!restricted?it.datasets.vulns.rows:undefined,accessRequests:it.isSecurityRole&&!restricted?it.datasets.accessReqs.rows:undefined}}/>
+      <EnterpriseDashboard
+        department="IT"
+        sources={{tickets,openTickets:tickets.filter(r=>!['Resolved','Closed','Cancelled'].includes(r.status)),priorityTickets:tickets.filter(r=>['High','Critical'].includes(r.priority)&&!['Resolved','Closed','Cancelled'].includes(r.status)),projects:projects.rows,licences,vulnerabilities:it.isSecurityRole&&!restricted?it.datasets.vulns.rows:undefined,accessRequests:it.isSecurityRole&&!restricted?it.datasets.accessReqs.rows:undefined}}
+        scope="Current module records"
+        description="The IT workspace tracks service desk tickets, projects, licences and assets. Security indicators appear only for authorised IT/Security personnel."
+        pending={pendingItems}
+        quickActions={quickActions}
+      />
 
 
 
@@ -139,12 +175,12 @@ export default function DashboardView(): React.ReactElement {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 90 }}>
               {trend.map(([d, n]) => (
                 <div key={d} title={`${d}: ${n} ticket(s)`} style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%' }}>
-                  {n > 0 && <div style={{ fontSize: 8, textAlign: 'center', color: '#005172' }}>{n}</div>}
+                  {n > 0 && <div style={{ fontSize: 12, textAlign: 'center', color: 'var(--fac-primary)' }}>{n}</div>}
                   <div style={{ height: `${Math.max(3, (n / maxTrend) * 78)}px`, background: n > 0 ? '#005172' : 'var(--input-bg)', borderRadius: 2 }} />
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8.5, color: 'var(--text-sub)', marginTop: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
               <span>{trend[0]?.[0]}</span><span>today</span>
             </div>
           </Panel>
@@ -153,13 +189,13 @@ export default function DashboardView(): React.ReactElement {
 
       {/* Action lists */}
       {(critical.length > 0 || slaSoon.length > 0 || licenceSoon.length > 0) && (
-        <MoreAnalysis>
+        <section aria-label="Needs attention">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, marginBottom: 12 }}>
             {critical.length > 0 && (
               <Panel title={`Critical Tickets Requiring Attention (${critical.length})`}>
                 {critical.slice(0, 5).map((t: ITTicket) => (
-                  <div key={t.id} style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 150 }}>{t.id} · {t.title}</span>
+                  <div key={t.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+                    <a href={'/it/tickets?record=' + encodeURIComponent(t.id)}>{t.id} · {t.title}</a>
                     <span style={{ color: 'var(--text-sub)', flexShrink: 0 }}>{t.assignee || 'Unassigned'}</span>
                   </div>
                 ))}
@@ -168,8 +204,8 @@ export default function DashboardView(): React.ReactElement {
             {slaSoon.length > 0 && (
               <Panel title={`SLA Deadlines Approaching (${slaSoon.length})`} action="≤ 2 days">
                 {slaSoon.slice(0, 5).map((t: ITTicket) => (
-                  <div key={t.id} style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                    <span>{t.id}</span><span>due {t.dueDate?.slice(0, 10)}</span>
+                  <div key={t.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+                    <a href={'/it/tickets?record=' + encodeURIComponent(t.id)}>{t.id}</a><span>due {t.dueDate?.slice(0, 10)}</span>
                   </div>
                 ))}
               </Panel>
@@ -177,14 +213,14 @@ export default function DashboardView(): React.ReactElement {
             {licenceSoon.length > 0 && (
               <Panel title={`Upcoming Licence Renewals (${licenceSoon.length})`} action="≤ 30 days">
                 {licenceSoon.slice(0, 5).map(l => (
-                  <div key={l.id} style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                    <span>{l.name}</span><span>{l.renewalDate} ({daysUntil(l.renewalDate)}d)</span>
+                  <div key={l.id} style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
+                    <a href="/it/assets?tab=licences">{l.name}</a><span>{l.renewalDate} ({daysUntil(l.renewalDate)}d)</span>
                   </div>
                 ))}
               </Panel>
             )}
           </div>
-        </MoreAnalysis>
+        </section>
       )}
 
     </div></DashboardSurface>
@@ -196,7 +232,7 @@ export function useItProjectsSnapshot(): { rows: { id: string; name: string; sta
   const host = useIt();
   const [rows, setRows] = useState<{ id: string; name: string; status: string; progress: number; budget: number; spent: number; endDate?: string; riskLevel?: string }[]>([]);
   useEffect(() => {
-    apiFetch('/api/data?table=projects')
+    apiFetch('/api/it?action=projects')
       .then(r => r.ok ? r.json() : [])
       .then((d: unknown) => {
         if (Array.isArray(d)) setRows((d as Record<string, unknown>[]).map(r => ({
@@ -213,27 +249,7 @@ export function useItProjectsSnapshot(): { rows: { id: string; name: string; sta
   return { rows, util: approved > 0 ? Math.round((spent / approved) * 100) : 0 };
 }
 
-interface AssetSnap { id: string; name: string; cat: string; status: string; condition: string; nextMaint?: string; warrantyEnd?: string; assignedEmp: string; }
-export function useItAssetSnapshot(): AssetSnap[] {
-  const host = useIt();
-  const [rows, setRows] = useState<AssetSnap[]>([]);
-  useEffect(() => {
-    apiFetch('/api/data?table=assets')
-      .then(r => r.ok ? r.json() : [])
-      .then((d: unknown) => {
-        if (Array.isArray(d)) {
-          setRows((d as Record<string, unknown>[])
-            .filter(r => String(r.dept || '') === 'IT')
-            .map(r => ({
-              id: String(r.id || ''), name: String(r.name || ''), cat: String(r.cat || ''),
-              status: String(r.status || ''), condition: String(r.condition || ''),
-              nextMaint: r.nextMaint ? String(r.nextMaint) : undefined,
-              warrantyEnd: r.warrantyEnd ? String(r.warrantyEnd) : undefined,
-              assignedEmp: String(r.assignedEmp || ''),
-            })));
-        }
-      })
-      .catch(() => { /* empty state */ });
-  }, [host.currentUser?.username]);
-  return rows;
+export function useItAssetSnapshot() {
+  return useItAssets().rows;
 }
+

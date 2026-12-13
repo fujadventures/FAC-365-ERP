@@ -1,11 +1,12 @@
 'use client';
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
+import EnterpriseDashboard from '@/components/ui/EnterpriseDashboard';
 import { useState, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { ModuleTabs } from '@/components/ui/ModuleTabs';
+import PageActionBar from '@/components/ui/PageActionBar';
 import { Button } from '@/components/ui/Button';
-import { LayoutDashboard, ClipboardList, CalendarDays, Users, TrendingUp, Plus, Calendar, Download } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, CalendarDays, Users, TrendingUp, Plus, Calendar } from 'lucide-react';
 import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
 
 
@@ -30,7 +31,7 @@ function PctCircle({ pct, color, size = 56, strokeW = 4 }: { pct: number; color:
 
 function FormModal({ title, onClose, onSave, children }: { title: string; onClose: () => void; onSave: () => void; children: React.ReactNode }) {
   return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }} onClick={onClose}>
-    <div style={{ background: '#DAD7CB', borderRadius: 16, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)', border: '1px solid var(--card-border)' }} onClick={e => e.stopPropagation()}>
+    <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)', border: '1px solid var(--card-border)' }} onClick={e => e.stopPropagation()}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.teal }}>{title}</div>
       </div>
@@ -133,27 +134,36 @@ export default function PlannerView() {
   const deptMax = Math.max(...Object.values(deptTasks), 1);
 
   return <div>
-    <ModuleHeader moduleId="planner">
+    <ModuleHeader moduleId="planner" />
+    <PageActionBar>
+      <ModuleTabs inline
+        active={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        ariaLabel="Planner sections"
+        tabs={[
+          { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
+          { id: 'kanban', label: 'Kanban', icon: <ClipboardList size={14} /> },
+          { id: 'calendar', label: 'Calendar', icon: <CalendarDays size={14} /> },
+          { id: 'meetings', label: 'Meetings', icon: <Users size={14} /> },
+          { id: 'reports', label: 'Reports', icon: <TrendingUp size={14} /> },
+        ]}
+      />
       <Button size="sm" variant="primary" icon={<Plus size={14} />} onClick={() => { setFTask(blankTask()); setEditTaskId(null); setShowTask(true); }}>New Task</Button>
       <Button size="sm" variant="secondary" icon={<Calendar size={14} />} onClick={() => { setFMeet({ id: '', title: '', date: today(), time: '', location: '', link: '', participants: [], agenda: '', minutes: '', actionItems: '', created: today() }); setEditMeetId(null); setShowMeet(true); }}>New Meeting</Button>
-      <Button size="sm" variant="outline" icon={<Download size={14} />} onClick={() => setTab('reports')}>Export</Button>
-    </ModuleHeader>
-    <ModuleTabs
-      active={tab}
-      onChange={(id) => setTab(id as typeof tab)}
-      ariaLabel="Planner sections"
-      tabs={[
-        { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-        { id: 'kanban', label: 'Kanban', icon: <ClipboardList size={14} /> },
-        { id: 'calendar', label: 'Calendar', icon: <CalendarDays size={14} /> },
-        { id: 'meetings', label: 'Meetings', icon: <Users size={14} /> },
-        { id: 'reports', label: 'Reports', icon: <TrendingUp size={14} /> },
-      ]}
-    />
+    </PageActionBar>
 
     {/* === DASHBOARD === */}
     {tab === 'dashboard' && <DashboardSurface><div>
-      <DepartmentKpiDeck department="Planner" sources={{tasks,meetings,pastMeetings:meetings.filter(r=>r.date<todayStr)}}/>
+      <EnterpriseDashboard
+        department="Planner"
+        description="Personal to-do list, task deadlines and meetings for the current user."
+        sources={{tasks,meetings,pastMeetings:meetings.filter(r=>r.date<todayStr)}}
+        quickActions={[
+          { label: 'Task board', icon: <ClipboardList size={16} />, onClick: () => setTab('kanban'), primary: true },
+          { label: 'Calendar', icon: <CalendarDays size={16} />, onClick: () => setTab('calendar') },
+          { label: 'Meetings', icon: <Users size={16} />, onClick: () => setTab('meetings') },
+        ]}
+      />
 
       {(todayTasks.length > 0 || overdue.length > 0 || todayMeetings.length > 0) && <MoreAnalysis>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 12 }}>
@@ -166,10 +176,10 @@ export default function PlannerView() {
                   <input type="checkbox" checked={t.status === 'Completed'} onChange={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: x.status === 'Completed' ? 'Not Started' : 'Completed' } : x))} style={{ cursor: 'pointer' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, textDecoration: t.status === 'Completed' ? 'line-through' : 'none', color: t.status === 'Completed' ? 'var(--text-sub)' : 'var(--text-main)' }}>{t.title}</div>
-                    <div style={{ fontSize: 9, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
                   </div>
-                  <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
-                  <button className="btn-sm" style={{ fontSize: 8, padding: '2px 5px', background: '#A32A22', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
+                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
+                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
                 </div>;
               })}
             </div>
@@ -177,7 +187,7 @@ export default function PlannerView() {
           {overdue.length > 0 && <div className="card" style={{ padding: 14 }}>
             <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>Overdue tasks ({overdue.length})</div>
             {overdue.slice(0, 6).map(t => (
-              <div key={t.id} style={{ fontSize: 11, padding: '6px 10px', background: BRAND.crimson + '08', borderRadius: 6, borderLeft: `2px solid ${BRAND.crimson}`, display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div key={t.id} style={{ fontSize: 12, padding: '6px 10px', background: BRAND.crimson + '08', borderRadius: 6, borderLeft: `2px solid ${BRAND.crimson}`, display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontWeight: 600 }}>{t.title}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{t.dueDate}</span>
               </div>
@@ -187,12 +197,12 @@ export default function PlannerView() {
             <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>Today's meetings ({todayMeetings.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {todayMeetings.map(m => (
-                <div key={m.id} style={{background:'rgba(255,255,255,0.78)', padding: '10px 12px', borderLeft: `3px solid ${BRAND.burnt}`, fontSize: 11, borderRadius:14}}>
+                <div key={m.id} style={{background:'rgba(255,255,255,0.78)', padding: '10px 12px', borderLeft: `3px solid ${BRAND.burnt}`, fontSize: 12, borderRadius:14}}>
                   <div style={{ fontWeight: 700 }}>{m.title}</div>
-                  <div style={{ color: 'var(--text-sub)', fontSize: 10 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
+                  <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
                   <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                    <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                    <button className="btn-sm" style={{ fontSize: 8, padding: '1px 5px', background: '#A32A22', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
                   </div>
                 </div>
               ))}
@@ -205,12 +215,12 @@ export default function PlannerView() {
     {/* === KANBAN === */}
     {tab === 'kanban' && <div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-        <input className="form-input" placeholder="Search tasks..." value={search} onChange={e => setSearch(e.target.value)} style={{ fontSize: 11, padding: '6px 10px', width: 200 }} />
-        <select className="form-select" style={{ fontSize: 11, padding: '4px 8px', width: 'auto' }} value={filters.priority} onChange={e => setFilters(p => ({ ...p, priority: e.target.value }))}>
+        <input className="form-input" placeholder="Search tasks..." value={search} onChange={e => setSearch(e.target.value)} style={{ fontSize: 12, padding: '6px 10px', width: 200 }} />
+        <select className="form-select" style={{ fontSize: 12, padding: '4px 8px', width: 'auto' }} value={filters.priority} onChange={e => setFilters(p => ({ ...p, priority: e.target.value }))}>
           <option value="">All Priorities</option>
           <option>Low</option><option>Medium</option><option>High</option><option>Urgent</option>
         </select>
-        <select className="form-select" style={{ fontSize: 11, padding: '4px 8px', width: 'auto' }} value={filters.category} onChange={e => setFilters(p => ({ ...p, category: e.target.value }))}>
+        <select className="form-select" style={{ fontSize: 12, padding: '4px 8px', width: 'auto' }} value={filters.category} onChange={e => setFilters(p => ({ ...p, category: e.target.value }))}>
           <option value="">All Categories</option>
           <option>Work</option><option>Meeting</option><option>Personal</option><option>Project</option><option>Follow-up</option>
         </select>
@@ -219,21 +229,21 @@ export default function PlannerView() {
         {['To Do', 'In Progress', 'Waiting', 'Review', 'Completed'].map(col => {
           const colTasks = filteredTasks.filter(t => t.status === col);
           const colColor = col === 'To Do' ? '#6B7280' : col === 'In Progress' ? BRAND.teal : col === 'Waiting' ? BRAND.amber : col === 'Review' ? BRAND.indigo : BRAND.green;
-          return <div key={col} style={{ background: 'var(--card-bg)', borderRadius: 8, padding: 8, minHeight: 200 }}
+          return <div key={col} style={{ background: 'var(--card-bg)', borderRadius: 10, padding: 8, minHeight: 200 }}
             onDragOver={e => e.preventDefault()} onDrop={e => handleDrop(e, col)}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingBottom: 6, borderBottom: `2px solid ${colColor}` }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: colColor }}>{col}</span>
-              <span style={{ fontSize: 10, background: colColor + '15', color: colColor, padding: '1px 7px', borderRadius: 6, fontWeight: 600 }}>{colTasks.length}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: colColor }}>{col}</span>
+              <span style={{ fontSize: 12, background: colColor + '15', color: colColor, padding: '1px 7px', borderRadius: 6, fontWeight: 600 }}>{colTasks.length}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {colTasks.map(t => (
                 <div key={t.id} draggable onDragStart={e => handleDragStart(e, t.id)}
-                  style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`, cursor: 'grab', fontSize: 10, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+                  style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`, cursor: 'grab', fontSize: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
                   <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.title}</div>
-                  <div style={{ color: 'var(--text-sub)', fontSize: 9 }}>{t.category} · {t.priority}</div>
+                  <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{t.category} · {t.priority}</div>
                   <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
-                    <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
-                    <button className="btn-sm" style={{ fontSize: 7, padding: '1px 4px', background: BRAND.green, color: '#fff' }}
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.green, color: '#fff' }}
                       onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: col === 'Completed' ? 'To Do' : 'Completed' } : x))}>✓</button>
                   </div>
                 </div>
@@ -248,36 +258,36 @@ export default function PlannerView() {
     {tab === 'calendar' && <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: calView === 'month' ? BRAND.teal : 'transparent', color: calView === 'month' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 10 }} onClick={() => setCalView('month')}>Month</button>
-          <button className="btn-sm" style={{ background: calView === 'week' ? BRAND.teal : 'transparent', color: calView === 'week' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 10 }} onClick={() => setCalView('week')}>Week</button>
-          <button className="btn-sm" style={{ background: calView === 'day' ? BRAND.teal : 'transparent', color: calView === 'day' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 10 }} onClick={() => setCalView('day')}>Day</button>
+          <button className="btn-sm" style={{ background: calView === 'month' ? BRAND.teal : 'transparent', color: calView === 'month' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 12 }} onClick={() => setCalView('month')}>Month</button>
+          <button className="btn-sm" style={{ background: calView === 'week' ? BRAND.teal : 'transparent', color: calView === 'week' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 12 }} onClick={() => setCalView('week')}>Week</button>
+          <button className="btn-sm" style={{ background: calView === 'day' ? BRAND.teal : 'transparent', color: calView === 'day' ? '#fff' : 'var(--text-sub)', border: '1px solid var(--border)', fontSize: 12 }} onClick={() => setCalView('day')}>Day</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button className="btn-sm" style={{ border: '1px solid var(--border)', fontSize: 10, background: 'transparent' }} onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() - 1); goCal(d); }}>◀</button>
+          <button className="btn-sm" style={{ border: '1px solid var(--border)', fontSize: 12, background: 'transparent' }} onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() - 1); goCal(d); }}>◀</button>
           <span style={{ fontSize: 13, fontWeight: 700, color: BRAND.navy, minWidth: 130, textAlign: 'center' }}>
             {calView === 'month' ? calDate.toLocaleString('default', { month: 'long', year: 'numeric' }) :
              calView === 'week' ? `Week of ${calDays[0]?.toLocaleDateString()}` : calDate.toLocaleDateString()}
           </span>
-          <button className="btn-sm" style={{ border: '1px solid var(--border)', fontSize: 10, background: 'transparent' }} onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() + 1); goCal(d); }}>▶</button>
+          <button className="btn-sm" style={{ border: '1px solid var(--border)', fontSize: 12, background: 'transparent' }} onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() + 1); goCal(d); }}>▶</button>
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 }}>
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} style={{ fontSize: 9, fontWeight: 700, color: BRAND.navy, textAlign: 'center', padding: '2px 0' }}>{d}</div>)}
+        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, textAlign: 'center', padding: '2px 0' }}>{d}</div>)}
         {calDays.map((d, i) => {
           const ds = dateStr(d);
           const dayTasks = tasksForDay(d);
           const isToday = ds === todayStr;
           const isOther = d.getMonth() !== calDate.getMonth();
-          return <div key={i} style={{ minHeight: 48, background: isToday ? BRAND.teal + '08' : 'var(--card-bg)', borderRadius: 4, padding: 2, border: isToday ? `1px solid ${BRAND.teal}` : '1px solid var(--border)', opacity: isOther ? 0.4 : 1 }}
+          return <div key={i} style={{ minHeight: 48, background: isToday ? BRAND.teal + '08' : 'var(--card-bg)', borderRadius: 6, padding: 2, border: isToday ? `1px solid ${BRAND.teal}` : '1px solid var(--border)', opacity: isOther ? 0.4 : 1 }}
             onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const id = e.dataTransfer.getData('taskId'); if (id) setTasks(prev => prev.map(t => t.id === id ? { ...t, startDate: ds } : t)); }}>
-            <div style={{ fontSize: 9, fontWeight: isToday ? 800 : 600, color: isToday ? BRAND.teal : 'var(--text-main)', textAlign: 'right', marginBottom: 1 }}>{d.getDate()}</div>
+            <div style={{ fontSize: 12, fontWeight: isToday ? 800 : 600, color: isToday ? BRAND.teal : 'var(--text-main)', textAlign: 'right', marginBottom: 1 }}>{d.getDate()}</div>
             {dayTasks.slice(0, 2).map(t => (
               <div key={t.id} draggable onDragStart={e => handleDragStart(e, t.id)}
-                style={{ fontSize: 7, padding: '1px 2px', background: t.status === 'Completed' ? BRAND.green + '20' : BRAND.teal + '10', borderRadius: 2, marginBottom: 1, cursor: 'grab', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: t.status === 'Completed' ? 'line-through' : 'none' }}>
+                style={{ fontSize: 12, padding: '1px 2px', background: t.status === 'Completed' ? BRAND.green + '20' : BRAND.teal + '10', borderRadius: 2, marginBottom: 1, cursor: 'grab', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textDecoration: t.status === 'Completed' ? 'line-through' : 'none' }}>
                 {t.title}
               </div>
             ))}
-            {dayTasks.length > 2 && <div style={{ fontSize: 7, color: 'var(--text-sub)' }}>+{dayTasks.length - 2}</div>}
+            {dayTasks.length > 2 && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>+{dayTasks.length - 2}</div>}
           </div>;
         })}
       </div>
@@ -288,18 +298,18 @@ export default function PlannerView() {
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
         <div className="section-label" style={{ margin: 0, fontSize: 12 }}>All Meetings ({meetings.length})</div>
       </div>
-      {meetings.length === 0 ? <div className="card" style={{ padding: 30, textAlign: 'center', fontSize: 11, color: 'var(--text-sub)' }}>No meetings scheduled.</div> :
+      {meetings.length === 0 ? <div className="card" style={{ padding: 30, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No meetings scheduled.</div> :
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {meetings.sort((a, b) => a.date.localeCompare(b.date)).map(m => (
             <div key={m.id} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${BRAND.burnt}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: BRAND.navy }}>{m.title}</div>
-                <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 2 }}>📅 {m.date} {m.time ? '· 🕐 ' + m.time : ''} {m.location ? '· 📍 ' + m.location : ''}</div>
-                {m.participants.length > 0 && <div style={{ fontSize: 10, color: 'var(--text-sub)', marginTop: 1 }}>👥 {m.participants.join(', ')}</div>}
+                <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>📅 {m.date} {m.time ? '· 🕐 ' + m.time : ''} {m.location ? '· 📍 ' + m.location : ''}</div>
+                {m.participants.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>👥 {m.participants.join(', ')}</div>}
               </div>
               <div style={{ display: 'flex', gap: 4 }}>
-                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                <button className="btn-sm" style={{ fontSize: 9, padding: '2px 6px', background: '#A32A22', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
+                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
               </div>
             </div>
           ))}
@@ -312,28 +322,28 @@ export default function PlannerView() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 6 }}>Daily Summary</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Today: {todayTasks.length} tasks</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Completed: {todayTasks.filter(t => t.status === 'Completed').length}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Pending: {todayTasks.filter(t => t.status !== 'Completed').length}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Meetings: {todayMeetings.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Today: {todayTasks.length} tasks</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Completed: {todayTasks.filter(t => t.status === 'Completed').length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending: {todayTasks.filter(t => t.status !== 'Completed').length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Meetings: {todayMeetings.length}</div>
         </div>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 6 }}>Weekly Summary</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>New: {weekTasks.length} tasks</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Completed: {weekTasks.filter(t => t.status === 'Completed').length}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Overdue: {overdue.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>New: {weekTasks.length} tasks</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Completed: {weekTasks.filter(t => t.status === 'Completed').length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Overdue: {overdue.length}</div>
         </div>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 6 }}>Monthly Summary</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Created: {monthTasks.length} tasks</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Completion: {monthTasks.length ? Math.round(monthTasks.filter(t => t.status === 'Completed').length / monthTasks.length * 100) + '%' : '0%'}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Created: {monthTasks.length} tasks</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Completion: {monthTasks.length ? Math.round(monthTasks.filter(t => t.status === 'Completed').length / monthTasks.length * 100) + '%' : '0%'}</div>
         </div>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 6 }}>Overall</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>All Tasks: {tasks.length}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Completed: {completed.length} ({prodPct}%)</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Overdue: {overdue.length}</div>
-          <div style={{ fontSize: 10, color: 'var(--text-sub)' }}>Meetings: {meetings.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>All Tasks: {tasks.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Completed: {completed.length} ({prodPct}%)</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Overdue: {overdue.length}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Meetings: {meetings.length}</div>
         </div>
       </div>
       {/* Dept distribution */}
@@ -341,11 +351,11 @@ export default function PlannerView() {
         <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, marginBottom: 8 }}>Tasks by Department</div>
         {Object.entries(deptTasks).map(([d, cnt]) => (
           <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-            <span style={{ fontSize: 10, width: 90, fontWeight: 500, color: 'var(--text-sub)' }}>{d}</span>
-            <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--border)', overflow: 'hidden' }}>
-              <div style={{ width: (cnt / deptMax * 100) + '%', height: '100%', background: BRAND.teal, borderRadius: 4 }} />
+            <span style={{ fontSize: 12, width: 90, fontWeight: 500, color: 'var(--text-sub)' }}>{d}</span>
+            <div style={{ flex: 1, height: 8, borderRadius: 6, background: 'var(--border)', overflow: 'hidden' }}>
+              <div style={{ width: (cnt / deptMax * 100) + '%', height: '100%', background: BRAND.teal, borderRadius: 6 }} />
             </div>
-            <span style={{ fontSize: 10, fontWeight: 700 }}>{cnt}</span>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>{cnt}</span>
           </div>
         ))}
       </div>
@@ -356,11 +366,11 @@ export default function PlannerView() {
           const cnt = tasks.filter(t => t.priority === p).length;
           const total = tasks.length || 1;
           return <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-            <span style={{ fontSize: 10, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }}>{p}</span>
-            <div style={{ flex: 1, height: 8, borderRadius: 4, background: 'var(--border)', overflow: 'hidden' }}>
-              <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 4, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }} />
+            <span style={{ fontSize: 12, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }}>{p}</span>
+            <div style={{ flex: 1, height: 8, borderRadius: 6, background: 'var(--border)', overflow: 'hidden' }}>
+              <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 6, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }} />
             </div>
-            <span style={{ fontSize: 10, fontWeight: 700 }}>{cnt} ({Math.round(cnt / total * 100)}%)</span>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>{cnt} ({Math.round(cnt / total * 100)}%)</span>
           </div>;
         })}
       </div>
@@ -368,109 +378,109 @@ export default function PlannerView() {
 
     {/* === TASK MODAL === */}
     {showTask && <FormModal title={editTaskId ? 'Edit Task' : 'New Task'} onClose={() => { setShowTask(false); setEditTaskId(null); }} onSave={saveTask}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Basic Information</div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Task Title *</label>
+      <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Basic Information</div>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Task Title *</label>
         <input className="form-input" value={fTask.title} onChange={e => setFTask(p => ({ ...p, title: e.target.value }))} style={{ fontSize: 12 }} placeholder="e.g. Send Monthly Report" /></div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Description</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Description</label>
         <textarea className="form-input" value={fTask.desc} onChange={e => setFTask(p => ({ ...p, desc: e.target.value }))} style={{ fontSize: 12, minHeight: 50 }} placeholder="Task details..." /></div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Category</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Category</label>
           <select className="form-select" value={fTask.category} onChange={e => setFTask(p => ({ ...p, category: e.target.value }))} style={{ fontSize: 12 }}>
             <option>Work</option><option>Meeting</option><option>Personal</option><option>Project</option><option>Follow-up</option>
           </select></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Priority</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Priority</label>
           <select className="form-select" value={fTask.priority} onChange={e => setFTask(p => ({ ...p, priority: e.target.value }))} style={{ fontSize: 12 }}>
             <option>Low</option><option>Medium</option><option>High</option><option>Urgent</option>
           </select></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Status</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Status</label>
           <select className="form-select" value={fTask.status} onChange={e => setFTask(p => ({ ...p, status: e.target.value }))} style={{ fontSize: 12 }}>
             <option>Not Started</option><option>In Progress</option><option>Completed</option><option>On Hold</option>
           </select></div>
       </div>
-      <div style={{ fontSize: 10, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Schedule & Reminder</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Schedule & Reminder</div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Start Date</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Start Date</label>
           <input type="date" className="form-input" value={fTask.startDate} onChange={e => setFTask(p => ({ ...p, startDate: e.target.value }))} style={{ fontSize: 12 }} /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Due Date</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Due Date</label>
           <input type="date" className="form-input" value={fTask.dueDate} onChange={e => setFTask(p => ({ ...p, dueDate: e.target.value }))} style={{ fontSize: 12 }} /></div>
       </div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Start Time</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Start Time</label>
           <input type="time" className="form-input" value={fTask.startTime} onChange={e => setFTask(p => ({ ...p, startTime: e.target.value }))} style={{ fontSize: 12 }} /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>End Time</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>End Time</label>
           <input type="time" className="form-input" value={fTask.endTime} onChange={e => setFTask(p => ({ ...p, endTime: e.target.value }))} style={{ fontSize: 12 }} /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Reminder</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Reminder</label>
           <select className="form-select" value={fTask.reminder} onChange={e => setFTask(p => ({ ...p, reminder: e.target.value }))} style={{ fontSize: 12 }}>
             <option>10 minutes</option><option>30 minutes</option><option>1 hour</option><option>1 day</option><option>Custom</option>
           </select></div>
       </div>
-      <div style={{ fontSize: 10, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Assignment</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Assignment</div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Assignee</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Assignee</label>
           <input className="form-input" value={fTask.assignee} onChange={e => setFTask(p => ({ ...p, assignee: e.target.value }))} style={{ fontSize: 12 }} placeholder="Assign to..." /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Department</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Department</label>
           <select className="form-select" value={fTask.department} onChange={e => setFTask(p => ({ ...p, department: e.target.value }))} style={{ fontSize: 12 }}>
             {DEPTS.map(d => <option key={d}>{d}</option>)}
           </select></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Project</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Project</label>
           <input className="form-input" value={fTask.project} onChange={e => setFTask(p => ({ ...p, project: e.target.value }))} style={{ fontSize: 12 }} placeholder="Project name" /></div>
       </div>
-      <div style={{ fontSize: 10, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Notes</div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Notes</label>
+      <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Notes</div>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Notes</label>
         <textarea className="form-input" value={fTask.notes} onChange={e => setFTask(p => ({ ...p, notes: e.target.value }))} style={{ fontSize: 12, minHeight: 50 }} placeholder="Rich notes..." /></div>
-      <div style={{ fontSize: 10, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Checklist</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, margin: '10px 0 8px', paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Checklist</div>
       <div style={{ marginBottom: 8 }}>
         {(fTask.checklist || []).map((item, i) => (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
             <input type="checkbox" checked={item.done} onChange={() => setFTask(p => ({ ...p, checklist: p.checklist.map((c, ci) => ci === i ? { ...c, done: !c.done } : c) }))} />
-            <input className="form-input" value={item.text} onChange={e => setFTask(p => ({ ...p, checklist: p.checklist.map((c, ci) => ci === i ? { ...c, text: e.target.value } : c) }))} style={{ fontSize: 11, flex: 1 }} />
+            <input className="form-input" value={item.text} onChange={e => setFTask(p => ({ ...p, checklist: p.checklist.map((c, ci) => ci === i ? { ...c, text: e.target.value } : c) }))} style={{ fontSize: 12, flex: 1 }} />
             <button style={{ background: 'none', border: 'none', color: BRAND.crimson, cursor: 'pointer', fontSize: 12 }} onClick={() => setFTask(p => ({ ...p, checklist: p.checklist.filter((_, ci) => ci !== i) }))}>×</button>
           </div>
         ))}
-        <button style={{ fontSize: 10, color: BRAND.teal, background: 'none', border: '1px dashed var(--border)', borderRadius: 4, padding: '4px 10px', cursor: 'pointer', width: '100%' }}
+        <button style={{ fontSize: 12, color: BRAND.teal, background: 'none', border: '1px dashed var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', width: '100%' }}
           onClick={() => setFTask(p => ({ ...p, checklist: [...(p.checklist || []), { text: '', done: false }] }))}>+ Add Checklist Item</button>
       </div>
     </FormModal>}
 
     {/* === MEETING MODAL === */}
     {showMeet && <FormModal title={editMeetId ? 'Edit Meeting' : 'New Meeting'} onClose={() => { setShowMeet(false); setEditMeetId(null); }} onSave={saveMeet}>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Meeting Title *</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Meeting Title *</label>
         <input className="form-input" value={fMeet.title} onChange={e => setFMeet(p => ({ ...p, title: e.target.value }))} style={{ fontSize: 12 }} /></div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Date</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Date</label>
           <input type="date" className="form-input" value={fMeet.date} onChange={e => setFMeet(p => ({ ...p, date: e.target.value }))} style={{ fontSize: 12 }} /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Time</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Time</label>
           <input type="time" className="form-input" value={fMeet.time} onChange={e => setFMeet(p => ({ ...p, time: e.target.value }))} style={{ fontSize: 12 }} /></div>
       </div>
       <div className="form-row">
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Location</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Location</label>
           <input className="form-input" value={fMeet.location} onChange={e => setFMeet(p => ({ ...p, location: e.target.value }))} style={{ fontSize: 12 }} /></div>
-        <div className="form-group"><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Online Link</label>
+        <div className="form-group"><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Online Link</label>
           <input className="form-input" value={fMeet.link} onChange={e => setFMeet(p => ({ ...p, link: e.target.value }))} style={{ fontSize: 12 }} placeholder="https://..." /></div>
       </div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Participants (comma separated)</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Participants (comma separated)</label>
         <input className="form-input" value={fMeet.participants.join(', ')} onChange={e => setFMeet(p => ({ ...p, participants: e.target.value.split(',').map(x => x.trim()).filter(Boolean) }))} style={{ fontSize: 12 }} placeholder="Name1, Name2" /></div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Agenda</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Agenda</label>
         <textarea className="form-input" value={fMeet.agenda} onChange={e => setFMeet(p => ({ ...p, agenda: e.target.value }))} style={{ fontSize: 12, minHeight: 50 }} /></div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Meeting Minutes</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Meeting Minutes</label>
         <textarea className="form-input" value={fMeet.minutes} onChange={e => setFMeet(p => ({ ...p, minutes: e.target.value }))} style={{ fontSize: 12, minHeight: 50 }} /></div>
-      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 10, marginBottom: 2 }}>Action Items</label>
+      <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Action Items</label>
         <textarea className="form-input" value={fMeet.actionItems} onChange={e => setFMeet(p => ({ ...p, actionItems: e.target.value }))} style={{ fontSize: 12, minHeight: 50 }} /></div>
     </FormModal>}
 
     {/* Detail modal */}
     {detailTask && <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }} onClick={() => setDetailTask(null)}>
-      <div style={{ background: '#DAD7CB', borderRadius: 16, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
+      <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.teal }}>{detailTask.title}</div>
           <button onClick={() => setDetailTask(null)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-sub)' }}>×</button>
         </div>
-        <div style={{ fontSize: 11, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12, lineHeight: 1.6 }}>
           {detailTask.desc && <div style={{ marginBottom: 6 }}><span style={{ fontWeight: 600 }}>Description:</span> {detailTask.desc}</div>}
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
-            <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 10, background: BRAND.teal + '12', color: BRAND.teal, fontWeight: 600 }}>{detailTask.category}</span>
-            <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 10, background: detailTask.priority === 'Urgent' ? BRAND.crimson + '15' : BRAND.amber + '15', color: detailTask.priority === 'Urgent' ? BRAND.crimson : BRAND.amber, fontWeight: 600 }}>{detailTask.priority}</span>
-            <span style={{ padding: '2px 8px', borderRadius: 4, fontSize: 10, background: detailTask.status === 'Completed' ? BRAND.green + '15' : '#6B728015', color: detailTask.status === 'Completed' ? BRAND.green : '#6B7280', fontWeight: 600 }}>{detailTask.status}</span>
+            <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: BRAND.teal + '12', color: BRAND.teal, fontWeight: 600 }}>{detailTask.category}</span>
+            <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.priority === 'Urgent' ? BRAND.crimson + '15' : BRAND.amber + '15', color: detailTask.priority === 'Urgent' ? BRAND.crimson : BRAND.amber, fontWeight: 600 }}>{detailTask.priority}</span>
+            <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.status === 'Completed' ? BRAND.green + '15' : '#6B728015', color: detailTask.status === 'Completed' ? BRAND.green : '#6B7280', fontWeight: 600 }}>{detailTask.status}</span>
           </div>
           <div style={{ color: 'var(--text-sub)' }}>📅 {detailTask.startDate} {detailTask.dueDate ? '→ ' + detailTask.dueDate : ''}</div>
           {detailTask.startTime && <div style={{ color: 'var(--text-sub)' }}>🕐 {detailTask.startTime}{detailTask.endTime ? ' - ' + detailTask.endTime : ''}</div>}
@@ -479,7 +489,7 @@ export default function PlannerView() {
           {detailTask.notes && <div style={{ marginTop: 6 }}><span style={{ fontWeight: 600 }}>Notes:</span><br />{detailTask.notes}</div>}
           {detailTask.checklist && detailTask.checklist.length > 0 && <div style={{ marginTop: 6 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>Checklist:</div>
-            {detailTask.checklist.map((c, i) => <div key={i} style={{ fontSize: 10, padding: '2px 0' }}>{c.done ? '✅' : '☐'} {c.text}</div>)}
+            {detailTask.checklist.map((c, i) => <div key={i} style={{ fontSize: 12, padding: '2px 0' }}>{c.done ? '✅' : '☐'} {c.text}</div>)}
           </div>}
         </div>
       </div>
