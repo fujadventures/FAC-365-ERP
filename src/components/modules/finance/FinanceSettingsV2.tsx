@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import Icon from '@/components/proto-v2/icons';
 import { apiJson } from '@/lib/api-client';
@@ -11,6 +11,11 @@ import { apiJson } from '@/lib/api-client';
  * The three panels the design shows: approval limits, tax defaults and the
  * period lock. Values live in `finance_settings` on the server. Anything the
  * ERP has not saved yet starts empty, exactly like the design's empty form.
+ *
+ * The old ERP had no such page, and nothing reads these values yet: requests
+ * and requisitions still follow their own approval steps, and posting is
+ * stopped by closing a period in Reports & Statements. Each panel says so,
+ * so nobody mistakes a saved number here for a rule the ERP enforces.
  */
 
 interface Settings {
@@ -31,18 +36,26 @@ const EMPTY: Settings = {
 
 export default function FinanceSettingsV2() {
   const [values, setValues] = useState<Settings>(EMPTY);
+  const [saved, setSaved] = useState<Settings>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let alive = true;
-    apiJson<Record<string, string>>('/api/finance/settings')
-      .then(saved => { if (alive) setValues({ ...EMPTY, ...(saved || {}) }); })
-      .catch(e => { if (alive) setError((e as Error).message); })
-      .finally(() => { if (alive) setLoaded(true); });
-    return () => { alive = false; };
+  const load = useCallback(async () => {
+    try {
+      const got = await apiJson<Record<string, string>>('/api/finance/settings');
+      const next = { ...EMPTY, ...(got || {}) };
+      setValues(next);
+      setSaved(next);
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoaded(true);
+    }
   }, []);
+
+  useEffect(() => { void load(); }, [load]);
 
   const field = (name: keyof Settings, label: string, kind: 'text' | 'money' | 'date' | 'select' = 'text', options?: string[], required = true) => (
     <div className="ff">
@@ -72,6 +85,7 @@ export default function FinanceSettingsV2() {
     if (missing) { setError('Fill every required field before saving.'); return; }
     try {
       await apiJson('/api/finance/settings', { method: 'PUT', body: JSON.stringify(values) });
+      setSaved(values);
       setMessage('Settings saved');
     } catch (e) { setError((e as Error).message); }
   };
@@ -87,12 +101,8 @@ export default function FinanceSettingsV2() {
           </div>
         </div>
         <div className="hf">
-          <label className="sel"><small>Reporting period</small><span><Icon name="cal" />This month<Icon name="down" size={15} /></span></label>
-          <label className="sel"><small>Fiscal year</small><span><Icon name="layers" />{new Date().getFullYear()}<Icon name="down" size={15} /></span></label>
-          <button type="button" className="btn btn-secondary"><Icon name="grid" />Customize</button>
-          <button type="button" className="btn btn-secondary" onClick={() => window.dispatchEvent(new Event('finance-records-changed'))}><Icon name="refresh" />Refresh</button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setMessage(''); void load(); }}><Icon name="refresh" />Refresh</button>
           <div className="btn-group">
-            <button type="button" className="btn btn-excel"><Icon name="file" size={18} />Excel</button>
             <button type="button" className="btn btn-pdf" onClick={() => window.print()}><Icon name="file" size={18} />PDF</button>
           </div>
         </div>
@@ -116,6 +126,7 @@ export default function FinanceSettingsV2() {
             {field('financeLimit', 'Finance manager limit (AED)', 'money')}
             {field('gmAbove', 'GM above (AED)', 'money')}
           </div>
+          <p className="fnote" style={{ fontSize: 12 }}><Icon name="history" size={15} />Saved for reference only. Requests and requisitions still go through their own manager and Finance steps, and nothing checks these amounts yet.</p>
         </article>
 
         <article className="pn">
@@ -128,12 +139,13 @@ export default function FinanceSettingsV2() {
             {field('vatRate', 'Default VAT rate', 'select', ['5%', '0%'])}
             {field('returnPeriod', 'Return period', 'select', ['Quarterly', 'Monthly'])}
           </div>
+          <p className="fnote" style={{ fontSize: 12 }}><Icon name="history" size={15} />Saved for reference only. VAT on each LPO, bill and invoice is still set on that record.</p>
         </article>
 
         <article className="pn">
           <header className="ph">
             <span className="pic"><Icon name="lock" size={19} /></span>
-            <div><h3>Period lock</h3><p>Entries before this date cannot change</p></div>
+            <div><h3>Period lock</h3><p>The date you plan to lock entries before</p></div>
           </header>
           <div className="fg">
             {field('lockBefore', 'Lock entries before', 'date')}
@@ -145,8 +157,9 @@ export default function FinanceSettingsV2() {
               </select>
             </div>
           </div>
+          <p className="fnote" style={{ fontSize: 12 }}><Icon name="history" size={15} />Saved for reference only. To stop posting in a month, close the period in Reports & Statements.</p>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 14 }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setValues(EMPTY)}>Cancel</button>
+            <button type="button" className="btn btn-secondary" onClick={() => { setValues(saved); setError(''); setMessage(''); }}>Undo changes</button>
             <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={!loaded}>Save changes</button>
           </div>
           {message ? <p className="fnote" style={{ fontSize: 12, color: '#4A4A33' }}>{message}</p> : null}
