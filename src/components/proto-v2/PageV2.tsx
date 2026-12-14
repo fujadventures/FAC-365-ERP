@@ -97,6 +97,8 @@ function Fields({ fields, values, setValues, errors, prefix, say }: {
               <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => set(e.target.value)} />
             ) : field.kind === 'lines' ? (
               <LineItems id={id} value={values[field.name]} set={set} />
+            ) : field.kind === 'custom' && field.render ? (
+              <div id={id}>{field.render(values[field.name], set, id)}</div>
             ) : field.kind === 'file' ? (
               <>
               <label className="drop" htmlFor={id}>
@@ -551,7 +553,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           <aside className="drw" role="dialog" aria-modal="true" aria-labelledby="drh">
             <header>
               <div>
-                <small>{config.idOf(open)}</small>
+                <small>{(config.refOf ?? config.idOf)(open)}</small>
                 <h2 id="drh">{config.detailTitle?.(open) ?? cellText(columns[1] ?? columns[0], open)}</h2>
                 <div><span className={`pill ${config.statusTone?.[stageText(open)] ?? 'nu'}`}>{stageText(open)}</span></div>
               </div>
@@ -712,7 +714,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             onSubmit={e => { e.preventDefault(); submitAction(); }}
           >
             <header>
-              <h2 id="acth">{pending.action.title || pending.action.label} · {config.idOf(pending.row)}</h2>
+              <h2 id="acth">{pending.action.title || pending.action.label} · {(config.refOf ?? config.idOf)(pending.row)}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setPending(null)}><Icon name="x" size={18} /></button>
             </header>
             <div className="mb">

@@ -61,8 +61,10 @@ export interface RowAction<T> {
 export interface FormField {
   name: string;
   label: string;
-  kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file' | 'lines';
+  kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file' | 'lines' | 'custom';
   options?: string[];
+  /** kind 'custom': draws the input. The value is a string (JSON for structured data). */
+  render?: (value: string | undefined, set: (value: string) => void, id: string) => ReactNode;
   required?: boolean;
   wide?: boolean;
   /** Starting value (an edit form, a default date). */
@@ -121,6 +123,8 @@ export interface PageConfig<T> {
   listSub?: string;
   emptyText?: string;
   idOf: (row: T) => string;
+  /** The reference shown to people (drawer and dialog headings). Defaults to idOf. */
+  refOf?: (row: T) => string;
   /** Drawer heading. Defaults to the second column, then the first. */
   detailTitle?: (row: T) => string;
   /** Text used by the search box. */

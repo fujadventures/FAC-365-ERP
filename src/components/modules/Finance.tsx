@@ -1446,7 +1446,10 @@ export default function Finance() {
               acceptBudget(budget);
               setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
             }} />
-            : <FinancePayablesV2 />)}
+            : <FinancePayablesV2 onBudgetPosted={(budget, commitment) => {
+              acceptBudget(budget);
+              setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
+            }} />)}
           {view === 'banking' && <BankingCenter />}
           {view === 'fixedassets' && <FixedAssetsCenter />}
           {view === 'statements' && <FinancialStatements />}
