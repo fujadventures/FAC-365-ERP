@@ -61,7 +61,7 @@ export interface RowAction<T> {
 export interface FormField {
   name: string;
   label: string;
-  kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file';
+  kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file' | 'lines';
   options?: string[];
   required?: boolean;
   wide?: boolean;

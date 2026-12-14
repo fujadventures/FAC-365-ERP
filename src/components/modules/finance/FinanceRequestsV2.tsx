@@ -448,8 +448,9 @@ export default function FinanceRequestsV2() {
       keepOpen: true,
       run: r => {
         const lpo = nextFacRequestNo(rows.map(x => ({ id: x.lpoNumber || '' })), 'FAC-LPO');
-        save(r, addHistory({ ...r, status: 'LPO Created', lpoNumber: lpo, lpoCreatedBy: myName, lpoCreatedDate: now() }, 'LPO Created', `LPO ${lpo} created`));
-        return `LPO ${lpo} created`;
+        /* The server issues the official LPO number on save (FAC-LPO-…). */
+        save(r, addHistory({ ...r, status: 'LPO Created', lpoNumber: lpo, lpoCreatedBy: myName, lpoCreatedDate: now() }, 'LPO Created', 'LPO created'));
+        return 'LPO created. Its number shows once it saves.';
       },
     },
     {

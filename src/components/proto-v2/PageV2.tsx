@@ -95,6 +95,8 @@ function Fields({ fields, values, setValues, errors, prefix, say }: {
               </select>
             ) : field.kind === 'textarea' ? (
               <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => set(e.target.value)} />
+            ) : field.kind === 'lines' ? (
+              <LineItems id={id} value={values[field.name]} set={set} />
             ) : field.kind === 'file' ? (
               <>
               <label className="drop" htmlFor={id}>
@@ -145,6 +147,41 @@ function Fields({ fields, values, setValues, errors, prefix, say }: {
   );
 }
 
+/** Line items travel as JSON [{ name, description, qty, unitPrice }]. */
+export interface LineItem { name: string; description: string; qty: number; unitPrice: number }
+export const readLines = (v: string | undefined): LineItem[] => {
+  try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+};
+const lineTotal = (lines: LineItem[]) => lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
+
+function LineItems({ id, value, set }: { id: string; value: string | undefined; set: (v: string) => void }) {
+  const stored = readLines(value);
+  const lines = stored.length ? stored : [{ name: '', description: '', qty: 1, unitPrice: 0 }];
+  const put = (next: LineItem[]) => set(JSON.stringify(next));
+  const edit = (i: number, patch: Partial<LineItem>) => put(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const grid = { display: 'grid', gridTemplateColumns: '2fr 2fr 70px 110px 32px', gap: 8, alignItems: 'center' } as const;
+  return (
+    <div className="lines" id={id}>
+      <div style={{ ...grid, fontSize: 12, opacity: 0.7 }}><span>Item</span><span>Description</span><span>Qty</span><span>Unit price</span><span /></div>
+      {lines.map((l, i) => (
+        <div key={i} style={{ ...grid, marginTop: 6 }}>
+          <input aria-label={`Item ${i + 1}`} value={l.name} onChange={e => edit(i, { name: e.target.value })} />
+          <input aria-label={`Description ${i + 1}`} value={l.description} onChange={e => edit(i, { description: e.target.value })} />
+          <input aria-label={`Quantity ${i + 1}`} type="number" min={1} value={l.qty || ''} onChange={e => edit(i, { qty: Number(e.target.value) || 0 })} />
+          <input aria-label={`Unit price ${i + 1}`} type="number" min={0} step="0.01" value={l.unitPrice || ''} onChange={e => edit(i, { unitPrice: Number(e.target.value) || 0 })} />
+          {lines.length > 1
+            ? <button type="button" className="btn btn-secondary btn-xs" aria-label={`Remove item ${i + 1}`} onClick={() => put(lines.filter((_, j) => j !== i))}>×</button>
+            : <span />}
+        </div>
+      ))}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+        <button type="button" className="btn btn-secondary btn-xs" onClick={() => put([...lines, { name: '', description: '', qty: 1, unitPrice: 0 }])}>Add item</button>
+        <b>Total AED {lineTotal(lines).toLocaleString('en-US', { maximumFractionDigits: 2 })}</b>
+      </div>
+    </div>
+  );
+}
+
 const startValues = (fields: FormField[]) =>
   Object.fromEntries(fields.filter(f => f.value !== undefined).map(f => [f.name, f.value as string]));
 
@@ -153,6 +190,10 @@ const missing = (fields: FormField[], values: Record<string, string>) => {
   for (const f of fields) {
     const v = String(values[f.name] ?? '').trim();
     if (f.required && (!v || (f.kind === 'file' && readFiles(v).length === 0))) bad[f.name] = true;
+    if (f.kind === 'lines' && f.required) {
+      const lines = readLines(v);
+      if (!lines.length || lines.some(l => !String(l.name || '').trim() || !(Number(l.qty) > 0) || !(Number(l.unitPrice) >= 0))) bad[f.name] = true;
+    }
   }
   return bad;
 };
