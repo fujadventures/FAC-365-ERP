@@ -153,7 +153,7 @@ const reasonField = (label: string, name = 'reason'): FormField =>
 
 interface BankAccount { id: string; name: string; glAccountId: string; isActive: number }
 
-export default function FinanceRequestsV2() {
+export function useRequestWorkflow() {
   const { currentUser, deptBudgets, addNotification, addAuditLog } = useERP();
   const { rows, setRows, error, refresh } = useFinanceWorkflow<Req>('requests', 'fin_wf_reqs_v2');
 
@@ -559,6 +559,11 @@ export default function FinanceRequestsV2() {
     },
   ];
   const isMyStep = (r: Req) => actions.some(a => a.label !== 'Official letter' && (a.show?.(r) ?? false));
+  return { rows, setRows, error, refresh, actions, isMyStep, isRequester, saveRequest, lpoOpened, save, me, myName };
+}
+
+export default function FinanceRequestsV2() {
+  const { rows, setRows, error, refresh, actions, isMyStep, isRequester, saveRequest, lpoOpened, save, me, myName } = useRequestWorkflow();
 
   const formFields: FormField[] = [
     { name: 'type', label: 'Request type', kind: 'select', required: true, options: REQ_TYPES.map(t => t.label), value: REQ_TYPES[0].label },

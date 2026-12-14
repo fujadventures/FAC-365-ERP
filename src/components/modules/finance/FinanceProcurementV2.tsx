@@ -142,7 +142,7 @@ const reasonField = (label: string): FormField => ({ name: 'reason', label, kind
 
 interface BankAccount { id: string; name: string; glAccountId: string; isActive: number }
 
-export default function FinanceProcurementV2() {
+export function useProcurementWorkflow() {
   const { currentUser } = useERP();
   const departments = useAdminDeptNames(STATIC_DEPARTMENTS);
   const { rows, setRows, error, refresh } = useFinanceWorkflow<PR>('procurement', 'procurement_v1');
@@ -367,6 +367,11 @@ export default function FinanceProcurementV2() {
     },
   ];
   const isMyStep = (r: PR) => actions.some(a => a.show?.(r) ?? false);
+  return { rows, setRows, error, refresh, actions, isMyStep, isRequester, saveRequisition, departments, currentUser, me, myName };
+}
+
+export default function FinanceProcurementV2() {
+  const { rows, setRows, error, refresh, actions, isMyStep, isRequester, saveRequisition, departments, currentUser, me, myName } = useProcurementWorkflow();
 
   const config: PageConfig<PR> = {
     title: 'Procurement & LPO',
