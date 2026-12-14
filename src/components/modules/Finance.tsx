@@ -545,6 +545,10 @@ export default function Finance() {
     ? visibleBudgets.map(budget => ({ department: budget.department, budget }))
     : [...visibleBudgets.map(budget=>({department:budget.department,budget})), ...ORG_DEPARTMENTS_FINANCE.filter(department=>!visibleBudgets.some(b=>b.department===department)).map(department=>({department,budget:undefined}))];
   const utilPct = totalBudget > 0 ? Math.round((totalUsed / totalBudget) * 100) : 0;
+  const printBudgetOverview = () => printContent('Budget Overview — All Departments',
+    `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
+    <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
+    <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`);
   const historyRows = budgetDeptFilter ? budgetHistory.filter(h => h.department === budgetDeptFilter) : budgetHistory;
   const historyAllocated = historyRows.reduce((s, h) => s + (h.action === 'Allocation' || h.action === 'Adjustment' ? h.amount : 0), 0);
   const historyDeducted = historyRows.reduce((s, h) => s + (h.action === 'Deduction' ? h.amount : h.actualAmount ?? 0), 0);
@@ -934,15 +938,23 @@ export default function Finance() {
                 canManage={isFinanceAdmin}
                 onCreate={() => { setEditId(null); setShowForm('budget'); }}
               />
-              : <FinanceBudgetsV2 />
+              : <FinanceBudgetsV2
+                budgets={visibleBudgets}
+                history={budgetHistory}
+                canManage={isFinanceAdmin}
+                canApprove={isManager}
+                onCreate={() => { setEditId(null); setBudgetFormDept(''); setShowForm('budget'); }}
+                onEdit={b => { setEditId(b.id); setBudgetFormDept(''); setShowForm('budget'); }}
+                onApprove={b => { const budget = budgets.find(x => x.id === b.id); if (budget) void decideBudget(budget, 'approve'); }}
+                onReturn={b => { const budget = budgets.find(x => x.id === b.id); if (budget) setBudgetDecision(budget); }}
+                onDelete={b => { void saveBudget(null, b.id); }}
+                onPrint={printBudgetOverview}
+              />
           )}
           {(view as string) === 'budget-legacy' && (
             <>
               <FinHead title="Budgets">
-                <Button type="button" variant="outline-premium" size="sm" onClick={() => printContent('Budget Overview — All Departments',
-                  `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
-                  <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
-                  <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`)}>
+                <Button type="button" variant="outline-premium" size="sm" onClick={printBudgetOverview}>
                   Print
                 </Button>
                 {isFinanceAdmin && <Button variant="primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</Button>}

@@ -4,7 +4,8 @@ import { useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
-import type { PageConfig, Tone } from '@/components/proto-v2/types';
+import type { PageConfig, RowAction, Tone } from '@/components/proto-v2/types';
+import type { BudgetHistoryEntry } from '@/types';
 
 /*
  * Finance · Budgets — the approved design (03-Finance--budgets.html).
@@ -14,7 +15,7 @@ import type { PageConfig, Tone } from '@/components/proto-v2/types';
  * the design's sample rows. A row the department has not planned yet shows 0.
  */
 
-interface FinanceBudgetRow {
+export interface FinanceBudgetRow {
   id: string;
   department: string;
   fiscalYear: number;
@@ -34,19 +35,51 @@ const stageOf = (r: FinanceBudgetRow) => {
   if (r.status === 'Rejected') return 'Draft';
   return r.status;
 };
+/**
+ * The Budgets workflow lives in the Finance module (create/edit form, the
+ * server approval call, the return-for-revision dialog, delete and print).
+ * Finance passes it in so this page keeps every action the old page had.
+ */
+export interface FinanceBudgetsActions {
+  budgets?: FinanceBudgetRow[];
+  history?: BudgetHistoryEntry[];
+  canManage?: boolean;
+  canApprove?: boolean;
+  onCreate?: () => void;
+  onEdit?: (row: FinanceBudgetRow) => void;
+  onApprove?: (row: FinanceBudgetRow) => void;
+  onReturn?: (row: FinanceBudgetRow) => void;
+  onDelete?: (row: FinanceBudgetRow) => void;
+  onPrint?: () => void;
+}
+
 const STAGE_TONE: Record<string, Tone> = {
   Draft: 'nu', Submitted: 'at', Active: 'ok', 'Over budget': 'cr', Frozen: 'in', Closed: 'nu',
 };
 
-export default function FinanceBudgetsV2() {
+export default function FinanceBudgetsV2(props: FinanceBudgetsActions = {}) {
   const { currentUser, deptBudgets, syncDeptBudgets } = useERP();
-  const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
   const year = new Date().getFullYear();
+  const { budgets, history, canManage, canApprove, onCreate, onEdit, onApprove, onReturn, onDelete, onPrint } = props;
 
   const rows = useMemo<FinanceBudgetRow[]>(
-    () => (deptBudgets || []) as FinanceBudgetRow[],
-    [deptBudgets],
+    () => {
+      const shared = (deptBudgets || []) as FinanceBudgetRow[];
+      if (!budgets) return shared;
+      // Comments typed on this page are kept on the shared copy, so show them here too.
+      return budgets.map(b => ({ ...b, comments: shared.find(d => d.id === b.id)?.comments ?? b.comments }));
+    },
+    [budgets, deptBudgets],
   );
+  /* Same rules as the old page: a Finance manager approves or returns a Draft;
+     Finance admins edit and delete. */
+  const actions = useMemo<RowAction<FinanceBudgetRow>[]>(() => {
+    const list: RowAction<FinanceBudgetRow>[] = [];
+    if (canApprove && onApprove) list.push({ label: 'Approve', tone: 'primary', show: r => r.status === 'Draft', run: onApprove });
+    if (canApprove && onReturn) list.push({ label: 'Return', tone: 'secondary', show: r => r.status === 'Draft', run: onReturn });
+    if (canManage && onDelete) list.push({ label: 'Delete', tone: 'danger', run: r => { if (confirm('Delete this budget?')) onDelete(r); } });
+    return list;
+  }, [canApprove, canManage, onApprove, onReturn, onDelete]);
   const config = useMemo<PageConfig<FinanceBudgetRow>>(() => ({
     title: 'Budgets',
     purpose: 'Finance · every department and project budget: planned, spent, committed and left',
@@ -63,7 +96,8 @@ export default function FinanceBudgetsV2() {
     listTitle: 'Budgets',
     listSub: 'Click a row to open it',
     createLabel: 'New budget',
-    onCreate: () => {},
+    onCreate: canManage && onCreate ? onCreate : undefined,
+    onEdit: canManage && onEdit ? onEdit : undefined,
     columns: [
       { key: 'id', label: 'Ref', kind: 'ref' },
       { key: 'budget', label: 'Budget', value: r => r.description || `${r.department} ${r.fiscalYear}` },
@@ -125,8 +159,15 @@ export default function FinanceBudgetsV2() {
       return <BarsPanel title={`Used so far · ${year}`} sub="% of each budget, spent and committed" icon="chart" items={items} />;
     },
     flow: ['Draft', 'Submitted', 'GM approval', 'Active'],
-    actions: [],
+    actions,
+    history: history ? r => history
+      .filter(h => h.budgetId === r.id)
+      .map(h => ({
+        title: `${h.action} · ${money(Number(h.amount) || 0)}`,
+        meta: [h.date, h.description, h.approvedBy].filter(Boolean).join(' · '),
+      })) : undefined,
     extraButtons: [
+      ...(onPrint ? [{ label: 'Print', icon: 'download' as const, run: () => onPrint() }] : []),
       { label: 'Budget transfer', icon: 'refresh', disabledReason: 'A transfer needs two budget rows and a second approver. Not connected on this page yet.' },
     ],
     comments: r => (r.comments || []).map(c => ({ who: c.userName, when: c.date, text: c.text })),
@@ -146,7 +187,8 @@ export default function FinanceBudgetsV2() {
       ['Committed', money(Number(r.pendingAmount) || 0)],
       ['Left', money(Number(r.remainingAmount) || 0)],
     ],
-    form: {
+    /* The design's own form is only used when no real form is wired in. */
+    form: onCreate ? undefined : {
       title: 'New budget',
       sections: [{
         legend: 'Budget',
@@ -161,7 +203,7 @@ export default function FinanceBudgetsV2() {
       submit: 'Submit for approval',
       onSubmit: () => {},
     },
-  }), [deptBudgets, year]);
+  }), [deptBudgets, year, actions, history, canManage, onCreate, onEdit, onPrint]);
 
   return (
     <ProtoV2 label="Finance budgets">
