@@ -108,7 +108,8 @@ export interface PageConfig<T> {
     /** Show "Save as draft"; it calls onSubmit with `draft: true`. */
     allowDraft?: boolean;
     /** `row` is set when the form was opened to edit a record. A thrown error is shown in the form. */
-    onSubmit: (values: Record<string, string>, ctx: { row?: T; draft: boolean }) => void | string;
+    /** May return a promise: the form stays open, and a rejection shows its message in the form. */
+    onSubmit: (values: Record<string, string>, ctx: { row?: T; draft: boolean }) => void | string | Promise<void | string>;
   };
   /** Drawer button that reopens the form filled with a record's values. */
   editForm?: { label?: string; show: (row: T) => boolean; values: (row: T) => Record<string, string> };

@@ -285,19 +285,22 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     setFormOpen(true);
   };
 
-  const submitForm = (draft = false) => {
-    if (!config.form) return;
+  const submitForm = async (draft = false) => {
+    if (!config.form || busy) return;
     if (!draft) {
       const bad = missing(config.form.sections.flatMap(sec => sec.fields), values);
       setFormErrors(bad);
       if (Object.keys(bad).length) return;
     }
     let done: void | string;
+    setBusy(true);
     try {
-      done = config.form.onSubmit(values, { row: editing ?? undefined, draft });
+      done = await config.form.onSubmit(values, { row: editing ?? undefined, draft });
     } catch (e) {
       setFormMessage((e as Error).message || 'This could not be saved.');
       return;
+    } finally {
+      setBusy(false);
     }
     setValues({});
     setEditing(null);
@@ -673,10 +676,10 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             aria-modal="true"
             aria-labelledby="mdlh"
             noValidate
-            onSubmit={e => { e.preventDefault(); submitForm(); }}
+            onSubmit={e => { e.preventDefault(); void submitForm(); }}
           >
             <header>
-              <h2 id="mdlh">{editing ? `Edit ${config.idOf(editing)}` : config.form.title}</h2>
+              <h2 id="mdlh">{editing ? `Edit ${config.detailTitle?.(editing) ?? config.idOf(editing)}` : config.form.title}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setFormOpen(false)}><Icon name="x" size={18} /></button>
             </header>
             <div className="mb">
@@ -691,8 +694,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
-              {config.form.allowDraft ? <button type="button" className="btn btn-secondary" onClick={() => submitForm(true)}>Save as draft</button> : null}
-              <button type="submit" className="btn btn-primary"><Icon name="send" />{config.form.submit}</button>
+              {config.form.allowDraft ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submitForm(true)}>Save as draft</button> : null}
+              <button type="submit" className="btn btn-primary" disabled={busy}><Icon name="send" />{config.form.submit}</button>
             </footer>
           </form>
         </div>

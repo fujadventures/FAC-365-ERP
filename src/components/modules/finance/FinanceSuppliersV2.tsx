@@ -8,27 +8,30 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 
 /*
- * Finance · Suppliers — the approved design (03-Finance--suppliers.html).
+ * Finance · Suppliers — the approved design (03-Finance--suppliers.html),
+ * running the old Payables supplier register.
  *
- * Real suppliers from /api/ap/suppliers, their spend from the AP invoices, and
- * the bank details the supplier record actually holds. Category, documents and
- * the e-invoicing ID are not stored on a supplier yet, so those cells say so
- * instead of showing the design's samples.
+ * The old screen let Finance add a supplier and correct it later (the email is
+ * where an LPO is sent, and the name must match the vendor on a request before
+ * its invoice can be approved). Both are back here, with every field the
+ * supplier record stores. The design's bank-change and documents stages had
+ * nothing behind them, so they are left out rather than shown empty.
  */
 
 interface Supplier {
   id: string; code: string; name: string; email: string; phone: string;
-  trn: string; iban?: string; bankName?: string; paymentTerms: string;
+  trn: string; address?: string; iban?: string; bankName?: string; paymentTerms: string;
   currency?: string; status: string; createdAt?: string;
   category?: string; documents?: string; eInvoiceId?: string; comments?: string;
 }
 interface Invoice { id: string; supplierId: string; totalAmount: number; date?: string }
 
-const STAGE_TONE: Record<string, Tone> = {
-  Active: 'ok', Onboarding: 'nu', 'Bank change check': 'at', 'Documents due': 'at', Blocked: 'cr',
-};
-const STAGES = ['Active', 'Onboarding', 'Bank change check', 'Documents due', 'Blocked'];
+const STAGE_TONE: Record<string, Tone> = { Active: 'ok', Blocked: 'cr', Inactive: 'nu' };
+const STAGES = ['Active', 'Blocked', 'Inactive'];
 const stageOf = (s: Supplier) => STAGES.includes(s.status) ? s.status : 'Active';
+const TERMS = ['Net 30', 'Net 15', 'Net 45', 'Net 60', 'Due on receipt'];
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const FIELDS = ['name', 'code', 'email', 'phone', 'address', 'trn', 'bankName', 'iban', 'paymentTerms', 'category', 'documents', 'eInvoiceId'] as const;
 const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US');
 const year = new Date().getFullYear();
 
@@ -37,7 +40,6 @@ export default function FinanceSuppliersV2() {
   const [rows, setRows] = useState<Supplier[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
   const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance' || currentUser?.dept === 'Procurement';
 
   const load = useCallback(async () => {
@@ -74,24 +76,49 @@ export default function FinanceSuppliersV2() {
     return [...byTrn.values()].filter(n => n > 1).reduce((s, n) => s + n, 0);
   }, [rows]);
 
-  const setStatus = async (supplier: Supplier, status: string) => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await apiJson('/api/ap/suppliers', { method: 'PATCH', body: JSON.stringify({ id: supplier.id, status }) });
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally { setSaving(false); }
+  const addComment = (s: Supplier, text: string) => {
+    const list = (() => { try { const l = JSON.parse(s.comments || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } })();
+    return JSON.stringify([...list, {
+      userName: currentUser?.name || currentUser?.username || 'System',
+      date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      text,
+    }]);
   };
+
+  const setStatus = async (supplier: Supplier, status: string, note: string) => {
+    await apiJson('/api/ap/suppliers', {
+      method: 'PATCH',
+      body: JSON.stringify({ id: supplier.id, status, comments: addComment(supplier, note) }),
+    });
+    await load();
+  };
+
+  const saveSupplier = async (values: Record<string, string>, row?: Supplier) => {
+    const body: Record<string, string> = {};
+    for (const f of FIELDS) body[f] = (values[f] || '').trim();
+    if (!body.name) throw new Error('Supplier name is required.');
+    if (body.email && !EMAIL.test(body.email)) throw new Error('That supplier email address is not valid.');
+    const sameName = rows.filter(r => r.id !== row?.id && r.name.trim().toLowerCase() === body.name.toLowerCase());
+    if (sameName.length) throw new Error(`A supplier named ${body.name} is already registered. Invoices are matched to suppliers by name, so two with the same name would block invoice approval.`);
+    if (!body.code) delete body.code;
+    await apiJson('/api/ap/suppliers', {
+      method: row ? 'PATCH' : 'POST',
+      body: JSON.stringify(row ? { id: row.id, ...body } : body),
+    });
+    await load();
+    return row ? 'Supplier updated' : 'Supplier created';
+  };
+
+  const noEmail = rows.filter(s => stageOf(s) === 'Active' && !(s.email || '').trim()).length;
+  const yearSpend = [...spend.values()].reduce((a, b) => a + b, 0);
 
   const config = useMemo<PageConfig<Supplier>>(() => ({
     title: 'Suppliers',
-    purpose: 'Finance · every supplier with licence, TRN, bank details and e-invoicing ID. A bank change holds payments until it is checked by phone and approved',
+    purpose: 'Finance · the supplier register. Invoices on requests and requisitions are matched to a supplier here by name, and LPOs go to its email',
     crumb: 'Suppliers',
     home: { label: 'Finance', href: '/finance' },
     icon: 'truck',
-    idOf: s => s.id,
+    idOf: s => s.code || s.id,
     detailTitle: s => s.name,
     statusOf: s => s.status,
     stageOf,
@@ -103,57 +130,67 @@ export default function FinanceSuppliersV2() {
     createLabel: 'Add supplier',
     onCreate: () => {},
     columns: [
+      { key: 'code', label: 'Code', kind: 'ref', value: s => s.code || '—' },
       { key: 'name', label: 'Supplier' },
+      { key: 'email', label: 'Email', value: s => s.email || 'not recorded' },
       { key: 'trn', label: 'TRN', kind: 'ref', value: s => s.trn || '—' },
       { key: 'category', label: 'Category', value: s => s.category || '—' },
       { key: 'documents', label: 'Documents', value: s => s.documents || '—' },
-      { key: 'bank', label: 'Bank details', value: s => s.bankName ? `${s.bankName}${s.iban ? ' · ••' + s.iban.slice(-4) : ''}` : '—' },
-      { key: 'einv', label: 'E-invoice ID', value: s => s.eInvoiceId || '—' },
+      { key: 'bank', label: 'Bank details', value: s => s.bankName ? `${s.bankName}${s.iban ? ', IBAN ending ' + s.iban.slice(-4) : ''}` : '—' },
+      { key: 'terms', label: 'Terms', value: s => s.paymentTerms || '—' },
       { key: 'spend', label: `Spend ${year}`, kind: 'money', value: s => money(spend.get(s.id) || 0) },
       { key: 'status', label: 'Status', kind: 'status', value: stageOf, tone: s => STAGE_TONE[stageOf(s)] ?? 'nu' },
     ],
     kpis: list => {
       const active = list.filter(s => stageOf(s) === 'Active');
-      const bankCheck = list.filter(s => stageOf(s) === 'Bank change check');
       const blocked = list.filter(s => stageOf(s) === 'Blocked');
       return [
         { label: 'Active suppliers', value: String(active.length), note: 'From the supplier register', tone: 'ok', icon: 'truck', tab: 'Active' },
-        { label: 'Bank changes to check', value: String(bankCheck.length), note: bankCheck.length ? 'Payments held' : 'None waiting', tone: bankCheck.length ? 'cr' : 'ok', icon: 'lock' },
-        { label: 'Documents due · 30 days', value: '—', note: 'Not stored per supplier yet', tone: 'at', icon: 'file' },
-        { label: 'On e-invoicing (Peppol)', value: '—', note: 'Not stored per supplier yet', tone: 'at', icon: 'send' },
+        { label: 'No email on file', value: String(noEmail), note: noEmail ? 'An LPO cannot be emailed to them' : 'All active suppliers have one', tone: noEmail ? 'at' : 'ok', icon: 'mail' },
+        { label: `Billed in ${year}`, value: money(yearSpend), note: 'Supplier bills in Payables', tone: 'nu', icon: 'file' },
         { label: 'Blocked', value: String(blocked.length), note: blocked.length ? 'Blocked suppliers' : 'None blocked', tone: blocked.length ? 'cr' : 'ok', icon: 'alert', tab: 'Blocked' },
         { label: 'Possible duplicates', value: String(duplicates), note: 'Same TRN', tone: duplicates ? 'at' : 'ok', icon: 'search' },
       ];
     },
     tabs: STAGES.map(label => ({ label, match: (s: Supplier) => stageOf(s) === label })),
     chips: ['Category'],
-    note: 'Bank details are never changed from an email alone: payments to that supplier stop, someone calls the number already on file, and a second person approves. Then payments start again.',
-    flow: ['Onboarding', 'Documents checked', 'Bank verified', 'Active'],
+    note: 'Register a supplier here, with the same name used on the request or requisition, before Finance approves its invoice. The approval looks the supplier up by name.',
     actions: [
       {
-        label: 'Approve bank change', tone: 'primary',
-        show: s => canAct && stageOf(s) === 'Bank change check',
-        run: s => { void setStatus(s, 'Active'); },
-      },
-      {
         label: 'Block', tone: 'danger',
-        show: s => canAct && stageOf(s) !== 'Blocked',
-        run: s => { void setStatus(s, 'Blocked'); },
+        show: s => canAct && stageOf(s) === 'Active',
+        title: 'Block this supplier?',
+        intro: 'This marks the supplier as blocked in the register and records why. It does not stop a bill being raised in Payables yet.',
+        fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }],
+        submit: 'Block supplier',
+        run: async (s, v) => { await setStatus(s, 'Blocked', `Blocked: ${v.reason}`); return `${s.name} is blocked`; },
       },
       {
         label: 'Unblock',
         show: s => canAct && stageOf(s) === 'Blocked',
-        run: s => { void setStatus(s, 'Active'); },
+        title: 'Unblock this supplier?',
+        fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }],
+        submit: 'Unblock supplier',
+        run: async (s, v) => { await setStatus(s, 'Active', `Unblocked: ${v.reason}`); return `${s.name} is active again`; },
       },
     ],
+    editForm: {
+      label: 'Edit supplier',
+      show: () => canAct,
+      values: s => ({
+        name: s.name || '', code: s.code || '', email: s.email || '', phone: s.phone || '', address: s.address || '',
+        trn: s.trn || '', bankName: s.bankName || '', iban: s.iban || '', paymentTerms: s.paymentTerms || 'Net 30',
+        category: s.category || '', documents: s.documents || '', eInvoiceId: s.eInvoiceId || '',
+      }),
+    },
     extraButtons: [
       { label: 'Supplier portal invite', icon: 'mail', disabledReason: 'The supplier portal is not built yet. Plan only.' },
-      { label: 'Duplicate check', icon: 'search', disabledReason: 'Duplicates are counted by TRN in the Possible duplicates tile.' },
     ],
     more: s => [
       ['Code', s.code || '—'],
       ['Email', s.email || '—'],
       ['Phone', s.phone || '—'],
+      ['Address', s.address || '—'],
       ['TRN', s.trn || '—'],
       ['Category', s.category || '—'],
       ['Documents', s.documents || '—'],
@@ -172,43 +209,42 @@ export default function FinanceSuppliersV2() {
     },
     onComment: (s, text) => {
       void (async () => {
-        const list = (() => { try { return JSON.parse(s.comments || '[]') as unknown[]; } catch { return []; } })();
-        const next = [...list, {
-          userName: currentUser?.name || currentUser?.username || 'System',
-          date: new Date().toISOString().slice(0, 16).replace('T', ' '),
-          text,
-        }];
         try {
-          await apiJson('/api/ap/suppliers', { method: 'PATCH', body: JSON.stringify({ id: s.id, comments: JSON.stringify(next) }) });
+          await apiJson('/api/ap/suppliers', { method: 'PATCH', body: JSON.stringify({ id: s.id, comments: addComment(s, text) }) });
           await load();
         } catch (e) { setError((e as Error).message); }
       })();
     },
     form: {
       title: 'Add supplier',
-      sections: [{
-        legend: 'Supplier',
-        fields: [
-          { name: 'name', label: 'Supplier', kind: 'text', required: true },
-          { name: 'trn', label: 'TRN', kind: 'text' },
-          { name: 'category', label: 'Category', kind: 'text' },
-          { name: 'documents', label: 'Documents', kind: 'text' },
-          { name: 'bankName', label: 'Bank details', kind: 'text' },
-          { name: 'eInvoiceId', label: 'E-invoice ID', kind: 'text' },
-          { name: 'spend', label: `Spend ${year}`, kind: 'money' },
-        ],
-      }],
-      submit: 'Add supplier',
-      onSubmit: values => {
-        void (async () => {
-          try {
-            await apiJson('/api/ap/suppliers', { method: 'POST', body: JSON.stringify(values) });
-            await load();
-          } catch (e) { setError((e as Error).message); }
-        })();
-      },
+      sections: [
+        {
+          legend: 'Supplier',
+          fields: [
+            { name: 'name', label: 'Supplier name', kind: 'text', required: true, wide: true, hint: 'Use the exact name that goes on requests and requisitions.' },
+            { name: 'code', label: 'Code', kind: 'text', hint: 'Left empty, the next SUP number is given.' },
+            { name: 'category', label: 'Category', kind: 'text' },
+            { name: 'email', label: 'Email', kind: 'text', hint: 'LPOs are sent here.' },
+            { name: 'phone', label: 'Phone', kind: 'text' },
+            { name: 'address', label: 'Address', kind: 'textarea', wide: true },
+          ],
+        },
+        {
+          legend: 'Tax and payment',
+          fields: [
+            { name: 'trn', label: 'TRN', kind: 'text' },
+            { name: 'paymentTerms', label: 'Payment terms', kind: 'select', options: TERMS, value: 'Net 30' },
+            { name: 'bankName', label: 'Bank name', kind: 'text' },
+            { name: 'iban', label: 'IBAN', kind: 'text' },
+            { name: 'eInvoiceId', label: 'E-invoice ID', kind: 'text' },
+            { name: 'documents', label: 'Documents', kind: 'text', hint: 'For example trade licence, VAT certificate.' },
+          ],
+        },
+      ],
+      submit: 'Save supplier',
+      onSubmit: (values, { row }) => saveSupplier(values, row),
     },
-  }), [canAct, currentUser, duplicates, rows, saving, spend]);
+  }), [canAct, currentUser, duplicates, rows, spend, noEmail, yearSpend]);
 
   return (
     <ProtoV2 label="Finance suppliers">
