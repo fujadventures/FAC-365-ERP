@@ -1,7 +1,7 @@
 'use client';
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Activity,AlertTriangle,CalendarDays,ClipboardCheck,Wallet,Users,FolderKanban,X,CheckCircle2,Clock,FileText,Undo2,Send} from 'lucide-react';
+import {Activity,AlertTriangle,CalendarDays,ClipboardCheck,Wallet,Users,FolderKanban,X,CheckCircle2,Clock,FileText,Undo2,Send,MapPin,ShieldAlert,SearchCheck,GraduationCap} from 'lucide-react';
 import {buildDepartmentMetrics,dubaiDate,projectKpiRecord,type KpiRow,type KpiSources} from '@/lib/department-kpis';
 import styles from './DepartmentKpiDeck.module.css';
 import {splitKpis,kpiDot} from '@/lib/kpi-layout';
@@ -28,6 +28,11 @@ function metricIcon(title:string,danger:boolean){
  if(/returned|correction/.test(t))return <Undo2 size={17} aria-hidden="true"/>;
  if(/completed|published|resolved|approved/.test(t))return <CheckCircle2 size={17} aria-hidden="true"/>;
  if(/document|report|licen|certificate|permit/.test(t))return <FileText size={17} aria-hidden="true"/>;
+ /* Destination and Training titles used to fall through to Activity, whose thin pulse line reads as a dash in the small tile. */
+ if(/incident|warning|safety/.test(t))return <ShieldAlert size={17} aria-hidden="true"/>;
+ if(/inspection/.test(t))return <SearchCheck size={17} aria-hidden="true"/>;
+ if(/destination/.test(t))return <MapPin size={17} aria-hidden="true"/>;
+ if(/course|training/.test(t))return <GraduationCap size={17} aria-hidden="true"/>;
  return <Activity size={17} aria-hidden="true"/>;
 }
 

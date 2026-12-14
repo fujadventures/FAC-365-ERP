@@ -284,3 +284,7 @@
 :global(body.dark) .actOpen{background:#14262c;border-color:#2C4B56;color:#DDE7EA}
 :global(#content) .headTools button:global(.btn-primary){background:linear-gradient(180deg,#0A5F88,#004D72)!important;color:#fff!important;border:1px solid #004D72!important;box-shadow:0 8px 18px -10px rgba(0,77,114,.7)!important}
 :global(#content) .headTools button:global(.btn-primary) svg{color:#fff}
+/* The module heading paints every action button glass (workspace-layout.css), which beat the rule above and left the
+   lead button half-styled: glass fill under the primary sheen and glow, so it read as a selected tab. Keep it filled. */
+:global(#content .fac-module-heading--display .module-head-actions) .headTools button:global(.btn-primary),
+:global(#content .fac-module-heading--display .module-head-actions) .headTools button:global(.btn-primary):hover:not(:disabled){background:linear-gradient(180deg,#0A5F88,#004D72)!important;color:#fff!important;border:1px solid #004D72!important}
