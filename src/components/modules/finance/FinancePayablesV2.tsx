@@ -198,6 +198,8 @@ export default function FinancePayablesV2({ onBudgetPosted }: {
         { label: 'Payments', match: (r: Row) => r.kind === 'payment' },
       ],
       chips: ['Supplier'],
+      dateOf: (r: Row) => r.date,
+      onRefresh: () => load(),
       note: 'Approving a bill posts it to the ledger, and a bill linked to a purchase is charged to that budget. A payment needs a second Finance manager to approve it, and then it is allocated to the bill.',
       panels: list => {
         const buckets = [

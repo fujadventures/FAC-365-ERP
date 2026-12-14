@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from 'react';
 import Icon from './icons';
-import type { Column, FormField, PageConfig, RowAction, Tone } from './types';
+import type { ChipFilter, Column, FormField, PageConfig, RowAction, Tone } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -184,6 +184,43 @@ function LineItems({ id, value, set }: { id: string; value: string | undefined; 
   );
 }
 
+/** Amount bands for an "Amount" filter chip. */
+export function amountBand(n: number): string {
+  const v = Number(n) || 0;
+  if (v < 5000) return 'Under AED 5,000';
+  if (v <= 50000) return 'AED 5,000 to 50,000';
+  return 'Over AED 50,000';
+}
+
+/** A native select laid over the design's picker, so it keeps the design's look. */
+const overlaySelect: CSSProperties = { position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer', width: '100%', height: '100%' };
+const plainSelect: CSSProperties = { font: 'inherit', padding: '6px 8px', border: '1px solid var(--line)', borderRadius: 9, background: '#fff' };
+
+const PERIODS = [
+  { value: 'all', label: 'All dates' },
+  { value: 'month', label: 'This month' },
+  { value: 'last', label: 'Last month' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'year', label: 'This year' },
+] as const;
+
+/** Whether a YYYY-MM-DD date falls in the period, counted from today in the browser's own time. */
+export function inPeriod(date: string | undefined, period: string, year: string, today = new Date()): boolean {
+  if (period === 'all' && year === 'all') return true;
+  const d = String(date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const y = Number(d.slice(0, 4));
+  const m = Number(d.slice(5, 7));
+  if (year !== 'all' && String(y) !== year) return false;
+  const ty = today.getFullYear();
+  const tm = today.getMonth() + 1;
+  if (period === 'month') return y === ty && m === tm;
+  if (period === 'last') return tm === 1 ? y === ty - 1 && m === 12 : y === ty && m === tm - 1;
+  if (period === 'quarter') return y === ty && Math.ceil(m / 3) === Math.ceil(tm / 3);
+  if (period === 'year') return y === ty;
+  return true;
+}
+
 const startValues = (fields: FormField[]) =>
   Object.fromEntries(fields.filter(f => f.value !== undefined).map(f => [f.name, f.value as string]));
 
@@ -224,6 +261,12 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [actionErrors, setActionErrors] = useState<Record<string, boolean>>({});
   const [actionMessage, setActionMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Chip filters: chip label → chosen value. */
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [period, setPeriod] = useState('all');
+  const [year, setYear] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const say = (msg: string) => {
     setToast(msg);
@@ -247,18 +290,53 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const tabCount = (label: string) =>
     label === 'All' ? rows.length : rows.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
+  /** Chips that can really filter: a column with the same label, or the page's own `of`. */
+  const chipFilters: ChipFilter<T>[] = (config.chips ?? []).flatMap(chip => {
+    if (typeof chip !== 'string') return [chip];
+    const col = config.columns.find(c => c.label.toLowerCase() === chip.toLowerCase());
+    return col ? [{ label: chip, of: (row: T) => cellText(col, row) }] : [];
+  });
+  const chipValue = (f: ChipFilter<T>, row: T) => String(f.of(row) ?? '').trim();
+  const chipOptions = (f: ChipFilter<T>) =>
+    [...new Set(rows.map(r => chipValue(f, r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b));
+  const years = config.dateOf
+    ? [...new Set(rows.map(r => String(config.dateOf?.(r) || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort().reverse()
+    : [];
+  const activeFilters = Object.values(filters).filter(Boolean).length + (period !== 'all' ? 1 : 0) + (year !== 'all' ? 1 : 0);
+  const setFilter = (label: string, value: string) => setFilters(prev => ({ ...prev, [label]: value }));
+  const clearFilters = () => { setFilters({}); setPeriod('all'); setYear('all'); };
+
+  const refresh = async () => {
+    if (!config.onRefresh) return;
+    setRefreshing(true);
+    try {
+      await config.onRefresh();
+      say('Records reloaded');
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Could not reload the records');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter(row => {
       const active = tabs.find(t => t.label === tab);
       if (tab !== 'All' && active?.match && !active.match(row)) return false;
+      if (config.dateOf && !inPeriod(config.dateOf(row), period, year)) return false;
+      for (const f of chipFilters) {
+        const want = filters[f.label];
+        if (want && chipValue(f, row) !== want) return false;
+      }
       if (!q) return true;
       const text = config.searchText
         ? config.searchText(row)
         : columns.map(c => cellText(c, row)).join(' ');
       return text.toLowerCase().includes(q);
     });
-  }, [rows, tab, query, tabs, config, columns]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, tab, query, tabs, config, columns, filters, period, year]);
 
   const open = openId ? rows.find(r => config.idOf(r) === openId) ?? null : null;
   /** What the design calls this record; the stored status may have another name. */
@@ -354,10 +432,29 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           </div>
         </div>
         <div className="hf">
-          <label className="sel"><small>Reporting period</small><span><Icon name="cal" />This month<Icon name="down" size={15} /></span></label>
-          <label className="sel"><small>Fiscal year</small><span><Icon name="layers" />2026<Icon name="down" size={15} /></span></label>
+          {config.dateOf ? (
+            <>
+              <label className="sel" style={{ position: 'relative' }}>
+                <small>Reporting period</small>
+                <span style={{ whiteSpace: 'nowrap' }}><Icon name="cal" />{PERIODS.find(p => p.value === period)?.label}<Icon name="down" size={15} /></span>
+                <select aria-label="Reporting period" value={period} onChange={e => setPeriod(e.target.value)} style={overlaySelect}>
+                  {PERIODS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </label>
+              <label className="sel" style={{ position: 'relative' }}>
+                <small>Fiscal year</small>
+                <span style={{ whiteSpace: 'nowrap' }}><Icon name="layers" />{year === 'all' ? 'All years' : year}<Icon name="down" size={15} /></span>
+                <select aria-label="Fiscal year" value={year} onChange={e => setYear(e.target.value)} style={overlaySelect}>
+                  <option value="all">All years</option>
+                  {years.map(y => <option key={y} value={y}>{y}</option>)}
+                </select>
+              </label>
+            </>
+          ) : null}
           <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customize</button>
-          <button className="btn btn-secondary" onClick={() => say('Refreshed')}><Icon name="refresh" />Refresh</button>
+          {config.onRefresh ? (
+            <button className="btn btn-secondary" disabled={refreshing} onClick={() => void refresh()}><Icon name="refresh" />{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+          ) : null}
           <div className="btn-group">
             <button className="btn btn-excel" onClick={exportCsv}><Icon name="file" size={18} />Excel</button>
             <button className="btn btn-pdf" onClick={() => window.print()}><Icon name="file" size={18} />PDF</button>
@@ -451,11 +548,22 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               onChange={e => setQuery(e.target.value)}
             />
           </label>
-          {(config.chips ?? []).map(chip => (
-            <button key={chip} className="chip" onClick={() => say(`${chip} — filter panel`)}>{chip}<Icon name="down" size={14} /></button>
-          ))}
+          {chipFilters.map(f => {
+            const value = filters[f.label] || '';
+            return (
+              <label key={f.label} className="chip" style={{ position: 'relative', cursor: 'pointer', ...(value ? { borderColor: 'var(--ocean)', color: 'var(--ocean)' } : {}) }}>
+                {value ? `${f.label}: ${value}` : f.label}<Icon name="down" size={14} />
+                <select aria-label={`Filter by ${f.label}`} value={value} onChange={e => setFilter(f.label, e.target.value)} style={overlaySelect}>
+                  <option value="">All</option>
+                  {chipOptions(f).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </label>
+            );
+          })}
           <span className="sp" />
-          <button className="btn btn-secondary btn-xs" onClick={() => say('Filters panel')}><Icon name="filter" size={15} />Filters</button>
+          <button className="btn btn-secondary btn-xs" aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>
+            <Icon name="filter" size={15} />Filters{activeFilters ? <span className="count">{activeFilters}</span> : null}
+          </button>
           <button className="btn btn-secondary btn-xs" onClick={exportCsv}><Icon name="download" size={15} />Export</button>
           {(config.extraButtons ?? []).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
@@ -472,6 +580,39 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </button>
           ) : null}
         </div>
+
+        {showFilters ? (
+          <div className="rnote in" role="group" aria-label="Filters" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <Icon name="filter" />
+            {config.dateOf ? (
+              <>
+                <label>Period{' '}
+                  <select aria-label="Period" value={period} onChange={e => setPeriod(e.target.value)} style={plainSelect}>
+                    {PERIODS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                  </select>
+                </label>
+                <label>Year{' '}
+                  <select aria-label="Year" value={year} onChange={e => setYear(e.target.value)} style={plainSelect}>
+                    <option value="all">All years</option>
+                    {years.map(y => <option key={y} value={y}>{y}</option>)}
+                  </select>
+                </label>
+              </>
+            ) : null}
+            {chipFilters.map(f => (
+              <label key={f.label}>{f.label}{' '}
+                <select aria-label={f.label} value={filters[f.label] || ''} onChange={e => setFilter(f.label, e.target.value)} style={plainSelect}>
+                  <option value="">All</option>
+                  {chipOptions(f).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </label>
+            ))}
+            {!config.dateOf && !chipFilters.length ? <span>Use the search box and tabs to narrow this list.</span> : null}
+            <span style={{ flex: 1 }} />
+            <span>{filtered.length} of {rows.length} shown</span>
+            <button type="button" className="btn btn-secondary btn-xs" disabled={!activeFilters} onClick={clearFilters}>Clear filters</button>
+          </div>
+        ) : null}
 
         {error ? <p className="rnote cr"><Icon name="alert" /><span>{error}</span></p> : null}
 

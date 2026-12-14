@@ -154,6 +154,7 @@ export default function FinanceSuppliersV2() {
     },
     tabs: STAGES.map(label => ({ label, match: (s: Supplier) => stageOf(s) === label })),
     chips: ['Category'],
+    onRefresh: () => load(),
     note: 'Register a supplier here, with the same name used on the request or requisition, before Finance approves its invoice. The approval looks the supplier up by name.',
     actions: [
       {

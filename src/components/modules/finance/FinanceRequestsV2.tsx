@@ -629,7 +629,13 @@ export default function FinanceRequestsV2() {
       ...['Finance review', 'Manager approval', 'LPO', 'Invoice', 'Payment', 'Returned', 'Done']
         .map(label => ({ label, match: (r: Req) => stageOf(r) === label })),
     ],
-    chips: ['Type', 'Department', 'Budget'],
+    chips: [
+      'Type',
+      { label: 'Department', of: (r: Req) => r.dept || '' },
+      { label: 'Budget', of: (r: Req) => (r.budgetChoice ? `${r.budgetChoice.department} ${r.budgetChoice.fiscalYear}` : 'Not chosen') },
+    ],
+    dateOf: (r: Req) => r.date,
+    onRefresh: () => refresh(),
     note: 'New requests go to the Finance officer with the fewest open requests. Each step is saved on the server with the user and the time.',
     panels: list => {
       const items = (Object.keys(TYPE_LABEL) as ReqType[])
@@ -721,9 +727,6 @@ export default function FinanceRequestsV2() {
       ['Invoice', r.invoiceNumber ? `${r.invoiceNumber} · ${fc(r.invoiceAmount || 0)}${r.invoiceVat ? ` + VAT ${fc(r.invoiceVat)}` : ''}` : '—'],
       ['Payment', r.paymentRef ? `${r.paymentDate} · ${r.paymentMethod} · ref ${r.paymentRef} · ${r.paidBy}` : '—'],
       ['Last updated', r.lastUpdated || '—'],
-    ],
-    extraButtons: [
-      { label: 'Refresh records', icon: 'refresh', run: () => { void refresh(); } },
     ],
     form: {
       title: 'New finance request',

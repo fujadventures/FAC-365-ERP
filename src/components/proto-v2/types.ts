@@ -80,6 +80,8 @@ export interface FormSection {
   fields: FormField[];
 }
 
+export interface ChipFilter<T> { label: string; of: (row: T) => string }
+
 export interface PageConfig<T> {
   title: string;
   purpose: string;
@@ -90,7 +92,16 @@ export interface PageConfig<T> {
   columns: Column<T>[];
   kpis: (rows: T[]) => Kpi[];
   tabs?: Tab<T>[];
-  chips?: string[];
+  /**
+   * Filter chips in the list toolbar. A plain label filters by the column with
+   * that label; `of` gives the value to filter by when no column fits.
+   * A chip that matches no column and has no `of` is not shown.
+   */
+  chips?: (string | ChipFilter<T>)[];
+  /** The record's date (YYYY-MM-DD…). When set, the header's period and year pickers filter the list. */
+  dateOf?: (row: T) => string | undefined;
+  /** Reloads the records; the header's Refresh button calls it. Without it the button is not shown. */
+  onRefresh?: () => void | Promise<void>;
   /** Prototype `rnote` line above the panels. */
   note?: ReactNode;
   /** Prototype `rgrid` panels (bars, lists). */

@@ -434,7 +434,13 @@ export default function FinanceProcurementV2() {
       ...['Quotations', 'Manager approval', 'Finance review', 'Sent to supplier', 'Received (GRN)', 'Invoiced', 'Paid', 'Rejected']
         .map(label => ({ label, match: (r: PR) => (label === 'Quotations' ? ['Draft', 'Quotations'].includes(stageOf(r)) : stageOf(r) === label) })),
     ],
-    chips: ['Supplier', 'Department', 'Delivery'],
+    chips: [
+      'Supplier',
+      'Department',
+      { label: 'Delivery', of: (r: PR) => (r.goodsStatus === 'Received' ? 'Goods received' : r.lpoNumber ? 'Waiting for goods' : 'No LPO yet') },
+    ],
+    dateOf: (r: PR) => r.date,
+    onRefresh: () => refresh(),
     panels: list => {
       const bySupplier = new Map<string, number>();
       for (const r of list) {
@@ -510,7 +516,6 @@ export default function FinanceProcurementV2() {
       ['Payment', r.paymentRef ? `${r.paymentDate} · ${r.paymentMethod} · voucher ${r.paymentVoucher} · ref ${r.paymentRef} · ${fc(r.paidAmount)}` : '—'],
     ],
     extraButtons: [
-      { label: 'Refresh records', icon: 'refresh', run: () => { void refresh(); } },
       { label: 'Supplier list', icon: 'truck', run: () => { window.location.assign('/finance/suppliers'); } },
     ],
     form: {

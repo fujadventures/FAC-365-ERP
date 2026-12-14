@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
-import PageV2 from '@/components/proto-v2/PageV2';
+import PageV2, { amountBand } from '@/components/proto-v2/PageV2';
 import type { FormField, PageConfig, RowAction, Tone } from '@/components/proto-v2/types';
 import { useRequestWorkflow } from '@/components/modules/finance/FinanceRequestsV2';
 import { useProcurementWorkflow } from '@/components/modules/finance/FinanceProcurementV2';
@@ -175,14 +175,19 @@ export default function FinanceApprovalsV2() {
     },
     tabs: ['Waiting', 'With others', 'Returned', 'Done']
       .map(label => ({ label, match: (r: ApprovalRow) => stageOf(r) === label })),
-    chips: ['Type', 'Department', 'Amount'],
+    chips: [
+      'Type',
+      { label: 'Department', of: (r: ApprovalRow) => r.dept || '' },
+      { label: 'Amount', of: (r: ApprovalRow) => amountBand(r.amount) },
+    ],
+    dateOf: (r: ApprovalRow) => r.since,
+    onRefresh: async () => { await Promise.all([reqs.refresh(), procs.refresh()]); },
     notes: [
       { text: 'Each button is the same step as on the Requests and Procurement pages, with the same checks.', tone: 'in' },
     ],
     flow: ['Waiting', 'With others', 'Done'],
     actions,
     extraButtons: [
-      { label: 'Refresh records', icon: 'refresh', run: () => { void reqs.refresh(); void procs.refresh(); } },
       { label: 'Out of office', icon: 'cal', disabledReason: 'Delegation is not stored yet. Ask the ERP administrator to add it.' },
     ],
     history: r => r.history.map(h => ({ title: h.action, meta: `${h.userName || 'System'} · ${h.date}${h.details ? ' · ' + h.details : ''}` })),

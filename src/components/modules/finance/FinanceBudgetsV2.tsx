@@ -144,7 +144,7 @@ export default function FinanceBudgetsV2(props: FinanceBudgetsActions = {}) {
     },
     tabs: ['Active', 'Over budget', 'Submitted', 'Draft']
       .map(label => ({ label, match: (r: FinanceBudgetRow) => stageOf(r) === label })),
-    chips: ['Kind', 'Owner'],
+    chips: ['Kind', 'Owner', { label: 'Year', of: (r: FinanceBudgetRow) => String(r.fiscalYear || '') }],
     panels: list => {
       const byDept = new Map<string, number>();
       for (const r of list.filter(x => Number(x.fiscalYear) === year)) {
