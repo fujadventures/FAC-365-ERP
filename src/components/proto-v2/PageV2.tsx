@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from 'react';
 import Icon from './icons';
-import type { Column, PageConfig, Tone } from './types';
+import type { Column, FormField, PageConfig, RowAction, Tone } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -66,6 +66,97 @@ export function BarsPanel({ title, sub, icon, items }: {
   );
 }
 
+const readFiles = (value: string | undefined) => {
+  try { return JSON.parse(value || '[]') as { name: string; size?: number; data?: string }[]; } catch { return []; }
+};
+
+/** The design's form fields (`.fg` / `.ff`). Files travel as JSON [{ name, size, data }]. */
+function Fields({ fields, values, setValues, errors, prefix, say }: {
+  fields: FormField[];
+  values: Record<string, string>;
+  setValues: (fn: (v: Record<string, string>) => Record<string, string>) => void;
+  errors: Record<string, boolean>;
+  prefix: string;
+  say: (msg: string) => void;
+}) {
+  return (
+    <div className="fg">
+      {fields.map(field => {
+        const id = `${prefix}-${field.name}`;
+        const bad = errors[field.name];
+        const set = (value: string) => setValues(v => ({ ...v, [field.name]: value }));
+        return (
+          <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
+            <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
+            {field.kind === 'select' ? (
+              <select id={id} value={values[field.name] ?? ''} onChange={e => set(e.target.value)}>
+                <option value="">Select…</option>
+                {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : field.kind === 'textarea' ? (
+              <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => set(e.target.value)} />
+            ) : field.kind === 'file' ? (
+              <>
+              <label className="drop" htmlFor={id}>
+                <Icon name="upload" size={18} />
+                <span>Drop files or <u>browse</u></span>
+                <small>PDF, JPG, PNG · up to 10 MB{field.maxFiles ? ` · ${field.maxFiles} file${field.maxFiles > 1 ? 's' : ''} at most` : ''}</small>
+                <input id={id} type="file" multiple={field.maxFiles !== 1} hidden accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  onChange={async e => {
+                    const picked = Array.from(e.target.files ?? []);
+                    const tooBig = picked.filter(f => f.size > 10 * 1024 * 1024);
+                    if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.map(f => f.name).join(', ')}`);
+                    const read = (f: File) => new Promise<{ name: string; size: number; type: string; data: string }>(res => {
+                      const r = new FileReader();
+                      r.onload = () => res({ name: f.name, size: f.size, type: f.type, data: String(r.result) });
+                      r.readAsDataURL(f);
+                    });
+                    const prev = field.maxFiles === 1 ? [] : readFiles(values[field.name]);
+                    const added = await Promise.all(picked.filter(f => f.size <= 10 * 1024 * 1024).map(read));
+                    let next = [...prev, ...added];
+                    if (field.maxFiles && next.length > field.maxFiles) {
+                      say(`${field.maxFiles} file${field.maxFiles > 1 ? 's' : ''} at most`);
+                      next = next.slice(0, field.maxFiles);
+                    }
+                    set(JSON.stringify(next));
+                    e.target.value = '';
+                  }} />
+              </label>
+              {readFiles(values[field.name]).length ? (
+                <p className="fnote"><Icon name="clip" size={15} />{readFiles(values[field.name]).map(f => f.name).join(', ')}
+                  {' '}<button type="button" className="btn btn-secondary btn-xs" onClick={() => set('[]')}>Clear</button></p>
+              ) : null}
+              </>
+            ) : (
+              <input
+                id={id}
+                type={field.kind === 'number' || field.kind === 'money' ? 'number' : field.kind === 'date' ? 'date' : 'text'}
+                placeholder={field.kind === 'money' ? 'AED' : undefined}
+                value={values[field.name] ?? ''}
+                onChange={e => set(e.target.value)}
+              />
+            )}
+            {field.hint ? <small>{field.hint}</small> : null}
+            <small className="err" hidden={!bad}>This field is required</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+const startValues = (fields: FormField[]) =>
+  Object.fromEntries(fields.filter(f => f.value !== undefined).map(f => [f.name, f.value as string]));
+
+const missing = (fields: FormField[], values: Record<string, string>) => {
+  const bad: Record<string, boolean> = {};
+  for (const f of fields) {
+    const v = String(values[f.name] ?? '').trim();
+    if (f.required && (!v || (f.kind === 'file' && readFiles(v).length === 0))) bad[f.name] = true;
+  }
+  return bad;
+};
+
 export default function PageV2<T>({ config, rows, loading, error }: {
   config: PageConfig<T>;
   rows: T[];
@@ -81,6 +172,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [formErrors, setFormErrors] = useState<Record<string, boolean>>({});
   const [toast, setToast] = useState('');
   const [toastTimer, setToastTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
+  /** The record the form was opened to edit, if any. */
+  const [editing, setEditing] = useState<T | null>(null);
+  const [formMessage, setFormMessage] = useState('');
+  /** An action that needs input: the row, the action and its fields. */
+  const [pending, setPending] = useState<{ row: T; action: RowAction<T>; fields: FormField[] } | null>(null);
+  const [actionValues, setActionValues] = useState<Record<string, string>>({});
+  const [actionErrors, setActionErrors] = useState<Record<string, boolean>>({});
+  const [actionMessage, setActionMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const say = (msg: string) => {
     setToast(msg);
@@ -134,20 +234,67 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     say('Excel file downloaded');
   };
 
-  const submitForm = () => {
+  const openForm = (row: T | null, start: Record<string, string>) => {
     if (!config.form) return;
-    const bad: Record<string, boolean> = {};
-    for (const section of config.form.sections) {
-      for (const field of section.fields) {
-        if (field.required && !String(values[field.name] ?? '').trim()) bad[field.name] = true;
-      }
+    const defaults = startValues(config.form.sections.flatMap(sec => sec.fields));
+    setEditing(row);
+    setValues({ ...defaults, ...start });
+    setFormErrors({});
+    setFormMessage('');
+    setFormOpen(true);
+  };
+
+  const submitForm = (draft = false) => {
+    if (!config.form) return;
+    if (!draft) {
+      const bad = missing(config.form.sections.flatMap(sec => sec.fields), values);
+      setFormErrors(bad);
+      if (Object.keys(bad).length) return;
     }
-    setFormErrors(bad);
-    if (Object.keys(bad).length) return;
-    config.form.onSubmit(values);
+    let done: void | string;
+    try {
+      done = config.form.onSubmit(values, { row: editing ?? undefined, draft });
+    } catch (e) {
+      setFormMessage((e as Error).message || 'This could not be saved.');
+      return;
+    }
     setValues({});
+    setEditing(null);
     setFormOpen(false);
-    say(config.form.flowNote ? `Submitted — now with ${config.form.flowNote}` : 'Saved');
+    say(typeof done === 'string' ? done : draft ? 'Saved as draft' : config.form.flowNote ? `Submitted — now with ${config.form.flowNote}` : 'Saved');
+  };
+
+  const runAction = async (row: T, action: RowAction<T>, input: Record<string, string>) => {
+    setBusy(true);
+    setActionMessage('');
+    try {
+      const done = await action.run(row, input);
+      setPending(null);
+      if (!action.keepOpen) setOpenId(null);
+      say(typeof done === 'string' ? done : `${action.label} — done`);
+    } catch (e) {
+      const msg = (e as Error).message || `${action.label} could not be completed.`;
+      if (pending) setActionMessage(msg); else say(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startAction = (row: T, action: RowAction<T>) => {
+    const fields = typeof action.fields === 'function' ? action.fields(row) : action.fields;
+    if (!fields?.length) { void runAction(row, action, {}); return; }
+    setActionValues(startValues(fields));
+    setActionErrors({});
+    setActionMessage('');
+    setPending({ row, action, fields });
+  };
+
+  const submitAction = () => {
+    if (!pending) return;
+    const bad = missing(pending.fields, actionValues);
+    setActionErrors(bad);
+    if (Object.keys(bad).length) return;
+    void runAction(pending.row, pending.action, actionValues);
   };
 
   return (
@@ -267,14 +414,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           {(config.extraButtons ?? []).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
-                if (b.preset) { setValues(b.preset); setFormErrors({}); setFormOpen(true); return; }
+                if (b.preset) { openForm(null, b.preset); return; }
                 if (b.run) b.run({ query, tab });
               }}>
               {b.icon ? <Icon name={b.icon} size={15} /> : null}{b.label}
             </button>
           ))}
           {config.onCreate ? (
-            <button className="btn btn-primary btn-xs" onClick={() => { setValues({}); setFormErrors({}); config.onCreate?.(); setFormOpen(true); }}>
+            <button className="btn btn-primary btn-xs" onClick={() => { config.onCreate?.(); openForm(null, {}); }}>
               <Icon name="plus" size={15} />{config.createLabel || 'New'}
             </button>
           ) : null}
@@ -386,6 +533,9 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
             <div className="dbody">
               <section hidden={drawerTab !== 'd'}>
+                {(config.rowNotes?.(open) ?? []).map((n, i) => (
+                  <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>
+                ))}
                 <dl className="dlg">
                   <div className="sec">Summary</div>
                   {columns.slice(1).map(col => (
@@ -414,7 +564,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       <li key={doc.name}>
                         <span className="li in"><Icon name="file" size={17} /></span>
                         <div className="lt"><strong>{doc.name}</strong><small>{doc.meta}</small></div>
-                        {doc.href ? <a className="btn btn-secondary btn-xs" href={doc.href} download={doc.name}><Icon name="download" size={15} />Download</a> : null}
+                        {doc.href ? <a className="btn btn-secondary btn-xs" href={doc.href} download={doc.name} onClick={() => doc.onOpen?.()}><Icon name="download" size={15} />Download</a> : null}
                       </li>
                     ))}
                   </ul>
@@ -449,15 +599,21 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               ) : null}
             </div>
 
-            {config.actions?.filter(a => a.show?.(open) ?? true).length || config.onEdit ? (
+            {config.actions?.filter(a => a.show?.(open) ?? true).length || config.onEdit || config.editForm?.show(open) ? (
               <footer>
                 {config.onEdit ? <button className="btn btn-secondary" onClick={() => { config.onEdit?.(open); setOpenId(null); }}>Edit</button> : null}
+                {config.editForm?.show(open) ? (
+                  <button className="btn btn-secondary" onClick={() => { const row = open; setOpenId(null); openForm(row, config.editForm!.values(row)); }}>
+                    {config.editForm.label || 'Edit'}
+                  </button>
+                ) : null}
                 <span className="sp" />
                 {(config.actions ?? []).filter(a => a.show?.(open) ?? true).map(action => (
                   <button
                     key={action.label}
                     className={`btn ${action.tone === 'danger' ? 'btn-secondary dng' : action.tone === 'primary' ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => { action.run(open); setOpenId(null); }}
+                    disabled={busy}
+                    onClick={() => startAction(open, action)}
                   >
                     {action.label}
                   </button>
@@ -479,74 +635,52 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             onSubmit={e => { e.preventDefault(); submitForm(); }}
           >
             <header>
-              <h2 id="mdlh">{config.form.title}</h2>
+              <h2 id="mdlh">{editing ? `Edit ${config.idOf(editing)}` : config.form.title}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setFormOpen(false)}><Icon name="x" size={18} /></button>
             </header>
             <div className="mb">
               {config.form.sections.map(section => (
                 <fieldset key={section.legend}>
                   <legend>{section.legend}</legend>
-                  <div className="fg">
-                    {section.fields.map(field => {
-                      const id = `f-${field.name}`;
-                      const bad = formErrors[field.name];
-                      return (
-                        <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
-                          <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                          {field.kind === 'select' ? (
-                            <select id={id} value={values[field.name] ?? ''} onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))}>
-                              <option value="">Select…</option>
-                              {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                          ) : field.kind === 'textarea' ? (
-                            <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))} />
-                          ) : field.kind === 'file' ? (
-                            <>
-                            <label className="drop" htmlFor={id}>
-                              <Icon name="upload" size={18} />
-                              <span>Drop files or <u>browse</u></span>
-                              <small>PDF, JPG, PNG · up to 10 MB</small>
-                              <input id={id} type="file" multiple hidden accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={async e => {
-                                  /* Files travel as JSON [{ name, size, data }] in the form value; the page saves them. */
-                                  const picked = Array.from(e.target.files ?? []);
-                                  const tooBig = picked.filter(f => f.size > 10 * 1024 * 1024);
-                                  if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.map(f => f.name).join(', ')}`);
-                                  const read = (f: File) => new Promise<{ name: string; size: number; data: string }>(res => {
-                                    const r = new FileReader();
-                                    r.onload = () => res({ name: f.name, size: f.size, data: String(r.result) });
-                                    r.readAsDataURL(f);
-                                  });
-                                  const prev = (() => { try { return JSON.parse(values[field.name] || '[]'); } catch { return []; } })();
-                                  const added = await Promise.all(picked.filter(f => f.size <= 10 * 1024 * 1024).map(read));
-                                  setValues(v => ({ ...v, [field.name]: JSON.stringify([...prev, ...added]) }));
-                                  e.target.value = '';
-                                }} />
-                            </label>
-                            {(() => { try { const list = JSON.parse(values[field.name] || '[]') as { name: string }[]; return list.length ? <p className="fnote"><Icon name="clip" size={15} />{list.map(f => f.name).join(', ')}</p> : null; } catch { return null; } })()}
-                            </>
-                          ) : (
-                            <input
-                              id={id}
-                              type={field.kind === 'number' || field.kind === 'money' ? 'number' : field.kind === 'date' ? 'date' : 'text'}
-                              placeholder={field.kind === 'money' ? 'AED' : undefined}
-                              value={values[field.name] ?? ''}
-                              onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))}
-                            />
-                          )}
-                          <small className="err" hidden={!bad}>This field is required</small>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <Fields fields={section.fields} values={values} setValues={setValues} errors={formErrors} prefix="f" say={say} />
                 </fieldset>
               ))}
+              {formMessage ? <p className="rnote cr"><Icon name="alert" /><span>{formMessage}</span></p> : null}
               {config.form.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {config.form.flowNote}</p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="btn btn-secondary" onClick={() => { setFormOpen(false); say('Saved as draft'); }}>Save as draft</button>
+              {config.form.allowDraft ? <button type="button" className="btn btn-secondary" onClick={() => submitForm(true)}>Save as draft</button> : null}
               <button type="submit" className="btn btn-primary"><Icon name="send" />{config.form.submit}</button>
+            </footer>
+          </form>
+        </div>
+      ) : null}
+
+      {pending ? (
+        <div className="ov" onClick={e => { if (e.target === e.currentTarget && !busy) setPending(null); }}>
+          <form
+            className="mdl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="acth"
+            noValidate
+            onSubmit={e => { e.preventDefault(); submitAction(); }}
+          >
+            <header>
+              <h2 id="acth">{pending.action.title || pending.action.label} · {config.idOf(pending.row)}</h2>
+              <button type="button" className="xb" aria-label="Close" onClick={() => setPending(null)}><Icon name="x" size={18} /></button>
+            </header>
+            <div className="mb">
+              {pending.action.intro ? <p className="fnote"><Icon name="info" size={15} />{pending.action.intro}</p> : null}
+              <Fields fields={pending.fields} values={actionValues} setValues={setActionValues} errors={actionErrors} prefix="a" say={say} />
+              {actionMessage ? <p className="rnote cr"><Icon name="alert" /><span>{actionMessage}</span></p> : null}
+            </div>
+            <footer>
+              <button type="button" className="btn btn-secondary" onClick={() => setPending(null)}>Cancel</button>
+              <button type="submit" disabled={busy} className={`btn ${pending.action.tone === 'danger' ? 'btn-secondary dng' : 'btn-primary'}`}>
+                {pending.action.submit || pending.action.label}
+              </button>
             </footer>
           </form>
         </div>

@@ -38,7 +38,24 @@ export interface RowAction<T> {
   label: string;
   tone?: 'primary' | 'secondary' | 'danger';
   show?: (row: T) => boolean;
-  run: (row: T) => void;
+  /**
+   * Fields the person fills before the action runs (a reason, a file, a
+   * payment reference). With fields the button opens a small dialog in the
+   * design's form style; without them it runs at once.
+   */
+  fields?: FormField[] | ((row: T) => FormField[]);
+  /** Dialog heading and button; default to the action label. */
+  title?: string;
+  submit?: string;
+  /** One line under the dialog heading. */
+  intro?: string;
+  /** Leave the drawer open after the action (e.g. a download). */
+  keepOpen?: boolean;
+  /**
+   * Runs the action. A returned string is shown as the confirmation; a thrown
+   * error is shown instead, and the dialog stays open.
+   */
+  run: (row: T, values: Record<string, string>) => void | string | Promise<void | string>;
 }
 
 export interface FormField {
@@ -48,6 +65,12 @@ export interface FormField {
   options?: string[];
   required?: boolean;
   wide?: boolean;
+  /** Starting value (an edit form, a default date). */
+  value?: string;
+  /** Short help under the field. */
+  hint?: string;
+  /** File fields: how many files at most. */
+  maxFiles?: number;
 }
 
 export interface FormSection {
@@ -76,8 +99,21 @@ export interface PageConfig<T> {
   flow?: string[];
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
-  documents?: (row: T) => { name: string; meta: string; href?: string }[];
-  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void };
+  documents?: (row: T) => { name: string; meta: string; href?: string; onOpen?: () => void }[];
+  form?: {
+    title: string;
+    sections: FormSection[];
+    submit: string;
+    flowNote?: string;
+    /** Show "Save as draft"; it calls onSubmit with `draft: true`. */
+    allowDraft?: boolean;
+    /** `row` is set when the form was opened to edit a record. A thrown error is shown in the form. */
+    onSubmit: (values: Record<string, string>, ctx: { row?: T; draft: boolean }) => void | string;
+  };
+  /** Drawer button that reopens the form filled with a record's values. */
+  editForm?: { label?: string; show: (row: T) => boolean; values: (row: T) => Record<string, string> };
+  /** Notes at the top of the drawer's Details tab (a return reason, a warning). */
+  rowNotes?: (row: T) => { text: ReactNode; tone?: Tone }[];
   createLabel?: string;
   onCreate?: () => void;
   listTitle?: string;
