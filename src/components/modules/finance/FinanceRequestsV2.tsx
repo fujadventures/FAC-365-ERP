@@ -564,6 +564,8 @@ export function useRequestWorkflow() {
 
 export default function FinanceRequestsV2() {
   const { rows, setRows, error, refresh, actions, isMyStep, isRequester, saveRequest, lpoOpened, save, me, myName } = useRequestWorkflow();
+  const { currentUser } = useERP();
+  const canSeeLpos = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
 
   const formFields: FormField[] = [
     { name: 'type', label: 'Request type', kind: 'select', required: true, options: REQ_TYPES.map(t => t.label), value: REQ_TYPES[0].label },
@@ -728,6 +730,9 @@ export default function FinanceRequestsV2() {
       ['Payment', r.paymentRef ? `${r.paymentDate} · ${r.paymentMethod} · ref ${r.paymentRef} · ${r.paidBy}` : '—'],
       ['Last updated', r.lastUpdated || '—'],
     ],
+    extraButtons: canSeeLpos
+      ? [{ label: 'LPO documents', icon: 'file', run: () => { window.location.assign('/finance/lpos'); } }]
+      : [],
     form: {
       title: 'New finance request',
       sections: [{ legend: 'Request', fields: formFields }],

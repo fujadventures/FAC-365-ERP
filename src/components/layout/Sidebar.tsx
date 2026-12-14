@@ -206,10 +206,10 @@ const strategyScreen = (item: StrategyNavItem): SidebarLink => ({
   children: (item.children ?? []).map(strategyScreen),
 });
 
-/** The approved Finance design's order: 14 pages under the dashboard. */
+/** The approved Finance design's order under the dashboard, with petty cash and project budgets restored. */
 const financeMenuOrder = new Map<string, number>([
-  'approvals', 'finreq', 'procurement', 'payables', 'suppliers', 'receivables', 'banking',
-  'budget', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings',
+  'approvals', 'finreq', 'pettycash', 'procurement', 'payables', 'suppliers', 'receivables', 'banking',
+  'budget', 'project-budgets', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings',
 ].map((id, index) => ['finance-' + id, index]));
 
 function departmentPages(module: string, views: readonly {id:string; label:string; icon?:string}[]): SidebarLink[] {

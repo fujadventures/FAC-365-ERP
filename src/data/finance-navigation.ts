@@ -55,15 +55,16 @@ export interface FinanceViewGroup {
 }
 
 /** The sidebar's section headings. The approved Finance design is one flat
-    list of 15 pages, so there is a single group; the screens the design merged
-    away (petty cash, purchase requests, LPO documents/ledger, project budgets,
-    calendar, activity) keep their ids and URLs but are no longer in the menu. */
+    list, so there is a single group. Petty cash and project budgets are back in
+    it (audit FIN-12, FIN-08). LPO documents open from Procurement and Requests
+    (FIN-09). Purchase requests, the LPO ledger, calendar and activity keep
+    their ids and URLs but are not in the menu. */
 export const FINANCE_VIEW_GROUPS: FinanceViewGroup[] = [
   {
     id: 'finance-pages',
     label: 'Finance',
     icon: 'financial',
-    views: ['approvals', 'finreq', 'procurement', 'payables', 'suppliers', 'receivables', 'banking', 'budget', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings'],
+    views: ['approvals', 'finreq', 'pettycash', 'procurement', 'payables', 'suppliers', 'receivables', 'banking', 'budget', 'project-budgets', 'event-finance', 'accounting', 'vat', 'fixedassets', 'statements', 'settings'],
   },
 ];
 

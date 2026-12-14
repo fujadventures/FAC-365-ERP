@@ -517,6 +517,9 @@ export default function FinanceProcurementV2() {
     ],
     extraButtons: [
       { label: 'Supplier list', icon: 'truck', run: () => { window.location.assign('/finance/suppliers'); } },
+      ...(currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance'
+        ? [{ label: 'LPO documents', icon: 'file' as const, run: () => { window.location.assign('/finance/lpos'); } }]
+        : []),
     ],
     form: {
       title: 'New purchase requisition',
