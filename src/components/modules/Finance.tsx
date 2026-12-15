@@ -44,6 +44,7 @@ import Procurement from '@/components/modules/Procurement';
 import Accounting from '@/components/modules/Accounting';
 import VATCompliance from '@/components/modules/VATCompliance';
 import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
+import FinanceStatementsV2 from '@/components/modules/finance/FinanceStatementsV2';
 import FinanceFixedAssetsV2 from '@/components/modules/finance/FinanceFixedAssetsV2';
 import FinanceLedgerV2 from '@/components/modules/finance/FinanceLedgerV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
@@ -1458,7 +1459,7 @@ export default function Finance() {
             }} />)}
           {view === 'banking' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <BankingCenter /> : <FinanceBankingV2 />)}
           {view === 'fixedassets' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <FixedAssetsCenter /> : <FinanceFixedAssetsV2 />)}
-          {view === 'statements' && <FinancialStatements />}
+          {view === 'statements' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <FinancialStatements /> : <FinanceStatementsV2 />)}
           </FinanceReportScope>
       </div>
 
