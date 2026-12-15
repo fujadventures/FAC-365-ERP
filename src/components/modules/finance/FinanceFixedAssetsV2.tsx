@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiJson } from '@/lib/api-client';
+import { useERP } from '@/context/ERPContext';
 import { downloadReportTable } from '@/lib/report-export';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
@@ -90,6 +91,10 @@ const parsePayload = (p: unknown): Record<string, unknown> => {
 };
 
 export default function FinanceFixedAssetsV2() {
+  const { currentUser } = useERP();
+  // Mirrors the server: a Finance manager sets GL accounts and money fields; other Finance staff edit the description.
+  const roleName = String(currentUser?.role || '').toLowerCase();
+  const financeManager = ['super admin', 'admin'].includes(roleName) || (roleName === 'manager' && currentUser?.dept === 'Finance');
   const [assets, setAssets] = useState<Asset[]>([]);
   const [runs, setRuns] = useState<DepRun[]>([]);
   const [txns, setTxns] = useState<TxnRow[]>([]);
@@ -343,6 +348,7 @@ export default function FinanceFixedAssetsV2() {
         return flow;
       },
       rowNotes: r => {
+        if (r.kind === 'asset' && r.status === 'Active' && (!r.glDepreciationAccountId || !r.glAccumDepAccountId)) return [{ text: 'Depreciation for this asset cannot post until it has its depreciation and accumulated depreciation accounts. A Finance manager sets them with Edit asset.', tone: 'at' }];
         if (r.kind === 'asset' && r.status === 'Active') return [{ text: 'Dispose or transfer through an approval request. Nothing posts until the approved request is executed.', tone: 'nu' }];
         if (r.kind === 'run' && r.status !== 'Posted') return [{ text: `Not posted yet${r.createdBy ? `. Prepared by ${r.createdBy}; a different Finance user posts it to the GL` : ''}. Delete it to recalculate.`, tone: 'at' }];
         if (r.kind === 'txn' && !isOpenTxn(r)) return [{ text: `This request is ${(STAGE_LABELS[r.stage] || r.stage).toLowerCase()}. Its full history is kept below.`, tone: 'nu' }];
@@ -354,6 +360,53 @@ export default function FinanceFixedAssetsV2() {
         return [];
       },
       actions: [
+        {
+          label: 'Edit asset', tone: 'secondary', show: r => r.kind === 'asset' && r.status !== 'Disposed',
+          title: 'Edit this asset',
+          intro: financeManager
+            ? 'Cost, life and method can change only while no depreciation has been posted on the asset. GL accounts that are empty can always be filled.'
+            : 'You can change the description, place and custodian. A Finance manager sets the GL accounts and the cost.',
+          fields: r => {
+            if (r.kind !== 'asset') return [];
+            const current = (id: string) => { const a = accounts.find(x => x.id === id || x.code === id); return a ? accLabel(a) : id; };
+            const withValue = (list: FormField[], value: string) => list.map(f => ({ ...f, value }));
+            return [
+              { name: 'name', label: 'Name', kind: 'text', required: true, value: r.name },
+              { name: 'category', label: 'Category', kind: 'text', value: r.category },
+              { name: 'costCenter', label: 'Cost centre', kind: 'text', value: r.costCenter },
+              ...(financeManager ? [
+                { name: 'purchaseDate', label: 'Purchase date', kind: 'date' as const, value: r.purchaseDate },
+                { name: 'purchaseCost', label: 'Cost (AED)', kind: 'number' as const, value: String(r.purchaseCost) },
+                { name: 'salvageValue', label: 'Salvage value (AED)', kind: 'number' as const, value: String(r.salvageValue) },
+                { name: 'usefulLife', label: 'Useful life (years)', kind: 'number' as const, value: String(r.usefulLife) },
+                { name: 'depreciationMethod', label: 'Method', kind: 'select' as const, options: ['Straight line', 'Declining balance'], value: r.depreciationMethod === 'DecliningBalance' ? 'Declining balance' : 'Straight line' },
+                ...withValue(glField('glAssetAccountId', 'GL asset account', 'Asset'), current(r.glAssetAccountId)),
+                ...withValue(glField('glDepreciationAccountId', 'GL depreciation expense account', 'Expense'), current(r.glDepreciationAccountId)),
+                ...withValue(glField('glAccumDepAccountId', 'GL accumulated depreciation account', 'Asset'), current(r.glAccumDepAccountId)),
+              ] : []),
+            ];
+          },
+          submit: 'Save changes',
+          run: async (r, v) => {
+            if (r.kind !== 'asset') return;
+            const body: Record<string, unknown> = { id: r.id, name: (v.name || '').trim(), category: v.category || '', costCenter: v.costCenter || '' };
+            if (financeManager) {
+              const changed = (key: keyof Asset, value: unknown) => { if (String(value ?? '') !== String(r[key] ?? '')) body[key] = value; };
+              changed('purchaseDate', v.purchaseDate);
+              changed('purchaseCost', Number(v.purchaseCost));
+              changed('salvageValue', Number(v.salvageValue));
+              changed('usefulLife', Number(v.usefulLife));
+              changed('depreciationMethod', v.depreciationMethod === 'Declining balance' ? 'DecliningBalance' : 'StraightLine');
+              for (const key of ['glAssetAccountId', 'glDepreciationAccountId', 'glAccumDepAccountId'] as const) {
+                const id = glId(v[key]);
+                if (id && id !== r[key]) body[key] = id;
+              }
+            }
+            await apiJson('/api/fixed-assets', { method: 'PATCH', body: JSON.stringify(body) });
+            await load();
+            return 'Asset saved';
+          },
+        },
         {
           label: 'Dispose', tone: 'primary', show: r => r.kind === 'asset' && r.status === 'Active',
           title: 'Dispose this asset', intro: 'This starts the disposal approval. GL posting happens only when the approved request is executed.',
@@ -505,7 +558,7 @@ export default function FinanceFixedAssetsV2() {
         return [['Report', r.title]];
       },
     };
-  }, [accounts, assets, load, loadNotifs, loaded, runReport]);
+  }, [accounts, assets, financeManager, load, loadNotifs, loaded, runReport]);
 
   /* A report opens as its own table in the same design, with every column the server returns. */
   const reportRows = useMemo<Line[]>(() => (report?.rows || []).map((r, i) => ({ ...r, __i: i })), [report]);
