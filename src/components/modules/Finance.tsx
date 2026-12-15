@@ -35,6 +35,7 @@ import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2'
 import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
 import FinanceReceivablesV2 from './finance/FinanceReceivablesV2';
 import FinanceBankingV2 from './finance/FinanceBankingV2';
+import FinanceEventFinanceV2 from './finance/FinanceEventFinanceV2';
 import FinanceSettingsV2 from '@/components/modules/finance/FinanceSettingsV2';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
@@ -1423,7 +1424,7 @@ export default function Finance() {
               />
             </>
           )}
-          {view === 'event-finance' && <EventFinance />}
+          {view === 'event-finance' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <EventFinance /> : <FinanceEventFinanceV2 />)}
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
           {view === 'project-budgets' && <ProjectFinanceQueue />}
