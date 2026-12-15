@@ -1,3 +1,4 @@
+import { postedCreditsByInvoice } from '@/lib/credit-note-posting';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinance as authenticate } from '@/lib/finance-access';
 import { getDb } from '@/lib/db';
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest) {
     const key = str(a.invoiceId);
     allocMap.set(key, (allocMap.get(key) || 0) + num(a.amount));
   }
+  for (const [key, credit] of postedCreditsByInvoice(db)) allocMap.set(key, (allocMap.get(key) || 0) + credit);
 
   const asOf = new Date(asOfDate);
   const aging = invoices.map(inv => {

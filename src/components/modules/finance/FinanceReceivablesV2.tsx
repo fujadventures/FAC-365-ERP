@@ -17,8 +17,10 @@ import SalesInvoiceLines, { readSalesLines, salesLinesProblem } from './SalesInv
  * payment against it; Cancel (reverses a posted invoice); Send a reminder when
  * it is overdue (the old Dunning screen). Receipts: record a customer receipt
  * and allocate it to the customer's invoices. Customers: add a customer.
- * Credit notes (audit FIN-17): raise one against an invoice; the server keeps
- * it as a numbered draft. Aging is the panel and the Overdue tab.
+ * Credit notes (audit FIN-17): raise one against an invoice as a numbered
+ * draft; a second Finance manager posts it, which reduces the invoice balance,
+ * reverses the revenue and output VAT, and records the VAT return rows.
+ * Aging is the panel and the Overdue tab.
  * Every rule stays on the server; the page only calls it.
  */
 
@@ -43,7 +45,7 @@ const BUCKETS = ['Current', '1-30', '31-60', '61-90', '90+'];
 const TONE: Record<string, Tone> = {
   Draft: 'nu', Sent: 'in', Overdue: 'cr', 'Part paid': 'at', Paid: 'ok', Cancelled: 'nu',
   'Receipt to allocate': 'at', 'Receipt part allocated': 'at', 'Receipt allocated': 'ok',
-  'Active customer': 'ok', 'Inactive customer': 'nu', 'Credit note draft': 'at',
+  'Active customer': 'ok', 'Inactive customer': 'nu', 'Credit note draft': 'at', 'Credit note posted': 'ok', 'Credit note cancelled': 'nu',
 };
 const money = (n: number) => 'AED ' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -64,6 +66,8 @@ export default function FinanceReceivablesV2() {
   const [banks, setBanks] = useState<BankAccount[]>([]);
   const [error, setError] = useState('');
   const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
+  // Mirrors the server: a Finance manager (or administrator) posts credit notes, and never their own.
+  const canPostCredit = ['super admin', 'admin'].includes(String(currentUser?.role || '').toLowerCase()) || (String(currentUser?.role || '').toLowerCase() === 'manager' && currentUser?.dept === 'Finance');
 
   const load = useCallback(async () => {
     try {
@@ -100,7 +104,8 @@ export default function FinanceReceivablesV2() {
     const agingOf = new Map(aging.map(a => [a.invoiceId, a]));
     const dunningOf = new Map(dunning.map(d => [d.invoiceId, d]));
     const invoiceNo = new Map(invoices.map(i => [i.id, i.invoiceNo]));
-    const received = (i: Invoice) => agingOf.get(i.id)?.paidAmount ?? (i.status === 'Paid' ? Number(i.totalAmount) : 0);
+    const creditedOn = (i: Invoice) => r2(credits.filter(n => n.invoiceId === i.id && n.status === 'Posted').reduce((s, n) => s + Number(n.amount || 0), 0));
+    const received = (i: Invoice) => r2((agingOf.get(i.id)?.paidAmount ?? (i.status === 'Paid' ? Number(i.totalAmount) : 0)) - (agingOf.has(i.id) ? creditedOn(i) : 0));
     const balance = (i: Invoice) => r2(agingOf.get(i.id)?.balance ?? (i.status === 'Paid' ? 0 : Number(i.totalAmount)));
     const lateDays = (i: Invoice) => {
       if (!i.dueDate) return 0;
@@ -266,7 +271,8 @@ export default function FinanceReceivablesV2() {
       },
       flowFor: r => r.kind === 'invoice' ? ['Draft', 'Sent', 'Part paid', 'Paid'] : undefined,
       rowNotes: r => {
-        if (r.kind === 'credit') return [{ text: 'This credit note is recorded as a draft. Applying it to the invoice balance and the VAT return is not built yet.', tone: 'at' as Tone }];
+        if (r.kind === 'credit' && r.status === 'Draft') return [{ text: r.createdBy === currentUser?.username ? 'Draft. Another Finance manager posts it, which lowers the invoice balance and reverses its VAT.' : 'Draft. Posting it lowers the invoice balance, reverses the revenue and output VAT, and adds it to the VAT return.', tone: 'at' as Tone }];
+        if (r.kind === 'credit' && r.status === 'Posted') return [{ text: 'Posted. The invoice balance, the ledger and the VAT return include this credit.', tone: 'ok' as Tone }];
         if (r.kind === 'invoice' && isOverdue(r)) {
           const d = dunningOf.get(r.id);
           return [{ text: `Overdue ${lateDays(r)} days.${d ? ` Suggested reminder: ${d.levelLabel}. Letters sent so far: ${d.lettersSent}.` : ''}`, tone: 'cr' as Tone }];
@@ -325,11 +331,11 @@ export default function FinanceReceivablesV2() {
         },
         {
           label: 'Raise credit note', tone: 'secondary',
-          show: r => canAct && r.kind === 'invoice' && [...OPEN, 'Paid'].includes(r.status),
+          show: r => canAct && r.kind === 'invoice' && OPEN.includes(r.status) && balance(r) > 0.005,
           title: 'Raise a credit note against this invoice',
-          intro: 'The credit note is saved as a numbered draft. Applying it to the invoice balance and the VAT return is not built yet.',
+          intro: 'The credit note is saved as a numbered draft. A second Finance manager posts it to lower the invoice balance and reverse its VAT.',
           fields: r => r.kind === 'invoice' ? [
-            { name: 'amount', label: 'Amount (AED)', kind: 'money', required: true, hint: `Invoice total: ${money(r.totalAmount)}` },
+            { name: 'amount', label: 'Amount incl. VAT (AED)', kind: 'money', required: true, hint: `Still open on this invoice: ${money(balance(r))}` },
             { name: 'date', label: 'Date', kind: 'date', required: true, value: today() },
             { name: 'reason', label: 'Reason', kind: 'textarea', required: true, wide: true },
           ] : [],
@@ -338,11 +344,39 @@ export default function FinanceReceivablesV2() {
             if (r.kind !== 'invoice') return;
             const amount = Number(v.amount);
             if (!(amount > 0)) throw new Error('Enter a positive amount.');
-            if (amount > Number(r.totalAmount) + 0.005) throw new Error(`A credit note cannot be more than the invoice total of ${money(r.totalAmount)}.`);
+            if (amount > balance(r) + 0.005) throw new Error(`A credit note cannot be more than the ${money(balance(r))} still open on this invoice.`);
             if (!v.reason?.trim()) throw new Error('Give the reason for the credit note.');
             await apiJson('/api/ar/credit-notes', { method: 'POST', body: JSON.stringify({ customerId: r.customerId, invoiceId: r.id, amount, date: v.date, reason: v.reason.trim() }) });
             await load();
             return 'Credit note saved as a draft';
+          },
+        },
+        {
+          label: 'Post credit note', tone: 'primary',
+          show: r => canPostCredit && r.kind === 'credit' && r.status === 'Draft' && r.createdBy !== currentUser?.username,
+          title: 'Post this credit note?',
+          intro: 'Posting lowers the invoice balance, reverses the revenue and output VAT in the ledger, and adds negative rows to the VAT return. It cannot be undone from here.',
+          fields: [],
+          submit: 'Post credit note',
+          run: async r => {
+            if (r.kind !== 'credit') return;
+            await apiJson('/api/ar/credit-notes', { method: 'POST', body: JSON.stringify({ action: 'post', id: r.id }) });
+            await load();
+            return 'Credit note posted';
+          },
+        },
+        {
+          label: 'Cancel draft', tone: 'danger',
+          show: r => canAct && r.kind === 'credit' && r.status === 'Draft' && (canPostCredit || r.createdBy === currentUser?.username),
+          title: 'Cancel this draft credit note?',
+          intro: 'The draft stays on file as cancelled and changes nothing on the invoice.',
+          fields: [],
+          submit: 'Cancel draft',
+          run: async r => {
+            if (r.kind !== 'credit') return;
+            await apiJson('/api/ar/credit-notes', { method: 'POST', body: JSON.stringify({ action: 'cancel', id: r.id }) });
+            await load();
+            return 'Draft credit note cancelled';
           },
         },
         {
@@ -426,6 +460,7 @@ export default function FinanceReceivablesV2() {
           ['VAT', money(r.vatAmount)],
           ['Total', money(r.totalAmount)],
           ['Received', money(received(r))],
+          ['Credited', money(creditedOn(r))],
           ['Outstanding', money(balance(r))],
           ['Credit notes', credits.filter(n => n.invoiceId === r.id).map(n => `${n.creditNo} · ${money(n.amount)} · ${n.status}`).join('; ') || '—'],
           ['Status', r.status],
@@ -495,7 +530,7 @@ export default function FinanceReceivablesV2() {
         },
       },
     };
-  }, [aging, banks, canAct, credits, customers, dunning, invoices, load]);
+  }, [aging, banks, canAct, canPostCredit, credits, currentUser?.username, customers, dunning, invoices, load]);
 
   return (
     <ProtoV2 label="Finance receivables">

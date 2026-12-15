@@ -3,6 +3,7 @@ import {invoiceVATCode} from '@/lib/vat-codes';
 import { issueDocumentNumber } from '@/lib/document-number';
 import { NextRequest, NextResponse } from 'next/server';
 import { allocateCustomerReceipt } from '@/lib/receipt-posting';
+import { creditedFor } from '@/lib/credit-note-posting';
 import { isFinancePostingLocked } from '@/lib/finance-close';
 import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, remove, saveDb } from '@/lib/db';
@@ -15,10 +16,11 @@ function findInvoice(db: SqlJsDatabase, id: string): InvoiceRow | null {
   return rows<InvoiceRow>(db, 'customer_invoices').find(i => str(i.id) === id) || null;
 }
 
+/** Receipts allocated plus posted credit notes: everything that has reduced the invoice balance. */
 function paidFor(db: SqlJsDatabase, invoiceId: string): number {
   return rows<ReceiptAllocationRow>(db, 'receipt_allocations')
     .filter(a => str(a.invoiceId) === invoiceId)
-    .reduce((s, a) => s + num(a.amount), 0);
+    .reduce((s, a) => s + num(a.amount), 0) + creditedFor(db, invoiceId);
 }
 
 export async function GET(
@@ -44,7 +46,8 @@ export async function GET(
     lines: lines.map(line=>invoiceVATMeta(db,'customer_invoices',line as unknown as Record<string,unknown>)),
     allocations,
     paidAmount,
-    balance: Math.round((num(invoice.totalAmount) - paidAmount) * 100) / 100,
+    creditedAmount: creditedFor(db, id),
+    balance: Math.round((num(invoice.totalAmount) - paidAmount - creditedFor(db, id)) * 100) / 100,
   });
 }
 
@@ -219,7 +222,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>
     if(!postJournalEntry(db,{date,reference:'WRITEOFF-'+invoice.invoiceNo,description:'Write off '+invoice.invoiceNo+': '+body.comment,lines:[{accountId:expense.id,debit:balance,credit:0},{accountId:ar.id,debit:0,credit:balance}],createdBy:auth.username,prefix:'JE-WO'}))throw new Error('Write-off journal failed.');
     status='Cancelled';
   }else{
-    if(paidFor(db,id)>0)throw new Error('Reverse allocated receipts before cancelling or writing off this invoice.');
+    if(paidFor(db,id)>0)throw new Error('Reverse allocated receipts and posted credit notes before cancelling this invoice.');
     if(invoice.status!=='Draft'){
       assertVATUnlocked(db,date);
       const original=rows<{id:string;reference:string;lines:string;status:string}>(db,'journal_entries').find(j=>j.reference==='AR-'+invoice.invoiceNo&&j.status==='Posted');
