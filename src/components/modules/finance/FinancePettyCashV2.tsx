@@ -202,7 +202,7 @@ export default function FinancePettyCashV2(props: {
       : [r.date, isoDate(r.date), r.description, r.category, r.receiptNo, r.department, r.custodian, r.voucherReference].join(' ')),
     dateOf: r => (r.kind === 'month' ? `${r.month}-01` : isoDate(r.date)),
     allMatch: r => r.kind === 'entry',
-    start: { tab: props.startTab, query: props.startQuery },
+    start: { tab: props.startTab, query: props.startQuery || undefined },
     onRefresh: props.onReload,
     columns: [
       { key: 'date', label: 'Date', kind: 'date', value: r => (r.kind === 'month' ? r.month : isoDate(r.date)) },

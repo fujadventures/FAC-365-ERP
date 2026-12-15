@@ -243,7 +243,10 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   loading?: boolean;
   error?: string;
 }) {
-  const [query, setQuery] = useState(config.start?.query ?? '');
+  /* A link that names a record (?q=…), as the approvals inbox sends, opens
+     the page already searched for it. */
+  const [query, setQuery] = useState(() => config.start?.query
+    ?? (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('q') ?? ''));
   const [tab, setTab] = useState(config.start?.tab ?? 'All');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
