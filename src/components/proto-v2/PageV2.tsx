@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type CSSProperties } from 'react';
 import Icon from './icons';
-import type { ChipFilter, Column, FormField, PageConfig, RowAction, Tone } from './types';
+import type { ChipFilter, Column, FormField, PageConfig, RowAction, Tone, ToolAction } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -243,8 +243,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   loading?: boolean;
   error?: string;
 }) {
-  const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('All');
+  const [query, setQuery] = useState(config.start?.query ?? '');
+  const [tab, setTab] = useState(config.start?.tab ?? 'All');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
   const [formOpen, setFormOpen] = useState(false);
@@ -256,7 +256,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [editing, setEditing] = useState<T | null>(null);
   const [formMessage, setFormMessage] = useState('');
   /** An action that needs input: the row, the action and its fields. */
-  const [pending, setPending] = useState<{ row: T; action: RowAction<T>; fields: FormField[] } | null>(null);
+  /** `row` is null for a toolbar form that is not tied to one record. */
+  const [pending, setPending] = useState<{ row: T | null; action: RowAction<T>; fields: FormField[] } | null>(null);
   const [actionValues, setActionValues] = useState<Record<string, string>>({});
   const [actionErrors, setActionErrors] = useState<Record<string, boolean>>({});
   const [actionMessage, setActionMessage] = useState('');
@@ -288,7 +289,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const kpis = useMemo(() => config.kpis(rows), [config, rows]);
   const tabs = config.tabs ?? [];
   const tabCount = (label: string) =>
-    label === 'All' ? rows.length : rows.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
+    label === 'All' ? rows.filter(r => config.allMatch?.(r) ?? true).length : rows.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
   /** Chips that can really filter: a column with the same label, or the page's own `of`. */
   const chipFilters: ChipFilter<T>[] = (config.chips ?? []).flatMap(chip => {
@@ -324,6 +325,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     return rows.filter(row => {
       const active = tabs.find(t => t.label === tab);
       if (tab !== 'All' && active?.match && !active.match(row)) return false;
+      if (tab === 'All' && config.allMatch && !config.allMatch(row)) return false;
       if (config.dateOf && !inPeriod(config.dateOf(row), period, year)) return false;
       for (const f of chipFilters) {
         const want = filters[f.label];
@@ -388,11 +390,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     say(typeof done === 'string' ? done : draft ? 'Saved as draft' : config.form.flowNote ? `Submitted — now with ${config.form.flowNote}` : 'Saved');
   };
 
-  const runAction = async (row: T, action: RowAction<T>, input: Record<string, string>) => {
+  const runAction = async (row: T | null, action: RowAction<T>, input: Record<string, string>) => {
     setBusy(true);
     setActionMessage('');
     try {
-      const done = await action.run(row, input);
+      const done = await action.run(row as T, input);
       setPending(null);
       if (!action.keepOpen) setOpenId(null);
       say(typeof done === 'string' ? done : `${action.label} — done`);
@@ -402,6 +404,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     } finally {
       setBusy(false);
     }
+  };
+
+  const startTool = (tool: ToolAction) => {
+    const fields = typeof tool.fields === 'function' ? tool.fields() : tool.fields;
+    const action: RowAction<T> = { label: tool.label, title: tool.title, intro: tool.intro, submit: tool.submit, keepOpen: true, run: (_row, values) => tool.run(values) };
+    setActionValues(startValues(fields));
+    setActionErrors({});
+    setActionMessage('');
+    setPending({ row: null, action, fields });
   };
 
   const startAction = (row: T, action: RowAction<T>) => {
@@ -572,6 +583,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 if (b.run) b.run({ query, tab });
               }}>
               {b.icon ? <Icon name={b.icon} size={15} /> : null}{b.label}
+            </button>
+          ))}
+          {(config.toolActions ?? []).filter(t => t.show !== false).map(t => (
+            <button key={t.label} className="btn btn-secondary btn-xs" onClick={() => startTool(t)}>
+              {t.icon ? <Icon name={t.icon} size={15} /> : null}{t.label}
             </button>
           ))}
           {config.onCreate ? (
@@ -855,7 +871,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             onSubmit={e => { e.preventDefault(); submitAction(); }}
           >
             <header>
-              <h2 id="acth">{pending.action.title || pending.action.label} · {(config.refOf ?? config.idOf)(pending.row)}</h2>
+              <h2 id="acth">{pending.action.title || pending.action.label}{pending.row ? ` · ${(config.refOf ?? config.idOf)(pending.row)}` : ''}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setPending(null)}><Icon name="x" size={18} /></button>
             </header>
             <div className="mb">

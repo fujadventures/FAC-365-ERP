@@ -33,6 +33,7 @@ import FinanceProcurementV2 from '@/components/modules/finance/FinanceProcuremen
 import FinanceBudgetsV2 from '@/components/modules/finance/FinanceBudgetsV2';
 import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2';
 import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
+import FinanceReceivablesV2 from './finance/FinanceReceivablesV2';
 import FinanceSettingsV2 from '@/components/modules/finance/FinanceSettingsV2';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
@@ -1440,7 +1441,7 @@ export default function Finance() {
             : <FinanceProcurementV2 />)}
           {view === 'accounting' && <Accounting embedded />}
           {view === 'vat' && <VATCompliance embedded />}
-          {view === 'receivables' && <ReceivablesCenter />}
+          {view === 'receivables' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ReceivablesCenter /> : <FinanceReceivablesV2 />)}
           {view === 'payables' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {
               acceptBudget(budget);

@@ -80,6 +80,19 @@ export interface FormSection {
   fields: FormField[];
 }
 
+/** A toolbar button that opens a small form not tied to one record (a new customer, a receipt). */
+export interface ToolAction {
+  label: string;
+  icon?: IconName;
+  title?: string;
+  intro?: string;
+  submit?: string;
+  show?: boolean;
+  fields: FormField[] | (() => FormField[]);
+  /** A returned string is the confirmation; a thrown error stays in the dialog. */
+  run: (values: Record<string, string>) => void | string | Promise<void | string>;
+}
+
 export interface ChipFilter<T> { label: string; of: (row: T) => string }
 
 export interface PageConfig<T> {
@@ -102,6 +115,12 @@ export interface PageConfig<T> {
   dateOf?: (row: T) => string | undefined;
   /** Reloads the records; the header's Refresh button calls it. Without it the button is not shown. */
   onRefresh?: () => void | Promise<void>;
+  /** Which records the "All" tab shows. Defaults to every record. */
+  allMatch?: (row: T) => boolean;
+  /** Tab and search text the page opens with (for links from other pages). */
+  start?: { tab?: string; query?: string };
+  /** Toolbar buttons that open a small form without a record. */
+  toolActions?: ToolAction[];
   /** Prototype `rnote` line above the panels. */
   note?: ReactNode;
   /** Prototype `rgrid` panels (bars, lists). */
