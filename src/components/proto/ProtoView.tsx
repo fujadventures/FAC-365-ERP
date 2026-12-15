@@ -7,7 +7,14 @@ import { useEffect, useRef } from 'react';
  * design is reproduced exactly and cannot leak into (or be broken by) the
  * app's own stylesheets.
  */
-export default function ProtoView({ css, html, label }: { css: string; html: string; label?: string }) {
+export default function ProtoView({ css, html, label, onRoot }: {
+  css: string;
+  html: string;
+  label?: string;
+  /** Runs after the markup is in place (and again when it changes), so a
+   *  dashboard can put live figures into the design's own elements. */
+  onRoot?: (root: ShadowRoot) => void | (() => void);
+}) {
   const host = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -36,6 +43,13 @@ export default function ProtoView({ css, html, label }: { css: string; html: str
       '</style>' +
       '<div class="app"><main>' + html + '</main></div>';
   }, [css, html]);
+
+  useEffect(() => {
+    const root = host.current?.shadowRoot;
+    if (!root || !onRoot) return;
+    const cleanup = onRoot(root);
+    return typeof cleanup === 'function' ? cleanup : undefined;
+  }, [css, html, onRoot]);
 
   return <div ref={host} className="f360-proto-host" role="region" aria-label={label} />;
 }

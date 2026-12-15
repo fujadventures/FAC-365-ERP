@@ -13,6 +13,7 @@ import { useModuleView } from '@/lib/use-module-view';
 
 import FinanceOverview from './FinanceOverview';
 import FinanceDashboard from './finance/FinanceDashboard';
+import FinanceDashboardLive from './finance/FinanceDashboardLive';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import BudgetManagement from './finance/BudgetManagement';
@@ -920,7 +921,26 @@ export default function Finance() {
           {purchaseError && view !== 'purchases' && <p role="alert">{purchaseError}</p>}
           {budgetError && (view === 'budget' || view === 'dashboard') && <p className="fin-note" role="alert">{budgetError}</p>}
           {/* â”€â”€â”€ DASHBOARD â”€â”€â”€ */}
-          {view === 'dashboard' && USE_PROTO_DASHBOARD && <ProtoDashboard module="finance" />}
+          {view === 'dashboard' && USE_PROTO_DASHBOARD && (
+            typeof window !== 'undefined' && window.location.search.includes('legacy')
+              ? <ProtoDashboard module="finance" />
+              : <FinanceDashboardLive year={selectedYear} years={overviewYears} setYear={setOverviewYear}
+                budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
+                pending={register.filter(row => FILTER_STATUSES.pending.includes(row.status)).length}
+                readyToOrder={register.filter(row => FILTER_STATUSES.approved.includes(row.status)).length}
+                links={{
+                  budget: viewHref('budget'), approvals: viewHref('purchases') + '?queue=pending',
+                  ordering: viewHref('purchases') + '?queue=approved', payables: viewHref('payables') + '?tab=aging',
+                  receivables: viewHref('receivables') + '?tab=aging', close: viewHref('statements') + '?tab=periods',
+                  activity: viewHref('activity'), calendar: viewHref('calendar'), settings: viewHref('settings'),
+                  approvalsInbox: viewHref('approvals'),
+                }}
+                onQuickAction={key => {
+                  if (key === 'budget') { window.location.assign(viewHref('budget')); return; }
+                  window.location.assign(viewHref('accounting') + '?tx=' + (key === 'receipt' ? 'receipts' : key === 'payment' ? 'payments' : 'purchase-invoice'));
+                }}
+              />
+          )}
           {view === 'dashboard' && !USE_PROTO_DASHBOARD && (
             <FinanceDashboard year={selectedYear} years={overviewYears} setYear={setOverviewYear}
               budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
