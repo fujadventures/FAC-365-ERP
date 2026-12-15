@@ -30,7 +30,7 @@ const badge = (s: string) => {
 };
 
 /** Parse CSV text into statement lines (date,description,debit,credit,balance,reference). */
-function parseCsv(text: string): { lines: { date: string; description: string; debit: number; credit: number; balance: number; reference: string }[]; error?: string } {
+export function parseCsv(text: string): { lines: { date: string; description: string; debit: number; credit: number; balance: number; reference: string }[]; error?: string } {
   const rows = text.trim().split(/\r?\n/).filter(Boolean);
   if (rows.length < 2) return { lines: [], error: 'CSV needs a header row plus at least one data row' };
   const header = rows[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));

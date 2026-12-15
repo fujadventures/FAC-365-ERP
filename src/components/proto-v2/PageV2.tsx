@@ -696,7 +696,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         )}
 
         <div className="pg2">
-          <span data-count>Showing {filtered.length} of {rows.length}</span>
+          <span data-count>Showing {filtered.length} of {tabCount(tab)}</span>
           <div>
             <button className="btn btn-secondary btn-xs" aria-label="Previous page" disabled><Icon name="left" size={15} /></button>
             <b>1</b>

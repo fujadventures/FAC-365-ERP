@@ -34,6 +34,7 @@ import FinanceBudgetsV2 from '@/components/modules/finance/FinanceBudgetsV2';
 import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2';
 import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
 import FinanceReceivablesV2 from './finance/FinanceReceivablesV2';
+import FinanceBankingV2 from './finance/FinanceBankingV2';
 import FinanceSettingsV2 from '@/components/modules/finance/FinanceSettingsV2';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
@@ -1451,7 +1452,7 @@ export default function Finance() {
               acceptBudget(budget);
               setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
             }} />)}
-          {view === 'banking' && <BankingCenter />}
+          {view === 'banking' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <BankingCenter /> : <FinanceBankingV2 />)}
           {view === 'fixedassets' && <FixedAssetsCenter />}
           {view === 'statements' && <FinancialStatements />}
           </FinanceReportScope>
