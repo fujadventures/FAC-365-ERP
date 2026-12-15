@@ -6,7 +6,7 @@ import {ensureVATStore,vatAudit} from '@/lib/vat-metadata';
 import {buildVAT201} from '@/lib/uae-vat201';
 import {validVATDate} from '@/lib/vat-codes';
 const round=(n:number)=>Math.round(n*100)/100;
-export type VATSettings={legalName:string;trn:string;registrationConfirmed:boolean;periodConfirmed:boolean;periodStart:string;periodEnd:string;dueDate:string;outputAccountId:string;inputAccountId:string;version:number};
+export type VATSettings={legalName:string;trn:string;tradeLicence?:string;address?:string;registrationConfirmed:boolean;periodConfirmed:boolean;periodStart:string;periodEnd:string;dueDate:string;outputAccountId:string;inputAccountId:string;version:number};
 export type VATChecks={sourceDocuments:boolean;customsAndReverseCharge:boolean;adjustments:boolean};
 export type VATPaper={id:string;periodStart:string;periodEnd:string;status:'Draft'|'In Review'|'Approved'|'Filed';version:number;preparedBy:string;approvedBy?:string;filedBy?:string;filingReference?:string;filedDate?:string;notes:string;checks:VATChecks;report:ReturnType<typeof vatReport>;updatedAt:string};
 export function vatSettings(db:Database):VATSettings{
@@ -22,7 +22,7 @@ export function saveVATSettings(db:Database,input:VATSettings,actor:string){
  const accounts=queryAll(db,'chart_of_accounts');
  for(const [id,type] of [[input.inputAccountId,'Asset'],[input.outputAccountId,'Liability']])if(id&&!accounts.some(a=>a.id===id&&a.type===type&&Number(a.isActive)!==0))throw new Error('Choose active VAT input/output ledger accounts of the correct type.');
  if(input.inputAccountId&&input.inputAccountId===input.outputAccountId)throw new Error('Input and output accounts must be different.');
- const next:VATSettings={legalName:input.legalName.trim(),trn:input.trn,registrationConfirmed:input.registrationConfirmed===true,periodConfirmed:input.periodConfirmed===true,periodStart:input.periodStart||'',periodEnd:input.periodEnd||'',dueDate:input.dueDate||'',inputAccountId:input.inputAccountId||'',outputAccountId:input.outputAccountId||'',version:old.version+1};
+ const next:VATSettings={legalName:input.legalName.trim(),trn:input.trn,tradeLicence:String(input.tradeLicence||'').trim(),address:String(input.address||'').trim(),registrationConfirmed:input.registrationConfirmed===true,periodConfirmed:input.periodConfirmed===true,periodStart:input.periodStart||'',periodEnd:input.periodEnd||'',dueDate:input.dueDate||'',inputAccountId:input.inputAccountId||'',outputAccountId:input.outputAccountId||'',version:old.version+1};
  if(!upsert(db,'vat_configuration',{id:'organization',data:JSON.stringify(next)}))throw new Error('Could not save VAT settings.');
  vatAudit(db,actor,'settings','organization','VAT configuration version '+next.version);return next;
 }

@@ -37,6 +37,16 @@ type Inv = { kind: 'invoice' } & Invoice;
 type Rct = { kind: 'receipt' } & Receipt;
 type Cus = { kind: 'customer' } & Customer;
 type Cn = { kind: 'credit' } & CreditNote;
+interface EInvoiceLog { id: string; sourceId: string; kind: string; number: string; status: string; problems: string[]; preparedBy: string; createdAt: string }
+interface EInvoiceFile { fileName: string; xml: string; status: string; problems: string[] }
+
+/** Saves the prepared e-invoice XML to the person's computer. */
+function downloadXml(file: EInvoiceFile) {
+  const url = URL.createObjectURL(new Blob([file.xml], { type: 'application/xml' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = file.fileName; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 type Row = Inv | Rct | Cus | Cn;
 
 const METHODS = ['Bank Transfer', 'Cash', 'Cheque', 'Card'];
@@ -61,6 +71,7 @@ export default function FinanceReceivablesV2() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [credits, setCredits] = useState<CreditNote[]>([]);
+  const [eInvoices, setEInvoices] = useState<EInvoiceLog[]>([]);
   const [aging, setAging] = useState<AgingRow[]>([]);
   const [dunning, setDunning] = useState<DunningRow[]>([]);
   const [banks, setBanks] = useState<BankAccount[]>([]);
@@ -71,7 +82,7 @@ export default function FinanceReceivablesV2() {
 
   const load = useCallback(async () => {
     try {
-      const [c, i, r, cn, ag, dn, bankList] = await Promise.all([
+      const [c, i, r, cn, ag, dn, bankList, einv] = await Promise.all([
         apiJson<Customer[]>('/api/ar/customers'),
         apiJson<Invoice[]>('/api/ar/invoices'),
         apiJson<Receipt[]>('/api/ar/receipts'),
@@ -79,7 +90,9 @@ export default function FinanceReceivablesV2() {
         apiJson<{ aging: AgingRow[] }>('/api/ar/aging').catch(() => ({ aging: [] })),
         apiJson<{ overdue: DunningRow[] }>('/api/ar/dunning').catch(() => ({ overdue: [] })),
         apiJson<BankAccount[]>('/api/bank/accounts').catch(() => []),
+        apiJson<{ log: EInvoiceLog[] }>('/api/ar/e-invoice').catch(() => ({ log: [] })),
       ]);
+      setEInvoices(Array.isArray(einv?.log) ? einv.log : []);
       setCustomers(Array.isArray(c) ? c : []);
       setInvoices(Array.isArray(i) ? i : []);
       setReceipts(Array.isArray(r) ? r : []);
@@ -352,6 +365,26 @@ export default function FinanceReceivablesV2() {
           },
         },
         {
+          label: 'Prepare e-invoice', tone: 'secondary',
+          show: r => canAct && ((r.kind === 'invoice' && [...OPEN, 'Paid'].includes(r.status)) || (r.kind === 'credit' && r.status === 'Posted')),
+          title: 'Prepare the UAE e-invoice',
+          intro: 'Builds the file in the UAE e-invoice format (PINT AE) and downloads it. Nothing is sent: sending needs an accredited service provider, and none is connected yet.',
+          fields: r => {
+            const last = eInvoices.find(e => e.sourceId === r.id);
+            return last ? [{ name: 'last', label: 'Last prepared', kind: 'text', wide: true, value: `${last.createdAt.slice(0, 16).replace('T', ' ')} · ${last.status} · ${last.preparedBy}` }] : [];
+          },
+          submit: 'Prepare and download',
+          keepOpen: true,
+          run: async r => {
+            const file = await apiJson<EInvoiceFile>('/api/ar/e-invoice', { method: 'POST', body: JSON.stringify(r.kind === 'credit' ? { creditNoteId: r.id } : { invoiceId: r.id }) });
+            downloadXml(file);
+            await load();
+            return file.problems.length
+              ? `Downloaded ${file.fileName}. Before a provider can send it: ${file.problems.join(' ')}`
+              : `Downloaded ${file.fileName}. It is ready for your accredited provider; nothing was sent.`;
+          },
+        },
+        {
           label: 'Post credit note', tone: 'primary',
           show: r => canPostCredit && r.kind === 'credit' && r.status === 'Draft' && r.createdBy !== currentUser?.username,
           title: 'Post this credit note?',
@@ -463,6 +496,7 @@ export default function FinanceReceivablesV2() {
           ['Credited', money(creditedOn(r))],
           ['Outstanding', money(balance(r))],
           ['Credit notes', credits.filter(n => n.invoiceId === r.id).map(n => `${n.creditNo} · ${money(n.amount)} · ${n.status}`).join('; ') || '—'],
+          ['E-invoice', eInvoices.find(e => e.sourceId === r.id)?.status || 'Not prepared'],
           ['Status', r.status],
         ];
         if (r.kind === 'receipt') return [
@@ -493,6 +527,7 @@ export default function FinanceReceivablesV2() {
           ['Amount', money(r.amount)],
           ['Reason', r.reason || '—'],
           ['Raised by', r.createdBy || '—'],
+          ['E-invoice', eInvoices.find(e => e.sourceId === r.id)?.status || 'Not prepared'],
           ['Status', r.status],
         ];
       },
@@ -530,7 +565,7 @@ export default function FinanceReceivablesV2() {
         },
       },
     };
-  }, [aging, banks, canAct, canPostCredit, credits, currentUser?.username, customers, dunning, invoices, load]);
+  }, [aging, banks, canAct, canPostCredit, credits, currentUser?.username, customers, dunning, eInvoices, invoices, load]);
 
   return (
     <ProtoV2 label="Finance receivables">

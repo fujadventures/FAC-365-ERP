@@ -103,6 +103,8 @@ export default function FinanceVATV2() {
     const settingsFields = (): FormField[] => !s || !data ? [] : [
       { name: 'legalName', label: 'Legal organisation name', kind: 'text', required: true, wide: true, value: s.legalName },
       { name: 'trn', label: 'VAT TRN', kind: 'text', required: true, value: s.trn, hint: 'Verify against the registration certificate; this screen does not check FTA registration.' },
+      { name: 'tradeLicence', label: 'Trade licence number', kind: 'text', value: s.tradeLicence || '', hint: 'Printed on e-invoices as the legal registration.' },
+      { name: 'address', label: 'Registered address', kind: 'text', wide: true, value: s.address || '' },
       { name: 'periodStart', label: 'Assigned period start', kind: 'date', value: s.periodStart },
       { name: 'periodEnd', label: 'Assigned period end', kind: 'date', value: s.periodEnd },
       { name: 'dueDate', label: 'Assigned due date', kind: 'date', value: s.dueDate },
@@ -336,7 +338,7 @@ export default function FinanceVATV2() {
             if (!s || !data) return;
             const find = (label: string) => data.accounts.find(a => accountLabel(a) === label)?.id || '';
             await post({ action: 'settings', data: {
-              ...s, legalName: v.legalName, trn: (v.trn || '').trim(), periodStart: v.periodStart || '', periodEnd: v.periodEnd || '', dueDate: v.dueDate || '',
+              ...s, legalName: v.legalName, trn: (v.trn || '').trim(), tradeLicence: (v.tradeLicence || '').trim(), address: (v.address || '').trim(), periodStart: v.periodStart || '', periodEnd: v.periodEnd || '', dueDate: v.dueDate || '',
               outputAccountId: find(v.outputAccountId), inputAccountId: find(v.inputAccountId),
               registrationConfirmed: v.registrationConfirmed === 'Checked', periodConfirmed: v.periodConfirmed === 'Checked',
             } });
