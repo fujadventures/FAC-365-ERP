@@ -168,7 +168,7 @@ export default function FinanceBankingV2() {
         <BarsPanel title="Ledger balance by account" sub="AED thousands" icon="bank"
           items={accounts.length ? accounts.map(a => ({ label: a.name, value: Math.round((balanceOf(a) ?? 0) / 1000), tone: (a.glAccountId ? 'in' : 'at') as Tone })) : [{ label: 'No bank accounts yet', value: 0 }]} />
       ),
-      flow: ['Statement to reconcile', 'Statement reconciled'],
+      flowFor: r => r.kind === 'statement' ? ['Statement to reconcile', 'Statement reconciled'] : undefined,
       rowNotes: r => {
         if (r.kind === 'account' && !r.glAccountId) return [{ text: 'Link this account to an asset ledger account before matching its statements.', tone: 'at' as Tone }];
         if (r.kind === 'statement' && recons[r.id]?.needsLedgerAccount) return [{ text: 'Link this bank account to an asset ledger account before matching.', tone: 'at' as Tone }];

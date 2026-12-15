@@ -43,6 +43,7 @@ import LPOSystem from '@/components/modules/LPOSystem';
 import Procurement from '@/components/modules/Procurement';
 import Accounting from '@/components/modules/Accounting';
 import VATCompliance from '@/components/modules/VATCompliance';
+import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
 import PayablesCenter from '@/components/modules/PayablesCenter';
 import BankingCenter from '@/components/modules/BankingCenter';
@@ -1442,7 +1443,7 @@ export default function Finance() {
             ? <Procurement embedded />
             : <FinanceProcurementV2 />)}
           {view === 'accounting' && <Accounting embedded />}
-          {view === 'vat' && <VATCompliance embedded />}
+          {view === 'vat' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <VATCompliance embedded /> : <FinanceVATV2 />)}
           {view === 'receivables' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ReceivablesCenter /> : <FinanceReceivablesV2 />)}
           {view === 'payables' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {

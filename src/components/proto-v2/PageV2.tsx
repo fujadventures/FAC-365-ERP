@@ -717,15 +717,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               <button className="xb" aria-label="Close" onClick={() => setOpenId(null)}><Icon name="x" size={18} /></button>
             </header>
 
-            {config.flow?.length ? (
+            {(() => { const flow = config.flowFor ? config.flowFor(open) : config.flow; return flow?.length ? (
               <ol className="wfs">
-                {config.flow.map((stage, i) => {
-                  const at = config.flow?.indexOf(stageText(open)) ?? -1;
+                {flow.map((stage, i) => {
+                  const at = flow.indexOf(stageText(open));
                   const cls = at < 0 ? '' : i < at ? 'done' : i === at ? 'cur' : '';
                   return <li key={stage} className={cls}><i>{cls === 'done' ? '✓' : i + 1}</i>{stage}</li>;
                 })}
               </ol>
-            ) : null}
+            ) : null; })()}
 
             <div className="tabs2 dtabs" role="tablist">
               <button className={drawerTab === 'd' ? 'on' : ''} onClick={() => setDrawerTab('d')}>Details</button>

@@ -264,7 +264,7 @@ export default function FinanceReceivablesV2() {
           </>
         );
       },
-      flow: ['Draft', 'Sent', 'Part paid', 'Paid'],
+      flowFor: r => r.kind === 'invoice' ? ['Draft', 'Sent', 'Part paid', 'Paid'] : undefined,
       rowNotes: r => {
         if (r.kind === 'credit') return [{ text: 'This credit note is recorded as a draft. Applying it to the invoice balance and the VAT return is not built yet.', tone: 'at' as Tone }];
         if (r.kind === 'invoice' && isOverdue(r)) {

@@ -129,6 +129,8 @@ export interface PageConfig<T> {
   statusTone?: Record<string, Tone>;
   /** Approval stages shown in the drawer. */
   flow?: string[];
+  /** Per-row stages, for pages that list more than one kind of record. Overrides `flow`. */
+  flowFor?: (row: T) => string[] | undefined;
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string; onOpen?: () => void }[];
