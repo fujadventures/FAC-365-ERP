@@ -44,6 +44,7 @@ import Procurement from '@/components/modules/Procurement';
 import Accounting from '@/components/modules/Accounting';
 import VATCompliance from '@/components/modules/VATCompliance';
 import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
+import FinanceLedgerV2 from '@/components/modules/finance/FinanceLedgerV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
 import PayablesCenter from '@/components/modules/PayablesCenter';
 import BankingCenter from '@/components/modules/BankingCenter';
@@ -1442,7 +1443,7 @@ export default function Finance() {
           {view === 'procurement' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <Procurement embedded />
             : <FinanceProcurementV2 />)}
-          {view === 'accounting' && <Accounting embedded />}
+          {view === 'accounting' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <Accounting embedded /> : <FinanceLedgerV2 />)}
           {view === 'vat' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <VATCompliance embedded /> : <FinanceVATV2 />)}
           {view === 'receivables' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ReceivablesCenter /> : <FinanceReceivablesV2 />)}
           {view === 'payables' && (typeof window !== 'undefined' && window.location.search.includes('legacy')

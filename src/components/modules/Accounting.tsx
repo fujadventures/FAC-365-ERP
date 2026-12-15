@@ -22,7 +22,7 @@ import PageActionBar, { ActionSearch } from '@/components/ui/PageActionBar';
 import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
 import { filterByQuery } from '@/lib/search-filter';
 
-interface COAAccount {
+export interface COAAccount {
   id: string;
   code: string;
   name: string;
@@ -49,7 +49,7 @@ interface COAAccount {
   ledgerCount?: number;
 }
 
-interface JournalLine {
+export interface JournalLine {
   accountId: string;
   accountCode: string;
   accountName: string;
@@ -58,7 +58,7 @@ interface JournalLine {
   description: string;
 }
 
-interface JournalEntry {
+export interface JournalEntry {
   id: string;
   entryNo?: string;
   voucherKind?: import('@/lib/document-number').FacVoucherKind;
@@ -81,7 +81,7 @@ interface JournalEntry {
   attachments: Attachment[];
 }
 
-interface FiscalYear {
+export interface FiscalYear {
   id: string;
   name: string;
   startDate: string;
@@ -94,11 +94,11 @@ const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const today = () => new Date().toISOString().slice(0, 10);
 const stamp = (value?: string) => value ? value.replace('T', ' ').slice(0, 16) : '—';
 
-type VoucherKind = 'receipts' | 'payments' | 'purchase-invoice' | 'sales-invoice' | 'journal' | 'contra';
+export type VoucherKind = 'receipts' | 'payments' | 'purchase-invoice' | 'sales-invoice' | 'journal' | 'contra';
 
-const voucherNumber = (entry: JournalEntry) => isFacDocumentNumber(entry.entryNo) ? entry.entryNo : entry.reference || 'Draft';
+export const voucherNumber = (entry: JournalEntry) => isFacDocumentNumber(entry.entryNo) ? entry.entryNo : entry.reference || 'Draft';
 
-const VOUCHERS: { id: VoucherKind; label: string; prefix: string; addLabel: string; icon: typeof Receipt }[] = [
+export const VOUCHERS: { id: VoucherKind; label: string; prefix: string; addLabel: string; icon: typeof Receipt }[] = [
   { id: 'receipts', label: 'Receipts', prefix: 'REC', addLabel: 'New Receipt', icon: Receipt },
   { id: 'payments', label: 'Payments', prefix: 'PAY', addLabel: 'New Payment', icon: CreditCard },
   { id: 'purchase-invoice', label: 'Purchase Invoice', prefix: 'PINV', addLabel: 'New Purchase Invoice', icon: ShoppingCart },
@@ -109,7 +109,7 @@ const VOUCHERS: { id: VoucherKind; label: string; prefix: string; addLabel: stri
 
 /** Vouchers are classified by their reference prefix, so one ledger stays the source of truth.
  *  Older records whose reference lost its prefix are inferred from their postings. */
-const voucherKindOf = (entry: { reference?: string; entryNo?: string; voucherKind?: VoucherKind; lines?: JournalLine[] }): VoucherKind => {
+export const voucherKindOf = (entry: { reference?: string; entryNo?: string; voucherKind?: VoucherKind; lines?: JournalLine[] }): VoucherKind => {
   const kind = entry.voucherKind || voucherKindFromReference(entry.entryNo) || voucherKindFromReference(entry.reference);
   if (kind) return kind;
 
@@ -138,9 +138,9 @@ const voucherKindOf = (entry: { reference?: string; entryNo?: string; voucherKin
   return 'journal';
 };
 
-const LS_JOURNALS = 'acc_journals_v1';
+export const LS_JOURNALS = 'acc_journals_v1';
 
-const load = <T,>(key: string, fallback: T): T => {
+export const load = <T,>(key: string, fallback: T): T => {
   if (typeof window === 'undefined') return fallback;
   try { const d = localStorage.getItem(key); return d ? JSON.parse(d) : fallback; } catch { return fallback; }
 };
@@ -149,6 +149,78 @@ const load = <T,>(key: string, fallback: T): T => {
 const fc = (n: number) => 'AED ' + n.toLocaleString('en-AE');
 
 
+
+/** Shapes the shared ledger API rows for the Accounting screens (old and new design). */
+export function mapLedgerData(
+  coa: ChartOfAccount[], ledgerRows: Ledger[],
+  entries: (Omit<JournalEntry, 'lines' | 'attachments'> & { lines: string | JournalLine[]; attachments?: string | Attachment[] })[],
+  trialBalance: { rows: TrialBalanceRow[] },
+) {
+  const balances = new Map(trialBalance.rows.map(row => [row.accountId,
+    row.type === 'Asset' || row.type === 'Expense' ? row.debit - row.credit : row.credit - row.debit]));
+  const childIds = new Set(coa.map(account => account.parentId).filter(Boolean) as string[]);
+  const mappedCoa = coa.map(account => ({
+    ...account, nameAr: account.nameAr || '', category: account.description || '',
+    parentId: account.parentId || null,
+    usageType: (account.usageType || 'Posting') as COAAccount['usageType'],
+    balance: 0, active: Number(account.isActive ?? 1) !== 0,
+    archived: Number(account.isActive ?? 1) === 0, createdBy: account.createdBy || '',
+    created: account.createdAt || '', modified: account.updatedAt || '',
+    hasChildren: childIds.has(account.id),
+    isGroup: account.usageType === 'Group' || childIds.has(account.id),
+  }));
+
+  /* Older databases may not have ledgers yet: derive them from posting
+     chart accounts so the screen stays usable until the server back-fill. */
+  const ledgerSource: Ledger[] = ledgerRows.length
+    ? ledgerRows
+    : mappedCoa.filter(account => !account.isGroup).map(account => ({
+      id: account.id, code: account.code, name: account.name, nameAr: account.nameAr,
+      type: account.type, chartOfAccountId: account.id, currency: account.currency || 'AED',
+      description: account.category, openingBalance: account.openingBalance || 0,
+      isActive: account.active, createdBy: account.createdBy,
+      createdAt: account.created, updatedAt: account.modified,
+    }));
+
+  const ledgerCounts = new Map<string, number>();
+  for (const ledger of ledgerSource) {
+    const key = ledger.chartOfAccountId || '';
+    ledgerCounts.set(key, (ledgerCounts.get(key) || 0) + 1);
+  }
+  const chartAccounts: COAAccount[] = mappedCoa.map(account => ({ ...account, ledgerCount: ledgerCounts.get(account.id) || 0 }));
+
+  const accounts: COAAccount[] = ledgerSource.map(ledger => {
+    const chart = mappedCoa.find(account => account.id === ledger.chartOfAccountId);
+    return {
+      ...ledger,
+      nameAr: ledger.nameAr || '', category: ledger.description || '',
+      parentId: null, usageType: 'Posting', hasChildren: false, isGroup: false,
+      balance: balances.get(ledger.id) ?? 0,
+      active: Number(ledger.isActive ?? 1) !== 0,
+      archived: Number(ledger.isActive ?? 1) === 0,
+      createdBy: ledger.createdBy || '', created: ledger.createdAt || '', modified: ledger.updatedAt || '',
+      chartOfAccountId: ledger.chartOfAccountId || '',
+      chartOfAccountCode: chart?.code || '',
+      chartOfAccountName: chart?.name || '',
+    };
+  });
+  const journals: JournalEntry[] = entries.map(entry => {
+    const lines: JournalLine[] = typeof entry.lines === 'string' ? JSON.parse(entry.lines) : entry.lines;
+    return {
+      ...entry,
+      lines: lines.map(line => {
+        const account = ledgerSource.find(item => item.id === line.accountId || item.code === line.accountId);
+        return {
+          ...line,
+          accountCode: line.accountCode || account?.code || line.accountId || '',
+          accountName: line.accountName || account?.name || '',
+        };
+      }),
+      attachments: typeof entry.attachments === 'string' ? JSON.parse(entry.attachments) : entry.attachments || [],
+    };
+  });
+  return { chartAccounts, accounts, journals };
+}
 
 export default function Accounting({ embedded = false }: { embedded?: boolean }) {
   const { currentUser } = useERP();
@@ -192,69 +264,10 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
       apiJson<{ rows: TrialBalanceRow[] }>('/api/accounting?action=trial-balance'),
       apiJson<FiscalYear[]>('/api/finance/periods'),
     ]);
-    const balances = new Map(trialBalance.rows.map(row => [row.accountId,
-      row.type === 'Asset' || row.type === 'Expense' ? row.debit - row.credit : row.credit - row.debit]));
-    const childIds = new Set(coa.map(account => account.parentId).filter(Boolean) as string[]);
-    const mappedCoa = coa.map(account => ({
-      ...account, nameAr: account.nameAr || '', category: account.description || '',
-      parentId: account.parentId || null,
-      usageType: (account.usageType || 'Posting') as COAAccount['usageType'],
-      balance: 0, active: Number(account.isActive ?? 1) !== 0,
-      archived: Number(account.isActive ?? 1) === 0, createdBy: account.createdBy || '',
-      created: account.createdAt || '', modified: account.updatedAt || '',
-      hasChildren: childIds.has(account.id),
-      isGroup: account.usageType === 'Group' || childIds.has(account.id),
-    }));
-
-    /* Older databases may not have ledgers yet: derive them from posting
-       chart accounts so the screen stays usable until the server back-fill. */
-    const ledgerSource: Ledger[] = ledgerRows.length
-      ? ledgerRows
-      : mappedCoa.filter(account => !account.isGroup).map(account => ({
-        id: account.id, code: account.code, name: account.name, nameAr: account.nameAr,
-        type: account.type, chartOfAccountId: account.id, currency: account.currency || 'AED',
-        description: account.category, openingBalance: account.openingBalance || 0,
-        isActive: account.active, createdBy: account.createdBy,
-        createdAt: account.created, updatedAt: account.modified,
-      }));
-
-    const ledgerCounts = new Map<string, number>();
-    for (const ledger of ledgerSource) {
-      const key = ledger.chartOfAccountId || '';
-      ledgerCounts.set(key, (ledgerCounts.get(key) || 0) + 1);
-    }
-    setChartAccounts(mappedCoa.map(account => ({ ...account, ledgerCount: ledgerCounts.get(account.id) || 0 })));
-
-    setAccounts(ledgerSource.map(ledger => {
-      const chart = mappedCoa.find(account => account.id === ledger.chartOfAccountId);
-      return {
-        ...ledger,
-        nameAr: ledger.nameAr || '', category: ledger.description || '',
-        parentId: null, usageType: 'Posting', hasChildren: false, isGroup: false,
-        balance: balances.get(ledger.id) ?? 0,
-        active: Number(ledger.isActive ?? 1) !== 0,
-        archived: Number(ledger.isActive ?? 1) === 0,
-        createdBy: ledger.createdBy || '', created: ledger.createdAt || '', modified: ledger.updatedAt || '',
-        chartOfAccountId: ledger.chartOfAccountId || '',
-        chartOfAccountCode: chart?.code || '',
-        chartOfAccountName: chart?.name || '',
-      };
-    }));
-    setJournals(entries.map(entry => {
-      const lines: JournalLine[] = typeof entry.lines === 'string' ? JSON.parse(entry.lines) : entry.lines;
-      return {
-        ...entry,
-        lines: lines.map(line => {
-          const account = ledgerSource.find(item => item.id === line.accountId || item.code === line.accountId);
-          return {
-            ...line,
-            accountCode: line.accountCode || account?.code || line.accountId || '',
-            accountName: line.accountName || account?.name || '',
-          };
-        }),
-        attachments: typeof entry.attachments === 'string' ? JSON.parse(entry.attachments) : entry.attachments || [],
-      };
-    }));
+    const mapped = mapLedgerData(coa, ledgerRows, entries, trialBalance);
+    setChartAccounts(mapped.chartAccounts);
+    setAccounts(mapped.accounts);
+    setJournals(mapped.journals);
     setFiscalYears(fiscalPeriods);
     setLedgerReady(true);
   }, []);
@@ -1067,7 +1080,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
 
 /* ─── ACCOUNT FORM ─── */
 /* ─── VOUCHER FORM (receipts, payments, invoices, contra) ─── */
-function VoucherForm({ kind, accounts, canPost, busy, error, onSave, onClose }: {
+export function VoucherForm({ kind, accounts, canPost, busy, error, onSave, onClose }: {
   kind: Exclude<VoucherKind, 'journal'>;
   accounts: COAAccount[];
   canPost: boolean;
@@ -1382,7 +1395,7 @@ function VoucherForm({ kind, accounts, canPost, busy, error, onSave, onClose }: 
   );
 }
 
-function AccountForm({ editAcct, accounts, chartAccounts = [], context = 'coa', busy = false, error = '', onSave, onClose }: {
+export function AccountForm({ editAcct, accounts, chartAccounts = [], context = 'coa', busy = false, error = '', onSave, onClose }: {
   editAcct?: COAAccount | null; accounts: COAAccount[]; chartAccounts?: COAAccount[];
   context?: 'coa' | 'ledger'; busy?: boolean; error?: string;
   onSave: (a: COAAccount) => void; onClose: () => void;
@@ -1566,7 +1579,7 @@ function AccountForm({ editAcct, accounts, chartAccounts = [], context = 'coa', 
 }
 
 /* ─── LEDGER ACCOUNT DETAILS ─── */
-function AccountDetails({ account, accounts, canManage, onEdit, onClose }: {
+export function AccountDetails({ account, accounts, canManage, onEdit, onClose }: {
   account: COAAccount; accounts: COAAccount[]; canManage: boolean; onEdit: () => void; onClose: () => void;
 }) {
   const parent = accounts.find(item => item.id === account.parentId);
@@ -1621,7 +1634,7 @@ function AccountDetails({ account, accounts, canManage, onEdit, onClose }: {
 }
 
 /* ─── JOURNAL FORM ─── */
-function JournalForm({ editJ, accounts, busy, error, onSave, onClose }: { editJ?: JournalEntry | null; accounts: COAAccount[]; busy: boolean; error: string; onSave: (j: JournalEntry) => void; onClose: () => void }) {
+export function JournalForm({ editJ, accounts, busy, error, onSave, onClose }: { editJ?: JournalEntry | null; accounts: COAAccount[]; busy: boolean; error: string; onSave: (j: JournalEntry) => void; onClose: () => void }) {
   const { currentUser } = useERP();
   const [journalId] = useState(() => editJ?.id || `JN-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
   const [date, setDate] = useState(editJ?.date || today());
