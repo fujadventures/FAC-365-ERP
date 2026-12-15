@@ -46,6 +46,7 @@ import VATCompliance from '@/components/modules/VATCompliance';
 import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
 import FinanceStatementsV2 from '@/components/modules/finance/FinanceStatementsV2';
 import FinancePettyCashV2 from '@/components/modules/finance/FinancePettyCashV2';
+import FinanceProjectBudgetsV2 from '@/components/modules/finance/FinanceProjectBudgetsV2';
 import FinanceFixedAssetsV2 from '@/components/modules/finance/FinanceFixedAssetsV2';
 import FinanceLedgerV2 from '@/components/modules/finance/FinanceLedgerV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
@@ -1459,7 +1460,7 @@ export default function Finance() {
           {view === 'event-finance' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <EventFinance /> : <FinanceEventFinanceV2 />)}
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
-          {view === 'project-budgets' && <ProjectFinanceQueue />}
+          {view === 'project-budgets' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ProjectFinanceQueue /> : <FinanceProjectBudgetsV2 />)}
           {/* Rebuilt Requests page (prototype-v2 layout, real records).
               The old three-dashboard screen stays reachable at ?legacy. */}
           {view === 'finreq' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
