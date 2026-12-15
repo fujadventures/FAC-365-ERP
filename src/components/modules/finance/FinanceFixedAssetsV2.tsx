@@ -364,7 +364,7 @@ export default function FinanceFixedAssetsV2() {
           label: 'Edit asset', tone: 'secondary', show: r => r.kind === 'asset' && r.status !== 'Disposed',
           title: 'Edit this asset',
           intro: financeManager
-            ? 'Cost, life and method can change only while no depreciation has been posted on the asset. GL accounts that are empty can always be filled.'
+            ? 'Cost, life, method and GL accounts can change only while no depreciation has been posted on the asset. After that, only empty GL accounts can be filled.'
             : 'You can change the description, place and custodian. A Finance manager sets the GL accounts and the cost.',
           fields: r => {
             if (r.kind !== 'asset') return [];
@@ -374,29 +374,35 @@ export default function FinanceFixedAssetsV2() {
               { name: 'name', label: 'Name', kind: 'text', required: true, value: r.name },
               { name: 'category', label: 'Category', kind: 'text', value: r.category },
               { name: 'costCenter', label: 'Cost centre', kind: 'text', value: r.costCenter },
-              ...(financeManager ? [
+              ...(financeManager && !(Number(r.accumulatedDepreciation) > 0) ? [
                 { name: 'purchaseDate', label: 'Purchase date', kind: 'date' as const, value: r.purchaseDate },
                 { name: 'purchaseCost', label: 'Cost (AED)', kind: 'number' as const, value: String(r.purchaseCost) },
                 { name: 'salvageValue', label: 'Salvage value (AED)', kind: 'number' as const, value: String(r.salvageValue) },
                 { name: 'usefulLife', label: 'Useful life (years)', kind: 'number' as const, value: String(r.usefulLife) },
                 { name: 'depreciationMethod', label: 'Method', kind: 'select' as const, options: ['Straight line', 'Declining balance'], value: r.depreciationMethod === 'DecliningBalance' ? 'Declining balance' : 'Straight line' },
-                ...withValue(glField('glAssetAccountId', 'GL asset account', 'Asset'), current(r.glAssetAccountId)),
-                ...withValue(glField('glDepreciationAccountId', 'GL depreciation expense account', 'Expense'), current(r.glDepreciationAccountId)),
-                ...withValue(glField('glAccumDepAccountId', 'GL accumulated depreciation account', 'Asset'), current(r.glAccumDepAccountId)),
               ] : []),
+              // Once depreciation is posted, only the empty GL accounts can still be filled.
+              ...(financeManager ? ([
+                ['glAssetAccountId', 'GL asset account', 'Asset'],
+                ['glDepreciationAccountId', 'GL depreciation expense account', 'Expense'],
+                ['glAccumDepAccountId', 'GL accumulated depreciation account', 'Asset'],
+              ] as const).filter(([key]) => !(Number(r.accumulatedDepreciation) > 0) || !r[key])
+                .flatMap(([key, label, type]) => withValue(glField(key, label, type), current(r[key]))) : []),
             ];
           },
           submit: 'Save changes',
           run: async (r, v) => {
             if (r.kind !== 'asset') return;
             const body: Record<string, unknown> = { id: r.id, name: (v.name || '').trim(), category: v.category || '', costCenter: v.costCenter || '' };
-            if (financeManager) {
+            if (financeManager && !(Number(r.accumulatedDepreciation) > 0)) {
               const changed = (key: keyof Asset, value: unknown) => { if (String(value ?? '') !== String(r[key] ?? '')) body[key] = value; };
               changed('purchaseDate', v.purchaseDate);
               changed('purchaseCost', Number(v.purchaseCost));
               changed('salvageValue', Number(v.salvageValue));
               changed('usefulLife', Number(v.usefulLife));
               changed('depreciationMethod', v.depreciationMethod === 'Declining balance' ? 'DecliningBalance' : 'StraightLine');
+            }
+            if (financeManager) {
               for (const key of ['glAssetAccountId', 'glDepreciationAccountId', 'glAccumDepAccountId'] as const) {
                 const id = glId(v[key]);
                 if (id && id !== r[key]) body[key] = id;
