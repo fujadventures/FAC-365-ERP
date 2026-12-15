@@ -1,5 +1,6 @@
 import { rows, num, str, newId, today, findAccountByCode, postingLedgers, postJournalEntry, GL_DEFAULTS, type SqlJsDatabase } from '@/lib/finance-store';
 import { isFinancePostingLocked } from '@/lib/finance-close';
+import { creditedFor } from '@/lib/credit-note-posting';
 
 /** Caller owns the SQL transaction. Failures must roll back receipt, allocation and journal together. */
 export function allocateCustomerReceipt(db: SqlJsDatabase, receiptId: string, invoiceId: string, amount: number, user: string, allocationId = newId('ALLOC')) {
@@ -16,7 +17,7 @@ export function allocateCustomerReceipt(db: SqlJsDatabase, receiptId: string, in
   }
   if (!['Sent', 'Partial', 'Overdue'].includes(str(invoice.status))) throw new Error('Only posted, unpaid invoices can receive allocations.');
   const allocated = allocations.filter(a => a.receiptId === receiptId).reduce((s, a) => s + num(a.amount), 0);
-  const paid = allocations.filter(a => a.invoiceId === invoiceId).reduce((s, a) => s + num(a.amount), 0);
+  const paid = allocations.filter(a => a.invoiceId === invoiceId).reduce((s, a) => s + num(a.amount), 0) + creditedFor(db, invoiceId);
   if (!Number.isFinite(amount) || amount <= 0 || amount > num(receipt.amount) - allocated + 0.001 || amount > num(invoice.totalAmount) - paid + 0.001) throw new Error('Allocation exceeds the available receipt or invoice balance.');
   const date = str(receipt.date) || today();
   if (isFinancePostingLocked(db, date)) throw new Error('Posting date is in a locked fiscal period.');

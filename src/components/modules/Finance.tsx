@@ -13,6 +13,7 @@ import { useModuleView } from '@/lib/use-module-view';
 
 import FinanceOverview from './FinanceOverview';
 import FinanceDashboard from './finance/FinanceDashboard';
+import FinanceDashboardLive from './finance/FinanceDashboardLive';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import BudgetManagement from './finance/BudgetManagement';
@@ -33,6 +34,9 @@ import FinanceProcurementV2 from '@/components/modules/finance/FinanceProcuremen
 import FinanceBudgetsV2 from '@/components/modules/finance/FinanceBudgetsV2';
 import FinanceSuppliersV2 from '@/components/modules/finance/FinanceSuppliersV2';
 import FinancePayablesV2 from '@/components/modules/finance/FinancePayablesV2';
+import FinanceReceivablesV2 from './finance/FinanceReceivablesV2';
+import FinanceBankingV2 from './finance/FinanceBankingV2';
+import FinanceEventFinanceV2 from './finance/FinanceEventFinanceV2';
 import FinanceSettingsV2 from '@/components/modules/finance/FinanceSettingsV2';
 import { ReasonDialog } from '@/components/ui/ReasonDialog';
 import LPOManagementSystem from '@/components/modules/LPOManagementSystem';
@@ -40,6 +44,12 @@ import LPOSystem from '@/components/modules/LPOSystem';
 import Procurement from '@/components/modules/Procurement';
 import Accounting from '@/components/modules/Accounting';
 import VATCompliance from '@/components/modules/VATCompliance';
+import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
+import FinanceStatementsV2 from '@/components/modules/finance/FinanceStatementsV2';
+import FinancePettyCashV2 from '@/components/modules/finance/FinancePettyCashV2';
+import FinanceProjectBudgetsV2 from '@/components/modules/finance/FinanceProjectBudgetsV2';
+import FinanceFixedAssetsV2 from '@/components/modules/finance/FinanceFixedAssetsV2';
+import FinanceLedgerV2 from '@/components/modules/finance/FinanceLedgerV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
 import PayablesCenter from '@/components/modules/PayablesCenter';
 import BankingCenter from '@/components/modules/BankingCenter';
@@ -545,6 +555,10 @@ export default function Finance() {
     ? visibleBudgets.map(budget => ({ department: budget.department, budget }))
     : [...visibleBudgets.map(budget=>({department:budget.department,budget})), ...ORG_DEPARTMENTS_FINANCE.filter(department=>!visibleBudgets.some(b=>b.department===department)).map(department=>({department,budget:undefined}))];
   const utilPct = totalBudget > 0 ? Math.round((totalUsed / totalBudget) * 100) : 0;
+  const printBudgetOverview = () => printContent('Budget Overview — All Departments',
+    `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
+    <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
+    <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`);
   const historyRows = budgetDeptFilter ? budgetHistory.filter(h => h.department === budgetDeptFilter) : budgetHistory;
   const historyAllocated = historyRows.reduce((s, h) => s + (h.action === 'Allocation' || h.action === 'Adjustment' ? h.amount : 0), 0);
   const historyDeducted = historyRows.reduce((s, h) => s + (h.action === 'Deduction' ? h.amount : h.actualAmount ?? 0), 0);
@@ -907,7 +921,26 @@ export default function Finance() {
           {purchaseError && view !== 'purchases' && <p role="alert">{purchaseError}</p>}
           {budgetError && (view === 'budget' || view === 'dashboard') && <p className="fin-note" role="alert">{budgetError}</p>}
           {/* â”€â”€â”€ DASHBOARD â”€â”€â”€ */}
-          {view === 'dashboard' && USE_PROTO_DASHBOARD && <ProtoDashboard module="finance" />}
+          {view === 'dashboard' && USE_PROTO_DASHBOARD && (
+            typeof window !== 'undefined' && window.location.search.includes('legacy')
+              ? <ProtoDashboard module="finance" />
+              : <FinanceDashboardLive year={selectedYear} years={overviewYears} setYear={setOverviewYear}
+                budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
+                pending={register.filter(row => FILTER_STATUSES.pending.includes(row.status)).length}
+                readyToOrder={register.filter(row => FILTER_STATUSES.approved.includes(row.status)).length}
+                links={{
+                  budget: viewHref('budget'), approvals: viewHref('purchases') + '?queue=pending',
+                  ordering: viewHref('purchases') + '?queue=approved', payables: viewHref('payables') + '?tab=aging',
+                  receivables: viewHref('receivables') + '?tab=aging', close: viewHref('statements') + '?tab=periods',
+                  activity: viewHref('activity'), calendar: viewHref('calendar'), settings: viewHref('settings'),
+                  approvalsInbox: viewHref('approvals'),
+                }}
+                onQuickAction={key => {
+                  if (key === 'budget') { window.location.assign(viewHref('budget')); return; }
+                  window.location.assign(viewHref('accounting') + '?tx=' + (key === 'receipt' ? 'receipts' : key === 'payment' ? 'payments' : 'purchase-invoice'));
+                }}
+              />
+          )}
           {view === 'dashboard' && !USE_PROTO_DASHBOARD && (
             <FinanceDashboard year={selectedYear} years={overviewYears} setYear={setOverviewYear}
               budgets={overviewBudgets} canViewFinance={isFinanceAdmin || canProcessPurchase(currentUser)} today={overviewDate}
@@ -934,15 +967,24 @@ export default function Finance() {
                 canManage={isFinanceAdmin}
                 onCreate={() => { setEditId(null); setShowForm('budget'); }}
               />
-              : <FinanceBudgetsV2 />
+              : <FinanceBudgetsV2
+                budgets={visibleBudgets}
+                history={budgetHistory}
+                canManage={isFinanceAdmin}
+                canApprove={isManager}
+                onCreate={() => { setEditId(null); setBudgetFormDept(''); setShowForm('budget'); }}
+                onEdit={b => { setEditId(b.id); setBudgetFormDept(''); setShowForm('budget'); }}
+                onApprove={b => { const budget = budgets.find(x => x.id === b.id); if (budget) void decideBudget(budget, 'approve'); }}
+                onReturn={b => { const budget = budgets.find(x => x.id === b.id); if (budget) setBudgetDecision(budget); }}
+                onDelete={b => { void saveBudget(null, b.id); }}
+                onPrint={printBudgetOverview}
+                onBudgetsChanged={list => list.forEach(b => acceptBudget(b))}
+              />
           )}
           {(view as string) === 'budget-legacy' && (
             <>
               <FinHead title="Budgets">
-                <Button type="button" variant="outline-premium" size="sm" onClick={() => printContent('Budget Overview — All Departments',
-                  `<table><thead><tr><th>Department</th><th>Allocated</th><th>Spent</th><th>Available</th><th>Committed</th><th>Utilization</th></tr></thead>
-                  <tbody>${budgetRows.map(({ department, budget }) => { const f = funds(budget); return `<tr><td>${department}</td><td>${formatCurrency(f.allocated)}</td><td>${formatCurrency(f.used)}</td><td>${formatCurrency(f.available)}</td><td>${formatCurrency(f.committed)}</td><td>${f.allocated > 0 ? Math.round(f.used / f.allocated * 100) : 0}%</td></tr>`; }).join('')}</tbody></table>
-                  <div class="section"><h3>Summary</h3><p>Total Allocated: ${formatCurrency(totalBudget)} · Total Spent: ${formatCurrency(totalUsed)} · Total Available: ${formatCurrency(totalRemaining)} · Committed: ${formatCurrency(totalPending)}</p></div>`)}>
+                <Button type="button" variant="outline-premium" size="sm" onClick={printBudgetOverview}>
                   Print
                 </Button>
                 {isFinanceAdmin && <Button variant="primary" onClick={() => { setEditId(null); setShowForm('budget'); }}>+ Create Budget</Button>}
@@ -1224,7 +1266,34 @@ export default function Finance() {
           )}
 
           {/* â”€â”€â”€ PETTY CASH â”€â”€â”€ */}
-          {view === 'pettycash' && (
+          {view === 'pettycash' && !(typeof window !== 'undefined' && window.location.search.includes('legacy')) && (
+            <FinancePettyCashV2
+              entries={pettyCashHistory}
+              openingBalance={pettyLedger.openingBalance}
+              balance={pettyLedger.balance}
+              loadError={pettyLoadError}
+              legacy={legacyPetty}
+              recons={pettyRecons}
+              canApprove={canApprovePetty}
+              canTopUp={isFinanceAdmin}
+              startTab={queue === 'expenses' ? 'Expenses' : undefined}
+              startQuery={selectedDate || undefined}
+              onReload={reloadPetty}
+              onApproved={async entry => {
+                const budgetRows = await apiJson<Record<string, unknown>[]>('/api/data?table=finance_budgets');
+                setBudgets(budgetRows.filter(r => !r.isDeleted).map(budgetCodec.fromRow));
+                addActivity('Budget', `Petty cash approved: ${entry.description}`, entry.department || 'Finance', entry.amount, `Approved by ${currentUser?.name || ''}`);
+              }}
+              onSaved={async () => {
+                const budgetRows = await apiJson<Record<string, unknown>[]>('/api/data?table=finance_budgets');
+                setBudgets(budgetRows.filter(r => !r.isDeleted).map(budgetCodec.fromRow));
+                window.dispatchEvent(new Event('finance-records-changed'));
+              }}
+              onSignOff={signOffMonth}
+              onReopen={reopenMonth}
+            />
+          )}
+          {view === 'pettycash' && typeof window !== 'undefined' && window.location.search.includes('legacy') && (
             <>
               <>{pettyLoadError&&<p role="alert">{pettyLoadError}</p>}
               {!!legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id)).length&&<details><summary>Older browser cash records — retain for reconciliation</summary><p>These recovery records have not been posted again or discarded. Reconcile them against your ledger and opening balance before recording adjustments.</p><DataTable ownDownloads title="Petty cash browser recovery" columns={[{key:'date',label:'Date'},{key:'type',label:'Type'},{key:'description',label:'Description'},{key:'amount',label:'Amount',numeric:true}]} rows={legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id))}/></details>}<p className="fin-sub">Balance and voucher movements come from the Petty Cash ledger (1050).</p></><FinHead title="Petty Cash" count={pettyRows.length}>
@@ -1409,10 +1478,10 @@ export default function Finance() {
               />
             </>
           )}
-          {view === 'event-finance' && <EventFinance />}
+          {view === 'event-finance' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <EventFinance /> : <FinanceEventFinanceV2 />)}
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
-          {view === 'project-budgets' && <ProjectFinanceQueue />}
+          {view === 'project-budgets' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ProjectFinanceQueue /> : <FinanceProjectBudgetsV2 />)}
           {/* Rebuilt Requests page (prototype-v2 layout, real records).
               The old three-dashboard screen stays reachable at ?legacy. */}
           {view === 'finreq' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
@@ -1426,18 +1495,21 @@ export default function Finance() {
           {view === 'procurement' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <Procurement embedded />
             : <FinanceProcurementV2 />)}
-          {view === 'accounting' && <Accounting embedded />}
-          {view === 'vat' && <VATCompliance embedded />}
-          {view === 'receivables' && <ReceivablesCenter />}
+          {view === 'accounting' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <Accounting embedded /> : <FinanceLedgerV2 />)}
+          {view === 'vat' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <VATCompliance embedded /> : <FinanceVATV2 />)}
+          {view === 'receivables' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <ReceivablesCenter /> : <FinanceReceivablesV2 />)}
           {view === 'payables' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <PayablesCenter currentUser={{ username: currentUser?.username, role: currentUser?.role, dept: currentUser?.dept }} onBudgetPosted={(budget, commitment) => {
               acceptBudget(budget);
               setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
             }} />
-            : <FinancePayablesV2 />)}
-          {view === 'banking' && <BankingCenter />}
-          {view === 'fixedassets' && <FixedAssetsCenter />}
-          {view === 'statements' && <FinancialStatements />}
+            : <FinancePayablesV2 onBudgetPosted={(budget, commitment) => {
+              acceptBudget(budget);
+              setBudgetHistory(current => [commitment, ...current.filter(entry => entry.id !== commitment.id)]);
+            }} />)}
+          {view === 'banking' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <BankingCenter /> : <FinanceBankingV2 />)}
+          {view === 'fixedassets' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <FixedAssetsCenter /> : <FinanceFixedAssetsV2 />)}
+          {view === 'statements' && (typeof window !== 'undefined' && window.location.search.includes('legacy') ? <FinancialStatements /> : <FinanceStatementsV2 />)}
           </FinanceReportScope>
       </div>
 

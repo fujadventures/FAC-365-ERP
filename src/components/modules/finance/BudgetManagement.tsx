@@ -133,7 +133,7 @@ export default function BudgetManagement({ budgets, year, canManage, onCreate, o
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="fip-btn" disabled title="No extra filters on this register">Filters</button>
             <button type="button" className="fip-btn" onClick={() => window.print()}>Export</button>
-            <button type="button" className="fip-btn" disabled title="Budget transfers are not wired yet">Budget transfers</button>
+            <a className="fip-btn" href="/finance/budget" title="Transfers are asked for and approved on the Budgets page">Budget transfers</a>
             {canManage && onCreate && <button type="button" className="fip-btn fip-btn-p" onClick={onCreate}>+ Create Budget</button>}
           </div>
         </div>

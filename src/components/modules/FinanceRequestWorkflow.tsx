@@ -17,9 +17,9 @@ import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons'
 import RequestBudgetPicker, { BudgetChoiceSummary, type RequestBudgetChoice } from '@/components/modules/RequestBudgetChoice';
 import { nextFacRequestNo } from '@/lib/request-number';
 
-type ReqType = 'purchase-requisition' | 'lpo' | 'supplier-invoice' | 'petty-cash' | 'payment-request' | 'asset-purchase' | 'service-purchase' | 'other';
+export type ReqType = 'purchase-requisition' | 'lpo' | 'supplier-invoice' | 'petty-cash' | 'payment-request' | 'asset-purchase' | 'service-purchase' | 'other';
 
-type WfStatus =
+export type WfStatus =
   | 'Draft' | 'Submitted' | 'Assigned' | 'Under Finance Review'
   | 'Returned for Correction' | 'Pending Manager Approval'
   | 'Approved' | 'Rejected' | 'Returned by Manager'
@@ -30,7 +30,7 @@ type WfStatus =
 interface AuditEntry { action: string; user: string; userName: string; date: string; details: string; }
 interface WfComment { id: string; user: string; userName: string; date: string; text: string; }
 
-interface FinWfRequest {
+export interface FinWfRequest {
   budgetChoice?: RequestBudgetChoice;
   id: string; type: ReqType; title: string; description: string; purpose: string;
   requiredDate: string; status: WfStatus; submittedBy: string; submittedName: string;
@@ -54,7 +54,7 @@ interface FinWfRequest {
   history: AuditEntry[]; comments: WfComment[]; attachments: Attachment[]; lastUpdated: string;
 }
 
-const REQ_TYPES: { id: ReqType; label: string }[] = [
+export const REQ_TYPES: { id: ReqType; label: string }[] = [
   { id: 'purchase-requisition', label: 'Purchase Requisition' },
   { id: 'lpo', label: 'Local Purchase Order (LPO)' },
   { id: 'supplier-invoice', label: 'Supplier Invoice' },
@@ -67,7 +67,7 @@ const REQ_TYPES: { id: ReqType; label: string }[] = [
 
 const REQ_TYPES_NEEDING_LPO: ReqType[] = ['purchase-requisition', 'asset-purchase', 'service-purchase', 'lpo', 'other'];
 const needsLPO = (t: ReqType) => REQ_TYPES_NEEDING_LPO.includes(t);
-const MANAGER_USERNAME = 'omar.zain';
+export const MANAGER_USERNAME = 'omar.zain';
 
 type Dashboard = 'employee' | 'finance' | 'manager';
 
@@ -151,7 +151,7 @@ const approvalChip = (v: FinWfRequest['managerApproval']) => v === 'Pending'
 
 const dash = (v: unknown) => v ? String(v) : <span className="fin-muted">—</span>;
 
-const INITIAL_REQ: Omit<FinWfRequest, 'id' | 'date' | 'lastUpdated' | 'history'> = {
+export const INITIAL_REQ: Omit<FinWfRequest, 'id' | 'date' | 'lastUpdated' | 'history'> = {
   type: 'purchase-requisition', title: '', description: '', purpose: '', requiredDate: '',
   status: 'Draft', submittedBy: '', submittedName: '', dept: '', priority: 'Medium',
   vendorName: '', estimatedAmount: 0,

@@ -1,3 +1,4 @@
+import { postedCreditsByInvoice } from '@/lib/credit-note-posting';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
     const k = str(a.invoiceId);
     allocMap.set(k, (allocMap.get(k) || 0) + num(a.amount));
   }
+  for (const [k, credit] of postedCreditsByInvoice(db)) allocMap.set(k, (allocMap.get(k) || 0) + credit);
   const letters = rows<DunningLetterRow>(db, 'dunning_letters');
   const letterCount = new Map<string, number>();
   for (const l of letters) {

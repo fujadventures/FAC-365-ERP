@@ -12,7 +12,7 @@ export const endpoint = '/api/finance/event-finance';
 const currency = new Intl.NumberFormat('en-AE', { style: 'currency', currency: 'AED' });
 const format = (amount: number) => currency.format(amount);
 
-interface EventRow {
+export interface EventRow {
   id: string; title: string; coordinator: string; date: string; status: string; totals: EventFinanceTotals;
   settlement?: EventSettlement;
   /** What the Finance queue is filed by. */
@@ -21,7 +21,7 @@ interface EventRow {
 }
 
 /** The queues Finance works, in the order a desk takes them. */
-const QUEUES = [
+export const QUEUES = [
   { id: 'all', label: 'All events', test: () => true },
   { id: 'review', label: 'Awaiting Finance review',
     test: (e: EventRow) => e.approvalStage === 'Finance Review' && !e.allocationStatus },
