@@ -978,6 +978,7 @@ export default function Finance() {
                 onReturn={b => { const budget = budgets.find(x => x.id === b.id); if (budget) setBudgetDecision(budget); }}
                 onDelete={b => { void saveBudget(null, b.id); }}
                 onPrint={printBudgetOverview}
+                onBudgetsChanged={list => list.forEach(b => acceptBudget(b))}
               />
           )}
           {(view as string) === 'budget-legacy' && (

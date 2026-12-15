@@ -6,6 +6,7 @@ import { isFinanceManager, isFinanceOperator, isMainManager, money } from '@/lib
 import { isHrAdmin } from '@/lib/hr-roles';
 import { canApproveDepartmentWorkflow, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 import { isFinanceStaff } from '@/lib/finance-access';
+import { listBudgetTransfers } from '@/lib/budget-transfers';
 import { budgetCodec, pettyCodec } from '@/lib/finance-datasets';
 
 /**
@@ -190,6 +191,19 @@ export async function GET(req: NextRequest) {
         amount: budget.totalAllocated, status: 'Awaiting Finance manager approval',
       });
       item.preparedByMe = me(budget.createdBy);
+      items.push(item);
+    }
+  }
+
+  /* Budget transfers: money moves once a Finance manager who did not ask approves. */
+  if (financeDecider) {
+    for (const transfer of listBudgetTransfers(db)) {
+      if (transfer.status !== 'Pending') continue;
+      const item = row('Finance', 'Budget transfer', { id: transfer.transferNo || transfer.id, createdBy: transfer.requestedBy, createdDate: transfer.requestedAt }, '/finance/budget' + q(transfer.fromDept), {
+        title: `${short(transfer.fromDept)} to ${short(transfer.toDept)} · ${short(transfer.reason)}`,
+        amount: transfer.amount, status: 'Awaiting Finance manager approval',
+      });
+      item.preparedByMe = me(transfer.requestedBy);
       items.push(item);
     }
   }

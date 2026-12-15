@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { apiJson } from '@/lib/api-client';
 import { useERP } from '@/context/ERPContext';
 import { useFinanceWorkflow } from '@/lib/use-finance-workflow';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
@@ -79,6 +80,15 @@ export default function AdminMyBudgetV2() {
   const { currentUser, deptBudgets } = useERP();
   const { rows, setRows, error } = useFinanceWorkflow<Req>('requests', 'fin_wf_reqs_v2');
   const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance' || currentUser?.dept === 'Administration';
+
+  /* Budget transfers (ENT-02): the manager asks here; a Finance manager approves in Finance › Budgets. */
+  type Target = { id: string; department: string; description: string; fiscalYear: number; own: boolean; free: number | null };
+  const [targets, setTargets] = useState<Target[]>([]);
+  useEffect(() => {
+    apiJson<Target[]>('/api/finance/budgets/transfers?budgets=1').then(setTargets).catch(() => setTargets([]));
+  }, []);
+  const canTransfer = currentUser?.role === 'Super Admin' || (String(currentUser?.role || '').toLowerCase() === 'manager' && currentUser?.dept === 'Administration');
+  const targetLabel = (t: Target) => `${t.department}${t.description ? ' · ' + t.description : ''} · ${t.fiscalYear} · ${t.id.slice(-6)}`;
 
   const year = new Date().getFullYear();
   const budgets = (deptBudgets || []).filter(b =>
@@ -189,13 +199,29 @@ export default function AdminMyBudgetV2() {
         run: r => setStatus(r, 'Rejected', 'Rejected'),
       },
     ],
-    extraButtons: [
-      {
-        label: 'Ask for a transfer',
-        icon: 'refresh',
-        disabledReason: 'Budget transfers are done in Finance › Budgets. This page links there once the transfer screen is connected.',
+    toolActions: [{
+      label: 'Ask for a transfer',
+      icon: 'refresh',
+      show: canTransfer && targets.some(t => t.own && t.department.toLowerCase() === 'administration'),
+      title: 'Ask Finance to move budget money',
+      intro: 'Moves money from an Administration budget to another budget. A Finance manager approves it before anything moves.',
+      fields: () => {
+        const own = targets.filter(t => t.own && t.department.toLowerCase() === 'administration');
+        return [
+          { name: 'from', label: 'From budget', kind: 'select', required: true, wide: true, options: own.map(targetLabel), value: own[0] ? targetLabel(own[0]) : '', hint: own[0]?.free != null ? `Free to move on the first one: AED ${Math.round(own[0].free).toLocaleString('en-US')}` : undefined },
+          { name: 'to', label: 'To budget', kind: 'select', required: true, wide: true, options: targets.map(targetLabel) },
+          { name: 'amount', label: 'Amount (AED)', kind: 'money', required: true },
+          { name: 'reason', label: 'Reason', kind: 'textarea', required: true, wide: true },
+        ];
       },
-    ],
+      submit: 'Send to Finance',
+      run: async v => {
+        const from = targets.find(t => targetLabel(t) === v.from), to = targets.find(t => targetLabel(t) === v.to);
+        if (!from || !to) throw new Error('Choose both budgets.');
+        await apiJson('/api/finance/budgets/transfers', { method: 'POST', body: JSON.stringify({ action: 'request', fromBudgetId: from.id, toBudgetId: to.id, amount: Number(v.amount), reason: v.reason || '' }) });
+        return 'Transfer sent to Finance for approval';
+      },
+    }],
     history: r => (r.history || []).map(h => ({ title: h.action, meta: `${h.userName || 'System'} · ${h.date}` })),
     documents: r => (r.attachments || []).map(a => ({ name: a.name, meta: 'Uploaded with the request', href: a.data })),
     comments: r => (r.comments || []).map(c => ({ who: c.userName, when: c.date, text: c.text })),
@@ -247,7 +273,7 @@ export default function AdminMyBudgetV2() {
         }, ...list]);
       },
     },
-  }), [budgets, canAct, currentUser, mine, rows, setRows, waiting.length, allocated, spent, committed, left, nearLimit, year]);
+  }), [budgets, canAct, canTransfer, currentUser, mine, rows, setRows, targets, waiting.length, allocated, spent, committed, left, nearLimit, year]);
 
   return (
     <ProtoV2 label="Administration budget">
