@@ -190,6 +190,9 @@ export const reconCodec: DatasetCodec<PettyCashReconciliation> = {
     signedOffBy: r.signedOffBy ?? '',
     signedOffDate: r.signedOffDate ?? '',
     notes: r.notes ?? '',
+    // A month signed off again after a reopen reuses its id, so the row has
+    // to clear the reopen's tombstone or it stays hidden after a reload.
+    isDeleted: 0,
   }),
   fromRow: raw => ({
     id: str(raw.id),

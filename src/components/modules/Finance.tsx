@@ -45,6 +45,7 @@ import Accounting from '@/components/modules/Accounting';
 import VATCompliance from '@/components/modules/VATCompliance';
 import FinanceVATV2 from '@/components/modules/finance/FinanceVATV2';
 import FinanceStatementsV2 from '@/components/modules/finance/FinanceStatementsV2';
+import FinancePettyCashV2 from '@/components/modules/finance/FinancePettyCashV2';
 import FinanceFixedAssetsV2 from '@/components/modules/finance/FinanceFixedAssetsV2';
 import FinanceLedgerV2 from '@/components/modules/finance/FinanceLedgerV2';
 import ReceivablesCenter from '@/components/modules/ReceivablesCenter';
@@ -1243,7 +1244,34 @@ export default function Finance() {
           )}
 
           {/* â”€â”€â”€ PETTY CASH â”€â”€â”€ */}
-          {view === 'pettycash' && (
+          {view === 'pettycash' && !(typeof window !== 'undefined' && window.location.search.includes('legacy')) && (
+            <FinancePettyCashV2
+              entries={pettyCashHistory}
+              openingBalance={pettyLedger.openingBalance}
+              balance={pettyLedger.balance}
+              loadError={pettyLoadError}
+              legacy={legacyPetty}
+              recons={pettyRecons}
+              canApprove={canApprovePetty}
+              canTopUp={isFinanceAdmin}
+              startTab={queue === 'expenses' ? 'Expenses' : undefined}
+              startQuery={selectedDate || undefined}
+              onReload={reloadPetty}
+              onApproved={async entry => {
+                const budgetRows = await apiJson<Record<string, unknown>[]>('/api/data?table=finance_budgets');
+                setBudgets(budgetRows.filter(r => !r.isDeleted).map(budgetCodec.fromRow));
+                addActivity('Budget', `Petty cash approved: ${entry.description}`, entry.department || 'Finance', entry.amount, `Approved by ${currentUser?.name || ''}`);
+              }}
+              onSaved={async () => {
+                const budgetRows = await apiJson<Record<string, unknown>[]>('/api/data?table=finance_budgets');
+                setBudgets(budgetRows.filter(r => !r.isDeleted).map(budgetCodec.fromRow));
+                window.dispatchEvent(new Event('finance-records-changed'));
+              }}
+              onSignOff={signOffMonth}
+              onReopen={reopenMonth}
+            />
+          )}
+          {view === 'pettycash' && typeof window !== 'undefined' && window.location.search.includes('legacy') && (
             <>
               <>{pettyLoadError&&<p role="alert">{pettyLoadError}</p>}
               {!!legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id)).length&&<details><summary>Older browser cash records — retain for reconciliation</summary><p>These recovery records have not been posted again or discarded. Reconcile them against your ledger and opening balance before recording adjustments.</p><DataTable ownDownloads title="Petty cash browser recovery" columns={[{key:'date',label:'Date'},{key:'type',label:'Type'},{key:'description',label:'Description'},{key:'amount',label:'Amount',numeric:true}]} rows={legacyPetty.filter(e=>!pettyCashHistory.some(r=>r.id===e.id))}/></details>}<p className="fin-sub">Balance and voucher movements come from the Petty Cash ledger (1050).</p></><FinHead title="Petty Cash" count={pettyRows.length}>
