@@ -7,6 +7,7 @@
 import { EventOverviewFinanceCards } from '../EventFinance';
 import { EVENT_MILESTONE_TEMPLATE, eventMilestoneDate } from '@/lib/event-workflow';
 import { apiFetch } from '@/lib/api-client';
+import { compactTileValue } from '@/components/proto-v2/PageV2';
 import React, { useMemo, useState } from 'react';
 import {
   useEvents, EvBadge, RecordForm, Modal, Toolbar, Kpi, EmptyRow, Panel, useDecision, eventStageName,
@@ -337,12 +338,6 @@ export default function AllEventsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Full event lifecycle — create, approve, plan, execute and close. {pendingApprovalCount > 0 ? `${pendingApprovalCount} awaiting approval.` : 'No events awaiting approval.'}</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('events', rows, r => ({
-              Reference: r.eventNo, Title: r.title, Type: r.type, Status: r.status,
-              Approval: r.approvalStatus, Start: r.startDate, End: r.endDate, Venue: r.venue,
-              Manager: r.eventManager, Budget: r.budget, Dept: r.dept,
-            }))}>Export CSV</button>
           {ctx.isEventsAdmin && !ctx.selectedEventId && <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({})}>+ New Event</button>}
         </div>
       </div>
@@ -357,7 +352,7 @@ export default function AllEventsView() {
         <Kpi label="Active / upcoming" value={active.length} />
         <Kpi label="Awaiting approval" value={pendingApprovalCount} warn={pendingApprovalCount > 0} onClick={() => ctx.goto('approvals')} />
         <Kpi label="Starting in 30 days" value={next30.length} />
-        <Kpi label="Active budget" value={formatMoney(totalBudget)} />
+        <Kpi label="Active budget" value={compactTileValue(formatMoney(totalBudget))} />
       </div>
 
       <Toolbar>

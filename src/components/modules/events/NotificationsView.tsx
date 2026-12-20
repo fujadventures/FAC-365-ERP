@@ -111,11 +111,6 @@ export default function NotificationsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>In-app alerts for approvals, finance, safety and operational events.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-notifications', rows, n => ({
-              Category: n.category, Title: n.title, Message: n.message, 'Addressed to': n.recipient || n.recipientRole || '',
-              Priority: n.priority, Record: n.recordRef, Type: n.recordType, Read: Number(n.read) ? 'Yes' : 'No', Date: n.createdDate,
-            }))}>Export CSV</button>
           <button className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)' }} onClick={markAllRead}>Mark all read</button>
         </div>
       </div>

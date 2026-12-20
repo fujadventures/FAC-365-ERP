@@ -121,13 +121,6 @@ export default function TasksView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Work breakdown, deadlines and the operational run sheet of the event day.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv(tab === 'tasks' ? 'event-tasks' : 'event-run-sheets',
-              (tab === 'tasks' ? rows : sheetRows) as unknown as Record<string, unknown>[], (r: Record<string, unknown>): Record<string, string | number> => {
-                if (tab === 'tasks') { const t = r as unknown as EventTask; return { Event: eventTitle(t.eventId), Task: t.title, Assignee: t.assignee, Team: t.team, Due: t.dueDate, Status: t.status, Progress: t.progress }; }
-                const s = r as unknown as EventRunSheet;
-                return { Event: eventTitle(s.eventId), Date: s.date, Start: s.startTime, End: s.endTime, Activity: s.activity, Location: s.location, Responsible: s.responsible, Status: s.status, Version: s.version };
-              })}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'tasks'
               ? setEditingTask({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', status: 'Not Started', priority: 'Medium', progress: 0, startDate: today() })

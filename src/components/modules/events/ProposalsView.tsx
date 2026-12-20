@@ -120,10 +120,6 @@ export default function ProposalsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Proposal pipeline — draft, submit for approval and transition into planning.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-proposals', proposals, r => ({
-            Reference: r.eventNo, Title: r.title, Type: r.type, Stage: r.status, Approval: r.approvalStatus,
-            Date: r.startDate, Budget: r.budget, Owner: r.eventManager, Dept: r.dept,
-          }))}>Export CSV</button>
           {ctx.isEventsAdmin && <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({})}>+ New Proposal</button>}
         </div>
       </div>

@@ -95,7 +95,6 @@ export default function VendorsView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Vendors · marketing supplier directory · spending derived from expenses</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-vendors', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Vendors exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={openCreate}>+ Add Vendor</button>
         </div>
       </div>

@@ -643,7 +643,7 @@ export default function StrategyPlatform() {
     };
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div className="section-label" style={{ margin: 0 }}>Strategic Goals ({items.length})</div>
+        <div className="section-label" style={{ margin: 0 }}>All goals ({items.length})</div>
         <div style={{ display: 'flex', gap: 6 }}>
           <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterS} onChange={e => setFilterS(e.target.value)}><option value="">All Status</option><option>Not Started</option><option>In Progress</option><option>Completed</option><option>On Hold</option></select>
           <Button variant="primary" onClick={() => { setFormFile(null); setF({ title: '', description: '', owner: currentUser?.name || '', ownerDept: currentUser?.dept || '', departmentId: '', startDate: today(), endDate: '', status: 'Not Started', priority: 'Medium', progress: 0, alignment: '', weight: 20 } as any); setShowF('goal'); setEditId(null); }}>+ New Goal</Button>
@@ -717,7 +717,7 @@ export default function StrategyPlatform() {
     };
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 6 }}>
-        <div className="section-label" style={{ margin: 0 }}>Strategic Initiatives ({items.length})</div>
+        <div className="section-label" style={{ margin: 0 }}>All initiatives ({items.length})</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={goalFilter} onChange={e => setGoalFilter(e.target.value)}>
             <option value="">All Goals</option>
@@ -1277,7 +1277,7 @@ export default function StrategyPlatform() {
     const subProcesses = ['Sub-Process A', 'Sub-Process B', 'Sub-Process C'];
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div className="section-label" style={{ margin: 0 }}>Processes & Services ({processes.length})</div>
+        <div className="section-label" style={{ margin: 0 }}>All processes ({processes.length})</div>
         <Button variant="primary" onClick={() => { setFormFile(null); setF({ name: '', dept: currentUser?.dept || '', owner: currentUser?.name || '', desc: '', inputs: '', outputs: '', status: 'Draft', efficiency: 0, sla: 0, slaCompliance: 0, cycleTime: 0 }); setShowF('proc'); setEditId(null); }}>+ New Process</Button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
@@ -1729,7 +1729,7 @@ export default function StrategyPlatform() {
     };
     if (showFacKpi) return <div><BackButton label="Back to Reports" onClick={() => setShowFacKpi(false)} /><KPIReport employees={employees} /></div>;
     return <div style={{ fontFamily: FONT }}>
-      <PageActionBar title="Reports & Analytics">
+      <PageActionBar title="Downloads">
         
         <div style={{ display: 'flex', gap: 6 }}>
           <Button size="sm" variant="primary" onClick={() => genCSV('goals', ['Title', 'Status', 'Progress', 'Weight'], goals.map(g => [g.title, g.status, String(g.progress), String((g as any).weight || 20)]))}>Export Goals CSV</Button>
@@ -2694,7 +2694,7 @@ export default function StrategyPlatform() {
         <span key="p" style={{ fontWeight: 700, color: avg >= 70 ? BRAND.green : avg >= 40 ? BRAND.amber : BRAND.crimson }}>{avg}%</span>];
     });
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 10 }}>Unit Goals ({depts.length} units)</div>
+      <div className="section-label" style={{ marginBottom: 10 }}>By unit ({depts.length})</div>
       {goals.length === 0
         ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No goals yet. Add them under Strategic Goals and assign a department owner.</div>
         : <><Tbl h={['Unit / Department', 'Goals', 'Completed', 'At Risk', 'Avg Progress']} rows={rows} />
@@ -2724,10 +2724,6 @@ export default function StrategyPlatform() {
       ];
     });
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 4 }}>Linkage Dashboard</div>
-      <p style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 0, marginBottom: 12 }}>
-        How every strategic goal connects to its initiatives, KPIs and owning units.
-      </p>
       {goals.length === 0
         ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No goals to link yet.</div>
         : <Tbl h={['Strategic Goal', 'Initiatives', 'KPIs', 'Units', 'Progress']} rows={rows} />}
@@ -2749,7 +2745,7 @@ export default function StrategyPlatform() {
       return Array.from(map, ([name, v]) => ({ name, ...v }));
     }, []);
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 10 }}>Services ({services.length})</div>
+      <div className="section-label" style={{ marginBottom: 10 }}>All services ({services.length})</div>
       {services.length === 0
         ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No services defined.</div>
         : <Tbl h={['Service', 'Owning Unit', 'Sub-services', 'Achievement']}
@@ -2770,7 +2766,7 @@ export default function StrategyPlatform() {
     const list = showAll ? all : mine;
     return <div style={{ fontFamily: FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-        <div className="section-label" style={{ margin: 0 }}>{showAll ? 'All Requests' : 'My Requests'} ({list.length})</div>
+        <div className="section-label" style={{ margin: 0 }}>{showAll ? 'All requests' : 'Requests I raised'} ({list.length})</div>
         <Button size="sm" variant="ghost"
           onClick={() => setShowAll(v => !v)}>{showAll ? 'Show mine' : 'Show all'}</Button>
       </div>
@@ -2794,7 +2790,7 @@ export default function StrategyPlatform() {
       return { e, ownedKpis, avg, ownedGoals, band, color };
     }).sort((a, b) => b.avg - a.avg);
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 10 }}>Individual Performance Evaluation ({people.length} employees)</div>
+      <div className="section-label" style={{ marginBottom: 10 }}>Employees ({people.length})</div>
       <Tbl h={['Employee', 'Department', 'Role', 'Goals', 'KPIs', 'Avg Achievement', 'Rating']}
         rows={people.map(p => [
           <span key="n" style={{ fontWeight: 600 }}>{p.e.name}</span>,
@@ -2830,10 +2826,6 @@ export default function StrategyPlatform() {
       URL.revokeObjectURL(a.href);
     };
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 4 }}>Approved Templates</div>
-      <p style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 0, marginBottom: 12 }}>
-        The current version of every approved template; everyone reads, the strategy team uploads new versions and keeps the history.
-      </p>
       {sections.map(section => <div key={section.title} className="card" style={{ padding: 14, marginBottom: 14 }}>
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>{section.title}</div>
         <Tbl h={['Template', 'Version', 'Approved by', 'Approved on', 'Notes', 'Action']}

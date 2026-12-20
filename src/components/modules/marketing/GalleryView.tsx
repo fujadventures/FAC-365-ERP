@@ -117,7 +117,6 @@ export default function GalleryView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Gallery & Media · {m.media.filter(x => !x.archived).length} active assets</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-media', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Media list exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={openUpload}>Upload Media</button>
         </div>
       </div>

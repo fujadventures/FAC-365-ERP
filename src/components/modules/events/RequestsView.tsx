@@ -159,11 +159,6 @@ export default function RequestsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Department intake requests. Approved requests convert into the event portfolio.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-requests', rows, r => ({
-            Reference: r.requestNo, Title: r.title, Requester: r.requestedBy, Department: r.dept,
-            PreferredDate: r.preferredDate, Attendees: r.expectedAttendees, Budget: r.estimatedBudget,
-            Priority: r.priority, Status: r.status, Decision: r.decision,
-          }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({ requestedBy: ctx.currentUser?.name || '', dept: ctx.currentUser?.dept || '' })}>+ New Request</button>
         </div>
       </div>

@@ -84,11 +84,6 @@ export default function LogisticsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Deliveries, transport, site access and setup scheduling.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-logistics', rows, l => ({
-              Ref: l.logisticsNo, Event: l.eventTitle, Type: l.type, Description: l.description,
-              Date: l.scheduledDate, Time: l.scheduledTime, Contact: l.contactPerson, Phone: l.contactPhone, Status: l.status,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', type: 'Delivery', status: 'Planned', scheduledDate: today() })}>+ New Entry</button>
         </div>
       </div>

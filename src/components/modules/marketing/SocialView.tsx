@@ -188,7 +188,6 @@ export default function SocialView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Social Media · {totalP} posts</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('social-posts', POST_CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Posts exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={() => openCreate()}>+ New Post</button>
         </div>
       </div>

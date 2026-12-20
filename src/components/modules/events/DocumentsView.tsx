@@ -130,11 +130,6 @@ export default function DocumentsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Central event document library with versioning, expiry and approval status.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-documents', rows, d => ({
-              Ref: d.documentNo, Name: d.name, Event: d.eventTitle, Category: d.category,
-              Version: d.version, Size: d.fileSize, Approval: d.approvalStatus, Expiry: d.expiryDate, UploadedBy: d.uploadedBy,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={openNew}>+ Upload Document</button>
         </div>
       </div>

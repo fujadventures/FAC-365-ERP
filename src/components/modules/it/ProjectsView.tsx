@@ -107,11 +107,6 @@ export default function ProjectsView(): React.ReactElement {
           </select>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-sm" onClick={() => it.exportCsv('it-projects', filtered, p => ({
-            Code: p.code || p.id, Name: p.name, PM: p.pm, Status: p.status, Priority: p.priority,
-            Risk: p.riskLevel, Start: p.startDate, End: p.endDate,
-            ApprovedBudget: projectFinancials(p).approved, Actual: projectFinancials(p).actual, Progress: `${p.progress || 0}%`,
-          }))}>⇩ Export</button>
           <button className="btn-primary" onClick={() => setShowForm(true)}>+ New IT Project</button>
         </div>
       </div>

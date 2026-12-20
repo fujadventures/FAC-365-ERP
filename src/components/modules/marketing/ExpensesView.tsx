@@ -194,7 +194,6 @@ export default function ExpensesView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Expenses · paid status is only set through manual finance confirmation</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-expenses', CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Expenses exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={openCreate}>+ Submit Expense</button>
         </div>
       </div>

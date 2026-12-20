@@ -135,12 +135,6 @@ export default function ProcurementView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Purchase requests, budget checks and PO references. Finance remains the system of record for LPOs.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-purchase-requests', rows, p => ({
-              Ref: p.prNo, Event: p.eventTitle, Description: p.description, Category: p.category,
-              EstimatedCost: p.estimatedCost, BudgetAvailable: p.budgetAvailable, Status: p.status,
-              RequestedBy: p.requestedBy, PO: p.poRef, ApprovedBy: p.approvedBy,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', category: BUDGET_CATEGORIES[0], status: 'Draft', requestedBy: ctx.currentUser?.name || '' })}>+ New Request</button>
         </div>

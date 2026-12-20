@@ -263,7 +263,7 @@ body:not(.dark) #app #sidebar.department-shell.sand-shell .sand-depts-head:hover
   display: flex; gap: 2px; padding: 3px; margin-bottom: 6px; border-radius: 12px; background: rgba(118, 112, 96, .10);
 }
 #app #sidebar.department-shell.sand-shell .g-seg-tab {
-  flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 4px;
+  flex: 1 1 auto; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 0 4px;
   border: 0; border-radius: 9px; background: transparent; color: #5E5A50; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 #app #sidebar.department-shell.sand-shell .g-seg-tab small { font-size: 12px; font-weight: 600; color: #6E6A60; }

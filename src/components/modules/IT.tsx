@@ -186,23 +186,7 @@ export default function IT() {
     <ItContext.Provider value={icontext}>
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, height: 'auto' }}>
         <ModuleHeader moduleId="it" title={view === 'dashboard' ? undefined : (VIEWS.find(v => v.id === view)?.label)} />
-        {!(view === 'dashboard' && USE_PROTO_DASHBOARD) && (group && group.views.length > 1 || isItAdmin) && (
-          <nav className="fac-action-bar" aria-label="IT workspace views" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            {group?.views.filter(item => group.views.length > 1 && !['settings', 'responsibilities'].includes(item) && (item !== 'notifications' || isItAdmin)).map(item => (
-              <a key={item} className={view === item ? 'btn-sm btn-primary' : 'btn-sm btn-outline'} aria-current={view === item ? 'page' : undefined} href={viewHref(item)}
-                onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigateTo(viewHref(item)); } }}>
-                {VIEWS.find(option => option.id === item)?.label}
-              </a>
-            ))}
-            {isItAdmin && <details style={{ marginInlineStart: 'auto' }}>
-              <summary>Manage IT</summary>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <a href={viewHref('settings')}>Settings</a>
-                <a href={viewHref('responsibilities')}>Responsibilities</a>
-              </div>
-            </details>}
-          </nav>
-        )}
+        {/* IT pages are listed one per link in the sidebar (Dec 2026); the page no longer repeats them in a tab bar. */}
 
         <div className="fac-workspace-columns" style={{ display: 'flex', flex: 1, minHeight: 0 }}>
 

@@ -85,10 +85,6 @@ function AppsSection(): React.ReactElement {
           </select>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-sm" onClick={() => it.exportCsv('it-applications', filtered, a => ({
-            appNo: a.appNo, Name: a.name, Type: a.appType, Owner: a.businessOwner, Host: a.hosting,
-            Criticality: a.criticality, Status: a.serviceStatus, ContractExpiry: a.contractExpiry,
-          }))}>⇩ Export</button>
           {it.isItAdmin && <button className="btn-primary" onClick={() => setShowForm(true)}>+ Register Application</button>}
         </div>
       </div>

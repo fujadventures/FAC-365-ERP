@@ -160,7 +160,6 @@ export default function BudgetView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Budget · FY {m.settings.fiscalYear} · Available = Approved − Committed − Actual</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-budgets', CSV_COLS, listing.map(b => ({ ...b, ...en(b) })) as unknown as Record<string, unknown>[]); m.toast('Budget list exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={openCreate}>+ Request Budget</button>
         </div>
       </div>

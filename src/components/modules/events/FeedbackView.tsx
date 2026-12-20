@@ -155,17 +155,6 @@ export default function FeedbackView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Post-event feedback, satisfaction analytics and formal evaluation sign-off.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => tab === 'feedback'
-              ? ctx.exportCsv('event-feedback', rows, f => ({
-                  Ref: f.feedbackNo, Event: f.eventTitle, Type: f.type, Respondent: f.respondentName,
-                  Rating: f.rating, Comments: f.comments, Date: f.createdDate,
-                }))
-              : ctx.exportCsv('event-evaluations', evalRows, e => ({
-                  Ref: e.evaluationNo, Event: e.eventTitle, AttendancePct: e.attendanceVsRegistration,
-                  BudgetPct: e.plannedVsActualBudget, ObjectivesPct: e.objectivesAchieved,
-                  Status: e.status, ApprovedBy: e.approvedBy, Recommendations: e.recommendations,
-                }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'feedback'
               ? setEditingFeedback({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', type: 'Attendee', rating: 5, respondentName: '' })

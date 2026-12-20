@@ -133,12 +133,6 @@ export default function ExpensesView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Expense ledger with approval and payment reconciliation. Approved expenses post to the event budget.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-expenses', rows, e => ({
-              Ref: e.expenseNo, Event: e.eventTitle, Category: e.category, Description: e.description,
-              Amount: e.amount, Paid: e.paidAmount, PaymentStatus: e.paymentStatus, Invoice: e.invoiceRef,
-              ApprovedBy: e.approvedBy, Date: e.paymentDate,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => ctx.goto('all')}>Open Event Finance</button>
         </div>
       </div>

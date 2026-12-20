@@ -113,10 +113,6 @@ export default function PlanningView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Milestones, agenda and operational schedule per event.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-milestones', rows, m => ({
-              Event: selected?.title || '', Milestone: m.title, Due: m.dueDate, Status: m.status, Owner: m.owner, Notes: m.notes,
-            }))}>Export CSV</button>
           {selected && ctx.isEventsAdmin && <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={generate}>Generate standard set</button>}
         </div>
       </div>

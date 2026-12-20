@@ -91,6 +91,25 @@ export const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'responsibilities', label: 'Responsibilities', icon: ICONS.security },
 ];
 
+/** IT pages as the sidebar lists them, one link per page (Dec 2026): the page no longer
+ * repeats them in its own tab bar. Staff-only pages carry staffOnly. */
+export const IT_SIDEBAR_VIEWS: { id: View; label: string; icon: string; staffOnly?: boolean }[] = [
+  { id: 'tickets', label: 'Service Desk', icon: ICONS.tickets },
+  { id: 'requests', label: 'IT requests', icon: ICONS.requests },
+  { id: 'mywork', label: 'My work', icon: ICONS.dashboard },
+  { id: 'assets', label: 'Systems & assets', icon: ICONS.assets },
+  { id: 'digital', label: 'Digital services', icon: ICONS.digital },
+  { id: 'security', label: 'Security', icon: ICONS.security },
+  { id: 'projects', label: 'IT projects', icon: ICONS.projects },
+  { id: 'changes', label: 'Changes', icon: ICONS.projects },
+  { id: 'calendar', label: 'Calendar', icon: ICONS.calendar },
+  { id: 'reports', label: 'Reports', icon: ICONS.reports },
+  { id: 'budget', label: 'My budget', icon: ICONS.budget },
+  { id: 'notifications', label: 'Notifications', icon: ICONS.notifications, staffOnly: true },
+  { id: 'settings', label: 'Settings', icon: ICONS.settings, staffOnly: true },
+  { id: 'responsibilities', label: 'Responsibilities', icon: ICONS.security, staffOnly: true },
+];
+
 export const IT_WORKSPACE_GROUPS: { id: View; label: string; views: View[] }[] = [
   { id: 'dashboard', label: 'Dashboard', views: ['dashboard', 'notifications'] },
   { id: 'tickets', label: 'Service Desk', views: ['tickets', 'requests', 'mywork'] },

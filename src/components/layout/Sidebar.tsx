@@ -19,7 +19,8 @@ import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, STRATEGY_ICONS, strategyViewH
 import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
 import { VIEWS as EVENT_VIEWS } from '@/components/modules/events/shared';
 import { VIEWS as DESTINATION_VIEWS } from '@/components/modules/destination/shared';
-import { VIEWS as IT_VIEWS, IT_WORKSPACE_GROUPS } from '@/components/modules/it/shared';
+import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
+import { isItStaff } from '@/lib/it-workflow';
 import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
@@ -278,7 +279,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   exploration: departmentPages('exploration', EXPLORATION_VIEWS),
   projects: departmentPages('projects', PROJECT_SIDEBAR_VIEWS),
   training: departmentPages('training', TRAINING_VIEWS),
-  it: departmentPages('it', IT_WORKSPACE_GROUPS.map(group => ({ ...group, icon: IT_VIEWS.find(view => view.id === group.id)?.icon }))),
+  it: departmentPages('it', IT_SIDEBAR_VIEWS),
   services: SERVICE_VIEWS.filter(view => view.id !== 'dashboard').map(view => ({
     ...view,
     id: 'services-' + view.id,
@@ -491,6 +492,7 @@ export function Sidebar() {
     : null;
   const shown = panelLinks.filter(link =>
     (link.id !== 'projects-workflow' || currentUser?.role === 'Super Admin') &&
+    (!IT_SIDEBAR_VIEWS.some(v => v.staffOnly && link.id === 'it-' + v.id) || isItStaff(currentUser)) &&
     link.label.toLowerCase().includes(menuQuery.toLowerCase()));
 
   /* Daily work / Requests / Manage switch: the department's pages are split in
@@ -515,7 +517,7 @@ export function Sidebar() {
   const eventSection = eventRoute ? eventSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
   const eventActive = eventSection === 'dashboard' ? 'events' : 'events-' + eventSection;
   const itView = pathname.split('/')[1] === 'it' ? pathname.split('/')[2] || 'dashboard' : null;
-  const itSection = IT_WORKSPACE_GROUPS.find(group => group.views.some(view => view === itView))?.id;
+  const itSection = itView;
   const itActive = itSection === 'dashboard' ? 'it' : 'it-' + itSection;
   const projectSection = pathname.split('/')[1] === 'projects' ? projectSidebarSection(pathname.split('/')[2]) : null;
   const projectActive = projectSection === 'dashboard' ? 'projects' : 'projects-' + projectSection;

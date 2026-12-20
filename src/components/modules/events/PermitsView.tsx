@@ -102,12 +102,6 @@ export default function PermitsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Authority applications, approvals, expiry monitoring and renewals.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-permits', rows, p => ({
-              Ref: p.permitNo, Event: p.eventTitle, Type: p.permitType, Authority: p.issuingAuthority,
-              ApplicationRef: p.applicationRef, Applied: p.applicationDate, Expiry: p.expiryDate,
-              Submission: p.submissionStatus, Approval: p.approvalStatus, Owner: p.responsibleEmployee,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', permitType: PERMIT_TYPES[0], approvalStatus: 'Not Applied', submissionStatus: 'Not Submitted', responsibleEmployee: ctx.currentUser?.name || '' })}>+ New Permit</button>
         </div>

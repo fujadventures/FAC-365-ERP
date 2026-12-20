@@ -90,7 +90,7 @@ export default function CalendarView({ moduleName, eventTypes, lsKey, agendaTabl
     <>
       {eventError && !showForm && <p role="alert">{eventError}</p>}
       <div className="page-action-bar">
-        <div className="section-label page-action-title">{moduleName} Calendar</div>
+        <h2 className="sr-only">{moduleName} calendar</h2>
         <div className="page-action-group">
           <button className="btn-sm btn-ghost" onClick={() => { setSelectedDate(null); if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); } else setCalMonth(m => m - 1); }} aria-label="Previous month"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
           <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)', minWidth: 150, textAlign: 'center', display: 'inline-block' }}>{monthNames[calMonth]} {calYear}</span>

@@ -141,13 +141,6 @@ export default function SponsorshipsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Sponsor register, tiered agreements and contribution tracking.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv(tab === 'sponsors' ? 'event-sponsors' : 'event-sponsorships',
-              (tab === 'sponsors' ? rows : dealRows) as unknown as Record<string, unknown>[], (r: Record<string, unknown>): Record<string, string | number> => {
-                if (tab === 'sponsors') { const s = r as unknown as EventSponsor; return { Ref: s.sponsorNo, Name: s.name, Tier: s.tier, Status: s.status, Proposed: s.proposedContribution, Cash: s.cashContribution, InKind: s.inKindContribution, Outstanding: s.outstandingContributions, Fulfilment: s.fulfillmentStatus }; }
-                const d = r as unknown as EventSponsorship;
-                return { Ref: d.sponsorshipNo, Sponsor: d.sponsorName, Event: d.eventTitle, Tier: d.tier, Proposed: d.proposedContribution, Cash: d.cashContribution, InKind: d.inKindContribution, Agreement: d.agreementStatus, Status: d.status };
-              })}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'sponsors' ? setEditingSponsor({ status: 'Prospect', tier: 'Gold', agreementStatus: 'Pending' })
               : setEditingDeal({ eventId: ctx.eventOptions[0]?.id || '', sponsorId: sponsors.rows[0]?.id || '', status: 'Proposal', agreementStatus: 'Pending', tier: 'Gold' })}>

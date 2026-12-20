@@ -141,11 +141,6 @@ export default function AttendeesView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Registration, ticketing and on-site check-in.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }} onClick={() => ctx.exportCsv('event-attendees', rows, r => ({
-            Registration: r.registrationNo, Name: r.fullName, Organisation: r.organization, Email: r.email,
-            Phone: r.contactNumber, Event: titleOf(r.eventId), Category: r.category,
-            RegistrationStatus: r.registrationStatus, Attendance: r.attendanceStatus, CheckIn: r.checkInTime,
-          }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', registrationStatus: 'Confirmed', category: 'General', invitationStatus: 'Sent' })}>+ Register attendee</button>
         </div>
       </div>

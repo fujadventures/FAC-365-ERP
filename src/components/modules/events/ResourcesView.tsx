@@ -176,13 +176,6 @@ export default function ResourcesView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Equipment register, availability checks and issue/return movements.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv(tab === 'resources' ? 'event-resources' : 'resource-allocations',
-              (tab === 'resources' ? rows : allocRows) as unknown as Record<string, unknown>[], (r: Record<string, unknown>): Record<string, string | number> => {
-                if (tab === 'resources') { const x = r as unknown as EventResource; return { Ref: x.resourceNo, Name: x.name, Category: x.category, Type: x.type, Qty: x.quantity, Available: x.availableQuantity, Status: x.status, Location: x.location }; }
-                const a = r as unknown as ResourceAllocation;
-                return { Ref: a.allocationNo, Event: a.eventTitle, Resource: a.resourceName, Qty: a.quantity, From: a.startDate, To: a.endDate, Status: a.status };
-              })}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'resources' ? setEditingResource({ status: 'Available', type: 'Owned', category: RESOURCE_CATEGORIES[0], quantity: 1, availableQuantity: 1 })
               : setEditingAlloc({ resourceId: resources.rows[0]?.id || '', eventId: ctx.eventOptions[0]?.id || '', status: 'Requested', startDate: today(), quantity: 1 })}>

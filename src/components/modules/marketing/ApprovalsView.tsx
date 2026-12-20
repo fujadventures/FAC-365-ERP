@@ -175,7 +175,6 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
           <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Approvals</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Approvals · campaigns, posts, requests, expenses & budgets · {myStance}</div>
         </div>
-        <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-pending-approvals', CSV_COLS, (tab === 'queue' ? filtered : m.approvalsLog) as unknown as Record<string, unknown>[]); m.toast('Approvals exported'); }}>Export CSV</button>
       </div>
 
       {/* KPIs */}

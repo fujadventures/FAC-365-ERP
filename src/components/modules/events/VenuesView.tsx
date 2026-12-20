@@ -153,13 +153,6 @@ export default function VenuesView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Venue register, capacity and booking calendar with conflict detection.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('venues', (tab === 'venues' ? rows : bookings.rows) as unknown as Record<string, unknown>[], r => ({
-              Name: (r as unknown as Venue).name || (r as unknown as VenueBooking).venueName,
-              Reference: (r as unknown as Venue).venueNo || (r as unknown as VenueBooking).bookingNo,
-              Capacity: (r as unknown as Venue).maxCapacity || '',
-              Status: String(r.status ?? ''), Notes: (r as unknown as Venue).address || (r as unknown as VenueBooking).notes,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'venues' ? setEditingVenue({ type: 'Indoor', status: 'Active', indoorOutdoor: 'Indoor', internalExternal: 'Internal' })
               : setEditingBooking({ venueId: venues.rows[0]?.id || '', eventId: ctx.eventOptions[0]?.id || '', status: 'Requested' })}>

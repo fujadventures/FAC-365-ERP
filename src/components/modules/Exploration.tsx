@@ -663,7 +663,7 @@ export default function Exploration() {
 
     {/* === APPROVALS === */}
     {tab==='approvals'&&(<div>
-      <div className='section-label' style={{marginBottom:12}}> Pending Approvals ({pendSites.length})</div>
+      <div className='section-label' style={{marginBottom:12}}>Waiting for review ({pendSites.length})</div>
       {pendSites.length===0?<EmptyState icon={<CheckCircle2 />} title='Nothing waiting for approval' desc='New sites found on missions wait here until they are reviewed.' />:
       <div style={{display:'grid',gap:12}}>{pendSites.map(s=>{
         const m=misMap[s.missionId];

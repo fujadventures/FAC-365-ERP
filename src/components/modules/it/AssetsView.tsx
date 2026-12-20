@@ -72,11 +72,6 @@ function RegisterSection(): React.ReactElement {
             <option value="">All Statuses</option>{Array.from(new Set(assets.map(a => a.status).filter(Boolean))).map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
-        <button className="btn-sm" onClick={() => it.exportCsv('it-assets', sorted, a => ({
-          Asset: a.id, Name: a.name, Department: a.dept || '', Category: a.cat, Manufacturer: a.manufacturer || '', Model: a.model || '',
-          Serial: a.serialNo || '', AssignedTo: a.assignedTo || '', Status: a.status,
-          Condition: a.condition || '', Purchase: a.purchaseDate || '', WarrantyEnd: a.warrantyEnd || '', Value: a.purchaseCost || 0,
-        }))}>⇩ Export</button>
       </div>
 
       <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>

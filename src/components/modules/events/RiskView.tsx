@@ -118,12 +118,6 @@ export default function RiskView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>5×5 likelihood / impact assessment with mitigation and review history.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-risks', rows, r => ({
-              Ref: r.riskNo, Event: r.eventTitle, Category: r.category, Description: r.description,
-              Likelihood: r.likelihood, Impact: r.impact, Score: r.riskScore, Severity: r.severity,
-              Owner: r.owner, TargetDate: r.targetDate, Status: r.status, Residual: r.residualRisk,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => setEditing({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', category: 'Safety', likelihood: 'Possible', impact: 'Moderate', status: 'Open', owner: ctx.currentUser?.name || '' })}>+ New Risk</button>
         </div>

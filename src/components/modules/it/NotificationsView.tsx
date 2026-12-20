@@ -72,10 +72,6 @@ export default function NotificationsView(): React.ReactElement {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ fontSize: 12, color: unread ? '#A85622' : 'var(--text-sub)' }}>{unread} unread</span>
           <button className="btn-sm" onClick={markAllRead} disabled={unread === 0} style={{ opacity: unread === 0 ? 0.5 : 1 }}>Mark All Read</button>
-          <button className="btn-sm" onClick={() => it.exportCsv('it-notifications', filtered, n => ({
-            Title: n.title, Category: n.category, Message: n.message, Record: n.recordRef,
-            Created: n.createdDate, Read: n.read ? 'yes' : 'no',
-          }))}>⇩ Export</button>
         </div>
       </div>
 

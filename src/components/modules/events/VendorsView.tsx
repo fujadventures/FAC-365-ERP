@@ -165,13 +165,6 @@ export default function VendorsView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Approved supplier register, contract lifecycle and quotation comparison.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv(`event-${tab}`, (tab === 'vendors' ? rows : tab === 'contracts' ? contracts.rows : quotations.rows) as unknown as Record<string, unknown>[], (r: Record<string, unknown>): Record<string, string | number> => {
-              if (tab === 'vendors') { const v = r as unknown as EventVendor; return { Ref: v.vendorNo, Name: v.name, Category: v.serviceCategory, Status: v.status, Rating: v.performanceRating, InsuranceExpiry: v.insuranceExpiry }; }
-              if (tab === 'contracts') { const c = r as unknown as EventContract; return { Ref: c.contractNo, Vendor: c.vendorName, Event: c.eventTitle, Value: c.value, Start: c.startDate, End: c.endDate, Status: c.status }; }
-              const q = r as unknown as EventQuotation;
-              return { Ref: q.quotationNo, Vendor: q.vendorName, Event: q.eventTitle, Amount: q.amount, ValidUntil: q.validUntil, Status: q.status };
-            })}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'vendors' ? setEditingVendor({ status: 'Active', serviceCategory: CATEGORIES[0] })
               : tab === 'contracts' ? setEditingContract({ vendorId: vendors.rows[0]?.id || '', eventId: ctx.eventOptions[0]?.id || '', status: 'Draft' })

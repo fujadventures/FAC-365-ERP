@@ -68,6 +68,17 @@ export function BarsPanel({ title, sub, icon, items }: {
   );
 }
 
+/** Tiles are narrow: amounts of 100,000 and more show as AED 500K / AED 1.2M (full value on hover). */
+export function compactTileValue(value: unknown): string {
+  const text = String(value ?? '');
+  const m = text.match(/^(AED|USD|EUR)\s?([\d,\u200b]+(?:\.\d+)?)$/);
+  if (!m) return text;
+  const n = Number(m[2].replace(/[,\u200b]/g, ''));
+  if (!Number.isFinite(n) || Math.abs(n) < 100000) return text.replace(/\.00$/, '');
+  const short = Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : Math.round(n / 1e3) + 'K';
+  return m[1] + ' ' + short;
+}
+
 export default function PageV2<T>({ config, rows, loading, error }: {
   config: PageConfig<T>;
   rows: T[];
@@ -265,7 +276,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 <i className={`k6d ${tone}`} />
               </div>
               <div className="k6l">{kpi.label}</div>
-              <div className="k6v" title={String(kpi.value)} style={(() => { const n = String(kpi.value).length; return n > 14 ? { fontSize: 16 } : n > 11 ? { fontSize: 18 } : undefined; })()}>{kpi.value}</div>
+              <div className="k6v" title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
               <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
             </div>
           );

@@ -168,14 +168,11 @@ export default function TicketsView(): React.ReactElement {
             </select>}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-sm" onClick={() => it.exportCsv('tickets', filtered, tsv => ({ '#' : tsv.id, Subject: tsv.title, Requester: tsv.requester, Dept: tsv.requesterDept || tsv.dept || '', Category: tsv.category, Priority: tsv.priority, Assignee: tsv.assignee, Created: tsv.createdDate, Due: tsv.dueDate || '', SLA: tsv.slaStatus || '', Status: tsv.status }))}>⇩ Export CSV</button>
-            <button className="btn-sm" onClick={() => exportToPdf({ title: 'IT Tickets', subtitle: `Service desk register · ${filtered.length} records`, columns: [{ header: '#', key: 'id', width: 90 }, { header: 'Subject', key: 'title', width: 200 }, { header: 'Requester', key: 'requester', width: 110 }, { header: 'Priority', key: 'priority', width: 70, align: 'center' }, { header: 'Assignee', key: 'assignee', width: 100, align: 'center' }, { header: 'Created', key: 'createdDate', width: 90, align: 'center' }, { header: 'Due', key: 'dueDate', width: 90, align: 'center' }, { header: 'SLA', key: 'slaStatus', width: 90, align: 'center' }, { header: 'Status', key: 'status', width: 90, align: 'center' }], rows: filtered as any, filename: `it-tickets-${new Date().toISOString().slice(0,10)}.pdf` })}>⇩ Export PDF</button>
             <button className="btn-primary" onClick={() => setShowTicketForm(true)}>+ New Ticket</button>
           </div>
         </div>
 
         {/* Listing */}
-        <p style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>Drag a column border to resize. Double-click to reset its width.</p>
         <div className="table-wrap"><ResizableTable columns={ticketColumns} data-testid="it-tickets-table">
           <tbody>{sorted.slice(pg.skip, pg.skip + pg.size).map(t => (
             <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(t.id)}>

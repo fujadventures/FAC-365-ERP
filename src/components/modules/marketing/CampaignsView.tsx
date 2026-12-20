@@ -209,7 +209,6 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Marketing · {listing.length} campaigns</div>
         </div>
         <div className="page-toolbar-actions">
-          <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-campaigns', CAMPAIGN_CSV_COLS, listing as unknown as Record<string, unknown>[]); m.toast('Campaign list exported'); }}>Export CSV</button>
           <button className="btn-primary btn-sm" onClick={openCreate}>+ New Campaign</button>
         </div>
       </div>

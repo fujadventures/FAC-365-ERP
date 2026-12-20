@@ -185,13 +185,6 @@ export default function SafetyView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Incident register, corrective actions and pre-event safety checklists.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv(tab === 'incidents' ? 'event-incidents' : 'event-safety-checklists',
-              (tab === 'incidents' ? rows : checklistRows) as unknown as Record<string, unknown>[], (r: Record<string, unknown>): Record<string, string | number> => {
-                if (tab === 'incidents') { const i = r as unknown as EventIncident; return { Ref: i.incidentNo, Event: i.eventTitle, Type: i.type, Severity: i.severity, Description: i.description, ReportedBy: i.reportedBy, Date: i.reportedDate, Status: i.status, Corrective: i.correctiveActions }; }
-                const c = r as unknown as SafetyChecklist;
-                return { Event: c.eventTitle, Category: c.category, Status: c.status, Items: c.items.length, Checked: c.items.filter(i => i.checked).length };
-              })}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }}
             onClick={() => tab === 'incidents'
               ? setEditingIncident({ eventId: eventFilter || ctx.eventOptions[0]?.id || '', severity: 'Medium', status: 'Open', type: 'Injury', reportedBy: ctx.currentUser?.name || '' })

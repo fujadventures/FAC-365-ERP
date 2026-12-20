@@ -142,11 +142,6 @@ export default function BudgetView() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Historic budget lines. Event money is planned, committed and spent in Event Finance, so the event keeps one financial summary.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn-sm" style={{ background: 'var(--input-bg)', color: 'var(--text-main)' }}
-            onClick={() => ctx.exportCsv('event-budgets', rows, b => ({
-              Ref: b.budgetNo, Event: b.eventTitle, Category: b.category, Planned: b.planned, Revised: b.revised,
-              Committed: b.committed, Actual: b.actual, Paid: b.paid, Outstanding: b.outstanding, Owner: b.budgetOwner, Status: b.status,
-            }))}>Export CSV</button>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 16px' }} onClick={() => ctx.goto('all')}>Open Event Finance</button>
         </div>
       </div>
