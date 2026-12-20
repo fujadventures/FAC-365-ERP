@@ -43,13 +43,12 @@ describe('sand sidebar count tiles', () => {
     expect(await screen.findByRole('button', { name: 'Approvals, 5 waiting' })).toBeInTheDocument();
   });
 
-  it('staff without approvals get a Requests tile', async () => {
+  it('staff without approvals get no Approvals button, and My requests opens requests', async () => {
     mockApi({ waitingOnMe: 3 });
     const ctx = renderAs(hrStaff, '/hr');
-    const tile = screen.getByRole('button', { name: 'Requests' });
     expect(screen.queryByRole('button', { name: /^Approvals/ })).not.toBeInTheDocument();
     expect((apiFetch as any).mock.calls.some(([url]: [string]) => url.startsWith('/api/approvals/inbox'))).toBe(false);
-    fireEvent.click(tile);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Quick access' })).getByRole('button', { name: 'My requests' }));
     expect(ctx.setActiveModule).toHaveBeenCalledWith('requests');
   });
 
@@ -60,33 +59,18 @@ describe('sand sidebar count tiles', () => {
     expect(screen.getByRole('button', { name: 'Approvals' })).toBeInTheDocument();
   });
 
-  it('alerts shows the unread count', () => {
-    mockApi();
-    const notifications = [
-      { id: 'a', type: 'info', message: 'x', user: 'admin1', read: false, date: '2026-12-01', requestId: '' },
-      { id: 'b', type: 'info', message: 'y', user: 'admin1', read: false, date: '2026-12-02', requestId: '' },
-      { id: 'c', type: 'info', message: 'z', user: 'someone', read: false, date: '2026-12-02', requestId: '' },
-    ];
-    renderAs(mockSuperAdminUser, '/', { notifications });
-    expect(screen.getByRole('button', { name: 'Alerts, 2 unread' })).toBeInTheDocument();
-  });
-
-  it('alerts tile asks the header to open notifications', () => {
-    mockApi();
-    const heard = vi.fn();
-    window.addEventListener('erp:open-notifications', heard);
-    renderAs(mockSuperAdminUser);
-    fireEvent.click(screen.getByRole('button', { name: /^Alerts/ }));
-    window.removeEventListener('erp:open-notifications', heard);
-    expect(heard).toHaveBeenCalledTimes(1);
-  });
-
-  it('tasks tile falls back to the planner without My tasks', () => {
+  it('my tasks falls back to the planner without My tasks', () => {
     mockApi();
     const allowed = getAllowedModules(hrStaff.dept, hrStaff.role);
     const ctx = renderAs(hrStaff, '/hr');
-    fireEvent.click(screen.getByRole('button', { name: /^Tasks/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'My tasks' }));
     expect(ctx.setActiveModule).toHaveBeenCalledWith(allowed.includes('projects-mytasks') ? 'projects-mytasks' : 'planner');
+  });
+
+  it('alerts are left to the header bell, not repeated in the sidebar', () => {
+    mockApi();
+    renderAs(mockSuperAdminUser);
+    expect(screen.queryByRole('button', { name: /^Alerts/ })).not.toBeInTheDocument();
   });
 });
 
@@ -102,6 +86,18 @@ describe('sand sidebar department area', () => {
     expect(rail().getByText('Your department')).toBeInTheDocument();
   });
 
+  it('staff on Home see their department pages directly, with Home first', () => {
+    mockApi();
+    renderAs(hrStaff, '/');
+    const menu = within(screen.getByRole('navigation', { name: /menu$/ }));
+    const links = menu.getAllByRole('link').map(a => a.getAttribute('aria-label'));
+    expect(links[0]).toBe('Home');
+    expect(links.length).toBeGreaterThan(3);
+    const hrefs = menu.getAllByRole('link').map(a => a.getAttribute('href') || '');
+    expect(['/', '/dashboard']).toContain(hrefs[0]);
+    expect(hrefs.filter(h => h.startsWith('/hr/')).length).toBeGreaterThan(2);
+  });
+
   it('organization users see the department grid on Home', () => {
     mockApi();
     renderAs(mockSuperAdminUser, '/');
@@ -111,13 +107,20 @@ describe('sand sidebar department area', () => {
     expect(rail().getByRole('button', { name: 'IT & System Admin workspace' })).toBeInTheDocument();
   });
 
-  it('inside a department the grid stays open with the current one marked', () => {
+  it('inside a department one card shows it, and Change opens every department with the current one marked', () => {
     mockApi();
     renderAs(mockSuperAdminUser, '/hr');
+    const card = screen.getByRole('button', { name: /Human Resources.*Change department/ });
+    expect(card).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('navigation', { name: 'Department rail' })).not.toBeInTheDocument();
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('aria-expanded', 'true');
     expect(rail().queryByRole('button', { name: /All departments/ })).not.toBeInTheDocument();
     expect(rail().getByRole('button', { name: 'Finance & Accounts workspace' })).toBeInTheDocument();
     expect(rail().getByRole('button', { name: 'Human Resources workspace' })).toHaveAttribute('aria-current', 'page');
     expect(rail().getByRole('button', { name: 'Finance & Accounts workspace' })).not.toHaveAttribute('aria-current');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(card).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('unmapped department still shows a card', () => {
@@ -129,7 +132,7 @@ describe('sand sidebar department area', () => {
   it('assistant button opens the assistant', () => {
     mockApi();
     const ctx = renderAs(hrStaff, '/hr');
-    fireEvent.click(screen.getByRole('button', { name: 'Ask FAC assistant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask AI' }));
     expect(ctx.openAIModal).toHaveBeenCalled();
   });
 
@@ -141,28 +144,19 @@ describe('sand sidebar department area', () => {
   });
 });
 
-describe('sand sidebar everyone section and user card', () => {
-  it('everyone tiles show only allowed pages', () => {
+describe('sand sidebar quick access and switch tabs', () => {
+  it('quick access shows only pages the user may open', () => {
     mockApi();
     renderAs(hrStaff, '/hr');
     const allowed = getAllowedModules(hrStaff.dept, hrStaff.role);
-    const everyone = within(screen.getByRole('region', { name: 'Everyone' }));
-    expect(everyone.getByRole('button', { name: 'My workspace' })).toBeInTheDocument();
-    expect(everyone.getByRole('button', { name: 'My requests' })).toBeInTheDocument();
-    expect(everyone.getByRole('button', { name: 'Tools & Services' })).toBeInTheDocument();
-    expect(everyone.queryByRole('button', { name: 'Requests & Workflow' })).not.toBeInTheDocument();
-    expect(everyone.getByRole('button', { name: 'My tasks' })).toBeInTheDocument();
-    expect(Boolean(everyone.queryByRole('button', { name: 'Letters' }))).toBe(allowed.includes('official-letters'));
+    const quick = within(screen.getByRole('navigation', { name: 'Quick access' }));
+    expect(quick.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
+    expect(quick.getByRole('button', { name: 'My requests' })).toBeInTheDocument();
+    expect(Boolean(quick.queryByRole('button', { name: 'Letters' }))).toBe(allowed.includes('official-letters'));
+    expect(quick.queryByRole('button', { name: /^Approvals/ })).not.toBeInTheDocument();
   });
 
-  it('everyone tiles open their module', () => {
-    mockApi();
-    const ctx = renderAs(hrStaff, '/hr');
-    fireEvent.click(within(screen.getByRole('region', { name: 'Everyone' })).getByRole('button', { name: 'My tasks' }));
-    expect(ctx.setActiveModule).toHaveBeenCalledWith('planner');
-  });
-
-  it('more tools opens the tools list', () => {
+  it('tools opens the tools list', () => {
     mockApi();
     renderAs(mockSuperAdminUser, '/hr');
     fireEvent.click(screen.getByRole('button', { name: 'Tools & Services' }));
@@ -170,29 +164,33 @@ describe('sand sidebar everyone section and user card', () => {
     expect(screen.getByRole('button', { name: 'Requests & Workflow' })).toBeInTheDocument();
   });
 
-  it('account menu signs out and shows the role', () => {
+  it('splits the department pages into Daily work, Requests and Manage', () => {
     mockApi();
-    const ctx = renderAs(hrStaff, '/hr');
-    expect(screen.getByText('HA')).toBeInTheDocument();
-    const menuButton = screen.getByRole('button', { name: 'Account menu' });
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(menuButton);
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
-    expect(ctx.logout).toHaveBeenCalled();
+    renderAs(mockSuperAdminUser, '/hr/leave');
+    const menu = screen.getByRole('navigation', { name: /menu$/ });
+    const tab = (name: RegExp) => screen.getByRole('tab', { name });
+    expect(tab(/^Daily work/)).toHaveAttribute('aria-selected', 'true');
+    expect(within(menu).getByRole('link', { name: 'Leave Management' })).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).queryByRole('link', { name: 'Employee Grievances' })).not.toBeInTheDocument();
+    fireEvent.click(tab(/^Requests/));
+    expect(within(menu).getByRole('link', { name: 'Employee Grievances' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Leave Management' })).not.toBeInTheDocument();
+    fireEvent.click(tab(/^Manage/));
+    expect(within(menu).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(within(menu).getAllByRole('link')[0]).toHaveAttribute('href', '/hr');
   });
 
-  it('account menu toggles dark mode and language, and Escape closes it', () => {
+  it('search looks across all three tabs', () => {
     mockApi();
-    const ctx = renderAs(hrStaff, '/hr');
-    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Dark mode' }));
-    expect(ctx.toggleDark).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'العربية' }));
-    expect(ctx.toggleLang).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    renderAs(mockSuperAdminUser, '/hr/leave');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search workspace menu' }), { target: { value: 'griev' } });
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Employee Grievances' })).toBeInTheDocument();
+  });
+
+  it('the profile card is left to the top bar', () => {
+    mockApi();
+    renderAs(hrStaff, '/hr');
+    expect(screen.queryByRole('button', { name: 'Account menu' })).not.toBeInTheDocument();
   });
 });

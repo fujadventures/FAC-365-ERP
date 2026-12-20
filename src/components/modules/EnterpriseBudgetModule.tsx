@@ -265,7 +265,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
           </div>
         )}
         <div style={{ ...GLASS_CARD, marginBottom: 16 }}>
-          <PageActionBar title="Enterprise Budget" count={filtered.length}>
+          <PageActionBar title={department ? 'Budget lines' : 'Enterprise Budget'} count={filtered.length}>
             <ActionSearch value={search} onChange={setSearch} placeholder="Search title or number…" />
             <select className="form-select pa-filter" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} aria-label="Filter budgets by status">
               <option value="">All Status</option>

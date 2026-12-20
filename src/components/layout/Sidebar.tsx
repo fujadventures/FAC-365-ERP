@@ -15,7 +15,7 @@ import { HR_VIEWS, HR_VIEW_GROUPS, hrViewHref, type HrView } from '@/data/hr-nav
 import { SERVICE_VIEWS, serviceViewHref } from '@/data/services-navigation';
 import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-navigation';
 import { EXPLORATION_VIEWS } from '@/data/exploration-navigation';
-import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, strategyViewHref, type StrategyNavItem } from '@/data/strategy-navigation';
+import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, STRATEGY_ICONS, strategyViewHref, type StrategyNavItem } from '@/data/strategy-navigation';
 import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
 import { VIEWS as EVENT_VIEWS } from '@/components/modules/events/shared';
 import { VIEWS as DESTINATION_VIEWS } from '@/components/modules/destination/shared';
@@ -23,16 +23,15 @@ import { VIEWS as IT_VIEWS, IT_WORKSPACE_GROUPS } from '@/components/modules/it/
 import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
-import { Home, Search, LayoutGrid, Briefcase, Send, Mail, CalendarDays, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import { SidebarTiles } from './sidebar/SidebarTiles';
+import { DeptSwitcher } from './sidebar/DeptSwitcher';
+import { QuickBar, SegmentSwitch, pageSegment, type PageSegment, type QuickItem } from './sidebar/QuickBar';
 import { useSidebarCounts } from './sidebar/useSidebarCounts';
-import { DepartmentArea, DEPT_ICONS } from './sidebar/DepartmentArea';
+import { DepartmentArea } from './sidebar/DepartmentArea';
 import { departmentForModule } from '@/data/department-strategy';
 
 const OFFICIAL_KPI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg>';
-import { EveryoneTiles, type EveryoneItem } from './sidebar/EveryoneTiles';
-import { UserCard } from './sidebar/UserCard';
 
 const GROUP_ICONS = {
   financial: Wallet,
@@ -206,7 +205,7 @@ const hrScreen = (view: HrView): SidebarLink => {
 const strategyScreen = (item: StrategyNavItem): SidebarLink => ({
   id: 'strategy-' + item.id,
   label: item.label,
-  icon: '',
+  icon: STRATEGY_ICONS[item.id] ?? '',
   href: strategyViewHref(item.id),
   children: (item.children ?? []).map(strategyScreen),
 });
@@ -355,11 +354,12 @@ const DEPARTMENT_DUPLICATES: Record<string, string> = {
 };
 
 export function Sidebar() {
-  const { activeModule, sidebarOpen, currentUser, setActiveModule, toggleSidebar, notifications, openAIModal, logout, toggleDark, toggleLang, darkMode, lang } = useERP();
+  const { activeModule, sidebarOpen, currentUser, setActiveModule, toggleSidebar, openAIModal, lang } = useERP();
   const menuRef=useRef<HTMLElement|null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [panelOverride,setPanelOverride]=useState<string|null>(null);
   const [menuQuery,setMenuQuery]=useState('');
+  const [segmentPick, setSegmentPick] = useState<{ key: string; seg: PageSegment } | null>(null);
   const locationKey = useSyncExternalStore(subscribeToNavigation, getLocation, () => '/');
   const pathname = locationKey.split('?')[0].replace(/\/$/, '') || '/';
   const [registryIds, setRegistryIds] = useState<string[] | null>(null);
@@ -404,7 +404,6 @@ export function Sidebar() {
   const visible = (id: ModuleId) => allowedIds.includes(id) && !hiddenIds.includes(id);
   const canApprove = visible('approvals-inbox');
   const counts = useSidebarCounts({ approvals: canApprove });
-  const unread = (notifications ?? []).filter(n => n.user === currentUser?.username && !n.read).length;
   const visibleModules = NAV_ITEMS.filter(item => visible(item.id) && (!registryIds || registryIds.includes(item.id)));
   const navItems = visibleModules.filter(item => {
     if (DUPLICATE_MODULE_IDS.has(item.id)) return false;
@@ -452,7 +451,11 @@ export function Sidebar() {
   const toolOwner=toolGroups.find(link=>routeMatches(link,pathname));
   const selected=panelOverride||departmentOwner?.id||toolOwner?.id||'home';
   useEffect(()=>{setPanelOverride(null);setMenuQuery('');},[locationKey,currentUser?.username,currentUser?.dept,currentUser?.role]);
-  const currentDepartment=departments.find(d=>d.id===selected);
+  /* Staff have one department: on Home they see its pages straight away
+     (with Home on top), instead of a list they must click through first. */
+  const isOrgUser = currentUser ? hasOrganizationAccess(currentUser) : false;
+  const staffHomeDepartment = !isOrgUser && selected === 'home' ? departments[0] : undefined;
+  const currentDepartment=departments.find(d=>d.id===selected) || staffHomeDepartment;
   const quickTools=toolGroups.filter(g=>['tools-group-requests-workflow','tools-group-planning-performance'].includes(g.id));
   const otherTools=toolGroups.filter(g=>!quickTools.includes(g));
   const chosenTool=toolGroups.find(g=>g.id===selected);
@@ -469,7 +472,7 @@ export function Sidebar() {
       (financeMenuOrder.get(a.id) ?? financeMenuOrder.size) - (financeMenuOrder.get(b.id) ?? financeMenuOrder.size));
   }
   const panelLinks=unique(currentDepartment
-    ? [...(currentDepartment.id==='strategy'?[]:[{...currentDepartment,label:departmentDashboardLabel,children:[]}]),...departmentLinksInPanel]
+    ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),...(currentDepartment.id==='strategy'?[]:[{...currentDepartment,label:departmentDashboardLabel,children:[]}]),...departmentLinksInPanel]
     : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...departments.map(d=>({...d,children:[]}))]);
   /* Each department's official KPIs (from the approved role cards) are a page
      of its menu; the Director's are under Home for organisation users. */
@@ -479,7 +482,7 @@ export function Sidebar() {
   /** Strategy is read as sections (analysis → execution → measurement → review), like SMS Advanced. */
   const strategyPanelSections = currentDepartment?.id === 'strategy' && !menuQuery.trim()
     ? [
-        { title: '', links: currentDepartment.children.filter(link => !link.groupIcon) },
+        { title: '', links: [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]), ...currentDepartment.children.filter(link => !link.groupIcon)] },
         ...currentDepartment.children.filter(link => link.groupIcon).map(group => ({
           title: group.label,
           links: flatten(group.children),
@@ -489,6 +492,15 @@ export function Sidebar() {
   const shown = panelLinks.filter(link =>
     (link.id !== 'projects-workflow' || currentUser?.role === 'Super Admin') &&
     link.label.toLowerCase().includes(menuQuery.toLowerCase()));
+
+  /* Daily work / Requests / Manage switch: the department's pages are split in
+     three so the list never needs scrolling. The dashboard and Home stay on top. */
+  const pinnedLink = (link: SidebarLink) => link.id === currentDepartment?.id || (!!home && link.id === home.id);
+  const segmentOn = Boolean(currentDepartment) && !menuQuery.trim();
+  const segmentCounts: Partial<Record<PageSegment, number>> = {};
+  if (segmentOn) for (const link of shown) if (!pinnedLink(link)) { const sg = pageSegment(link.label, link.href); segmentCounts[sg] = (segmentCounts[sg] ?? 0) + 1; }
+  const segments = (['work', 'requests', 'manage'] as PageSegment[]).filter(sg => (segmentCounts[sg] ?? 0) > 0);
+  const switchOn = segmentOn && segments.length > 1;
 
   /* Inside Marketing, the event screens stay together under their own heading
      rather than mixing into the campaign list. */
@@ -508,6 +520,11 @@ export function Sidebar() {
   const projectSection = pathname.split('/')[1] === 'projects' ? projectSidebarSection(pathname.split('/')[2]) : null;
   const projectActive = projectSection === 'dashboard' ? 'projects' : 'projects-' + projectSection;
   const active = projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  const activeLink = panelLinks.find(link => link.id === active);
+  const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
+  const segmentKey = selected + '|' + pathname;
+  const segment: PageSegment = segmentPick?.key === segmentKey ? segmentPick.seg : (segments.includes(autoSegment) ? autoSegment : segments[0] ?? 'work');
+  const inView = (link: SidebarLink) => !switchOn || pinnedLink(link) || pageSegment(link.label, link.href) === segment;
   const expanded=sidebarOpen||mobileOpen;
   useEffect(()=>{menuRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({block:'nearest'});},[selected,pathname,expanded]);
   const choose=(id:string,link?:SidebarLink)=>{setPanelOverride(id);setMenuQuery('');if(!expanded)toggleSidebar();if(link?.moduleId)setActiveModule(link.moduleId);else if(link?.href)navigateTo(link.href);};
@@ -516,8 +533,6 @@ export function Sidebar() {
   const org = currentUser ? hasOrganizationAccess(currentUser) : false;
   const orgTag = /admin/i.test(currentUser?.role || '') ? (lang === 'ar' ? 'مسؤول النظام' : 'Admin') : (lang === 'ar' ? 'مدير' : 'Manager');
   const doors = departments.map(d => ({ id: d.id, label: d.label, icon: d.icon }));
-  const heroIcon = departments.find(d => d.id === selected)?.icon || '';
-  const HeroDeptIcon = DEPT_ICONS[selected];
   const chooseDoor = (id: string) => choose(id, departments.find(d => d.id === id));
   const chooseHome = () => choose('home', home ? toLink(home) : undefined);
   const collapseButton = <button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>;
@@ -525,13 +540,19 @@ export function Sidebar() {
     const Icon = g.id.endsWith('requests-workflow') ? ListTodo : Target;
     return <button key={g.id} type="button" className={(withText?'sand-mini':'rail-destination')+(selected===g.id?' active':'')} aria-label={g.label} title={g.label} onClick={()=>choose(g.id)}><Icon size={withText?16:20} aria-hidden="true"/>{withText&&<span>{g.label}</span>}</button>;
   };
-  const everyoneItems: EveryoneItem[] = ([
-    { id: 'dashboard', label: 'My workspace', icon: <LayoutGrid size={16} aria-hidden="true"/> },
-    { id: 'requests', label: 'My requests', icon: <Send size={16} aria-hidden="true"/> },
-    { id: 'official-letters', label: 'Letters', icon: <Mail size={16} aria-hidden="true"/> },
-    { id: 'planner', label: 'My tasks', icon: <CalendarDays size={16} aria-hidden="true"/> },
-    { id: 'my-job', label: 'My job & KPIs', icon: <Briefcase size={16} aria-hidden="true"/> },
-  ] as EveryoneItem[]).filter(item => visible(item.id));
+  const openModule = (id: ModuleId) => { setActiveModule(id); setMobileOpen(false); };
+  const quickItems: QuickItem[] = [
+    { id: 'ai', label: 'Ask AI', icon: <Sparkles size={17} aria-hidden="true"/>, onClick: openAIModal },
+    canApprove
+      ? { id: 'approvals-inbox', label: 'Approvals', icon: <Inbox size={17} aria-hidden="true"/>, onClick: () => openModule('approvals-inbox'), badge: counts.approvals, active: activeModule === 'approvals-inbox', ariaLabel: counts.approvals ? `Approvals, ${counts.approvals} waiting` : 'Approvals' }
+      : null,
+    visible('projects-mytasks') || visible('planner')
+      ? { id: 'tasks', label: 'Tasks', ariaLabel: 'My tasks', icon: <ListTodo size={17} aria-hidden="true"/>, onClick: () => openModule(visible('projects-mytasks') ? 'projects-mytasks' : 'planner'), active: activeModule === 'projects-mytasks' || activeModule === 'planner' }
+      : null,
+    visible('requests') ? { id: 'requests', label: 'Requests', ariaLabel: 'My requests', icon: <Send size={17} aria-hidden="true"/>, onClick: () => openModule('requests'), active: activeModule === 'requests' } : null,
+    visible('official-letters') ? { id: 'letters', label: 'Letters', icon: <Mail size={17} aria-hidden="true"/>, onClick: () => openModule('official-letters'), active: activeModule === 'official-letters' } : null,
+    toolGroups.length ? { id: 'tools', label: 'Tools', icon: <PanelsTopLeft size={17} aria-hidden="true"/>, onClick: () => choose('tools'), active: selected === 'tools', ariaLabel: 'Tools & Services' } : null,
+  ].filter(Boolean).slice(0, 6) as QuickItem[];
   const toolsButton = (withText: boolean) => <button type="button" className={(withText?'sand-all-tools':'rail-destination')+(selected==='tools'?' active':'')} aria-label="Tools & Services" title="Tools & Services" onClick={()=>choose('tools')}><PanelsTopLeft size={withText?16:20} aria-hidden="true"/>{withText&&<><span>All tools</span><ChevronRight size={15} aria-hidden="true"/></>}</button>;
 
   return (
@@ -550,41 +571,34 @@ export function Sidebar() {
           {collapseButton}
         </div>}
         {expanded && <div className="sand-panel">
-          <header className="sand-brand">
-            <span className="sand-logo sand-logo-mark"><img src="/brand/fac-logo-mark.png" alt="Fujairah Adventures Centre" className="logo-day"/><img src="/brand/fac-logo-mark-light.png" alt="" aria-hidden="true" className="logo-night"/></span>
-            <span className="sand-brand-text"><strong>FAC 360</strong><small>{currentUser?.role || currentUser?.dept || ''}</small></span>
-            <button type="button" className="sand-assistant pearl-ai" onClick={openAIModal} title="Ask FAC assistant"><Sparkles size={17} aria-hidden="true"/><span className="pearl-sr">Ask FAC assistant</span></button>
-            {collapseButton}
-            <button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button>
-          </header>
-          <section className="pearl-hero" aria-label="Current workspace">
-            <div className="pearl-hero-top">
-              <span className="pearl-hero-icon" aria-hidden="true">{HeroDeptIcon?<HeroDeptIcon size={20}/>:heroIcon?<span dangerouslySetInnerHTML={{__html:heroIcon}}/>:selected==='home'?<Home size={20}/>:<PanelsTopLeft size={20}/>}</span>
-              <span className="pearl-hero-text"><small>{org?'Viewing':'Workspace'}</small><strong>{heading}</strong></span>
-            </div>
-          <SidebarTiles canApprove={canApprove} canMyTasks={visible('projects-mytasks')} approvals={counts.approvals} unread={unread} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}} onAlerts={()=>window.dispatchEvent(new Event('erp:open-notifications'))}/>
+          <section className="g-band" aria-label="Workspace">
+            <header className="sand-brand g-brand">
+              <span className="g-logo"><img src="/brand/fac-logo-horizontal.png" alt="Fujairah Adventures"/></span>
+              {collapseButton}
+              <button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button>
+            </header>
+            {org&&currentDepartment
+              ? <DeptSwitcher departmentId={currentDepartment.id} label={currentDepartment.label} grid={<DepartmentArea compact={false} departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>}/>
+              : <DepartmentArea compact={false} departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>}
+            <QuickBar items={quickItems}/>
           </section>
-          <DepartmentArea compact={false} departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
           <section className="sand-card sand-pages-card">
+            {switchOn && <SegmentSwitch segments={segments} value={segment} counts={segmentCounts} onChange={seg=>setSegmentPick({key:segmentKey,seg})}/>}
             <label className="rail-search sand-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Find a page…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/><small className="pearl-count">{shown.length} {shown.length===1?'page':'pages'}</small></label>
-            <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{strategyPanelSections
+            <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'} data-all-hrefs={panelLinks.map(l=>l.href).join('\n')}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{strategyPanelSections
           ? strategyPanelSections.map(section => (
             <div key={section.title || 'strategy-home'}>
-              {section.title && <div className="rail-context-section">{section.title}</div>}
-              {section.links.map(drawLink)}
+              {section.title && section.links.some(inView) && <div className="rail-context-section">{section.title}</div>}
+              {section.links.filter(inView).map(drawLink)}
             </div>
           ))
-          : <>{marketingPageLinks.map(drawLink)}{marketingEventLinks.length > 0 && (
+          : <>{marketingPageLinks.filter(inView).map(drawLink)}{marketingEventLinks.some(inView) && (
           <details className="rail-event-group" open={hrefMatches('/events', pathname) || Boolean(menuQuery.trim())}>
             <summary className="rail-context-section">Event Management</summary>
-            {marketingEventLinks.map(drawLink)}
+            {marketingEventLinks.filter(inView).map(drawLink)}
           </details>
         )}</>}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}</nav>
           </section>
-          <EveryoneTiles items={everyoneItems} selectedModule={activeModule} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}}>
-            {!!toolGroups.length && toolsButton(true)}
-          </EveryoneTiles>
-          <UserCard name={currentUser?.name || 'User'} role={currentUser?.role || currentUser?.dept || ''} darkMode={Boolean(darkMode)} lang={lang} onLogout={logout} onToggleDark={toggleDark} onToggleLang={toggleLang}/>
         </div>}
       </aside>
     </>

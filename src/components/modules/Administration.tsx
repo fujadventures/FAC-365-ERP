@@ -1,7 +1,6 @@
 'use client';
 
 import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
-import ContextNavigation from '@/components/ui/ContextNavigation';
 import { ADMINISTRATION_VIEWS as VIEWS, type AdministrationView as View } from '@/data/administration-navigation';
 import { ADMINISTRATION_VIEWS as VIEW_MAP_OBJ } from '@/data/administration-navigation';
 const VIEW_MAP: Record<string, View> = Object.fromEntries(VIEW_MAP_OBJ.map(v => [v.id, v.id]));
@@ -462,32 +461,7 @@ export default function Administration() {
       )}
 
       <div style={{ display: 'flex', gap: 20 }}>
-        {view !== 'dashboard' && <ContextNavigation><nav className="module-nav">
-          <div className="mn-label">Administration</div>
-          {VIEWS.map(v => (
-            <a
-              key={v.id}
-              href={viewHref(v.id)}
-              className={`mn-item${view === v.id ? ' active' : ''}`}
-              aria-current={view === v.id ? 'page' : undefined}
-              style={{ textDecoration: 'none' }}
-              onClick={e => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                e.preventDefault();
-                if (v.id === 'outgoing-letters') { try { localStorage.setItem('adv_tab', 'outgoing'); } catch {} }
-                setView(v.id);
-              }}
-            >
-              <span dangerouslySetInnerHTML={{ __html: v.icon }} />
-              <span>{v.label}</span>
-              {v.id === 'approvals' && pendingApprovals.length > 0 && (
-                <span className="mn-count">{pendingApprovals.length}</span>
-              )}
-            </a>
-          ))}
-          {/* Separator */}
-          <div style={{ height: 1, width: '100%', borderBottom: '1px solid var(--border)', margin: '8px 0' }}/>
-        </nav></ContextNavigation>}
+        {/* The sidebar lists every Administration page; no second menu here (audit A1, Dec 2026). */}
 
         {/* Main */}
         <div style={{ flex: 1, minWidth: 0 }}>

@@ -299,7 +299,7 @@ export default function AssetsLiveProto({ view, css, html, label }: { view: stri
 
       const fillSelect = (id: string, items: { value: string; label: string }[]) => {
         const select = root.querySelector(`#${id}`) as HTMLSelectElement | null;
-        if (!select || !items.length) return;
+        if (!select) return; // an empty list clears the design's sample choices too
         const first = select.querySelector('option[value=""]');
         const placeholder = first ? (first.textContent || 'Select…') : '';
         select.innerHTML = (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') +
@@ -309,6 +309,20 @@ export default function AssetsLiveProto({ view, css, html, label }: { view: stri
       const applyModel = (next: LiveModel) => {
         model = next;
         // KPI tiles
+        // The design's sample comments never show; the drawer lists real activity only.
+        root.querySelectorAll('.cm').forEach(el => el.remove());
+        // Toolbar buttons that only showed a message: Filters (the tabs and search filter) and Export (same as Excel in the page head). Dec 2026.
+        root.querySelectorAll('[data-toast="Filters panel"], [data-toast="Exported the rows on screen"]').forEach(el => el.remove());
+        // Side panels: real records only. The design's sample figures never show (audit A3, Dec 2026).
+        root.querySelectorAll('section.rgrid > article.pn').forEach(panel => {
+          const h3 = panel.querySelector('header h3');
+          if (!h3) return;
+          const title = (h3.textContent || '').replace(/\s·\s(January|February|March|April|May|June|July|August|September|October|November|December)$/, '').trim();
+          h3.textContent = title;
+          const body = (next.panels || {})[title] || '<p class="rnote in"><span>Nothing recorded yet. This panel fills in from real records.</span></p>';
+          [...panel.children].forEach(ch => { if (ch.tagName !== 'HEADER') ch.remove(); });
+          panel.insertAdjacentHTML('beforeend', body);
+        });
         root.querySelectorAll('.pn.k6').forEach(card => {
           const key = (card.getAttribute('data-kpi') || card.querySelector('.k6l')?.textContent || '').replace(/\u200B/g, '').trim();
           const k = next.kpis[key];

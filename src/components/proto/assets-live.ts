@@ -24,6 +24,8 @@ export type LiveModel = {
   tabs?: Record<string, number>;
   rows: LiveRow[];
   selects?: Record<string, { value: string; label: string }[]>;
+  /** Side panels by their heading (month suffix ignored): body HTML built from real records. */
+  panels?: Record<string, string>;
 };
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
@@ -36,6 +38,15 @@ const shortMoney = (n: number): string => {
   if (n >= 1_000_000) return 'AED ' + (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
   if (n >= 10_000) return 'AED ' + Math.round(n / 1000) + 'K';
   return money(n);
+};
+/** A label/value list panel body; '' when there is nothing to show. */
+const dlPanel = (pairs: [string, string][]): string => pairs.length ? `<dl class="dlg rdl">${pairs.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+/** A horizontal bar panel body; '' when every value is zero. */
+const barPanel = (pairs: [string, number][], unit = ''): string => {
+  const list = pairs.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!list.length) return '';
+  const max = Math.max(...list.map(([, v]) => v));
+  return list.map(([k, v]) => `<div class="hbar"><span>${esc(k)}</span><div><i class="ok" style="width:${Math.max(4, Math.round((v / max) * 100))}%"></i></div><b>${esc(v.toLocaleString('en-GB') + unit)}</b></div>`).join('');
 };
 const fmtDate = (v: unknown): string => {
   const s = str(v).slice(0, 10);
@@ -434,6 +445,15 @@ async function workOrdersView(): Promise<LiveModel> {
       'Waiting for parts': { v: String(num(wo.waitingParts ?? rows.filter(r => woLabel(r) === 'Waiting for parts').length)), foot: 'Blocked on parts' },
       'Repeat faults': { v: String(num(wo.repeat)), foot: 'Same asset, 3 times in one month' },
     },
+    panels: (() => {
+      const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+      const byAsset = new Map<string, number>();
+      rows.filter(r => str(r.requestedDate).slice(0, 10) >= since).forEach(r => { const k = str(r.assetName) || str(r.assetId); if (k) byAsset.set(k, (byAsset.get(k) || 0) + 1); });
+      const repeat = [...byAsset].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => [k, `${n} faults`] as [string, string]);
+      const byCat = new Map<string, number>();
+      monthRows.forEach(r => { const c = str(assets.get(str(r.assetId))?.cat) || 'Other'; byCat.set(c, (byCat.get(c) || 0) + num(r.downtimeHours) / 24); });
+      return { 'Repeat faults · last 30 days': dlPanel(repeat), 'Downtime by category': barPanel([...byCat].map(([k, v]) => [k, Math.round(v)]), ' d') };
+    })(),
     tabs: {
       All: rows.length,
       'Fault reported': rows.filter(r => woLabel(r) === 'Fault reported').length,
@@ -527,6 +547,13 @@ async function maintenanceView(): Promise<LiveModel> {
       'Plans running': { v: String(rows.length - paused.length), foot: `Cover ${covered} assets` },
       'Made automatically': { v: '—', foot: 'Work orders this month' },
       'Planned vs repair': { v: '—', foot: '% of work · goal 70 / 30' },
+    },
+    panels: {
+      'Due in the next 14 days': dlPanel(rows.filter(r => { const l = daysUntil(r.nextDue); return !Number.isNaN(l) && l >= 0 && l <= 14; }).sort((a, b) => str(a.nextDue).localeCompare(str(b.nextDue))).slice(0, 6).map(r => [fmtDate(r.nextDue), str(r.name) || str(r.id)] as [string, string])),
+      'Plans by trigger': barPanel(['Calendar', 'Uses', 'Kilometres', 'Engine hours'].map(t => [t, rows.filter(r => trigger(r) === t).length] as [string, number])),
+    },
+    selects: {
+      fassignto6: [...new Set([...rows.map(r => str(r.assignedTo)).filter(Boolean), ...assets.map(a => str(a.custodian)).filter(Boolean), 'Contractor'])].sort().map(v => ({ value: v, label: v })),
     },
     tabs: {
       All: rows.length,
@@ -687,6 +714,7 @@ async function warrantiesView(): Promise<LiveModel> {
       'Ending soon': ending.length,
       Expired: rows.filter(expired).length,
     },
+    selects: { fprovider1: [...new Set(rows.map(r => str(r.provider)).filter(Boolean))].sort().map(v => ({ value: v, label: v })) },
     rows: out,
   };
 }

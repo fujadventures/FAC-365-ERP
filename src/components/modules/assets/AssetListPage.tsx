@@ -258,7 +258,6 @@ export default function AssetListPage({ config }: { config: ListConfig }) {
           {(config.secondary ?? []).map(action => (
             <AssetButton key={action.label} size="xs" onClick={action.onClick}>{action.label}</AssetButton>
           ))}
-          <AssetButton size="xs" icon={<Download size={15} aria-hidden="true" />} onClick={() => void exportTable('xlsx')}>Export</AssetButton>
           {config.primary && <AssetButton size="xs" variant="primary" onClick={config.primary.onClick}>{config.primary.label}</AssetButton>}
         </div>
 

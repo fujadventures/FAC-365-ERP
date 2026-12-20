@@ -30,14 +30,15 @@ type Modal = '' | 'target' | 'reading' | 'review';
 
 const PAGE_SIZE = 15;
 
-export default function KpiCataloguePage() {
+/** One catalogue serves every KPI page; each page opens on its own filter (audit A4, Dec 2026). */
+export default function KpiCataloguePage({ initialTab = 'all', title = 'KPI Catalogue', subtitle = 'Strategy · the official indicators of every unit, with targets, readings and evidence' }: { initialTab?: string; title?: string; subtitle?: string } = {}) {
   const [items, setItems] = useState<Row[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [canManage, setCanManage] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const [tab, setTab] = useState('all');
+  const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState('');
   const [unit, setUnit] = useState('All');
   const [pillar, setPillar] = useState('All');
@@ -180,8 +181,8 @@ export default function KpiCataloguePage() {
         <div className="kp-title">
           <span className="kp-icon" aria-hidden="true"><Gauge size={26} /></span>
           <div>
-            <h1>KPI Catalogue</h1>
-            <p>Strategy · the official indicators of every unit, with targets, readings and evidence</p>
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
           </div>
         </div>
         <div className="kp-actions">

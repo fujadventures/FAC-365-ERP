@@ -265,7 +265,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 <i className={`k6d ${tone}`} />
               </div>
               <div className="k6l">{kpi.label}</div>
-              <div className="k6v">{kpi.value}</div>
+              <div className="k6v" title={String(kpi.value)} style={(() => { const n = String(kpi.value).length; return n > 14 ? { fontSize: 16 } : n > 11 ? { fontSize: 18 } : undefined; })()}>{kpi.value}</div>
               <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
             </div>
           );
@@ -313,13 +313,9 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               onChange={e => setQuery(e.target.value)}
             />
           </label>
-          {(config.chips ?? []).map(chip => (
-            <button key={chip} className="chip" onClick={() => say(`${chip} — filter panel`)}>{chip}<Icon name="down" size={14} /></button>
-          ))}
+          {/* Filter chips and the Filters/Export buttons were removed (Dec 2026): they only showed a message, and Export did the same as Excel in the page head. */}
           <span className="sp" />
-          <button className="btn btn-secondary btn-xs" onClick={() => say('Filters panel')}><Icon name="filter" size={15} />Filters</button>
-          <button className="btn btn-secondary btn-xs" onClick={() => void exportReport('xlsx')}><Icon name="download" size={15} />Export</button>
-          {(config.extraButtons ?? []).map(b => (
+          {(config.extraButtons ?? []).filter(b => !(config.onCreate && b.label.trim().toLowerCase() === (config.createLabel || 'New').trim().toLowerCase())).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
                 if (b.preset) { setValues(b.preset); setFormErrors({}); setFormOpen(true); return; }

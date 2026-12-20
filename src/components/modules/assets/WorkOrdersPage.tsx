@@ -458,7 +458,6 @@ export default function WorkOrdersPage() {
           <AssetChipSelect label="Asset" value={assetFilter} options={assetOptions} onChange={setAssetFilter} />
           <span className="sp" />
           <AssetButton size="xs" icon={<SlidersHorizontal size={15} aria-hidden="true" />} onClick={() => { setPriority('All'); setAssignedTo('All'); setAssetFilter('All'); setKpiFilter('all'); setQuery(''); toast.show('Filters cleared.'); }}>Filters</AssetButton>
-          <AssetButton size="xs" onClick={() => exportRows('xlsx')}>Export</AssetButton>
           <AssetButton size="xs" icon={<AlertTriangle size={15} aria-hidden="true" />} onClick={() => openForm()} disabled={!canWrite}>Report a fault</AssetButton>
           <AssetButton size="xs" variant="primary" icon={<Plus size={15} aria-hidden="true" />} onClick={() => openForm()} disabled={!canWrite}>Raise work order</AssetButton>
         </div>

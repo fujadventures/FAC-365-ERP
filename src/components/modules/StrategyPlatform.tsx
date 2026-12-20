@@ -8,7 +8,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { STRATEGY_VIEWS, STRATEGY_DEFAULT_VIEW, type StrategyView as MenuId } from '@/data/strategy-navigation';
 import { useModuleView } from '@/lib/use-module-view';
 import { useERP } from '@/context/ERPContext';
-import { Target, Activity, Building2, BarChart3, TrendingUp, Award, ShieldAlert, CheckCircle, Clock, AlertCircle, Lightbulb, Gauge, Users, ChevronDown } from 'lucide-react';
+import { Target, Activity, Building2, BarChart3, TrendingUp, Award, ShieldAlert, CheckCircle, Clock, AlertCircle, Lightbulb, Gauge, Users, ChevronDown, Sun, Network, Compass, Layers, Link2, Rocket, Workflow, ConciergeBell, ClipboardPen, Wrench, Inbox, FileBarChart, UserCheck, FileText, Eye, Pencil, X, Check, Paperclip, FolderOpen, ClipboardList, Settings, CheckSquare, Square, ChevronRight, ChevronLeft } from 'lucide-react';
+import { PageSummary, type SummaryItem } from '@/components/ui/PageSummary';
 import {
   STRATEGY_GOALS, STRATEGY_INITIATIVES, STRATEGY_KPIS,
   STRATEGY_NOTIFICATIONS, STRATEGY_AUDIT_LOGS,
@@ -22,6 +23,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import KpiCataloguePage from '@/components/modules/strategy/KpiCataloguePage';
+import { useServerTable, ServerTableNotice } from '@/hooks/useServerTable';
+import { apiJson } from '@/lib/api-client';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { DashboardSurface, MoreAnalysis } from '@/components/ui/DashboardPrimitives';
 import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
@@ -125,16 +128,27 @@ export default function StrategyPlatform() {
     } catch {}
   }, []);
 
-  const [goals, setGoals] = useState<StrategyGoal[]>(() => loadP(LS.GOALS, STRATEGY_GOALS));
-  const [initiatives, setInits] = useState<StrategyInitiative[]>(() => loadP(LS.INITS, STRATEGY_INITIATIVES));
-  const [kpis, setKpis] = useState<StrategyKPI[]>(() => loadP(LS.KPIS, STRATEGY_KPIS));
+  // Strategy registers live in the ERP database (/api/data) so every user sees the same records (Dec 2026).
+  const goalsT = useServerTable<StrategyGoal>('strategy_goals'); const goals = goalsT.rows; const setGoals = goalsT.setRows;
+  const initsT = useServerTable<StrategyInitiative>('strategy_initiatives'); const initiatives = initsT.rows; const setInits = initsT.setRows;
+  // KPIs come from the official catalogue (read-only here; targets and readings are
+  // set on the KPI pages, which review each reading before it counts).
+  const [kpis, setKpis] = useState<StrategyKPI[]>([]);
+  useEffect(() => {
+    let live = true;
+    const arr = (v: unknown) => Array.isArray(v) ? v : (() => { try { const x = JSON.parse(String(v || '[]')); return Array.isArray(x) ? x : []; } catch { return []; } })();
+    apiJson<{ items: Record<string, unknown>[] }>('/api/strategy/kpis')
+      .then(d => { if (live) setKpis((d.items || []).map(k => ({ ...k, targetValue: Number(k.targetValue) || 0, currentValue: Number(k.currentValue) || 0, achievementPct: Number(k.achievementPct) || 0, monthlyValues: arr(k.monthlyValues), months: arr(k.months) }) as unknown as StrategyKPI)); })
+      .catch(() => { /* the KPI pages show the error; other views read an empty list */ });
+    return () => { live = false; };
+  }, []);
   const [notifs, setNotifs] = useState<StrategyNotification[]>(() => loadP(LS.NOTIFS, STRATEGY_NOTIFICATIONS));
   const [auditLogs, setAudit] = useState<AuditLogEntry[]>(() => loadP(LS.AUDIT, STRATEGY_AUDIT_LOGS));
-  const [processes, setProcs] = useState<BizProcess[]>(() => loadP(LS.PROCS, []));
-  const [improvements, setImps] = useState<Improvement[]>(() => loadP(LS.IMPS, []));
-  const [risks, setRisks] = useState<Risk[]>(() => loadP(LS.RISKS, []));
-  const [innovations, setInns] = useState<Innovation[]>(() => loadP(LS.INNOV, []));
-  const [operations, setOps] = useState<OpPlan[]>(() => loadP(LS.OPS, []));
+  const procsT = useServerTable<BizProcess>('biz_processes'); const processes = procsT.rows; const setProcs = procsT.setRows;
+  const impsT = useServerTable<Improvement>('improvements'); const improvements = impsT.rows; const setImps = impsT.setRows;
+  const risksT = useServerTable<Risk>('risks'); const risks = risksT.rows; const setRisks = risksT.setRows;
+  const innsT = useServerTable<Innovation>('innovations'); const innovations = innsT.rows; const setInns = innsT.setRows;
+  const opsT = useServerTable<OpPlan>('op_plans'); const operations = opsT.rows; const setOps = opsT.setRows;
   const [showF, setShowF] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [attachData, setAttachData] = useState<Record<string, { name: string; type: string; data: string; date: string }[]>>(() => loadP('sp_attach', {}));
@@ -144,16 +158,8 @@ export default function StrategyPlatform() {
   const [readingDrawer, setReadingDrawer] = useState(false);
   const [formFile, setFormFile] = useState<{ file: File; dataUrl: string } | null>(null);
 
-  useEffect(() => { saveP(LS.GOALS, goals); }, [goals]);
-  useEffect(() => { saveP(LS.INITS, initiatives); }, [initiatives]);
-  useEffect(() => { saveP(LS.KPIS, kpis); }, [kpis]);
   useEffect(() => { saveP(LS.NOTIFS, notifs); }, [notifs]);
   useEffect(() => { saveP(LS.AUDIT, auditLogs); }, [auditLogs]);
-  useEffect(() => { saveP(LS.PROCS, processes); }, [processes]);
-  useEffect(() => { saveP(LS.IMPS, improvements); }, [improvements]);
-  useEffect(() => { saveP(LS.RISKS, risks); }, [risks]);
-  useEffect(() => { saveP(LS.INNOV, innovations); }, [innovations]);
-  useEffect(() => { saveP(LS.OPS, operations); }, [operations]);
   useEffect(() => { saveP('sp_attach', attachData); }, [attachData]);
 
   if (!currentUser) return null;
@@ -206,12 +212,12 @@ export default function StrategyPlatform() {
 
   function FormFileUpload() {
     return <label style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', border: '2px dashed var(--border)', borderRadius: 10, cursor: 'pointer', fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
-      {formFile ? <span>📎 {formFile.file.name}</span> : '+ Upload Attachment'}
+      {formFile ? <span><Paperclip size={13} aria-hidden="true" /> {formFile.file.name}</span> : '+ Upload Attachment'}
       <input type="file" accept=".pdf,.docx,.xlsx,.xls,.jpg,.jpeg,.png" style={{ display: 'none' }} onChange={e => {
         const f = e.target.files?.[0];
         if (f) { const r = new FileReader(); r.onload = () => setFormFile({ file: f, dataUrl: r.result as string }); r.readAsDataURL(f); }
       }} />
-      {formFile && <button type="button" style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }} onClick={() => setFormFile(null)}>×</button>}
+      {formFile && <button type="button" style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', fontSize: 12 }} onClick={() => setFormFile(null)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>}
     </label>;
   }
 
@@ -266,12 +272,12 @@ export default function StrategyPlatform() {
         {files.length === 0 ? <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)', fontSize: 12 }}>No evidence attached</div> :
           files.map((f, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 14 }}>{f.type.startsWith('image') ? '🖼' : f.type.includes('pdf') ? '📄' : f.name.endsWith('.xlsx') ? '📊' : '📎'}</span>
+              <span style={{ fontSize: 14 }}><FileText size={14} aria-hidden="true" /></span>
               <span style={{ fontWeight: 600 }}>{f.name}</span>
               <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>{f.date}</span>
             </div>
             <button style={{ background: '#fee3de', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 12, color: 'var(--fac-danger)', cursor: 'pointer' }}
-              onClick={() => { delAttachment(attachModal.key.split('_')[0], attachModal.key.split('_')[1], i); }}>×</button>
+              onClick={() => { delAttachment(attachModal.key.split('_')[0], attachModal.key.split('_')[1], i); }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>)}
         {excelPreview?.key === attachModal.key && <div style={{ marginTop: 8, padding: 8, background: '#f0fdf4', borderRadius: 6, fontSize: 12 }}>
           <strong>Excel Preview</strong> ({excelPreview.data.length} rows)
@@ -313,7 +319,7 @@ export default function StrategyPlatform() {
           {files.map((f, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
             <span style={{ fontWeight: 600 }}>{f.name}</span>
             <button style={{ background: '#fee3de', border: 'none', borderRadius: 6, padding: '2px 6px', fontSize: 12, color: 'var(--fac-danger)', cursor: 'pointer' }}
-              onClick={() => delAttachment(attachKey.split('_')[0], attachKey.split('_')[1], i)}>×</button>
+              onClick={() => delAttachment(attachKey.split('_')[0], attachKey.split('_')[1], i)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>)}
         </div>}
       </div>
@@ -333,12 +339,13 @@ export default function StrategyPlatform() {
       case 'initiatives': return <InitiativesView />;
       case 'processes': return <ProcessView />;
       case 'services': return <ServicesView />;
-      case 'kpis': return <KPIsView />;
-      case 'kpis-annual-plan': return <KPIsView preset="annual-plan" />;
-      case 'kpis-strategic': return <KPIsView preset="strategic" />;
-      case 'kpis-operational': return <KPIsView preset="operational" />;
-      case 'kpis-struggling': return <KPIsView preset="struggling" />;
-      case 'kpis-no-readings': return <KPIsView preset="no-readings" />;
+      // The KPI pages read the official catalogue (the old browser-only KPI list was empty).
+      case 'kpis': return <KpiCataloguePage key="kpis" title="KPI management" subtitle="Every official KPI with its target, latest reading and evidence" />;
+      case 'kpis-annual-plan': return <KpiCataloguePage key="annual" title="Annual plan KPIs" subtitle="This year's KPIs by unit and pillar" />;
+      case 'kpis-strategic': return <KpiCataloguePage key="strategic" title="Strategic KPIs" subtitle="KPIs that carry the strategy pillars" />;
+      case 'kpis-operational': return <KpiCataloguePage key="operational" title="Operational KPIs" subtitle="Day-to-day KPIs of every unit" />;
+      case 'kpis-struggling': return <KpiCataloguePage key="struggling" initialTab="cr" title="Struggling KPIs" subtitle="KPIs below 75% of their target" />;
+      case 'kpis-no-readings': return <KpiCataloguePage key="noread" initialTab="nu" title="KPIs without readings" subtitle="KPIs with nothing measured yet" />;
       case 'kpis-enter-readings': return <KPIEvidenceView />;
     case 'kpis-catalogue': return <KpiCataloguePage />;
       case 'risks': return <RiskView />;
@@ -630,7 +637,7 @@ export default function StrategyPlatform() {
       if (!f.title) return;
       let newId = '';
       if (editId) { setGoals(prev => prev.map(g => g.id === editId ? { ...g, ...f, status: f.status as GoalStatus, updatedAt: now() } : g)); addAudit('Goal Updated', f.title); }
-      else { newId = 'SG-' + String(goals.length + 1).padStart(3, '0'); setGoals(prev => [{ ...f, status: f.status as GoalStatus, id: newId, createdAt: now(), updatedAt: now() } as unknown as StrategyGoal, ...prev]); addAudit('Goal Created', f.title); }
+      else { newId = 'SG-' + uid(); setGoals(prev => [{ ...f, status: f.status as GoalStatus, id: newId, createdAt: now(), updatedAt: now() } as unknown as StrategyGoal, ...prev]); addAudit('Goal Created', f.title); }
       if (formFile) { addAttachment('goal', editId || newId, formFile.file, formFile.dataUrl); setFormFile(null); }
       setShowF(null); setEditId(null);
     };
@@ -666,10 +673,10 @@ export default function StrategyPlatform() {
             </div>
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>Contribution: {Math.round(g.progress * ((g as any).weight || 20) / 100)}% · Owner: {g.owner}</div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'goal', data: g })}>👁</button>
-              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(g.id); setF(g as any); setShowF('goal'); }}>✎</button>
+              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'goal', data: g })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(g.id); setF(g as any); setShowF('goal'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
               <AttachBtn mod="goal" id={g.id} label={g.title} />
-              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setGoals(prev => prev.filter(x => x.id !== g.id)); addAudit('Goal Deleted', g.title); } }}>×</button>
+              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setGoals(prev => prev.filter(x => x.id !== g.id)); addAudit('Goal Deleted', g.title); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
           </div>;
         })}
@@ -704,7 +711,7 @@ export default function StrategyPlatform() {
       if (!f.name) return;
       let newId = '';
       if (editId) { setInits(prev => prev.map(i => i.id === editId ? { ...i, ...f } : i)); addAudit('Initiative Updated', f.name); }
-      else { newId = 'SI-' + String(initiatives.length + 1).padStart(3, '0'); setInits(prev => [{ ...f, id: newId } as StrategyInitiative, ...prev]); addAudit('Initiative Created', f.name); }
+      else { newId = 'SI-' + uid(); setInits(prev => [{ ...f, id: newId } as StrategyInitiative, ...prev]); addAudit('Initiative Created', f.name); }
       if (formFile) { addAttachment('init', editId || newId, formFile.file, formFile.dataUrl); setFormFile(null); }
       setShowF(null); setEditId(null);
     };
@@ -745,10 +752,10 @@ export default function StrategyPlatform() {
               <span className="badge" style={{ background: BRAND.burnt + '12', color: BRAND.burnt }}>{i.lead}</span>
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'init', data: i })}>👁</button>
-              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(i.id); setF(i as any); setShowF('init'); }}>✎</button>
+              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'init', data: i })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(i.id); setF(i as any); setShowF('init'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
               <AttachBtn mod="init" id={i.id} label={i.name} />
-              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInits(prev => prev.filter(x => x.id !== i.id)); addAudit('Initiative Deleted', i.name); } }}>×</button>
+              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInits(prev => prev.filter(x => x.id !== i.id)); addAudit('Initiative Deleted', i.name); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
           </div>;
         })}
@@ -823,9 +830,9 @@ export default function StrategyPlatform() {
               k.unit || '\u2014',
               <span key="o" style={{ fontSize: 12 }}>{k.owner}</span>,
               <div key="a" style={{ display: 'flex', gap: 3 }}>
-                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: '#126B93', color: '#fff' }} onClick={() => setDetailItem({ type: 'kpi', data: k })}>👁</button>
-                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setEditId(k.id); setF(k as any); setShowF('kpi'); }}>✎</button>
-                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => { if (confirm('Delete?')) { setKpis(prev => prev.filter(x => x.id !== k.id)); addAudit('KPI Deleted', k.name); } }}>×</button>
+                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: '#126B93', color: '#fff' }} onClick={() => setDetailItem({ type: 'kpi', data: k })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setEditId(k.id); setF(k as any); setShowF('kpi'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+                <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => { if (confirm('Delete?')) { setKpis(prev => prev.filter(x => x.id !== k.id)); addAudit('KPI Deleted', k.name); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
               </div>,
             ];
           })} />
@@ -899,7 +906,7 @@ export default function StrategyPlatform() {
           <path d="M0 100 Q30 20 60 60 Q80 10 100 40 Q120 0 140 30 Q160 10 180 40 L200 0 L200 160 L0 160 Z" fill="#fff" />
         </svg>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, position: 'relative', zIndex: 1 }}>
-          <div style={{ width: 44, height: 44, background: 'rgba(255,255,255,0.15)', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>🏛</div>
+          <div style={{ width: 44, height: 44, background: 'rgba(255,255,255,0.15)', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}><Building2 size={22} aria-hidden="true" /></div>
           <div>
             <div style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-0.3px' }}>Fujairah Adventures Centre</div>
             <div style={{ fontSize: 12, opacity: 0.7, marginTop: 2 }}>{ORG_DATA.departments.length} departments · {totalEmployees} employees</div>
@@ -917,8 +924,8 @@ export default function StrategyPlatform() {
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{ORG_DATA.director.title}</div>
           </div>
           <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: 14, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 12, color: 'var(--text-sub)' }}>
-            <span>✉ {ORG_DATA.director.email}</span>
-            <span>📞 {ORG_DATA.director.phone}</span>
+            <span>{ORG_DATA.director.email}</span>
+            <span>{ORG_DATA.director.phone}</span>
           </div>
         </div>
       </div>
@@ -954,8 +961,8 @@ export default function StrategyPlatform() {
                         <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.navy, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{emp.name}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-sub)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{emp.title}</div>
                       </div>
-                      <span style={{ fontSize: 12, color: dept.color, cursor: 'pointer', flexShrink: 0, opacity: 0.5 }} title={emp.email}>✉</span>
-                      {emp.phone && <span style={{ fontSize: 12, color: dept.color, flexShrink: 0, opacity: 0.4 }} title={emp.phone}>📞</span>}
+                      <span style={{ fontSize: 12, color: dept.color, cursor: 'pointer', flexShrink: 0, opacity: 0.5 }} title={emp.email}></span>
+                      {emp.phone && <span style={{ fontSize: 12, color: dept.color, flexShrink: 0, opacity: 0.4 }} title={emp.phone}></span>}
                     </div>
                   ))}
                 </div>
@@ -1042,13 +1049,13 @@ export default function StrategyPlatform() {
       {/* Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12, marginBottom: 20 }}>
         {[
-          { l: 'Strategic Goals', v: goals.length, c: '#005172', ic: '🎯', bg: 'linear-gradient(135deg, #00517208, #00517218)' },
-          { l: 'Org Units', v: units.length, c: '#126B93', ic: '🏛', bg: 'linear-gradient(135deg, #126B9308, #126B9318)' },
-          { l: 'Processes', v: processes.length, c: '#C46A34', ic: '⚙', bg: 'linear-gradient(135deg, #C46A3408, #C46A3418)' },
-          { l: 'Sub-Processes', v: [...new Set(fwData.map(r => r.sub).filter(Boolean))].length, c: '#0A3E56', ic: '📋', bg: 'linear-gradient(135deg, #0A3E5608, #0A3E5618)' },
-          { l: 'KPIs Tracked', v: kpis.length, c: '#1F6E43', ic: '📊', bg: 'linear-gradient(135deg, #1F6E4308, #1F6E4318)' },
-          { l: 'Achievement', v: avgAch + '%', c: avgAch >= 70 ? '#1F6E43' : avgAch >= 40 ? '#C46A34' : '#A32A22', ic: '✅', bg: `linear-gradient(135deg, ${avgAch >= 70 ? '#005172' : avgAch >= 40 ? '#A85622' : '#4B471A'}08, ${avgAch >= 70 ? '#C6BC89' : avgAch >= 40 ? '#3C3625' : '#4F86A3'}18)` },
-          { l: 'Achieved', v: achieved.length + '/' + kpis.length, c: '#A85622', ic: '🏆', bg: 'linear-gradient(135deg, #A8562208, #A8562218)' },
+          { l: 'Strategic Goals', v: goals.length, c: '#005172', ic: '', bg: 'linear-gradient(135deg, #00517208, #00517218)' },
+          { l: 'Org Units', v: units.length, c: '#126B93', ic: '', bg: 'linear-gradient(135deg, #126B9308, #126B9318)' },
+          { l: 'Processes', v: processes.length, c: '#C46A34', ic: '', bg: 'linear-gradient(135deg, #C46A3408, #C46A3418)' },
+          { l: 'Sub-Processes', v: [...new Set(fwData.map(r => r.sub).filter(Boolean))].length, c: '#0A3E56', ic: '', bg: 'linear-gradient(135deg, #0A3E5608, #0A3E5618)' },
+          { l: 'KPIs Tracked', v: kpis.length, c: '#1F6E43', ic: '', bg: 'linear-gradient(135deg, #1F6E4308, #1F6E4318)' },
+          { l: 'Achievement', v: avgAch + '%', c: avgAch >= 70 ? '#1F6E43' : avgAch >= 40 ? '#C46A34' : '#A32A22', ic: '', bg: `linear-gradient(135deg, ${avgAch >= 70 ? '#005172' : avgAch >= 40 ? '#A85622' : '#4B471A'}08, ${avgAch >= 70 ? '#C6BC89' : avgAch >= 40 ? '#3C3625' : '#4F86A3'}18)` },
+          { l: 'Achieved', v: achieved.length + '/' + kpis.length, c: '#A85622', ic: '', bg: 'linear-gradient(135deg, #A8562208, #A8562218)' },
         ].map(card => (
           <div data-inner-kpi key={card.l} className="card" style={{ padding: '14px 16px', borderLeft: `3px solid ${card.c}`, background: card.bg, borderRadius: 10, transition: 'transform 0.15s, box-shadow 0.15s', cursor: 'pointer' }}
             onClick={() => setCardDetail(card.l)}
@@ -1065,7 +1072,7 @@ export default function StrategyPlatform() {
       {/* Operations Framework Section Header */}
       <div className="ops-fw-section" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, paddingBottom: 10, borderBottom: '2px solid var(--border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 16 }}>⚙</span>
+          <Settings size={16} aria-hidden="true" />
           <span className="section-label" style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Operations Framework</span>
           <span style={{ fontSize: 12, color: 'var(--text-sub)', background: 'var(--card-bg)', padding: '2px 8px', borderRadius: 10, fontWeight: 600 }}>{kpis.length} KPIs</span>
         </div>
@@ -1077,7 +1084,7 @@ export default function StrategyPlatform() {
 
       {/* Category-based Grouped View */}
       {fwData.length === 0 ? <div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--text-sub)', fontSize: 12, borderRadius: 10, background: 'linear-gradient(135deg, var(--card-bg), var(--bg))' }}>
-        <div style={{ fontSize: 28, marginBottom: 8 }}>📂</div>
+        <div style={{ marginBottom: 8, color: 'var(--text-sub)' }}><FolderOpen size={28} aria-hidden="true" /></div>
         <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>No Framework Data</div>
         <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Upload an Excel file to populate the operations framework.</div>
       </div> :
@@ -1119,8 +1126,8 @@ export default function StrategyPlatform() {
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.kpi}>{r.kpi}</div>
                             <div style={{ fontSize: 12, color: 'var(--text-sub)', display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
-                              <span>⚙ {r.process}</span>
-                              {r.sub && <span>▸ {r.sub}</span>}
+                              <span>{r.process}</span>
+                              {r.sub && <span>· {r.sub}</span>}
                               <span style={{ color: BRAND.teal, fontWeight: 500 }}>· {r.freq}</span>
                             </div>
                             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>T: <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{r.target}</span> · A: <span style={{ fontWeight: 600, color: r.achieved >= r.target ? '#1F6E43' : 'var(--text-main)' }}>{r.achieved}</span></div>
@@ -1132,9 +1139,9 @@ export default function StrategyPlatform() {
                             <div style={{ fontSize: 12, fontWeight: 700, color: pColor }}>{pct}%</div>
                           </div>
                           <div style={{ display: 'flex', gap: 2 }}>
-                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: '#126B93', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => setDetailItem({ type: 'fw', data: { ...r, name: r.kpi } })}>👁</button>
-                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.teal, color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => { setFormFile(null); setFwForm({ ...r }); setFwEditIdx(globalIdx); setShowFwModal(true); }}>✎</button>
-                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: 'var(--fac-danger)', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => delFwRow(globalIdx)}>×</button>
+                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: '#126B93', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => setDetailItem({ type: 'fw', data: { ...r, name: r.kpi } })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.teal, color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => { setFormFile(null); setFwForm({ ...r }); setFwEditIdx(globalIdx); setShowFwModal(true); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+                            <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: 'var(--fac-danger)', color: '#fff', borderRadius: 3, border: 'none', cursor: 'pointer' }} onClick={() => delFwRow(globalIdx)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
                           </div>
                         </div>;
                       })}
@@ -1183,7 +1190,7 @@ export default function StrategyPlatform() {
           <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 500, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.teal }}>{cardDetail}</div>
-              <button onClick={close} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-sub)', padding: '0 4px' }}>×</button>
+              <button onClick={close} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-sub)', padding: '0 4px' }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
             {cardDetail === 'Strategic Goals' && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {goalStats.map((g, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', background: 'var(--card-bg)', borderRadius: 10, borderLeft: `3px solid ${fwColors[i % fwColors.length]}` }}>
@@ -1240,11 +1247,11 @@ export default function StrategyPlatform() {
             {cardDetail === 'Achieved' && <div>
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>{achieved.length} achieved · {notAchieved.length} below target</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {achieved.map((r, i) => <div key={i} style={{ padding: '5px 8px', background: '#1F6E4312', borderRadius: 6, fontSize: 12, fontWeight: 600, borderLeft: '2px solid #1F6E43' }}>✅ {r.kpi}</div>)}
+                {achieved.map((r, i) => <div key={i} style={{ padding: '5px 8px', background: '#1F6E4312', borderRadius: 6, fontSize: 12, fontWeight: 600, borderLeft: '2px solid #1F6E43' }}>{r.kpi}</div>)}
                 {notAchieved.map((r, i) => {
                   const pct = r.target ? Math.round(r.achieved / r.target * 100) : 0;
                   return <div key={i} style={{ padding: '5px 8px', background: 'var(--card-bg)', borderRadius: 6, fontSize: 12, fontWeight: 600, display: 'flex', justifyContent: 'space-between' }}>
-                    <span>⚠ {r.kpi}</span>
+                    <span>{r.kpi}</span>
                     <span style={{ color: 'var(--text-sub)', fontWeight: 400 }}>{pct}%</span>
                   </div>;
                 })}
@@ -1292,9 +1299,9 @@ export default function StrategyPlatform() {
               <span className="badge" style={{ background: BRAND.olive + '12', color: BRAND.olive }}>Sub: {subProcesses.length}</span>
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'process', data: p })}>👁</button>
-              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(p.id); setF(p); setShowF('proc'); }}>✎</button>
-              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setProcs(prev => prev.filter(x => x.id !== p.id)); addAudit('Process Deleted', p.name); } }}>×</button>
+              <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'process', data: p })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+              <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(p.id); setF(p); setShowF('proc'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+              <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setProcs(prev => prev.filter(x => x.id !== p.id)); addAudit('Process Deleted', p.name); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
           </div>;
         })}
@@ -1338,6 +1345,7 @@ export default function StrategyPlatform() {
         <div className="section-label" style={{ margin: 0 }}>Improvement Initiatives ({improvements.length})</div>
         <Button variant="primary" onClick={() => { setFormFile(null); setF({ title: '', currentSituation: '', proposedImprovement: '', expectedBenefits: '', dept: currentUser?.dept || '', costSaving: 0, status: 'Submitted' }); setShowF('imp'); setEditId(null); }}>+ New Improvement</Button>
       </div>
+      {improvements.length === 0 && <EmptyState icon={<Wrench />} title="No corrective actions yet" desc="Raise an action when a KPI, process or audit shows a gap: what happens now, what will change and the expected benefit. Start with “+ New improvement” at the top right." />}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
         {improvements.map(imp => <div key={imp.id} className="card" style={{ padding: 14, borderLeft: '4px solid ' + hc(imp.status) }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -1348,8 +1356,8 @@ export default function StrategyPlatform() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 2 }}><strong>Proposed:</strong> {(imp.proposedImprovement || '').slice(0, 80)}</div>
           <div style={{ fontSize: 12, color: BRAND.green, fontWeight: 600 }}>Cost Saving: AED {num(imp.costSaving || 0)}</div>
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(imp.id); setF(imp); setShowF('imp'); }}>✎</button>
-            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setImps(prev => prev.filter(x => x.id !== imp.id)); addAudit('Improvement Deleted', imp.title); } }}>×</button>
+            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(imp.id); setF(imp); setShowF('imp'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setImps(prev => prev.filter(x => x.id !== imp.id)); addAudit('Improvement Deleted', imp.title); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>
         </div>)}
       </div>
@@ -1450,13 +1458,13 @@ export default function StrategyPlatform() {
           {r.procedures && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 2 }}><strong>Procedures:</strong> {r.procedures.slice(0, 60)}</div>}
           {r.followUp && <div style={{ fontSize: 12, color: BRAND.amber }}><strong>Follow-Up:</strong> {r.followUp.slice(0, 60)}</div>}
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-            <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'risk', data: r })}>👁</button>
-            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(r.id); setF(r); setShowF('risk'); }}>✎</button>
-            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setRisks(prev => prev.filter(x => x.id !== r.id)); addAudit('Risk Deleted', r.name); } }}>×</button>
+            <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setDetailItem({ type: 'risk', data: r })}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(r.id); setF(r); setShowF('risk'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setRisks(prev => prev.filter(x => x.id !== r.id)); addAudit('Risk Deleted', r.name); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>
         </div>)}
       </div>
-      {risks.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-sub)', fontSize: 14 }}>No risks registered</div>}
+      {risks.length === 0 && <EmptyState icon={<ShieldAlert />} title="No risks registered yet" desc="Record each risk to the strategy with its probability, impact, owner and response. Start with “+ New risk” at the top right." />}
       {showF === 'risk' && <FormModal title={editId ? 'Edit Risk' : 'New Risk'} onClose={() => setShowF(null)} onSave={save}>
         <div style={{ fontSize: 12, fontWeight: 700, color: BRAND.teal, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>Risk Identification</div>
         <div className="form-group" style={{ marginBottom: 8 }}><label className="form-label" style={{ fontSize: 12, marginBottom: 2 }}>Risk Name</label>
@@ -1502,7 +1510,7 @@ export default function StrategyPlatform() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
         {digitals.map(d => <div key={d.id} className="card" style={{ padding: 14 }}><div style={{ fontWeight: 700, fontSize: 12 }}>{d.title}</div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>{(d.idea || '').slice(0, 80)}</div>
-          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>{sb(d.status)}<button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '1px 4px', marginLeft: 'auto' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== d.id)); addAudit('Digital Initiative Deleted', d.title); } }}>×</button></div>
+          <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>{sb(d.status)}<button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '1px 4px', marginLeft: 'auto' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== d.id)); addAudit('Digital Initiative Deleted', d.title); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button></div>
         </div>)}
         {digitals.length === 0 && <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-sub)', fontSize: 14 }}>No digital transformation initiatives yet</div>}
       </div>
@@ -1547,8 +1555,8 @@ export default function StrategyPlatform() {
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{inn.submitter} · {inn.dept} · {inn.created}</div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{(inn.idea || '').slice(0, 100)}</div>
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(inn.id); setF(inn); setShowF('inn'); }}>✎</button>
-            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== inn.id)); addAudit('Innovation Deleted', inn.title); } }}>×</button>
+            <button className="btn-sm" style={{ background: BRAND.teal, color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(inn.id); setF(inn); setShowF('inn'); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+            <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) { setInns(prev => prev.filter(x => x.id !== inn.id)); addAudit('Innovation Deleted', inn.title); } }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>
         </div>)}
       </div>
@@ -1610,7 +1618,7 @@ export default function StrategyPlatform() {
             <span style={{ fontWeight: 600 }}>{cat.area}</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span style={{ fontWeight: 700, color: cat.score >= 70 ? BRAND.green : cat.score >= 50 ? BRAND.amber : BRAND.crimson }}>{cat.score}%</span>
-              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => setMatEdit({ area: cat.area, score: cat.score, idx })}>✎</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => setMatEdit({ area: cat.area, score: cat.score, idx })}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
             </div>
           </div>
           <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
@@ -1690,7 +1698,7 @@ export default function StrategyPlatform() {
           <span style={{ display: 'inline-flex', color: hc(c.status) }} aria-hidden="true">{c.status === 'Compliant' ? <CheckCircle size={16} /> : c.status === 'Attention Needed' ? <AlertCircle size={16} /> : c.status === 'In Progress' ? <Clock size={16} /> : <Activity size={16} />}</span>
           <div style={{ flex: 1, cursor: 'pointer' }} onClick={() => cycleStatus(idx)}>{c.item}</div>
           <span className="badge" style={{ background: hc(c.status) + '18', color: hc(c.status), cursor: 'pointer' }} onClick={() => cycleStatus(idx)}>{c.status}</span>
-          <button className="btn-sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', fontSize: 12, padding: '1px 4px', border: 'none', cursor: 'pointer' }} onClick={() => { if (confirm('Remove?')) { setChecklist(prev => prev.filter((_, i) => i !== idx)); }} }>×</button>
+          <button className="btn-sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', fontSize: 12, padding: '1px 4px', border: 'none', cursor: 'pointer' }} onClick={() => { if (confirm('Remove?')) { setChecklist(prev => prev.filter((_, i) => i !== idx)); }} }><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
         </div>)}
       </div>
       {showF === 'audit' && <FormModal title="New Audit Entry" onClose={() => setShowF(null)} onSave={saveAudit}>
@@ -1866,29 +1874,29 @@ export default function StrategyPlatform() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 34, height: 34, background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.navy})`, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#fff' }}>📋</div>
+          <div style={{ width: 34, height: 34, background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.navy})`, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, color: '#fff' }}></div>
           <div>
             <div style={{ fontSize: 20, fontWeight: 900, color: BRAND.navy }}>My To-Do & Planner</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>{tasks.length} tasks · {meetings.length} meetings</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <Button size="sm" variant={tab === 'dashboard' ? 'primary' : 'ghost'} onClick={() => setTab('dashboard')}>📊 Dashboard</Button>
-          <Button size="sm" variant={tab === 'kanban' ? 'primary' : 'ghost'} onClick={() => setTab('kanban')}>📋 Kanban</Button>
-          <Button size="sm" variant={tab === 'calendar' ? 'primary' : 'ghost'} onClick={() => setTab('calendar')}>📅 Calendar</Button>
-          <Button size="sm" variant={tab === 'meetings' ? 'primary' : 'ghost'} onClick={() => setTab('meetings')}>🤝 Meetings</Button>
-          <Button size="sm" variant={tab === 'reports' ? 'primary' : 'ghost'} onClick={() => setTab('reports')}>📈 Reports</Button>
+          <Button size="sm" variant={tab === 'dashboard' ? 'primary' : 'ghost'} onClick={() => setTab('dashboard')}>Dashboard</Button>
+          <Button size="sm" variant={tab === 'kanban' ? 'primary' : 'ghost'} onClick={() => setTab('kanban')}>Kanban</Button>
+          <Button size="sm" variant={tab === 'calendar' ? 'primary' : 'ghost'} onClick={() => setTab('calendar')}>Calendar</Button>
+          <Button size="sm" variant={tab === 'meetings' ? 'primary' : 'ghost'} onClick={() => setTab('meetings')}>Meetings</Button>
+          <Button size="sm" variant={tab === 'reports' ? 'primary' : 'ghost'} onClick={() => setTab('reports')}>Reports</Button>
         </div>
       </div>
 
       {/* Quick Actions */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         <Button size="sm" variant="primary"
-          onClick={() => { setFTask(blankTask()); setEditTaskId(null); setShowTask(true); }}>➕ New Task</Button>
+          onClick={() => { setFTask(blankTask()); setEditTaskId(null); setShowTask(true); }}>New Task</Button>
         <Button size="sm" variant="accent"
-          onClick={() => { setFMeet({ id: '', title: '', date: today(), time: '', location: '', link: '', participants: [], agenda: '', minutes: '', actionItems: '', created: today() }); setEditMeetId(null); setShowMeet(true); }}>📅 New Meeting</Button>
+          onClick={() => { setFMeet({ id: '', title: '', date: today(), time: '', location: '', link: '', participants: [], agenda: '', minutes: '', actionItems: '', created: today() }); setEditMeetId(null); setShowMeet(true); }}>New Meeting</Button>
         <Button size="sm" variant="success"
-          onClick={() => setTab('reports')}>📥 Export</Button>
+          onClick={() => setTab('reports')}>Export</Button>
       </div>
 
       {/* === DASHBOARD === */}
@@ -1896,12 +1904,12 @@ export default function StrategyPlatform() {
         {/* Summary cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
           {[
-            { l: "Today's Tasks", v: todayTasks.length, c: BRAND.teal, ic: '📅' },
-            { l: 'Upcoming', v: upcoming.length, c: BRAND.indigo, ic: '⏰' },
-            { l: 'Overdue', v: overdue.length, c: BRAND.crimson, ic: '⚠️' },
-            { l: 'Completed', v: completed.length, c: BRAND.green, ic: '✅' },
-            { l: 'Productivity', v: prodPct + '%', c: prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson, ic: '📊' },
-            { l: "Today's Meetings", v: todayMeetings.length, c: BRAND.burnt, ic: '🤝' },
+            { l: "Today's Tasks", v: todayTasks.length, c: BRAND.teal, ic: '' },
+            { l: 'Upcoming', v: upcoming.length, c: BRAND.indigo, ic: '' },
+            { l: 'Overdue', v: overdue.length, c: BRAND.crimson, ic: '' },
+            { l: 'Completed', v: completed.length, c: BRAND.green, ic: '' },
+            { l: 'Productivity', v: prodPct + '%', c: prodPct >= 70 ? BRAND.green : prodPct >= 40 ? BRAND.amber : BRAND.crimson, ic: '' },
+            { l: "Today's Meetings", v: todayMeetings.length, c: BRAND.burnt, ic: '' },
           ].map(s => (
             <div data-inner-kpi key={s.l} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${s.c}`, background: `linear-gradient(135deg, ${s.c}06, transparent)` }}>
               <div data-metric-value style={{ fontSize: 20, fontWeight: 900, color: s.c }}>{s.v}</div>
@@ -1914,7 +1922,7 @@ export default function StrategyPlatform() {
           {/* Today's Tasks + Overdue */}
           <div>
             <div className="section-label" style={{ marginBottom: 8, fontSize: 12 }}>Today's Tasks ({todayTasks.length})</div>
-            {todayTasks.length === 0 ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No tasks for today. Enjoy your day! 🌟</div> :
+            {todayTasks.length === 0 ? <div className="card" style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No tasks for today. Enjoy your day! </div> :
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {todayTasks.map(t => {
                   const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B13' : '#767266';
@@ -1924,14 +1932,14 @@ export default function StrategyPlatform() {
                       <div style={{ fontSize: 12, fontWeight: 600, textDecoration: t.status === 'Completed' ? 'line-through' : 'none', color: t.status === 'Completed' ? 'var(--text-sub)' : 'var(--text-main)' }}>{t.title}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.category} · {t.priority} {t.startTime ? '· ' + t.startTime : ''}</div>
                     </div>
-                    <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
-                    <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delTask(t.id)}>×</button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
+                    <button className="btn-sm" style={{ fontSize: 12, padding: '2px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delTask(t.id)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
                   </div>;
                 })}
               </div>
             }
             {overdue.length > 0 && <div style={{ marginTop: 12 }}>
-              <div className="section-label" style={{ marginBottom: 6, fontSize: 12, color: BRAND.crimson }}>⚠ Overdue ({overdue.length})</div>
+              <div className="section-label" style={{ marginBottom: 6, fontSize: 12, color: BRAND.crimson }}>Overdue ({overdue.length})</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {overdue.slice(0, 5).map(t => (
                   <div key={t.id} style={{ fontSize: 12, padding: '6px 10px', background: BRAND.crimson + '08', borderRadius: 6, borderLeft: `2px solid ${BRAND.crimson}`, display: 'flex', justifyContent: 'space-between' }}>
@@ -1953,8 +1961,8 @@ export default function StrategyPlatform() {
                     <div style={{ fontWeight: 700 }}>{m.title}</div>
                     <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{m.time} {m.location ? '· ' + m.location : ''}</div>
                     <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 5px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
                     </div>
                   </div>
                 ))}
@@ -2013,9 +2021,9 @@ export default function StrategyPlatform() {
                     <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.title}</div>
                     <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{t.category} · {t.priority}</div>
                     <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
-                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}>👁</button>
+                      <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.teal, color: '#fff' }} onClick={() => { setDetailTask(t); }}><Eye size={14} aria-hidden="true" /><span className="sr-only">View</span></button>
                       <button className="btn-sm" style={{ fontSize: 12, padding: '1px 4px', background: BRAND.green, color: '#fff' }}
-                        onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: col === 'Completed' ? 'To Do' : 'Completed' } : x))}>✓</button>
+                        onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: col === 'Completed' ? 'To Do' : 'Completed' } : x))}><Check size={14} aria-hidden="true" /><span className="sr-only">Mark done</span></button>
                     </div>
                   </div>
                 ))}
@@ -2034,12 +2042,12 @@ export default function StrategyPlatform() {
             <Button size="sm" variant={calView === 'day' ? 'primary' : 'ghost'} onClick={() => setCalView('day')}>Day</Button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Button size="sm" variant="ghost" onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() - 1); goCal(d); }}>◀</Button>
+            <Button size="sm" variant="ghost" onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() - 1); goCal(d); }}><ChevronLeft size={14} aria-hidden="true" /></Button>
             <span style={{ fontSize: 14, fontWeight: 700, color: BRAND.navy, minWidth: 130, textAlign: 'center' }}>
               {calView === 'month' ? calDate.toLocaleString('default', { month: 'long', year: 'numeric' }) :
                calView === 'week' ? `Week of ${calDays[0]?.toLocaleDateString()}` : calDate.toLocaleDateString()}
             </span>
-            <Button size="sm" variant="ghost" onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() + 1); goCal(d); }}>▶</Button>
+            <Button size="sm" variant="ghost" onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() + 1); goCal(d); }}><ChevronRight size={14} aria-hidden="true" /></Button>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
@@ -2075,12 +2083,12 @@ export default function StrategyPlatform() {
               <div key={m.id} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${BRAND.burnt}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: BRAND.navy }}>{m.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>📅 {m.date} {m.time ? '· 🕐 ' + m.time : ''} {m.location ? '· 📍 ' + m.location : ''}</div>
-                  {m.participants.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>👥 {m.participants.join(', ')}</div>}
+                  <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{m.date} {m.time ? '· ' + m.time : ''} {m.location ? '· ' + m.location : ''}</div>
+                  {m.participants.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>{m.participants.join(', ')}</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 4 }}>
-                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}>✎</button>
-                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}>×</button>
+                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: BRAND.teal, color: '#fff' }} onClick={() => { setFMeet(m); setEditMeetId(m.id); setShowMeet(true); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+                  <button className="btn-sm" style={{ fontSize: 12, padding: '2px 6px', background: 'var(--fac-danger)', color: '#fff' }} onClick={() => delMeet(m.id)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
                 </div>
               </div>
             ))}
@@ -2205,7 +2213,7 @@ export default function StrategyPlatform() {
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
               <input type="checkbox" checked={item.done} onChange={() => setFTask(p => ({ ...p, checklist: p.checklist.map((c, ci) => ci === i ? { ...c, done: !c.done } : c) }))} />
               <input className="form-input" value={item.text} onChange={e => setFTask(p => ({ ...p, checklist: p.checklist.map((c, ci) => ci === i ? { ...c, text: e.target.value } : c) }))} style={{ fontSize: 12, flex: 1 }} />
-              <button style={{ background: 'none', border: 'none', color: BRAND.crimson, cursor: 'pointer', fontSize: 12 }} onClick={() => setFTask(p => ({ ...p, checklist: p.checklist.filter((_, ci) => ci !== i) }))}>×</button>
+              <button style={{ background: 'none', border: 'none', color: BRAND.crimson, cursor: 'pointer', fontSize: 12 }} onClick={() => setFTask(p => ({ ...p, checklist: p.checklist.filter((_, ci) => ci !== i) }))}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
           ))}
           <button style={{ fontSize: 12, color: BRAND.teal, background: 'none', border: '1px dashed var(--border)', borderRadius: 6, padding: '4px 10px', cursor: 'pointer', width: '100%' }}
@@ -2244,7 +2252,7 @@ export default function StrategyPlatform() {
         <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.teal }}>{detailTask.title}</div>
-            <button onClick={() => setDetailTask(null)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-sub)' }}>×</button>
+            <button onClick={() => setDetailTask(null)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-sub)' }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
           </div>
           <div style={{ fontSize: 12, lineHeight: 1.6 }}>
             {detailTask.desc && <div style={{ marginBottom: 6 }}><span style={{ fontWeight: 600 }}>Description:</span> {detailTask.desc}</div>}
@@ -2253,14 +2261,14 @@ export default function StrategyPlatform() {
               <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.priority === 'Urgent' ? BRAND.crimson + '15' : BRAND.amber + '15', color: detailTask.priority === 'Urgent' ? BRAND.crimson : BRAND.amber, fontWeight: 600 }}>{detailTask.priority}</span>
               <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.status === 'Completed' ? BRAND.green + '15' : '#76726615', color: detailTask.status === 'Completed' ? BRAND.green : '#767266', fontWeight: 600 }}>{detailTask.status}</span>
             </div>
-            <div style={{ color: 'var(--text-sub)' }}>📅 {detailTask.startDate} {detailTask.dueDate ? '→ ' + detailTask.dueDate : ''}</div>
-            {detailTask.startTime && <div style={{ color: 'var(--text-sub)' }}>🕐 {detailTask.startTime}{detailTask.endTime ? ' - ' + detailTask.endTime : ''}</div>}
-            <div style={{ color: 'var(--text-sub)' }}>👤 {detailTask.assignee} · 🏢 {detailTask.department}</div>
-            {detailTask.project && <div style={{ color: 'var(--text-sub)' }}>📁 Project: {detailTask.project}</div>}
+            <div style={{ color: 'var(--text-sub)' }}>{detailTask.startDate} {detailTask.dueDate ? '→ ' + detailTask.dueDate : ''}</div>
+            {detailTask.startTime && <div style={{ color: 'var(--text-sub)' }}>{detailTask.startTime}{detailTask.endTime ? ' - ' + detailTask.endTime : ''}</div>}
+            <div style={{ color: 'var(--text-sub)' }}>{detailTask.assignee} · {detailTask.department}</div>
+            {detailTask.project && <div style={{ color: 'var(--text-sub)' }}>Project: {detailTask.project}</div>}
             {detailTask.notes && <div style={{ marginTop: 6 }}><span style={{ fontWeight: 600 }}>Notes:</span><br />{detailTask.notes}</div>}
             {detailTask.checklist && detailTask.checklist.length > 0 && <div style={{ marginTop: 6 }}>
               <div style={{ fontWeight: 600, marginBottom: 4 }}>Checklist:</div>
-              {detailTask.checklist.map((c, i) => <div key={i} style={{ fontSize: 12, padding: '2px 0' }}>{c.done ? '✅' : '☐'} {c.text}</div>)}
+              {detailTask.checklist.map((c, i) => <div key={i} style={{ fontSize: 12, padding: '2px 0' }}>{c.done ? <CheckSquare size={13} aria-hidden="true" /> : <Square size={13} aria-hidden="true" />} {c.text}</div>)}
             </div>}
           </div>
         </div>
@@ -2349,8 +2357,8 @@ export default function StrategyPlatform() {
             return <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderBottom: idx < filtered.length - 1 ? '1px solid var(--border)' : 'none', background: idx % 2 === 0 ? '#fff' : secColor + '03' }}>
               {vals.map((v: string, vi: number) => <span key={vi} style={{ fontSize: 12, flex: vi === 0 ? 2 : 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{v}</span>)}
               <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                <button style={{ fontSize: 12, padding: '2px 8px', background: BRAND.teal + '15', color: BRAND.teal, border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => { setEditModal({ deptIdx, divIdx, section: sec, item: { ...item }, idx }); setEditForm({ ...item }); }}>✎</button>
-                <button style={{ fontSize: 12, padding: '2px 8px', background: '#A32A22' + '15', color: 'var(--fac-danger)', border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => deleteItem(deptIdx, divIdx, sec, idx)}>✕</button>
+                <button style={{ fontSize: 12, padding: '2px 8px', background: BRAND.teal + '15', color: BRAND.teal, border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => { setEditModal({ deptIdx, divIdx, section: sec, item: { ...item }, idx }); setEditForm({ ...item }); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
+                <button style={{ fontSize: 12, padding: '2px 8px', background: '#A32A22' + '15', color: 'var(--fac-danger)', border: 'none', borderRadius: 3, cursor: 'pointer' }} onClick={() => deleteItem(deptIdx, divIdx, sec, idx)}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
               </div>
             </div>;
           })}
@@ -2362,7 +2370,7 @@ export default function StrategyPlatform() {
       {/* Header row */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 36, height: 36, background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.navy})`, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 20 }}>📊</div>
+          <div style={{ width: 36, height: 36, background: `linear-gradient(135deg, ${BRAND.teal}, ${BRAND.navy})`, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 20 }}></div>
           <div>
             <div style={{ fontSize: 20, fontWeight: 900, color: BRAND.navy }}>Department KPI Framework</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>{fwData.length} departments · {fwData.reduce((s, d) => s + d.divisions.length, 0)} divisions</div>
@@ -2370,7 +2378,7 @@ export default function StrategyPlatform() {
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <Button size="sm" variant="outline-premium"
-            onClick={() => setFwTab('monthly')}>📁 Monthly Evidence</Button>
+            onClick={() => setFwTab('monthly')}>Monthly Evidence</Button>
           <label style={{ padding: '7px 16px', background: BRAND.teal, color: '#fff', borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
             + Upload Excel
             <input type="file" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={e => {
@@ -2426,7 +2434,7 @@ export default function StrategyPlatform() {
       {/* Departments */}
       {fwData.length === 0 && (
         <div style={{ textAlign: 'center', padding: '60px 20px', background: '#fff', borderRadius: 14, border: '2px dashed var(--border)' }}>
-          <div style={{ fontSize: 36, marginBottom: 8 }}>📋</div>
+          <div style={{ marginBottom: 8, color: 'var(--text-sub)' }}><ClipboardList size={32} aria-hidden="true" /></div>
           <div style={{ fontSize: 16, fontWeight: 700, color: BRAND.navy, marginBottom: 6 }}>No departments defined</div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 14 }}>Upload an Excel file or click + Add Dept to create one</div>
           <button style={{ padding: '8px 20px', background: BRAND.navy, color: '#fff', borderRadius: 10, fontSize: 14, fontWeight: 700, border: 'none', cursor: 'pointer' }}
@@ -2441,16 +2449,16 @@ export default function StrategyPlatform() {
           {/* Dept header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', cursor: 'pointer', borderLeft: `4px solid ${BRAND.teal}`, background: BRAND.teal + '04' }}
             onClick={() => setExpandedDivs(prev => ({ ...prev, ['dept_' + di]: !prev['dept_' + di] }))}>
-            <span style={{ fontSize: 14, color: 'var(--text-sub)', transition: 'transform .15s', transform: deptOpen ? 'rotate(90deg)' : '' }}>▶</span>
+            <span style={{ fontSize: 14, color: 'var(--text-sub)', transition: 'transform .15s', transform: deptOpen ? 'rotate(90deg)' : '' }}><ChevronRight size={14} aria-hidden="true" /></span>
             <span style={{ fontSize: 16, fontWeight: 800, color: BRAND.navy, flex: 1 }}>{dept.name}</span>
             <span style={{ fontSize: 12, color: 'var(--text-sub)', background: BRAND.teal + '10', padding: '2px 10px', borderRadius: 6 }}>{totalDivs} division{totalDivs !== 1 ? 's' : ''}</span>
             <div style={{ display: 'flex', gap: 4 }}>
               <button style={{ fontSize: 12, padding: '3px 8px', background: 'transparent', color: BRAND.green, border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}
-                onClick={e => { e.stopPropagation(); setEditName(dept.name); setAddDeptModal(true); }}>✎</button>
+                onClick={e => { e.stopPropagation(); setEditName(dept.name); setAddDeptModal(true); }}><Pencil size={14} aria-hidden="true" /><span className="sr-only">Edit</span></button>
               <button style={{ fontSize: 12, padding: '3px 8px', background: 'transparent', color: BRAND.teal, border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}
                 onClick={e => { e.stopPropagation(); setEditName(''); setAddDivModal({ deptIdx: di }); }}>+</button>
               <button style={{ fontSize: 12, padding: '3px 8px', background: 'transparent', color: 'var(--fac-danger)', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}
-                onClick={e => { e.stopPropagation(); if (confirm(`Delete "${dept.name}"?`)) setFwData(prev => prev.filter((_, i) => i !== di)); }}>✕</button>
+                onClick={e => { e.stopPropagation(); if (confirm(`Delete "${dept.name}"?`)) setFwData(prev => prev.filter((_, i) => i !== di)); }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button>
             </div>
           </div>
 
@@ -2464,11 +2472,11 @@ export default function StrategyPlatform() {
             return <div key={dvi} style={{ borderTop: '1px solid var(--border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px 8px 34px', cursor: 'pointer', background: 'var(--input-bg)' }}
                 onClick={() => setExpandedDivs(prev => ({ ...prev, [ek]: !prev[ek] }))}>
-                <span style={{ fontSize: 12, color: 'var(--text-sub)', transition: 'transform .15s', transform: isOpen ? 'rotate(90deg)' : '' }}>▶</span>
+                <span style={{ fontSize: 12, color: 'var(--text-sub)', transition: 'transform .15s', transform: isOpen ? 'rotate(90deg)' : '' }}><ChevronRight size={14} aria-hidden="true" /></span>
                 <span style={{ fontSize: 14, fontWeight: 700, color: BRAND.navy, flex: 1 }}>{dv.name}</span>
-                {opCount > 0 && <span style={{ fontSize: 12, background: BRAND.burnt + '15', color: BRAND.burnt, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>⚙ {opCount}</span>}
-                {goCount > 0 && <span style={{ fontSize: 12, background: BRAND.green + '15', color: BRAND.green, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>🎯 {goCount}</span>}
-                {stCount > 0 && <span style={{ fontSize: 12, background: BRAND.indigo + '15', color: BRAND.indigo, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>🏆 {stCount}</span>}
+                {opCount > 0 && <span style={{ fontSize: 12, background: BRAND.burnt + '15', color: BRAND.burnt, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>{opCount}</span>}
+                {goCount > 0 && <span style={{ fontSize: 12, background: BRAND.green + '15', color: BRAND.green, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>{goCount}</span>}
+                {stCount > 0 && <span style={{ fontSize: 12, background: BRAND.indigo + '15', color: BRAND.indigo, padding: '2px 10px', borderRadius: 10, fontWeight: 600 }}>{stCount}</span>}
               </div>
               {isOpen && <div style={{ padding: '8px 16px 12px 34px' }}>
                 {renderTable('operations', dv.operations, di, dvi)}
@@ -2484,7 +2492,7 @@ export default function StrategyPlatform() {
       {editModal && editForm && <FormModal title={editModal.idx !== null ? 'Edit KPI' : 'Add KPI'} onClose={() => { setEditModal(null); setEditForm(null); }} onSave={() => { if (editForm.indicator.trim()) saveItem(); }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: sc(editModal.section), marginBottom: 12, padding: '8px 12px', background: sc(editModal.section) + '08', borderRadius: 6 }}>
-            <span>{editModal.section === 'operations' ? '⚙' : editModal.section === 'goals' ? '🎯' : '🏆'}</span>
+            <span>{editModal.section === 'operations' ? '' : editModal.section === 'goals' ? '' : ''}</span>
             {editModal.section === 'operations' ? 'Operations KPI' : editModal.section === 'goals' ? 'Unit Goal KPI' : 'Strategic KPI'}
           </div>
           {itemFields(editModal.section).map(f => (
@@ -2590,7 +2598,7 @@ export default function StrategyPlatform() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <PctCircle pct={pct} color={bgColor} size={36} strokeW={3} />
-            <span style={{ fontSize: 12, color: 'var(--text-sub)', transition: 'transform .2s', transform: isOpen ? 'rotate(180deg)' : '' }}>▼</span>
+            <span style={{ fontSize: 12, color: 'var(--text-sub)', transition: 'transform .2s', transform: isOpen ? 'rotate(180deg)' : '' }}><ChevronDown size={14} aria-hidden="true" /></span>
           </div>
         </div>
         {isOpen && <div style={{ padding: '4px 12px 12px' }}>
@@ -2608,7 +2616,7 @@ export default function StrategyPlatform() {
                 </span>,
                 <span key="nt" style={{ fontSize: 12, color: 'var(--text-sub)' }}>{r.note || ''}</span>,
                 sheetKey !== '3' ? <button key="del" className="btn-sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', fontSize: 12, padding: '1px 4px', border: 'none', cursor: 'pointer' }}
-                  onClick={() => { const idx = evData.findIndex(e => e === r); if (idx > -1) delRow(idx); }}>×</button> : <span key="del" />,
+                  onClick={() => { const idx = evData.findIndex(e => e === r); if (idx > -1) delRow(idx); }}><X size={14} aria-hidden="true" /><span className="sr-only">Delete</span></button> : <span key="del" />,
             ])} />
         </div>}
       </div>;
@@ -2639,9 +2647,9 @@ export default function StrategyPlatform() {
             onClick={() => setSelectedMonth(mk)}>{MONTHS_SHORT[parseInt(mk.split('-')[1]) - 1]}</button>
         ))}
       </div>
-      {renderSection('Section 1 — Core Operations', '📋', sheet1, s1Pct, s1Done, '1')}
-      {renderSection('Section 2 — Infrastructure & Services', '🏔️', sheet2, s2Pct, s2Done, '2')}
-      {projData.length > 0 && renderSection('Section 3 — Project Management KPIs', '📊', projData, s3Pct, s3Done, '3')}
+      {renderSection('Section 1 — Core Operations', '', sheet1, s1Pct, s1Done, '1')}
+      {renderSection('Section 2 — Infrastructure & Services', '', sheet2, s2Pct, s2Done, '2')}
+      {projData.length > 0 && renderSection('Section 3 — Project Management KPIs', '', projData, s3Pct, s3Done, '3')}
       {evData.length === 0 && projData.length === 0 && <div style={{ textAlign: 'center', padding: 30, color: 'var(--text-sub)', fontSize: 12 }}>No evidence data for {selectedMonth}. Upload an Excel file or switch months.</div>}
     </div>;
   }
@@ -2654,20 +2662,8 @@ export default function StrategyPlatform() {
     const myRequests = (requests || []).filter(r => r.submittedBy === currentUser?.username || r.submittedName === me);
     const openRequests = myRequests.filter(r => !['Completed', 'Rejected', 'Closed', 'Cancelled'].includes(r.status));
     const behind = myKpis.filter(k => k.achievementPct < 60);
-    const cards = [
-      { label: 'My Goals', value: myGoals.length, color: BRAND.teal },
-      { label: 'My KPIs', value: myKpis.length, color: BRAND.indigo },
-      { label: 'Open Requests', value: openRequests.length, color: BRAND.amber },
-      { label: 'KPIs Behind', value: behind.length, color: BRAND.crimson },
-    ];
     return <div style={{ fontFamily: FONT }}>
-      <div className="section-label" style={{ marginBottom: 10 }}>My Day — {me || 'Team member'}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {cards.map(c => <div key={c.label} className="card" style={{ padding: 14, borderLeft: '4px solid ' + c.color }}>
-          <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: .5 }}>{c.label}</div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: c.color }}>{c.value}</div>
-        </div>)}
-      </div>
+      {/* The summary tiles above the page show the four counts. */}
       <div className="card" style={{ padding: 14, marginBottom: 14 }}>
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>My open requests</div>
         {openRequests.length === 0
@@ -2851,12 +2847,110 @@ export default function StrategyPlatform() {
     </div>;
   }
 
+  /* ====== PAGE HEAD: icon, one-line purpose and a summary of real figures (Dec 2026) ====== */
+  const pageHead = (): { icon: React.ReactNode; subtitle: string; summary?: SummaryItem[] } | null => {
+    const me = currentUser?.name || '';
+    const done = (st: unknown) => /complete|closed|done|mitigated/i.test(String(st || ''));
+    const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+    const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+    const goalRisk = goals.filter(g => !done(g.status) && (g.progress || 0) < 50).length;
+    const myReq = (requests || []).filter(r => r.submittedBy === currentUser?.username || r.submittedName === me);
+    const openReq = myReq.filter(r => !['Completed', 'Rejected', 'Closed', 'Cancelled'].includes(r.status));
+    const ic = (I: typeof Target) => <I size={22} />;
+    switch (menu) {
+      case 'my-day': { const mk = kpis.filter(k => k.owner === me); return { icon: ic(Sun), subtitle: 'Your goals, KPIs and open requests for today', summary: [
+        { label: 'My goals', value: goals.filter(g => g.owner === me).length, caption: 'Goals you own' },
+        { label: 'My KPIs', value: mk.length, caption: 'KPIs you report on' },
+        { label: 'Open requests', value: openReq.length, caption: `${myReq.length} raised in all`, tone: openReq.length ? 'warn' : undefined },
+        { label: 'KPIs behind', value: mk.filter(k => k.achievementPct > 0 && k.achievementPct < 60).length, caption: 'Below 60% of target' },
+      ] }; }
+      case 'organization': return { icon: ic(Network), subtitle: 'Departments, heads and staff of the Centre', summary: [
+        { label: 'Departments', value: ORG_DATA.departments.length, caption: 'In the structure' },
+        { label: 'Staff in the chart', value: ORG_DATA.departments.reduce((n, d) => n + d.employees.length, 0), caption: 'Placed under a department' },
+        { label: 'Employee records', value: (employees || []).length, caption: 'In the HR directory' },
+      ] };
+      case 'strategic': return { icon: ic(Compass), subtitle: 'Vision, mission, pillars and objectives, and how goals cascade from them', summary: [
+        { label: 'Strategic goals', value: goals.length, caption: `${goals.filter(g => done(g.status)).length} completed` },
+        { label: 'Initiatives', value: initiatives.length, caption: 'Linked to the goals' },
+        { label: 'Official KPIs', value: kpis.length, caption: 'In the KPI catalogue' },
+        { label: 'Goals at risk', value: goalRisk, caption: 'Under 50% progress', tone: goalRisk ? 'warn' : undefined },
+      ] };
+      case 'goals': return { icon: ic(Target), subtitle: 'The Centre\'s long-term outcomes, each with an owner, dates and progress', summary: [
+        { label: 'Goals', value: goals.length, caption: 'In the strategy' },
+        { label: 'In progress', value: goals.filter(g => !done(g.status)).length, caption: 'Not yet completed' },
+        { label: 'Completed', value: goals.filter(g => done(g.status)).length, caption: `${pct(goals.filter(g => done(g.status)).length, goals.length)}% of all goals` },
+        { label: 'At risk', value: goalRisk, caption: 'Under 50% progress', tone: goalRisk ? 'crit' : undefined },
+        { label: 'Average progress', value: `${avg(goals.map(g => g.progress || 0))}%`, caption: 'Across all goals' },
+      ] };
+      case 'unit-goals': { const units = new Set(goals.map(g => g.ownerDept || 'Unassigned')); return { icon: ic(Layers), subtitle: 'Goals by owning unit, with completion and risk', summary: [
+        { label: 'Units with goals', value: goals.length ? units.size : 0, caption: 'Departments that own a goal' },
+        { label: 'Goals', value: goals.length, caption: 'Across all units' },
+        { label: 'Completed', value: goals.filter(g => done(g.status)).length, caption: 'Closed goals' },
+        { label: 'At risk', value: goalRisk, caption: 'Under 50% progress', tone: goalRisk ? 'warn' : undefined },
+      ] }; }
+      case 'linkage': { const withI = goals.filter(g => initiatives.some(i => i.goalId === g.id)).length; const withK = goals.filter(g => kpis.some(k => k.goalId === g.id)).length; return { icon: ic(Link2), subtitle: 'How every strategic goal connects to its initiatives, KPIs and units', summary: [
+        { label: 'Goals', value: goals.length, caption: 'To be linked' },
+        { label: 'With initiatives', value: withI, caption: 'At least one initiative' },
+        { label: 'With KPIs', value: withK, caption: 'At least one KPI' },
+        { label: 'Not linked', value: goals.filter(g => !initiatives.some(i => i.goalId === g.id) && !kpis.some(k => k.goalId === g.id)).length, caption: 'No initiative or KPI', tone: goals.length && goals.length > Math.max(withI, withK) ? 'warn' : undefined },
+      ] }; }
+      case 'initiatives': return { icon: ic(Rocket), subtitle: 'The projects that move each goal forward, with budget and progress', summary: [
+        { label: 'Initiatives', value: initiatives.length, caption: 'In the plan' },
+        { label: 'Active', value: initiatives.filter(i => !done(i.status)).length, caption: 'Not yet completed' },
+        { label: 'Completed', value: initiatives.filter(i => done(i.status)).length, caption: 'Closed initiatives' },
+        { label: 'Budget', value: `AED ${Math.round(initiatives.reduce((n, i) => n + (Number(i.budget) || 0), 0)).toLocaleString('en-US')}`, caption: `AED ${Math.round(initiatives.reduce((n, i) => n + (Number(i.spent) || 0), 0)).toLocaleString('en-US')} spent` },
+      ] };
+      case 'processes': return { icon: ic(Workflow), subtitle: 'How each service is delivered, step by step, with SLA and cycle time', summary: [
+        { label: 'Processes', value: processes.length, caption: 'Documented' },
+        { label: 'Approved', value: processes.filter(p => p.status === 'Approved').length, caption: 'In use' },
+        { label: 'Under review', value: processes.filter(p => p.status === 'Under Review').length, caption: 'Waiting approval' },
+        { label: 'SLA compliance', value: processes.length ? `${avg(processes.map(p => Number(p.slaCompliance) || 0))}%` : '—', caption: 'Average of all processes' },
+      ] };
+      case 'services': return { icon: ic(ConciergeBell), subtitle: 'Services of each unit from the operations framework, with achievement' };
+      case 'kpis-enter-readings': return { icon: ic(ClipboardPen), subtitle: 'Enter each unit\'s KPI readings and attach the evidence' };
+      case 'risks': { const hi = risks.filter(r => r.level === 'High' || r.level === 'Critical').length; return { icon: ic(ShieldAlert), subtitle: 'Risks to the strategy, scored by probability and impact, with their owner and response', summary: [
+        { label: 'Risks', value: risks.length, caption: 'In the register' },
+        { label: 'High or critical', value: hi, caption: 'Need a response plan', tone: hi ? 'crit' : undefined },
+        { label: 'Open', value: risks.filter(r => !done(r.status)).length, caption: 'Not yet closed' },
+        { label: 'Closed', value: risks.filter(r => done(r.status)).length, caption: 'Mitigated or closed' },
+      ] }; }
+      case 'corrective-actions': return { icon: ic(Wrench), subtitle: 'Improvements raised to correct a gap, with the expected benefit', summary: [
+        { label: 'Corrective actions', value: improvements.length, caption: 'Raised' },
+        { label: 'Open', value: improvements.filter(i => !done(i.status)).length, caption: 'Not yet completed' },
+        { label: 'Completed', value: improvements.filter(i => done(i.status)).length, caption: 'Closed actions' },
+        { label: 'Expected saving', value: `AED ${Math.round(improvements.reduce((n, i) => n + (Number(i.costSaving) || 0), 0)).toLocaleString('en-US')}`, caption: 'From all actions' },
+      ] };
+      case 'requests': return { icon: ic(Inbox), subtitle: 'Requests you raised and where each one stands', summary: [
+        { label: 'My requests', value: myReq.length, caption: 'Raised by you' },
+        { label: 'Open', value: openReq.length, caption: 'Waiting or in progress', tone: openReq.length ? 'warn' : undefined },
+        { label: 'Completed', value: myReq.filter(r => r.status === 'Completed' || r.status === 'Closed').length, caption: 'Finished' },
+        { label: 'All requests', value: (requests || []).length, caption: 'Visible to you' },
+      ] };
+      case 'reports': return { icon: ic(FileBarChart), subtitle: 'Download the goals, KPI and risk reports as Excel, CSV or PDF', summary: [
+        { label: 'Goals', value: goals.length, caption: 'In the goals report' },
+        { label: 'KPIs', value: kpis.length, caption: 'In the KPI report' },
+        { label: 'Risks', value: risks.length, caption: 'In the risk register' },
+      ] };
+      case 'evaluation': { const withK = (employees || []).filter(e => kpis.some(k => k.owner === e.name)); return { icon: ic(UserCheck), subtitle: 'Each employee\'s goals and KPIs, and the rating they lead to', summary: [
+        { label: 'Employees', value: (employees || []).length, caption: 'In the directory' },
+        { label: 'With KPIs', value: withK.length, caption: 'Own at least one KPI' },
+        { label: 'Without KPIs', value: (employees || []).length - withK.length, caption: 'Nothing to rate yet', tone: (employees || []).length - withK.length ? 'warn' : undefined },
+      ] }; }
+      case 'templates': return { icon: ic(FileText), subtitle: 'The current approved version of every strategy template' };
+      default: return null;
+    }
+  };
+  const head = pageHead();
+  const ownHead = ['kpis', 'kpis-annual-plan', 'kpis-strategic', 'kpis-operational', 'kpis-struggling', 'kpis-no-readings', 'kpis-catalogue'].includes(menu);
+
   /* ====== MAIN RETURN ====== */
 
   return (
     <div className="fac-strategy-workspace" style={{ fontFamily: FONT }}>
-      <div style={{ padding: '16px 16px 0' }}><ModuleHeader moduleId="strategy" title={menu === STRATEGY_DEFAULT_VIEW ? undefined : (STRATEGY_VIEWS.find(v => v.id === menu)?.label)} /></div>
-      <div style={{ display: 'flex', gap: 20, padding: 16 }}>
+      <ServerTableNotice errors={[goalsT.error, initsT.error, procsT.error, impsT.error, risksT.error, innsT.error, opsT.error]} onClose={() => [goalsT, initsT, procsT, impsT, risksT, innsT, opsT].forEach(t => t.clearError())} />
+      {!ownHead && <div style={{ padding: '16px 16px 0' }}><ModuleHeader moduleId="strategy" title={menu === STRATEGY_DEFAULT_VIEW ? undefined : (STRATEGY_VIEWS.find(v => v.id === menu)?.label)} display={head ? true : undefined} displayIcon={head?.icon} subtitle={head?.subtitle} /></div>}
+      {head?.summary && <div style={{ padding: '12px 16px 0' }}><PageSummary label={(STRATEGY_VIEWS.find(v => v.id === menu)?.label || 'Strategy') + ' summary'} items={head.summary} /></div>}
+      <div className={head ? 'fac-strategy-body' : undefined} style={{ display: 'flex', gap: 20, padding: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           {renderContent()}
         </div>

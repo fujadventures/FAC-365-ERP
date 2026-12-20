@@ -136,7 +136,6 @@ export default function ReportsPage() {
           <span className="pic"><Boxes size={19} aria-hidden="true" /></span>
           <div><h3>Register by category</h3><p>Assets, purchase value, average health and quarantined gear</p></div>
           <div className="pa">
-            <AssetButton size="xs" icon={<Download size={15} aria-hidden="true" />} onClick={() => void downloadTable('xlsx')}>Export</AssetButton>
           </div>
         </header>
 

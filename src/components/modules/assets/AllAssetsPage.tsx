@@ -561,7 +561,6 @@ export default function AllAssetsPage() {
           <AssetChipSelect label="Custodian" value={custodian} options={custodians} onChange={setCustodian} />
           <span className="sp" />
           <AssetButton size="xs" icon={<SlidersHorizontal size={15} aria-hidden="true" />} onClick={() => setModal('filters')}>Filters</AssetButton>
-          <AssetButton size="xs" icon={<Download size={15} aria-hidden="true" />} onClick={() => exportRows('xlsx')}>Export</AssetButton>
           <AssetButton size="xs" icon={<QrCode size={15} aria-hidden="true" />} onClick={() => void printTags(filtered.map(row => str(row.id)))}>Print QR tags</AssetButton>
           <AssetButton size="xs" icon={<Upload size={15} aria-hidden="true" />} onClick={() => importRef.current?.click()}>Import</AssetButton>
           <AssetButton size="xs" variant="primary" icon={<Plus size={15} aria-hidden="true" />} onClick={openRegister} disabled={!canWrite}>Register asset</AssetButton>

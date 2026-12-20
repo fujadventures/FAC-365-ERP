@@ -1139,6 +1139,12 @@ function runMigrations(db: SqlJsDatabase) {
     id TEXT PRIMARY KEY, dept TEXT, activity TEXT, planned INTEGER,
     completed INTEGER, delayed INTEGER, cancelled INTEGER, month TEXT
   );`);
+  // Fields the Strategy screens save that the first tables did not hold (Dec 2026).
+  addColumnIfMissing(db, 'strategy_goals', 'description', 'TEXT');
+  addColumnIfMissing(db, 'strategy_initiatives', 'description', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'impactDesc', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'procedures', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'followUp', 'TEXT');
 
   // Attachments (generic)
   db.run(`CREATE TABLE IF NOT EXISTS attachments (

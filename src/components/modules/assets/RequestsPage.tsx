@@ -430,7 +430,6 @@ export default function RequestsPage() {
           <AssetChipSelect label="Trip or event" value={trip} options={tripOptions} onChange={setTrip} />
           <span className="sp" />
           <AssetButton size="xs" icon={<SlidersHorizontal size={15} aria-hidden="true" />} onClick={() => { setKpiFilter('all'); setRequestedBy('All'); setTrip('All'); setQuery(''); toast.show('Filters cleared.'); }}>Filters</AssetButton>
-          <AssetButton size="xs" onClick={() => exportRows('xlsx')}>Export</AssetButton>
           <AssetButton size="xs" icon={<ScanLine size={15} aria-hidden="true" />} onClick={() => {
             const first = rows.find(row => statusOf(row) === 'Issued');
             if (!first) { toast.show('There is nothing out to return.'); return; }

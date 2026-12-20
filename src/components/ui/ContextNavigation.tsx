@@ -19,9 +19,11 @@ export default function ContextNavigation({children}:{children:ReactNode}){
     const sidebar=document.getElementById('sidebar');if(!sidebar){setCovered(false);return;}
     const check=()=>{
       const available=new Set(Array.from(sidebar.querySelectorAll<HTMLAnchorElement>('a[href]')).map(a=>route(a.href)));
+      // The sidebar shows one page group at a time (Daily work / Requests / Manage); it lists every page of the department here.
+      sidebar.querySelectorAll<HTMLElement>('[data-all-hrefs]').forEach(el=>(el.dataset.allHrefs||'').split('\n').filter(Boolean).forEach(h=>available.add(route(h))));
       setCovered(links.length>0&&links.every(link=>available.has(route(link))));
     };
-    check();const observer=new MutationObserver(check);observer.observe(sidebar,{subtree:true,childList:true,attributes:true,attributeFilter:['href']});return()=>observer.disconnect();
+    check();const observer=new MutationObserver(check);observer.observe(sidebar,{subtree:true,childList:true,attributes:true,attributeFilter:['href','data-all-hrefs']});return()=>observer.disconnect();
   },[key]);
   return covered?null:<>{children}</>;
 }

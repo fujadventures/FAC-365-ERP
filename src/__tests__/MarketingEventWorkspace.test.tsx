@@ -1,3 +1,4 @@
+import { allMenuHrefs, showMenuLink, openDepartments } from './helpers/menuLinks';
 import React from 'react';
 import { render, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
@@ -33,9 +34,9 @@ function renderAt(path: string, user: ReturnType<typeof account>) {
 }
 
 const rail = () => screen.getByRole('navigation', { name: 'Department rail' });
-const door = (label: string) => rail().querySelector(`[aria-label="${label} workspace"]`);
+const door = (label: string) => { openDepartments(); return rail().querySelector(`[aria-label="${label} workspace"]`); };
 const menu = () => screen.getByRole('navigation', { name: /menu$/ });
-const menuHrefs = () => [...menu().querySelectorAll('a')].map(a => a.getAttribute('href'));
+const menuHrefs = () => allMenuHrefs(menu());
 
 /*
  * Two answers, one workspace. Marketing runs the events, so for Marketing and
@@ -78,7 +79,7 @@ describe('Event Management under Marketing, and on its own for the event team', 
   it('opens the event register from inside Marketing on an event route', () => {
     renderAt('/events/approvals', administrator);
     expect(menu().textContent).toContain('Event Management');
-    const link = [...menu().querySelectorAll('a')].find(a => a.getAttribute('href') === '/events/approvals');
+    const link = showMenuLink(menu(), '/events/approvals');
     expect(link).toBeTruthy();
     expect(link).toHaveAttribute('aria-current', 'page');
   });

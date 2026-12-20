@@ -4,7 +4,9 @@ import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
-import { Plus, ClipboardList, FileText, CalendarDays, MapPin } from 'lucide-react';
+import { Plus, ClipboardList, FileText, CalendarDays, MapPin, Compass, Mountain, Image as ImageIcon, Users, CheckCircle2, AlertTriangle, Coins, Map as MapIcon, Camera, Activity, Wallet, X } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { PageSummary, type SummaryItem } from '@/components/ui/PageSummary';
 import { useState, useMemo, useEffect } from 'react';
 import { EXPLORATION_VIEWS, type ExplorationView } from '@/data/exploration-navigation';
 import { useModuleView } from '@/lib/use-module-view';
@@ -228,8 +230,64 @@ export default function Exploration() {
     { l:'Petroglyphs', v:petros.length, ic:'', c:'#C46A34' },
   ];
 
-  return (<div>
-      <ModuleHeader moduleId="exploration" title={tab === 'dashboard' ? undefined : (EXPLORATION_VIEWS.find(v => v.id === tab)?.label)} />
+  /* Page head: icon, one-line purpose and a summary of real figures (Dec 2026). */
+  const yr=String(new Date().getFullYear());
+  const aedN=(n:number)=>'AED '+Math.round(n).toLocaleString('en-US');
+  const ic=(I:typeof Compass)=><I size={22} />;
+  const pageHead=():{icon:React.ReactNode;subtitle:string;summary?:SummaryItem[]}|null=>{switch(tab){
+    case 'missions':return{icon:ic(Compass),subtitle:'Planned field trips with their team, area, dates, budget and progress',summary:[
+      {label:'Missions',value:missions.length,caption:`${missions.filter(m=>String(m.startDate).startsWith(yr)).length} this year`},
+      {label:'Active',value:activeMis.length,caption:'In the field now'},
+      {label:'Planning',value:missions.filter(m=>m.status==='Planning').length,caption:'Not started yet'},
+      {label:'Completed',value:compMis.length,caption:`${missions.length?Math.round(compMis.length/missions.length*100):0}% of all missions`},
+      {label:'Budget used',value:aedN(missions.reduce((n,m)=>n+(Number(m.actualCost)||0),0)),caption:`of ${aedN(missions.reduce((n,m)=>n+(Number(m.budget)||0),0))}`}]};
+    case 'sites':return{icon:ic(MapPin),subtitle:'Trails, heritage sites and viewpoints found on missions, with GPS and protection level',summary:[
+      {label:'Sites',value:sites.length,caption:'In the register'},
+      {label:'Approved',value:sites.filter(x=>x.status==='Approved').length,caption:'Reviewed and open'},
+      {label:'Waiting review',value:pendSites.length,caption:'Submitted or under review',tone:pendSites.length?'warn':undefined},
+      {label:'High risk',value:sites.filter(x=>x.safetyRisk==='High'||x.safetyRisk==='Extreme').length,caption:'Extreme or high risk'},
+      {label:'Protected',value:sites.filter(x=>x.protection==='Protected'||x.protection==='Restricted').length,caption:'Protected or restricted'}]};
+    case 'petroglyphs':return{icon:ic(Mountain),subtitle:'Rock carvings with their site, era, significance and condition',summary:[
+      {label:'Petroglyphs',value:petros.length,caption:'Recorded'},
+      {label:'National or higher',value:petros.filter(x=>x.significance==='National'||x.significance==='International').length,caption:'Significance'},
+      {label:'Poor or critical',value:petros.filter(x=>x.condition==='Poor'||x.condition==='Critical').length,caption:'Need protection',tone:petros.some(x=>x.condition==='Critical')?'crit':undefined},
+      {label:'Sites with carvings',value:new Set(petros.map(x=>x.siteId).filter(Boolean)).size,caption:'Distinct sites'}]};
+    case 'reports':return{icon:ic(FileText),subtitle:'Reports filed after each mission, with GPS, hazards and weather',summary:[
+      {label:'Field reports',value:reports.length,caption:'Filed'},
+      {label:'This year',value:reports.filter(r=>String(r.date).startsWith(yr)).length,caption:yr},
+      {label:'With hazards',value:reports.filter(r=>String(r.hazards||'').trim()).length,caption:'Hazard noted',tone:reports.some(r=>String(r.hazards||'').trim())?'warn':undefined},
+      {label:'Missions reported',value:new Set(reports.map(r=>r.missionId).filter(Boolean)).size,caption:`of ${missions.length} missions`}]};
+    case 'media':return{icon:ic(Camera),subtitle:'Photos, videos and drone footage from the field, linked to their site',summary:[
+      {label:'Media items',value:media.length,caption:'In the library'},
+      {label:'Photos',value:media.filter(m=>m.type==='Photo').length,caption:'Still images'},
+      {label:'Video and drone',value:media.filter(m=>m.type==='Video'||m.type==='Drone').length,caption:'Footage'},
+      {label:'Sites covered',value:new Set(media.map(m=>m.siteId).filter(Boolean)).size,caption:`of ${sites.length} sites`}]};
+    case 'team':return{icon:ic(Users),subtitle:'Field leads, guides and specialists who join missions',summary:[
+      {label:'Team members',value:team.length,caption:'In the unit'},
+      {label:'Active',value:team.filter(t=>t.active).length,caption:'Available for missions'},
+      {label:'With certificates',value:team.filter(t=>String(t.certs||'').trim()).length,caption:'Certificates on file'}]};
+    case 'approvals':return{icon:ic(CheckCircle2),subtitle:'New sites waiting for review before they open',summary:[
+      {label:'Waiting',value:pendSites.length,caption:'Submitted or under review',tone:pendSites.length?'warn':undefined},
+      {label:'Approved',value:sites.filter(x=>x.status==='Approved').length,caption:'All time'},
+      {label:'Sites',value:sites.length,caption:'In the register'}]};
+    case 'analytics':return{icon:ic(Activity),subtitle:'Mission success, site mix, protection and budget against actual'};
+    case 'calendar':return{icon:ic(CalendarDays),subtitle:'Missions, site visits, reports and reviews by date'};
+    case 'warnings':return{icon:ic(AlertTriangle),subtitle:'Warnings given to visitors or operators who broke a site rule',summary:[
+      {label:'Warnings',value:warns.length,caption:'All time'},
+      {label:'This year',value:warns.filter(w=>String(w.date).startsWith(yr)).length,caption:yr},
+      {label:'People warned',value:new Set(warns.map(w=>w.person).filter(Boolean)).size,caption:'Distinct people'}]};
+    case 'fines':return{icon:ic(Coins),subtitle:'Fines issued when a warning was not enough',summary:[
+      {label:'Fines',value:fines.length,caption:'All time'},
+      {label:'Total amount',value:aedN(fines.reduce((n,f)=>n+(Number(f.amount)||0),0)),caption:'Issued'},
+      {label:'This year',value:fines.filter(f=>String(f.date).startsWith(yr)).length,caption:yr},
+      {label:'People fined',value:new Set(fines.map(f=>f.person).filter(Boolean)).size,caption:'Distinct people'}]};
+    case 'my-budget':return{icon:ic(Wallet),subtitle:'Exploration budget lines, spending and requests'};
+    default:return null;}};
+  const head=pageHead();
+
+  return (<div className="fac-exploration-workspace">
+      <ModuleHeader moduleId="exploration" title={tab === 'dashboard' ? undefined : (EXPLORATION_VIEWS.find(v => v.id === tab)?.label)} display={head ? true : undefined} displayIcon={head?.icon} subtitle={head?.subtitle} />
+      {head?.summary && <div style={{ margin: '0 0 16px' }}><PageSummary label={(EXPLORATION_VIEWS.find(v => v.id === tab)?.label || 'Exploration') + ' summary'} items={head.summary} /></div>}
       {tab !== 'dashboard' && <ServerTableNotice errors={expTables.map(t => t.error)} onClose={() => expTables.forEach(t => t.clearError())} />}
 
     <div style={{ display: 'flex', gap: 20 }}>
@@ -270,6 +328,7 @@ export default function Exploration() {
         </div>
         <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMis({id:'',title:'',type:'Trail Discovery',teamLead:'',teamMembers:[],goals:'',targetArea:'',status:'Planning',progress:0,startDate:'',endDate:'',budget:0,actualCost:0,notes:'',findings:'',files:[]});setSf(s=>({...s,mis:true}))}}>+ New Mission</Button>
       </div>
+      {filteredMis.length===0&&<EmptyState icon={<Compass />} title={missions.length?'No missions match these filters':'No missions yet'} desc={missions.length?'Change the status or type filter, or clear the search.':'A mission is a planned field trip: trail discovery, heritage survey, GIS mapping or photography. Start with “+ New mission” at the top right.'} />}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(300px, 1fr))',gap:12}}>
         {filteredMis.map(m=>{
           const siteCnt=sites.filter(s=>s.missionId===m.id).length;
@@ -294,7 +353,7 @@ export default function Exploration() {
         const misSites=sites.filter(s=>s.missionId===m.id);
         const misRp=reports.filter(r=>r.missionId===m.id);
         return(<div className='modal-overlay' onClick={()=>setSelMis(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:600,background:'var(--card)',borderRadius:14,padding:20}}>
-          <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{m.title}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.type} · {m.status}</div></div><button onClick={()=>setSelMis(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{m.title}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.type} · {m.status}</div></div><button onClick={()=>setSelMis(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
             <div><span style={{color:'var(--text-sub)'}}>Team Lead:</span> {m.teamLead}</div><div><span style={{color:'var(--text-sub)'}}>Target Area:</span> {m.targetArea}</div>
             <div><span style={{color:'var(--text-sub)'}}>Start:</span> {m.startDate}</div><div><span style={{color:'var(--text-sub)'}}>End:</span> {m.endDate}</div>
@@ -348,6 +407,7 @@ export default function Exploration() {
           <th style={{textAlign:'center',padding:'8px 10px',fontSize:12,fontWeight:700,color:'var(--text-sub)',textTransform:'uppercase'}}>Status</th>
           <th style={{textAlign:'center',padding:'8px 10px',fontSize:12,fontWeight:700,color:'var(--text-sub)',textTransform:'uppercase'}}>Actions</th>
         </tr></thead>
+        {sites.length===0&&<caption style={{captionSide:'bottom',padding:0}}><EmptyState icon={<MapPin />} title='No sites or trails yet' desc='Each trail, heritage site or viewpoint found on a mission, with GPS, difficulty and protection level. Start with “+ New site” at the top right.' /></caption>}
         <tbody>{sites.filter(s=>(fType==='All'||s.type===fType)&&(!q||s.name.toLowerCase().includes(q.toLowerCase())||s.description.toLowerCase().includes(q.toLowerCase()))).map(s=>{
           const m=misMap[s.missionId];
           return(<tr key={s.id} style={{borderBottom:'1px solid var(--border)',cursor:'pointer'}} onClick={()=>setSelSite(s)}>
@@ -363,7 +423,7 @@ export default function Exploration() {
         })}</tbody>
       </table></div>
       {selSite&&(<div className='modal-overlay' onClick={()=>setSelSite(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:600,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selSite.name}</div><button onClick={()=>setSelSite(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selSite.name}</div><button onClick={()=>setSelSite(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Type:</span> {selSite.type}</div><div><span style={{color:'var(--text-sub)'}}>Difficulty:</span> {selSite.difficulty}</div><div><span style={{color:'var(--text-sub)'}}>Status:</span> {selSite.status}</div>
           <div><span style={{color:'var(--text-sub)'}}>Distance:</span> {selSite.distance} km</div><div><span style={{color:'var(--text-sub)'}}>Elevation:</span> {selSite.elevation} m</div><div><span style={{color:'var(--text-sub)'}}>Risk:</span> {selSite.safetyRisk}</div>
@@ -410,6 +470,7 @@ export default function Exploration() {
         <div><span style={{fontWeight:600,fontSize:14}}> Petroglyph Archive ({petros.length})</span></div>
         <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmPetro({id:'',siteId:'',name:'',image:'',description:'',eraEstimate:'',significance:'Local',condition:'Good',dimensions:'',material:'',discoveredAt:'',researcher:'',files:[]});setSf(s=>({...s,pet:true}))}}>+ Record Petroglyph</Button>
       </div>
+      {petros.length===0&&<EmptyState icon={<Mountain />} title='No petroglyphs recorded yet' desc='Record each rock carving with its site, era, condition and photo. Start with “+ Record petroglyph” at the top right.' />}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))',gap:12}}>
         {petros.map(p=>{
           const site=siteMap[p.siteId];
@@ -425,7 +486,7 @@ export default function Exploration() {
         })}
       </div>
       {selPetro&&(<div className='modal-overlay' onClick={()=>setSelPetro(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selPetro.name}</div><button onClick={()=>setSelPetro(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selPetro.name}</div><button onClick={()=>setSelPetro(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Site:</span> {siteMap[selPetro.siteId]?.name||selPetro.siteId}</div>
           <div><span style={{color:'var(--text-sub)'}}>Era:</span> {selPetro.eraEstimate}</div>
@@ -463,6 +524,7 @@ export default function Exploration() {
         <div><span style={{fontWeight:600,fontSize:14}}> Field Reports ({reports.length})</span></div>
         <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmReport({id:'',missionId:'',author:'',date:today(),content:'',gpsLat:0,gpsLng:0,hazards:'',weather:'',visibility:'',photos:[],notes:'',files:[]});setSf(s=>({...s,rpt:true}))}}>+ New Report</Button>
       </div>
+      {reports.length===0&&<EmptyState icon={<FileText />} title='No field reports yet' desc='After each mission the team lead files a report with GPS, hazards, weather and photos. Start with “+ New report” at the top right.' />}
       <div style={{display:'grid',gridTemplateColumns:'1fr',gap:12}}>
         {reports.map(r=>{
           const m=misMap[r.missionId];
@@ -478,7 +540,7 @@ export default function Exploration() {
         })}
       </div>
       {selReport&&(<div className='modal-overlay' onClick={()=>setSelReport(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:550,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selReport.author}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selReport.date} · {misMap[selReport.missionId]?.title||selReport.missionId}</div></div><button onClick={()=>setSelReport(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selReport.author}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selReport.date} · {misMap[selReport.missionId]?.title||selReport.missionId}</div></div><button onClick={()=>setSelReport(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
         <div style={{display:'flex',gap:16,fontSize:12,color:'var(--text-sub)',marginBottom:8}}>
           <span> {selReport.gpsLat},{selReport.gpsLng}</span>
           <span> {selReport.weather}</span>
@@ -513,6 +575,7 @@ export default function Exploration() {
         <div><span style={{fontWeight:600,fontSize:14}}> Media Library ({media.length})</span></div>
         <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMedia({id:'',siteId:'',type:'Photo',dataUrl:'',caption:'',tags:'',uploadedAt:today(),photographer:'',resolution:'',size:0,description:'',files:[]});setSf(s=>({...s,med:true}))}}>+ Add Media</Button>
       </div>
+      {media.length===0&&<EmptyState icon={<ImageIcon />} title='No media yet' desc='Photos, videos and drone footage from the field, linked to their site. Start with “+ Add media” at the top right.' />}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(200px, 1fr))',gap:12}}>
         {media.map(m=>{
           const site=siteMap[m.siteId];
@@ -526,7 +589,7 @@ export default function Exploration() {
         })}
       </div>
       {selMedia&&(<div className='modal-overlay' onClick={()=>setSelMedia(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selMedia.caption||'Media'}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selMedia.type}</div></div><button onClick={()=>setSelMedia(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selMedia.caption||'Media'}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selMedia.type}</div></div><button onClick={()=>setSelMedia(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
         <div style={{height:160,background:'var(--input-bg)',borderRadius:10,marginBottom:8,display:'flex',alignItems:'center',justifyContent:'center',fontSize:48}}></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12}}>
           <div><span style={{color:'var(--text-sub)'}}>Site:</span> {siteMap[selMedia.siteId]?.name||selMedia.siteId}</div>
@@ -560,6 +623,7 @@ export default function Exploration() {
         <div><span style={{fontWeight:600,fontSize:14}}> Exploration Team ({team.filter(t=>t.active).length} active)</span></div>
         <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMember({id:'',name:'',role:'Field Lead',expertise:'',phone:'',active:true,missions:0,certs:'',description:'',files:[]});setSf(s=>({...s,mem:true}))}}>+ Add Member</Button>
       </div>
+      {team.length===0&&<EmptyState icon={<Users />} title='No team members yet' desc='Add the field leads, guides and specialists who join missions, with their certificates. Start with “+ Add member” at the top right.' />}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))',gap:12}}>
         {team.map(m=>(<div key={m.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:14,cursor:'pointer'}} onClick={()=>setSelMember(m)}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
@@ -574,7 +638,7 @@ export default function Exploration() {
         </div>))}
       </div>
       {selMember&&(<div className='modal-overlay' onClick={()=>setSelMember(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selMember.name}</div><button onClick={()=>setSelMember(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selMember.name}</div><button onClick={()=>setSelMember(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}} aria-label="Close"><X size={16} aria-hidden="true" /></button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Role:</span> {selMember.role}</div><div><span style={{color:'var(--text-sub)'}}>Phone:</span> {selMember.phone}</div>
           <div><span style={{color:'var(--text-sub)'}}>Missions:</span> {selMember.missions}</div><div><span style={{color:'var(--text-sub)'}}>Status:</span> {selMember.active?'Active':'Inactive'}</div>
@@ -600,7 +664,7 @@ export default function Exploration() {
     {/* === APPROVALS === */}
     {tab==='approvals'&&(<div>
       <div className='section-label' style={{marginBottom:12}}> Pending Approvals ({pendSites.length})</div>
-      {pendSites.length===0?<div style={{textAlign:'center',padding:24,color:'var(--text-sub)',fontSize:14}}>No pending approvals. All sites reviewed.</div>:
+      {pendSites.length===0?<EmptyState icon={<CheckCircle2 />} title='Nothing waiting for approval' desc='New sites found on missions wait here until they are reviewed.' />:
       <div style={{display:'grid',gap:12}}>{pendSites.map(s=>{
         const m=misMap[s.missionId];
         return(<div key={s.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:16}}>
@@ -679,10 +743,10 @@ export default function Exploration() {
     {/* === WARNINGS === */}
     {tab==='warnings'&&<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div style={{fontSize:14,fontWeight:700,color: 'var(--fac-accent)'}}>⚠ Warnings ({warns.length})</div>
+        <div style={{fontSize:14,fontWeight:700,color: 'var(--fac-ink)'}}>Warnings ({warns.length})</div>
         <Button variant="accent" size="sm" onClick={()=>setSf(p=>({...p,warn:true}))}>+ Add Warning</Button>
       </div>
-      {warns.length===0?<div className="card" style={{padding:30,textAlign:'center',fontSize:12,color:'var(--text-sub)'}}>No warnings recorded.</div>:
+      {warns.length===0?<EmptyState icon={<AlertTriangle />} title='No warnings recorded' desc='A warning is given to a visitor or operator who breaks a site rule. It is kept here with the site, the person and the officer.' />:
       <div className="table-wrap"><table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
           <th style={{textAlign:'left',padding:'10px 10px',fontSize:12,fontWeight:700,color:'var(--text-sub)',textTransform:'uppercase',letterSpacing:'0.04em'}}>Title</th>
@@ -709,10 +773,10 @@ export default function Exploration() {
     {/* === FINES === */}
     {tab==='fines'&&<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div style={{fontSize:14,fontWeight:700,color: 'var(--fac-danger)'}}>💰 Fines ({fines.length})</div>
+        <div style={{fontSize:14,fontWeight:700,color: 'var(--fac-ink)'}}>Fines ({fines.length})</div>
         <Button variant="danger" size="sm" onClick={()=>setSf(p=>({...p,fine:true}))}>+ Add Fine</Button>
       </div>
-      {fines.length===0?<div className="card" style={{padding:30,textAlign:'center',fontSize:12,color:'var(--text-sub)'}}>No fines recorded.</div>:
+      {fines.length===0?<EmptyState icon={<Coins />} title='No fines recorded' desc='A fine is issued when a warning is not enough. It is kept here with the amount, the reason and whether it is paid.' />:
       <div className="table-wrap"><table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
           <th style={{textAlign:'left',padding:'10px 10px',fontSize:12,fontWeight:700,color:'var(--text-sub)',textTransform:'uppercase',letterSpacing:'0.04em'}}>Title</th>
@@ -743,7 +807,7 @@ export default function Exploration() {
     {sf.warn&&(()=>{
       const [f,setF]=useState({title:'',person:'',date:today(),reason:'',file:'',fileName:''});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,warn:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color: 'var(--fac-accent)'}}>⚠ New Warning</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color: 'var(--fac-accent)'}}>New warning</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Warning Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
           <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>
@@ -761,7 +825,7 @@ export default function Exploration() {
     {sf.fine&&(()=>{
       const [f,setF]=useState({title:'',person:'',date:today(),amount:0,reason:'',file:'',fileName:''});
       return(<div className='modal-overlay' onClick={()=>setSf(p=>({...p,fine:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color: 'var(--fac-danger)'}}>💰 New Fine</div>
+        <div style={{fontSize:16,fontWeight:700,marginBottom:14,color: 'var(--fac-danger)'}}>New fine</div>
         <input className='form-input' style={{width:'100%',marginBottom:8,fontSize:12}} value={f.title} onChange={e=>setF(p=>({...p,title:e.target.value}))} placeholder='Fine Title'/>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
           <input className='form-input' style={{fontSize:12}} value={f.person} onChange={e=>setF(p=>({...p,person:e.target.value}))} placeholder='Person Name'/>

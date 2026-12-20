@@ -174,3 +174,10 @@
   #content .fac-module-heading--display .module-head-actions > [role="group"] { flex-wrap: wrap; justify-content: flex-end; }
 }
 #content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 28px; letter-spacing: -0.015em; }
+
+/* Strategy inner pages (Dec 2026): title block first, breadcrumb on its own line under it. */
+#content .fac-strategy-workspace .fac-module-heading--display { flex-wrap: wrap; margin-bottom: 4px; }
+#content .fac-strategy-workspace .fac-module-heading--display .module-crumbs { order: 3; flex-basis: 100%; margin-top: 6px; }
+#content .fac-strategy-workspace .fac-strategy-body .section-label { font-size: 14px; color: var(--fac-ink); }
+#content .fac-exploration-workspace .fac-module-heading--display { flex-wrap: wrap; margin-bottom: 4px; }
+#content .fac-exploration-workspace .fac-module-heading--display .module-crumbs { order: 3; flex-basis: 100%; margin-top: 6px; }
