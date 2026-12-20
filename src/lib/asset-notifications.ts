@@ -718,13 +718,13 @@ export class AssetNotificationEngine {
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
           .header { background: #005172; color: white; padding: 20px; border-radius: 8px 8px 0 0; }
-          .content { background: #f8fafc; padding: 20px; border-radius: 0 0 8px 8px; }
+          .content { background: #fbfaf5; padding: 20px; border-radius: 0 0 8px 8px; }
           .badge { display: inline-block; padding: 4px 12px; border-radius: 16px; font-size: 12px; font-weight: bold; }
-          .badge-urgent { background: #fee2e2; color: #dc2626; }
-          .badge-high { background: #fef3c7; color: #d97706; }
-          .badge-normal { background: #dbeafe; color: #2563eb; }
-          .badge-low { background: #f1f5f9; color: #64748b; }
-          .footer { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; }
+          .badge-urgent { background: #fee3de; color: #cf3f34; }
+          .badge-high { background: #fcf4c7; color: #d97639; }
+          .badge-normal { background: #d5edfb; color: #2779a2; }
+          .badge-low { background: #f6f4ef; color: #5c7787; }
+          .footer { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e9ef; font-size: 12px; color: #5c7787; }
         </style>
       </head>
       <body>

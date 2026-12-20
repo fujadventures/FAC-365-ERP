@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
+import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
 import type { Column, PageConfig, Tone } from './types';
 
@@ -99,14 +101,31 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const allColumns = useMemo(() => config.columns.filter(c => !c.hidden), [config.columns]);
   const columns = useMemo(() => allColumns.filter(c => c.kind === 'status' || !hiddenCols.includes(c.key)), [allColumns, hiddenCols]);
   const [comment, setComment] = useState('');
-  const kpis = useMemo(() => config.kpis(rows), [config, rows]);
+  /* Reporting period and fiscal year filter the whole page (KPIs, tabs, list, exports). */
+  const dateCol = useMemo(() => config.columns.find(c => c.kind === 'date'), [config.columns]);
+  const dateOf = useMemo(() => config.dateOf ?? (dateCol ? (r: T) => String((r as unknown as Record<string, unknown>)[dateCol.key] ?? '') : undefined), [config.dateOf, dateCol]);
+  const [period, setPeriod] = useState<PeriodId>('all');
+  const [year, setYear] = useState('all');
+  const years = useMemo(() => (dateOf ? yearsOf(rows.map(dateOf)) : []), [rows, dateOf]);
+  const scoped = useMemo(() => (dateOf ? rows.filter(r => inPeriod(dateOf(r), period, year)) : rows), [rows, dateOf, period, year]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number>(() => Date.now());
+  useEffect(() => { setUpdatedAt(Date.now()); }, [rows]);
+  const refresh = async () => {
+    setRefreshing(true);
+    try { setUpdatedAt(await refreshData(config.onRefresh)); say('Data reloaded from the server'); }
+    finally { setRefreshing(false); }
+  };
+  const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' });
+
+  const kpis = useMemo(() => config.kpis(scoped), [config, scoped]);
   const tabs = config.tabs ?? [];
   const tabCount = (label: string) =>
-    label === 'All' ? rows.length : rows.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
+    label === 'All' ? scoped.length : scoped.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter(row => {
+    return scoped.filter(row => {
       const active = tabs.find(t => t.label === tab);
       if (tab !== 'All' && active?.match && !active.match(row)) return false;
       if (!q) return true;
@@ -115,23 +134,41 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         : columns.map(c => cellText(c, row)).join(' ');
       return text.toLowerCase().includes(q);
     });
-  }, [rows, tab, query, tabs, config, columns]);
+  }, [scoped, tab, query, tabs, config, columns]);
 
   const open = openId ? rows.find(r => config.idOf(r) === openId) ?? null : null;
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
 
-  const exportCsv = () => {
-    const head = columns.map(c => `"${c.label}"`).join(',');
-    const body = filtered.map(r => columns.map(c => `"${cellText(c, r).replace(/"/g, '""')}"`).join(','));
-    const blob = new Blob([[head, ...body].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${config.title.toLowerCase().replace(/\s+/g, '-')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    say('Excel file downloaded');
+  /* Excel and PDF carry exactly what is on screen: the period, year, tab and search applied, every matching row (not one page). */
+  const exportReport = async (format: 'xlsx' | 'pdf') => {
+    const periodLabel = PERIODS.find(p => p.id === period)?.en ?? 'All time';
+    const moneyCols = columns.map(c => c.kind === 'money');
+    const totals = moneyCols.some(Boolean)
+      ? columns.map((c, i) => i === 0 ? `Total (${filtered.length})` : c.kind === 'money'
+        ? money(filtered.reduce((n, r) => n + (Number((r as unknown as Record<string, unknown>)[c.key]) || 0), 0)) : '')
+      : undefined;
+    try {
+      await downloadReportTable({
+        title: config.title,
+        subtitle: config.purpose,
+        headers: columns.map(c => c.label),
+        rows: filtered.map(r => columns.map(c => cellText(c, r))),
+        totals,
+        aligns: columns.map(c => (c.kind === 'money' || c.kind === 'num') ? 'right' : 'left'),
+        meta: [
+          { label: 'Reporting period', value: periodLabel },
+          { label: 'Fiscal year', value: year === 'all' ? 'All years' : year },
+          { label: 'View', value: tab },
+          ...(query.trim() ? [{ label: 'Search', value: query.trim() }] : []),
+          { label: 'Records', value: String(filtered.length) },
+        ],
+        summary: kpis.slice(0, 4).map(k => ({ label: k.label, value: k.value })),
+      }, format, config.reportSection ?? config.home?.label ?? 'Finance');
+      say(format === 'pdf' ? 'PDF report downloaded' : 'Excel file downloaded');
+    } catch {
+      say('The file could not be created. Please try again.');
+    }
   };
 
   const submitForm = () => {
@@ -161,14 +198,28 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           </div>
         </div>
         <div className="hf">
-          <label className="sel"><small>Reporting period</small><span><Icon name="cal" />This month<Icon name="down" size={15} /></span></label>
-          <label className="sel"><small>Fiscal year</small><span><Icon name="layers" />2026<Icon name="down" size={15} /></span></label>
-          <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customize</button>
-          <button className="btn btn-secondary" onClick={() => say('Refreshed')}><Icon name="refresh" />Refresh</button>
+          <label className="sel"><small>Reporting period</small>
+            <span><Icon name="cal" />
+              <select aria-label="Reporting period" value={period} disabled={!dateOf} title={dateOf ? undefined : 'This list has no dates to filter on'} onChange={e => setPeriod(e.target.value as PeriodId)}>
+                {PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <label className="sel"><small>Fiscal year</small>
+            <span><Icon name="layers" />
+              <select aria-label="Fiscal year" value={year} disabled={!dateOf} onChange={e => setYear(e.target.value)}>
+                <option value="all">All years</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customise</button>
+          <button className="btn btn-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()} title={`Updated ${hhmm(updatedAt)}`}><Icon name="refresh" />{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           <div className="btn-group">
-            <button className="btn btn-excel" onClick={exportCsv}><Icon name="file" size={18} />Excel</button>
-            <button className="btn btn-pdf" onClick={() => window.print()}><Icon name="file" size={18} />PDF</button>
+            <button className="btn btn-excel" onClick={() => void exportReport('xlsx')}><Icon name="file" size={18} />Excel</button>
+            <button className="btn btn-pdf" onClick={() => void exportReport('pdf')}><Icon name="file" size={18} />PDF</button>
           </div>
+          <small className="upd" aria-live="polite">Updated {hhmm(updatedAt)}{period !== 'all' || year !== 'all' ? ` · ${scoped.length} of ${rows.length} records in period` : ''}</small>
         </div>
       </section>
 
@@ -263,7 +314,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           ))}
           <span className="sp" />
           <button className="btn btn-secondary btn-xs" onClick={() => say('Filters panel')}><Icon name="filter" size={15} />Filters</button>
-          <button className="btn btn-secondary btn-xs" onClick={exportCsv}><Icon name="download" size={15} />Export</button>
+          <button className="btn btn-secondary btn-xs" onClick={() => void exportReport('xlsx')}><Icon name="download" size={15} />Export</button>
           {(config.extraButtons ?? []).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
@@ -360,7 +411,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           <aside className="drw" role="dialog" aria-modal="true" aria-labelledby="drh">
             <header>
               <div>
-                <small>{config.idOf(open)}</small>
+                <small>{config.detailRef ? config.detailRef(open) : config.idOf(open)}</small>
                 <h2 id="drh">{config.detailTitle?.(open) ?? cellText(columns[1] ?? columns[0], open)}</h2>
                 <div><span className={`pill ${config.statusTone?.[stageText(open)] ?? 'nu'}`}>{stageText(open)}</span></div>
               </div>

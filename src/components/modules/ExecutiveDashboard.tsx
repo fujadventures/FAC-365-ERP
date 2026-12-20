@@ -51,25 +51,25 @@ function depMetrics() {
 
 const hc = (s: string) => {
   const m: Record<string, string> = {
-    Healthy: '#2E6B4F', 'Needs Attention': '#C46A35', Critical: '#C53030',
-    Active: '#2E6B4F', 'In Progress': '#005172', Completed: '#006B97',
-    Delayed: '#C53030', 'On Hold': '#6B7280', Planning: '#0A3E56',
-    Pending: '#C46A35', Approved: '#2E6B4F', Rejected: '#C53030',
+    Healthy: '#1F6E43', 'Needs Attention': '#C46A34', Critical: '#C4332A',
+    Active: '#1F6E43', 'In Progress': '#005172', Completed: '#126B93',
+    Delayed: '#C4332A', 'On Hold': '#767266', Planning: '#0A3E56',
+    Pending: '#C46A34', Approved: '#1F6E43', Rejected: '#C4332A',
   };
-  return m[s] || '#6B7280';
+  return m[s] || '#767266';
 };
 
 const deptConfigs = [
   { id: 'Admin', icon: '', color: '#005172', label: 'Administration', module: 'administration' as ModuleId },
-  { id: 'Finance', icon: '', color: '#2E6B4F', label: 'Finance', module: 'finance' as ModuleId },
-  { id: 'HR', icon: '', color: '#7A3B15', label: 'Human Resources', module: 'hr' as ModuleId },
-  { id: 'IT', icon: '', color: '#13262D', label: 'IT Department', module: 'it' as ModuleId },
+  { id: 'Finance', icon: '', color: '#1F6E43', label: 'Finance', module: 'finance' as ModuleId },
+  { id: 'HR', icon: '', color: '#7A3B13', label: 'Human Resources', module: 'hr' as ModuleId },
+  { id: 'IT', icon: '', color: '#282313', label: 'IT Department', module: 'it' as ModuleId },
   { id: 'Strategy', icon: '', color: '#0A3E56', label: 'Strategy', module: 'strategy' as ModuleId },
   { id: 'Marketing', icon: '', color: '#A85622', label: 'Marketing', module: 'marketing' as ModuleId },
-  { id: 'Destination', icon: '', color: '#006B97', label: 'Destination', module: 'destination' as ModuleId },
-  { id: 'Rangers', icon: '', color: '#13262D', label: 'Rangers', module: 'exploration' as ModuleId },
-  { id: 'Permits', icon: '', color: '#C46A35', label: 'Permits', module: 'requests' as ModuleId },
-  { id: 'Training', icon: '', color: '#2563EB', label: 'Training', module: 'training' as ModuleId },
+  { id: 'Destination', icon: '', color: '#126B93', label: 'Destination', module: 'destination' as ModuleId },
+  { id: 'Rangers', icon: '', color: '#282313', label: 'Rangers', module: 'exploration' as ModuleId },
+  { id: 'Permits', icon: '', color: '#C46A34', label: 'Permits', module: 'requests' as ModuleId },
+  { id: 'Training', icon: '', color: '#2779A2', label: 'Training', module: 'training' as ModuleId },
 ];
 
 export default function ExecutiveDashboard() {
@@ -152,15 +152,15 @@ export default function ExecutiveDashboard() {
 
   const kpiCards = [
     { icon: '', value: activeEmp, label: 'Total Employees', change: '+3', color: '#005172', trend: 'up' },
-    { icon: '', value: pStats.active, label: 'Active Projects', change: `+${pStats.active}`, color: '#006B97', trend: 'up' },
-    { icon: '', value: pStats.completed, label: 'Completed Projects', change: `+${pStats.completed}`, color: '#2E6B4F', trend: 'up' },
+    { icon: '', value: pStats.active, label: 'Active Projects', change: `+${pStats.active}`, color: '#126B93', trend: 'up' },
+    { icon: '', value: pStats.completed, label: 'Completed Projects', change: `+${pStats.completed}`, color: '#1F6E43', trend: 'up' },
     { icon: '', value: rStats.total, label: 'Total Requests', change: `+${rStats.new}`, color: '#A85622', trend: rStats.new > 0 ? 'up' : 'flat' },
-    { icon: '⏳', value: pendingAppr, label: 'Pending Approvals', change: `${pendingAppr}`, color: '#C46A35', trend: pendingAppr > 0 ? 'up' : 'down' },
-    { icon: '', value: 'AED ' + num(totalSpent), label: 'Total Spent', change: `${budgetUtil}%`, color: '#13262D', trend: budgetUtil > 75 ? 'up' : 'flat' },
+    { icon: '⏳', value: pendingAppr, label: 'Pending Approvals', change: `${pendingAppr}`, color: '#C46A34', trend: pendingAppr > 0 ? 'up' : 'down' },
+    { icon: '', value: 'AED ' + num(totalSpent), label: 'Total Spent', change: `${budgetUtil}%`, color: '#282313', trend: budgetUtil > 75 ? 'up' : 'flat' },
     { icon: '', value: strategicGoalAchievement + '%', label: 'Strategic KPI', change: '+4%', color: '#0A3E56', trend: 'up' },
-    { icon: '', value: courses.length, label: 'Training Programs', change: `+${courses.length}`, color: '#2563EB', trend: 'up' },
-    { icon: '', value: campaigns.length, label: 'Active Campaigns', change: `+${campaigns.length}`, color: '#7A3B15', trend: 'up' },
-    { icon: '⭐', value: avgPerf + '%', label: 'Avg Performance', change: avgPerf >= 85 ? 'Excellent' : 'Good', color: '#2E6B4F', trend: avgPerf >= 85 ? 'up' : 'flat' },
+    { icon: '', value: courses.length, label: 'Training Programs', change: `+${courses.length}`, color: '#2779A2', trend: 'up' },
+    { icon: '', value: campaigns.length, label: 'Active Campaigns', change: `+${campaigns.length}`, color: '#7A3B13', trend: 'up' },
+    { icon: '⭐', value: avgPerf + '%', label: 'Avg Performance', change: avgPerf >= 85 ? 'Excellent' : 'Good', color: '#1F6E43', trend: avgPerf >= 85 ? 'up' : 'flat' },
   ];
 
   const ra = (v: number, mx: number) => Math.min(100, Math.max(0, mx > 0 ? (v / mx) * 100 : 0));
@@ -170,15 +170,15 @@ export default function ExecutiveDashboard() {
       {/* ═══ EXECUTIVE HEADER ═══ */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 14, background: 'linear-gradient(135deg,#005172,#006B97)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, color: '#fff', boxShadow: '0 4px 14px rgba(0,81,114,0.3)' }}></div>
+          <div style={{ width: 44, height: 44, borderRadius: 14, background: 'linear-gradient(135deg,#005172,#126B93)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, color: '#fff', boxShadow: '0 4px 14px rgba(0,81,114,0.3)' }}></div>
           <div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'FuturaCyrillic', sans-serif" }}>Manager Dashboard</div>
+            <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-main)', fontFamily: "'Almarai', sans-serif" }}>Manager Dashboard</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{dateTime} · {currentUser.name}{currentUser.role && currentUser.role !== currentUser.name ? ` · ${currentUser.role}` : ''}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           
-          {pendingAppr > 0 && <div className="badge" style={{ background: '#C46A35', color: '#fff', fontSize: 12 }}>{pendingAppr} Pending</div>}
+          {pendingAppr > 0 && <div className="badge" style={{ background: '#C46A34', color: '#fff', fontSize: 12 }}>{pendingAppr} Pending</div>}
         </div>
       </div>
 
@@ -187,10 +187,10 @@ export default function ExecutiveDashboard() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
         {[
           { l: 'Create Project', ic: '', c: '#005172', m: 'projects' as ModuleId },
-          { l: 'Approve Request', ic: '', c: '#2E6B4F', m: 'requests' as ModuleId },
-          { l: 'View Reports', ic: '', c: '#13262D', m: 'projects' as ModuleId },
+          { l: 'Approve Request', ic: '', c: '#1F6E43', m: 'requests' as ModuleId },
+          { l: 'View Reports', ic: '', c: '#282313', m: 'projects' as ModuleId },
           { l: 'Employee Directory', ic: '', c: '#A85622', m: 'hr' as ModuleId },
-          { l: 'Finance Overview', ic: '', c: '#006B97', m: 'finance' as ModuleId },
+          { l: 'Finance Overview', ic: '', c: '#126B93', m: 'finance' as ModuleId },
           { l: 'Department Dashboards', ic: '', c: '#0A3E56', m: 'administration' as ModuleId },
         ].map(btn => (
           <button key={btn.l} className="btn-primary" style={{ background: `linear-gradient(135deg,${btn.c},${btn.c}dd)`, boxShadow: `0 4px 12px ${btn.c}33`, display: 'flex', alignItems: 'center', gap: 6 }}
@@ -205,7 +205,7 @@ export default function ExecutiveDashboard() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div className="section-label" style={{ margin: 0 }}> Organization Health Center</div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-            {[{ l: 'Healthy', c: '#2E6B4F' }, { l: 'Needs Attention', c: '#C46A35' }, { l: 'Critical', c: '#C53030' }].map(s => (
+            {[{ l: 'Healthy', c: '#1F6E43' }, { l: 'Needs Attention', c: '#C46A34' }, { l: 'Critical', c: '#C4332A' }].map(s => (
               <div key={s.l} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}><div style={{ width: 8, height: 8, borderRadius: '50%', background: s.c }} />{s.l}</div>
             ))}
           </div>
@@ -213,13 +213,13 @@ export default function ExecutiveDashboard() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 12 }}>
           {[
             { l: 'Total Departments', v: deptConfigs.length, ic: '', c: '#005172' },
-            { l: 'Active Departments', v: deptData.filter(d => d.health === 'Healthy').length, ic: '', c: '#2E6B4F' },
-            { l: 'Need Attention', v: criticalIssues, ic: '', c: '#C46A35' },
-            { l: 'Critical Issues', v: alerts.filter(a => a.severity === 'Critical').length, ic: '', c: '#C53030' },
-            { l: 'Org Performance', v: orgScore + '%', ic: '', c: orgScore >= 80 ? '#2E6B4F' : orgScore >= 60 ? '#C46A35' : '#C53030' },
+            { l: 'Active Departments', v: deptData.filter(d => d.health === 'Healthy').length, ic: '', c: '#1F6E43' },
+            { l: 'Need Attention', v: criticalIssues, ic: '', c: '#C46A34' },
+            { l: 'Critical Issues', v: alerts.filter(a => a.severity === 'Critical').length, ic: '', c: '#C4332A' },
+            { l: 'Org Performance', v: orgScore + '%', ic: '', c: orgScore >= 80 ? '#1F6E43' : orgScore >= 60 ? '#C46A34' : '#C4332A' },
             { l: 'Strategic Goals', v: strategicGoalAchievement + '%', ic: '', c: '#0A3E56' },
-            { l: 'Productivity', v: avgPerf + '%', ic: '⭐', c: avgPerf >= 85 ? '#2E6B4F' : '#C46A35' },
-            { l: 'Budget Utilization', v: budgetUtil + '%', ic: '', c: budgetUtil > 80 ? '#C46A35' : '#2E6B4F' },
+            { l: 'Productivity', v: avgPerf + '%', ic: '⭐', c: avgPerf >= 85 ? '#1F6E43' : '#C46A34' },
+            { l: 'Budget Utilization', v: budgetUtil + '%', ic: '', c: budgetUtil > 80 ? '#C46A34' : '#1F6E43' },
           ].map(k => (
             <div key={k.l} className="stat-tile" style={{ borderTop: `3px solid ${k.c}`, background: 'rgba(255,255,255,0.7)' }}>
               <div className="stat-icon">{k.ic}</div>
@@ -242,7 +242,7 @@ export default function ExecutiveDashboard() {
             </div>
             <div style={{ fontSize: 20, fontWeight: 800, color: k.color, lineHeight: 1.1 }}>{typeof k.value === 'number' ? k.value : k.value}</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: k.trend === 'up' ? '#2E6B4F' : k.trend === 'down' ? '#C53030' : 'var(--text-sub)' }}>{k.change}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: k.trend === 'up' ? '#1F6E43' : k.trend === 'down' ? '#C4332A' : 'var(--text-sub)' }}>{k.change}</span>
               <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.trend === 'up' ? '↑' : k.trend === 'down' ? '↓' : '→'}</span>
             </div>
           </div>
@@ -254,14 +254,14 @@ export default function ExecutiveDashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10, marginBottom: 20 }}>
         {[
           { label: 'Design Studio', metrics: [`${liveMetrics.designers.pending} pending`, `${liveMetrics.designers.total} total`], color: '#0A3E56', module: 'designers' as ModuleId, icon: '' },
-          { label: 'Photography Unit', metrics: [`${liveMetrics.photographers.active} active`, `${liveMetrics.photographers.total} assignments`], color: '#006B97', module: 'photographers' as ModuleId, icon: '' },
-          { label: 'Training', metrics: [`${liveMetrics.training.programs} programs`, `${liveMetrics.training.enrolled} enrolled`], color: '#2563EB', module: 'training' as ModuleId, icon: '' },
+          { label: 'Photography Unit', metrics: [`${liveMetrics.photographers.active} active`, `${liveMetrics.photographers.total} assignments`], color: '#126B93', module: 'photographers' as ModuleId, icon: '' },
+          { label: 'Training', metrics: [`${liveMetrics.training.programs} programs`, `${liveMetrics.training.enrolled} enrolled`], color: '#2779A2', module: 'training' as ModuleId, icon: '' },
           { label: 'Marketing', metrics: [`${liveMetrics.marketing.events} events`, `${campaigns.length} campaigns`], color: '#A85622', module: 'marketing' as ModuleId, icon: '' },
-          { label: 'IT', metrics: [`${liveMetrics.it.tickets} tickets`, `${liveMetrics.it.projects} projects`], color: '#13262D', module: 'it' as ModuleId, icon: '' },
-          { label: 'Assets', metrics: [`${liveMetrics.assets.total} assets`, `${liveMetrics.assets.requests} requests`], color: '#006B97', module: 'assets' as ModuleId, icon: '' },
-          { label: 'Finance', metrics: [`${liveMetrics.finance.budgets} budgets`, `${liveMetrics.finance.lpos} LPOs`], color: '#2E6B4F', module: 'finance' as ModuleId, icon: '' },
-          { label: 'HR', metrics: [`${liveMetrics.hr.employees} employees`, `${liveMetrics.hr.leave} leave`], color: '#7A3B15', module: 'hr' as ModuleId, icon: '' },
-          { label: 'Exploration', metrics: [`${liveMetrics.exploration.missions} missions`, `${liveMetrics.exploration.sites} sites`], color: '#13262D', module: 'exploration' as ModuleId, icon: '' },
+          { label: 'IT', metrics: [`${liveMetrics.it.tickets} tickets`, `${liveMetrics.it.projects} projects`], color: '#282313', module: 'it' as ModuleId, icon: '' },
+          { label: 'Assets', metrics: [`${liveMetrics.assets.total} assets`, `${liveMetrics.assets.requests} requests`], color: '#126B93', module: 'assets' as ModuleId, icon: '' },
+          { label: 'Finance', metrics: [`${liveMetrics.finance.budgets} budgets`, `${liveMetrics.finance.lpos} LPOs`], color: '#1F6E43', module: 'finance' as ModuleId, icon: '' },
+          { label: 'HR', metrics: [`${liveMetrics.hr.employees} employees`, `${liveMetrics.hr.leave} leave`], color: '#7A3B13', module: 'hr' as ModuleId, icon: '' },
+          { label: 'Exploration', metrics: [`${liveMetrics.exploration.missions} missions`, `${liveMetrics.exploration.sites} sites`], color: '#282313', module: 'exploration' as ModuleId, icon: '' },
           { label: 'Administration', metrics: [`${liveMetrics.administration.letters} letters`, `${liveMetrics.administration.docs} docs`], color: '#005172', module: 'administration' as ModuleId, icon: '' },
         ].map(d => (
           <div key={d.label} className="card" style={{ padding: '12px 14px', cursor: 'pointer', borderLeft: `3px solid ${d.color}` }}
@@ -311,7 +311,7 @@ export default function ExecutiveDashboard() {
           <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 12 }}> Cross-Module Activity</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {Object.entries(crossModuleData || {}).filter(([k]) => k.startsWith('approval_') || k.endsWith('_sync')).slice(0, 6).map(([k, v]: [string, any]) => (
-              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: v.status === 'Approved' ? '#2E6B4F10' : '#C5303010', borderRadius: 6, fontSize: 12 }}>
+              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', background: v.status === 'Approved' ? '#1F6E4310' : '#C4332A10', borderRadius: 6, fontSize: 12 }}>
                 <span>{v.status === 'Approved' ? '' : ''}</span>
                 <span style={{ fontWeight: 600 }}>{v.title || v.dept || k.replace('approval_', '').slice(0, 8)}</span>
                 <span style={{ color: 'var(--text-sub)' }}>{v.status}</span>
@@ -333,10 +333,10 @@ export default function ExecutiveDashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 12 }}>
             {[
               { l: 'Total', v: pStats.total, c: '#005172' },
-              { l: 'Active', v: pStats.active, c: '#006B97' },
-              { l: 'Completed', v: pStats.completed, c: '#2E6B4F' },
-              { l: 'Delayed', v: pStats.delayed, c: '#C53030' },
-              { l: 'On Hold', v: pStats.onHold, c: '#6B7280' },
+              { l: 'Active', v: pStats.active, c: '#126B93' },
+              { l: 'Completed', v: pStats.completed, c: '#1F6E43' },
+              { l: 'Delayed', v: pStats.delayed, c: '#C4332A' },
+              { l: 'On Hold', v: pStats.onHold, c: '#767266' },
             ].map(k => (
               <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
@@ -382,9 +382,9 @@ export default function ExecutiveDashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 12 }}>
             {[
               { l: 'Total', v: rStats.total, c: '#005172' },
-              { l: 'Pending Dept Head', v: rStats.deptHeadPending, c: '#C2A96B' },
+              { l: 'Pending Dept Head', v: rStats.deptHeadPending, c: '#B8AD72' },
               { l: 'Pending GM', v: rStats.gmPending, c: '#0A3E56' },
-              { l: 'Approved', v: rStats.approved, c: '#2E6B4F' },
+              { l: 'Approved', v: rStats.approved, c: '#1F6E43' },
             ].map(k => (
               <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
@@ -394,10 +394,10 @@ export default function ExecutiveDashboard() {
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 12 }}>
             {[
-              { l: 'In Progress', v: rStats.inReview, c: '#2563EB' },
-              { l: 'New', v: rStats.new, c: '#C46A35' },
-              { l: 'Rejected', v: rStats.rejected, c: '#C53030' },
-              { l: 'Approval Rate', v: rStats.total ? `${Math.round(rStats.approved / Math.max(1, rStats.approved + rStats.rejected) * 100)}%` : '0%', c: '#006B97' },
+              { l: 'In Progress', v: rStats.inReview, c: '#2779A2' },
+              { l: 'New', v: rStats.new, c: '#C46A34' },
+              { l: 'Rejected', v: rStats.rejected, c: '#C4332A' },
+              { l: 'Approval Rate', v: rStats.total ? `${Math.round(rStats.approved / Math.max(1, rStats.approved + rStats.rejected) * 100)}%` : '0%', c: '#126B93' },
             ].map(k => (
               <div key={k.l} style={{ textAlign: 'center', padding: '8px 4px', background: k.c + '08', borderRadius: 10 }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
@@ -444,7 +444,7 @@ export default function ExecutiveDashboard() {
             </div>
           ))}
           {needSupport.length > 0 && (
-            <div style={{ marginTop: 10, padding: '8px 10px', background: 'rgba(197,48,48,0.06)', borderRadius: 10 }}>
+            <div style={{ marginTop: 10, padding: '8px 10px', background: 'rgba(196,51,42,0.06)', borderRadius: 10 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-danger)', marginBottom: 4 }}> Needs Support ({needSupport.length})</div>
               {needSupport.map(e => (
                 <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '2px 0' }}>
@@ -459,23 +459,23 @@ export default function ExecutiveDashboard() {
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div className="section-label" style={{ margin: 0 }}> Financial Intelligence</div>
-            <button className="btn-sm" onClick={() => ctx.setActiveModule('finance')} style={{ background: '#2E6B4F', color: '#fff' }}>Details</button>
+            <button className="btn-sm" onClick={() => ctx.setActiveModule('finance')} style={{ background: '#1F6E43', color: '#fff' }}>Details</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
             {[
               { l: 'Total Budget', v: 'AED ' + num(totalBudget), c: '#005172' },
               { l: 'Total Spent', v: 'AED ' + num(totalSpent), c: '#A85622' },
-              { l: 'Remaining', v: 'AED ' + num(totalBudget - totalSpent), c: '#2E6B4F' },
-              { l: 'Utilization', v: budgetUtil + '%', c: budgetUtil > 80 ? '#C53030' : '#006B97' },
+              { l: 'Remaining', v: 'AED ' + num(totalBudget - totalSpent), c: '#1F6E43' },
+              { l: 'Utilization', v: budgetUtil + '%', c: budgetUtil > 80 ? '#C4332A' : '#126B93' },
             ].map(k => (
               <div key={k.l} style={{ background: k.c + '06', borderRadius: 10, padding: '8px 10px' }}>
                 <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 2 }}>{k.l}</div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: k.c }}>{k.v}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: k.c }}>{k.v}</div>
               </div>
             ))}
           </div>
           <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginBottom: 4 }}>
-            <div style={{ height: '100%', width: budgetUtil + '%', background: budgetUtil > 80 ? '#C53030' : '#2E6B4F', borderRadius: 2 }} />
+            <div style={{ height: '100%', width: budgetUtil + '%', background: budgetUtil > 80 ? '#C4332A' : '#1F6E43', borderRadius: 2 }} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-sub)' }}>
             <span>0%</span><span>Budget Utilization</span><span>100%</span>
@@ -484,7 +484,7 @@ export default function ExecutiveDashboard() {
             {projects.filter(p => nv(p.spent) > 0).slice(0, 4).map(p => (
               <div key={p.id} style={{ fontSize: 12, background: 'var(--input-bg)', borderRadius: 6, padding: '3px 6px', display: 'flex', alignItems: 'center', gap: 4 }}>
                 <span style={{ fontWeight: 600 }}>{p.name.slice(0, 15)}</span>
-                <span style={{ color: nv(p.spent) > nv(p.budget) ? '#C53030' : '#2E6B4F' }}>{pct(nv(p.spent), nv(p.budget))}%</span>
+                <span style={{ color: nv(p.spent) > nv(p.budget) ? '#C4332A' : '#1F6E43' }}>{pct(nv(p.spent), nv(p.budget))}%</span>
               </div>
             ))}
           </div>
@@ -509,7 +509,7 @@ export default function ExecutiveDashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {[
               { l: 'KPI Achievement', v: strategicGoalAchievement + '%', c: '#0A3E56' },
-              { l: 'Initiatives Progress', v: initiativesProgress + '%', c: '#006B97' },
+              { l: 'Initiatives Progress', v: initiativesProgress + '%', c: '#126B93' },
               { l: 'Department Contribution', v: deptData.filter(d => d.perf >= 80).length + '/' + deptConfigs.length, c: '#005172' },
               { l: 'Annual Target', v: 'Q' + (Math.floor(new Date().getMonth() / 3) + 1) + ' ' + new Date().getFullYear(), c: '#A85622' },
             ].map(k => (
@@ -530,10 +530,10 @@ export default function ExecutiveDashboard() {
             {alerts.map(a => (
               <div key={a.label} style={{
                 display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
-                background: a.severity === 'Critical' ? 'rgba(197,48,48,0.08)' : a.severity === 'Attention' ? 'rgba(234,88,12,0.08)' : 'rgba(26,107,74,0.08)',
-                border: `1px solid ${a.severity === 'Critical' ? 'rgba(197,48,48,0.2)' : a.severity === 'Attention' ? 'rgba(234,88,12,0.2)' : 'rgba(26,107,74,0.2)'}`,
+                background: a.severity === 'Critical' ? 'rgba(196,51,42,0.08)' : a.severity === 'Attention' ? 'rgba(210,112,51,0.08)' : 'rgba(31,110,67,0.08)',
+                border: `1px solid ${a.severity === 'Critical' ? 'rgba(196,51,42,0.2)' : a.severity === 'Attention' ? 'rgba(210,112,51,0.2)' : 'rgba(31,110,67,0.2)'}`,
               }}>
-                <div style={{ fontSize: 18 }}>{a.icon}</div>
+                <div style={{ fontSize: 20 }}>{a.icon}</div>
                 <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 600 }}>{a.label}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{a.value} items</div></div>
                 <span className="badge" style={{ background: hc(a.severity === 'Good' ? 'Healthy' : a.severity) + '18', color: hc(a.severity === 'Good' ? 'Healthy' : a.severity), fontWeight: 700, fontSize: 12 }}>{a.severity}</span>
               </div>
@@ -542,17 +542,17 @@ export default function ExecutiveDashboard() {
         </div>
 
         {/* AI Insights */}
-        <div className="card" style={{ padding: 16, background: 'linear-gradient(135deg,rgba(99,102,241,0.04),rgba(0,81,114,0.04))' }}>
+        <div className="card" style={{ padding: 16, background: 'linear-gradient(135deg,rgba(53,133,174,0.04),rgba(0,81,114,0.04))' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <span style={{ fontSize: 18 }}></span>
+            <span style={{ fontSize: 20 }}></span>
             <div className="section-label" style={{ margin: 0 }}>AI Executive Insights</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {aiInsights.map((ins, i) => (
               <div key={i} style={{
                 padding: '8px 12px', borderRadius: 10, fontSize: 12,
-                background: ins.type === 'positive' ? 'rgba(26,107,74,0.06)' : ins.type === 'warning' ? 'rgba(234,88,12,0.06)' : ins.type === 'action' ? 'rgba(0,81,114,0.06)' : 'rgba(99,102,241,0.06)',
-                borderLeft: `3px solid ${ins.type === 'positive' ? '#2E6B4F' : ins.type === 'warning' ? '#C46A35' : ins.type === 'action' ? '#005172' : '#0A3E56'}`,
+                background: ins.type === 'positive' ? 'rgba(31,110,67,0.06)' : ins.type === 'warning' ? 'rgba(210,112,51,0.06)' : ins.type === 'action' ? 'rgba(0,81,114,0.06)' : 'rgba(53,133,174,0.06)',
+                borderLeft: `3px solid ${ins.type === 'positive' ? '#1F6E43' : ins.type === 'warning' ? '#C46A34' : ins.type === 'action' ? '#005172' : '#0A3E56'}`,
               }}>
                 <div style={{ fontWeight: 700, marginBottom: 2 }}>{ins.title}</div>
                 <div style={{ color: 'var(--text-sub)' }}>{ins.desc}</div>
@@ -598,8 +598,8 @@ export default function ExecutiveDashboard() {
               {btn.ic} {btn.l}
             </button>
           ))}
-          <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => downloadPDF()}> PDF</button>
-          <button className="btn-sm" style={{ background: '#13262D', color: '#fff' }} onClick={() => {
+          <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => downloadPDF()}> PDF</button>
+          <button className="btn-sm" style={{ background: '#282313', color: '#fff' }} onClick={() => {
             const rows = deptData.map(d => [d.label, String(d.projects), String(d.employees), String(d.requests), d.health]);
             downloadCSV('executive-dashboard.csv', ['Department', 'Projects', 'Employees', 'Requests', 'Health'], rows);
           }}> Excel</button>

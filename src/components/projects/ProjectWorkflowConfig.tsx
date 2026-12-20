@@ -102,7 +102,7 @@ export default function ProjectWorkflowConfig() {
             <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save Workflow'}</button>
           </div>
         </div>
-        {msg && <div style={{ marginTop: 8, fontSize: 12, color: '#2E6B4F' }}>{msg}</div>}
+        {msg && <div style={{ marginTop: 8, fontSize: 12, color: '#1F6E43' }}>{msg}</div>}
         {error && <div style={{ marginTop: 8, fontSize: 12, color: 'var(--fac-danger)' }}>{error}</div>}
       </div>
 
@@ -127,4 +127,4 @@ export default function ProjectWorkflowConfig() {
   );
 }
 
-const mutedStyle: React.CSSProperties = { color: 'var(--text-muted, #6B7280)', fontSize: 12 };
+const mutedStyle: React.CSSProperties = { color: 'var(--text-muted, #767266)', fontSize: 12 };

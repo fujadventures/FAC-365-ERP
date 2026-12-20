@@ -177,7 +177,7 @@ export default function AssetsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Assets & Facilities</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Assets & Facilities</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Destination hierarchy: Organization → Region → Destination → Zone → Facility → Asset.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -198,7 +198,7 @@ export default function AssetsView() {
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
         {([['assets', 'Assets'], ['facilities', 'Facilities'], ['zones', 'Zones']] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #006B97)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #126B93)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 

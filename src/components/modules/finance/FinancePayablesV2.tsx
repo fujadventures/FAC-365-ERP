@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { openOutOfOffice } from '@/lib/approval-ui';
 import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
@@ -64,6 +65,7 @@ export default function FinancePayablesV2() {
   };
 
   const config = useMemo<PageConfig<Invoice>>(() => ({
+    onRefresh: load,
     title: 'Payables',
     purpose: 'Finance · scan supplier invoices, match them to the LPO, and pay many suppliers in one weekly run',
     crumb: 'Payables',
@@ -123,9 +125,9 @@ export default function FinancePayablesV2() {
     panels: list => {
       const buckets = [
         { label: 'Not due yet', value: 0, tone: 'ok' as Tone },
-        { label: '1–30 days', value: 0, tone: 'ok' as Tone },
-        { label: '31–60 days', value: 0, tone: 'cr' as Tone },
-        { label: 'Over 60 days', value: 0, tone: 'cr' as Tone },
+        { label: '1–30\u200Bdays', value: 0, tone: 'ok' as Tone },
+        { label: '31–60\u200Bdays', value: 0, tone: 'cr' as Tone },
+        { label: 'Over 60\u200Bdays', value: 0, tone: 'cr' as Tone },
       ];
       for (const i of list) {
         if (['Paid', 'Cancelled'].includes(i.status)) continue;
@@ -146,7 +148,7 @@ export default function FinancePayablesV2() {
               <span className="pic"><Icon name="scale" size={19} /></span>
               <div><h3>3-way match · this month</h3><p>LPO = goods received = invoice</p></div>
             </header>
-            <p className="muted" style={{ fontSize: 12, color: '#6B6464' }}>
+            <p className="muted" style={{ fontSize: 12, color: '#5D5C56' }}>
               The invoice record does not carry the LPO and goods-received references yet, so the match is not shown here. Nothing is assumed.
             </p>
           </article>
@@ -203,7 +205,7 @@ export default function FinancePayablesV2() {
     },
     extraButtons: [
       { label: 'Prepare payment run', icon: 'bank', disabledReason: 'A payment run needs the due invoices selected; not connected yet.' },
-      { label: 'Out of office', icon: 'cal', disabledReason: 'Delegation is not stored yet.' },
+      { label: 'Out of office', icon: 'cal', run: () => openOutOfOffice() },
     ],
     more: i => [
       ['Supplier', names.get(i.supplierId) || '—'],
@@ -254,7 +256,7 @@ export default function FinancePayablesV2() {
         })();
       },
     },
-  }), [canAct, currentUser, names, suppliers]);
+  }), [canAct, currentUser, names, suppliers, load]);
 
   return (
     <ProtoV2 label="Finance payables">

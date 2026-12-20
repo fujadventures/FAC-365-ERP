@@ -15,7 +15,12 @@ import {
 } from '@/lib/table-access';
 import { payrollProjection, adoptedPayrollIds } from '@/lib/hr-payroll-store';
 import { saveHrRecord, withHrVersions } from '@/lib/hr-record-store';
-import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite } from '@/lib/hr-access';
+import { hrTableDenial, resolveHrScope, scopeHrRows, hrWriteDenial, logHrWrite, isOwnHrRow, coverHrScopes, coveredHrRows, DELEGABLE_HR_TABLES } from '@/lib/hr-access';
+import { markOnBehalfOf } from '@/lib/change-log';
+import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
+
+/** Registers a delegate may read while covering (decisions still go through their own routes). */
+const DELEGABLE_READ_TABLES = ['events', 'event_requests', 'event_approvals', 'project_change_requests', 'projects'];
 
 /* The gateway and the access policy share one list, in src/lib/table-access.ts:
    when they drifted, whole modules were answered with 400 "Invalid table". */
@@ -36,7 +41,15 @@ export async function GET(req: NextRequest) {
   if (!table || (!ALLOWED_TABLES.includes(table) && table !== 'finance_purchase_postings')) {
     return NextResponse.json({ error: 'Invalid table' }, { status: 400 });
   }
-  const denial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'read');
+  let denial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'read');
+  // Out of office (B4b): reading the registers of the person being covered for,
+  // so their waiting decisions can be opened. Writing stays with each route.
+  if (denial && DELEGABLE_READ_TABLES.includes(table)) {
+    for (const name of await activeDelegatorsFor(auth.username)) {
+      const p = await findProfile(name);
+      if (p && !tableAccessDenial({ username: p.username, role: String(p.role || ''), dept: String(p.dept || '') }, table, 'read')) { denial = null; break; }
+    }
+  }
   if (denial) return NextResponse.json({ error: denial, restricted: true }, { status: 403 });
   let data = (await getAll(table)).map(stripSecretColumns);
   if (table === 'project_tasks') data = data.filter(row => !row.isDeleted);
@@ -51,7 +64,13 @@ export async function GET(req: NextRequest) {
   if(table==='employees'&&!isHrAdmin(auth.user)){const fields=['id','employeeId','name','email','dept','department','position','designation','status','avatar','managerUsername'];return NextResponse.json(data.map(row=>(String(row.email||'').toLowerCase()===String(auth.user.email||'').toLowerCase()&&!!auth.user.email||String(row.employeeId||'')===auth.username)?row:Object.fromEntries(Object.entries(row).filter(([key])=>fields.includes(key)))));}
   if (HR_TABLES.includes(table)) {
     const scope = await resolveHrScope({ ...auth.user, username: auth.username });
-    return NextResponse.json(withHrVersions(await getDb(), table, scopeHrRows(table, data, scope)));
+    const own = scopeHrRows(table, data, scope);
+    // Out of office (B4b): open requests waiting on the approver being covered for.
+    if (DELEGABLE_HR_TABLES.includes(table)) {
+      const ids = new Set(own.map(r => String(r.id)));
+      for (const r of coveredHrRows(table, data, await coverHrScopes(auth.username))) if (!ids.has(String(r.id))) { ids.add(String(r.id)); own.push(r); }
+    }
+    return NextResponse.json(withHrVersions(await getDb(), table, own));
   }
   return NextResponse.json(data);
 }
@@ -254,7 +273,9 @@ export async function POST(req: NextRequest) {
       // HR rows are validated row by row: the bridge is the only write path a
       // requester can reach without the UI, so approvals must be checked here.
       const scope = await resolveHrScope({ ...auth.user, username: auth.username });
-      const denial = hrTableDenial(scope, table, 'write');
+      // Out of office (B4b): the HR scopes of the people this account covers for.
+      const coverScopes = DELEGABLE_HR_TABLES.includes(table) ? await coverHrScopes(auth.username) : [];
+      const denial = hrTableDenial(scope, table, 'write') && (coverScopes.find(c => !hrTableDenial(c.scope, table, 'write')) ? null : hrTableDenial(scope, table, 'write'));
       if (denial) return NextResponse.json({ error: denial, restricted: true }, { status: 403 });
       const db = await getDb();
       const rejected: { id: unknown; reason: string }[] = [];
@@ -263,11 +284,21 @@ export async function POST(req: NextRequest) {
         if (!row?.id) continue;
         if(table==='performance_reviews'){row.reviewedBy=auth.user.name||auth.username;row.reviewDate=new Date().toISOString().slice(0,10);}
         const existing = queryById(db, table, String(row.id)) as Record<string, unknown> | null;
-        const blocked = hrWriteDenial({ table, incoming: row, existing, scope });
+        let rowScope = scope;
+        markOnBehalfOf(null);
+        let blocked = hrWriteDenial({ table, incoming: row, existing, scope });
+        // A decision (status change) on someone else's request may use the
+        // authority of the approver being covered for — never on that
+        // approver's own request (their scope refuses it) nor on one's own.
+        if (blocked && existing && row.status !== undefined && row.status !== existing.status && !isOwnHrRow(scope, table, existing)) {
+          for (const c of coverScopes) {
+            if (!hrWriteDenial({ table, incoming: row, existing, scope: c.scope })) { rowScope = c.scope; blocked = null; markOnBehalfOf(c.name); break; }
+          }
+        }
         if (blocked) { rejected.push({ id: row.id, reason: blocked }); continue; }
         try {
           db.run('BEGIN');
-          savedRows.push(saveHrRecord(db, table, row, existing, scope.isHrAdmin));
+          savedRows.push(saveHrRecord(db, table, row, existing, rowScope.isHrAdmin));
           db.run('COMMIT'); saveDb(); saved += 1;
         } catch (error) {
           db.run('ROLLBACK');

@@ -168,6 +168,17 @@ export const ASSET_DATA_TABLES = [
   'asset_notifications', 'asset_lifecycle_events',
 ];
 
+/** Services (Permits Unit) registers, moved off localStorage on 19 Dec 2026. */
+export const SERVICE_DATA_TABLES = [
+  'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints',
+];
+
+/** Exploration Unit registers, moved off localStorage on 19 Dec 2026. */
+export const EXPLORATION_DATA_TABLES = [
+  'exploration_missions', 'exploration_sites', 'exploration_petroglyphs', 'exploration_reports',
+  'exploration_media', 'exploration_team', 'exploration_warnings', 'exploration_fines',
+];
+
 /** Customer Experience pipeline. */
 export const CRM_DATA_TABLES = ['crm_leads', 'crm_opportunities', 'crm_quotes', 'customers', 'customer_invoices'];
 
@@ -195,6 +206,7 @@ export const BRIDGE_TABLES = [
   ...IT_DATA_TABLES,
   ...EVENT_DATA_TABLES, ...MARKETING_DATA_TABLES,
   ...DESTINATION_DATA_TABLES, ...TRAINING_DATA_TABLES, ...ASSET_DATA_TABLES, ...CRM_DATA_TABLES, ...PAYROLL_ADMIN_TABLES,
+  ...SERVICE_DATA_TABLES, ...EXPLORATION_DATA_TABLES,
   'employees', 'users', 'permits', 'assets', 'asset_requests', 'asset_inspections',
   'asset_history', 'inventory_transactions', 'finance_budgets', 'finance_activities',
   'finance_petty_cash', 'finance_calendar', 'finance_petty_reconciliations',
@@ -301,7 +313,8 @@ export function tableAccessDenial(actor: TableActor, table: string, action: Data
   if(hasOrganizationAccess(actor))return null;
   const departmentRules:Record<string,string[]>={
    hr_activities:['HR','Human Resources'],hr_calendar_events:['HR','Human Resources'],
-   permits:['Services','Services Portal','Permits'],assets:['Assets','Asset Management','Maintenance'],asset_requests:['Assets','Asset Management','Maintenance'],asset_inspections:['Assets','Asset Management','Maintenance'],asset_history:['Assets','Asset Management','Maintenance'],inventory_transactions:['Assets','Asset Management','Maintenance'],
+   permits:['Services','Services Portal','Permits'],
+   service_event_permits:['Services','Services Portal','Permits'],service_guides:['Services','Services Portal','Permits'],service_tourism_companies:['Services','Services Portal','Permits'],service_gov_requests:['Services','Services Portal','Permits'],service_complaints:['Services','Services Portal','Permits'],exploration_missions:['Exploration','Exploration Office'],exploration_sites:['Exploration','Exploration Office'],exploration_petroglyphs:['Exploration','Exploration Office'],exploration_reports:['Exploration','Exploration Office'],exploration_media:['Exploration','Exploration Office'],exploration_team:['Exploration','Exploration Office'],exploration_warnings:['Exploration','Exploration Office'],exploration_fines:['Exploration','Exploration Office'],assets:['Assets','Asset Management','Maintenance'],asset_requests:['Assets','Asset Management','Maintenance'],asset_inspections:['Assets','Asset Management','Maintenance'],asset_history:['Assets','Asset Management','Maintenance'],inventory_transactions:['Assets','Asset Management','Maintenance'],
    strategy_goals:['Strategy','Strategy & Innovation'],strategy_initiatives:['Strategy','Strategy & Innovation'],strategy_kpis:['Strategy','Strategy & Innovation'],strategy_notifications:['Strategy','Strategy & Innovation'],biz_processes:['Strategy','Strategy & Innovation'],improvements:['Strategy','Strategy & Innovation'],risks:['Strategy','Strategy & Innovation'],innovations:['Strategy','Strategy & Innovation'],op_plans:['Strategy','Strategy & Innovation'],
    projects:['Projects','Project Management'],project_tasks:['Projects','Project Management'],project_costs:['Projects','Project Management'],project_approvals:['Projects','Project Management'],project_activity:['Projects','Project Management'],project_reviews:['Projects','Project Management'],project_change_requests:['Projects','Project Management'],
    courses:['Training','Training Management'],tickets:['IT'],integrations:['IT'],campaigns:['Marketing','Marketing Management'],social_posts:['Marketing','Marketing Management'],trails:['Exploration','Exploration Office'],admin_letters:['Administration'],admin_meetings:['Administration'],admin_documents:['Administration'],admin_tasks:['Administration'],it_audit_log:['IT'],event_audit_log:['Events'],destination_audit_log:['Destination','Rangers'],training_audit_log:['Training'],

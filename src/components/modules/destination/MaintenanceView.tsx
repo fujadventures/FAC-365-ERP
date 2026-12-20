@@ -359,7 +359,7 @@ export default function MaintenanceView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Maintenance & CMMS</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Maintenance & CMMS</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Requests → approved work orders → evidence → quality/safety verification → cost approval → closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -370,7 +370,7 @@ export default function MaintenanceView() {
 
       <div style={{ display: 'flex', gap: 4, marginTop: 10, marginBottom: 8, flexWrap: 'wrap' }}>
         {([['requests', 'Maintenance Requests'], ['workorders', 'Work Orders'], ['preventive', 'Preventive Schedules'], ['reports', 'Maintenance Reports']] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #006B97)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #126B93)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 

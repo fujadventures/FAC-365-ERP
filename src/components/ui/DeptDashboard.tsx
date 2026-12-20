@@ -1,0 +1,383 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useERP } from '@/context/ERPContext';
+import { navigateTo } from '@/lib/erp-routes';
+import { money, type DeptData, type DeptPanel, type L } from '@/lib/dept-dash/core';
+import { reqGroup, isOverdue, lastTouch, holderOf, catName } from './requestModel';
+
+/**
+ * Department dashboard in the Home dashboard's design (home-dashboard-apple.html,
+ * signed off 19 Dec 2026). Every department uses this one template; the
+ * figures come from /api/dashboard/dept/<id>, built from that department's
+ * own tables. My work comes from the request store, as on Home. Read-only:
+ * buttons open the page where the work is done.
+ */
+const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+export const ICONS = {
+  plus: 'M12 5v14M5 12h14',
+  inbox: 'M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6l2-8z',
+  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  swap: 'M7 7h13l-4-4M17 17H4l4 4',
+  chart: 'M5 20V10M12 20V4M19 20v-7',
+  cal: 'M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
+  box: 'M21 8 12 3 3 8v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8',
+  wrench: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  check: 'M5 12l5 5 9-10',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
+  map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+  book: 'M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2V5zM4 19a2 2 0 0 1 2-2h14',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z',
+  cash: 'M3 7h18v10H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 10v4M18 10v4',
+  ticket: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7z',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+  compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5 5-2z',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
+  file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5zM14 3v5h5',
+  alert: 'M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  x: 'M6 6l12 12M18 6 6 18',
+  info: 'M12 8v4M12 16h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+} as const;
+export type IconName = keyof typeof ICONS;
+export interface QuickAction { label: L; icon: IconName; go: string }
+
+function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+}
+
+export interface DeptDashboardProps {
+  /** Registry id: /api/dashboard/dept/<dept>. */
+  dept: string;
+  actions: QuickAction[];
+  /** Request records addressed to this department carry one of these targetDept codes. */
+  requestDepts?: string[];
+  /** Where "All approvals" opens. */
+  approvalsGo?: string;
+}
+
+export default function DeptDashboard({ dept, actions, requestDepts = [], approvalsGo = 'approvals-inbox' }: DeptDashboardProps) {
+  const { currentUser, requests, lang, setActiveModule } = useERP() as any;
+  const ar = lang === 'ar';
+  const t = (en: string, a: string) => (ar ? a : en);
+  const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
+  const me = currentUser?.username || '';
+  const myName = currentUser?.name || '';
+
+  const [now, setNow] = useState(() => new Date());
+  const [data, setData] = useState<DeptData | null>(null);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const [alertOpen, setAlertOpen] = useState(true);
+
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
+  useEffect(() => {
+    let alive = true;
+    setError('');
+    fetch(`/api/dashboard/dept/${encodeURIComponent(dept)}`, { credentials: 'same-origin', cache: 'no-store' })
+      .then(async r => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({})))?.error || r.status)))
+      .then(d => { if (alive) setData(d); })
+      .catch(e => { if (alive) setError(typeof e === 'string' ? e : t('Dashboard figures could not be loaded.', 'تعذّر تحميل أرقام لوحة المتابعة.')); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dept, reload]);
+  const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); }, []);
+  const go = (to: string) => { if (to.startsWith('/')) navigateTo(to); else setActiveModule(to); };
+
+  // My work, from the request store (same rules as Home).
+  const w = useMemo(() => {
+    const all = (requests || []) as any[];
+    const codes = requestDepts.map(c => c.toLowerCase());
+    const needsMe = all.filter(r => {
+      if (reqGroup(r) === 'done') return false;
+      if (r.managerApproval === 'Pending' && myName && r.managerName === myName) return true;
+      return (r.assignedTo === me || r.assignedOfficer === me) && r.submittedBy !== me;
+    });
+    const mine = all.filter(r => r.submittedBy === me);
+    const openMine = mine.filter(r => reqGroup(r) !== 'done');
+    const today = now.toISOString().slice(0, 10);
+    let approvedToday = 0, returnedToday = 0;
+    for (const r of all) for (const h of (r.history || [])) {
+      if (h.user !== me || String(h.date).slice(0, 10) !== today) continue;
+      if (/approv|complet|resolv/i.test(h.action)) approvedToday++;
+      else if (/return|reject|correction/i.test(h.action)) returnedToday++;
+    }
+    const weekAgo = now.getTime() - 7 * 864e5;
+    const doneWeek = all.filter(r => (r.submittedBy === me || r.assignedTo === me) && Date.parse(r.resolvedDate || '') >= weekAgo).length;
+    const dueToday = openMine.concat(needsMe).filter(r => String(r.dueDate || '').slice(0, 10) === today).length;
+    const toDept = all.filter(r => reqGroup(r) === 'pending' && codes.includes(String(r.targetDept || '').toLowerCase()));
+    const lateDept = all.filter(r => codes.includes(String(r.targetDept || '').toLowerCase()) && isOverdue(r, now));
+    return { needsMe, openMine, returned: openMine.filter(r => reqGroup(r) === 'returned').length, approvedToday, returnedToday, doneWeek, dueToday, submittedToday: mine.filter(r => String(r.date).slice(0, 10) === today).length, toDept, lateDept };
+  }, [requests, requestDepts, me, myName, now]);
+
+  const decisions = useMemo(() => {
+    const ageDays = (d: string) => { const ts = Date.parse(d); return Number.isFinite(ts) ? Math.floor((now.getTime() - ts) / 864e5) : 0; };
+    const fromReq = w.toDept.map(r => ({
+      key: 'r' + r.id, late: isOverdue(r, now), date: String(r.date || '').slice(0, 10),
+      title: `${catName(r.category || r.type || '', ar) || t('Request', 'طلب')} · ${r.id}`,
+      meta: `${isOverdue(r, now) ? t('Overdue', 'متأخر') + ' · ' : ''}${holderOf(r)} · ${ageDays(r.date)} ${t('days', 'يوم')}`,
+      go: 'requests', action: t('Review', 'مراجعة'), tone: isOverdue(r, now) ? 'red' : 'amb',
+    }));
+    const fromSrv = (data?.decisions || []).map(d => ({ key: d.key, late: d.late, date: d.date, title: tl(d.title), meta: d.meta, go: d.go, action: tl(d.action), tone: d.tone }));
+    return [...fromReq, ...fromSrv].sort((a, b) => Number(b.late) - Number(a.late) || a.date.localeCompare(b.date));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w.toDept, data, now, ar]);
+
+  if (!currentUser) return null;
+
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Dubai' }).format(now));
+  const greet = ar ? (hour < 12 ? 'صباح الخير' : 'مساء الخير') : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const dateLine = ar ? `${DAY_AR[now.getDay()]} ${now.getDate()} ${MONTH_AR[now.getMonth()]} ${now.getFullYear()}` : `${DAY_EN[now.getDay()]} ${now.getDate()} ${MONTH_LONG[now.getMonth()]} ${now.getFullYear()}`;
+  const nDec = decisions.length;
+  const summary = nDec === 0 ? t('Nothing in this department is waiting for a decision.', 'لا يوجد في هذه الوحدة ما ينتظر قرارًا.') : ar ? `${nDec} بانتظار القرار.` : `${nDec} ${nDec === 1 ? 'item is' : 'items are'} waiting for a decision.`;
+  const asOf = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const nMe = w.needsMe.length;
+  const deadlines = data?.deadlines || [];
+  const soon = deadlines.filter(d => d.days <= 3);
+  const alertText = [tl(data?.alert), w.lateDept.length ? (ar ? `${w.lateDept.length} طلب متأخر` : `${w.lateDept.length} ${w.lateDept.length === 1 ? 'request' : 'requests'} overdue`) : '', soon.length ? (ar ? `${soon.length} مواعيد خلال 3 أيام` : `${soon.length} ${soon.length === 1 ? 'deadline' : 'deadlines'} within 3 days`) : ''].filter(Boolean);
+
+  const alertCount = alertText.join(' · ').split(' · ').length;
+
+  // Panels: charts and lists in rows of three; tables full width below.
+  const flow = (data?.panels || []).filter(p => p.kind !== 'table');
+  const tables = (data?.panels || []).filter(p => p.kind === 'table');
+  const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />);
+  cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} />);
+  if (data?.budget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} />);
+  // Rows of three; a lone last card would leave a wide empty row, so the last four split 2 + 2.
+  const rows: React.ReactNode[][] = [];
+  const cut = cards.length % 3 === 1 && cards.length >= 4 ? cards.length - 4 : cards.length;
+  for (let i = 0; i < cut; i += 3) rows.push(cards.slice(i, i + 3));
+  if (cut < cards.length) rows.push(cards.slice(cut, cut + 2), cards.slice(cut + 2));
+
+  const exportCsv = () => {
+    if (!data) return;
+    const q = (c: unknown) => `"${String(c ?? '').replace(/"/g, '""')}"`;
+    const lines = [[t('Figure', 'المؤشر'), t('Value', 'القيمة'), t('Detail', 'التفاصيل')].map(q).join(',')];
+    for (const k of data.kpis) lines.push([tl(k.label), `${k.unit ? k.unit + ' ' : ''}${k.value ?? '—'}`, tl(k.meta)].map(q).join(','));
+    for (const p of data.panels) {
+      lines.push('', q(tl(p.title)));
+      if (p.kind === 'table') { lines.push(p.head.map(h => q(tl(h))).join(',')); for (const r of p.rows) lines.push(r.map(q).join(',')); }
+      if (p.kind === 'bars') for (const r of p.rows) lines.push([tl(r.label), r.display, tl(r.note)].map(q).join(','));
+      if (p.kind === 'cols') for (const c of p.cols) lines.push([tl(c.label), c.a, c.b ?? ''].map(q).join(','));
+      if (p.kind === 'list') for (const it of p.items) lines.push([it.title, it.meta, tl(it.pill)].map(q).join(','));
+    }
+    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dept}-dashboard-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <div className="h360" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-dept={dept}>
+      <header className="h-head">
+        <div>
+          <h1>{data ? tl(data.title) : '\u00a0'}</h1>
+          <p className="h-sub">{greet}{myName ? (ar ? '، ' : ', ') + myName : ''} · {dateLine} · {summary}</p>
+        </div>
+        <p className="h-asof">{t(`Data as of today ${asOf}, from records in the system`, `البيانات حتى اليوم ${asOf}، من سجلات النظام`)}</p>
+      </header>
+      <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
+        {data && <span className="h-sub h-dsub">{tl(data.subtitle)}</span>}
+        <label className="h-fld"><span>{t('Fiscal year', 'السنة المالية')}</span><span className="h-btn h-static"><Icon name="layers" />{data?.fiscalYear || now.getFullYear()}</span></label>
+        <span className="h-grow" />
+        <button type="button" className="h-btn" onClick={refresh}><Icon name="refresh" />{t('Refresh', 'تحديث')}</button>
+        <button type="button" className="h-btn h-xls" onClick={exportCsv} disabled={!data}><Icon name="file" />Excel</button>
+        <button type="button" className="h-btn h-pdf" onClick={() => window.print()}><Icon name="file" />PDF</button>
+      </div>
+
+      {alertText.length > 0 && alertOpen && (
+        <div className="h-alert" role="status">
+          <span className="h-aic"><Icon name="alert" /></span>
+          <p><b>{ar ? `${alertCount} عناصر تحتاج الانتباه` : `${alertCount} ${alertCount === 1 ? 'item needs' : 'items need'} attention`}</b> · {alertText.join(' · ')}</p>
+          {decisions.length > 0 && <button type="button" className="h-rv" onClick={() => document.getElementById(`dd-${dept}-dec`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{t('Review', 'مراجعة')}</button>}
+          <button type="button" className="h-ax" aria-label={t('Dismiss', 'إغلاق')} onClick={() => setAlertOpen(false)}><Icon name="x" /></button>
+        </div>
+      )}
+      {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {data?.note && <div className="h-card h-note h-dnote"><span className="h-nic"><Icon name="info" size={22} /></span><p className="h-def">{tl(data.note)}</p></div>}
+
+      <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
+        {(data?.kpis || Array.from({ length: 7 }, (_, i) => null)).map((k, i) => k ? (
+          <div className="h-kpi" key={k.key}><span className="h-kl"><i style={{ background: k.color }} />{tl(k.label)}</span>
+            <b className={`h-kv ${k.tone === 'red' ? 'h-red' : k.tone === 'grn' ? 'h-grn' : ''}`}>{k.unit && k.value !== null && <small>{k.unit}</small>}{k.unit && k.value !== null ? ' ' : ''}{k.value === null ? '—' : k.value}</b>
+            <span className="h-km">{tl(k.meta)}</span></div>
+        ) : <div className="h-kpi" key={i} aria-hidden="true"><span className="h-kl">&nbsp;</span><b className="h-kv">—</b><span className="h-km">{t('Loading…', 'جارٍ التحميل…')}</span></div>)}
+      </section>
+
+      <section className="h-work">
+        <div className="h-hero">
+          <div className="h-box">
+            <span className="h-bl">{t('Waiting for your action', 'بانتظار إجرائك')}</span>
+            <b className="h-bn">{nMe}</b>
+            <button type="button" className="h-hb" disabled={nMe === 0} onClick={() => go('requests')}>{nMe === 0 ? t('Nothing to review', 'لا يوجد ما يُراجَع') : t('Start reviewing', 'ابدأ المراجعة')}</button>
+          </div>
+          <div className="h-box">
+            <span className="h-bl">{t('My open requests', 'طلباتي المفتوحة')}</span>
+            <em className="h-chip">{ar ? `${w.returned} معاد إليك` : `${w.returned} back with you`}</em>
+            <b className="h-bn">{w.openMine.length}</b>
+            <button type="button" className="h-hl" onClick={() => go('requests')}>{t('Track your requests →', 'تابِع طلباتك ←')}</button>
+          </div>
+          <div className="h-box h-wide">
+            <span className="h-bl">{t('This week', 'هذا الأسبوع')}</span>
+            <div className="h-wchips">
+              <span><b>{w.openMine.length}</b> {t('Open', 'مفتوح')}</span>
+              <span><b>{w.dueToday}</b> {t('Due today', 'مستحق اليوم')}</span>
+              <span><b>{w.doneWeek}</b> {t('Done this week', 'أُنجز هذا الأسبوع')}</span>
+              <span><b>{w.approvedToday}</b> {t('Approved today', 'اعتُمد اليوم')}</span>
+              <span><b>{w.returnedToday}</b> {t('Returned today', 'أُعيد اليوم')}</span>
+              <span><b>{w.submittedToday}</b> {t('Submitted today', 'قُدّم اليوم')}</span>
+            </div>
+          </div>
+        </div>
+
+        <article className="h-card" id={`dd-${dept}-dec`}>
+          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span><button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button></header>
+          {nDec === 0 ? (!data ? <p className="h-mute">{t('Loading…', 'جارٍ التحميل…')}</p> : (
+            <div className="h-clear">
+              <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing is waiting for a decision in this department.', 'لا يوجد ما ينتظر قرارًا في هذه الإدارة.')}</em></div></div>
+              {deadlines.length > 0 && <>
+                <p className="h-clear-h">{t('Coming up next', 'القادم')}</p>
+                <ul className="h-dl">{deadlines.slice(0, 3).map((d, i) => (
+                  <li key={d.date + i}><span className={`h-dot h-d-${d.days <= 3 ? 'red' : d.days <= 7 ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{d.title}</b><em>{tl(d.source)} · {d.date}</em></div><span className="h-mute">{d.days === 0 ? t('Today', 'اليوم') : ar ? `${d.days} يوم` : `${d.days} d`}</span></li>
+                ))}</ul>
+              </>}
+            </div>
+          )) : (
+            <ul className="h-dl">{decisions.slice(0, 5).map(d => (
+              <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><div><b>{d.title}</b><em>{d.meta}</em></div><button type="button" className="h-wb" onClick={() => go(d.go)}>{d.action}</button></li>
+            ))}</ul>
+          )}
+        </article>
+
+        <article className="h-card">
+          <h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2>
+          <div className="h-qa">{actions.slice(0, 6).map(a => (
+            <button type="button" key={a.go + a.label.en} onClick={() => go(a.go)}><span><Icon name={a.icon} /></span>{tl(a.label)}</button>
+          ))}</div>
+        </article>
+      </section>
+
+      <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
+      {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}
+      {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />)}
+    </div>
+  );
+}
+
+function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) => void }) {
+  const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
+  const t = (en: string, a: string) => (ar ? a : en);
+  const head = (
+    <header className="h-ch"><div><h2>{tl(p.title)}</h2><p>{tl(p.sub)}</p></div>{p.go && <button type="button" className="h-link" onClick={() => go(p.go!)}>{t('Open', 'افتح')}</button>}</header>
+  );
+  let body: React.ReactNode = null;
+  if (p.kind === 'bars') {
+    const rowsOf = (rows: typeof p.rows) => { const max = Math.max(1, ...rows.map(r => r.value)); return rows.map(r => (
+      <div key={r.label.en} className="h-brow h-brow4"><span title={tl(r.label)}>{tl(r.label)}</span><span className="h-track"><i style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, ...(r.tone === 'red' ? { background: 'var(--crit)' } : {}) }} /></span><b>{r.display}</b><em className="h-mute">{tl(r.note)}</em></div>
+    )); };
+    body = p.rows.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (<>{rowsOf(p.rows)}{p.extra && p.extra.rows.length > 0 && <><h2 className="h-h2 h-mt">{tl(p.extra.title)}</h2>{rowsOf(p.extra.rows)}</>}</>);
+  } else if (p.kind === 'cols') {
+    const max = Math.max(1, ...p.cols.map(c => Math.max(c.a, c.b || 0)));
+    const total = p.cols.reduce((s, c) => s + c.a + (c.b || 0), 0);
+    body = total === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (<>
+      <span className="h-leg"><span><i style={{ background: '#4B471A' }} />{tl(p.legend[0])}</span>{p.legend[1] && <span><i style={{ background: '#C9C0A3' }} />{tl(p.legend[1])}</span>}</span>
+      <div className="h-cols" role="img" aria-label={p.cols.map(c => `${tl(c.label)} ${c.a}${c.b !== undefined ? '/' + c.b : ''}`).join(', ')}>
+        {p.cols.map(c => (
+          <div className="h-col" key={c.label.en}>
+            <span style={{ height: `${Math.max(3, (c.a / max) * 100)}%`, background: c.a ? '#4B471A' : '#E6E2D8' }}>{c.a > 0 && c.a === max && <em>{c.a}</em>}</span>
+            {c.b !== undefined && <span style={{ height: `${Math.max(3, (c.b / max) * 100)}%`, background: '#C9C0A3' }} />}
+          </div>
+        ))}
+      </div>
+      <div className="h-xl">{p.cols.map(c => <span key={c.label.en}>{tl(c.label)}</span>)}</div>
+    </>);
+  } else if (p.kind === 'list') {
+    body = p.items.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (
+      <ul className="h-dl">{p.items.slice(0, 5).map(it => (
+        <li key={it.key}><span className={`h-dot h-d-${it.tone === 'red' ? 'red' : it.tone === 'amb' ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{it.title}</b><em>{it.meta}</em></div>{it.pill && <span className={`h-pill h-${it.tone === 'red' ? 'redp' : it.tone === 'grn' ? 'ok' : it.tone === 'blu' ? 'blu' : it.tone === 'amb' ? 'amb' : 'gry'}`}>{tl(it.pill)}</span>}</li>
+      ))}</ul>
+    );
+  } else if (p.kind === 'table') {
+    body = p.rows.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (
+      <div className="h-scroll"><table className="h-table">
+        <thead><tr>{p.head.map(h => <th scope="col" key={h.en}>{tl(h)}</th>)}</tr></thead>
+        <tbody>{p.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{j === 0 ? <bdi className="h-ref">{c}</bdi> : c}</td>)}</tr>)}</tbody>
+      </table></div>
+    );
+  }
+  return <article className="h-card" data-panel={p.key}>{head}{body}{p.note && <p className="h-def">{tl(p.note)}</p>}</article>;
+}
+
+function DeadlinesCard({ deadlines, now, ar, go }: { deadlines: DeptData['deadlines']; now: Date; ar: boolean; go: (to: string) => void }) {
+  const t = (en: string, a: string) => (ar ? a : en);
+  const marks = new Map<string, number>();
+  for (const d of deadlines) marks.set(d.date, (marks.get(d.date) || 0) + 1);
+  const s0 = new Date(now); s0.setDate(now.getDate() - now.getDay() - 7);
+  const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + i); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return { d, iso, n: marks.get(iso) || 0, today: d.toDateString() === now.toDateString() }; });
+  return (
+    <article className="h-card">
+      <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 30 days · calendar for 3 weeks', 'الأيام الـ30 القادمة · تقويم 3 أسابيع')}</p></div><button type="button" className="h-link" onClick={() => go('calendar')}>{t('Calendar', 'التقويم')}</button></header>
+      <div className="h-cal">
+        {(ar ? ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(d => <span key={d} className="h-cw">{d}</span>)}
+        {days.map(c => <span key={c.iso} className={`h-cd ${c.today ? 'h-ctoday' : ''} ${c.n ? (c.n > 1 ? 'h-chot' : 'h-cone') : ''}`}>{c.d.getDate()}{c.n > 0 && <em>{c.n}</em>}</span>)}
+      </div>
+      {deadlines.length === 0 ? <p className="h-mute">{t('No deadlines in the next 30 days.', 'لا مواعيد في الأيام الـ30 القادمة.')}</p> : (
+        <ul className="h-dls">{deadlines.slice(0, 4).map(d => (
+          <li key={d.date + d.source.en + d.title}><span className="h-dd">{ar ? MONTH_AR[Number(d.date.slice(5, 7)) - 1] : MONTH_EN[Number(d.date.slice(5, 7)) - 1].toUpperCase()}<b>{Number(d.date.slice(8))}</b></span><div><b>{d.title}</b><em>{ar ? d.source.ar : d.source.en}</em></div><span className={`h-pill ${d.days <= 1 ? 'h-amb' : ''}`}>{d.days === 0 ? t('Today', 'اليوم') : ar ? `${d.days} يوم` : `${d.days} ${d.days === 1 ? 'day' : 'days'}`}</span></li>
+        ))}</ul>
+      )}
+    </article>
+  );
+}
+
+function BudgetCard({ b, ar, go }: { b: NonNullable<DeptData['budget']>; ar: boolean; go: (to: string) => void }) {
+  const t = (en: string, a: string) => (ar ? a : en);
+  const aed = (n: number) => `${t('AED', 'د.إ')} ${n < 0 ? '−' : ''}${money(Math.abs(n))}`;
+  const pill = b.status === 'over' ? <span className="h-pill h-redp">{t('Over budget', 'تجاوز الميزانية')}</span>
+    : b.status === 'watch' ? <span className="h-pill h-amb">{t('Watch', 'مراقبة')}</span>
+    : b.status === 'ok' ? <span className="h-pill h-ok">{t('On track', 'ضمن الخطة')}</span> : null;
+  const head = (
+    <header className="h-ch"><div><h2>{t('Budget snapshot', 'لمحة الميزانية')}</h2><p>{ar ? b.scope.ar : b.scope.en}</p></div>{pill}</header>
+  );
+  if (b.status === 'none') {
+    return (
+      <article className="h-card" data-panel="budget-snapshot">{head}
+        <p className="h-mute">{t('No approved budget line for this fiscal year yet. Figures appear here once Finance approves the budget.', 'لا يوجد بند ميزانية معتمد لهذه السنة المالية بعد. تظهر الأرقام هنا بعد اعتماد المالية للميزانية.')}</p>
+        <div className="h-bs-ft"><span /><button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button></div>
+      </article>
+    );
+  }
+  const w = (n: number) => `${Math.min(100, Math.max(0, (n / b.approved) * 100))}%`;
+  const spentPct = (b.spent / b.approved) * 100;
+  const pctText = spentPct > 0 && spentPct < 0.1 ? '<0.1%' : `${spentPct.toFixed(spentPct > 0 && spentPct < 10 ? 1 : 0)}%`;
+  return (
+    <article className="h-card" data-panel="budget-snapshot">{head}
+      <div className="h-bs-big">{aed(b.spent)} <small>{t(`spent of ${aed(b.approved)} approved`, `مصروف من ${aed(b.approved)} معتمد`)}</small></div>
+      <div className="h-bs-bar" role="img" aria-label={t(`Spent ${pctText}, committed ${aed(b.committed)}, available ${aed(b.available)}`, `المصروف ${pctText}، الملتزم ${aed(b.committed)}، المتاح ${aed(b.available)}`)}>
+        <i style={{ width: w(b.spent), background: '#004D72' }} /><i style={{ width: w(Math.min(b.committed, Math.max(0, b.approved - b.spent))), background: '#A9C4D2' }} />
+      </div>
+      <div className="h-bs-k">
+        <div><small><i style={{ background: '#004D72' }} />{t('Spent', 'المصروف')}</small><b>{pctText}</b></div>
+        <div><small><i style={{ background: '#A9C4D2' }} />{t('Committed', 'الملتزم')}</small><b>{aed(b.committed)}</b></div>
+        <div><small><i style={{ background: '#ECEAE2' }} />{t('Available', 'المتاح')}</small><b className={b.available < 0 ? 'h-red' : undefined}>{aed(b.available)}</b></div>
+      </div>
+      {b.topLines.length > 0 && <ul className="h-bs-lines" aria-label={t('Budget lines', 'بنود الميزانية')}>{b.topLines.map((l, i) => (
+        <li key={l.label + i}><span title={l.label}>{l.label}</span><span className="h-track"><i style={{ width: `${Math.max(2, Math.min(100, l.usedPct))}%`, ...(l.usedPct > 100 ? { background: 'var(--crit)' } : {}) }} /></span><b>{aed(l.allocated)}</b><em>{Math.round(l.usedPct)}%</em></li>
+      ))}</ul>}
+      <div className="h-bs-ft">
+        <span>{t(`${b.lines} approved budget ${b.lines === 1 ? 'line' : 'lines'}`, `${b.lines} بند ميزانية معتمد`)}</span>
+        <button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button>
+      </div>
+    </article>
+  );
+}

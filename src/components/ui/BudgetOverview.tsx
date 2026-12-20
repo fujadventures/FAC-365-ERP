@@ -28,7 +28,7 @@ export default function BudgetOverview({ dept }: { dept: string }) {
   const remaining = budget?.remainingAmount || 0;
   const pending = budget?.pendingAmount || 0;
   const pct = allocated > 0 ? Math.min((used / allocated) * 100, 100) : 0;
-  const topColor = !budget ? '#D1D5DB' : pct > 90 ? '#A32A22' : pct > 70 ? '#C46A35' : '#2E6B4F';
+  const topColor = !budget ? '#DAD7CB' : pct > 90 ? '#A32A22' : pct > 70 ? '#C46A34' : '#1F6E43';
 
   const handleSave = () => {
     if (!editAmount || editAmount <= 0) return;
@@ -69,13 +69,13 @@ export default function BudgetOverview({ dept }: { dept: string }) {
         WebkitBackdropFilter: 'blur(10px)',
         borderRadius: 14,
         padding: '14px 16px',
-        border: '1px solid rgba(161,92,47,0.07)',
-        boxShadow: '0 1px 3px rgba(161,92,47,0.04), 0 4px 16px rgba(161,92,47,0.04)',
+        border: '1px solid rgba(168,86,34,0.07)',
+        boxShadow: '0 1px 3px rgba(168,86,34,0.04), 0 4px 16px rgba(168,86,34,0.04)',
         marginBottom: 16,
         opacity: budget ? 1 : 0.65,
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--fac-text)' }}>{dept} Budget</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--fac-text)' }}>{dept} Budget</div>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             {budget ? statusBadge(budget.status) : <span className="badge badge-gray" style={{ fontSize: 12 }}>No Budget</span>}
             {isFinanceAdmin && (
@@ -89,9 +89,9 @@ export default function BudgetOverview({ dept }: { dept: string }) {
 
         {budget && (
           <>
-            <div style={{ height: 10, background: 'rgba(161,92,47,0.1)', borderRadius: 6, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>
-              <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#A32A22' : pct > 70 ? '#C46A35' : '#2E6B4F', borderRadius: 6, transition: 'width .3s' }} />
-              {pending > 0 && <div style={{ position: 'absolute', top: 0, left: `${pct}%`, height: '100%', width: `${Math.min((pending / allocated) * 100, 100 - pct)}%`, background: '#FCD34D', opacity: 0.5, borderRadius: 6 }} />}
+            <div style={{ height: 10, background: 'rgba(168,86,34,0.1)', borderRadius: 6, overflow: 'hidden', marginBottom: 6, position: 'relative' }}>
+              <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#A32A22' : pct > 70 ? '#C46A34' : '#1F6E43', borderRadius: 6, transition: 'width .3s' }} />
+              {pending > 0 && <div style={{ position: 'absolute', top: 0, left: `${pct}%`, height: '100%', width: `${Math.min((pending / allocated) * 100, 100 - pct)}%`, background: '#FFCE8D', opacity: 0.5, borderRadius: 6 }} />}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, fontSize: 12 }}>
               <span style={{ color: 'var(--fac-text-sub)' }}>Allocated</span>
@@ -99,8 +99,8 @@ export default function BudgetOverview({ dept }: { dept: string }) {
               <span style={{ color: 'var(--fac-text-sub)' }}>Used</span>
               <span style={{ fontWeight: 600, textAlign: 'right', color: pct > 90 ? '#A32A22' : '#3C3625' }}>{formatCurrency(used)} ({pct.toFixed(0)}%)</span>
               <span style={{ color: 'var(--fac-text-sub)' }}>Remaining</span>
-              <span style={{ fontWeight: 600, textAlign: 'right', color: remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatCurrency(Math.max(0, remaining))}</span>
-              {pending > 0 && <><span style={{ color: 'var(--fac-text-sub)' }}>Pending</span><span style={{ fontWeight: 600, textAlign: 'right', color: '#C46A35' }}>{formatCurrency(pending)}</span></>}
+              <span style={{ fontWeight: 600, textAlign: 'right', color: remaining < 0 ? '#A32A22' : '#1F6E43' }}>{formatCurrency(Math.max(0, remaining))}</span>
+              {pending > 0 && <><span style={{ color: 'var(--fac-text-sub)' }}>Pending</span><span style={{ fontWeight: 600, textAlign: 'right', color: '#C46A34' }}>{formatCurrency(pending)}</span></>}
             </div>
             {budget.description && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>{budget.description}</div>}
             <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}>{budget.createdAt} · {budget.createdBy || '—'}{budget.approvedBy ? ` · ${budget.approvedBy}` : ''}</div>

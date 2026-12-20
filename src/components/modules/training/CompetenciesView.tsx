@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function CompetenciesView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -34,9 +35,15 @@ export default function CompetenciesView({ datasets }: { datasets: Sh.TrainingDa
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Competencies</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Competencies</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Competency</button>
       </Sh.Toolbar>
+      <PageSummary label="Competencies summary" items={(() => { const c = datasets.competencies.rows; const s = datasets.studentCompetencies.rows; return [
+  { label: 'Competencies', value: c.length, caption: `${count(c, (x: any) => n0(x.required) > 0)} required` },
+  { label: 'Achieved', value: count(s, (x: any) => x.status === 'Achieved'), caption: 'Learner competencies signed off' },
+  { label: 'In progress', value: count(s, (x: any) => x.status === 'In Progress'), caption: 'Working towards' },
+  { label: 'Expired', value: count(s, (x: any) => x.status === 'Expired'), caption: 'Need renewal', tone: count(s, (x: any) => x.status === 'Expired') ? 'warn' : undefined },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={competencies.rows}
         ariaLabel="Training competencies"

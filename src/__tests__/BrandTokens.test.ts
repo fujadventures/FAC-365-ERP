@@ -35,12 +35,12 @@ function contrast(a: string, b: string): number {
 
 describe('brand tokens', () => {
   it('uses the owner palette', () => {
-    expect(root['--fac-primary'].toUpperCase()).toBe('#004D72');
-    expect(root['--fac-accent'].toUpperCase()).toBe('#A75623');
-    expect(root['--fac-green'].toUpperCase()).toBe('#4A4A33');
-    expect(root['--fac-ink'].toUpperCase()).toBe('#252525');
-    expect(root['--fac-text-2'].toUpperCase()).toBe('#5E5555');
-    expect(root['--fac-canvas'].toUpperCase()).toBe('#D3D1C5');
+    expect(root['--fac-primary'].toUpperCase()).toBe('#005172');
+    expect(root['--fac-accent'].toUpperCase()).toBe('#A85622'); // Desert Sunset, brand palette confirmed Dec 2026
+    expect(root['--fac-green'].toUpperCase()).toBe('#4B471A'); // Mountain Green
+    expect(root['--fac-ink'].toUpperCase()).toBe('#3C3625'); // Night Sky
+    expect(root['--fac-text-2'].toUpperCase()).toBe('#5A5750');
+    expect(root['--fac-canvas'].toUpperCase()).toBe('#DAD7CB'); // Morning Mist
   });
   it('keeps readable status colours', () => {
     expect(root['--fac-success'].toUpperCase()).toBe('#1F6E43');

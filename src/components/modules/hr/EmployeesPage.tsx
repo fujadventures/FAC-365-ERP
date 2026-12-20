@@ -24,7 +24,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 const initials = (name: string) => name.split(' ').map(w => w[0]).slice(0, 2).join('');
-const AVATAR = ['#004D72', '#A75623', '#4A4A33', '#5E5555', '#00618f', '#7a3c14'];
+const AVATAR = ['#005172', '#A85622', '#4B471A', '#5A5750', '#c6bc89', '#7a3c14'];
 const avatarColor = (name: string) => {
   let s = 0;
   for (let i = 0; i < name.length; i++) s += name.charCodeAt(i);
@@ -236,7 +236,7 @@ export default function EmployeesPage({
             </div>
             <div className="hr-emir-big">{kpi.uaePct}%</div>
             <div className="hr-emir-bar"><i style={{ width: `${Math.min(100, Number(kpi.uaePct))}%` }} /></div>
-            <p style={{ fontSize: 13, color: 'var(--mute)' }}>
+            <p style={{ fontSize: 14, color: 'var(--mute)' }}>
               {kpi.uae} of {employees.length} employees · Nafis target 6%
             </p>
           </article>

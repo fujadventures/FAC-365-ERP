@@ -100,9 +100,9 @@ function OrgGrid({ departments, selected, tag, onChoose, homeButton }: {
   return (
     <div className="department-rail sand-depts" role="navigation" aria-label="Department rail">
       <button type="button" className={'sand-depts-toggle' + (open ? ' open' : '')} aria-expanded={open}
-        aria-controls="sand-dept-grid" onClick={() => setOpen(v => !v)}>
+        aria-controls="sand-dept-grid" aria-label={'All departments' + (!open && current ? ', current: ' + shortLabel(current) : '')} onClick={() => setOpen(v => !v)}>
         <LayoutGrid size={16} aria-hidden="true" />
-        <span className="sand-depts-title">All departments</span>
+        <span className="sand-depts-title" title="All departments">{!open && current ? 'Departments' : 'All departments'}</span>
         {!open && current && <span className="sand-depts-current">{shortLabel(current)}</span>}
         <span className="sand-tag">{tag}</span>
         <ChevronDown size={16} aria-hidden="true" className="sand-depts-chev" />

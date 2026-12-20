@@ -16,4 +16,10 @@ export async function register() {
   } catch (err) {
     console.error('[biocloud] failed to start auto-sync:', err);
   }
+  try {
+    const { startApprovalReminders } = await import('@/lib/approval-scheduler');
+    startApprovalReminders();
+  } catch (err) {
+    console.error('[approvals] failed to start the reminder job:', err);
+  }
 }

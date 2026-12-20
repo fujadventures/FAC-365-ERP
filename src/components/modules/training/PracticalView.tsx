@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function PracticalView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -27,9 +28,15 @@ export default function PracticalView({ datasets }: { datasets: Sh.TrainingDatas
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Practical / Outdoor Sessions</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Practical / Outdoor Sessions</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Practical Session</button>
       </Sh.Toolbar>
+      <PageSummary label="Practical summary" items={(() => { const p = datasets.practical.rows; const noSafety = p.filter((x: any) => !x.safetyApprovedBy && !/complete|cancel/i.test(String(x.status))); return [
+  { label: 'Outdoor sessions', value: p.length, caption: `${count(p, (x: any) => inMonth(x.date))} this month` },
+  { label: 'Next 7 days', value: count(p, (x: any) => withinDays(x.date, 7)), caption: 'Check weather and equipment' },
+  { label: 'Safety not approved', value: noSafety.length, caption: 'Cannot run until approved', tone: noSafety.length ? 'crit' : 'ok' },
+  { label: 'Completed', value: count(p, (x: any) => /complete|done/i.test(String(x.status))), caption: 'Delivered' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={practical.rows}
         ariaLabel="Practical and outdoor sessions"

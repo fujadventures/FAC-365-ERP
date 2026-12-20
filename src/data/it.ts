@@ -294,24 +294,24 @@ export const IT_BUDGET_CATEGORIES = [
 
 /** Priority colour helper (navy/blue enterprise palette). */
 export const itPriorityColor = (p: string): string =>
-  p === 'Critical' ? '#B83030' : p === 'High' ? '#EA580C' : p === 'Medium' ? '#005172' : '#475569';
+  p === 'Critical' ? '#B83128' : p === 'High' ? '#D27033' : p === 'Medium' ? '#005172' : '#405866';
 
 export const itStatusColor = (s: string): string => {
   const m: Record<string, string> = {
-    New: '#4B471A', Assigned: '#005172', 'In Progress': '#2563EB',
-    'Pending User': '#A85622', 'Pending Vendor': '#B8860B', 'Pending Change': '#6366F1',
-    Resolved: '#1A6B4A', Closed: '#6B7280', Cancelled: '#B83030',
-    Draft: '#64748B', Submitted: '#005172', 'Risk Review': '#6366F1',
-    'Pending Approval': '#A85622', Scheduled: '#005172', Implementation: '#2563EB',
-    Validation: '#0D9488', Completed: '#1A6B4A', Failed: '#B83030',
-    Reported: '#B83030', 'Under Investigation': '#A85622', Containment: '#6366F1',
-    Remediation: '#2563EB', Recovery: '#0D9488', Monitoring: '#005172',
-    Open: '#A85622', Mitigated: '#005172', Fixed: '#1A6B4A', Verified: '#1A6B4A',
-    'Risk Accepted': '#6B7280', 'On Track': '#1A6B4A', Warning: '#B45309',
-    Breached: '#B83030', Met: '#1A6B4A', Approved: '#1A6B4A', Rejected: '#B83030',
-    Released: '#0D9488', Paid: '#1A6B4A',
+    New: '#4B471A', Assigned: '#005172', 'In Progress': '#2779A2',
+    'Pending User': '#A85622', 'Pending Vendor': '#BA8433', 'Pending Change': '#3585AE',
+    Resolved: '#1F6E43', Closed: '#767266', Cancelled: '#B83128',
+    Draft: '#5C7787', Submitted: '#005172', 'Risk Review': '#3585AE',
+    'Pending Approval': '#A85622', Scheduled: '#005172', Implementation: '#2779A2',
+    Validation: '#3A89B3', Completed: '#1F6E43', Failed: '#B83128',
+    Reported: '#B83128', 'Under Investigation': '#A85622', Containment: '#3585AE',
+    Remediation: '#2779A2', Recovery: '#3A89B3', Monitoring: '#005172',
+    Open: '#A85622', Mitigated: '#005172', Fixed: '#1F6E43', Verified: '#4B471A',
+    'Risk Accepted': '#767266', 'On Track': '#1F6E43', Warning: '#A85622',
+    Breached: '#B83128', Met: '#1F6E43', Approved: '#005172', Rejected: '#A85622',
+    Released: '#3A89B3', Paid: '#1F6E43',
   };
-  return m[s] || '#475569';
+  return m[s] || '#405866';
 };
 
 export const uid = () =>

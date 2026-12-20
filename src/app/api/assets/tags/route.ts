@@ -168,9 +168,9 @@ export async function POST(req: NextRequest) {
       .tag { font-family: monospace; font-weight: 700; color: #005172; font-size: 14px; margin: 8px 0; }
       .label.compact .tag { font-size: 12px; }
       .label.detailed .tag { font-size: 16px; }
-      .name { font-weight: 600; font-size: 13px; margin: 4px 0; }
-      .meta { font-size: 11px; color: #666; margin: 2px 0; }
-      .logo { font-size: 18px; font-weight: 800; color: #005172; margin-bottom: 8px; }
+      .name { font-weight: 600; font-size: 14px; margin: 4px 0; }
+      .meta { font-size: 12px; color: #666; margin: 2px 0; }
+      .logo { font-size: 20px; font-weight: 800; color: #005172; margin-bottom: 8px; }
       .header { font-size: 12px; color: #666; margin-bottom: 8px; }
     `;
 

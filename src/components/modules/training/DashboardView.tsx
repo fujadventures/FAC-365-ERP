@@ -61,10 +61,10 @@ export default function DashboardView({ datasets, setTab }: { datasets: Sh.Train
         {hasStudents && <Sh.Panel title="Student nationalities" action={<Button size="sm" onClick={() => setTab('reports')}>Full report →</Button>}>
           {([
             ['Emirati', 'UAE nationals (Emirati)', '#005172'],
-            ['GCC', 'GCC nationals', '#006B97'],
+            ['GCC', 'GCC nationals', '#126B93'],
             ['Arab', 'Other Arab nationals', '#A85622'],
-            ['Other', 'Other nationalities', '#6B7280'],
-            ['Not recorded', 'Not recorded', '#C53030'],
+            ['Other', 'Other nationalities', '#767266'],
+            ['Not recorded', 'Not recorded', '#C4332A'],
           ] as const).filter(([key]) => key !== 'Not recorded' || nationalityCounts[key]).map(([key, label, color]) => {
             const value = nationalityCounts[key] || 0;
             const pct = nationalityTotal ? Math.round((value / nationalityTotal) * 100) : 0;

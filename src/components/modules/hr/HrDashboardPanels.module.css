@@ -1,14 +1,14 @@
 /* Brand palette (fixed by the owner) for data marks. Text stays on text tokens. */
 .root {
-  --hr-ocean: #004D72;
-  --hr-ocean-2: #3C7A9A;
-  --hr-mist: #A9C4D2;
-  --hr-sand: #E2C6AE;
-  --hr-sunset: #A75623;
-  --hr-green: #4A4A33;
-  --hr-stone: #5E5555;
+  --hr-ocean: #005172;
+  --hr-ocean-2: #3D7A9B;
+  --hr-mist: #AAC4D3;
+  --hr-sand: #E6C4B2;
+  --hr-sunset: #A85622;
+  --hr-green: #4B471A;
+  --hr-stone: #5A5750;
   --hr-on-dark: #FFFFFF;
-  --hr-on-light: #252525;
+  --hr-on-light: #27251F;
   display: grid; gap: 18px; min-width: 0;
 }
 .row { display: grid; gap: 18px; min-width: 0; }
@@ -34,7 +34,7 @@
 .headText p { margin: 4px 0 0; font-size: 12px; color: var(--fac-text-2); }
 .headAction { margin-inline-start: auto; flex: none; }
 .chip { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: var(--fac-radius-control); border: 1px solid var(--fac-line); background: var(--fac-surface); font-size: 12px; color: var(--fac-ink); }
-.empty { margin: 8px 0 4px; font-size: 13px; color: var(--fac-text-2); }
+.empty { margin: 8px 0 4px; font-size: 14px; color: var(--fac-text-2); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ── Attendance heatmap (prototype bands; % always written in the cell) ── */
@@ -92,10 +92,10 @@
 .donutSeg[data-slot='3'], .donutLegend i[data-slot='3'] { stroke: var(--hr-mist); background: var(--hr-mist); }
 .donutSeg[data-slot='4'], .donutLegend i[data-slot='4'] { stroke: var(--hr-stone); background: var(--hr-stone); }
 .donutCenter { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.donutCenter b { font-size: 30px; font-weight: 700; line-height: 1; color: var(--fac-ink); font-variant-numeric: tabular-nums; }
+.donutCenter b { font-size: 28px; font-weight: 700; line-height: 1; color: var(--fac-ink); font-variant-numeric: tabular-nums; }
 .donutCenter small { font-size: 12px; color: var(--fac-text-2); margin-top: 4px; }
 .donutLegend { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.donutLegend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+.donutLegend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
 .donutLegend i { width: 10px; height: 10px; border-radius: 2px; }
 .donutLegend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fac-ink); }
 .donutLegend b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fac-ink); }
@@ -122,7 +122,7 @@
 .item:last-child, .group:last-child { border-bottom: 0; }
 .itemText { flex: 1; min-width: 0; }
 .itemText b, .itemText small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.itemText b { font-size: 13px; font-weight: 600; color: var(--fac-ink); }
+.itemText b { font-size: 14px; font-weight: 600; color: var(--fac-ink); }
 .itemText small { font-size: 12px; color: var(--fac-text-2); margin-top: 3px; }
 .avatar {
   width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center;
@@ -140,7 +140,7 @@
 .groupCount b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--fac-ink); }
 .groupCount small { font-size: 12px; color: var(--fac-text-2); }
 .date { width: 42px; flex: none; display: grid; text-align: center; border-radius: 10px; padding: 4px 0; background: var(--fac-surface-2); }
-.date b { font-size: 15px; line-height: 1.1; color: var(--fac-ink); }
+.date b { font-size: 16px; line-height: 1.1; color: var(--fac-ink); }
 .date small { font-size: 12px; color: var(--fac-text-2); }
 
 .pill { flex: none; font-size: 12px; font-weight: 600; border-radius: var(--fac-r-pill); padding: 4px 12px; white-space: nowrap; background: var(--fac-surface-2); color: var(--fac-ink); }
@@ -153,7 +153,7 @@
 .root button.link {
   display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 6px;
   border-radius: var(--fac-radius-control) !important; cursor: pointer;
-  font: inherit; font-size: 13px; font-weight: 600; color: var(--fac-primary);
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--fac-primary);
   transition: background var(--fac-dur-fast, 150ms) var(--fac-ease, ease);
 }
 .root button.link:hover { background: var(--fac-primary-tint); }

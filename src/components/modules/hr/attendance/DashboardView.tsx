@@ -68,7 +68,7 @@ export default function DashboardView({ rows, employees, leaves, policy, today, 
           <GroupedBars
             labels={trendWeek.labels}
             series={[
-              { name: 'Present + pending', color: '#2E6B4F', values: trendWeek.present },
+              { name: 'Present + pending', color: '#1F6E43', values: trendWeek.present },
               { name: 'Late', color: '#A85622', values: trendWeek.late },
               { name: 'Absent', color: '#A32A22', values: trendWeek.abs },
             ]}

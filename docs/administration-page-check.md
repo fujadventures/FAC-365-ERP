@@ -43,7 +43,7 @@ Files: `administration/AdminFacLettersV2.tsx`.
 
 | Old item | Now |
 |---|---|
-| Full FAC letter editor (letterhead, templates, signature, QR) | Kept: "New official letter" and "Open letter" open `OfficialLetters` in `mode="fac"` |
+| Full FAC letter editor (letterhead, templates, signature, QR) | Kept: "New official letter" opens the Compose screen on a blank letterhead at once, as the old ERP did (no form window; `newLetter="fac"`); the drawer's "Edit letter text" opens a letter the same way (`openLetterId`) |
 | FAC folder list (letters tagged `FAC`) | Table filtered on the real `FAC` tag |
 | Manager review list (`reviewOnly`) | Tabs by the six stages; Sign / Return in the drawer |
 | Approve, Sign, Return | Confirm details (→ Pending Manager Approval), Sign (adds a signature), Return (→ Returned for Correction) |
@@ -158,6 +158,19 @@ Old screen: `AdminOverview` (kept in the code).
 | Footer "Sample figures for layout review" | Removed — replaced with the product name |
 
 ### Checks
+
+Design check (`scripts/design-match.mjs`, check server `127.0.0.1:3405`):
+
+| Page | Result |
+|---|---|
+| Outgoing | 0 FAIL |
+| FAC | 1 FAIL — "New form": the page's main button opens the Compose screen, not a form window (approved change; see the FAC table above) |
+| Incoming | 0 FAIL, 7 SKIP — the browser used for the check has no incoming letters, so the table cell, status pill, row arrow, drawer and its parts were not measured |
+
+The letter editor now keeps one stored layout version: `adv_field_pos` holds
+`{ v, pos }`, and a saved layout from an older version is replaced by the new
+defaults. Bump `FIELD_LAYOUT_VERSION` in `OfficialLetters.tsx` when a default
+position changes.
 
 - `npx tsc --noEmit` → 0 errors.
 - `npx vitest run` → 4,406 passed (140 files).

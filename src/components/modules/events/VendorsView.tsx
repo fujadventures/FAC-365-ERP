@@ -223,7 +223,7 @@ export default function VendorsView() {
                         <td style={tdStyle}>{v.contactPerson || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{v.phone || ''}</div></td>
                         <td style={tdStyle}>{v.performanceRating ? `${v.performanceRating} / 5` : '—'}</td>
                         <td style={tdStyle}>{v.approvedVendor ? <span className="badge badge-green">Yes</span> : <span className="badge badge-gray">No</span>}</td>
-                        <td style={tdStyle}>{v.insuranceExpiry || '—'}{ins !== null && ins <= 30 ? <span style={{ color: ins < 0 ? '#A32A22' : '#B45309', fontSize: 12 }}> {ins < 0 ? 'expired' : `${ins}d`}</span> : null}</td>
+                        <td style={tdStyle}>{v.insuranceExpiry || '—'}{ins !== null && ins <= 30 ? <span style={{ color: ins < 0 ? '#A32A22' : '#A85622', fontSize: 12 }}> {ins < 0 ? 'expired' : `${ins}d`}</span> : null}</td>
                         <td style={tdStyle}><EvBadge s={v.status} /></td>
                         <td style={tdStyle}>
                           <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>

@@ -101,11 +101,11 @@ function AppsSection(): React.ReactElement {
         </tr></thead>
         <tbody>{filtered.slice(pg.skip, pg.skip + pg.size).map(a => (
           <tr key={a.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(a.id)}>
-            <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12, marginRight: 6 }}>{a.appNo}</span>{a.name}</td>
+            <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12, marginRight: 6 }}>{a.appNo}</span>{a.name}</td>
             <td style={tdStyle}>{a.appType}</td>
             <td style={tdStyle}>{a.businessOwner}{a.technicalOwner ? ` · ${a.technicalOwner}` : ''}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}>{a.environment}</td>
-            <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: a.criticality === 'Critical' ? '#A32A22' : a.criticality === 'High' ? '#C46A35' : '#475569', fontWeight: 700 }}>{a.criticality}</span></td>
+            <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: a.criticality === 'Critical' ? '#A32A22' : a.criticality === 'High' ? '#C46A34' : '#405866', fontWeight: 700 }}>{a.criticality}</span></td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={a.serviceStatus} /></td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: a.contractExpiry && (daysUntil(a.contractExpiry) || 999) < 60 ? '#A32A22' : undefined }}>
               {a.contractExpiry ? `${a.contractExpiry}${(daysUntil(a.contractExpiry) || 999) < 60 && (daysUntil(a.contractExpiry) || 999) > 0 ? ` (${daysUntil(a.contractExpiry)}d)` : ''}` : '—'}
@@ -231,7 +231,7 @@ function IntegrationsSection(): React.ReactElement {
             <td style={tdStyle}>{r.owner || '—'}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status || 'Not Configured'} /></td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
-              {r.apiKey ? <span className="badge" style={{ background: 'var(--fac-line)', color: '#334155', fontSize: 12 }} title="Credential is stored server-side and intentionally hidden">🔒 Configured</span>
+              {r.apiKey ? <span className="badge" style={{ background: 'var(--fac-line)', color: '#2B4452', fontSize: 12 }} title="Credential is stored server-side and intentionally hidden">🔒 Configured</span>
                 : <span className="badge badge-gray" style={{ fontSize: 12 }}>No credential</span>}
             </td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.lastSync || 'never'}</td>
@@ -348,7 +348,7 @@ function ReleasesSection(): React.ReactElement {
                       {it.isItAdmin && r.status !== 'Deployed' && (
                         <div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
                           {r.status === 'Draft' && <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => setStatus(r, 'Approved')}>Approve</button>}
-                          {r.status === 'Approved' && <button className="btn-sm" style={{ fontSize: 12, background: '#2E6B4F', color: '#fff' }} onClick={() => setStatus(r, 'Deployed')}>Deploy</button>}
+                          {r.status === 'Approved' && <button className="btn-sm" style={{ fontSize: 12, background: '#1F6E43', color: '#fff' }} onClick={() => setStatus(r, 'Deployed')}>Deploy</button>}
                         </div>
                       )}
                       {r.status === 'Deployed' && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>by {r.deployedBy} · {r.deployedDate}</span>}

@@ -294,10 +294,10 @@ export function EvBadge({ s, color }: { s: string; color?: string }) {
 }
 
 export const thStyle: React.CSSProperties = {
-  padding: '8px 10px', fontWeight: 600, fontSize: 11, textAlign: 'left',
+  padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left',
   color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap',
 };
-export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 11 };
+export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 12 };
 
 export const sum = (rows: readonly object[], key: string): number =>
   rows.reduce<number>((s, r) => s + (Number((r as Record<string, unknown>)[key]) || 0), 0);
@@ -310,7 +310,7 @@ export function Modal({ title, onClose, children, footer, width = 620 }: {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: width, width: '94vw', maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>{title}</div>
           <button className="btn-sm" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {children}
@@ -389,7 +389,7 @@ export function RecordForm({ title, fields, initial, onSubmit, onClose, submitLa
 export function Kpi({ label, value, warn, onClick, hint }: { label: string; value: React.ReactNode; warn?: boolean; onClick?: () => void; hint?: string }) {
   return (
     <DashboardMetric data-warning={(warn && (typeof value !== 'number' || value > 0))||undefined} className="kpi-card" style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', border: warn ? '2px solid #A32A22' : undefined }} onClick={onClick} title={hint}>
-      <div data-metric-value className="kpi-value" style={{ fontSize: 18, color: warn ? '#A32A22' : undefined }}>{value}</div>
+      <div data-metric-value className="kpi-value" style={{ fontSize: 20, color: warn ? '#A32A22' : undefined }}>{value}</div>
       <div data-metric-label className="kpi-label" style={{ fontSize: 12 }}>{label}</div>
     </DashboardMetric>
   );
@@ -421,7 +421,7 @@ export function BarRow({ label, value, max, color, onClick, suffix }: { label: s
 }
 
 export function Toolbar({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>{children}</div>;
+  return <div className="fac-filter-row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>{children}</div>;
 }
 
 export function EmptyRow({ colSpan, msg = 'No records yet.' }: { colSpan: number; msg?: string }) {
@@ -522,11 +522,11 @@ export function printReport(title: string, bodyHtml: string): void {
     const w = window.open('', '_blank', 'width=900,height=700');
     if (!w) return;
     w.document.write(`<!doctype html><html><head><title>${title}</title><style>
-      body{font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#1e293b;font-size:12px}
-      h1{font-size:18px;margin:0 0 4px} h2{font-size:13px;margin:16px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:3px}
-      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;font-size:11px}
-      th{background:#f1f5f9} .muted{color:#4D5F64} .right{text-align:right}
-      .badge{padding:2px 6px;border-radius:8px;background:#e2e8f0;font-size:10px}
+      body{font-family:Segoe UI,Arial,sans-serif;padding:28px;color:#2e2818;font-size:12px}
+      h1{font-size:20px;margin:0 0 4px} h2{font-size:14px;margin:16px 0 6px;border-bottom:1px solid #c8d6df;padding-bottom:3px}
+      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #c8d6df;padding:5px 7px;text-align:left;font-size:12px}
+      th{background:#f6f4ef} .muted{color:#5F5B50} .right{text-align:right}
+      .badge{padding:2px 6px;border-radius:8px;background:#e0e9ef;font-size:12px}
     </style></head><body>${bodyHtml}<p class="muted" style="margin-top:24px">Generated ${new Date().toLocaleString()} — Destination Administration ERP</p></body></html>`);
     w.document.close();
     w.focus();

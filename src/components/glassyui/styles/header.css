@@ -34,7 +34,7 @@
     --lg-glass-sat: 1.5;
     --lg-glass-brightness: var(--lg-header-brightness);
     --lg-panel-elevation-shadow:
-      0 2px 4px -2px rgb(52 62 84 / 0.18), 0 4px 14px -3px rgb(52 62 84 / 0.2);
+      0 2px 4px -2px rgb(40 66 81 / 0.18), 0 4px 14px -3px rgb(40 66 81 / 0.2);
     position: absolute;
     inset: 0;
     height: 100%;
@@ -91,8 +91,8 @@
      surface's own shadow transition stays out of its way. */
   .lg-header[data-condense-on-scroll] > .lg-header-glass {
     --lg-panel-elevation-shadow:
-      0 2px 4px -2px rgb(52 62 84 / calc(0.18 * var(--lg-header-material))),
-      0 4px 14px -3px rgb(52 62 84 / calc(0.2 * var(--lg-header-material)));
+      0 2px 4px -2px rgb(40 66 81 / calc(0.18 * var(--lg-header-material))),
+      0 4px 14px -3px rgb(40 66 81 / calc(0.2 * var(--lg-header-material)));
     transition: none;
   }
 
@@ -128,7 +128,7 @@
     flex: none;
     min-width: 0;
     margin-inline-end: auto;
-    font-size: 18px;
+    font-size: 20px;
     font-weight: 600;
     line-height: 1;
     letter-spacing: -0.03em;
@@ -159,7 +159,7 @@
     padding: 0 12px;
     border-radius: 999px;
     color: var(--lg-muted-foreground);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     line-height: 1;
     letter-spacing: -0.01em;

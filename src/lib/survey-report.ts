@@ -104,14 +104,14 @@ export const REPORT_BRAND = {
   system: 'Survey Management System',
   tagline: 'Survey Analytics & Intelligence Report',
   navy: '#005172',
-  teal: '#0D9488',
-  gold: '#B8860B',
+  teal: '#3A89B3',
+  gold: '#BA8433',
   rust: '#A85622',
-  ink: '#1F2937',
-  sub: '#64748B',
-  line: '#E5E7EB',
-  bg: '#F8FAFC',
-  soft: '#F1F5F9',
+  ink: '#2E2817',
+  sub: '#5C7787',
+  line: '#E8E7E3',
+  bg: '#FBFAF5',
+  soft: '#F6F4EF',
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -466,7 +466,7 @@ function buildInsights(data: {
 // ── Completion analysis ─────────────────────────────────────────────────────
 function buildCompletion(responses: SurveyResponse[]) {
   const map: Record<string, string> = {
-    Complete: '#1A6B4A', Partial: '#C46A35', Abandoned: '#B83030',
+    Complete: '#1F6E43', Partial: '#C46A34', Abandoned: '#B83128',
   };
   const done = responses.length ? responses.filter(r => r.status === 'Complete').length : 0;
   const part = responses.length ? responses.filter(r => r.status === 'Partial').length : 0;

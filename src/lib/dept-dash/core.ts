@@ -1,0 +1,162 @@
+/**
+ * Department dashboards: shared shape and helpers. Pure, no fetching.
+ *
+ * Each department has a builder that reads its own tables through `read` and
+ * returns DeptData. Nothing is estimated: a missing or empty table gives an
+ * empty list or `null`, and the page shows "None yet" / "—" instead of a
+ * figure that looks measured.
+ */
+
+export type Row = Record<string, unknown>;
+/** Reads a table's rows, limited to the listed columns that exist. Missing table → []. */
+export type Reader = (table: string, fields: string[]) => Row[];
+
+export interface L { en: string; ar: string }
+export const L = (en: string, ar: string): L => ({ en, ar });
+
+export interface DeptCtx {
+  /** YYYY-MM-DD, Asia/Dubai. */
+  today: string;
+  fiscalYear: number;
+  user: { username: string; name: string; dept: string; role: string };
+  /** Organisation-wide account (Super Admin / organisation manager). */
+  centre: boolean;
+}
+
+export interface DeptKpi {
+  key: string;
+  label: L;
+  /** null = no data recorded yet (shown as "—"). */
+  value: number | string | null;
+  /** Small prefix, e.g. "AED". */
+  unit?: string;
+  meta: L;
+  color: string;
+  tone?: 'red' | 'grn';
+}
+
+export interface DeptDecision {
+  key: string;
+  title: L;
+  meta: string;
+  date: string;
+  late: boolean;
+  /** Module id or path the Review button opens. */
+  go: string;
+  action: L;
+  tone: 'red' | 'amb' | 'gry';
+}
+
+export interface BarRow { label: L; value: number; display: string; note?: L; tone?: 'red' | 'amb' | 'grn' }
+export interface ColItem { label: L; a: number; b?: number }
+export interface ListItem { key: string; title: string; meta: string; pill?: L; tone?: 'red' | 'amb' | 'grn' | 'gry' | 'blu' }
+
+interface PanelBase { key: string; title: L; sub: L; empty: L; note?: L; go?: string }
+export type DeptPanel =
+  | (PanelBase & { kind: 'bars'; rows: BarRow[]; extra?: { title: L; rows: BarRow[] } })
+  | (PanelBase & { kind: 'cols'; cols: ColItem[]; legend: [L] | [L, L] })
+  | (PanelBase & { kind: 'list'; items: ListItem[] })
+  | (PanelBase & { kind: 'table'; head: L[]; rows: string[][] });
+
+export interface DeptDeadline { date: string; days: number; title: string; source: L }
+
+export interface DeptData {
+  dept: string;
+  today: string;
+  fiscalYear: number;
+  title: L;
+  subtitle: L;
+  kpis: DeptKpi[];
+  alert: L | null;
+  decisions: DeptDecision[];
+  panels: DeptPanel[];
+  deadlines: DeptDeadline[];
+  /** Plain statement shown when the department has no records yet. */
+  note: L | null;
+  /** The department's own budget for the fiscal year (added by the route for every dashboard). */
+  budget?: import('./budget').DeptBudget | null;
+}
+
+// ---------- helpers ----------
+export const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+export const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+export const live = (r: Row) => !num(r.isDeleted) && !num(r.softDeleted) && !num(r.archived) && !str(r.deletedAt);
+export const day = (v: unknown) => str(v).slice(0, 10);
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+export const CLOSED = /^(done|completed?|closed|cancel+ed|resolved|rejected|approved|disposed|returned|archived|paid)$/i;
+export const is = (v: unknown, re: RegExp) => re.test(str(v).trim());
+
+export const money = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : Math.round(n).toLocaleString('en-US'));
+export const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);
+export const pctLabel = (a: number, b: number) => {
+  if (b <= 0) return '—';
+  const p = pct(a, b);
+  return p > 0 && p < 0.1 ? '<0.1%' : `${p.toFixed(p < 10 && p > 0 ? 1 : 0)}%`;
+};
+
+export function countBy<T>(rows: T[], key: (r: T) => string): [string, number][] {
+  const m = new Map<string, number>();
+  for (const r of rows) { const k = key(r) || '—'; m.set(k, (m.get(k) || 0) + 1); }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+export function sumBy<T>(rows: T[], key: (r: T) => string, val: (r: T) => number): [string, number][] {
+  const m = new Map<string, number>();
+  for (const r of rows) { const k = key(r) || '—'; m.set(k, (m.get(k) || 0) + val(r)); }
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+/** Bars from [label, n] pairs; labels are data (same in both languages unless mapped). */
+export function bars(pairs: [string, number][], fmt: (n: number) => string = String, ar?: (k: string) => string, limit = 6): BarRow[] {
+  return pairs.slice(0, limit).map(([k, n]) => ({ label: L(k, ar ? ar(k) : k), value: n, display: fmt(n) }));
+}
+
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MON_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+/** Last `n` months ending with today's month, as [YYYY-MM, label]. */
+export function lastMonths(today: string, n: number): { ym: string; label: L }[] {
+  const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(y, m - (n - 1 - i), 1));
+    return { ym: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, label: L(MON_EN[d.getUTCMonth()], MON_AR[d.getUTCMonth()]) };
+  });
+}
+/** Monthly columns: count (or sum) of rows per month for the last `n` months. */
+export function monthly(rows: Row[], today: string, n: number, dateOf: (r: Row) => string, b?: { rows: Row[]; dateOf: (r: Row) => string }, val: (r: Row) => number = () => 1): ColItem[] {
+  return lastMonths(today, n).map(({ ym, label }) => ({
+    label,
+    a: rows.filter(r => dateOf(r).startsWith(ym)).reduce((s, r) => s + val(r), 0),
+    ...(b ? { b: b.rows.filter(r => b.dateOf(r).startsWith(ym)).length } : {}),
+  }));
+}
+
+/** Open items with a date between today and `ahead` days ahead. */
+export function upcoming(items: { date: string; title: string; source: L }[], today: string, ahead = 30): DeptDeadline[] {
+  return items
+    .filter(x => isDate(x.date))
+    .map(x => ({ ...x, days: daysBetween(today, x.date) }))
+    .filter(x => x.days >= 0 && x.days <= ahead)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+}
+
+export const ageDays = (date: string, today: string) => (isDate(day(date)) ? Math.max(0, daysBetween(day(date), today)) : 0);
+
+/** Waiting decisions, overdue first then oldest first. */
+export function sortDecisions(d: DeptDecision[]): DeptDecision[] {
+  return d.sort((a, b) => Number(b.late) - Number(a.late) || a.date.localeCompare(b.date));
+}
+
+export const REVIEW = L('Review', 'مراجعة');
+export const APPROVE = L('Approve', 'اعتماد');
+export const OPEN = L('Open', 'افتح');
+export const NONE_YET = L('None recorded yet', 'لا سجلات بعد');
+
+/** Request records (requests.data JSON) addressed to a department. */
+export function parseRequests(rows: Row[]): Row[] {
+  const out: Row[] = [];
+  for (const r of rows) {
+    try { const d = JSON.parse(str(r.data)); if (d && typeof d === 'object') out.push({ id: r.id, ...d }); } catch { /* skip bad row */ }
+  }
+  return out;
+}

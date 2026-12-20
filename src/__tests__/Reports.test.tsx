@@ -119,8 +119,9 @@ describe('FACReportTemplate', () => {
     expect(screen.getByText('Q3 Equipment Purchase Request')).toBeInTheDocument();
   });
   it('shows the organisation letterhead in English', () => {
-    render(<FACReportTemplate {...base} />);
-    expect(screen.getByText('FuJairah Adventures Centre')).toBeInTheDocument();
+    const { container } = render(<FACReportTemplate {...base} />);
+    // The English name is spelled correctly (it read "FuJairah" before Dec 2026) and sits in the letterhead.
+    expect(container.querySelector('.fac-name-en')).toHaveTextContent(/^Fujairah Adventures Centre$/);
   });
   it('shows the organisation letterhead in Arabic', () => {
     render(<FACReportTemplate {...base} />);
@@ -612,7 +613,7 @@ describe('Company Logo & Letterhead', () => {
     expect('Fujairah Adventures Centre').toContain('Fujairah Adventures');
   });
   it('the letterhead includes the bilingual organisation title', () => {
-    const names = ['FuJairah Adventures Centre', 'مركز الفجيرة للمغامرات'];
+    const names = ['Fujairah Adventures Centre', 'مركز الفجيرة للمغامرات'];
     expect(names).toHaveLength(2);
   });
   it('the logo sits in the header block', () => {
@@ -640,7 +641,7 @@ describe('Report layout chrome', () => {
     expect(footerLine(3, 9)).toContain('of 9');
   });
   it('places the organisation name in the header', () => {
-    const header = '<header class="fac-header"><div class="fac-org">FuJairah Adventures Centre</div></header>';
+    const header = '<header class="fac-header"><div class="fac-org">Fujairah Adventures Centre</div></header>';
     expect(header).toContain('fac-header');
   });
   it('places page info in the footer', () => {

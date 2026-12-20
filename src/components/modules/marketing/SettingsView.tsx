@@ -51,7 +51,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
   const hydrationOk = m.campaigns !== undefined; // datasets mounted
 
   const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: '#334155', cursor: 'pointer' }}>
+    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, color: '#2B4452', cursor: 'pointer' }}>
       <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} />
       {label}
     </label>
@@ -68,7 +68,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Settings</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Settings</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Settings · module-wide configuration</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -78,11 +78,11 @@ export default function SettingsView({ m }: { m: Ctx }) {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EDF1F7', marginBottom: 14, flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EBF2F6', marginBottom: 14, flexWrap: 'wrap' }}>
         {TABS.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} style={{
             padding: '7px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer',
-            color: tab === t.id ? '#005172' : '#4D5F64', borderBottom: tab === t.id ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
+            color: tab === t.id ? '#005172' : '#5F5B50', borderBottom: tab === t.id ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
           }}>{t.label}</button>
         ))}
       </div>
@@ -137,14 +137,14 @@ export default function SettingsView({ m }: { m: Ctx }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <tbody>
                   {PLATFORMS.map(p => (
-                    <tr key={p} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={p} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={{ padding: '6px 8px' }}>{p}</td>
                       <td><StatusChip status="Draft" /> <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Not connected — manual publishing only</span></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <div style={{ fontSize: 12, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
+              <div style={{ fontSize: 12, color: '#914103', background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 10px', marginTop: 8 }}>
                 No platform API credentials are configured. Publishing is confirmed manually inside the app; credentials must never be stored in the frontend when integration is added.
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 6 }}>Threshold Alerts (%)</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 {draft.budgetThresholds.map((t, i) => (
-                  <span key={i} style={{ background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 14, padding: '4px 10px', fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                  <span key={i} style={{ background: '#EEF5F9', border: '1px solid #CEE0EB', borderRadius: 14, padding: '4px 10px', fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                     {t}%
                     <button onClick={() => setDraft(d => ({ ...d, budgetThresholds: d.budgetThresholds.filter(x => x !== t) }))} aria-label={`Remove threshold ${t}`} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontWeight: 700 }}>✕</button>
                   </span>
@@ -202,7 +202,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
                   ['Expense', 'Draft → Pending Approval → Approved → Sent to Finance → Paid (manual)', 'Finance confirmation required for Paid; duplicate invoices blocked'],
                   ['Budget', 'Pending Approval → Approved', 'Approver ≠ requester; thresholds alert via dashboard'],
                 ].map(([type, flow, rules]) => (
-                  <tr key={type} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={type} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={{ padding: '6px 8px', fontWeight: 700 }}>{type}</td>
                     <td style={{ padding: '6px 8px' }}>{flow}</td>
                     <td style={{ padding: '6px 8px', color: 'var(--fac-text-sub)' }}>{rules}</td>
@@ -214,7 +214,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 6 }}>Approver Roles</div>
               <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Super Admin · admin · Manager — users holding these roles see approve actions across the module. Approval limits by amount are enforced through the finance policies; spending limits display here as module policy.</div>
             </div>
-            <div style={{ background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 10, padding: 10, fontSize: 12, color: 'var(--fac-primary)' }}>
+            <div style={{ background: '#EEF5F9', border: '1px solid #CEE0EB', borderRadius: 10, padding: 10, fontSize: 12, color: 'var(--fac-primary)' }}>
               <b>Separation of duties is always ON.</b> A user can never approve their own submission — enforced on every decision path in this module.
             </div>
           </div>
@@ -239,7 +239,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
             <thead><tr><th style={thP()}>Role</th><th style={thP()}>Granted Capabilities</th></tr></thead>
             <tbody>
               {permMatrix.map(r => (
-                <tr key={r.role} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={r.role} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={{ padding: '7px 8px', fontWeight: 700 }}>{r.role}</td>
                   <td style={{ padding: '7px 8px' }}>{r.perms.join(' · ')}</td>
                 </tr>
@@ -270,7 +270,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
                     ['Approvals log (marketing_approvals)', m.approvalsLog],
                     ['Activity log (marketing_activity)', m.activity],
                   ].map(([name, ds]) => (
-                    <tr key={String(name)} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={String(name)} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={{ padding: '6px 8px' }}>{name as string}</td>
                       <td><StatusChip status="Confirmed" /> <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>{(ds as unknown[]).length} record(s)</span></td>
                     </tr>
@@ -294,7 +294,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
                     ['Email notifications', 'Pending SMTP configuration'],
                     ['Background jobs (publisher scheduler)', 'Not connected — pending integration'],
                   ].map(([name, st]) => (
-                    <tr key={name} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={name} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={{ padding: '6px 8px' }}>{name}</td>
                       <td><StatusChip status={st === 'Connected' ? 'Confirmed' : st.startsWith('Pending') ? 'Warning' : 'Draft'} /> <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{st}</span></td>
                     </tr>
@@ -335,7 +335,7 @@ export default function SettingsView({ m }: { m: Ctx }) {
           <button className="btn-primary btn-sm" onClick={save}>Save & Apply</button>
         </>
       }>
-        <p style={{ fontSize: 12, color: '#334155' }}>
+        <p style={{ fontSize: 12, color: '#2B4452' }}>
           Settings apply module-wide: reference prefixes, currency, thresholds and notification rules. Saved with your user ({m.userName}) and available on all devices.
         </p>
       </Modal>
@@ -351,7 +351,7 @@ function ListDef({ title, items }: { title: string; items: string[] }) {
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>{title}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {items.map(i => (
-          <span key={i} style={{ background: 'var(--fac-surface-2)', border: '1px solid var(--fac-line)', borderRadius: 14, padding: '3px 10px', fontSize: 12, fontWeight: 600, color: '#334155' }}>{i}</span>
+          <span key={i} style={{ background: 'var(--fac-surface-2)', border: '1px solid var(--fac-line)', borderRadius: 14, padding: '3px 10px', fontSize: 12, fontWeight: 600, color: '#2B4452' }}>{i}</span>
         ))}
       </div>
     </div>

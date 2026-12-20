@@ -196,7 +196,7 @@ export default function ModificationsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Modifications & Improvement Projects</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Modifications & Improvement Projects</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Technical, safety, environmental, budget and handover workflow with milestone tracking.</div>
         </div>
         <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Modification</button>

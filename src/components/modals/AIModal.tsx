@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { apiFetch } from '@/lib/api-client';
 
 interface Message { role: 'user' | 'assistant'; text: string; }
 
@@ -49,18 +50,17 @@ Answer concisely, professionally, data-driven. Under 180 words. Only reference d
     setMessages(newMessages);
     setLoading(true);
     try {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
+      // Goes through the ERP server (signed-in user, audit, rate limit); the key never reaches the browser.
+      const res = await apiFetch('/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'anthropic-dangerous-direct-browser-access': 'true' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 1000,
           system: systemPrompt,
           messages: newMessages.map(m => ({ role: m.role, content: m.text })),
         }),
       });
-      const data = await res.json();
-      const reply = data.content?.map((c: { text?: string }) => c.text || '').join('') || 'Unable to process. Please try again.';
+      const data = await res.json().catch(() => ({}));
+      const reply = data.reply || data.error || 'Unable to process. Please try again.';
       setMessages(prev => [...prev, { role: 'assistant', text: reply }]);
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', text: 'Connection error. Please check your network and try again.' }]);

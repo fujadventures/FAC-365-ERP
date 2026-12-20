@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { pickApprover } from '@/lib/approval-engine';
 import { authenticateCsrf } from '@/lib/auth';
 import { getDb, queryById, upsert, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
@@ -106,9 +107,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'decide') {
-    if (!(auth.user.role === 'Super Admin' || auth.user.role === 'Manager')) {
-      return NextResponse.json({ ok: false, error: 'Only a manager or administrator can decide a change request.' }, { status: 403 });
-    }
     const id = String(body.id || '').trim();
     const decision = String(body.decision || '');
     if (!['Approved', 'Rejected'].includes(decision)) return NextResponse.json({ ok: false, error: 'decision must be Approved or Rejected' }, { status: 400 });
@@ -119,9 +117,17 @@ export async function POST(req: NextRequest) {
     const projectRow = queryById(db, 'projects', cr.projectId);
     if (!projectRow) return NextResponse.json({ ok: false, error: 'Project not found' }, { status: 404 });
     const project = projectRow as unknown as Project;
-    const access = canManageProjectChange({ ...auth.user, username: auth.username }, project);
-    if (!(access.fullAccess || access.isDeptManager)) {
-      return NextResponse.json({ ok: false, error: 'You do not have access to decide this change request.' }, { status: 403 });
+    // No self-approval: whoever raised the change cannot decide it.
+    if (auth.user.role !== 'Super Admin' && [auth.username, auth.user.name].map(v => String(v || '').toLowerCase()).includes(String(crRow.requestedBy || '').toLowerCase())) {
+      return NextResponse.json({ ok: false, error: 'You cannot decide a change request you raised. Another manager must decide it.' }, { status: 403 });
+    }
+    // Out of office (B4b): a delegate may use the absent manager's authority,
+    // never on a change that manager raised.
+    const pick = await pickApprover({ ...auth.user, username: auth.username },
+      p => (p.role === 'Super Admin' || p.role === 'Manager') && (() => { const a = canManageProjectChange(p, project); return a.fullAccess || a.isDeptManager; })(),
+      [crRow.requestedBy, crRow.createdBy, crRow.submittedBy]);
+    if (!pick) {
+      return NextResponse.json({ ok: false, error: 'Only a manager with access to this project can decide this change request.' }, { status: 403 });
     }
     const reason = String(body.reason || '');
     if (decision === 'Rejected' && !reason.trim()) return NextResponse.json({ ok: false, error: 'A reason is required to reject.' }, { status: 400 });

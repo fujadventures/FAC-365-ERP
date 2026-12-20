@@ -185,7 +185,7 @@ export default function IncidentsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Incidents & Corrective Actions</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Incidents & Corrective Actions</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Investigation, corrective/preventive actions, linked work orders and server-verified closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -233,7 +233,7 @@ export default function IncidentsView() {
                   <td style={{ padding: 6, fontSize: 12 }}>{i.dateTime}</td>
                   <td style={{ padding: 6, fontSize: 12 }}>{linkedWo(i)?.workOrderNo || '—'}</td>
                   <td style={{ padding: 6, fontSize: 12 }}>
-                    {i.correctiveActions ? <span style={{ color: '#2E6B4F' }}>Recorded</span> : <span style={{ color: '#B45309' }}>Required</span>}
+                    {i.correctiveActions ? <span style={{ color: '#1F6E43' }}>Recorded</span> : <span style={{ color: '#A85622' }}>Required</span>}
                   </td>
                   <td style={{ padding: 6 }}><EvBadge s={i.status} /></td>
                   <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>

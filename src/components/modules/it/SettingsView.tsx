@@ -89,7 +89,7 @@ function GeneralSettings(): React.ReactElement {
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
         <button className="btn-primary" onClick={saveAll} disabled={!it.isItAdmin} title={it.isItAdmin ? '' : 'Administrator only'}>Save Settings</button>
-        {saved && <span style={{ fontSize: 12, color: '#2E6B4F' }}>✓ {saved}</span>}
+        {saved && <span style={{ fontSize: 12, color: '#1F6E43' }}>✓ {saved}</span>}
         {!it.isItAdmin && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>View — editing requires the IT administrator role.</span>}
       </div>
       {deptLoaded && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>Setting keys live in the it_settings table; business hours drive SLA deadline calculations.</div>}

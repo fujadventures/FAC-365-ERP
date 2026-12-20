@@ -1,4 +1,5 @@
 import {departmentApiDenial} from '@/lib/access-policy';
+import { beginChangeContext, type ChangeActor } from '@/lib/change-log';
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { resolveSystemUser } from './user-auth';
@@ -148,6 +149,16 @@ export async function authenticate(
   req: NextRequest,
   allowedRoles?: string[]
 ): Promise<AuthResult | NextResponse> {
+  // Synchronously, before any await: gives this request its own holder for the
+  // change history, visible to the route after `await authenticate(...)`.
+  return authenticateWith(req, allowedRoles, beginChangeContext());
+}
+
+async function authenticateWith(
+  req: NextRequest,
+  allowedRoles: string[] | undefined,
+  holder: ChangeActor,
+): Promise<AuthResult | NextResponse> {
   const path = req.nextUrl.pathname;
   if (PUBLIC_PATHS.some(p => path === p)) {
     return { user: PUBLIC_USER, username: 'public' };
@@ -170,13 +181,24 @@ export async function authenticate(
     return NextResponse.json({ error: 'User not found or inactive' }, { status: 401 });
   }
 
-  const departmentDenial=departmentApiDenial(user,path);
+  let departmentDenial=departmentApiDenial(user,path);
+  // Out of office (B4b): while covering for someone, their department's
+  // services open too, so the waiting decisions can be reached. Each route
+  // still decides what the account may do there.
+  if(departmentDenial){
+    const { activeDelegatorsFor, findProfile } = await import('@/lib/approval-engine');
+    for (const name of await activeDelegatorsFor(decoded.username)) {
+      const absent = await findProfile(name);
+      if (absent && !departmentApiDenial(absent as never, path)) { departmentDenial = null; break; }
+    }
+  }
   if(departmentDenial)return NextResponse.json({error:departmentDenial},{status:403});
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return NextResponse.json({ error: 'Forbidden: insufficient permissions' }, { status: 403 });
   }
 
+  holder.user = decoded.username;
   return { user, username: decoded.username };
 }
 
@@ -184,6 +206,7 @@ export async function authenticateCsrf(
   req: NextRequest,
   allowedRoles?: string[]
 ): Promise<AuthResult | NextResponse> {
+  const holder = beginChangeContext(); // see authenticate()
   if (METHODS_REQUIRING_CSRF.includes(req.method)) {
     const csrfToken = req.headers.get('x-csrf-token');
     if (!csrfToken) {
@@ -199,7 +222,7 @@ export async function authenticateCsrf(
       return NextResponse.json({ error: 'Invalid or expired CSRF token' }, { status: 403 });
     }
   }
-  return authenticate(req, allowedRoles);
+  return authenticateWith(req, allowedRoles, holder);
 }
 
 export function setAuthCookies(

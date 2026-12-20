@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import {createPortal} from 'react-dom';
 import {downloadReportTable} from '@/lib/report-export';
 import {readTableReport} from './ViewExport';
@@ -15,8 +16,8 @@ function Downloads({table,title}:Pick<Target,'table'|'title'>){
     setBusy(true);try{await downloadReportTable(report,format,'ERP');}catch{setError('Download failed. Please try again.');}finally{setBusy(false);}
   }
   return <div className="fac-native-tools" data-report-downloads aria-label={title+' table downloads'}>
-    <button type="button" className="btn-sm btn-outline" disabled={busy} title={'Download visible '+title+' rows as Excel'} onClick={()=>void download('xlsx')}>Excel</button>
-    <button type="button" className="btn-sm btn-outline" disabled={busy} title={'Download visible '+title+' rows as PDF'} onClick={()=>void download('pdf')}>PDF</button>
+    <button type="button" className="btn-sm btn-excel" disabled={busy} title={'Download visible '+title+' rows as Excel'} onClick={()=>void download('xlsx')}><FileSpreadsheet aria-hidden="true" />Excel</button>
+    <button type="button" className="btn-sm btn-pdf" disabled={busy} title={'Download visible '+title+' rows as PDF'} onClick={()=>void download('pdf')}><FileText aria-hidden="true" />PDF</button>
     {error&&<span role="status">{error}</span>}
   </div>;
 }
@@ -31,7 +32,7 @@ export default function NativeTableExports({scope}:{scope:string}){
     const owned=new Map<HTMLTableElement,Target>();let pending=0;
     const scan=()=>{
       const eligible=Array.from(root.querySelectorAll<HTMLTableElement>('table')).filter(table=>
-        table.querySelector('thead th')&&!table.closest('[hidden]')&&getComputedStyle(table).display!=='none'&&!table.closest('[data-erp-register],.fac-report-root,form,[role=dialog],.modal,[data-table-design="custom"],.corr-table')&&!table.hasAttribute('data-export-managed'));
+        table.querySelector('thead th')&&!table.closest('[hidden]')&&getComputedStyle(table).display!=='none'&&!table.closest('[data-erp-register],.fac-report-root,form,[role=dialog],.modal,[data-table-design="custom"],.corr-table')&&!table.hasAttribute('data-export-managed')&&!root.querySelector('.fac-primary-reports'));
       for(const [table,target]of owned)if(!eligible.includes(table)){target.host.remove();owned.delete(table);}
       for(const table of eligible){
         if(owned.has(table))continue;

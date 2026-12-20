@@ -1,5 +1,7 @@
 ﻿'use client';
 import './SidebarRail.css';
+import './SidebarPearl.css';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
 import {hasOrganizationAccess} from '@/lib/access-policy';
 import { readHiddenModules } from '@/lib/hidden-modules';
 
@@ -21,7 +23,7 @@ import { VIEWS as IT_VIEWS, IT_WORKSPACE_GROUPS } from '@/components/modules/it/
 import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
-import { Search, LayoutGrid, Send, Mail, CalendarDays, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Mountain, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Home, Search, LayoutGrid, Briefcase, Send, Mail, CalendarDays, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { SidebarTiles } from './sidebar/SidebarTiles';
 import { useSidebarCounts } from './sidebar/useSidebarCounts';
@@ -302,7 +304,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'my-work-reports', 'planner'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
@@ -380,10 +382,12 @@ export function Sidebar() {
   }, []);
 
   const hiddenIds = useMemo(() => readHiddenModules(), [currentUser]);
+  const coveringFor = useCoveringFor(currentUser?.username);
 
   const allowedIds = useMemo(() => {
     if (!currentUser) return [];
-    const base = getAllowedModules(currentUser.dept, currentUser.role);
+    // Out of office (B4b): add the departments of the people being covered for.
+    const base = [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role))].flat())];
     // Finance managers are department-scoped (Finance only); the organisation
     // manager, Super Admin and admin keep company-wide navigation.
     const fullAccess = hasOrganizationAccess(currentUser);
@@ -392,7 +396,7 @@ export function Sidebar() {
       return [...new Set([...base, ...allIds])];
     }
     return base;
-  }, [currentUser]);
+  }, [currentUser, coveringFor]);
 
   const visible = (id: ModuleId) => allowedIds.includes(id) && !hiddenIds.includes(id);
   const canApprove = visible('approvals-inbox');
@@ -502,8 +506,9 @@ export function Sidebar() {
   const drawLink=(link:SidebarLink)=><a key={link.id+link.href} href={link.href} className={'rail-page-link'+(active===link.id?' active':'')} aria-label={link.label} title={link.label} aria-current={active===link.id?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();onNavigate(link)}}><span className="rail-page-icon" aria-hidden="true">{link.icon?<span dangerouslySetInnerHTML={{__html:link.icon}}/>:<Receipt size={17}/>}</span><span>{link.label}</span></a>;
 
   const org = currentUser ? hasOrganizationAccess(currentUser) : false;
-  const orgTag = /admin/i.test(currentUser?.role || '') ? 'Admin' : 'Manager';
+  const orgTag = /admin/i.test(currentUser?.role || '') ? (lang === 'ar' ? 'مسؤول النظام' : 'Admin') : (lang === 'ar' ? 'مدير' : 'Manager');
   const doors = departments.map(d => ({ id: d.id, label: d.label, icon: d.icon }));
+  const heroIcon = departments.find(d => d.id === selected)?.icon || '';
   const chooseDoor = (id: string) => choose(id, departments.find(d => d.id === id));
   const chooseHome = () => choose('home', home ? toLink(home) : undefined);
   const collapseButton = <button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>;
@@ -515,18 +520,19 @@ export function Sidebar() {
     { id: 'dashboard', label: 'My workspace', icon: <LayoutGrid size={16} aria-hidden="true"/> },
     { id: 'requests', label: 'My requests', icon: <Send size={16} aria-hidden="true"/> },
     { id: 'official-letters', label: 'Letters', icon: <Mail size={16} aria-hidden="true"/> },
-    { id: 'planner', label: 'Calendar', icon: <CalendarDays size={16} aria-hidden="true"/> },
+    { id: 'planner', label: 'My tasks', icon: <CalendarDays size={16} aria-hidden="true"/> },
+    { id: 'my-job', label: 'My job & KPIs', icon: <Briefcase size={16} aria-hidden="true"/> },
   ] as EveryoneItem[]).filter(item => visible(item.id));
   const toolsButton = (withText: boolean) => <button type="button" className={(withText?'sand-all-tools':'rail-destination')+(selected==='tools'?' active':'')} aria-label="Tools & Services" title="Tools & Services" onClick={()=>choose('tools')}><PanelsTopLeft size={withText?16:20} aria-hidden="true"/>{withText&&<><span>All tools</span><ChevronRight size={15} aria-hidden="true"/></>}</button>;
 
   return (
     <>
       <button type="button" className="sidebar-mobile-trigger" aria-label="Open modules" aria-expanded={mobileOpen}
-        aria-controls="sidebar" onClick={() => setMobileOpen(!mobileOpen)}>â˜°</button>
+        aria-controls="sidebar" onClick={() => setMobileOpen(!mobileOpen)}>☰</button>
       {mobileOpen && <button type="button" className="sidebar-overlay" aria-label="Close modules" onClick={() => setMobileOpen(false)} />}
       <aside className={'sidebar department-shell sand-shell'+(expanded?'':' collapsed')+(mobileOpen?' mobile-open':'')} id="sidebar" aria-label="ERP workspace navigation">
         {!expanded && <div className="sand-rail">
-          <div className="rail-mark" title="FAC 360">FAC<span>360</span></div>
+          <div className="rail-mark rail-logo" title="Fujairah Adventures Centre"><img src="/brand/fac-logo-mark.png" alt="Fujairah Adventures Centre" className="logo-day"/><img src="/brand/fac-logo-mark-light.png" alt="" aria-hidden="true" className="logo-night"/></div>
           <DepartmentArea compact departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
           {!!toolGroups.length && <div className="rail-divider"/>}
           {!!toolGroups.length && toolsButton(false)}
@@ -536,17 +542,22 @@ export function Sidebar() {
         </div>}
         {expanded && <div className="sand-panel">
           <header className="sand-brand">
-            <span className="sand-logo" aria-hidden="true"><Mountain size={20}/></span>
-            <div className="sand-brand-text"><strong>FAC<span>360</span></strong><small>Enterprise ERP</small></div>
+            <span className="sand-logo sand-logo-mark"><img src="/brand/fac-logo-mark.png" alt="Fujairah Adventures Centre" className="logo-day"/><img src="/brand/fac-logo-mark-light.png" alt="" aria-hidden="true" className="logo-night"/></span>
+            <span className="sand-brand-text"><strong>FAC 360</strong><small>{currentUser?.role || currentUser?.dept || ''}</small></span>
+            <button type="button" className="sand-assistant pearl-ai" onClick={openAIModal} title="Ask FAC assistant"><Sparkles size={17} aria-hidden="true"/><span className="pearl-sr">Ask FAC assistant</span></button>
             {collapseButton}
             <button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button>
           </header>
-          <label className="rail-search sand-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Search pages…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/></label>
-          <button type="button" className="sand-assistant" onClick={openAIModal}><Sparkles size={17} aria-hidden="true"/><span>Ask FAC assistant</span><ChevronRight size={16} aria-hidden="true"/></button>
+          <section className="pearl-hero" aria-label="Current workspace">
+            <div className="pearl-hero-top">
+              <span className="pearl-hero-icon" aria-hidden="true">{heroIcon?<span dangerouslySetInnerHTML={{__html:heroIcon}}/>:selected==='home'?<Home size={20}/>:<PanelsTopLeft size={20}/>}</span>
+              <span className="pearl-hero-text"><small>{org?'Viewing':'Workspace'}</small><strong>{heading}</strong></span>
+            </div>
           <SidebarTiles canApprove={canApprove} canMyTasks={visible('projects-mytasks')} approvals={counts.approvals} unread={unread} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}} onAlerts={()=>window.dispatchEvent(new Event('erp:open-notifications'))}/>
+          </section>
           <DepartmentArea compact={false} departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
           <section className="sand-card sand-pages-card">
-            <header className="sand-pages-head"><strong>{heading}</strong><small>{shown.length} {shown.length===1?'page':'pages'}</small></header>
+            <label className="rail-search sand-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Find a page…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/><small className="pearl-count">{shown.length} {shown.length===1?'page':'pages'}</small></label>
             <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{strategyPanelSections
           ? strategyPanelSections.map(section => (
             <div key={section.title || 'strategy-home'}>

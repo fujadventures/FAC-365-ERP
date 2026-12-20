@@ -144,7 +144,7 @@ export default function FeedbackView() {
   };
 
   const Star = ({ n }: { n: number }) => (
-    <span style={{ color: '#C2A96B', letterSpacing: 1 }}>{'★'.repeat(Math.max(0, Math.min(5, n)))}{'☆'.repeat(Math.max(0, 5 - n))}</span>
+    <span style={{ color: '#B8AD72', letterSpacing: 1 }}>{'★'.repeat(Math.max(0, Math.min(5, n)))}{'☆'.repeat(Math.max(0, 5 - n))}</span>
   );
 
   return (
@@ -240,7 +240,7 @@ export default function FeedbackView() {
           </div>
           <Panel title="Rating distribution">
             {ratingBuckets.map(b => (
-              <BarRow key={b.rating} label={`${b.rating} star`} value={b.count} max={Math.max(1, ...ratingBuckets.map(x => x.count))} color={b.rating >= 4 ? '#1F6E43' : b.rating === 3 ? '#C2A96B' : '#A32A22'} />
+              <BarRow key={b.rating} label={`${b.rating} star`} value={b.count} max={Math.max(1, ...ratingBuckets.map(x => x.count))} color={b.rating >= 4 ? '#1F6E43' : b.rating === 3 ? '#B8AD72' : '#A32A22'} />
             ))}
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
               {rows.length === 0 ? 'No responses to analyse.' : `${Math.round((positive / rows.length) * 100)}% of respondents rated the event 4★ or higher.`}

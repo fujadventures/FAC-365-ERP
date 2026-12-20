@@ -1,4 +1,5 @@
 import {saveInvoiceVATMeta,readVATMeta,assertVATUnlocked,invoiceVATMeta} from '@/lib/vat-metadata';
+import { pickApprover } from '@/lib/approval-engine';
 import {invoiceVATCode} from '@/lib/vat-codes';
 import { cents, eventBudgetHold } from '@/lib/event-finance';
 import { issueDocumentNumber } from '@/lib/document-number';
@@ -124,6 +125,11 @@ export async function POST(
   try {
     const body = await req.json();
     const action = String(body.action || '');
+    // Out of office (B4b): posting may use the authority of the Finance manager
+    // being covered for. Resolved before the invoice is read (no await after).
+    const poster = action === 'approve'
+      ? await pickApprover({ ...auth.user, username: auth.username }, p => canProcessPurchase(p))
+      : null;
     const invoice = findInvoice(db, id);
     if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
 
@@ -147,7 +153,7 @@ export async function POST(
         return NextResponse.json({ error: 'This invoice posted a budget expense. Reverse the posting before cancelling the invoice.' }, { status: 409 });
       }
       if (action === 'approve') {
-        if (!canProcessPurchase(auth.user)) {
+        if (!poster) {
           return NextResponse.json({ error: 'Only a Finance manager or administrator can post this linked invoice.' }, { status: 403 });
         }
         const purchase = queryById(db, 'purchase_requests', requestId);
@@ -172,8 +178,11 @@ export async function POST(
     }
 
     if (action === 'approve') {
-      if (!canProcessPurchase(auth.user)) {
+      if (!poster) {
         return NextResponse.json({ error: 'Only a Finance manager or administrator can post supplier bills.' }, { status: 403 });
+      }
+      if (poster.onBehalfOf && [poster.onBehalfOf, poster.profile.name].map(v => String(v || '').toLowerCase()).includes(str(invoice.createdBy).toLowerCase())) {
+        return NextResponse.json({ error: 'This bill was entered by the person you are covering for. Another Finance manager must post it.' }, { status: 403 });
       }
       const apAccount = findAccountByCode(db, GL_DEFAULTS.ap);
       const vatAccount = findAccountByCode(db, GL_DEFAULTS.vatInput);

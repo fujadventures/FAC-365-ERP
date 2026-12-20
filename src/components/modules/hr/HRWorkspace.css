@@ -2,12 +2,12 @@
 .hr-workspace{min-width:0}
 .hr-workforce-context{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding:10px 0 14px;margin-bottom:6px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-sub)}
 .hr-workforce-context span{display:inline-flex;align-items:baseline;gap:9px}
-.hr-workforce-context strong{font-size:17px;font-weight:600;color:var(--ocean-blue)}
+.hr-workforce-context strong{font-size:20px;font-weight:600;color:var(--ocean-blue)}
 #content .hr-workspace .hr-approval-section{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;margin-bottom:16px}
 #content .hr-workspace .hr-compact-page-tools{align-items:center;gap:8px 14px}
 #content .hr-workspace .hr-compact-page-tools>div{min-width:0}
 .hr-workspace [data-inner-kpi]{border-radius:10px!important;box-shadow:none!important;text-align:start!important;padding:12px 14px!important}
-.hr-workspace [data-inner-kpi] [data-metric-value]{font-size:22px!important;line-height:1.2}
+.hr-workspace [data-inner-kpi] [data-metric-value]{font-size:24px!important;line-height:1.2}
 .hr-workspace [data-inner-kpi] [data-metric-label]{font-size:12px!important;line-height:1.4;margin-top:4px}
 .hr-clean-dialog .form-window{border-radius:14px!important;max-height:90dvh;display:flex;flex-direction:column;overflow:hidden;max-width:calc(100vw - 32px)}
 .hr-clean-dialog .form-head{flex:none;padding:14px 18px;border-radius:0!important;background:var(--card-bg);border-bottom:1px solid var(--border)}
@@ -26,25 +26,25 @@
 /* Prototype-v2 look for every HR inner page (dashboards keep their own design).
    Look only, no behaviour. */
 #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-page-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:0 0 16px}
-#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-page-tools h2{margin:0;font-size:20px;font-weight:700;color:var(--text-main,#252525);letter-spacing:-.01em}
+#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-page-tools h2{margin:0;font-size:20px;font-weight:700;color:var(--text-main,#27251F);letter-spacing:-.01em}
 #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs{display:inline-flex;gap:2px;border-bottom:1px solid var(--border);flex:1;min-width:0;overflow-x:auto}
-#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;color:var(--text-sub)!important;font-size:13px!important;font-weight:500;padding:9px 12px!important;min-height:38px}
+#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;box-shadow:none!important;color:var(--text-sub)!important;font-size:14px!important;font-weight:500;padding:9px 12px!important;min-height:38px}
 #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs button[style*="burnt-lt"]{color:var(--ocean-blue)!important;font-weight:600;border-bottom-color:var(--ocean-blue)!important}
-#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is([role="region"],.table-wrap){border:1px solid var(--border)!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(37,37,37,.04),0 16px 32px -24px rgba(0,77,114,.4)}
-#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>thead>tr>th{background:#F6F5F0!important;color:#5e5555!important;text-transform:none!important;letter-spacing:0!important;font-weight:600!important;border-left:0!important;border-bottom:1px solid var(--border)!important}
-#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr>td{border-bottom:1px solid #F0EEE7!important;height:52px}
+#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is([role="region"],.table-wrap){border:1px solid var(--border)!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(39,37,31,.04),0 16px 32px -24px rgba(0,81,114,.4)}
+#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>thead>tr>th{background:#F7F5F0!important;color:#5a5750!important;text-transform:none!important;letter-spacing:0!important;font-weight:600!important;border-left:0!important;border-bottom:1px solid var(--border)!important}
+#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr>td{border-bottom:1px solid #EFEEE7!important;height:52px}
 #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr:hover>td{background:#FAF9F5!important}
 #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table .badge{border-radius:999px;font-weight:600;padding:3px 10px}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is(table,table>:is(thead,tbody,tfoot),table>:is(thead,tbody,tfoot)>tr,[role="region"],.table-wrap){background:#112329!important;color:#DDE7EA!important;border-color:#1E3740!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>thead>tr>th{background:#12262d!important;color:#A8BFCB!important;border-color:#1E3740!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr>td{background:transparent!important;color:#DDE7EA!important;border-color:#1A3038!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr:hover>td{background:#173038!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-page-tools h2{color:#E9EFF0}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs button[style*="burnt-lt"]{color:#7FC3E3!important;border-bottom-color:#7FC3E3!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-row-primary{color:#9FD0E8!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-row-secondary{color:#A8BFCB!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .badge-blue{background:#153847!important;color:#9FD0E8!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is(.btn-outline,.btn-sm.btn-outline,.btn-outline-premium):not(:disabled){background:#14262c!important;color:#DDE7EA!important;border-color:#2C4B56!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table .hr-row-action:not(:disabled){background:#14262c!important;color:#DDE7EA!important;border-color:#2C4B56!important}
-body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table .hr-row-action svg{color:#DDE7EA}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is(table,table>:is(thead,tbody,tfoot),table>:is(thead,tbody,tfoot)>tr,[role="region"],.table-wrap){background:#252011!important;color:#DEE6EC!important;border-color:#3C3625!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>thead>tr>th{background:#282212!important;color:#A9BFCC!important;border-color:#3C3625!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr>td{background:transparent!important;color:#DEE6EC!important;border-color:#322C1B!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table>tbody>tr:hover>td{background:#312C1B!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-page-tools h2{color:#EFEEE9}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs button[style*="burnt-lt"]{color:#83C2E6!important;border-bottom-color:#83C2E6!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-row-primary{color:#A1CFEA!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-row-secondary{color:#A9BFCC!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .badge-blue{background:#183748!important;color:#A1CFEA!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) :is(.btn-outline,.btn-sm.btn-outline,.btn-outline-premium):not(:disabled){background:#282314!important;color:#DEE6EC!important;border-color:#2F4A59!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table .hr-row-action:not(:disabled){background:#282314!important;color:#DEE6EC!important;border-color:#2F4A59!important}
+body.dark #app #content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) table .hr-row-action svg{color:#DEE6EC}
 @media(max-width:540px){#content .hr-workspace[data-hr-view]:not([data-hr-view="dashboard"]):not([data-hr-view="hr-dashboard"]) .hr-compact-tabs{flex-basis:100%}}

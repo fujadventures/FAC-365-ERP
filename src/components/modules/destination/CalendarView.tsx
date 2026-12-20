@@ -218,7 +218,7 @@ export default function CalendarView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Destination Calendar</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Destination Calendar</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Consolidated schedule of maintenance, inspections, rangers, contractor visits, milestones and document expiry.</div>
         </div>
       </div>
@@ -240,7 +240,7 @@ export default function CalendarView() {
             {mode === 'month' ? monthLabel(parse(anchor)) : mode === 'week' ? `Week of ${startOfWeek(anchor)}` : 'Agenda'}
           </strong>
           {(['month', 'week', 'agenda'] as Mode[]).map(m => (
-            <button key={m} className="btn-sm" style={{ background: mode === m ? 'var(--primary, #006B97)' : undefined, color: mode === m ? '#fff' : undefined }} onClick={() => setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
+            <button key={m} className="btn-sm" style={{ background: mode === m ? 'var(--primary, #126B93)' : undefined, color: mode === m ? '#fff' : undefined }} onClick={() => setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
           ))}
           <select className="form-select" value={destFilter} onChange={e => setDestFilter(e.target.value)}>
             <option value="">All destinations</option>
@@ -264,8 +264,8 @@ export default function CalendarView() {
                 return (
                   <div key={day} onClick={() => setSelected(day)} style={{
                     minHeight: 78, padding: 4, borderRadius: 6, cursor: 'pointer',
-                    border: `1px solid ${day === today() ? '#006B97' : 'var(--border-color, #e2e8f0)'}`,
-                    background: inMonth ? 'var(--card-bg, #fff)' : 'var(--input-bg, #f8fafc)',
+                    border: `1px solid ${day === today() ? '#126B93' : 'var(--border-color, #e0e9ef)'}`,
+                    background: inMonth ? 'var(--card-bg, #fff)' : 'var(--input-bg, #fbfaf5)',
                     opacity: inMonth ? 1 : 0.55,
                   }}>
                     <div style={{ fontSize: 12, fontWeight: day === today() ? 700 : 500 }}>{parse(day).getDate()}</div>
@@ -290,7 +290,7 @@ export default function CalendarView() {
               <div key={day} style={{ border: '1px solid var(--border-color, var(--fac-line))', borderRadius: 6, padding: 6, minHeight: 180 }}>
                 <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{parse(day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
                 {events.filter(e => e.date === day).map(e => (
-                  <div key={e.id} onClick={() => setDetail(e)} style={{ cursor: 'pointer', fontSize: 12, marginBottom: 4, padding: 3, borderRadius: 6, background: 'var(--input-bg, #f8fafc)' }}>
+                  <div key={e.id} onClick={() => setDetail(e)} style={{ cursor: 'pointer', fontSize: 12, marginBottom: 4, padding: 3, borderRadius: 6, background: 'var(--input-bg, #fbfaf5)' }}>
                     <div style={{ fontWeight: 600 }}>{e.time || ''} {e.title.slice(0, 44)}</div>
                     <div style={{ color: 'var(--text-sub)' }}>{e.destName}</div>
                   </div>

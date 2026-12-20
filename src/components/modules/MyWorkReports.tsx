@@ -13,6 +13,7 @@
  * permissions locally; the API re-validates every action.
  */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { ModuleTabs } from '@/components/ui/ModuleTabs';
@@ -58,7 +59,7 @@ const daysSince = (iso?: string | null) => {
 };
 
 function StatusBadge({ status, size = 11 }: { status: WorkReportStatus; size?: number }) {
-  const color = WORK_REPORT_STATUS_COLORS[status] || '#6B7280';
+  const color = WORK_REPORT_STATUS_COLORS[status] || '#767266';
   return (
     <span style={{
       display: 'inline-block', padding: '2px 8px', borderRadius: 20, fontSize: size,
@@ -97,7 +98,9 @@ export default function MyWorkReports() {
   const { currentUser, addNotification } = useERP();
   const user = currentUser as SystemUser | null;
   const isAdmin = isWorkReportAdmin(user as NotifUser | null);
-  const isManager = isWorkReportManager(user as NotifUser | null);
+  // Out of office (B4b): the managers this account covers for today.
+  const coveringFor = useCoveringFor(user?.username);
+  const isManager = isWorkReportManager(user as NotifUser | null) || coveringFor.length > 0;
   const isSuperAdmin = user?.role === 'Super Admin';
 
   // ── data ────────────────────────────────────────────────────────────────────
@@ -356,9 +359,10 @@ export default function MyWorkReports() {
 
   const myPending = useMemo(() =>
     isManager && user
-      ? reports.filter(r => r.status === 'Pending Manager Approval' && r.managerUsername === user.username)
+      ? reports.filter(r => r.status === 'Pending Manager Approval' && r.empId !== user.username
+          && (r.managerUsername === user.username || coveringFor.some(c => c.username === r.managerUsername)))
       : [],
-  [reports, isManager, user]);
+  [reports, isManager, user, coveringFor]);
 
   const analytics = useMemo(() => computeAnalytics(reports, EMPLOYEES as unknown as { dept: string; status?: string }[], {
     from: aFrom || undefined, to: aTo || undefined, dept: aDept || undefined,
@@ -538,13 +542,13 @@ export default function MyWorkReports() {
             onClick={() => setDialog({ kind: 'mark-reviewed', report: r, comment: '' })}>Mark Reviewed</button>
           <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
             onClick={() => setDialog({ kind: 'return', report: r, comment: '' })}>Return</button>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#2E6B4F' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#1F6E43' }}
             onClick={() => setDialog({ kind: 'forward', report: r, comment: '' })}>Forward to Manager</button>
         </>
       )}
       {canActManager(r) && (
         <>
-          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#2E6B4F' }}
+          <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: '#1F6E43' }}
             onClick={() => setDialog({ kind: 'approve', report: r, comment: '' })}>Approve</button>
           <button className="btn-ghost" style={{ padding: '3px 8px', fontSize: 12, color: 'var(--fac-danger)' }}
             onClick={() => setDialog({ kind: 'reject', report: r, comment: '' })}>Reject</button>
@@ -592,7 +596,7 @@ export default function MyWorkReports() {
   return (
     <div id="module" style={{ paddingBottom: 100 }}>
 
-      {error && <div style={{ margin: '8px 0', padding: '8px 12px', borderRadius: 10, background: '#FCE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>{error}</div>}
+      {error && <div style={{ margin: '8px 0', padding: '8px 12px', borderRadius: 10, background: '#FCE8E5', color: 'var(--fac-danger)', fontSize: 12 }}>{error}</div>}
       {loading && <div style={{ padding: 24, color: 'var(--fac-text-sub)', fontSize: 12 }}>Loading reports…</div>}
 
       {/* ═══ DASHBOARD (role-adaptive) ═══ */}
@@ -609,13 +613,13 @@ export default function MyWorkReports() {
           {isAdmin ? (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
-                <Card label="Total Reports Received" value={reports.filter(r => r.status !== 'Draft').length} color="#005172" bg="#DFEEF3" />
-                <Card label="🔔 Awaiting Your Review" value={reports.filter(r => r.status === 'Submitted' || r.status === 'Pending Administration Review').length} color="#C98A1B" bg="#F7EFDD" />
-                <Card label="Returned to Employees" value={reports.filter(r => r.status === 'Returned to Employee').length} color="#B4432E" bg="#FCE8E8" />
-                <Card label="Forwarded to Managers" value={reports.filter(r => r.status === 'Pending Manager Approval').length} color="#0A3E56" bg="#E4EEF0" />
-                <Card label="Approved" value={reports.filter(r => r.status === 'Approved').length} color="#2E6B4F" bg="#E4F2EA" />
-                <Card label="Rejected" value={reports.filter(r => r.status === 'Rejected').length} color="#C0392B" bg="#FCE8E8" />
-                <Card label="Overdue / Missing" value={overdueCount} color="#A32A22" bg="#FCE8E8" hint={`${missing.length} missing across open weekly, monthly, quarterly & yearly periods`} />
+                <Card label="Total Reports Received" value={reports.filter(r => r.status !== 'Draft').length} color="#005172" bg="#E0EDF5" />
+                <Card label="🔔 Awaiting Your Review" value={reports.filter(r => r.status === 'Submitted' || r.status === 'Pending Administration Review').length} color="#DA7C44" bg="#F4F0DD" />
+                <Card label="Returned to Employees" value={reports.filter(r => r.status === 'Returned to Employee').length} color="#B44237" bg="#FCE8E5" />
+                <Card label="Forwarded to Managers" value={reports.filter(r => r.status === 'Pending Manager Approval').length} color="#0A3E56" bg="#E5EDF2" />
+                <Card label="Approved" value={reports.filter(r => r.status === 'Approved').length} color="#1F6E43" bg="#E5F2E9" />
+                <Card label="Rejected" value={reports.filter(r => r.status === 'Rejected').length} color="#C0382E" bg="#FCE8E5" />
+                <Card label="Overdue / Missing" value={overdueCount} color="#A32A22" bg="#FCE8E5" hint={`${missing.length} missing across open weekly, monthly, quarterly & yearly periods`} />
               </div>
               <Panel title="Follow-up on overdue submissions" subtitle="Employees who have not submitted the currently open weekly, monthly, quarterly or yearly reports">
                 {missing.length === 0 ? (
@@ -676,10 +680,10 @@ export default function MyWorkReports() {
           ) : isManager ? (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
-                <Card label="Awaiting Your Approval" value={myPending.length} color="#C98A1B" bg="#F7EFDD" />
-                <Card label="Approved (by you)" value={reports.filter(r => r.status === 'Approved' && r.managerUsername === user.username).length} color="#2E6B4F" bg="#E4F2EA" />
-                <Card label="Rejected (by you)" value={reports.filter(r => r.status === 'Rejected' && r.managerUsername === user.username).length} color="#C0392B" bg="#FCE8E8" />
-                <Card label="My Own Drafts" value={myReports.filter(r => r.status === 'Draft').length} color="#6B7280" bg="#EFEDE4" />
+                <Card label="Awaiting Your Approval" value={myPending.length} color="#DA7C44" bg="#F4F0DD" />
+                <Card label="Approved (by you)" value={reports.filter(r => r.status === 'Approved' && r.managerUsername === user.username).length} color="#1F6E43" bg="#E5F2E9" />
+                <Card label="Rejected (by you)" value={reports.filter(r => r.status === 'Rejected' && r.managerUsername === user.username).length} color="#C0382E" bg="#FCE8E5" />
+                <Card label="My Own Drafts" value={myReports.filter(r => r.status === 'Draft').length} color="#767266" bg="#EFEDE4" />
               </div>
               {dashPending.length > 0 && (
                 <Panel title="Reports awaiting your decision" subtitle="Reports forwarded by the Administration Department">
@@ -698,14 +702,14 @@ export default function MyWorkReports() {
           ) : (
             <>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12 }}>
-                <Card label="Total Reports" value={myReports.length} color="#005172" bg="#DFEEF3" />
-                <Card label="Drafts" value={myReports.filter(r => r.status === 'Draft').length} color="#6B7280" bg="#EFEDE4" />
-                <Card label="Awaiting Admin Review" value={myReports.filter(r => r.status === 'Submitted' || r.status === 'Pending Administration Review').length} color="#C98A1B" bg="#F7EFDD" />
-                <Card label="Returned to Me" value={myReports.filter(r => r.status === 'Returned to Employee').length} color="#B4432E" bg="#FCE8E8" />
-                <Card label="Awaiting Manager" value={myReports.filter(r => r.status === 'Pending Manager Approval').length} color="#13262D" bg="#EFEDE4" />
-                <Card label="Returned by Manager" value={myReports.filter(r => r.status === 'Returned by Manager').length} color="#B4432E" bg="#FCE8E8" />
-                <Card label="Approved" value={myReports.filter(r => r.status === 'Approved').length} color="#2E6B4F" bg="#E4F2EA" />
-                <Card label="Rejected" value={myReports.filter(r => r.status === 'Rejected').length} color="#C0392B" bg="#FCE8E8" />
+                <Card label="Total Reports" value={myReports.length} color="#005172" bg="#E0EDF5" />
+                <Card label="Drafts" value={myReports.filter(r => r.status === 'Draft').length} color="#767266" bg="#EFEDE4" />
+                <Card label="Awaiting Admin Review" value={myReports.filter(r => r.status === 'Submitted' || r.status === 'Pending Administration Review').length} color="#DA7C44" bg="#F4F0DD" />
+                <Card label="Returned to Me" value={myReports.filter(r => r.status === 'Returned to Employee').length} color="#B44237" bg="#FCE8E5" />
+                <Card label="Awaiting Manager" value={myReports.filter(r => r.status === 'Pending Manager Approval').length} color="#282313" bg="#EFEDE4" />
+                <Card label="Returned by Manager" value={myReports.filter(r => r.status === 'Returned by Manager').length} color="#B44237" bg="#FCE8E5" />
+                <Card label="Approved" value={myReports.filter(r => r.status === 'Approved').length} color="#1F6E43" bg="#E5F2E9" />
+                <Card label="Rejected" value={myReports.filter(r => r.status === 'Rejected').length} color="#C0382E" bg="#FCE8E5" />
               </div>
             </>
           )}
@@ -895,7 +899,7 @@ export default function MyWorkReports() {
               </div>
             </div>
             {currentPeriod?.periodKey && draftForPeriod && editingId !== draftForPeriod.id && (
-              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, background: '#F7EFDD', fontSize: 12, color: '#926A16' }}>
+              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, background: '#F4F0DD', fontSize: 12, color: '#97671B' }}>
                 A report ({draftForPeriod.reportNo}) already exists for this period — duplicate submissions are not allowed. Open it from My Reports instead.
               </div>
             )}
@@ -910,7 +914,7 @@ export default function MyWorkReports() {
             ))}
             <FileUpload files={formAttachments} setFiles={setFormAttachments} color="#005172" />
             {formMsg && (
-              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, fontSize: 12, background: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#E4F2EA' : '#FCE8E8', color: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#2E6B4F' : '#A32A22' }}>
+              <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 10, fontSize: 12, background: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#E5F2E9' : '#FCE8E5', color: formMsg.includes('submitted') || formMsg.includes('Draft saved') ? '#1F6E43' : '#A32A22' }}>
                 {formMsg}{formMissing.length > 0 && formMsg.includes('required fields') ? ` (missing: ${formMissing.join(', ')})` : ''}
               </div>
             )}
@@ -954,19 +958,19 @@ export default function MyWorkReports() {
             </span>
           </PageActionBar>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
-            <Card label="Submission Compliance" value={reportCompliancePct} suffix="%" color="#2E6B4F" bg="#E4F2EA" hint="employees with ≥1 submitted report vs. total active" />
-            <Card label="Weekly Submissions" value={analytics.weekly} color="#005172" bg="#DFEEF3" />
-            <Card label="Monthly Submissions" value={analytics.monthly} color="#0A3E56" bg="#E4EEF0" />
-                <Card label="Quarterly" value={(analytics as any).quarterly ?? reports.filter(r=>r.periodType==='quarterly').length} color="#4B471A" bg="#F3F1D8" />
-                <Card label="Yearly" value={(analytics as any).yearly ?? reports.filter(r=>r.periodType==='yearly').length} color="#5A3A22" bg="#F6EEE8" />
-            <Card label="Pending Admin Review" value={analytics.pendingAdmin} color="#C98A1B" bg="#F7EFDD" />
-            <Card label="Pending Manager Approval" value={analytics.pendingManager} color="#13262D" bg="#EFEDE4" />
-            <Card label="Approved" value={analytics.approved} color="#2E6B4F" bg="#E4F2EA" />
-            <Card label="Rejected" value={analytics.rejected} color="#C0392B" bg="#FCE8E8" />
-            <Card label="Returned" value={analytics.returned} color="#B4432E" bg="#FCE8E8" />
-            <Card label="Overdue (open periods)" value={overdueCount} color="#A32A22" bg="#FCE8E8" />
-            <Card label="Avg Admin Review" value={analytics.avgAdminReviewHours ?? '—'} suffix={analytics.avgAdminReviewHours != null ? 'h' : ''} color="#005172" bg="#DFEEF3" />
-            <Card label="Avg Manager Decision" value={analytics.avgManagerDecisionHours ?? '—'} suffix={analytics.avgManagerDecisionHours != null ? 'h' : ''} color="#0A3E56" bg="#E4EEF0" />
+            <Card label="Submission Compliance" value={reportCompliancePct} suffix="%" color="#1F6E43" bg="#E5F2E9" hint="employees with ≥1 submitted report vs. total active" />
+            <Card label="Weekly Submissions" value={analytics.weekly} color="#005172" bg="#E0EDF5" />
+            <Card label="Monthly Submissions" value={analytics.monthly} color="#0A3E56" bg="#E5EDF2" />
+                <Card label="Quarterly" value={(analytics as any).quarterly ?? reports.filter(r=>r.periodType==='quarterly').length} color="#4B471A" bg="#F5F0D8" />
+                <Card label="Yearly" value={(analytics as any).yearly ?? reports.filter(r=>r.periodType==='yearly').length} color="#5C3925" bg="#F7EEE9" />
+            <Card label="Pending Admin Review" value={analytics.pendingAdmin} color="#DA7C44" bg="#F4F0DD" />
+            <Card label="Pending Manager Approval" value={analytics.pendingManager} color="#282313" bg="#EFEDE4" />
+            <Card label="Approved" value={analytics.approved} color="#1F6E43" bg="#E5F2E9" />
+            <Card label="Rejected" value={analytics.rejected} color="#C0382E" bg="#FCE8E5" />
+            <Card label="Returned" value={analytics.returned} color="#B44237" bg="#FCE8E5" />
+            <Card label="Overdue (open periods)" value={overdueCount} color="#A32A22" bg="#FCE8E5" />
+            <Card label="Avg Admin Review" value={analytics.avgAdminReviewHours ?? '—'} suffix={analytics.avgAdminReviewHours != null ? 'h' : ''} color="#005172" bg="#E0EDF5" />
+            <Card label="Avg Manager Decision" value={analytics.avgManagerDecisionHours ?? '—'} suffix={analytics.avgManagerDecisionHours != null ? 'h' : ''} color="#0A3E56" bg="#E5EDF2" />
           </div>
           <Panel title="Department compliance" subtitle="Employees with at least one submitted report vs. active headcount">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -976,7 +980,7 @@ export default function MyWorkReports() {
                   <div key={d.dept}>
                     <div style={{ fontSize: 12, marginBottom: 2, color: 'var(--fac-text)' }}>{d.dept} — {d.submitted}/{d.total} ({pct}%)</div>
                     <div style={{ height: 6, background: '#EFEDE4', borderRadius: 6 }}>
-                      <div style={{ height: 6, width: `${pct}%`, background: '#2E6B4F', borderRadius: 6 }} />
+                      <div style={{ height: 6, width: `${pct}%`, background: '#1F6E43', borderRadius: 6 }} />
                     </div>
                   </div>
                 );
@@ -1041,7 +1045,7 @@ export default function MyWorkReports() {
                 Deadline reminders enabled
               </label>
             </div>
-            {settingsMsg && <div style={{ marginTop: 8, fontSize: 12, color: settingsMsg.includes('saved') ? '#2E6B4F' : '#A32A22' }}>{settingsMsg}</div>}
+            {settingsMsg && <div style={{ marginTop: 8, fontSize: 12, color: settingsMsg.includes('saved') ? '#1F6E43' : '#A32A22' }}>{settingsMsg}</div>}
             <div style={{ marginTop: 10, display: 'flex', gap: 8 }}>
               <button className="btn-primary" disabled={settingsBusy} onClick={saveSettings} style={{ padding: '8px 16px', fontSize: 12 }}>{settingsBusy ? 'Saving…' : 'Save Configuration'}</button>
             </div>
@@ -1052,10 +1056,10 @@ export default function MyWorkReports() {
       {/* ═══ VIEWER MODAL ═══ */}
       {viewer && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setViewer(null)}>
-          <div style={{ background: '#FDFCF8', borderRadius: 14, width: 'min(860px, 95vw)', maxHeight: '85vh', overflow: 'auto', padding: 20 }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: '#FDFCF9', borderRadius: 14, width: 'min(860px, 95vw)', maxHeight: '85vh', overflow: 'auto', padding: 20 }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--fac-text)' }}>{viewer.reportNo}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--fac-text)' }}>{viewer.reportNo}</div>
                 <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{viewer.periodType === 'weekly' ? 'Weekly' : 'Monthly'} report · {viewer.periodLabel} · {fmtD(viewer.periodStart)} — {fmtD(viewer.periodEnd)}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -1065,7 +1069,7 @@ export default function MyWorkReports() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 8, marginBottom: 12 }}>
               {[['Employee', viewer.empName], ['Employee ID', viewer.empId], ['Department', viewer.empDept], ['Designation', viewer.designation || '—'], ['Assigned Manager', viewer.managerName]].map(([l, v]) => (
-                <div key={l} style={{ background: '#F5F3EC', borderRadius: 10, padding: '6px 10px' }}>
+                <div key={l} style={{ background: '#F4F3EC', borderRadius: 10, padding: '6px 10px' }}>
                   <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{l}</div>
                   <div style={{ fontSize: 12, color: 'var(--fac-text)', fontWeight: 600 }}>{v}</div>
                 </div>
@@ -1074,11 +1078,11 @@ export default function MyWorkReports() {
             {([['Key Responsibilities & Tasks Completed', viewer.responsibilities], ['Work Activities & Progress', viewer.activities], ['Achievements & Deliverables', viewer.achievements], ['Pending Tasks & Incomplete Activities', viewer.pending], ['Challenges or Issues Encountered', viewer.challenges], ['Planned Activities for Next Period', viewer.planned], ['Support or Resources Required', viewer.support], ['Additional Remarks', viewer.remarks]] as [string, string][]).map(([l, v]) => v ? (
               <div key={l} style={{ marginBottom: 8 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 2 }}>{l}</div>
-                <div style={{ fontSize: 12, color: 'var(--fac-text)', whiteSpace: 'pre-wrap', background: '#F5F3EC', borderRadius: 10, padding: 8 }}>{v}</div>
+                <div style={{ fontSize: 12, color: 'var(--fac-text)', whiteSpace: 'pre-wrap', background: '#F4F3EC', borderRadius: 10, padding: 8 }}>{v}</div>
               </div>
             ) : null)}
             {viewer.returnReason && (
-              <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: '#FCE8E8', fontSize: 12, color: 'var(--fac-danger)' }}>
+              <div style={{ marginTop: 6, padding: 8, borderRadius: 10, background: '#FCE8E5', fontSize: 12, color: 'var(--fac-danger)' }}>
                 <strong>Return / rejection reason:</strong> {viewer.returnReason}
               </div>
             )}
@@ -1094,7 +1098,7 @@ export default function MyWorkReports() {
               </div>
             )}
             {viewer.adminComments && (isAdmin || isManager) && (
-              <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: '#F7EFDD', fontSize: 12, color: '#926A16' }}>
+              <div style={{ marginTop: 10, padding: 8, borderRadius: 10, background: '#F4F0DD', fontSize: 12, color: '#97671B' }}>
                 <strong>Administration review notes (internal):</strong> {viewer.adminComments}
               </div>
             )}
@@ -1120,7 +1124,7 @@ export default function MyWorkReports() {
       {/* ═══ ACTION DIALOGS (return / forward / approve / reject) ═══ */}
       {dialog && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1001, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }} onClick={() => setDialog(null)}>
-          <div style={{ background: '#FDFCF8', borderRadius: 14, width: 'min(520px, 94vw)', padding: 20 }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: '#FDFCF9', borderRadius: 14, width: 'min(520px, 94vw)', padding: 20 }} onClick={e => e.stopPropagation()}>
             <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--fac-text)', marginBottom: 4 }}>
               {dialog.kind === 'return' && `Return ${dialog.report.reportNo} to ${dialog.report.empName}`}
               {dialog.kind === 'forward' && `Forward ${dialog.report.reportNo} to ${dialog.report.managerName}`}

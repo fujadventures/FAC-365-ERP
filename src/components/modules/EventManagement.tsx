@@ -6,7 +6,9 @@
  */
 'use client';
 
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
 import { isMarketingManager, isSystemAdministrator } from '@/lib/access-policy';
 import { EVENT_WORKSPACE_GROUPS } from '@/data/event-workspace-navigation';
 import { useModuleView } from '@/lib/use-module-view';
@@ -77,7 +79,8 @@ export default function EventManagement() {
   /* An administrator may stand in for the Marketing seat only while nobody
      holds it - otherwise technical access would decide an event. The server
      makes the same decision; this only hides a button that would be refused. */
-  const canApproveEvent = isMarketingManager(user)
+  const coveringFor = useCoveringFor(user?.username); // out of office (B4b)
+  const canApproveEvent = isMarketingManager(user) || coveringFor.some(u => isMarketingManager(u))
     || (isSystemAdministrator(user) && !eventFinance.data?.events
       .some(event => String(event.approvalStage || '') === 'Marketing Review'));
 
@@ -389,7 +392,7 @@ export default function EventManagement() {
 
             {(!requestedEventId || selectedEvent) && (
               <React.Fragment key={eventScope || 'portfolio'}>
-            {view === 'dashboard' && <DashboardView />}
+            {view === 'dashboard' && (isLegacyView() ? <DashboardView /> : <DeptHome id="events" />)}
             {view === 'all' && <AllEventsView />}
             {view === 'proposals' && <ProposalsView />}
             {view === 'requests' && <RequestsView />}
@@ -423,7 +426,7 @@ export default function EventManagement() {
         {toastMsg && (
           <div role="status" style={{
             position: 'fixed', bottom: 18, right: 18, zIndex: 999, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
+            background: '#2e2818', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 420,
           }} onClick={() => setToastMsg('')}>
             {toastMsg}

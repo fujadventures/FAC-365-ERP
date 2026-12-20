@@ -70,7 +70,7 @@ export default function NotificationsView(): React.ReactElement {
           </select>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: unread ? '#B45309' : 'var(--text-sub)' }}>{unread} unread</span>
+          <span style={{ fontSize: 12, color: unread ? '#A85622' : 'var(--text-sub)' }}>{unread} unread</span>
           <button className="btn-sm" onClick={markAllRead} disabled={unread === 0} style={{ opacity: unread === 0 ? 0.5 : 1 }}>Mark All Read</button>
           <button className="btn-sm" onClick={() => it.exportCsv('it-notifications', filtered, n => ({
             Title: n.title, Category: n.category, Message: n.message, Record: n.recordRef,
@@ -82,12 +82,12 @@ export default function NotificationsView(): React.ReactElement {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {filtered.slice(pg.skip, pg.skip + pg.size).map(n => (
           <div key={n.id} style={{
-            padding: '8px 12px', borderRadius: 10, border: `1px solid ${n.read ? 'var(--border)' : '#BFDBFE'}`,
-            background: n.read ? 'transparent' : '#EFF6FF', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
+            padding: '8px 12px', borderRadius: 10, border: `1px solid ${n.read ? 'var(--border)' : '#B4DFF9'}`,
+            background: n.read ? 'transparent' : '#EDF7FE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8,
           }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                {!n.read && <span style={{ width: 7, height: 7, borderRadius: 6, background: '#2563EB', display: 'inline-block', flexShrink: 0 }} />}
+                {!n.read && <span style={{ width: 7, height: 7, borderRadius: 6, background: '#2779A2', display: 'inline-block', flexShrink: 0 }} />}
                 <strong style={{ fontSize: 12 }}>{n.title}</strong>
                 <B s={n.category} color="badge-gray" />
                 {n.priority === 'Critical' && <span className="badge badge-red" style={{ fontSize: 12 }}>critical</span>}

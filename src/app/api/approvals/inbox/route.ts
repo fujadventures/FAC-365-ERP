@@ -4,6 +4,7 @@ import { getDb, queryAll } from '@/lib/db';
 import { canApprovePurchase, canProcessPurchase } from '@/lib/finance-purchase-posting';
 import { isFinanceManager, isFinanceOperator, isMainManager, money } from '@/lib/event-finance';
 import { isHrAdmin } from '@/lib/hr-roles';
+import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
 import { hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
 /**
@@ -33,6 +34,8 @@ export interface InboxItem {
   href: string;
   /** The record belongs to this account: the module will refuse their approval. */
   preparedByMe: boolean;
+  /** Out of office: waiting on the person this account covers for. */
+  onBehalfOf?: string;
 }
 
 const short = (value: unknown) => String(value ?? '').slice(0, 120);
@@ -59,7 +62,28 @@ export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
   const user = auth.user as Actor;
-  const actor = { username: auth.username, name: user?.name || '', role: user?.role || '', dept: user?.dept || '' };
+  const self = { username: auth.username, name: user?.name || '', role: user?.role || '', dept: user?.dept || '' };
+  const items = await buildInbox(self);
+  // Out of office (B4b): add what waits on the people this account covers for,
+  // except their own records and this account's own records.
+  const seen = new Set(items.map(i => `${i.kind}:${i.id}`));
+  for (const name of await activeDelegatorsFor(auth.username)) {
+    const p = await findProfile(name);
+    if (!p) continue;
+    const absent = { username: p.username, name: String((p as { name?: string }).name || ''), role: String(p.role || ''), dept: String(p.dept || '') };
+    for (const item of await buildInbox(absent)) {
+      if (item.preparedByMe || seen.has(`${item.kind}:${item.id}`)) continue;
+      const by = normalizeAccess(item.submittedBy);
+      if (by && (by === normalizeAccess(self.username) || by === normalizeAccess(self.name))) continue;
+      seen.add(`${item.kind}:${item.id}`);
+      items.push({ ...item, onBehalfOf: absent.name || absent.username });
+    }
+  }
+  items.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+  return NextResponse.json({ items, total: items.length, waitingOnMe: items.filter(item => !item.preparedByMe).length });
+}
+
+async function buildInbox(actor: Actor): Promise<InboxItem[]> {
   const admin = isSystemAdministrator(actor);
   const org = hasOrganizationAccess(actor);
   const db = await getDb();
@@ -175,6 +199,5 @@ export async function GET(req: NextRequest) {
     }));
   }
 
-  items.sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
-  return NextResponse.json({ items, total: items.length, waitingOnMe: items.filter(item => !item.preparedByMe).length });
+  return items;
 }

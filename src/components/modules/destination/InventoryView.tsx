@@ -166,7 +166,7 @@ export default function InventoryView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Inventory & Spare Parts</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Inventory & Spare Parts</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Reservations, issues, returns and reorder alerts against the shared ERP stock register.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -186,7 +186,7 @@ export default function InventoryView() {
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
         {([['usage', 'Usage & Issues'], ['stock', 'Stock Register'], ['reorder', 'Reorder Alerts']] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #006B97)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #126B93)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 

@@ -6,6 +6,7 @@
  */
 'use client';
 
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import ContextNavigation from '@/components/ui/ContextNavigation';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
@@ -162,7 +163,7 @@ export default function MarketingManagement() {
       />
       <div className={styles.workspace}>
         {view !== 'dashboard' && navigation}
-        {view === 'dashboard' && (USE_PROTO_DASHBOARD ? <ProtoDashboard module="marketing" /> : <DashboardView m={m} navigation={navigation} />)}
+        {view === 'dashboard' && (isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="marketing" /> : <DashboardView m={m} navigation={navigation} />) : <DeptHome id="marketing" />)}
         {view === 'campaigns' && <CampaignsView m={m} />}
         {view === 'social' && <SocialView m={m} />}
         {view === 'calendar' && <CalendarV m={m} />}
@@ -180,9 +181,9 @@ export default function MarketingManagement() {
       {toastMsg && (
         <div style={{
           position: 'fixed', bottom: 22, right: 22, zIndex: 1100,
-          background: '#0F172A', color: '#fff', borderRadius: 10,
+          background: '#1D1707', color: '#fff', borderRadius: 10,
           padding: '10px 16px', fontSize: 12, fontWeight: 600,
-          boxShadow: '0 6px 20px rgba(15,23,42,0.35)', maxWidth: 380,
+          boxShadow: '0 6px 20px rgba(29,23,7,0.35)', maxWidth: 380,
         }}>{toastMsg}</div>
       )}
     </div>

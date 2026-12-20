@@ -1,5 +1,6 @@
 'use client';
 
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, isoToday, aedShort } from '@/components/ui/PageSummary';
 import { isFacDocumentNumber, voucherKindFromReference } from '@/lib/document-number';
 import { accountingSummary, mapVouchers } from '@/lib/finance-accounting';
 
@@ -506,6 +507,19 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
   return (
     <div className={'fip' + (embedded ? '' : ' module-content')}>
       {!embedded && <ModuleHeader moduleId="accounting" />}
+      <PageSummary label="General ledger summary" items={(() => {
+        const drafts = journals.filter(j => j.status === 'Draft');
+        const month = journals.filter(j => j.status === 'Posted' && inMonth(j.date));
+        const unbalanced = journals.filter(j => Math.abs(n0(j.totalDebit) - n0(j.totalCredit)) > 0.005);
+        const openFy = fiscalYears.find(f => f.status === 'Open' && String(f.startDate) <= isoToday() && String(f.endDate) >= isoToday());
+        return [
+          { label: 'Posted this month', value: month.length, caption: `${aedShort(sum(month, j => n0(j.totalDebit)))} total debit`, onClick: () => setTab('transactions') },
+          { label: 'Drafts to post', value: drafts.length, caption: 'Entries saved but not posted', tone: drafts.length ? 'warn' : undefined, onClick: () => setTab('transactions') },
+          { label: 'Out of balance', value: unbalanced.length, caption: 'Debit and credit differ', tone: unbalanced.length ? 'crit' : 'ok' },
+          { label: 'Accounts', value: accounts.length, caption: `${count(accounts, a => (a as unknown as { isActive?: unknown }).isActive !== 0 && (a as unknown as { isActive?: unknown }).isActive !== false)} active in the chart`, onClick: () => setTab('coa') },
+          { label: 'Current fiscal year', value: openFy ? openFy.name : '—', caption: openFy ? `Open until ${String(openFy.endDate).slice(0, 10)}` : 'No open fiscal year covers today', tone: openFy ? undefined : 'crit', onClick: () => setTab('fiscal') },
+        ] as SummaryItem[];
+      })()} />
       {tab !== 'transactions' && (
         <ModuleSubNav label="Accounting screens" tabs={accountingTabs} active={tab}
           onSelect={id => setTab(id as typeof tab)} />
@@ -615,7 +629,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
                       <div>{a.name}{a.hasChildren ? <span style={{ marginLeft: 5, fontSize: 12, color: 'var(--muted)' }}>(group)</span> : null}</div>
                       <div style={{ fontSize: 12, color: 'var(--muted)' }}>{a.nameAr}</div>
                     </td>
-                    <td style={{ padding: 6 }}><span className="badge" style={{ fontSize: 12, background: a.type === 'Asset' ? '#DBEAFE' : a.type === 'Liability' ? '#FEF3C7' : a.type === 'Equity' ? '#E0E7FF' : a.type === 'Revenue' ? '#D1FAE5' : '#FEE2E2', color: a.type === 'Asset' ? '#1E40AF' : a.type === 'Liability' ? '#92400E' : a.type === 'Equity' ? '#3730A3' : a.type === 'Revenue' ? '#065F46' : '#991B1B' }}>{a.type}</span></td>
+                    <td style={{ padding: 6 }}><span className="badge" style={{ fontSize: 12, background: a.type === 'Asset' ? '#D5EDFB' : a.type === 'Liability' ? '#FCF4C7' : a.type === 'Equity' ? '#D3ECFB' : a.type === 'Revenue' ? '#D5F9E0' : '#FEE3DE', color: a.type === 'Asset' ? '#005172' : a.type === 'Liability' ? '#914103' : a.type === 'Equity' ? '#A85622' : a.type === 'Revenue' ? '#4B471A' : '#A32A22' }}>{a.type}</span></td>
                     <td style={{ padding: 6 }}>{a.isGroup ? <span className="badge badge-gray" style={{ fontSize: 12 }}>Group</span> : <span className="badge badge-green" style={{ fontSize: 12 }}>Posting</span>}</td>
                     <td style={{ padding: 6, color: 'var(--text-sub)' }}>{a.category}</td>
                     <td style={{ padding: 6, textAlign: 'center', fontWeight: 600 }}>{a.ledgerCount || 0}</td>
@@ -623,7 +637,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
                     {canManageAccounts && <td style={{ padding: 6, textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => setViewAccountId(a.id)}>View</Button>
                       <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(a.id); setLedgerError(''); setShowForm('account'); }}>Edit</Button>
-                      <Button size="sm" style={{ fontSize: 12, padding: '2px 6px', color: a.active ? '#A32A22' : '#2E6B4F' }}
+                      <Button size="sm" style={{ fontSize: 12, padding: '2px 6px', color: a.active ? '#A32A22' : '#1F6E43' }}
                         disabled={savingLedger}
                         onClick={() => {
                           if (!a.active || window.confirm(`Deactivate ${a.name}? It will stop accepting journal postings.`)) {
@@ -645,7 +659,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
         )}
 
         {ledgerNotice && (
-          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, padding: '7px 10px', border: '1px solid #B7D7C6', background: '#EDF7F1', color: '#2E6B4F', borderRadius: 6 }}>
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, padding: '7px 10px', border: '1px solid #BAD7C3', background: '#EEF7F0', color: '#1F6E43', borderRadius: 6 }}>
             <span style={{ flex: 1 }}>{ledgerNotice}</span>
             <Button type="button" size="sm" style={{ fontSize: 12, padding: '2px 7px' }} onClick={() => setLedgerNotice('')}>Dismiss</Button>
           </div>
@@ -808,7 +822,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>{acct.code} — {acct.name}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700 }}>{acct.code} — {acct.name}</div>
                     <span className="badge badge-gray" style={{ fontSize: 12 }}>{acct.type}</span>
                     {acct.chartOfAccountCode && (
                       <span className="badge badge-gray" style={{ fontSize: 12 }} title="Related chart of accounts">
@@ -823,7 +837,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
                     {summary.map(([label, value]) => (
                       <div key={label} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '9px 11px', background: 'var(--panel, transparent)' }}>
                         <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--muted)' }}>{label}</div>
-                        <div style={{ fontSize: 13.5, fontWeight: 700, marginTop: 3 }}>{value}</div>
+                        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 3 }}>{value}</div>
                       </div>
                     ))}
                   </div>
@@ -841,7 +855,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
                           </tr>
                         </thead>
                         <tbody>
-                          <tr style={{ background: '#F4F8F6' }}>
+                          <tr style={{ background: '#F8F7F3' }}>
                             <td colSpan={5} style={{ padding: '9px 10px', fontWeight: 600 }}>
                               Opening balance
                               <span style={{ marginLeft: 6, fontWeight: 400, color: 'var(--muted)' }}>
@@ -889,7 +903,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
               );
             })() : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div className="empty-title" style={{ fontSize: 13 }}>Ledgers ({filteredLedgers.length})</div>
+                <div className="empty-title" style={{ fontSize: 14 }}>Ledgers ({filteredLedgers.length})</div>
                 <div className="empty-sub">Every voucher and journal posts to a ledger. Select a ledger to open its account view.</div>
                 <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
                   <div style={{ overflowX: 'auto' }}>
@@ -918,7 +932,7 @@ export default function Accounting({ embedded = false }: { embedded?: boolean })
                               {a.chartOfAccountCode ? `${a.chartOfAccountCode} — ${a.chartOfAccountName}` : '—'}
                             </td>
                             <td style={{ padding: 8 }}>{a.type}</td>
-                            <td style={{ padding: 8, textAlign: 'right', fontWeight: 600, color: a.balance < 0 ? '#A32A22' : '#2E6B4F' }}>{fc(a.balance)}</td>
+                            <td style={{ padding: 8, textAlign: 'right', fontWeight: 600, color: a.balance < 0 ? '#A32A22' : '#1F6E43' }}>{fc(a.balance)}</td>
                             <td style={{ padding: 8, textAlign: 'center' }}>
                               {a.active ? <span className="badge badge-green" style={{ fontSize: 12 }}>Active</span> : <span className="badge badge-red" style={{ fontSize: 12 }}>Inactive</span>}
                             </td>
@@ -1341,9 +1355,9 @@ function VoucherForm({ kind, accounts, canPost, busy, error, onSave, onClose }: 
           )}
           {scanError && <p role="alert" style={{ color: 'var(--fac-danger)' }}>{scanError}</p>}
           {detected && (
-            <div style={{ border: '1px solid #B7D7C6', background: '#EDF7F1', borderRadius: 10, padding: '10px 12px', marginTop: 8 }}>
+            <div style={{ border: '1px solid #BAD7C3', background: '#EEF7F0', borderRadius: 10, padding: '10px 12px', marginTop: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 12, color: '#2E6B4F' }}>Data captured from document</strong>
+                <strong style={{ fontSize: 12, color: '#1F6E43' }}>Data captured from document</strong>
                 <Button type="button" size="sm" style={{ fontSize: 12, padding: '2px 7px' }} onClick={() => setDetected(null)}>Dismiss</Button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px 12px', marginTop: 8, fontSize: 12 }}>
@@ -1461,7 +1475,7 @@ function AccountForm({ editAcct, accounts, chartAccounts = [], context = 'coa', 
           });
         }}>
           {error && (
-            <div role="alert" style={{ marginBottom: 10, padding: '8px 10px', fontSize: 12, lineHeight: 1.5, border: '1px solid #E7C4C0', background: '#FCEFED', color: 'var(--fac-danger)', borderRadius: 6 }}>
+            <div role="alert" style={{ marginBottom: 10, padding: '8px 10px', fontSize: 12, lineHeight: 1.5, border: '1px solid #E4C6B7', background: '#FCEFED', color: 'var(--fac-danger)', borderRadius: 6 }}>
               {error}
             </div>
           )}
@@ -1588,7 +1602,7 @@ function AccountDetails({ account, accounts, canManage, onEdit, onClose }: {
             <span className="badge badge-gray" style={{ fontSize: 12 }}>{account.type}</span>
             <span className="badge badge-gray" style={{ fontSize: 12 }}>{account.isGroup ? 'Group classification' : 'Posting classification'}</span>
             {account.active ? <span className="badge badge-green" style={{ fontSize: 12 }}>Active</span> : <span className="badge badge-red" style={{ fontSize: 12 }}>Inactive</span>}
-            <span className="badge" style={{ fontSize: 12, background: '#DBEAFE', color: '#1E40AF' }}>
+            <span className="badge" style={{ fontSize: 12, background: '#D5EDFB', color: '#005172' }}>
               {account.ledgerCount || 0} ledger{(account.ledgerCount || 0) === 1 ? '' : 's'} linked
             </span>
           </div>
@@ -1728,7 +1742,7 @@ function JournalForm({ editJ, accounts, busy, error, onSave, onClose }: { editJ?
               <span style={{ fontSize: 12, fontWeight: 600 }}>Journal Lines (Dr: {fc(totalDr)} / Cr: {fc(totalCr)})</span>
               <Button type="button" size="sm" onClick={addLine}>+ Add Line</Button>
             </div>
-            {!balanced && <div style={{ background: '#FEF3C7', padding: '4px 8px', borderRadius: 6, fontSize: 12, marginBottom: 6, color: '#92400E' }}>Debits and credits must balance (diff: {fc(Math.abs(totalDr - totalCr))})</div>}
+            {!balanced && <div style={{ background: '#FCF4C7', padding: '4px 8px', borderRadius: 6, fontSize: 12, marginBottom: 6, color: '#914103' }}>Debits and credits must balance (diff: {fc(Math.abs(totalDr - totalCr))})</div>}
             {lines.map((l, i) => (
               <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <select className="form-select" style={{ width: 200, fontSize: 12 }} value={l.accountId} onChange={e => updateLine(i, { accountId: e.target.value })} required>

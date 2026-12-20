@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function ClassroomView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -27,9 +28,15 @@ export default function ClassroomView({ datasets }: { datasets: Sh.TrainingDatas
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Classroom Sessions</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Classroom Sessions</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Session</button>
       </Sh.Toolbar>
+      <PageSummary label="Classroom summary" items={(() => { const c = datasets.classroom.rows; return [
+  { label: 'Sessions', value: c.length, caption: `${count(c, (x: any) => inMonth(x.date))} this month` },
+  { label: 'Next 7 days', value: count(c, (x: any) => withinDays(x.date, 7)), caption: 'Rooms and trainers booked' },
+  { label: 'Completed', value: count(c, (x: any) => /complete|done/i.test(String(x.status))), caption: 'Delivered' },
+  { label: 'Hours scheduled', value: sum(c, (x: any) => n0(x.duration)), caption: 'Total duration recorded' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={classroom.rows}
         ariaLabel="Classroom sessions"

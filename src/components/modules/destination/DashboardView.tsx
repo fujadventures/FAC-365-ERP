@@ -188,7 +188,7 @@ export default function DashboardView() {
   const regions = Array.from(new Set(dests.map(x => x.region).filter(Boolean))).sort();
   const missingDest = dests.length === 0;
 
-  const selectStyle: React.CSSProperties = { padding: '4px 8px', fontSize: 11, minWidth: 110 };
+  const selectStyle: React.CSSProperties = { padding: '4px 8px', fontSize: 12, minWidth: 110 };
 
   /* ─── Shell attention list + navigation from live records ─── */
   const pendingItems: PendingItem[] = [
@@ -275,7 +275,7 @@ export default function DashboardView() {
       )}
 
       {missingDest && (
-        <DashboardPanel className="card" style={{ padding: 18, marginTop: 12, borderLeft: '4px solid #006B97' }}>
+        <DashboardPanel className="card" style={{ padding: 18, marginTop: 12, borderLeft: '4px solid #126B93' }}>
           <strong>No destinations registered yet.</strong>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
             Start by creating a destination in the Destinations module. All KPIs, charts and reports use real database records only.
@@ -298,10 +298,10 @@ export default function DashboardView() {
       {(planned > 0 || committed > 0 || actual > 0 || paid > 0) && (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', marginTop: 12 }}>
           <ChartPanel title="Planned Budget vs Actual Cost" action={formatMoney(planned)}>
-            <BarRow label="Planned" value={Math.round(planned)} max={Math.max(planned, actual, 1)} color="#006B97" onClick={() => ctx.goto('budget')} />
-            <BarRow label="Committed" value={Math.round(committed)} max={Math.max(planned, actual, committed, 1)} color="#C2A96B" onClick={() => ctx.goto('finance')} />
-            <BarRow label="Actual" value={Math.round(actual)} max={Math.max(planned, actual, committed, 1)} color="#0F766E" onClick={() => ctx.goto('finance')} />
-            <BarRow label="Paid" value={Math.round(paid)} max={Math.max(planned, actual, committed, paid, 1)} color="#2E6B4F" onClick={() => ctx.goto('finance')} />
+            <BarRow label="Planned" value={Math.round(planned)} max={Math.max(planned, actual, 1)} color="#126B93" onClick={() => ctx.goto('budget')} />
+            <BarRow label="Committed" value={Math.round(committed)} max={Math.max(planned, actual, committed, 1)} color="#B8AD72" onClick={() => ctx.goto('finance')} />
+            <BarRow label="Actual" value={Math.round(actual)} max={Math.max(planned, actual, committed, 1)} color="#2B6E90" onClick={() => ctx.goto('finance')} />
+            <BarRow label="Paid" value={Math.round(paid)} max={Math.max(planned, actual, committed, paid, 1)} color="#1F6E43" onClick={() => ctx.goto('finance')} />
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>Utilisation {budgetUtil}% of planned budget.</div>
           </ChartPanel>
         </div>

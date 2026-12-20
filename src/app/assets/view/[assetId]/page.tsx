@@ -123,16 +123,16 @@ export default function AssetQRView() {
 
   const statusBadge = (s: string) => {
     const colors: Record<string, string> = {
-      Active: '#2E6B4F', 'In Use': '#005172', Available: '#006B97',
-      'In Maintenance': '#C46A35', Damaged: '#C53030', Lost: '#6B7280', Retired: '#6B7280',
+      Active: '#1F6E43', 'In Use': '#005172', Available: '#126B93',
+      'In Maintenance': '#C46A34', Damaged: '#C4332A', Lost: '#767266', Retired: '#005172',
     };
-    return <span style={{ padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, background: colors[s] || '#6B7280', color: '#fff' }}>{s}</span>;
+    return <span style={{ padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 700, background: colors[s] || '#767266', color: '#fff' }}>{s}</span>;
   };
 
   if (notFound) return (
     <div style={{ maxWidth: 600, margin: '40px auto', padding: 40, textAlign: 'center', fontFamily: 'system-ui' }}>
       <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
-      <h1 style={{ fontSize: 22, color: 'var(--fac-danger)', fontWeight: 700, marginBottom: 8 }}>Asset Not Found</h1>
+      <h1 style={{ fontSize: 24, color: 'var(--fac-danger)', fontWeight: 700, marginBottom: 8 }}>Asset Not Found</h1>
       <p style={{ fontSize: 14, color: '#666', marginBottom: 24 }}>No asset with ID <strong>{assetId}</strong> was found in the system.</p>
       <Link href="/" style={{ padding: '10px 24px', background: 'var(--fac-primary)', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>Return to Dashboard</Link>
     </div>
@@ -141,7 +141,7 @@ export default function AssetQRView() {
   if (!asset) return (
     <div style={{ maxWidth: 600, margin: '40px auto', padding: 40, textAlign: 'center', fontFamily: 'system-ui' }}>
       <div style={{ fontSize: 48, marginBottom: 16 }}>⏳</div>
-      <h1 style={{ fontSize: 22, color: 'var(--fac-primary)', fontWeight: 700 }}>Loading Asset...</h1>
+      <h1 style={{ fontSize: 24, color: 'var(--fac-primary)', fontWeight: 700 }}>Loading Asset...</h1>
     </div>
   );
 
@@ -154,13 +154,13 @@ export default function AssetQRView() {
             <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0, color: 'var(--fac-text)' }}>{asset.name}</h1>
             {statusBadge(asset.status || 'Active')}
           </div>
-          <div style={{ fontSize: 13, color: 'var(--fac-text-sub)' }}>ID: {asset.id} · Category: {asset.cat} · {asset.dept}</div>
+          <div style={{ fontSize: 14, color: 'var(--fac-text-sub)' }}>ID: {asset.id} · Category: {asset.cat} · {asset.dept}</div>
         </div>
-        <Link href="/" style={{ padding: '8px 16px', background: 'var(--fac-primary)', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 600, fontSize: 13 }}>ERP Dashboard</Link>
+        <Link href="/" style={{ padding: '8px 16px', background: 'var(--fac-primary)', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>ERP Dashboard</Link>
       </div>
 
       {actionMsg && (
-        <div style={{ padding: '10px 16px', background: '#D1FAE5', color: '#065F46', borderRadius: 10, marginBottom: 16, fontSize: 13, fontWeight: 600 }}>{actionMsg}</div>
+        <div style={{ padding: '10px 16px', background: '#D5F9E0', color: '#005172', borderRadius: 10, marginBottom: 16, fontSize: 14, fontWeight: 600 }}>{actionMsg}</div>
       )}
 
       {/* Main Grid */}
@@ -168,7 +168,7 @@ export default function AssetQRView() {
         {/* Left: Asset Info */}
         <div style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--fac-line)', padding: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 16px 0', color: 'var(--fac-text)', paddingBottom: 8, borderBottom: '1px solid var(--fac-line)' }}>Asset Information</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 14 }}>
             {[
               ['Asset ID', asset.id], ['Asset Name', asset.name],
               ['Category', asset.cat], ['Subcategory', asset.subcat || '—'],
@@ -204,7 +204,7 @@ export default function AssetQRView() {
               const qrDataUrl = await generateQRDataURL(getAssetQRUrl(asset.id), 200);
               const w = window.open('', '_blank');
               if (!w) return;
-              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${sanitizeHtml(asset.name)}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:11px;color:#999}</style></head><body><div class="label"><img src="${qrDataUrl}" alt="QR"/><h2>${sanitizeHtml(asset.name)}</h2><div class="id">${sanitizeHtml(asset.id)}</div><div class="dept">${sanitizeHtml(asset.dept || '')}</div><div class="dept">${sanitizeHtml(asset.cat)}</div></div></body></html>`);
+              w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${sanitizeHtml(asset.name)}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:1px solid #ccc;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px}.id{font-size:12px;color:#666;margin-bottom:4}.dept{font-size:12px;color:#999}</style></head><body><div class="label"><img src="${qrDataUrl}" alt="QR"/><h2>${sanitizeHtml(asset.name)}</h2><div class="id">${sanitizeHtml(asset.id)}</div><div class="dept">${sanitizeHtml(asset.dept || '')}</div><div class="dept">${sanitizeHtml(asset.cat)}</div></div></body></html>`);
               w.document.close(); w.print();
             }} style={{ marginTop: 8, padding: '6px 16px', background: 'var(--fac-primary)', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}> Print Label</button>
           </div>
@@ -217,11 +217,11 @@ export default function AssetQRView() {
             ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {[
-                { label: 'Mark Active', action: 'Active', color: '#2E6B4F' },
+                { label: 'Mark Active', action: 'Active', color: '#1F6E43' },
                 { label: 'Check Out', action: 'In Use', color: '#005172' },
-                { label: 'Send Maintenance', action: 'Maintenance', color: '#C46A35' },
-                { label: 'Report Damage', action: 'Damaged', color: '#C53030' },
-                { label: 'Retire', action: 'Retired', color: '#6B7280' },
+                { label: 'Send Maintenance', action: 'Maintenance', color: '#C46A34' },
+                { label: 'Report Damage', action: 'Damaged', color: '#C4332A' },
+                { label: 'Retire', action: 'Retired', color: '#767266' },
               ].map(btn => (
                 <button key={btn.action} onClick={() => doAction(btn.action)}
                   style={{ padding: '6px 14px', borderRadius: 10, border: 'none', background: btn.color, color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
@@ -244,10 +244,10 @@ export default function AssetQRView() {
       {/* Status Quick Select */}
       <div style={{ background: '#fff', borderRadius: 14, border: '1px solid var(--fac-line)', padding: 16, marginTop: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--fac-text)' }}>Current Status: {asset.status || 'Active'}</span>
+          <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--fac-text)' }}>Current Status: {asset.status || 'Active'}</span>
           {isAuthenticated() && STATUSES.map(s => (
             <button key={s} onClick={() => doAction(s)}
-              style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: asset.status === s ? '#005172' : '#fff', color: asset.status === s ? '#fff' : '#111827', cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>
+              style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: asset.status === s ? '#005172' : '#fff', color: asset.status === s ? '#fff' : '#1D1808', cursor: 'pointer', fontSize: 12, fontWeight: 500 }}>
               {s}
             </button>
           ))}
@@ -264,12 +264,12 @@ export default function AssetQRView() {
           </button>
         </div>
         {history.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: 24, color: 'var(--fac-text-mute)', fontSize: 13 }}>No history recorded for this asset yet.</div>
+          <div style={{ textAlign: 'center', padding: 24, color: 'var(--fac-text-mute)', fontSize: 14 }}>No history recorded for this asset yet.</div>
         ) : (
           <div style={{ maxHeight: showHistory ? 400 : 200, overflowY: 'auto' }}>
             {(showHistory ? history : history.slice(0, 10)).map((h: any, i: number) => (
-              <div key={h.id || i} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: h.action.includes('scanned') ? '#005172' : h.action.includes('Maintenance') ? '#C46A35' : h.action.includes('Damaged') ? '#C53030' : '#9CA3AF', marginTop: 6, flexShrink: 0 }} />
+              <div key={h.id || i} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f5f4f0' }}>
+                <div style={{ width: 8, height: 8, borderRadius: '50%', background: h.action.includes('scanned') ? '#005172' : h.action.includes('Maintenance') ? '#C46A34' : h.action.includes('Damaged') ? '#C4332A' : '#A7A296', marginTop: 6, flexShrink: 0 }} />
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 12, color: 'var(--fac-text)', fontWeight: 500 }}>{h.action}</div>
                   <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>{h.timestamp} · {h.userName || h.user}</div>

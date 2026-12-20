@@ -319,15 +319,18 @@ export default function FinanceRequestsV2() {
           <article className="pn">
             <header className="ph">
               <span className="pic"><Icon name="route" size={19} /></span>
-              <div><h3>Who approves</h3><p>Set in Finance settings</p></div>
+              <div><h3>Who approves</h3><p>Reference only · not yet confirmed</p></div>
             </header>
             <dl className="dlg rdl">
-              <dt>Up to AED 5,000</dt><dd>Department manager</dd>
-              <dt>AED 5,000 – 50,000</dt><dd>Manager, then Finance</dd>
-              <dt>Above AED 50,000</dt><dd>Manager, Finance, then GM</dd>
+              <dt>Up to AED 5,\u200B000</dt><dd>Department manager</dd>
+              <dt>AED 5,\u200B000 – 50,\u200B000</dt><dd>Manager, then Finance</dd>
+              <dt>Above AED 50,\u200B000</dt><dd>Manager, Finance, then GM</dd>
               <dt>Assets above AED 3,000</dt><dd>Always GM</dd>
               <dt>Over budget</dt><dd>Budget transfer first</dd>
             </dl>
+            <p style={{ margin: '12px 0 0', fontSize: 12, lineHeight: 1.5, color: '#5A5750' }}>
+              These amounts are not yet confirmed against FAC’s delegation-of-authority policy and procurement manual, and the system does not enforce them.
+            </p>
           </article>
         </>
       );

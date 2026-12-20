@@ -1,4 +1,5 @@
-import {canAccessDepartmentRequest,requestIdentityDenial} from '@/lib/request-access';
+import {requestIdentityDenial} from '@/lib/request-access';
+import {canSeeRequest,requestDecisionCheck,requestVisibility} from '@/lib/request-delegation';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getAllRequests, saveRequest, getRequestById } from '../store';
@@ -7,7 +8,9 @@ export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
   const data = await getAllRequests();
-  return NextResponse.json(data.filter(row=>canAccessDepartmentRequest({...auth.user,username:auth.username},row)));
+  const actor={...auth.user,username:auth.username};
+  const canSee=await requestVisibility(actor);
+  return NextResponse.json(data.filter(row=>canSee(row)));
 }
 
 export async function POST(req: NextRequest) {
@@ -23,8 +26,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Missing id' }, { status: 400 });
     }
     const existing=await getRequestById(id);const actor={...auth.user,username:auth.username};
-    if(existing&&!canAccessDepartmentRequest(actor,existing))return NextResponse.json({error:'Request access denied.'},{status:403});
+    if(existing&&!(await canSeeRequest(actor,existing)))return NextResponse.json({error:'Request access denied.'},{status:403});
     const denial=requestIdentityDenial(actor,body,existing);if(denial)return NextResponse.json({error:denial},{status:403});
+    // Updating an existing request through this endpoint must pass the same
+    // decision rules as PUT /api/sync/requests/[id] (it used to skip them).
+    if(existing){const decision=await requestDecisionCheck(actor,body,existing);if(decision.denial)return NextResponse.json({error:decision.denial},{status:403});
+      if(decision.onBehalfOf)body.lastDecisionOnBehalfOf={by:auth.username,for:decision.onBehalfOf,at:new Date().toISOString()};}
     await saveRequest(id, body);
     return NextResponse.json({ ok: true });
   } catch {

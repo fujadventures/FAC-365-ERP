@@ -1,0 +1,27 @@
+/* Shared approval dialogs (B4). Brand tokens only; same dialog anatomy as the rest of the ERP. */
+.scrim { position: fixed; inset: 0; z-index: 4000; background: rgba(60, 54, 37, .42); display: grid; place-items: center; padding: 24px; }
+.box { width: min(560px, 100%); max-height: calc(100vh - 48px); overflow: auto; background: #fff; border-radius: 20px; border: 1px solid #E6E2D6; box-shadow: 0 24px 60px rgba(60, 54, 37, .22); padding: 24px 24px 20px; font-family: inherit; color: #3C3625; }
+.box h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.lede { margin: 0 0 18px; font-size: 14px; line-height: 1.55; color: #5A5750; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 13px; font-weight: 600; color: #3C3625; }
+.field input, .field select { width: 100%; box-sizing: border-box; height: 40px; border: 1px solid #DAD7CB; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; color: #3C3625; background: #fff; }
+.field input:focus-visible, .field select:focus-visible, .btn:focus-visible, .link:focus-visible { outline: 2px solid #005172; outline-offset: 2px; }
+.hint { font-size: 12px; color: #5A5750; line-height: 1.45; }
+.status { border-radius: 14px; background: #F7F6F2; border: 1px solid #E6E2D6; padding: 12px 14px; margin-bottom: 16px; font-size: 14px; line-height: 1.5; }
+.status strong { font-weight: 700; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.row + .row { border-top: 1px solid #E6E2D6; }
+.error { background: #FBEDEA; color: #8A2318; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+.ok { background: #EEF0E4; color: #4B471A; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
+.foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.btn { min-height: 40px; border-radius: 999px; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border: 1px solid #DAD7CB; background: #fff; color: #3C3625; }
+.primary { background: #A85622; border-color: #A85622; color: #fff; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.link { background: none; border: 0; color: #005172; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 0; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 14px; }
+.limit { display: grid; grid-template-columns: 1.2fr 1fr 1.2fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.limit .field { margin-bottom: 0; }
+.section { font-size: 14px; font-weight: 700; margin: 6px 0 10px; }
+@media (max-width: 560px) { .grid2, .limit { grid-template-columns: 1fr; } }

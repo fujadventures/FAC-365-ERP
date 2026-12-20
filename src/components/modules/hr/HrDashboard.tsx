@@ -36,8 +36,8 @@ type Props = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-const PALETTE = ['#004D72', '#A75623', '#4A4A33', '#5E5555', '#4C7C95'];
-const DONUT = ['#004D72', '#A75623', '#4A4A33', '#D3D1C5'];
+const PALETTE = ['#005172', '#A85622', '#4B471A', '#5A5750', '#4D7C96'];
+const DONUT = ['#005172', '#A85622', '#4B471A', '#DAD7CB'];
 const band = (p: number) => (p >= 95 ? 5 : p >= 92 ? 4 : p >= 89 ? 3 : p >= 80 ? 2 : 1);
 const hash = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 const tone = (name: string) => PALETTE[hash(name) % PALETTE.length];
@@ -120,16 +120,16 @@ function HeadcountChart({ rows }: { rows: { month: string; count: number }[] }) 
         </g>
       ))}
       {rows.map((r, i) => <text key={r.month} x={x(i)} y={262} textAnchor="middle" className="ax">{MONTHS[Number(r.month.slice(5, 7)) - 1]}</text>)}
-      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#004D72" stopOpacity=".28" /><stop offset="1" stopColor="#004D72" stopOpacity="0" /></linearGradient></defs>
+      <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#005172" stopOpacity=".28" /><stop offset="1" stopColor="#005172" stopOpacity="0" /></linearGradient></defs>
       <path d={area} fill={`url(#${gid})`} />
-      <path d={line} fill="none" stroke="#004D72" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      {rows.map((r, i) => <circle key={r.month} cx={x(i)} cy={y(r.count)} r="3.6" fill="#fff" stroke="#004D72" strokeWidth="2" />)}
+      <path d={line} fill="none" stroke="#005172" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      {rows.map((r, i) => <circle key={r.month} cx={x(i)} cy={y(r.count)} r="3.6" fill="#fff" stroke="#005172" strokeWidth="2" />)}
       <line x1={ax} x2={ax} y1={ay} y2={B} className="tipl" />
-      <circle cx={ax} cy={ay} r="6" fill="#004D72" stroke="#fff" strokeWidth="3" />
+      <circle cx={ax} cy={ay} r="6" fill="#005172" stroke="#fff" strokeWidth="3" />
       <g className="tip" aria-hidden="true">
         <rect className="bx" x={bx} y={by} width="150" height="46" rx="10" />
         <text x={bx + 12} y={by + 19} className="tt">{FULL[Number(rows[a].month.slice(5, 7)) - 1]} {rows[a].month.slice(0, 4)}</text>
-        <rect x={bx + 12} y={by + 26} width="3" height="12" rx="1.5" fill="#004D72" />
+        <rect x={bx + 12} y={by + 26} width="3" height="12" rx="1.5" fill="#005172" />
         <text x={bx + 21} y={by + 36} className="tv">Headcount</text>
         <text x={bx + 138} y={by + 36} textAnchor="end" className="tv b">{rows[a].count}</text>
       </g>
@@ -148,7 +148,7 @@ function Donut({ rows, total }: { rows: { label: string; count: number }[]; tota
   return (
     <div className="split">
       <svg className="dn" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label={`Active employees by department, ${total} in total`} style={{ flex: 'none' }}>
-        <circle cx="80" cy="80" r="69" fill="none" stroke="#EFEDE6" strokeWidth="22" />
+        <circle cx="80" cy="80" r="69" fill="none" stroke="#EEEDE6" strokeWidth="22" />
         {rows.map((r, i) => {
           const len = (r.count / total) * C;
           const seg = <circle key={r.label} cx="80" cy="80" r="69" fill="none" stroke={DONUT[i % DONUT.length]} strokeWidth="22"
@@ -172,7 +172,7 @@ function Ring({ pct, color }: { pct: number; color: string }) {
   const C = 2 * Math.PI * 20;
   return (
     <svg className="rg" width="46" height="46" viewBox="0 0 46 46" role="img" aria-label={`${pct}%`}>
-      <circle cx="50%" cy="50%" r="20" fill="none" stroke="#EFEDE6" strokeWidth="6" />
+      <circle cx="50%" cy="50%" r="20" fill="none" stroke="#EEEDE6" strokeWidth="6" />
       <circle cx="50%" cy="50%" r="20" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(pct / 100) * C} ${C}`} transform="rotate(-90 23 23)" />
       <text x="50%" y="27.2" textAnchor="middle" style={{ fontSize: 12, fontWeight: 700, fill: 'var(--ink)' }}>{pct}%</text>
     </svg>
@@ -323,7 +323,7 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
         <div className="pn act">
           <div className="ah">
             <strong>Needs my action</strong>
-            <small>{plural(actions.length, 'item')} waiting for you</small>
+            <small>{`${plural(actions.length, 'item')} waiting for you`}</small>
             <Link label="All my tasks" onClick={() => onOpen('approvals')} />
           </div>
           <div className="grid">
@@ -371,11 +371,11 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
                 ))}
               </div>
               <div className="lg" style={{ marginTop: 14 }}>
-                <span><i style={{ '--c': '#004D72' } as React.CSSProperties} />95%+</span>
-                <span><i style={{ '--c': '#3C7A9A' } as React.CSSProperties} />92–94%</span>
-                <span><i style={{ '--c': '#A9C4D2' } as React.CSSProperties} />89–91%</span>
-                <span><i style={{ '--c': '#E2C6AE' } as React.CSSProperties} />80–88%</span>
-                <span><i style={{ '--c': '#A75623' } as React.CSSProperties} />Under 80%</span>
+                <span><i style={{ '--c': '#005172' } as React.CSSProperties} />95%+</span>
+                <span><i style={{ '--c': '#3D7A9B' } as React.CSSProperties} />92–94%</span>
+                <span><i style={{ '--c': '#AAC4D3' } as React.CSSProperties} />89–91%</span>
+                <span><i style={{ '--c': '#E6C4B2' } as React.CSSProperties} />80–88%</span>
+                <span><i style={{ '--c': '#A85622' } as React.CSSProperties} />Under 80%</span>
               </div>
             </>
           ) : <Empty text={dept ? `No attendance recorded for ${dept} in the last 6 weeks.` : 'No attendance recorded in the last 6 weeks.'} />}
@@ -384,7 +384,7 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
         <Panel {...panelProps('headcount')} title="Headcount" sub="Employees at month end" icon={<TrendingUp size={18} />} action={<span className="flt">Last 12 months</span>}>
           {hasHeadcount ? (
             <>
-              <div className="lg"><span><i className="ln" style={{ '--c': '#004D72' } as React.CSSProperties} />Headcount</span></div>
+              <div className="lg"><span><i className="ln" style={{ '--c': '#005172' } as React.CSSProperties} />Headcount</span></div>
               <HeadcountChart rows={headcount} />
             </>
           ) : <Empty text="No join dates recorded." />}
@@ -401,7 +401,7 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
             <div className="rgs">
               {leaveTaken.slice(0, 4).map((r, i) => (
                 <div className="rgc" key={r.type}>
-                  <Ring pct={Math.round((r.days / Math.max(1, leaveTotal)) * 100)} color={i % 2 ? '#A75623' : '#004D72'} />
+                  <Ring pct={Math.round((r.days / Math.max(1, leaveTotal)) * 100)} color={i % 2 ? '#A85622' : '#005172'} />
                   <div style={{ minWidth: 0 }}><strong title={r.type}>{shortLeave(r.type)}</strong><span>{plural(r.days, 'day')}</span></div>
                 </div>
               ))}
@@ -456,12 +456,12 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
               <>
                 <div className="big">{aed(budget.spent)} <small>spent of {aed(budget.approved)} approved</small></div>
                 <div className="bar" role="img" aria-label={`${Math.round(spentPct)}% spent, ${Math.round(commitPct)}% committed`}>
-                  <i style={{ width: `${spentPct}%`, background: '#004D72' }} />
-                  <i style={{ width: `${commitPct}%`, background: '#A9C4D2' }} />
+                  <i style={{ width: `${spentPct}%`, background: '#005172' }} />
+                  <i style={{ width: `${commitPct}%`, background: '#AAC4D3' }} />
                 </div>
                 <div className="k">
-                  <div><small><i style={{ background: '#004D72' }} />Spent</small><b>{Math.round(spentPct)}%</b></div>
-                  <div><small><i style={{ background: '#A9C4D2' }} />Committed</small><b>{aed(budget.committed)}</b></div>
+                  <div><small><i style={{ background: '#005172' }} />Spent</small><b>{Math.round(spentPct)}%</b></div>
+                  <div><small><i style={{ background: '#AAC4D3' }} />Committed</small><b>{aed(budget.committed)}</b></div>
                   <div><small><i style={{ background: '#ECEAE2' }} />Available</small><b style={{ color: available < 0 ? 'var(--crit)' : 'inherit' }}>{aed(available)}</b></div>
                 </div>
                 <div className="ft">
@@ -480,7 +480,7 @@ export default function HrDashboard({ employees, attendance, leaves, serviceRequ
 
         <Panel {...panelProps('duty')} className="td" title="Team on duty today" sub={`All staff · ${active.length}`} icon={<Users size={18} />} action={<Link label="Roster" onClick={() => onOpen('attendance')} />}>
           {duty.length ? duty.map(g => {
-            const color = { present: '#4A4A33', late: '#A75623', halfDay: '#004D72', onLeave: '#A75623', absent: '#8E2A1F' }[g.key];
+            const color = { present: '#4B471A', late: '#A85622', halfDay: '#005172', onLeave: '#C6BC89', absent: '#8E2A22' }[g.key];
             return (
               <div className="grp" key={g.key}>
                 <div className="gl2"><b style={{ color }}>{g.people.length}</b><small>{g.label}</small></div>

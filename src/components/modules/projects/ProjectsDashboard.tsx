@@ -34,11 +34,11 @@ type Props = {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const BAR: Record<Tone, { fill: string; track: string }> = {
-  cr: { fill: '#8E2A1F', track: 'rgba(142,42,31,.14)' },
-  at: { fill: '#A75623', track: 'rgba(167,86,35,.16)' },
-  ok: { fill: '#004D72', track: 'rgba(0,77,114,.14)' },
-  in: { fill: '#5E5555', track: '#EFEDE6' },
-  nu: { fill: '#5E5555', track: '#EFEDE6' },
+  cr: { fill: '#8E2A22', track: 'rgba(142,42,34,.14)' },
+  at: { fill: '#A85622', track: 'rgba(168,86,34,.16)' },
+  ok: { fill: '#005172', track: 'rgba(0,81,114,.14)' },
+  in: { fill: '#5A5750', track: '#EEEDE6' },
+  nu: { fill: '#5A5750', track: '#EEEDE6' },
 };
 const PANELS_KEY = 'fac_projects_dashboard_hidden_v1';
 const shortDate = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
@@ -71,12 +71,12 @@ function WeeklyChart({ rows }: { rows: ReturnType<typeof tasksByDueWeek> }) {
       {rows.map((r, i) => (
         <g key={r.from}>
           <text x={cx(i)} y={232} textAnchor="middle" className="ax">{r.label}</text>
-          <path d={bar(cx(i) - bw - 2, r.due)} fill="#A9C4D2" />
-          <path d={bar(cx(i) + 2, r.done)} fill="#004D72" />
+          <path d={bar(cx(i) - bw - 2, r.due)} fill="#AAC4D3" />
+          <path d={bar(cx(i) + 2, r.done)} fill="#005172" />
         </g>
       ))}
-      <path d={line} fill="none" stroke="#A75623" strokeWidth="2.4" strokeLinejoin="round" />
-      {rows.map((r, i) => <circle key={r.from} cx={cx(i)} cy={y(r.overdue)} r="4" fill="#fff" stroke="#A75623" strokeWidth="2.2" />)}
+      <path d={line} fill="none" stroke="#A85622" strokeWidth="2.4" strokeLinejoin="round" />
+      {rows.map((r, i) => <circle key={r.from} cx={cx(i)} cy={y(r.overdue)} r="4" fill="#fff" stroke="#A85622" strokeWidth="2.2" />)}
       {rows.map((r, i) => (
         <rect key={r.from} x={L + gw * i} y={T} width={gw} height={B - T} fill="transparent">
           <title>{`${r.label} (${shortDate(r.from)} – ${shortDate(r.to)}): ${r.due} due, ${r.done} done, ${r.overdue} overdue`}</title>
@@ -171,7 +171,7 @@ export default function ProjectsDashboard({ projects, tasks, milestones, budgets
         <div className="pn act">
           <div className="ah">
             <strong>Needs my action</strong>
-            <small>{plural(actions.length, 'item')} waiting for you</small>
+            <small>{`${plural(actions.length, 'item')} waiting for you`}</small>
             <Link label="All my tasks" onClick={() => onOpen('approvals')} />
           </div>
           <div className="grid">
@@ -225,9 +225,9 @@ export default function ProjectsDashboard({ projects, tasks, milestones, budgets
           {weekly.some(w => w.due) ? (
             <>
               <div className="lg">
-                <span><i className="sq" style={{ '--c': '#004D72' } as React.CSSProperties} />Done</span>
-                <span><i className="sq" style={{ '--c': '#A9C4D2' } as React.CSSProperties} />Due</span>
-                <span><i className="ln" style={{ '--c': '#A75623' } as React.CSSProperties} />Overdue</span>
+                <span><i className="sq" style={{ '--c': '#005172' } as React.CSSProperties} />Done</span>
+                <span><i className="sq" style={{ '--c': '#AAC4D3' } as React.CSSProperties} />Due</span>
+                <span><i className="ln" style={{ '--c': '#A85622' } as React.CSSProperties} />Overdue</span>
               </div>
               <WeeklyChart rows={weekly} />
             </>
@@ -280,12 +280,12 @@ export default function ProjectsDashboard({ projects, tasks, milestones, budgets
               <>
                 <div className="big">{aed(budget.spent)} <small>spent of {aed(budget.approved)} approved</small></div>
                 <div className="bar" role="img" aria-label={`${Math.round(spentPct)}% spent, ${Math.round(commitPct)}% committed`}>
-                  <i style={{ width: `${spentPct}%`, background: '#004D72' }} />
-                  <i style={{ width: `${commitPct}%`, background: '#A9C4D2' }} />
+                  <i style={{ width: `${spentPct}%`, background: '#005172' }} />
+                  <i style={{ width: `${commitPct}%`, background: '#AAC4D3' }} />
                 </div>
                 <div className="k">
-                  <div><small><i style={{ background: '#004D72' }} />Spent</small><b>{Math.round(spentPct)}%</b></div>
-                  <div><small><i style={{ background: '#A9C4D2' }} />Committed</small><b>{deptBudget ? aed(budget.committed) : '—'}</b></div>
+                  <div><small><i style={{ background: '#005172' }} />Spent</small><b>{Math.round(spentPct)}%</b></div>
+                  <div><small><i style={{ background: '#AAC4D3' }} />Committed</small><b>{deptBudget ? aed(budget.committed) : '—'}</b></div>
                   <div><small><i style={{ background: '#ECEAE2' }} />Available</small><b style={{ color: available < 0 ? 'var(--crit)' : 'inherit' }}>{aed(available)}</b></div>
                 </div>
                 <div className="ft">

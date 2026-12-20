@@ -17,7 +17,7 @@ export default function NotificationsView({ datasets }: { datasets: Sh.TrainingD
 
   return (
     <div>
-      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Notifications</h2></Sh.Toolbar>
+      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Notifications</h2></Sh.Toolbar>
       <form onSubmit={add} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
         <Sh.Field label="Recipient ID"><input className="form-input" value={form.recipientId} onChange={e => setForm({ ...form, recipientId: e.target.value })} /></Sh.Field>
         <Sh.Field label="Recipient Type"><select className="form-select" value={form.recipientType} onChange={e => setForm({ ...form, recipientType: e.target.value })}><option>Student</option><option>Trainer</option><option>Admin</option><option>All</option></select></Sh.Field>

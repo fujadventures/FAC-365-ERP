@@ -276,17 +276,17 @@ export function nationalityGroup(nationality: string): NationalityGroup {
 /* ─── Status colors ─── */
 export const statusColor = (s: string): string => {
   const m: Record<string, string> = {
-    Active: '#0D9488', Published: '#2563EB', 'Enrollment Open': '#0D9488', 'Fully Booked': '#D97706',
-    'In Progress': '#7C3AED', Completed: '#1A6B4A', Archived: '#6B7280', Draft: '#9CA3AF',
-    Cancelled: '#B83030', Revoked: '#B83030', Approved: '#0D9488', Submitted: '#2563EB',
-    'Changes Requested': '#D97706', Rejected: '#B83030', Paid: '#0D9488', Partial: '#D97706',
-    Unpaid: '#B83030', Present: '#0D9488', Absent: '#B83030', Late: '#D97706', Excused: '#6B7280',
-    Achieved: '#0D9488', 'In Progress2': '#7C3AED', Pass: '#0D9488', Fail: '#B83030',
-    Distinction: '#7C3AED', Merit: '#2563EB',
+    Active: '#3A89B3', Published: '#005172', 'Enrollment Open': '#A85622', 'Fully Booked': '#D97639',
+    'In Progress': '#2578A0', Completed: '#1F6E43', Archived: '#767266', Draft: '#A7A296',
+    Cancelled: '#B83128', Revoked: '#005172', Approved: '#3A89B3', Submitted: '#A85622',
+    'Changes Requested': '#D97639', Rejected: '#B83128', Paid: '#3A89B3', Partial: '#005172',
+    Unpaid: '#B83128', Present: '#3A89B3', Absent: '#005172', Late: '#D97639', Excused: '#767266',
+    Achieved: '#3A89B3', 'In Progress2': '#005172', Pass: '#A85622', Fail: '#B83128',
+    Distinction: '#2578A0', Merit: '#2779A2',
   };
-  return m[s] || '#6B7280';
+  return m[s] || '#767266';
 };
-export const priorityColor = (p: string): string => ({ Low: '#6B7280', Medium: '#2563EB', High: '#D97706', Critical: '#B83030' }[p] || '#6B7280');
+export const priorityColor = (p: string): string => ({ Low: '#767266', Medium: '#2779A2', High: '#D97639', Critical: '#B83128' }[p] || '#005172');
 
 /* ─── AdventureSkill (legacy) ─── */
 export interface AdventureSkill {

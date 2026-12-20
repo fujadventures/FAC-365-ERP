@@ -1,9 +1,9 @@
 const BRAND = '#005172';
-const BG = '#f4f6f9';
+const BG = '#f7f6f2';
 const CARD_BG = '#ffffff';
-const TEXT = '#1a1a2e';
-const MUTED = '#6b7280';
-const BORDER = '#e5e7eb';
+const TEXT = '#221c0c';
+const MUTED = '#767266';
+const BORDER = '#e8e7e3';
 const LIGHT_BRAND = '#e8f0f4';
 
 function wrap(body: string): string {
@@ -14,37 +14,37 @@ function wrap(body: string): string {
   body { font-family: 'Segoe UI', Arial, sans-serif; background: ${BG}; padding: 0; }
   .outer { background: ${BG}; padding: 24px 12px; }
   .container { max-width: 600px; margin: 0 auto; }
-  .header { background: linear-gradient(135deg, ${BRAND}, #003d5c); padding: 28px 28px 20px; border-radius: 10px 10px 0 0; }
+  .header { background: linear-gradient(135deg, ${BRAND}, #023e58); padding: 28px 28px 20px; border-radius: 10px 10px 0 0; }
   .header .logo { display: flex; align-items: center; gap: 12px; }
   .header .logo-icon { width: 42px; height: 42px; background: rgba(255,255,255,0.15); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #fff; font-weight: 700; }
-  .header .logo-text { color: #fff; font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
-  .header .logo-sub { color: #8bb8cc; font-size: 11px; margin-top: 2px; text-transform: uppercase; letter-spacing: 1px; }
+  .header .logo-text { color: #fff; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+  .header .logo-sub { color: #8eb7cf; font-size: 12px; margin-top: 2px; text-transform: uppercase; letter-spacing: 1px; }
   .header .badge-wrapper { margin-top: 12px; }
   .body { background: ${CARD_BG}; padding: 28px; }
-  .body h2 { font-size: 18px; color: ${TEXT}; margin-bottom: 16px; font-weight: 700; }
+  .body h2 { font-size: 20px; color: ${TEXT}; margin-bottom: 16px; font-weight: 700; }
   .body p { font-size: 14px; color: ${TEXT}; line-height: 1.6; margin-bottom: 12px; }
   .details { background: ${BG}; border-radius: 8px; padding: 16px 20px; margin: 16px 0; }
-  .details table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .details table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .details td { padding: 8px 0; border-bottom: 1px solid ${BORDER}; }
-  .details td:first-child { color: ${MUTED}; font-weight: 600; width: 120px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .details td:first-child { color: ${MUTED}; font-weight: 600; width: 120px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
   .details td:last-child { color: ${TEXT}; }
   .details tr:last-child td { border-bottom: none; }
-  .badge { display: inline-block; padding: 3px 12px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-  .badge-green { background: #dcfce7; color: #166534; }
-  .badge-red { background: #fee2e2; color: #b83030; }
-  .badge-gold { background: #fef3c7; color: #92400e; }
-  .badge-blue { background: #dbeafe; color: #1e40af; }
-  .badge-gray { background: #f3f4f6; color: #4b5563; }
-  .badge-purple { background: #f3e8ff; color: #6b21a8; }
+  .badge { display: inline-block; padding: 3px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+  .badge-green { background: #ddfce6; color: #1F6E43; }
+  .badge-red { background: #fee3de; color: #b83128; }
+  .badge-gold { background: #fcf4c7; color: #914103; }
+  .badge-blue { background: #d5edfb; color: #005172; }
+  .badge-gray { background: #f5f4f0; color: #465761; }
+  .badge-purple { background: #fee8dd; color: #813b08; }
   .btn { display: inline-block; padding: 12px 28px; background: ${BRAND}; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 16px 0; }
-  .btn:hover { background: #003d5c; }
+  .btn:hover { background: #023e58; }
   .btn-block { text-align: center; }
   .divider { border: none; border-top: 1px solid ${BORDER}; margin: 20px 0; }
   .card { background: ${LIGHT_BRAND}; border-radius: 8px; padding: 16px 20px; margin: 16px 0; border-left: 4px solid ${BRAND}; }
-  .card p { font-size: 13px; margin-bottom: 0; }
-  .footer { text-align: center; padding: 20px 28px; font-size: 11px; color: ${MUTED}; background: ${CARD_BG}; border-top: 1px solid ${BORDER}; border-radius: 0 0 10px 10px; }
+  .card p { font-size: 14px; margin-bottom: 0; }
+  .footer { text-align: center; padding: 20px 28px; font-size: 12px; color: ${MUTED}; background: ${CARD_BG}; border-top: 1px solid ${BORDER}; border-radius: 0 0 10px 10px; }
   .footer a { color: ${BRAND}; text-decoration: none; }
-  .category-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: ${MUTED}; margin-bottom: 4px; }
+  .category-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: ${MUTED}; margin-bottom: 4px; }
 </style></head><body><div class="outer"><div class="container">
   <div class="header">
     <div class="logo">
@@ -101,7 +101,7 @@ export function requestSubmitted(empName: string, reqId: string, reqType: string
       { label: 'Submission Date', value: date },
       { label: 'Status', value: statusBadge(status) },
     ])}
-    <p style="font-size:13px;color:${MUTED}">You will receive another notification once your request has been reviewed.</p>
+    <p style="font-size:14px;color:${MUTED}">You will receive another notification once your request has been reviewed.</p>
     ${btn('View Request', `#/requests/${reqId}`)}
   `);
 }
@@ -121,7 +121,7 @@ export function managerApprovalRequired(mgrName: string, empName: string, empDep
       { label: 'Request Type', value: reqType },
       { label: 'Request ID', value: reqId },
       { label: 'Submitted On', value: date },
-      { label: 'Action Required', value: '<span style="color:#b83030;font-weight:600">Approve or Reject</span>' },
+      { label: 'Action Required', value: '<span style="color:#b83128;font-weight:600">Approve or Reject</span>' },
     ])}
     ${infoCard('Please log in to the ERP system to review the request details and approve or reject it.')}
     ${btn('Review & Approve', `#/requests/${reqId}`)}
@@ -136,7 +136,7 @@ export function requestApproved(empName: string, reqId: string, reqType: string,
     <p class="category-label">Request Update</p>
     <h2>Request Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Good news! Your request has been <strong style="color:#166534">approved</strong>.</p>
+    <p>Good news! Your request has been <strong style="color:#1F6E43">approved</strong>.</p>
     ${detailTable([
       { label: 'Request ID', value: reqId },
       { label: 'Request Type', value: reqType },
@@ -157,7 +157,7 @@ export function requestRejected(empName: string, reqId: string, reqType: string,
     <p class="category-label">Request Update</p>
     <h2>Request Not Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your request has been reviewed and was <strong style="color:#b83030">not approved</strong>.</p>
+    <p>Your request has been reviewed and was <strong style="color:#b83128">not approved</strong>.</p>
     ${detailTable([
       { label: 'Request ID', value: reqId },
       { label: 'Request Type', value: reqType },
@@ -165,7 +165,7 @@ export function requestRejected(empName: string, reqId: string, reqType: string,
       { label: 'Status', value: statusBadge('Rejected') },
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
-    <p style="font-size:13px;color:${MUTED}">You may submit a new request after addressing the comments above, if applicable.</p>
+    <p style="font-size:14px;color:${MUTED}">You may submit a new request after addressing the comments above, if applicable.</p>
     ${btn('View Details', `#/requests/${reqId}`)}
   `);
 }
@@ -178,7 +178,7 @@ export function requestCompleted(empName: string, reqId: string, reqType: string
     <p class="category-label">Request Update</p>
     <h2>Request Completed</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>The requested work has been marked as <strong style="color:#166534">completed</strong>.</p>
+    <p>The requested work has been marked as <strong style="color:#1F6E43">completed</strong>.</p>
     ${detailTable([
       { label: 'Request ID', value: reqId },
       { label: 'Request Type', value: reqType },
@@ -186,7 +186,7 @@ export function requestCompleted(empName: string, reqId: string, reqType: string
       { label: 'Completion Date', value: date },
       { label: 'Status', value: statusBadge('Completed') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">If you have any questions about the completed work, please contact the relevant department.</p>
+    <p style="font-size:14px;color:${MUTED}">If you have any questions about the completed work, please contact the relevant department.</p>
     ${btn('View Details', `#/requests/${reqId}`)}
   `);
 }
@@ -227,7 +227,7 @@ export function itTicketCreated(empName: string, ticketNo: string, priority: str
       { label: 'Assigned Engineer', value: assignedEngineer || 'Unassigned' },
       { label: 'Status', value: statusBadge(status) },
     ])}
-    <p style="font-size:13px;color:${MUTED}">The IT team will work on your ticket. You will receive updates as progress is made.</p>
+    <p style="font-size:14px;color:${MUTED}">The IT team will work on your ticket. You will receive updates as progress is made.</p>
     ${btn('View Ticket', `#/it/tickets/${ticketNo}`)}
   `);
 }
@@ -259,14 +259,14 @@ export function itTicketResolved(empName: string, ticketNo: string, resolution: 
     <p class="category-label">IT Support</p>
     <h2>Ticket Resolved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your IT support ticket has been marked as <strong style="color:#166534">resolved</strong>.</p>
+    <p>Your IT support ticket has been marked as <strong style="color:#1F6E43">resolved</strong>.</p>
     ${detailTable([
       { label: 'Ticket Number', value: ticketNo },
       { label: 'Resolved By', value: resolvedBy },
       { label: 'Status', value: statusBadge('Resolved') },
     ])}
     ${resolution ? infoCard(`Resolution: ${resolution}`) : ''}
-    <p style="font-size:13px;color:${MUTED}">If your issue is not fully resolved, please reply to reopen the ticket.</p>
+    <p style="font-size:14px;color:${MUTED}">If your issue is not fully resolved, please reply to reopen the ticket.</p>
     ${btn('View Ticket', `#/it/tickets/${ticketNo}`)}
   `);
 }
@@ -286,7 +286,7 @@ export function systemMaintenance(empName: string, startTime: string, endTime: s
       { label: 'Impact', value: impact },
     ])}
     ${details ? infoCard(details) : ''}
-    <p style="font-size:13px;color:#b83030;font-weight:600">The ERP system may be unavailable during this period. Please save your work before the maintenance window.</p>
+    <p style="font-size:14px;color:#b83128;font-weight:600">The ERP system may be unavailable during this period. Please save your work before the maintenance window.</p>
     ${btn('View Schedule', `#/notifications`)}
   `);
 }
@@ -299,7 +299,7 @@ export function leaveApproved(empName: string, leaveType: string, startDate: str
     <p class="category-label">HR &mdash; Leave</p>
     <h2>Leave Request Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your leave request has been <strong style="color:#166534">approved</strong>.</p>
+    <p>Your leave request has been <strong style="color:#1F6E43">approved</strong>.</p>
     ${detailTable([
       { label: 'Leave Type', value: leaveType },
       { label: 'Start Date', value: startDate },
@@ -320,14 +320,14 @@ export function leaveCancelled(empName: string, leaveType: string, startDate: st
     <p class="category-label">HR &mdash; Leave</p>
     <h2>Leave Request Cancelled</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your leave request has been <strong style="color:#b83030">cancelled</strong>.</p>
+    <p>Your leave request has been <strong style="color:#b83128">cancelled</strong>.</p>
     ${detailTable([
       { label: 'Leave Type', value: leaveType },
       { label: 'Start Date', value: startDate },
       { label: 'End Date', value: endDate },
       { label: 'Status', value: statusBadge('Cancelled') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">If you believe this was done in error, please contact your manager or HR.</p>
+    <p style="font-size:14px;color:${MUTED}">If you believe this was done in error, please contact your manager or HR.</p>
     ${btn('View Details', `#/hr/leave`)}
   `);
 }
@@ -348,7 +348,7 @@ export function attendanceNotification(empName: string, notificationType: string
       { label: 'Type', value: notificationType },
       { label: 'Date', value: date },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Please log in to the ERP system to view details or submit a justification.</p>
+    <p style="font-size:14px;color:${MUTED}">Please log in to the ERP system to view details or submit a justification.</p>
     ${btn('View Attendance', `#/hr/attendance`)}
   `);
 }
@@ -395,7 +395,7 @@ export function probationConfirmation(empName: string, dept: string, joinDate: s
 // 16. Document Expiry
 // ──────────────────────────────────────────────────────────
 export function documentExpiry(empName: string, docName: string, expiryDate: string, daysLeft: number): string {
-  const color = daysLeft <= 7 ? '#b83030' : daysLeft <= 30 ? '#92400e' : '#1e40af';
+  const color = daysLeft <= 7 ? '#b83128' : daysLeft <= 30 ? '#914103' : '#005172';
   const urgency = daysLeft <= 7 ? 'Immediate action required' : daysLeft <= 30 ? 'Action needed soon' : 'Upcoming expiry';
   return wrap(`
     <p class="category-label">HR &mdash; Documents</p>
@@ -405,7 +405,7 @@ export function documentExpiry(empName: string, docName: string, expiryDate: str
     ${detailTable([
       { label: 'Document', value: docName },
       { label: 'Expiry Date', value: expiryDate },
-      { label: 'Days Remaining', value: `<span style="color:${color};font-weight:700;font-size:15px">${daysLeft}</span>` },
+      { label: 'Days Remaining', value: `<span style="color:${color};font-weight:700;font-size:16px">${daysLeft}</span>` },
       { label: 'Urgency', value: daysLeft <= 7 ? statusBadge('Overdue') : daysLeft <= 30 ? statusBadge('Pending') : statusBadge('Info') },
     ])}
     ${btn('View Documents', `#/hr/documents`)}
@@ -424,9 +424,9 @@ export function passwordReset(empName: string, username: string, code: string, e
     <div style="text-align:center;margin:24px 0">
       <div style="display:inline-block;background:${LIGHT_BRAND};padding:16px 36px;border-radius:10px;font-size:28px;font-weight:700;letter-spacing:8px;color:${BRAND};font-family:monospace">${code}</div>
     </div>
-    <p style="font-size:13px;color:${MUTED};text-align:center">Enter this verification code in the ERP system. It expires in <strong>${expiryMinutes} minutes</strong>.</p>
+    <p style="font-size:14px;color:${MUTED};text-align:center">Enter this verification code in the ERP system. It expires in <strong>${expiryMinutes} minutes</strong>.</p>
     <div class="divider"></div>
-    <p style="font-size:13px;color:#b83030;font-weight:600">If you did not request a password reset, please contact IT immediately at it@fujairahadventures.ae.</p>
+    <p style="font-size:14px;color:#b83128;font-weight:600">If you did not request a password reset, please contact IT immediately at it@fujairahadventures.ae.</p>
   `);
 }
 
@@ -434,7 +434,7 @@ export function passwordReset(empName: string, username: string, code: string, e
 // 18. Announcement
 // ──────────────────────────────────────────────────────────
 export function announcement(title: string, bodyText: string, category: string, date: string, priority?: string): string {
-  const priorityColor = priority === 'High' ? '#b83030' : priority === 'Medium' ? '#92400e' : MUTED;
+  const priorityColor = priority === 'High' ? '#b83128' : priority === 'Medium' ? '#914103' : MUTED;
   return wrap(`
     <p class="category-label">${category}</p>
     <h2>${title}</h2>
@@ -444,7 +444,7 @@ export function announcement(title: string, bodyText: string, category: string, 
       { label: 'Posted', value: date },
       { label: 'Category', value: category },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Please check the ERP portal for more information.</p>
+    <p style="font-size:14px;color:${MUTED}">Please check the ERP portal for more information.</p>
     ${btn('View Full Announcement', `#/notifications`)}
   `);
 }
@@ -470,7 +470,7 @@ export function purchaseRequestStage(empName: string, reqId: string, stage: stri
       { label: 'Status', value: statusBadge(stage) },
     ])}
     ${stageDescription ? infoCard(stageDescription) : ''}
-    <p style="font-size:13px;color:${MUTED}">You will be notified at each stage of the procurement process.</p>
+    <p style="font-size:14px;color:${MUTED}">You will be notified at each stage of the procurement process.</p>
     ${btn('Track Purchase Request', `#/finance/purchases/${reqId}`)}
   `);
 }
@@ -503,7 +503,7 @@ export function paymentApproved(empName: string, refId: string, refType: string,
     <p class="category-label">Finance</p>
     <h2>Payment Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your <strong>${refType}</strong> has been <strong style="color:#166534">approved for payment</strong>.</p>
+    <p>Your <strong>${refType}</strong> has been <strong style="color:#1F6E43">approved for payment</strong>.</p>
     ${detailTable([
       { label: 'Reference', value: refId },
       { label: 'Type', value: refType },
@@ -512,7 +512,7 @@ export function paymentApproved(empName: string, refId: string, refType: string,
       { label: 'Date', value: date },
       { label: 'Status', value: statusBadge('Approved') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Payment will be processed according to the standard payment cycle.</p>
+    <p style="font-size:14px;color:${MUTED}">Payment will be processed according to the standard payment cycle.</p>
     ${btn('View Details', `#/finance`)}
   `);
 }
@@ -566,7 +566,7 @@ export function assetRequestApproved(empName: string, requestId: string, assetCa
     <p class="category-label">Asset Management</p>
     <h2>Asset Request Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your asset request has been <strong style="color:#166534">approved</strong>. The asset management team will process the issuance.</p>
+    <p>Your asset request has been <strong style="color:#1F6E43">approved</strong>. The asset management team will process the issuance.</p>
     ${detailTable([
       { label: 'Request ID', value: requestId },
       { label: 'Asset Category', value: assetCat },
@@ -601,7 +601,7 @@ export function assetReturnReminder(empName: string, assetName: string, assetTag
 // 26. Warranty Expiry
 // ──────────────────────────────────────────────────────────
 export function warrantyExpiry(empName: string, assetName: string, assetTag: string, expiryDate: string, daysLeft: number): string {
-  const color = daysLeft <= 30 ? '#b83030' : '#92400e';
+  const color = daysLeft <= 30 ? '#b83128' : '#914103';
   return wrap(`
     <p class="category-label">Asset Management</p>
     <h2 style="color:${color}">Warranty Expiry Alert</h2>
@@ -613,7 +613,7 @@ export function warrantyExpiry(empName: string, assetName: string, assetTag: str
       { label: 'Warranty Expiry', value: expiryDate },
       { label: 'Days Remaining', value: `<span style="color:${color};font-weight:700">${daysLeft}</span>` },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Please arrange for any warranty claims or service contracts before the expiry date.</p>
+    <p style="font-size:14px;color:${MUTED}">Please arrange for any warranty claims or service contracts before the expiry date.</p>
     ${btn('View Asset', `#/assets`)}
   `);
 }
@@ -626,7 +626,7 @@ export function vehicleBookingConfirmed(empName: string, bookingId: string, vehi
     <p class="category-label">Administration &mdash; Vehicles</p>
     <h2>Vehicle Booking Confirmed</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your vehicle booking has been <strong style="color:#166534">confirmed</strong>.</p>
+    <p>Your vehicle booking has been <strong style="color:#1F6E43">confirmed</strong>.</p>
     ${detailTable([
       { label: 'Booking ID', value: bookingId },
       { label: 'Vehicle', value: vehicle },
@@ -648,7 +648,7 @@ export function meetingRoomConfirmed(empName: string, room: string, date: string
     <p class="category-label">Administration &mdash; Meetings</p>
     <h2>Meeting Room Booking Confirmed</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your meeting room booking has been <strong style="color:#166534">confirmed</strong>.</p>
+    <p>Your meeting room booking has been <strong style="color:#1F6E43">confirmed</strong>.</p>
     ${detailTable([
       { label: 'Meeting Title', value: title },
       { label: 'Room', value: room },
@@ -668,7 +668,7 @@ export function visitorApproved(empName: string, visitorName: string, company: s
     <p class="category-label">Administration &mdash; Visitors</p>
     <h2>Visitor Access Approved</h2>
     <p>Dear <strong>${empName}</strong>,</p>
-    <p>Your visitor access request has been <strong style="color:#166534">approved</strong>.</p>
+    <p>Your visitor access request has been <strong style="color:#1F6E43">approved</strong>.</p>
     ${detailTable([
       { label: 'Visitor Name', value: visitorName },
       { label: 'Company', value: company },
@@ -698,8 +698,8 @@ export function loginAlert(name: string, username: string, time: string, dept: s
       ...(ip ? [{ label: 'IP Address', value: ip }] : []),
       ...(device ? [{ label: 'Device', value: device }] : []),
     ])}
-    <div style="background:#fef2f2;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83030">
-      <p style="font-size:13px;color:#b83030;font-weight:600">If this was not you, please contact IT immediately at it@fujairahadventures.ae.</p>
+    <div style="background:#fef2f0;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83128">
+      <p style="font-size:14px;color:#b83128;font-weight:600">If this was not you, please contact IT immediately at it@fujairahadventures.ae.</p>
     </div>
     ${btn('Review Account Activity', `#/profile`)}
   `);
@@ -721,7 +721,7 @@ export function newUserCreated(adminName: string, newUsername: string, newName: 
       { label: 'Department', value: dept },
       { label: 'Status', value: statusBadge('Active') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Please ensure the new user receives their login credentials securely through the standard onboarding process.</p>
+    <p style="font-size:14px;color:${MUTED}">Please ensure the new user receives their login credentials securely through the standard onboarding process.</p>
     ${btn('View User Details', `#/admin/users`)}
   `);
 }
@@ -738,9 +738,9 @@ export function employeeDocumentsExpiring(empName: string, docs: { name: string;
     <p>The following documents require renewal attention.</p>
     <div class="details"><table>
       <tr><td style="width:auto;font-size:12px;text-transform:uppercase;color:${MUTED};font-weight:600">Document</td><td style="width:auto;font-size:12px;text-transform:uppercase;color:${MUTED};font-weight:600">Expiry</td><td style="width:auto;font-size:12px;text-transform:uppercase;color:${MUTED};font-weight:600">Days Left</td></tr>
-      ${docs.map(d => `<tr><td>${d.name}</td><td>${d.expiryDate}</td><td><span style="color:${d.daysLeft <= 7 ? '#b83030' : d.daysLeft <= 30 ? '#92400e' : '#1e40af'};font-weight:700">${d.daysLeft}</span></td></tr>`).join('')}
+      ${docs.map(d => `<tr><td>${d.name}</td><td>${d.expiryDate}</td><td><span style="color:${d.daysLeft <= 7 ? '#b83128' : d.daysLeft <= 30 ? '#914103' : '#005172'};font-weight:700">${d.daysLeft}</span></td></tr>`).join('')}
     </table></div>
-    ${urgentCount > 0 ? `<div style="background:#fef2f2;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83030"><p style="font-size:13px;color:#b83030;font-weight:600">${urgentCount} document(s) require immediate attention.</p></div>` : ''}
+    ${urgentCount > 0 ? `<div style="background:#fef2f0;border-radius:8px;padding:12px 16px;margin:16px 0;border-left:4px solid #b83128"><p style="font-size:14px;color:#b83128;font-weight:600">${urgentCount} document(s) require immediate attention.</p></div>` : ''}
     ${btn('View All Documents', `#/hr/documents`)}
   `);
 }
@@ -794,7 +794,7 @@ export function workReportSubmitted(empName: string, reportNo: string, periodTyp
       { label: 'Submitted At', value: date },
       { label: 'Status', value: statusBadge('Pending Administration Review') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">The report is awaiting review by the Administration Department. Please verify the content and forward it to the assigned Manager.</p>
+    <p style="font-size:14px;color:${MUTED}">The report is awaiting review by the Administration Department. Please verify the content and forward it to the assigned Manager.</p>
     ${btn('Open My Work Reports', '#/my-work-reports')}
   `);
 }
@@ -811,7 +811,7 @@ export function workReportReturned(empName: string, reportNo: string, period: st
       { label: 'Status', value: statusBadge('Returned to Employee') },
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
-    <p style="font-size:13px;color:${MUTED}">Please update the report and resubmit it. Previous review history is preserved.</p>
+    <p style="font-size:14px;color:${MUTED}">Please update the report and resubmit it. Previous review history is preserved.</p>
     ${btn('Open My Work Reports', '#/my-work-reports')}
   `);
 }
@@ -827,7 +827,7 @@ export function workReportForwarded(mgrName: string, empName: string, reportNo: 
       { label: 'Reporting Period', value: period },
       { label: 'Status', value: statusBadge('Pending Manager Approval') },
     ])}
-    <p style="font-size:13px;color:${MUTED}">Please review the report and approve, reject, or return it for revision.</p>
+    <p style="font-size:14px;color:${MUTED}">Please review the report and approve, reject, or return it for revision.</p>
     ${btn('Open My Work Reports', '#/my-work-reports')}
   `);
 }
@@ -862,7 +862,7 @@ export function workReportRejected(empName: string, reportNo: string, period: st
       { label: 'Status', value: statusBadge('Rejected') },
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
-    <p style="font-size:13px;color:${MUTED}">Please contact your Manager or the Administration Department if you believe this was a mistake.</p>
+    <p style="font-size:14px;color:${MUTED}">Please contact your Manager or the Administration Department if you believe this was a mistake.</p>
     ${btn('Open My Work Reports', '#/my-work-reports')}
   `);
 }
@@ -879,7 +879,7 @@ export function workReportManagerReturned(empName: string, reportNo: string, per
       { label: 'Status', value: statusBadge('Returned by Manager') },
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
-    <p style="font-size:13px;color:${MUTED}">Please revise the report and resubmit it. Your previous submission history remains attached.</p>
+    <p style="font-size:14px;color:${MUTED}">Please revise the report and resubmit it. Your previous submission history remains attached.</p>
     ${btn('Open My Work Reports', '#/my-work-reports')}
   `);
 }
@@ -890,7 +890,7 @@ export function workReportDeadlineReminder(empName: string, periodType: string, 
     <h2>${kind === 'overdue' ? 'Report Overdue' : 'Reporting Deadline Approaching'}</h2>
     <p>Dear <strong>${empName}</strong>,</p>
     ${kind === 'overdue'
-      ? `<p>Your ${periodType} work report for <strong>${period}</strong> is <strong style="color:#b83030">overdue</strong>. Please submit it as soon as possible.</p>`
+      ? `<p>Your ${periodType} work report for <strong>${period}</strong> is <strong style="color:#b83128">overdue</strong>. Please submit it as soon as possible.</p>`
       : `<p>This is a reminder that your ${periodType} work report for <strong>${period}</strong> is due on <strong>${deadline}</strong>.</p>`}
     ${detailTable([
       { label: 'Report Type', value: periodType === 'weekly' ? 'Weekly Report' : 'Monthly Report' },
@@ -898,6 +898,104 @@ export function workReportDeadlineReminder(empName: string, periodType: string, 
       { label: 'Deadline', value: kind === 'overdue' ? 'Overdue — submit now' : deadline },
     ])}
     ${btn('Open My Work Reports', '#/my-work-reports')}
+  `);
+}
+
+// My Tasks & Daily Work
+// ──────────────────────────────────────────────────────────
+
+export function taskAssigned(empName: string, taskTitle: string, givenBy: string, dueDate: string, priority: string, description: string): string {
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>New Task Assigned</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p><strong>${givenBy}</strong> gave you a new task.</p>
+    ${detailTable([
+      { label: 'Task', value: taskTitle },
+      { label: 'Given By', value: givenBy },
+      { label: 'Due Date', value: dueDate || 'No date' },
+      { label: 'Priority', value: priority },
+    ])}
+    ${description ? `<div class="details"><p style="font-size:13px">${description}</p></div>` : ''}
+    ${btn('Open My Tasks & Daily Work', '#/planner')}
+  `);
+}
+
+export function taskDueSoon(empName: string, taskTitle: string, dueDate: string): string {
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>Task Due Soon</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>One of your tasks is due soon.</p>
+    ${detailTable([
+      { label: 'Task', value: taskTitle },
+      { label: 'Due Date', value: dueDate },
+    ])}
+    ${btn('Open My Tasks & Daily Work', '#/planner')}
+  `);
+}
+
+export function taskOverdue(empName: string, taskTitle: string, dueDate: string): string {
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>Task Overdue</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>This task is <strong style="color:#b83030">overdue</strong>. Please finish it, or ask your manager for more time.</p>
+    ${detailTable([
+      { label: 'Task', value: taskTitle },
+      { label: 'Due Date', value: dueDate },
+      { label: 'Status', value: 'Overdue' },
+    ])}
+    ${btn('Open My Tasks & Daily Work', '#/planner')}
+  `);
+}
+
+export function dailyReportMissing(empName: string, date: string): string {
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>Daily Work Report Missing</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>You did not submit your daily work report for <strong>${date}</strong> yet. The report is due by 23:00.</p>
+    ${detailTable([
+      { label: 'Date', value: date },
+      { label: 'Deadline', value: '23:00 same day' },
+    ])}
+    ${btn('Write the daily report', '#/planner')}
+  `);
+}
+
+export function taskComment(empName: string, fromName: string, taskTitle: string, text: string, date: string): string {
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>New Comment on Your Task</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>There is a new comment on <strong>${taskTitle}</strong>.</p>
+    <div class="card"><p>${text}</p></div>
+    ${detailTable([
+      { label: 'Task', value: taskTitle },
+      { label: 'Written By', value: fromName },
+      { label: 'Date', value: date },
+    ])}
+    ${btn('Open My Tasks & Daily Work', '#/planner')}
+  `);
+}
+
+export function dailyReportDecision(empName: string, period: string, decision: 'approved' | 'rejected' | 'returned', decidedBy: string, comment: string): string {
+  const title = decision === 'approved' ? 'Daily Report Approved' : decision === 'rejected' ? 'Daily Report Not Approved' : 'Daily Report Returned for Changes';
+  return wrap(`
+    <p class="category-label">My Tasks &amp; Daily Work</p>
+    <h2>${title}</h2>
+    <p>Dear <strong>${empName}</strong>,</p>
+    <p>${decision === 'approved'
+      ? `Your daily work report for <strong>${period}</strong> was approved.`
+      : `Your daily work report for <strong>${period}</strong> was ${decision === 'rejected' ? 'not approved' : 'returned for changes'}. Please read the comment and make the corrections.`}</p>
+    ${detailTable([
+      { label: 'Period', value: period },
+      { label: 'Decision', value: decision === 'approved' ? 'Approved' : decision === 'rejected' ? 'Rejected' : 'Returned' },
+      { label: 'Decided By', value: decidedBy },
+    ])}
+    ${comment ? `<div class="details"><table><tr><td style="width:120px">COMMENT</td><td>${comment}</td></tr></table></div>` : ''}
+    ${btn('Open My Tasks & Daily Work', '#/planner')}
   `);
 }
 
@@ -945,4 +1043,10 @@ export const TEMPLATES = {
   workReportRejected,
   workReportManagerReturned,
   workReportDeadlineReminder,
+  taskAssigned,
+  taskDueSoon,
+  taskOverdue,
+  dailyReportMissing,
+  taskComment,
+  dailyReportDecision,
 };

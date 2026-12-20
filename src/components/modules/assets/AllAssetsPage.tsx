@@ -377,7 +377,7 @@ export default function AllAssetsPage() {
       if (w) {
         w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR tags</title>
           <style>body{font-family:system-ui;margin:14px;display:flex;flex-wrap:wrap;gap:6px}
-          .label{width:180px;height:88px;border:1px solid #999;border-radius:6px;padding:8px;display:flex;gap:6px;align-items:center;font-size:11px}
+          .label{width:180px;height:88px;border:1px solid #999;border-radius:6px;padding:8px;display:flex;gap:6px;align-items:center;font-size:12px}
           .label div{flex:1;min-width:0}.label b{display:block;font-size:12px}.label small{display:block;color:#444}
           .label img{width:64px;height:64px}</style></head><body>${body}<script>window.print()</script></body></html>`);
         w.document.close();

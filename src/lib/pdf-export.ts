@@ -13,6 +13,69 @@ const COLORS = {
   white: [255, 255, 255] as [number, number, number],
 };
 
+/* ── Almarai embedded (16 Dec 2026): real, selectable Arabic and English text ── */
+let fontCache: Promise<{ regular: string; bold: string } | null> | null = null;
+const toBase64 = (buffer: ArrayBuffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+function loadFonts(): Promise<{ regular: string; bold: string } | null> {
+  if (fontCache) return fontCache;
+  fontCache = (async () => {
+    try {
+      const [r, b] = await Promise.all(['/fonts/pdf/almarai-400.ttf', '/fonts/pdf/almarai-700.ttf'].map(async url => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(url);
+        return toBase64(await res.arrayBuffer());
+      }));
+      return { regular: r, bold: b };
+    } catch { fontCache = null; return null; }
+  })();
+  return fontCache;
+}
+let logoCache: Promise<string | null> | null = null;
+function loadLogo(): Promise<string | null> {
+  if (logoCache) return logoCache;
+  logoCache = (async () => {
+    try {
+      const res = await fetch('/brand/fac-logo-mark-light.png');
+      if (!res.ok) return null;
+      return 'data:image/png;base64,' + toBase64(await res.arrayBuffer());
+    } catch { return null; }
+  })();
+  return logoCache;
+}
+
+const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+const LTR_RUN = /[A-Za-z0-9À-ɏ](?:[A-Za-z0-9À-ɏ.,:\/\-_%@#&+()'’ ]*[A-Za-z0-9À-ɏ%)])?/g;
+/** Split a line into visual runs: Latin/digit runs stay left-to-right, the rest is Arabic. */
+export function bidiRuns(line: string): { text: string; rtl: boolean }[] {
+  if (!ARABIC.test(line)) return [{ text: line, rtl: false }];
+  const runs: { text: string; rtl: boolean }[] = [];
+  let last = 0;
+  for (const m of line.matchAll(LTR_RUN)) {
+    const start = m.index ?? 0;
+    if (start > last) runs.push({ text: line.slice(last, start), rtl: true });
+    runs.push({ text: m[0], rtl: false });
+    last = start + m[0].length;
+  }
+  if (last < line.length) runs.push({ text: line.slice(last), rtl: true });
+  return runs.filter(r => r.text.length);
+}
+/** A line whose first strong letter is Arabic reads right to left. */
+export const startsRtl = (line: string) => {
+  const m = /[A-Za-zÀ-ɏ]|[؀-ۿﭐ-﷿ﹰ-﻿]/.exec(line);
+  return !!m && ARABIC.test(m[0]);
+};
+/** Short reference printed on every report, e.g. FAC-RPT-20261216-1542-7Q3K. */
+export function reportReference(now = new Date()) {
+  const d = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+  const v = (t: string) => d.find(p => p.type === t)?.value ?? '';
+  return `FAC-RPT-${v('year')}${v('month')}${v('day')}-${v('hour')}${v('minute')}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+}
+
 /**
  * Professional FAC report: brand band, metadata, summary strip, detailed
  * table with repeated headers and totals, notes, signature blocks and a
@@ -35,10 +98,14 @@ export async function exportToPdf(options: {
   filename?: string;
   multilingual?: boolean;
   timeZone?: string;
+  /** Printed in the band and footer. Defaults to Internal. */
+  classification?: string;
 }) {
-  const { title, subtitle, columns, rows, totals, meta, summary, notes, signatures } = options;
+  const { title, subtitle, rows, totals, meta, summary, notes, signatures } = options;
   const arabic = options.language === 'ar';
-  const dashboardTitle = arabic ? 'ملخص التقرير' : 'Report Dashboard';
+  /* Arabic reports read right to left: first column on the right, text right-aligned. */
+  const columns = arabic ? [...options.columns].reverse().map(c => ({ ...c, align: c.align === 'left' || !c.align ? 'right' as const : c.align })) : options.columns;
+  const dashboardTitle = arabic ? 'ملخص التقرير' : 'Summary';
   const recordLabel = arabic ? 'السجلات المصدرة' : 'Exported records';
   const cards = [
     { label: recordLabel, value: rows.length.toLocaleString('en-AE') },
@@ -72,12 +139,27 @@ export async function exportToPdf(options: {
   const contentWidth = pageWidth - margin * 2;
   let y = 0;
 
-  const generated = new Date().toLocaleString(undefined, { timeZone: options.timeZone });
+  const generated = new Date().toLocaleString('en-GB', { timeZone: options.timeZone ?? 'Asia/Dubai', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const reference = reportReference();
+  const classification = options.classification ?? (arabic ? 'للاستخدام الداخلي' : 'Internal');
+  const fonts = await loadFonts();
+  const logo = await loadLogo();
+  if (fonts) {
+    doc.addFileToVFS('Almarai-Regular.ttf', fonts.regular);
+    doc.addFont('Almarai-Regular.ttf', 'Almarai', 'normal');
+    doc.addFileToVFS('Almarai-Bold.ttf', fonts.bold);
+    doc.addFont('Almarai-Bold.ttf', 'Almarai', 'bold');
+  }
+  /** Brand font when embedded; Helvetica otherwise (then Arabic falls back to images). */
+  const font = (style: 'normal' | 'bold' | 'italic') => {
+    if (fonts) doc.setFont('Almarai', style === 'bold' ? 'bold' : 'normal');
+    else doc.setFont('helvetica', style);
+  };
 
   /* ── Multilingual text writer (canvas fallback for non-Latin values) ── */
-  const canvas = options.multilingual && typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const canvas = (options.multilingual || arabic) && typeof document !== 'undefined' ? document.createElement('canvas') : null;
   const context = canvas?.getContext('2d');
-  const unicode = (value: string) => !!context && /[^\u0000-\u00ff]/.test(value);
+  const unicode = (value: string) => !fonts && !!context && /[^\u0000-\u00ff]/.test(value);
   const split = (value: string, width: number): string[] => {
     if (!unicode(value) || !context) return doc.splitTextToSize(value, width);
     context.font = '18px Arial, sans-serif';
@@ -92,7 +174,7 @@ export async function exportToPdf(options: {
     }
     return lines;
   };
-  const write = (line: string, x: number, yPos: number, width: number, align: 'left' | 'center' | 'right', color = COLORS.text) => {
+  const write = (line: string, x: number, yPos: number, width: number, align: 'left' | 'center' | 'right', color: [number, number, number] = COLORS.text) => {
     if (unicode(line) && canvas && context) {
       canvas.width = Math.ceil(width * 2);
       canvas.height = 24;
@@ -106,42 +188,56 @@ export async function exportToPdf(options: {
     }
     doc.setTextColor(color[0], color[1], color[2]);
     const origin = align === 'right' ? x + width : align === 'center' ? x + width / 2 : x;
-    doc.text(line, origin, yPos, { align });
+    if (!fonts || !ARABIC.test(line)) { doc.text(line, origin, yPos, { align }); return; }
+    /* Arabic text in a left-aligned cell reads from the right edge of that cell. */
+    if (align === 'left' && startsRtl(line)) align = 'right';
+    /* Mixed Arabic / Latin: place each run in reading order ourselves; jsPDF shapes each Arabic run. */
+    const runs = bidiRuns(line);
+    const widthsOf = runs.map(r => doc.getTextWidth(r.text));
+    const total = widthsOf.reduce((a, b) => a + b, 0);
+    const left = align === 'right' ? x + width - total : align === 'center' ? x + (width - total) / 2 : x;
+    if (startsRtl(line)) {
+      let cursor = left + total;
+      runs.forEach((r, i) => { cursor -= widthsOf[i]; doc.text(r.text, cursor, yPos); });
+    } else {
+      let cursor = left;
+      runs.forEach((r, i) => { doc.text(r.text, cursor, yPos); cursor += widthsOf[i]; });
+    }
   };
 
   /* ── Brand band ────────────────────────────────────────────────────── */
   const drawBand = (compact = false) => {
-    const height = compact ? 30 : 46;
+    const height = compact ? 30 : 52;
     doc.setFillColor(COLORS.ocean[0], COLORS.ocean[1], COLORS.ocean[2]);
     doc.rect(0, 0, pageWidth, height, 'F');
-    doc.setFont('helvetica', 'bold');
+    let textX = margin;
+    if (logo && !compact) { try { doc.addImage(logo, 'PNG', margin, 9, 110, 34); textX = margin + 124; } catch { /* logo optional */ } }
+    font('bold');
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(compact ? 11 : 14);
-    doc.text('Fujairah Adventures Centre', margin, compact ? 19 : 24);
-    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(compact ? 11 : 13);
+    write(arabic ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre', textX, compact ? 19 : 25, 300, 'left', COLORS.white);
+    font('normal');
     doc.setFontSize(compact ? 7 : 8);
-    doc.setTextColor(216, 232, 238);
-    doc.text(compact ? title : 'Enterprise Resource Planning · ' + (options.section || 'Finance'), margin, compact ? 26 : 38);
+    write(compact ? title : (arabic ? 'نظام تخطيط الموارد · ' : 'Enterprise Resource Planning · ') + (options.section || 'Finance'), textX, compact ? 26 : 39, 320, 'left', [216, 232, 238]);
     if (!compact) {
-      doc.setTextColor(216, 232, 238);
-      doc.text(`Generated ${generated}`, pageWidth - margin, 24, { align: 'right' });
-      doc.text(options.generatedBy ? `Prepared by ${options.generatedBy}` : 'Confidential', pageWidth - margin, 38, { align: 'right' });
+      write((arabic ? 'المرجع ' : 'Reference ') + reference, pageWidth - margin - 260, 18, 260, 'right', [216, 232, 238]);
+      write((arabic ? 'تاريخ الإنشاء ' : 'Generated ') + generated, pageWidth - margin - 260, 30, 260, 'right', [216, 232, 238]);
+      write(options.generatedBy ? (arabic ? 'أعدّه ' : 'Prepared by ') + options.generatedBy : classification, pageWidth - margin - 260, 42, 260, 'right', [216, 232, 238]);
     }
     return height;
   };
 
   /* ── First page title + metadata + summary ─────────────────────────── */
   y = drawBand() + 20;
-  doc.setFont('helvetica', 'bold');
+  font('bold');
   doc.setFontSize(16);
   doc.setTextColor(COLORS.text[0], COLORS.text[1], COLORS.text[2]);
-  write(title, margin, y, contentWidth, 'left');
+  write(title, margin, y, contentWidth, arabic ? 'right' : 'left');
   y += 16;
   if (subtitle) {
-    doc.setFont('helvetica', 'normal');
+    font('normal');
     doc.setFontSize(9);
-    doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text(subtitle, margin, y);
+    write(subtitle, margin, y, contentWidth, arabic ? 'right' : 'left', COLORS.muted);
     y += 14;
   }
   doc.setDrawColor(COLORS.sandDark[0], COLORS.sandDark[1], COLORS.sandDark[2]);
@@ -154,18 +250,16 @@ export async function exportToPdf(options: {
     const colWidth = contentWidth / pairsPerRow;
     meta.forEach((item, index) => {
       const col = index % pairsPerRow;
-      if (col === 0 && index > 0) y += 20;
+      if (col === 0 && index > 0) y += 24;
       const x = margin + col * colWidth;
-      doc.setFont('helvetica', 'bold');
+      font('bold');
       doc.setFontSize(6.8);
-      doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-      doc.text(item.label.toUpperCase(), x, y);
-      doc.setFont('helvetica', 'normal');
+      write(item.label, x, y, colWidth - 10, 'left', COLORS.muted);
+      font('normal');
       doc.setFontSize(9);
-      doc.setTextColor(COLORS.text[0], COLORS.text[1], COLORS.text[2]);
-      doc.text(doc.splitTextToSize(item.value || '—', colWidth - 10), x, y + 10);
+      write(split(item.value || '—', colWidth - 10)[0], x, y + 10, colWidth - 10, 'left');
     });
-    y += 22;
+    y += 32;
   }
 
   const ensureDashboardSpace = (height: number) => {
@@ -175,7 +269,7 @@ export async function exportToPdf(options: {
   };
 
   ensureDashboardSpace(64);
-  doc.setFont('helvetica', 'bold');
+  font('bold');
   doc.setFontSize(12);
   write(dashboardTitle, margin, y, contentWidth, 'left', COLORS.ocean);
   y += 10;
@@ -191,7 +285,7 @@ export async function exportToPdf(options: {
       doc.setFillColor(...COLORS.sand);
       doc.setDrawColor(...COLORS.sandDark);
       doc.roundedRect(x, y, boxWidth, 38, 4, 4, 'FD');
-      doc.setFont('helvetica', 'bold');
+      font('bold');
       doc.setFontSize(7);
       write(split(item.label, textWidth)[0], x + 8, y + 13, textWidth, 'left', COLORS.muted);
       doc.setFontSize(11);
@@ -206,11 +300,11 @@ export async function exportToPdf(options: {
     const labelWidth = Math.min(160, contentWidth * 0.33);
     const barWidth = contentWidth - labelWidth - 55;
     ensureDashboardSpace(29 + statusBreakdown.length * 15);
-    doc.setFont('helvetica', 'bold');
+    font('bold');
     doc.setFontSize(9);
     write(arabic ? 'السجلات حسب الحالة' : 'Records by status', margin, y + 8, contentWidth, 'left', COLORS.ocean);
     y += 17;
-    doc.setFont('helvetica', 'normal');
+    font('normal');
     doc.setFontSize(8);
     for (const { label, count } of statusBreakdown) {
       const labelText = split(label, labelWidth - 8)[0];
@@ -236,14 +330,14 @@ export async function exportToPdf(options: {
   const drawTableHeader = () => {
     doc.setFillColor(COLORS.ocean[0], COLORS.ocean[1], COLORS.ocean[2]);
     doc.rect(margin, y, contentWidth, headerHeight, 'F');
-    doc.setFont('helvetica', 'bold');
+    font('bold');
     doc.setFontSize(7.6);
     doc.setTextColor(255, 255, 255);
     let x = margin;
     columns.forEach((column, index) => {
       const w = scaledWidths[index];
       const align = column.align || 'left';
-      write(column.header.toUpperCase(), x + cellPad, y + 12, w - 2 * cellPad, align, COLORS.white);
+      write(column.header, x + cellPad, y + 12, w - 2 * cellPad, align, COLORS.white);
       x += w;
     });
     y += headerHeight;
@@ -272,7 +366,7 @@ export async function exportToPdf(options: {
       doc.setFillColor(248, 247, 242);
       doc.rect(margin, y, contentWidth, rowHeight, 'F');
     }
-    doc.setFont('helvetica', 'normal');
+    font('normal');
     doc.setFontSize(8.2);
     let x = margin;
     columns.forEach((column, i) => {
@@ -289,10 +383,10 @@ export async function exportToPdf(options: {
   });
 
   if (!rows.length) {
-    doc.setFont('helvetica', 'italic');
+    font('italic');
     doc.setFontSize(8.5);
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text('No records for the selected period.', margin + cellPad, y + 14);
+    write(arabic ? 'لا توجد سجلات للفترة المحددة.' : 'No records for the selected filters.', margin + cellPad, y + 14, contentWidth, arabic ? 'right' : 'left', COLORS.muted);
     y += 24;
   }
 
@@ -301,7 +395,7 @@ export async function exportToPdf(options: {
     ensure(24);
     doc.setFillColor(COLORS.oceanLight[0], COLORS.oceanLight[1], COLORS.oceanLight[2]);
     doc.rect(margin, y, contentWidth, 22, 'F');
-    doc.setFont('helvetica', 'bold');
+    font('bold');
     doc.setFontSize(8.6);
     let x = margin;
     columns.forEach((column, i) => {
@@ -316,18 +410,18 @@ export async function exportToPdf(options: {
   /* ── Notes ─────────────────────────────────────────────────────────── */
   if (notes?.length) {
     ensure(30);
-    doc.setFont('helvetica', 'bold');
+    font('bold');
     doc.setFontSize(7.4);
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text('NOTES', margin, y);
+    write(arabic ? 'ملاحظات' : 'Notes', margin, y, contentWidth, arabic ? 'right' : 'left', COLORS.muted);
     y += 11;
-    doc.setFont('helvetica', 'normal');
+    font('normal');
     doc.setFontSize(8);
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
     for (const note of notes) {
-      const lines = doc.splitTextToSize('• ' + note, contentWidth);
+      const lines = split('• ' + note, contentWidth) as string[];
       ensure(lines.length * 10 + 4);
-      doc.text(lines, margin, y);
+      lines.forEach((line, i) => write(line, margin, y + i * 10, contentWidth, arabic ? 'right' : 'left', COLORS.muted));
       y += lines.length * 10 + 2;
     }
     y += 6;
@@ -344,10 +438,10 @@ export async function exportToPdf(options: {
       doc.setDrawColor(COLORS.sandDark[0], COLORS.sandDark[1], COLORS.sandDark[2]);
       doc.setLineWidth(0.6);
       doc.line(x, y + 22, x + boxWidth, y + 22);
-      doc.setFont('helvetica', 'normal');
+      font('normal');
       doc.setFontSize(7.4);
       doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-      doc.text(label, x, y + 32);
+      write(label, x, y + 32, boxWidth, 'left', COLORS.muted);
     });
     y += boxHeight;
   }
@@ -359,14 +453,12 @@ export async function exportToPdf(options: {
     doc.setDrawColor(COLORS.sandDark[0], COLORS.sandDark[1], COLORS.sandDark[2]);
     doc.setLineWidth(0.5);
     doc.line(margin, pageHeight - 30, pageWidth - margin, pageHeight - 30);
-    doc.setFont('helvetica', 'normal');
+    font('normal');
     doc.setFontSize(7);
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
-    doc.text('Confidential — Fujairah Adventures Centre · Enterprise ERP', margin, pageHeight - 18);
-    doc.text(`Page ${i} of ${pageCount}`, pageWidth - margin, pageHeight - 18, { align: 'right' });
-    if (i === 1) {
-      doc.text(`Source: ${options.section || 'Finance'}`, pageWidth / 2, pageHeight - 18, { align: 'center' });
-    }
+    write(`${classification} — ${arabic ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre'} · ${reference}`, margin, pageHeight - 18, contentWidth / 2, 'left', COLORS.muted);
+    write(arabic ? `صفحة ${i} من ${pageCount}` : `Page ${i} of ${pageCount}`, pageWidth - margin - 120, pageHeight - 18, 120, 'right', COLORS.muted);
+    write((arabic ? 'المصدر: ' : 'Source: ') + (options.section || 'Finance'), pageWidth / 2 - 100, pageHeight - 18, 200, 'center', COLORS.muted);
   }
 
   doc.save(options.filename || `${title.replace(/\s+/g, '-').toLowerCase()}.pdf`);

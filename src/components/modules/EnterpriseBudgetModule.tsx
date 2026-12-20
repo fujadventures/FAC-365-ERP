@@ -41,7 +41,7 @@ const GLASS_CARD = {
   borderColor: 'var(--border)',
 };
 
-const sc = (s: string) => s === 'Approved' ? '#2E6B4F' : s === 'Rejected' ? '#A32A22' : s === 'Submitted' ? '#C98A1B' : s === 'Returned' ? '#C46A35' : '#6B7280';
+const sc = (s: string) => s === 'Approved' ? '#1F6E43' : s === 'Rejected' ? '#A32A22' : s === 'Submitted' ? '#DA7C44' : s === 'Returned' ? '#C46A34' : '#767266';
 
 /* statusBadge → shared ui/Badge (single status-color map) */
 const statusBadge = (s: string) => <Badge status={s} />;
@@ -279,12 +279,12 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
               {[
                 { label: 'Total Budgets', value: String(filtered.length), color: '#005172' },
                 { label: 'Grand Total', value: fc(filtered.reduce((s, b) => s + grandTotalOf(b), 0)), color: '#A85622' },
-                { label: 'Approved', value: fc(filtered.filter(b => b.status === 'Approved').reduce((s, b) => s + grandTotalOf(b), 0)), color: '#2E6B4F' },
-                { label: 'Pending Approval', value: String(filtered.filter(b => b.status === 'Submitted').length), color: '#C98A1B' },
+                { label: 'Approved', value: fc(filtered.filter(b => b.status === 'Approved').reduce((s, b) => s + grandTotalOf(b), 0)), color: '#1F6E43' },
+                { label: 'Pending Approval', value: String(filtered.filter(b => b.status === 'Submitted').length), color: '#DA7C44' },
               ].map(stat => (
                 <div data-inner-kpi key={stat.label} style={{ background: 'var(--card)', borderRadius: 10, padding: '10px 14px', borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--border)', borderTop: `3px solid ${stat.color}` }}>
                   <div data-metric-label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', textTransform: 'uppercase' }}>{stat.label}</div>
-                  <div data-metric-value style={{ fontSize: 18, fontWeight: 800, color: stat.color, marginTop: 2 }}>{stat.value}</div>
+                  <div data-metric-value style={{ fontSize: 20, fontWeight: 800, color: stat.color, marginTop: 2 }}>{stat.value}</div>
                 </div>
               ))}
             </div>
@@ -337,7 +337,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                     </div>
                     <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: 12, color: 'var(--fac-text-sub)', fontWeight: 600 }}>Total Budget</span>
-                      <span style={{ fontSize: 18, fontWeight: 900, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
+                      <span style={{ fontSize: 20, fontWeight: 900, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
                     </div>
                     {topCats.length > 0 && (
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -353,10 +353,10 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                         <div style={{ display: 'flex', gap: 3, alignItems: 'center' }}>
                           {approvalSteps.slice(0, -1).map((s, i) => (
                             <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                              <div style={{ width: 18, height: 18, borderRadius: '50%', background: i <= approvedSteps ? sc('Approved') : '#E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: i <= approvedSteps ? '#fff' : '#9CA3AF', fontSize: 12, fontWeight: 700 }}>
+                              <div style={{ width: 18, height: 18, borderRadius: '50%', background: i <= approvedSteps ? sc('Approved') : '#E8E7E3', display: 'flex', alignItems: 'center', justifyContent: 'center', color: i <= approvedSteps ? '#fff' : '#A7A296', fontSize: 12, fontWeight: 700 }}>
                                 {i <= approvedSteps ? '✓' : String(i + 1)}
                               </div>
-                              {i < approvalSteps.length - 2 && <div style={{ width: 10, height: 2, background: i < approvedSteps ? sc('Approved') : '#E5E7EB' }} />}
+                              {i < approvalSteps.length - 2 && <div style={{ width: 10, height: 2, background: i < approvedSteps ? sc('Approved') : '#E8E7E3' }} />}
                             </div>
                           ))}
                         </div>
@@ -366,7 +366,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                     <div style={{ display: 'flex', gap: 6, marginTop: 'auto', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
                       <button className="btn-sm btn-ghost" style={{ fontSize: 12 }} onClick={e => { e.stopPropagation(); handleEdit(b); }}>âœ Edit</button>
                       {b.status === 'Submitted' && (
-                        <button className="btn-sm btn-ghost" style={{ fontSize: 12, color: '#2E6B4F' }} onClick={e => { e.stopPropagation(); handleView(b); }}>ðŸ‘ Review</button>
+                        <button className="btn-sm btn-ghost" style={{ fontSize: 12, color: '#1F6E43' }} onClick={e => { e.stopPropagation(); handleView(b); }}>ðŸ‘ Review</button>
                       )}
                     </div>
                   </div>
@@ -456,7 +456,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #3C3625', padding: '6px 0', gridColumn: '1 / -1' }}>
               <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--fac-text)' }}>Grand Total</span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
+              <span style={{ fontSize: 14, fontWeight: 800, color: sc(b.status) }}>{fc(grandTotalOf(b))}</span>
             </div>
           </div>
 
@@ -488,7 +488,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Approval History</div>
               {b.approvalLog.map((log, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D1FAE5' : log.action === 'Rejected' ? '#FEE2E2' : '#FFF3CD', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D5F9E0' : log.action === 'Rejected' ? '#FEE3DE' : '#FCF4CE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
                     {log.action === 'Approved' ? '✓' : log.action === 'Rejected' ? 'âœ•' : '←©'}
                   </div>
                   <div style={{ flex: 1 }}>

@@ -28,10 +28,10 @@ export function withPrintReportDashboard(html: string, title: string): string {
 
   const arabic = /[\u0600-\u06ff]/.test(title);
   const dashboard = document.createElement('section');
-  dashboard.setAttribute('style', 'margin:14px 0;padding:12px;border:1px solid #d7e0e3;border-radius:6px;break-inside:avoid');
+  dashboard.setAttribute('style', 'margin:14px 0;padding:12px;border:1px solid #dad7cb;border-radius:6px;break-inside:avoid');
   dashboard.dir = arabic ? 'rtl' : 'ltr';
   const heading = document.createElement('h2');
-  heading.setAttribute('style', 'font-size:15px;color:#005172;margin:0 0 8px');
+  heading.setAttribute('style', 'font-size:16px;color:#005172;margin:0 0 8px');
   heading.textContent = arabic ? 'ملخص التقرير' : 'Report Dashboard';
   dashboard.append(heading);
 
@@ -40,7 +40,7 @@ export function withPrintReportDashboard(html: string, title: string): string {
   dashboard.append(metrics);
   const addMetric = (label: string, value: number) => {
     const tile = document.createElement('div');
-    tile.setAttribute('style', 'border:1px solid #e0e5e6;border-radius:4px;padding:6px 10px;min-width:105px;font-size:12px');
+    tile.setAttribute('style', 'border:1px solid #e5e4e0;border-radius:4px;padding:6px 10px;min-width:105px;font-size:12px');
     tile.append(label, document.createElement('br'));
     const total = document.createElement('strong');
     total.textContent = value.toLocaleString('en-AE');

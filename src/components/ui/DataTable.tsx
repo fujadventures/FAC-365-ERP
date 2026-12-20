@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useFinanceReport, useFinanceExtraReport, useReportScope } from '@/components/reports/FinanceReportDownloads';
 import { useHasPageActionBar, useTableToolsLine } from '@/components/ui/PageActionBar';
@@ -35,6 +36,8 @@ export interface DataTableProps<T extends object> {
   title?: string;
   caption?: string;
   ariaLabel?: string;
+  /** Key for remembered preferences and saved views. Defaults to the page path + title. */
+  viewKey?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
   /** Search text owned by the page, so its action line can hold the box. */
@@ -146,6 +149,7 @@ export function DataTable<T extends object>({
   loading = false,
   loadingRows = 5,
   footerNote,
+  viewKey,
 }: DataTableProps<T>) {
   const [innerQuery, setInnerQuery] = useState('');
   const query = controlledQuery ?? innerQuery;
@@ -158,6 +162,48 @@ export function DataTable<T extends object>({
     () => new Set(columns.filter(column => column.hidden).map(column => column.key)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+
+  /* Remembered layout and saved views (16 Dec 2026): each table keeps the
+     employee's columns, sort, row height and page size, and named views can
+     be saved and reapplied. Stored in this browser only. */
+  const prefKey = useMemo(() => {
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    return 'dt:' + (viewKey || `${path}|${title || exportName || ariaLabel || 'table'}|${columns.map(c => c.key).join(',')}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewKey, title, exportName, ariaLabel, columns.map(c => c.key).join(',')]);
+  type SavedView = { name: string; query: string; sort: SortState; hidden: string[]; dense: boolean; size: number };
+  const [views, setViews] = useState<SavedView[]>([]);
+  const [viewName, setViewName] = useState('');
+  const prefsLoaded = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(prefKey) || 'null') as { sort?: SortState; hidden?: string[]; dense?: boolean; size?: number } | null;
+      if (saved) {
+        if (saved.sort !== undefined) setSort(saved.sort);
+        if (Array.isArray(saved.hidden)) setHiddenKeys(new Set(saved.hidden.filter(k => columns.some(c => c.key === k))));
+        if (typeof saved.dense === 'boolean') setDense(saved.dense);
+        if (typeof saved.size === 'number' && saved.size >= 0) setSize(saved.size);
+      }
+      setViews(JSON.parse(localStorage.getItem(prefKey + ':views') || '[]'));
+    } catch { /* preferences are optional */ }
+    prefsLoaded.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefKey]);
+  const prefWrites = useRef(0);
+  useEffect(() => {
+    if (!prefsLoaded.current) return;
+    /* The first pass is the restored layout itself; only the employee's own changes are written. */
+    if (prefWrites.current++ < 1) return;
+    try { localStorage.setItem(prefKey, JSON.stringify({ sort, hidden: [...hiddenKeys], dense, size })); } catch { /* optional */ }
+  }, [prefKey, sort, hiddenKeys, dense, size]);
+  const storeViews = (next: SavedView[]) => { setViews(next); try { localStorage.setItem(prefKey + ':views', JSON.stringify(next)); } catch { /* optional */ } };
+  const saveView = () => {
+    const name = viewName.trim();
+    if (!name) return;
+    storeViews([...views.filter(v => v.name !== name), { name, query, sort, hidden: [...hiddenKeys], dense, size }]);
+    setViewName('');
+  };
+  const applyView = (v: SavedView) => { setQuery(v.query); setSort(v.sort); setHiddenKeys(new Set(v.hidden)); setDense(v.dense); setSize(v.size); };
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const selectAllRef = useRef<HTMLInputElement>(null);
@@ -368,6 +414,30 @@ export function DataTable<T extends object>({
           </div>
         </details>
       )}
+      <details className={styles.menu} data-saved-views>
+        <summary className={`btn btn-outline btn-sm ${styles.menuButton}`}>
+          Views{views.length ? ` (${views.length})` : ''}
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="m6 8 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </summary>
+        <div className={styles.menuPanel}>
+          <div className={styles.menuHead}>Saved views</div>
+          {views.length === 0 && <div className={styles.menuRow} style={{ color: 'var(--muted, #6c7b80)' }}>No saved views yet</div>}
+          {views.map(v => (
+            <div key={v.name} className={styles.menuRow} style={{ justifyContent: 'space-between', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-xs" onClick={() => applyView(v)} title="Apply this view">{v.name}</button>
+              <button type="button" className="btn btn-ghost btn-xs" aria-label={`Delete view ${v.name}`} onClick={() => storeViews(views.filter(x => x.name !== v.name))}>Delete</button>
+            </div>
+          ))}
+          <div className={styles.menuHead}>Save the current view</div>
+          <div className={styles.menuRow} style={{ gap: 6 }}>
+            <input className="form-input" style={{ minWidth: 0, flex: 1, height: 30 }} placeholder="View name" aria-label="View name" value={viewName}
+              onChange={e => setViewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveView(); } }} maxLength={40} />
+            <button type="button" className="btn btn-primary btn-xs" disabled={!viewName.trim()} onClick={saveView}>Save</button>
+          </div>
+        </div>
+      </details>
       {densityToggle && (
         <button
           type="button"
@@ -386,10 +456,10 @@ export function DataTable<T extends object>({
           own report still carries one, named beside the page's. */}
       {!hasReportScope && (!hasPageBar || ownDownloads) && (
         <div className={line ? `${styles.exportGroup} pa-pair` : styles.exportGroup} data-report-downloads>
-          <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={() => void exportAs('xlsx')}
-            disabled={exporting || sorted.length === 0} title="Download this view as Excel">Excel</button>
-          <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={() => void exportAs('pdf')}
-            disabled={exporting || sorted.length === 0} title="Download this view as PDF">PDF</button>
+          <button type="button" className={`btn btn-excel btn-sm ${styles.iconButton}`} onClick={() => void exportAs('xlsx')}
+            disabled={exporting || sorted.length === 0} title="Download this view as Excel"><FileSpreadsheet aria-hidden="true" />Excel</button>
+          <button type="button" className={`btn btn-pdf btn-sm ${styles.iconButton}`} onClick={() => void exportAs('pdf')}
+            disabled={exporting || sorted.length === 0} title="Download this view as PDF"><FileText aria-hidden="true" />PDF</button>
           <button type="button" className={`btn btn-outline btn-sm ${styles.iconButton}`} onClick={exportCsv}
             disabled={sorted.length === 0} title="Download CSV">CSV</button>
           {exportError && <span role="status" className={styles.exportNote}>{exportError}</span>}

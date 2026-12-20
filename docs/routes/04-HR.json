@@ -1,0 +1,18 @@
+{
+  "04-HR.html": "/hr",
+  "04-HR--approvals.html": "/hr/approvals",
+  "04-HR--attendance.html": "/hr/attendance",
+  "04-HR--budget.html": "/hr/budget",
+  "04-HR--documents.html": "/hr/documents",
+  "04-HR--employees.html": "/hr/employees",
+  "04-HR--leave.html": "/hr/leave",
+  "04-HR--my-hr.html": "/hr/self-service",
+  "04-HR--onboarding.html": "/hr/onboarding",
+  "04-HR--payroll.html": "/hr/payroll",
+  "04-HR--performance.html": "/hr/performance",
+  "04-HR--recruitment.html": "/hr/recruitment",
+  "04-HR--relations.html": "/hr/grievances",
+  "04-HR--requests.html": "/hr/requests",
+  "04-HR--settings.html": "/hr/settings",
+  "04-HR--workforce.html": "/hr/users"
+}

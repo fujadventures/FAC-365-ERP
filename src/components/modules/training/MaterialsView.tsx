@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function MaterialsView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -20,9 +21,14 @@ export default function MaterialsView({ datasets }: { datasets: Sh.TrainingDatas
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Training Materials</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Training Materials</h2>
         <button className="btn btn-primary" onClick={() => setModal(true)}>+ Add Material</button>
       </Sh.Toolbar>
+      <PageSummary label="Materials summary" items={(() => { const m = datasets.materials.rows; return [
+  { label: 'Materials', value: m.length, caption: `${new Set(m.map((x: any) => x.courseId)).size} courses covered` },
+  { label: 'Downloads', value: sum(m, (x: any) => n0(x.downloads)), caption: 'All time' },
+  { label: 'Added this month', value: count(m, (x: any) => inMonth(x.uploadedAt)), caption: 'New or updated' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={materials.rows}
         ariaLabel="Training materials"

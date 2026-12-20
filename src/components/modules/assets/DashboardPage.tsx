@@ -105,10 +105,10 @@ export default function AssetsDashboardPage() {
           </header>
           {attention.length === 0 && <p className="muted">Every asset looks healthy on the current records.</p>}
           {attention.map(row => (
-            <div className="hbar" key={str(row.id)} style={{ gridTemplateColumns: '1fr 1fr 60px', margin: '9px 0' }}>
+            <div className="hbar" key={str(row.id)} style={{ gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) auto', margin: '9px 0' }}>
               <span>{str(row.name)}</span>
               <div><i className={healthOf(row) < 40 ? 'cr' : healthOf(row) < 65 ? 'at' : 'ok'} style={{ width: `${healthOf(row)}%` }} /></div>
-              <b>{displayStatus(row)}</b>
+              <b style={{ whiteSpace: 'nowrap' }}>{displayStatus(row)}</b>
             </div>
           ))}
         </article>

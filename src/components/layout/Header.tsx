@@ -34,7 +34,7 @@ export function Header() {
       </button>
       <button type="button" className="icon-btn" aria-label="Microsoft 365 Settings" title="Microsoft 365 Settings" aria-haspopup="dialog" onClick={() => { setM365Cfg(getM365Config()); setM365Modal(true); }} style={{ position: 'relative' }}>
         <svg viewBox="0 0 24 24" fill="none" width="18" height="18" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" strokeWidth="1.8"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" stroke="currentColor" strokeWidth="1.8"/></svg>
-        {isM365Configured() && <span style={{ position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: '50%', background: '#006B97' }} aria-hidden="true" />}
+        {isM365Configured() && <span style={{ position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: '50%', background: '#126B93' }} aria-hidden="true" />}
       </button>
       <div style={{ position: 'relative' }}>
         <button type="button" className="icon-btn" aria-label={'Notifications' + (unreadCount ? ` (${unreadCount > 99 ? '99+' : unreadCount} unread)` : '')} aria-expanded={notifOpen} title="Notifications" onClick={() => setNotifOpen(p => !p)}>
@@ -53,7 +53,7 @@ export function Header() {
                 {myNotifs.length === 0 ? (
                   <div style={{ padding: '24px 16px', textAlign: 'center', fontSize: 12, color: 'var(--text-sub)' }}>No notifications yet</div>
                 ) : myNotifs.map(n => (
-                  <div key={n.id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: n.read ? 'transparent' : 'var(--row-hover)', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }} onClick={() => { markNotifRead(n.id); if (n.requestId) { if (n.type === 'letters') { setActiveModule('requests' as any); } else { setActiveModule('requests' as any); } setFocusRequestId(n.requestId); } setNotifOpen(false); }}>
+                  <div key={n.id} style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)', background: n.read ? 'transparent' : 'var(--row-hover)', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'flex-start' }} onClick={() => { markNotifRead(n.id); if ((n as { module?: string }).module === 'my-job') setActiveModule('my-job' as any); if (n.requestId) { if (n.type === 'letters') { setActiveModule('requests' as any); } else { setActiveModule('requests' as any); } setFocusRequestId(n.requestId); } setNotifOpen(false); }}>
                     <div style={{ width: 6, height: 6, borderRadius: '50%', background: n.read ? 'transparent' : 'var(--rust)', flexShrink: 0, marginTop: 5 }} />
                     <div style={{ flex: 1, fontSize: 12, lineHeight: 1.4, color: n.read ? 'var(--text-sub)' : 'var(--text-main)' }}>{n.message}</div>
                   </div>
@@ -78,14 +78,14 @@ export function Header() {
         </div>
       )}
       {loggedIn && (
-        <button className="icon-btn" onClick={logout} title="Logout" style={{ marginLeft: 4 }}>
+        <button className="icon-btn" onClick={logout} title="Sign out" aria-label="Sign out" style={{ marginInlineStart: 4 }}>
           <svg viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
         </button>
       )}
       {m365Modal && <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 10000, display: 'flex', justifyContent: 'center', alignItems: 'center' }} onClick={() => setM365Modal(false)}>
         <div style={{ background: '#fff', borderRadius: 10, padding: 24, minWidth: 440, maxWidth: 500 }} onClick={e => e.stopPropagation()}>
           <h3 style={{ margin: '0 0 16px', fontSize: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <svg viewBox="0 0 24 24" fill="none" width="20" height="20"><rect x="2" y="2" width="9" height="9" rx="1.5" fill="#D83B01"/><rect x="13" y="2" width="9" height="9" rx="1.5" fill="#0078D4"/><rect x="2" y="13" width="9" height="9" rx="1.5" fill="#185ABD"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" width="20" height="20"><rect x="2" y="2" width="9" height="9" rx="1.5" fill="#D24237"/><rect x="13" y="2" width="9" height="9" rx="1.5" fill="#2E80A8"/><rect x="2" y="13" width="9" height="9" rx="1.5" fill="#0B688F"/></svg>
             Microsoft 365
           </h3>
           {m365Account && <div style={{ marginBottom: 16, padding: 12, background: '#f0fdf4', borderRadius: 6, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -94,26 +94,26 @@ export function Header() {
           </div>}
           <div style={{ marginBottom: 12 }}>
             <label style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>Client ID <span style={{ color: '#999' }}>(Azure AD App Registration)</span></label>
-            <input style={{ width: '100%', padding: '6px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13 }} value={m365Cfg.clientId} onChange={e => setM365Cfg(prev => ({ ...prev, clientId: e.target.value }))} placeholder="e.g. 12345678-1234-1234-1234-123456789abc" />
+            <input style={{ width: '100%', padding: '6px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 14 }} value={m365Cfg.clientId} onChange={e => setM365Cfg(prev => ({ ...prev, clientId: e.target.value }))} placeholder="e.g. 12345678-1234-1234-1234-123456789abc" />
           </div>
           <div style={{ marginBottom: 16 }}>
             <label style={{ display: 'block', fontSize: 12, marginBottom: 4 }}>Tenant ID <span style={{ color: '#999' }}>(or 'common' for multi-tenant)</span></label>
-            <input style={{ width: '100%', padding: '6px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13 }} value={m365Cfg.tenantId} onChange={e => setM365Cfg(prev => ({ ...prev, tenantId: e.target.value }))} placeholder="common" />
+            <input style={{ width: '100%', padding: '6px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 14 }} value={m365Cfg.tenantId} onChange={e => setM365Cfg(prev => ({ ...prev, tenantId: e.target.value }))} placeholder="common" />
           </div>
           <div style={{ marginBottom: 16 }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
               <input type="checkbox" checked={m365Cfg.enabled} onChange={e => setM365Cfg(prev => ({ ...prev, enabled: e.target.checked }))} />
               Enable Microsoft 365 Integration
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
             {m365Cfg.enabled && m365Cfg.clientId && !m365Account && (
-              <button style={{ fontSize: 12, color: '#006B97', border: '1px solid #006B97', background: 'none', padding: '6px 14px', borderRadius: 6, cursor: 'pointer' }} onClick={async () => { setM365Status('signing'); const acct = await signInToMicrosoft365(); setM365Status(acct ? 'signed' : 'error'); }}>
+              <button style={{ fontSize: 12, color: '#126B93', border: '1px solid #126B93', background: 'none', padding: '6px 14px', borderRadius: 6, cursor: 'pointer' }} onClick={async () => { setM365Status('signing'); const acct = await signInToMicrosoft365(); setM365Status(acct ? 'signed' : 'error'); }}>
                 {m365Status === 'signing' ? 'Signing in...' : 'Sign in with Microsoft'}
               </button>
             )}
             <button className="btn-cancel" onClick={() => setM365Modal(false)}>Cancel</button>
-            <button className="btn-primary" style={{ background: '#006B97', borderColor: '#006B97' }} onClick={() => { saveM365Config(m365Cfg); setM365Modal(false); }}>Save</button>
+            <button className="btn-primary" style={{ background: '#126B93', borderColor: '#126B93' }} onClick={() => { saveM365Config(m365Cfg); setM365Modal(false); }}>Save</button>
           </div>
           {m365Status === 'error' && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--fac-danger)' }}>Sign in failed. Check your Client ID and Tenant ID, then try again.</div>}
         </div>

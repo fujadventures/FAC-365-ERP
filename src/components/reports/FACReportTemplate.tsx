@@ -40,8 +40,8 @@ const styles = `
   --fac-teal: #005172;
   --fac-platinum: #DAD7CB;
   --fac-platinum-light: #F1EFE7;
-  --fac-ink: #2B2B2B;
-  --fac-grey: #6E6E6E;
+  --fac-ink: #2D2B24;
+  --fac-grey: #6F6E6A;
   --fac-font: "Calibri", "Segoe UI", Arial, sans-serif;
   font-family: var(--fac-font);
   color: var(--fac-ink);
@@ -64,46 +64,46 @@ const styles = `
 .fac-report-root .fac-logo img { height: 42px; display: block; }
 .fac-report-root .fac-org { text-align: right; }
 .fac-report-root .fac-org .fac-name-en { font-size: 14px; font-weight: 700; color: var(--fac-teal); letter-spacing: 0.3px; text-transform: uppercase; }
-.fac-report-root .fac-org .fac-name-ar { font-size: 11px; color: var(--fac-grey); margin-top: 2px; }
+.fac-report-root .fac-org .fac-name-ar { font-size: 12px; color: var(--fac-grey); margin-top: 2px; }
 .fac-report-root .fac-title-row {
   display: flex; justify-content: space-between; align-items: baseline;
   margin-top: 22px; padding-bottom: 10px;
   border-bottom: 2.5px solid var(--fac-orange);
 }
-.fac-report-root .fac-title-row h1 { font-size: 22px; color: var(--fac-teal); margin: 0; font-weight: 700; }
-.fac-report-root .fac-title-row .fac-title-date { font-size: 11px; color: var(--fac-grey); white-space: nowrap; }
+.fac-report-root .fac-title-row h1 { font-size: 24px; color: var(--fac-teal); margin: 0; font-weight: 700; }
+.fac-report-root .fac-title-row .fac-title-date { font-size: 12px; color: var(--fac-grey); white-space: nowrap; }
 .fac-report-root .fac-meta-block { margin-top: 18px; margin-bottom: 22px; }
 .fac-report-root .fac-meta-block table { width: 100%; border-collapse: collapse; }
-.fac-report-root .fac-meta-block td { padding: 4px 0; font-size: 11.5px; border: none; vertical-align: top; }
+.fac-report-root .fac-meta-block td { padding: 4px 0; font-size: 12px; border: none; vertical-align: top; }
 .fac-report-root .fac-meta-block td.fac-meta-label { width: 120px; color: var(--fac-grey); font-weight: 700; padding-right: 10px; }
 .fac-report-root .fac-meta-block td.fac-meta-val { color: var(--fac-ink); }
 .fac-report-root .fac-content-divider { border: none; border-top: 1.5px solid var(--fac-platinum); margin: 18px 0; }
 .fac-report-root .fac-section { font-size: 14px; color: var(--fac-teal); margin: 18px 0 8px 0; font-weight: 700; }
 .fac-report-root p.fac-body-text { font-size: 12px; line-height: 1.55; margin: 0 0 12px 0; }
-.fac-report-root table.fac-data-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 16px; }
-.fac-report-root table.fac-data-table th { background: var(--fac-teal); color: #fff; text-align: left; padding: 8px 10px; font-size: 10.5px; text-transform: uppercase; }
+.fac-report-root table.fac-data-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 16px; }
+.fac-report-root table.fac-data-table th { background: var(--fac-teal); color: #fff; text-align: left; padding: 8px 10px; font-size: 12px; text-transform: uppercase; }
 .fac-report-root table.fac-data-table td { padding: 7px 10px; border-bottom: 1px solid var(--fac-platinum); }
 .fac-report-root table.fac-data-table tr.fac-alt td { background: var(--fac-platinum-light); }
 .fac-report-root table.fac-data-table td.fac-num { text-align: right; font-variant-numeric: tabular-nums; }
 .fac-report-root table.fac-data-table tr.fac-total td { font-weight: 700; border-top: 1.5px solid var(--fac-teal); border-bottom: none; }
 .fac-report-root table.fac-data-table tr.fac-total td:first-child { color: var(--fac-teal); }
 .fac-report-root table.fac-data-table tr.fac-total td.fac-num { color: var(--fac-orange); }
-.fac-report-root .fac-callout { background: var(--fac-platinum-light); border-left: 4px solid var(--fac-teal); padding: 10px 12px; font-size: 11.5px; margin: 10px 0 20px 0; }
+.fac-report-root .fac-callout { background: var(--fac-platinum-light); border-left: 4px solid var(--fac-teal); padding: 10px 12px; font-size: 12px; margin: 10px 0 20px 0; }
 .fac-report-root .fac-callout b { color: var(--fac-teal); }
 .fac-report-root .fac-notes-section { margin-top: 24px; }
 .fac-report-root .fac-notes-section hr { border: none; border-top: 1.5px solid var(--fac-platinum); margin: 0 0 10px 0; }
-.fac-report-root .fac-notes-section .fac-notes-content { font-size: 11px; color: var(--fac-grey); min-height: 32px; }
+.fac-report-root .fac-notes-section .fac-notes-content { font-size: 12px; color: var(--fac-grey); min-height: 32px; }
 .fac-report-root .fac-signoff-section { margin-top: 32px; margin-bottom: 40px; }
 .fac-report-root .fac-signoff-section hr { border: none; border-top: 1.5px solid var(--fac-platinum); margin: 0 0 14px 0; }
 .fac-report-root .fac-signoff-row { display: flex; justify-content: space-between; gap: 20px; }
 .fac-report-root .fac-signoff-item { flex: 1; }
-.fac-report-root .fac-signoff-item .fac-so-label { font-size: 11px; font-weight: 700; color: var(--fac-teal); text-transform: uppercase; margin-bottom: 22px; }
+.fac-report-root .fac-signoff-item .fac-so-label { font-size: 12px; font-weight: 700; color: var(--fac-teal); text-transform: uppercase; margin-bottom: 22px; }
 .fac-report-root .fac-signoff-item .fac-so-line { border-bottom: 1px solid var(--fac-ink); height: 22px; }
-.fac-report-root .fac-signoff-item .fac-so-caption { font-size: 9.5px; font-style: italic; color: var(--fac-grey); margin-bottom: 6px; }
+.fac-report-root .fac-signoff-item .fac-so-caption { font-size: 12px; font-style: italic; color: var(--fac-grey); margin-bottom: 6px; }
 .fac-report-root .fac-footer {
   position: absolute; left: 15mm; right: 15mm; bottom: 8mm;
   border-top: 1.5px solid var(--fac-platinum); padding-top: 5px;
-  display: flex; justify-content: space-between; font-size: 8.5px; color: var(--fac-grey);
+  display: flex; justify-content: space-between; font-size: 12px; color: var(--fac-grey);
 }
 .fac-report-root .fac-page-break { page-break-before: always; }
 `;
@@ -149,7 +149,7 @@ export default function FACReportTemplate({
             )}
           </div>
           <div className="fac-org">
-            <div className="fac-name-en">FuJairah Adventures Centre</div>
+            <div className="fac-name-en">Fujairah Adventures Centre</div>
             <div className="fac-name-ar">مركز الفجيرة للمغامرات</div>
           </div>
         </header>

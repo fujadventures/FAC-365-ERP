@@ -108,7 +108,7 @@ const statusBadge = (s: string) => {
   return <span className={`badge ${m[s] || 'badge-gray'}`} style={{ fontSize: 12 }}>{s}</span>;
 };
 
-const priorityColor = (p: string) => p === 'Urgent' ? '#A32A22' : p === 'High' ? '#C46A35' : p === 'Medium' ? '#C2A96B' : '#6B7280';
+const priorityColor = (p: string) => p === 'Urgent' ? '#A32A22' : p === 'High' ? '#C46A34' : p === 'Medium' ? '#B8AD72' : '#767266';
 
 const LPO_CATEGORIES = ['IT Equipment', 'Safety & Medical', 'Hiking & Climbing', 'Office Supplies', 'Maintenance', 'Services', 'Other'];
 
@@ -300,7 +300,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 {(p.status === 'Draft' || p.status === 'Quotations Pending') && (
                   <div style={{ marginTop: 6, display: 'flex', gap: 6 }}>
                     <Button size="sm" onClick={(e) => { e.stopPropagation(); setEditId(p.id); setShowForm('new'); }}>Edit</Button>
-                    {p.status === 'Draft' && <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={(e) => { e.stopPropagation(); updatePR(p.id, { status: 'Quotations Pending' }); }}>Submit for Quotations</Button>}
+                    {p.status === 'Draft' && <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={(e) => { e.stopPropagation(); updatePR(p.id, { status: 'Quotations Pending' }); }}>Submit for Quotations</Button>}
                     {p.status === 'Quotations Pending' && <Button size="sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={(e) => { e.stopPropagation(); setEditId(p.id); setShowForm('quotations'); }}>{p.quotations.length}/3 Quotations</Button>}
                   </div>
                 )}
@@ -323,14 +323,14 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.justification.slice(0, 120)}</div>
                 <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {p.quotations.filter(q => q.vendor).map(q => (
-                    <div key={q.id} style={{ fontSize: 12, padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6, border: q.selected ? '2px solid #2E6B4F' : '1px solid var(--border)' }}>
+                    <div key={q.id} style={{ fontSize: 12, padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6, border: q.selected ? '2px solid #1F6E43' : '1px solid var(--border)' }}>
                       {q.vendor}: {fc(q.price)} · {q.deliveryDays}d · {q.warranty}
                     </div>
                   ))}
                 </div>
                 <div className="flex-between" style={{ marginTop: 8 }}>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { const sel = p.quotations.find(q => q.selected); if (!sel) { setActionError(`Select a preferred quotation for ${p.id} before approving.`); return; } setActionError(''); updatePR(p.id, { status: 'Finance Review', mgrApproval: 'Approved', mgrApprovedBy: currentUser?.name || '', mgrComment: '' }); }}>Approve</Button>
+                    <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => { const sel = p.quotations.find(q => q.selected); if (!sel) { setActionError(`Select a preferred quotation for ${p.id} before approving.`); return; } setActionError(''); updatePR(p.id, { status: 'Finance Review', mgrApproval: 'Approved', mgrApprovedBy: currentUser?.name || '', mgrComment: '' }); }}>Approve</Button>
                     <Button size="sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject request', label: `Why is ${p.id} being rejected?`, confirmLabel: 'Reject', onSubmit: c => updatePR(p.id, { status: 'Rejected', mgrApproval: 'Rejected', mgrComment: c }) })}>Reject</Button>
                   </div>
                   <select className="form-select" style={{ fontSize: 12, padding: '2px 6px' }} value={p.quotations.find(q => q.selected)?.id || ''} onChange={e => { const qid = e.target.value; updatePR(p.id, { quotations: p.quotations.map(q => ({ ...q, selected: q.id === qid })), selectedVendor: p.quotations.find(q => q.id === qid)?.vendor || '' }); }}>
@@ -356,7 +356,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 </div>
                 <div style={{ marginTop: 4, color: 'var(--muted)' }}>{p.justification.slice(0, 120)}</div>
                 <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-                  <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('lpo'); }}>Generate LPO</Button>
+                  <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('lpo'); }}>Generate LPO</Button>
                   <Button size="sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject request', label: `Why is ${p.id} being rejected?`, confirmLabel: 'Reject', onSubmit: c => updatePR(p.id, { status: 'Rejected', finApproval: 'Rejected', finComment: c }) })}>Reject</Button>
                   <Button size="sm" onClick={() => setReasonPrompt({ title: 'Request revision', label: `What does ${p.id} need before Finance can proceed?`, confirmLabel: 'Send back', tone: 'primary', onSubmit: c => updatePR(p.id, { status: 'Manager Approval', finComment: c }) })}>Request Revision</Button>
                 </div>
@@ -388,7 +388,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 {p.status === 'Goods Received' && (
                   <div className="flex-between" style={{ marginTop: 8 }}>
                     <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Goods received · GRN: {p.grnRef}</span>
-                    <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('invoice'); }}>Submit Invoice</Button>
+                    <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => { setEditId(p.id); setShowForm('invoice'); }}>Submit Invoice</Button>
                   </div>
                 )}
               </div>
@@ -412,14 +412,14 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 </div>
                 {p.status === 'Invoice Submitted' && (
                   <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-                    <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => updatePR(p.id, { status: 'Invoice Verified', invoiceVerified: true })}>Verify & Approve Payment</Button>
+                    <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => updatePR(p.id, { status: 'Invoice Verified', invoiceVerified: true })}>Verify & Approve Payment</Button>
                     <Button size="sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => setReasonPrompt({ title: 'Reject invoice', label: `Why is invoice ${p.invoiceNumber || ''} being rejected?`, confirmLabel: 'Reject invoice', onSubmit: c => updatePR(p.id, { status: 'Goods Received', finComment: c }) })}>Reject Invoice</Button>
                   </div>
                 )}
                 {p.status === 'Invoice Verified' && (
                   <div className="flex-between" style={{ marginTop: 8 }}>
-                    <span style={{ fontSize: 12, color: '#2E6B4F' }}>Invoice verified — ready for payment</span>
-                    <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => {
+                    <span style={{ fontSize: 12, color: '#1F6E43' }}>Invoice verified — ready for payment</span>
+                    <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => {
                       setPaymentTarget(p.id);
                     }}>Record Payment</Button>
                   </div>
@@ -440,7 +440,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                   <div><strong>{p.lpoNumber}</strong> · {p.selectedVendor} · Voucher: {p.paymentVoucher}</div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     {statusBadge(p.status)}
-                    <span style={{ fontWeight: 700, color: '#2E6B4F' }}>{fc(p.paidAmount)}</span>
+                    <span style={{ fontWeight: 700, color: '#1F6E43' }}>{fc(p.paidAmount)}</span>
                   </div>
                 </div>
                 <div style={{ marginTop: 4, fontSize: 12, color: 'var(--text-sub)' }}>
@@ -488,10 +488,10 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                 <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {viewReq.quotations.filter(q => q.vendor).length === 0 && <div className="empty-title">No quotations uploaded</div>}
                   {viewReq.quotations.filter(q => q.vendor).map(q => (
-                    <div key={q.id} style={{ padding: 8, background: 'var(--row-hover)', borderRadius: 6, border: q.selected ? '2px solid #2E6B4F' : '1px solid var(--border)' }}>
+                    <div key={q.id} style={{ padding: 8, background: 'var(--row-hover)', borderRadius: 6, border: q.selected ? '2px solid #1F6E43' : '1px solid var(--border)' }}>
                       <div className="flex-between">
                         <strong>{q.vendor}</strong>
-                        {q.selected && <span style={{ color: '#2E6B4F', fontWeight: 700 }}>Selected</span>}
+                        {q.selected && <span style={{ color: '#1F6E43', fontWeight: 700 }}>Selected</span>}
                       </div>
                       <div>Price: {fc(q.price)} · Delivery: {q.deliveryDays}d · Warranty: {q.warranty}</div>
                     </div>
@@ -541,7 +541,7 @@ export default function Procurement({ embedded = false }: { embedded?: boolean }
                       { status: 'Paid', label: 'Payment Completed', done: viewReq.status === 'Paid' || viewReq.status === 'Closed' },
                     ].map((s, i) => (
                       <div key={s.status} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0', opacity: s.done ? 1 : 0.4 }}>
-                        <div style={{ width: 18, height: 18, borderRadius: '50%', background: s.done ? '#2E6B4F' : 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12 }}>
+                        <div style={{ width: 18, height: 18, borderRadius: '50%', background: s.done ? '#1F6E43' : 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12 }}>
                           {s.done ? '✓' : i + 1}
                         </div>
                         <span>{s.label}</span>
@@ -681,7 +681,7 @@ function NewRequisitionForm({ editPR, onSave, onClose }: { editPR?: PR | null; o
             </div>
             <div className="form-group">
               <label className="form-label">Total Estimated</label>
-              <div style={{ padding: '6px 10px', fontWeight: 700, color: '#2E6B4F', fontSize: 15 }}>{fc(totalEst)}</div>
+              <div style={{ padding: '6px 10px', fontWeight: 700, color: '#1F6E43', fontSize: 16 }}>{fc(totalEst)}</div>
             </div>
           </div>
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: 8, marginBottom: 8 }}>
@@ -762,12 +762,12 @@ function QuotationsForm({ pr, onSave, onClose }: { pr: PR; onSave: (q: Quotation
                   if (f.size > 200 * 1024) { alert('File too large. Max 200 KB.'); return; }
                   const r = new FileReader(); r.onload = () => updateQ(i, { attachmentName: f.name, attachmentData: r.result as string }); r.readAsDataURL(f);
                 }} />
-                {q.attachmentName && <div style={{ fontSize: 12, color: '#2E6B4F', marginTop: 4 }}>{q.attachmentName}</div>}
+                {q.attachmentName && <div style={{ fontSize: 12, color: '#1F6E43', marginTop: 4 }}>{q.attachmentName}</div>}
               </div>
             </div>
           ))}
           {filled < 3 && (
-            <div style={{ background: '#FEF3C7', borderRadius: 6, padding: 10, marginBottom: 8 }}>
+            <div style={{ background: '#FCF4C7', borderRadius: 6, padding: 10, marginBottom: 8 }}>
               <label className="form-label">Single Source Justification (if less than 3 quotations)</label>
               <textarea className="form-input" rows={2} placeholder="Explain why only one supplier is available..." value={singleSrcJ} onChange={e => setSingleSrcJ(e.target.value)} />
             </div>
@@ -821,7 +821,7 @@ function LPOGenerateForm({ pr, onSave, onClose }: { pr: PR; onSave: (lpoNum: str
           <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
             <div className="flex-between"><span>Subtotal</span><span>{fc(total)}</span></div>
             <div className="flex-between"><span>VAT (5%)</span><span>{fc(vat)}</span></div>
-            <div className="flex-between" style={{ fontWeight: 700, fontSize: 14, borderTop: '2px solid var(--border)', paddingTop: 4 }}><span>Grand Total</span><span style={{ color: '#2E6B4F' }}>{fc(grandTotal)}</span></div>
+            <div className="flex-between" style={{ fontWeight: 700, fontSize: 14, borderTop: '2px solid var(--border)', paddingTop: 4 }}><span>Grand Total</span><span style={{ color: '#1F6E43' }}>{fc(grandTotal)}</span></div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', background: 'var(--row-hover)', padding: 10, borderRadius: 6, marginBottom: 12 }}>
             <div>Delivery Terms: FOB · Payment Terms: Net 30</div>
@@ -855,7 +855,7 @@ function InvoiceForm({ pr, onSave, onClose }: { pr: PR; onSave: (invNo: string, 
             <div className="form-group"><label className="form-label">Invoice Amount (AED) *</label><input type="number" min={0} className="form-input" value={amount || ''} onChange={e => setAmount(Number(e.target.value) || 0)} /></div>
             <div className="form-group"><label className="form-label">VAT (AED)</label><input type="number" min={0} className="form-input" value={vat || ''} onChange={e => setVat(Number(e.target.value) || 0)} /></div>
           </div>
-          <div style={{ background: '#FEF3C7', borderRadius: 6, padding: 10, fontSize: 12, marginBottom: 12 }}>
+          <div style={{ background: '#FCF4C7', borderRadius: 6, padding: 10, fontSize: 12, marginBottom: 12 }}>
             <strong>3-Way Match Check:</strong><br />
             PR Total: {fc(pr.totalEstimated)}<br />
             LPO Total: {fc(pr.lpoTotal)}<br />

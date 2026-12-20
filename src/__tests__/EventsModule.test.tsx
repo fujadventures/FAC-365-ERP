@@ -58,7 +58,7 @@ describe('Event domain helpers', () => {
   it('status colour helpers always return a colour', () => {
     expect(eventStatusColor('Draft')).toMatch(/^#/);
     expect(eventStatusColor('Something unknown')).toMatch(/^#/);
-    expect(riskSeverityColor('Critical')).toBe('#B83030');
+    expect(riskSeverityColor('Critical')).toBe('#B83128');
     expect(riskSeverityColor('n/a')).toMatch(/^#/);
   });
 });

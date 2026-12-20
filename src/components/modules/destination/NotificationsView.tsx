@@ -94,7 +94,7 @@ export default function NotificationsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Notifications</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Notifications</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Workflow alerts generated from real records — approvals, overdue maintenance, expiries, safety and finance exceptions.
           </div>
@@ -126,7 +126,7 @@ export default function NotificationsView() {
           </select>
           <div style={{ display: 'flex', gap: 4 }}>
             {([['all', 'All'], ['unread', 'Unread'], ['read', 'Read']] as const).map(([id, label]) => (
-              <button key={id} className="btn-sm" style={{ background: readFilter === id ? 'var(--primary, #006B97)' : undefined, color: readFilter === id ? '#fff' : undefined }}
+              <button key={id} className="btn-sm" style={{ background: readFilter === id ? 'var(--primary, #126B93)' : undefined, color: readFilter === id ? '#fff' : undefined }}
                 onClick={() => { setReadFilter(id); setPage(0); }}>{label}</button>
             ))}
           </div>
@@ -139,11 +139,11 @@ export default function NotificationsView() {
               <div key={n.id} onClick={() => { setDetail(n); if (!n.read) setRead(n, 1); }} style={{
                 display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 6px', cursor: 'pointer',
                 borderBottom: '1px solid var(--border-color, var(--fac-line))',
-                background: n.read ? undefined : 'rgba(43,108,176,0.06)',
+                background: n.read ? undefined : 'rgba(30,115,155,0.06)',
               }}>
                 <span style={{
                   width: 8, height: 8, borderRadius: '50%', marginTop: 5, flexShrink: 0,
-                  background: n.read ? '#cbd5e1' : (n.priority === 'High' || n.priority === 'Critical' ? '#A32A22' : '#006B97'),
+                  background: n.read ? '#c8d6df' : (n.priority === 'High' || n.priority === 'Critical' ? '#A32A22' : '#126B93'),
                 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>

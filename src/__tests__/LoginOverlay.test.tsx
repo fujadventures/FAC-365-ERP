@@ -49,9 +49,9 @@ async function renderLogin(overrides: Record<string, unknown> = {}) {
 }
 
 const pickUser = (username: string) =>
-  fireEvent.change(screen.getByLabelText('Select user'), { target: { value: username } });
+  fireEvent.change(screen.getByLabelText('User'), { target: { value: username } });
 const typePassword = (value: string) =>
-  fireEvent.change(screen.getByPlaceholderText('Enter password'), { target: { value } });
+  fireEvent.change(screen.getByPlaceholderText('Enter your password'), { target: { value } });
 
 describe('LoginOverlay - Rendering', () => {
   beforeEach(() => { vi.clearAllMocks(); mockDirectory(); });
@@ -59,22 +59,22 @@ describe('LoginOverlay - Rendering', () => {
 
   it('renders the login overlay when not logged in', async () => {
     const { container } = await renderLogin();
-    expect(container.querySelector('.login-overlay')).toBeInTheDocument();
+    expect(container.querySelector('.fac-login')).toBeInTheDocument();
   });
 
-  it('shows "Welcome Back" heading', async () => {
+  it('shows the "Sign in" heading', async () => {
     await renderLogin();
-    expect(screen.getByText('Welcome Back')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('shows "Sign in to your account" subtitle', async () => {
+  it('shows the sign-in subtitle', async () => {
     await renderLogin();
-    expect(screen.getByText('Sign in to your account')).toBeInTheDocument();
+    expect(screen.getByText('Use your Centre account to continue.')).toBeInTheDocument();
   });
 
   it('offers the account picker with the accounts the server listed', async () => {
     await renderLogin();
-    const picker = screen.getByLabelText('Select user');
+    const picker = screen.getByLabelText('User');
     expect(picker).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Super Admin' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Manager One' })).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('LoginOverlay - Rendering', () => {
 
   it('does not publish roles or departments to whoever stands at the door', async () => {
     await renderLogin();
-    const labels = [...screen.getByLabelText('Select user').querySelectorAll('option')].map(o => String(o.textContent));
+    const labels = [...screen.getByLabelText('User').querySelectorAll('option')].map(o => String(o.textContent));
     /* The old label was "Manager One — Manager (IT)". A person's name may
        contain the word Manager, so assert the shape rather than the word. */
     expect(labels).toEqual(['Super Admin', 'Manager One']);
@@ -95,7 +95,7 @@ describe('LoginOverlay - Rendering', () => {
 
   it('renders password input', async () => {
     await renderLogin();
-    expect(screen.getByPlaceholderText('Enter password')).toHaveAttribute('type', 'password');
+    expect(screen.getByPlaceholderText('Enter your password')).toHaveAttribute('type', 'password');
   });
 
   it('renders "Remember me" checkbox', async () => {
@@ -104,20 +104,20 @@ describe('LoginOverlay - Rendering', () => {
     expect(screen.getByRole('checkbox')).toBeInTheDocument();
   });
 
-  it('renders Sign In as a submit button', async () => {
+  it('renders Sign in as a submit button', async () => {
     await renderLogin();
-    const btn = screen.getByText('Sign In').closest('button');
+    const btn = screen.getByRole('button', { name: 'Sign in' });
     expect(btn).toHaveAttribute('type', 'submit');
   });
 
-  it('renders footer info text in both footer sections', async () => {
+  it('renders the authorised-staff notice', async () => {
     await renderLogin();
-    expect(screen.getAllByText(/Fujairah Adventures Centre/i).length).toBe(2);
+    expect(screen.getByText('Authorised Centre staff only')).toBeInTheDocument();
   });
 
   it('does not show the app layout before signing in', async () => {
     const { container } = await renderLogin();
-    expect(container.querySelector('.login-overlay')).toBeInTheDocument();
+    expect(container.querySelector('.fac-login')).toBeInTheDocument();
   });
 });
 
@@ -128,15 +128,15 @@ describe('LoginOverlay - Form Validation', () => {
   it('shows an error when no account is selected', async () => {
     await renderLogin();
     pickUser('');
-    fireEvent.click(screen.getByText('Sign In'));
-    expect(await screen.findByText('Please select a user')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Select a user.')).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
   it('shows an error when the password is missing', async () => {
     await renderLogin();
-    fireEvent.click(screen.getByText('Sign In'));
-    expect(await screen.findByText('Password is required')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Enter your password.')).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe('LoginOverlay - Form Validation', () => {
     await renderLogin();
     pickUser('manager1');
     typePassword('pass123');
-    fireEvent.click(screen.getByText('Sign In'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('manager1', 'pass123'));
   });
 
@@ -153,19 +153,19 @@ describe('LoginOverlay - Form Validation', () => {
     mockLogin.mockResolvedValue(false);
     await renderLogin();
     typePassword('wrong');
-    fireEvent.click(screen.getByText('Sign In'));
-    expect(await screen.findByText('Invalid username or password')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('The user or password is not correct.')).toBeInTheDocument();
   });
 
   it('clears the error after a failed attempt is corrected', async () => {
     mockLogin.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     await renderLogin();
     typePassword('wrong');
-    fireEvent.click(screen.getByText('Sign In'));
-    await screen.findByText('Invalid username or password');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('The user or password is not correct.');
     typePassword('right');
-    fireEvent.click(screen.getByText('Sign In'));
-    await waitFor(() => expect(screen.queryByText('Invalid username or password')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(screen.queryByText('The user or password is not correct.')).not.toBeInTheDocument());
   });
 
   it('disables the submit while the async login is running', async () => {
@@ -173,18 +173,21 @@ describe('LoginOverlay - Form Validation', () => {
     mockLogin.mockReturnValue(new Promise<boolean>(resolve => { resolveLogin = resolve; }));
     await renderLogin();
     typePassword('pass123');
-    fireEvent.click(screen.getByText('Sign In'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(mockLogin).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(mockLogin).toHaveBeenCalledTimes(1);
     resolveLogin(true);
-    await waitFor(() => expect(screen.queryByText('Sign In')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).not.toBeDisabled());
   });
 
   it('survives a directory that will not load', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('offline')) as never;
     (useERP as ReturnType<typeof vi.fn>).mockReturnValue(createMockContext());
     render(<ClientApp />);
-    expect(await screen.findByText('Welcome Back')).toBeInTheDocument();
-    expect(screen.getByLabelText('Select user')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByLabelText('User')).toBeInTheDocument();
   });
 });
 
@@ -196,8 +199,8 @@ describe('LoginOverlay - MFA Flow', () => {
     mockLogin.mockResolvedValue('mfa_required');
     await renderLogin();
     typePassword('pass123');
-    fireEvent.click(screen.getByText('Sign In'));
-    await screen.findByRole('heading', { name: /Two-Factor/i });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: /Two-step verification/i });
   }
 
   it('shows the second factor screen when login returns mfa_required', async () => {
@@ -233,19 +236,19 @@ describe('LoginOverlay - MFA Flow', () => {
     await toMfa();
     fireEvent.change(screen.getByPlaceholderText('000000'), { target: { value: '000000' } });
     fireEvent.click(screen.getByText('Verify'));
-    expect(await screen.findByText('Invalid code. Try again.')).toBeInTheDocument();
+    expect(await screen.findByText('The code is not correct. Try again.')).toBeInTheDocument();
   });
 
   it('refuses to send an empty code', async () => {
     await toMfa();
     fireEvent.click(screen.getByText('Verify'));
-    expect(await screen.findByText('Enter the 6-digit code')).toBeInTheDocument();
+    expect(await screen.findByText('Enter the 6-digit code.')).toBeInTheDocument();
     expect(mockConfirmMfa).not.toHaveBeenCalled();
   });
 
   it('returns to the password form', async () => {
     await toMfa();
-    fireEvent.click(screen.getByText(/Back to Login/i));
-    expect(await screen.findByPlaceholderText('Enter password')).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Back to sign in/i));
+    expect(await screen.findByPlaceholderText('Enter your password')).toBeInTheDocument();
   });
 });

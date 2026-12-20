@@ -190,7 +190,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Expenses</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Expenses</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Expenses · paid status is only set through manual finance confirmation</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -201,15 +201,15 @@ export default function ExpensesView({ m }: { m: Ctx }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
         <Kpi label="Total Recorded" value={fmtMoney(sumTotal(['Pending Approval', 'Approved', 'Sent to Finance', 'Partially Paid', 'Paid']), m.settings.currency)} sub="Excludes drafts/rejected" />
-        <Kpi label="Pending Approval" value={stat('Pending Approval')} color="#B45309" onClick={() => setStatusF('Pending Approval')} />
-        <Kpi label="Approved (not paid)" value={fmtMoney(sumTotal(['Approved']), m.settings.currency)} color="#1D4ED8" onClick={() => setStatusF('Approved')} />
-        <Kpi label="Sent to Finance" value={stat('Sent to Finance')} color="#1D4ED8" onClick={() => setStatusF('Sent to Finance')} />
-        <Kpi label="Actually Disbursed" value={fmtMoney(sumTotal(['Partially Paid', 'Paid']), m.settings.currency)} color="#15803D" sub="Partially paid + paid" />
+        <Kpi label="Pending Approval" value={stat('Pending Approval')} color="#A85622" onClick={() => setStatusF('Pending Approval')} />
+        <Kpi label="Approved (not paid)" value={fmtMoney(sumTotal(['Approved']), m.settings.currency)} color="#0B6890" onClick={() => setStatusF('Approved')} />
+        <Kpi label="Sent to Finance" value={stat('Sent to Finance')} color="#0B6890" onClick={() => setStatusF('Sent to Finance')} />
+        <Kpi label="Actually Disbursed" value={fmtMoney(sumTotal(['Partially Paid', 'Paid']), m.settings.currency)} color="#1E7E4C" sub="Partially paid + paid" />
       </div>
 
       {catRows.length > 0 && (
         <Panel title="Spending by Category (recorded expenses)" style={{ marginBottom: 12, maxWidth: 420 }}>
-          <MiniBar rows={catRows} format={v => fmtMoney(v, m.settings.currency)} color="#B91C1C" onClick={c => setCategoryF(c)} />
+          <MiniBar rows={catRows} format={v => fmtMoney(v, m.settings.currency)} color="#B6241E" onClick={c => setCategoryF(c)} />
         </Panel>
       )}
 
@@ -224,7 +224,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 400px)', marginBottom: 14 }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 400px)', marginBottom: 14 }}>
         {listing.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Expense ID', 'Date', 'Description', 'Campaign', 'Category', 'Vendor', 'Invoice â„–', 'Amount', 'Tax %', 'Total', 'Approval', 'Payment', 'Actions'].map(h => (
@@ -232,11 +232,11 @@ export default function ExpensesView({ m }: { m: Ctx }) {
             ))}</tr></thead>
             <tbody>
               {listing.map(e => (
-                <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={e.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{e.id}</span></td>
                   <td style={td()}>{fmtDate(e.date)}</td>
                   <td style={td()}>
-                    <span onClick={() => setDetailId(e.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{e.description}</span>
+                    <span onClick={() => setDetailId(e.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{e.description}</span>
                     {e.decisionReason && e.status === 'Rejected' ? <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{e.decisionReason}</div> : null}
                   </td>
                   <td style={td()}>{e.campaignName || '—'}</td>
@@ -297,7 +297,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
                   {m.budgets.filter(b => b.status === 'Approved').map(b => <option key={b.id} value={b.id}>{b.id} · {b.category} (avail. check on save)</option>)}
                 </select>
                 {budgetHealth && (
-                  <div style={{ fontSize: 12, marginTop: 2, color: budgetHealth.over ? '#B91C1C' : '#15803D' }}>
+                  <div style={{ fontSize: 12, marginTop: 2, color: budgetHealth.over ? '#B6241E' : '#1E7E4C' }}>
                     {budgetHealth.over ? `âš  Over budget by ${fmtMoney(total - budgetHealth.available, m.settings.currency)} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})` : `✓ Within budget ${budgetHealth.b.id} (available ${fmtMoney(budgetHealth.available, m.settings.currency)})`}
                   </div>
                 )}</div>
@@ -347,7 +347,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
             <button className="btn-ghost btn-sm" onClick={() => { setForm({ ...detail }); setFiles(detail.attachments || []); setFormOpen(true); setDetailId(null); }}>Edit Draft</button>
           </>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EBF2F6', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <StatusChip status={detail.paymentStatus} />
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Submitted by <b>{detail.submittedBy || '—'}</b></span>
@@ -367,11 +367,11 @@ export default function ExpensesView({ m }: { m: Ctx }) {
                 ['Total', fmtMoney(detail.total, m.settings.currency)],
                 ['Budget Line', detail.budgetId || '—'],
               ].map(([k, v]) => (
-                <tr key={k} style={{ borderBottom: '1px solid #F1F5F9' }}><td style={td()}><b>{k}</b></td><td style={td()}>{v}</td></tr>
+                <tr key={k} style={{ borderBottom: '1px solid #F6F4EF' }}><td style={td()}><b>{k}</b></td><td style={td()}>{v}</td></tr>
               ))}
             </tbody>
           </table>
-          {detail.decisionReason && <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>Decision note: {detail.decisionReason}</div>}
+          {detail.decisionReason && <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: '#FEF2F0', border: '1px solid #FECBC3', borderRadius: 6, padding: '6px 10px', marginBottom: 10 }}>Decision note: {detail.decisionReason}</div>}
           <div style={{ marginBottom: 10 }}><b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Attachments:</b> <AttachmentList files={detail.attachments || []} /></div>
           {detail.notes && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 10 }}>Notes: {detail.notes}</div>}
           <b style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Approval & payment history:</b>
@@ -394,7 +394,7 @@ export default function ExpensesView({ m }: { m: Ctx }) {
           <button className="btn-primary btn-sm" onClick={() => confirmPayment(payModal.status, payModal.ref)}>Record {payModal.status}</button>
         </>
       }>
-        <p style={{ fontSize: 12, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px' }}>
+        <p style={{ fontSize: 12, color: '#914103', background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 10px' }}>
           This records payment manually after confirmation from the Finance system. The status becomes <b>{payModal.status}</b> only through this explicit confirmation.
         </p>
         <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-sub)', textTransform: 'uppercase', display: 'block', marginBottom: 4 }}>Finance Reference (payment â„– / receipt) *</label>

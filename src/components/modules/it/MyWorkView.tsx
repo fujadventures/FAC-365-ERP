@@ -30,7 +30,7 @@ export default function MyWorkView(): React.ReactElement {
 
   const stats = [
     { label: 'Tickets assigned to you', value: assignedTickets.length, trend: openTickets.length + ' open', color: '#005172' },
-    { label: 'Tickets raised by you', value: raisedTickets.length, trend: openTickets.length + ' open', color: '#2563EB' },
+    { label: 'Tickets raised by you', value: raisedTickets.length, trend: openTickets.length + ' open', color: '#2779A2' },
     { label: 'Overdue tickets', value: overdueTickets.length, trend: overdueTickets.length ? 'action needed' : 'up to date', color: overdueTickets.length ? '#A32A22' : '#1F6E43' },
     { label: 'Your requests pending', value: pendingMyRequests.length, trend: pendingApprovals.length + ' awaiting your approval', color: pendingMyRequests.length ? '#7E5200' : '#1F6E43' },
     { label: 'Open change requests', value: openChanges.length, trend: openChanges.length ? 'in flight' : 'none', color: '#0A3E56' },
@@ -53,7 +53,7 @@ export default function MyWorkView(): React.ReactElement {
                 { key: 'id', label: 'Ticket', width: '90', render: value => <a href={'/it/tickets?record=' + encodeURIComponent(String(value))}>{String(value)}</a> },
                 { key: 'title', label: 'Title' },
                 { key: 'status', label: 'Status', render: (v: any) => <ITStatusPill status={v} /> },
-                { key: 'priority', label: 'Priority', render: (v: any) => <ITStatusPill status={v} colorOverride={v === 'Critical' ? '#A32A22' : v === 'High' ? '#C46A35' : '#005172'} /> },
+                { key: 'priority', label: 'Priority', render: (v: any) => <ITStatusPill status={v} colorOverride={v === 'Critical' ? '#A32A22' : v === 'High' ? '#C46A34' : '#005172'} /> },
                 { key: 'dueDate', label: 'Due' },
               ]}
               rows={openTickets.slice(0, 8).map(t => ({ ...t, dueDate: t.dueDate || '—' }))}

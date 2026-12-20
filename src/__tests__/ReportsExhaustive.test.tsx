@@ -507,7 +507,7 @@ describe('Letterhead (advanced)', () => {
     expect('.fac-org { text-align: right; }').toContain('text-align: right');
   });
   it('keeps bilingual organisation names side by side', () => {
-    const names = ['FuJairah Adventures Centre', 'مركز الفجيرة للمغامرات'];
+    const names = ['Fujairah Adventures Centre', 'مركز الفجيرة للمغامرات'];
     expect(names.join(' ').length).toBeGreaterThan(20);
   });
 });
@@ -565,7 +565,7 @@ describe('Page Number (advanced)', () => {
 // ================================================================
 describe('Header (advanced)', () => {
   it('repeats the organisation block on every page', () => {
-    const header = '<header class="fac-header">FuJairah Adventures Centre</header>';
+    const header = '<header class="fac-header">Fujairah Adventures Centre</header>';
     expect(header).toContain('fac-header');
   });
   it('holds the logo and the org name together', () => {

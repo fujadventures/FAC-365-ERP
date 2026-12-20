@@ -84,6 +84,8 @@ export interface PageConfig<T> {
   listSub?: string;
   emptyText?: string;
   idOf: (row: T) => string;
+  /** Small line above the drawer heading. Defaults to `idOf`. Use it to show the ref, not the record id. */
+  detailRef?: (row: T) => string;
   /** Drawer heading. Defaults to the second column, then the first. */
   detailTitle?: (row: T) => string;
   /** Text used by the search box. */
@@ -104,6 +106,12 @@ export interface PageConfig<T> {
   onComment?: (row: T, text: string) => void;
   /** Drawer "Edit" button (left side of the drawer footer, as in the design). */
   onEdit?: (row: T) => void;
+  /** Date the reporting period filters on. Defaults to the first date column. */
+  dateOf?: (row: T) => string | undefined;
+  /** The page's own loader; Refresh runs it as well as the shared re-pull. */
+  onRefresh?: () => unknown;
+  /** Department name printed on Excel and PDF reports. Defaults to `home.label`. */
+  reportSection?: string;
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
 }

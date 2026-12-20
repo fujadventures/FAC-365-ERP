@@ -6,6 +6,7 @@
  * POST /api/work-reports          create a Draft (employee; own reports only)
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { activeDelegatorsFor } from '@/lib/approval-engine';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getAllReports, upsertReport, assignedManagerFor } from '@/lib/work-report-store';
 import { isWorkReportAdmin, findDuplicate, periodFor, nextReportNo } from '@/lib/work-reports';
@@ -23,7 +24,16 @@ export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
   const user = auth.user;
-  let list = scopeReports(await getAllReports(), user);
+  const all = await getAllReports();
+  let list = scopeReports(all, user);
+  // Out of office (B4b): reports waiting on the managers this account covers for.
+  const covering = await activeDelegatorsFor(auth.username);
+  if (covering.length) {
+    const ids = new Set(list.map(r => r.id));
+    for (const r of all) {
+      if (!ids.has(r.id) && r.status === 'Pending Manager Approval' && covering.includes(String(r.managerUsername)) && r.empId !== auth.username) list.push(r);
+    }
+  }
   const sp = req.nextUrl.searchParams;
   const eq = (v: string | null, field: (r: EmployeeWorkReport) => string) =>
     v ? list.filter(r => field(r) === v) : list;
@@ -38,7 +48,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(list);
 }
 
-const VALID_PERIOD_TYPES: WorkReportPeriodType[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
+/* 'daily' is the daily work report used by My Tasks & Daily Work. */
+const VALID_PERIOD_TYPES: WorkReportPeriodType[] = ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'];
 
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);

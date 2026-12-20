@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   ]);
   if (format === 'pdf') {
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Assets register</title>
-      <style>body{font-family:system-ui;padding:24px;color:#252525}h1{font-size:20px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px solid #E9E6DD;padding:6px 8px;text-align:left}th{background:#F6F5F0;text-transform:uppercase;letter-spacing:.03em;font-size:11px}</style>
+      <style>body{font-family:system-ui;padding:24px;color:#27251F}h1{font-size:20px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border-bottom:1px solid #E8E6DD;padding:6px 8px;text-align:left}th{background:#F7F5F0;text-transform:uppercase;letter-spacing:.03em;font-size:12px}</style>
       </head><body><h1>Assets register</h1><table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`;
     return new NextResponse(html, {

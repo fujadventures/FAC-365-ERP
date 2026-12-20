@@ -29,7 +29,7 @@ export function useFinanceWorkflow<T extends { id: string }>(kind: 'requests' | 
     } catch (e) { setError((e as Error).message + ' Local recovery copies are retained; unconfirmed changes are not server approvals.'); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endpoint, key]);
-  useEffect(() => { void refresh(); const onFocus=()=>void refresh();window.addEventListener('focus',onFocus);return()=>window.removeEventListener('focus',onFocus); }, [refresh]);
+  useEffect(() => { void refresh(); const onFocus=()=>void refresh();window.addEventListener('focus',onFocus);window.addEventListener('fac:refresh',onFocus);return()=>{window.removeEventListener('focus',onFocus);window.removeEventListener('fac:refresh',onFocus);}; }, [refresh]);
   const set = useCallback((action: SetStateAction<T[]>) => {
     const proposed = typeof action === 'function' ? action(current.current) : action;
     const next=proposed.map(row=>versions.current.has(row.id)||((row as T&{_clientToken?:string})._clientToken)?row:{...row,_clientToken:crypto.randomUUID()});

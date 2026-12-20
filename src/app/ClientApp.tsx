@@ -1,5 +1,8 @@
 'use client';
 
+import MyWorkHome from '@/components/ui/MyWorkHome';
+import HomeDashboard from '@/components/ui/HomeDashboard';
+import ArabicShell from '@/components/layout/ArabicShell';
 import NativeTableExports from '@/components/ui/NativeTableExports';
 
 import HrEmployeeRelations from '@/components/modules/hr/HrEmployeeRelations';
@@ -27,6 +30,8 @@ import { Header } from '@/components/layout/Header';
 import { FacButtonStyles } from '@/components/ui/FAC360Buttons';
 
 import { AIModal } from '@/components/modals/AIModal';
+import { ApprovalDialogs } from '@/components/approvals/ApprovalDialogs';
+import { useCoveringState } from '@/hooks/useCoveringFor';
 
 import { EmployeeModal } from '@/components/modals/EmployeeModal';
 
@@ -36,11 +41,8 @@ import RequestFormModal from '@/components/modals/RequestFormModal';
 
 import { getAllowedModules, findNavItem } from '@/data/constants';
 
-import ManagerDashboard from '@/components/modules/ManagerDashboard';
 
-import ProtoDashboard from '@/components/proto/ProtoDashboard';
 
-import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 
 import Finance from '@/components/modules/Finance';
 
@@ -53,6 +55,7 @@ import EventManagement from '@/components/modules/EventManagement';
 import Training from '@/components/modules/Training';
 
 import Assets from '@/components/modules/Assets';
+import DepartmentStrategyStrip from '@/components/modules/strategy/DepartmentStrategyStrip';
 
 import { AssignedProjectApprovals } from '@/components/projects/ProjectWorkflowViews';
 
@@ -64,7 +67,7 @@ import Administration from '@/components/modules/Administration';
 
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 
-import PlannerView from '@/components/modules/Planner';
+import MyTasksDailyWork from '@/components/modules/MyTasksDailyWork';
 
 import Designers from '@/components/modules/Designers';
 
@@ -87,6 +90,7 @@ import EmployeeStrategy from '@/components/modules/EmployeeStrategy';
 import WorkReport from '@/components/modules/WorkReport';
 
 import MyWorkReports from '@/components/modules/MyWorkReports';
+import MyJobPage from '@/components/modules/hr/MyJobPage';
 
 import ReportsPanel from '@/components/modules/ReportsPanel';
 
@@ -124,262 +128,164 @@ import { ReportScopeGuard } from '@/components/reports/FinanceReportDownloads';
 
 
 
+const LOGIN_TXT = {
+  en: {
+    title: 'Sign in', desc: 'Use your Centre account to continue.', user: 'User', pass: 'Password', passPh: 'Enter your password',
+    show: 'Show password', hide: 'Hide password', remember: 'Remember me', submit: 'Sign in', loading: 'Loading users…', none: 'No users available',
+    errUser: 'Select a user.', errPass: 'Enter your password.', errBad: 'The user or password is not correct.',
+    mfaTitle: 'Two-step verification', mfaDesc: 'Enter the 6-digit code from your authenticator app.', mfaLabel: 'Verification code', verify: 'Verify', back: 'Back to sign in',
+    errOtp: 'Enter the 6-digit code.', errOtpBad: 'The code is not correct. Try again.',
+    only: 'Authorised Centre staff only', lang: 'العربية', langLabel: 'Switch to Arabic',
+    lineA: 'One place for the Centre\'s work.', lineB: 'Requests, approvals and records for every office, department and unit.',
+  },
+  ar: {
+    title: 'سجّل الدخول', desc: 'استخدم حسابك في المركز للمتابعة.', user: 'المستخدم', pass: 'كلمة المرور', passPh: 'أدخل كلمة المرور',
+    show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور', remember: 'تذكّرني', submit: 'سجّل الدخول', loading: 'جارٍ تحميل المستخدمين…', none: 'لا يوجد مستخدمون',
+    errUser: 'اختر المستخدم.', errPass: 'أدخل كلمة المرور.', errBad: 'المستخدم أو كلمة المرور غير صحيحة.',
+    mfaTitle: 'التحقق بخطوتين', mfaDesc: 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.', mfaLabel: 'رمز التحقق', verify: 'تحقّق', back: 'العودة إلى تسجيل الدخول',
+    errOtp: 'أدخل الرمز المكوّن من 6 أرقام.', errOtpBad: 'الرمز غير صحيح. حاول مرة أخرى.',
+    only: 'للموظفين المصرّح لهم في المركز فقط', lang: 'English', langLabel: 'التبديل إلى الإنجليزية',
+    lineA: 'مكان واحد لعمل المركز.', lineB: 'الطلبات والاعتمادات والسجلات لكل مكتب وقسم وشعبة.',
+  },
+} as const;
+
 function LoginOverlay() {
-
-  const { login, confirmMfa, loggedIn, erpSettings } = useERP();
-
+  const { login, confirmMfa, loggedIn, erpSettings, lang, toggleLang } = useERP() as any;
+  const ar = lang === 'ar';
+  const T = LOGIN_TXT[ar ? 'ar' : 'en'];
   const [selUser, setSelUser] = useState('');
-
   const [password, setPassword] = useState('');
-
+  const [showPass, setShowPass] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [otp, setOtp] = useState('');
-
-  const [error, setError] = useState('');
-
+  const [error, setError] = useState<'' | 'errUser' | 'errPass' | 'errBad' | 'errOtp' | 'errOtpBad'>('');
   const [mfaRequired, setMfaRequired] = useState(false);
-
   const [users, setUsers] = useState<{ username: string; name: string; role: string; dept: string }[]>([]);
-
   const [usersLoading, setUsersLoading] = useState(true);
 
-
-
   // Public sign-in directory for the dropdown (profile fields only).
-
   useEffect(() => {
-
     let cancelled = false;
-
     fetch('/api/auth/login-users')
-
       .then(r => (r.ok ? r.json() : null))
-
       .then(d => {
-
         if (cancelled) return;
-
         const list = Array.isArray(d?.users) ? d.users : [];
-
         setUsers(list);
-
         setUsersLoading(false);
-
         if (list.length) {
-
           setSelUser(prev => prev || (list.find((u: { username: string }) => u.username === 'admin')?.username || list[0].username));
-
         }
-
       })
-
       .catch(() => { if (!cancelled) setUsersLoading(false); });
-
     return () => { cancelled = true; };
-
   }, []);
 
-
-
   const handleLogin = async () => {
-
-    if (!selUser) { setError('Please select a user'); return; }
-
-    if (!password) { setError('Password is required'); return; }
-
+    if (!selUser) { setError('errUser'); return; }
+    if (!password) { setError('errPass'); return; }
+    if (busy) return;
     setError('');
-
-    const result = await login(selUser, password);
-
+    setBusy(true);
+    let result: unknown;
+    try { result = await login(selUser, password); } finally { setBusy(false); }
     if (result === 'mfa_required') { setMfaRequired(true); return; }
-
-    if (!result) { setError('Invalid username or password'); return; }
-
+    if (!result) { setError('errBad'); return; }
   };
-
-
 
   const handleMfa = async () => {
-
-    if (!otp) { setError('Enter the 6-digit code'); return; }
-
+    if (!otp) { setError('errOtp'); return; }
+    if (busy) return;
     setError('');
-
-    const ok = await confirmMfa(otp);
-
-    if (!ok) { setError('Invalid code. Try again.'); return; }
-
+    setBusy(true);
+    let ok = false;
+    try { ok = await confirmMfa(otp); } finally { setBusy(false); }
+    if (!ok) { setError('errOtpBad'); return; }
   };
 
-
-
   if (loggedIn) return null;
+  const heading = !ar && erpSettings?.loginHeading ? erpSettings.loginHeading : T.title;
 
   return (
-
-    <div className="login-overlay">
-
-      <div className="login-left">
-
-        <div className="login-wrap">
-
-          <div className="login-card">
-
-            <div className="login-brand">
-
-              <img
-
-                src="/fac-logo.png"
-
-                alt="Fujairah Adventures Centre"
-
-                className="login-brand-img"
-
-                onError={e => {
-
-                  e.currentTarget.style.display = 'none';
-
-                  const fb = e.currentTarget.parentElement?.querySelector('.login-brand-fallback') as HTMLElement | null;
-
-                  if (fb) fb.style.display = 'flex';
-
-                }}
-
-              />
-
-              <div className="login-brand-fallback"><span>🏔️</span></div>
-
-            </div>
-
-            {!mfaRequired ? (
-
-              <>
-
-                <h2>{erpSettings.loginHeading || 'Welcome Back'}</h2>
-
-                <p className="login-desc">Sign in to your account</p>
-
-                <form onSubmit={e => { e.preventDefault(); handleLogin(); }}>
-
-                  <div className="field">
-
-                    <label>User</label>
-
-                    <select
-
-                      value={selUser}
-
-                      onChange={e => setSelUser(e.target.value)}
-
-                      autoComplete="username"
-
-                      aria-label="Select user"
-
-                      disabled={usersLoading}
-
-                    >
-
-                      {usersLoading && <option value="">Loading users…</option>}
-
-                      {!usersLoading && !users.length && <option value="">No users available</option>}
-
-                      {users.map(u => (
-
-                        <option key={u.username} value={u.username}>
-
-                          {u.name}
-
-                        </option>
-
-                      ))}
-
-                    </select>
-
-                  </div>
-
-                  <div className="field">
-
-                    <label>Password</label>
-
-                    <input type="password" placeholder="Enter password" value={password} onChange={e => setPassword(e.target.value)} />
-
-                  </div>
-
-                  <div className="login-row">
-
-                    <label className="remember"><input type="checkbox" /> Remember me</label>
-
-                  </div>
-
-                  <button type="submit" className="login-btn-primary">Sign In</button>
-
-                  {error && <div className="login-error-new">{error}</div>}
-
-                </form>
-
-              </>
-
-            ) : (
-
-              <>
-
-                <h2>Two-Factor Authentication</h2>
-
-                <p className="login-desc">Enter the 6-digit code from your authenticator app</p>
-
-                <form onSubmit={e => { e.preventDefault(); handleMfa(); }}>
-
-                  <div className="field">
-
-                    <label>Authentication Code</label>
-
-                    <input type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ fontSize: 24, letterSpacing: 8, textAlign: 'center', fontWeight: 700 }} />
-
-                  </div>
-
-                  <button type="submit" className="login-btn-primary">Verify</button>
-
-                  <button type="button" onClick={() => { setMfaRequired(false); setOtp(''); setError(''); }} style={{ marginTop: 8, width: '100%', padding: '10px', background: 'none', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer', fontSize: 13 }}>Back to Login</button>
-
-                  {error && <div className="login-error-new">{error}</div>}
-
-                </form>
-
-              </>
-
-            )}
-
-            <div className="login-footer-info" style={{ textAlign: 'center', marginTop: 14, fontSize: 12, color: '#9c9683' }}>
-
-              {erpSettings.orgName || 'Fujairah Adventures Centre'} · Authorized Personnel Only
-
-            </div>
-
-          </div>
-
-          <div className="login-foot-strip">
-
-            <img src="/fujaira.png" alt="Fujairah" />
-
-            <div className="sep" />
-
-            <img src="/fac-logo.png" alt="FAC" />
-
-            <div className="sep" />
-
-            <div className="foot-text">{(erpSettings.orgName || 'Fujairah Adventures Centre').split('\n')[0]}<br />Authorized Personnel Only</div>
-
-          </div>
-
+    <div className="fac-login" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-no-translate>
+      <main className="fac-login-side">
+        <div className="fac-login-top">
+          <img src="/brand/fac-logo-mark.png" alt={ar ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre'} className="fac-login-mark" />
+          <button type="button" className="fac-login-lang" onClick={toggleLang} aria-label={T.langLabel}>{T.lang}</button>
         </div>
 
-      </div>
+        <section className="fac-login-card" aria-labelledby="fac-login-title">
+          {!mfaRequired ? (
+            <>
+              <h1 id="fac-login-title">{heading}</h1>
+              <p className="fac-login-desc">{T.desc}</p>
+              <form onSubmit={e => { e.preventDefault(); handleLogin(); }} noValidate>
+                <label className="fac-login-field">
+                  <span>{T.user}</span>
+                  <select value={selUser} onChange={e => setSelUser(e.target.value)} autoComplete="username" aria-label={T.user} disabled={usersLoading}>
+                    {usersLoading && <option value="">{T.loading}</option>}
+                    {!usersLoading && !users.length && <option value="">{T.none}</option>}
+                    {users.map(u => (<option key={u.username} value={u.username}>{u.name}</option>))}
+                  </select>
+                </label>
+                <label className="fac-login-field">
+                  <span>{T.pass}</span>
+                  <span className="fac-login-pass">
+                    <input type={showPass ? 'text' : 'password'} placeholder={T.passPh} value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" aria-invalid={error === 'errPass' || error === 'errBad'} />
+                    <button type="button" className="fac-login-eye" onClick={() => setShowPass(v => !v)} aria-label={showPass ? T.hide : T.show} aria-pressed={showPass}>
+                      {showPass
+                        ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a12.7 12.7 0 01-3.2 4.3M6.1 6.1A12.6 12.6 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.4-1"/></svg>
+                        : <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg>}
+                    </button>
+                  </span>
+                </label>
+                <label className="fac-login-remember"><input type="checkbox" /> {T.remember}</label>
+                <button type="submit" className="fac-login-submit" disabled={busy} aria-busy={busy}>{T.submit}</button>
+                {error && <p className="fac-login-error" role="alert">{T[error]}</p>}
+              </form>
+            </>
+          ) : (
+            <>
+              <h1 id="fac-login-title">{T.mfaTitle}</h1>
+              <p className="fac-login-desc">{T.mfaDesc}</p>
+              <form onSubmit={e => { e.preventDefault(); handleMfa(); }} noValidate>
+                <label className="fac-login-field">
+                  <span>{T.mfaLabel}</span>
+                  <input type="text" inputMode="numeric" autoComplete="one-time-code" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} className="fac-login-otp" dir="ltr" />
+                </label>
+                <button type="submit" className="fac-login-submit" disabled={busy} aria-busy={busy}>{T.verify}</button>
+                <button type="button" className="fac-login-back" onClick={() => { setMfaRequired(false); setOtp(''); setError(''); }}>{T.back}</button>
+                {error && <p className="fac-login-error" role="alert">{T[error]}</p>}
+              </form>
+            </>
+          )}
+        </section>
 
-      <div className="login-right" />
+        <footer className="fac-login-foot">
+          <img src="/fujaira.png" alt={ar ? 'حكومة الفجيرة' : 'Government of Fujairah'} />
+          <span>{T.only}</span>
+        </footer>
+      </main>
 
+      <aside className="fac-login-hero" aria-hidden="true">
+        <svg className="fac-login-contours" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+          <g fill="none" stroke="#DAD7CB" strokeOpacity=".16" strokeWidth="1.4">
+            <path d="M-20 470 C 90 400 160 430 250 360 S 420 250 620 300"/>
+            <path d="M-20 500 C 100 430 170 470 270 400 S 440 300 620 340"/>
+            <path d="M-20 530 C 110 470 190 505 290 440 S 460 350 620 380"/>
+            <path d="M-20 560 C 120 505 210 540 310 480 S 480 400 620 420"/>
+            <path d="M-20 440 C 80 370 150 390 235 320 S 400 200 620 260"/>
+            <path d="M-20 410 C 70 340 140 350 220 280 S 380 150 620 220"/>
+          </g>
+        </svg>
+        <div className="fac-login-hero-in">
+          <img src="/brand/fac-logo-mark-light.png" alt="" className="fac-login-hero-mark" />
+          <p className="fac-login-hero-a">{T.lineA}</p>
+          <p className="fac-login-hero-b">{T.lineB}</p>
+        </div>
+      </aside>
     </div>
-
   );
-
 }
 
 
@@ -387,6 +293,8 @@ function LoginOverlay() {
 function ModuleContent({ module }: { module: string }) {
 
   const { activeModule, loggedIn, currentUser, setActiveModule } = useERP();
+  // Out of office (B4b): the departments of the people this account covers for open too.
+  const { list: coveringFor, loaded: coveringLoaded } = useCoveringState(currentUser?.username);
 
   const financeManager = currentUser?.role === 'Manager' && currentUser?.dept === 'Finance';
 
@@ -398,19 +306,22 @@ function ModuleContent({ module }: { module: string }) {
 
   useEffect(() => {
 
-    if (loggedIn && financeManager && !['finance','employee-grievances','hr-announcements','projects-approvals','projects-budget','projects-mytasks'].includes(activeModule)) {
+    // Out of office (B4b): the screens of the people being covered for stay reachable.
+    if (loggedIn && financeManager && !coveringLoaded) return;
+    const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks', ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
     }
 
-  }, [loggedIn, financeManager, activeModule, setActiveModule]);
+  }, [loggedIn, financeManager, activeModule, setActiveModule, coveringFor, coveringLoaded]);
 
 
 
   if (!loggedIn) return null;
 
-  const allowedIds = currentUser ? getAllowedModules(currentUser.dept, currentUser.role) : [];
+  const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role))].flat())] : [];
 
   const isFinanceManager = financeManager;
 
@@ -420,7 +331,10 @@ function ModuleContent({ module }: { module: string }) {
 
   // command centre (which lists every department).
 
-  const mgrDash = isFinanceManager ? <Finance /> : isMgr ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="organization" /> : <ManagerDashboard />) : <EmployeeDashboard />;
+  const isUnitHead = currentUser?.role === 'Manager';
+  /* Home = "My work today" for everyone; heads of unit and organisation-wide
+     roles also get the overview computed from real records (no mock figures). */
+  const mgrDash = isFinanceManager ? <><MyWorkHome showOverviewLink /><Finance /></> : (isMgr || isUnitHead) ? <HomeDashboard canSeeCentre={isMgr} /> : <><MyWorkHome /><EmployeeDashboard /></>;
 
   /* Administration pages live under /administration/<page>. Some page ids
      (incoming, calendar, approvals...) are also registered as their own modules,
@@ -604,7 +518,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'strategy': return <StrategyPlatform />;
 
-    case 'planner': return <PlannerView />;
+    case 'planner': return <MyTasksDailyWork />;
 
     case 'exploration': return <Exploration />;
 
@@ -692,6 +606,8 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'my-work-reports': return <ReportScopeGuard section="Work Reports"><MyWorkReports /></ReportScopeGuard>;
 
+    case 'my-job': return <MyJobPage />;
+
     case 'reports': return <ReportScopeGuard section="Reports"><ReportsPanel /></ReportScopeGuard>;
 
     case 'procurement': return <ReportScopeGuard section="Procurement"><Procurement /></ReportScopeGuard>;
@@ -764,17 +680,20 @@ export default function ClientApp() {
 
           <FacButtonStyles />
 
+          <ArabicShell />
           <Sidebar />
 
           <div id="main">
 
             <Header />
 
-            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><ModuleContent module={activeModule} /><NativeTableExports scope={String(activeModule)} /></div>
+            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><DepartmentStrategyStrip /><ModuleContent module={activeModule} /><NativeTableExports scope={String(activeModule)} /></div>
 
           </div>
 
           <AIModal />
+
+          <ApprovalDialogs />
 
           <EmployeeModal />
 

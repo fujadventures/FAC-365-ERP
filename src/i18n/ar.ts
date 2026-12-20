@@ -103,7 +103,7 @@ const ar: Record<string, string> = {
   'nav.photographers': 'المصورين',
   'nav.kpi': 'مؤشرات الأداء',
   'nav.workReport': 'تقرير العمل',
-  'nav.planner': 'المخطط',
+  'nav.planner': 'مهامي والعمل اليومي',
 
   // Destination Management
   'dest.title': 'إدارة الوجهات',

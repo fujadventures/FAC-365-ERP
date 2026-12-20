@@ -1,0 +1,149 @@
+/* ==================================================================
+   FAC 360 shell — approved hybrid (15 Dec 2026)
+   Frame and unit pages follow direction B (ERPNext / Odoo / Dynamics):
+   one slim, solid sidebar listing departments as text, flat working pages.
+   Home and the overview follow direction C (see MyWorkHome / OverviewBoard).
+   Font: Almarai throughout. Visual only — no routes, no workflow changes.
+   ================================================================== */
+html body{ background-color:#ECEAE4 !important; background-image:none !important; }
+body.dark{ background-color:#14120C !important; }
+
+/* Sidebar: one solid white panel, no glass, no tile wall */
+#app.fac-premium #sidebar.department-shell.sand-shell, #app #sidebar.department-shell.sand-shell.sidebar{
+  background:#fff !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  border:1px solid #E4E1D8 !important; border-radius:20px !important; box-shadow:none !important; background-image:none !important;
+}
+body.dark #app.fac-premium #sidebar.department-shell.sand-shell, body.dark #app #sidebar.department-shell.sand-shell.sidebar{ background:#1A1710 !important; border-color:rgba(255,255,255,.1) !important; }
+#app #sidebar.department-shell :is(.sand-card, .sand-pages-card, .sand-depts){
+  background:transparent !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+#app #sidebar.department-shell :is(.rail-search, .sand-search){
+  background:#F5F3EE !important; border:0 !important; border-radius:999px !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+#app #sidebar.department-shell .sand-assistant{ border-radius:999px !important; box-shadow:none !important; }
+
+/* Approvals / Tasks / Alerts: one compact row */
+#app #sidebar.department-shell .sand-tiles{ gap:6px !important; margin-bottom:8px !important; }
+#app #sidebar.department-shell .sand-tile{
+  min-height:40px !important; flex-direction:row !important; gap:6px !important; padding:0 6px !important;
+  background:#F5F3EE !important; border:0 !important; border-radius:999px !important; font-size:12px !important; font-weight:700 !important;
+  transform:none !important; box-shadow:none !important;
+}
+#app #sidebar.department-shell .sand-tile:hover{ background:#EEEAE1 !important; }
+
+/* Departments: a text list (one nav system, not a tile wall) */
+#app #sidebar.department-shell .sand-depts-toggle{ background:transparent !important; border:0 !important; padding:6px 8px !important; min-height:36px !important; }
+#app #sidebar .sand-dept-grid{ display:grid !important; grid-template-columns:minmax(0,1fr) !important; gap:2px !important; margin-bottom:8px !important; }
+#app #sidebar.department-shell .sand-dept-tile{
+  aspect-ratio:auto !important; height:38px !important; min-height:38px !important;
+  display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:flex-start !important;
+  gap:10px !important; padding:0 12px !important; text-align:start !important;
+  background:transparent !important; border:0 !important; border-radius:10px !important; box-shadow:none !important; transform:none !important;
+  font-size:14px !important; font-weight:400 !important; color:#2B271B !important;
+}
+#app #sidebar.department-shell .sand-dept-tile > span:last-child{ overflow:visible !important; white-space:nowrap !important; }
+#app #sidebar.department-shell .sand-dept-tile:hover{ background:#F5F3EE !important; transform:none !important; box-shadow:none !important; }
+#app #sidebar.department-shell .sand-dept-tile.active{ background:#F3EDE6 !important; color:#8E4619 !important; font-weight:700 !important; }
+#app #sidebar.department-shell .sand-dept-tile .sand-door-icon svg,
+#app #sidebar.department-shell .sand-dept-tile.active .sand-door-icon svg{ color:currentColor !important; }
+body.dark #app #sidebar.department-shell .sand-dept-tile{ color:#EAE9E1 !important; }
+body.dark #app #sidebar.department-shell .sand-dept-tile.active{ background:rgba(168,86,34,.18) !important; color:#F3CBA9 !important; }
+
+/* Page links inside a department */
+#app #sidebar.department-shell .sand-pages a, #app #sidebar.department-shell .sand-pages button{ border-radius:10px !important; }
+
+/* Top bar: transparent, solid white pill controls */
+#app header.topbar{ background:transparent !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+#app header.topbar :is(.icon-btn, .lang-select), #app header.topbar > [class*="_trigger"]{
+  background:#fff !important; border:0 !important; box-shadow:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+}
+#app header.topbar > [class*="_trigger"]{ border-radius:999px !important; }
+#app header.topbar .btn-primary{ border-radius:999px !important; box-shadow:none !important; }
+body.dark #app header.topbar :is(.icon-btn, .lang-select), body.dark #app header.topbar > [class*="_trigger"]{ background:#1E1B12 !important; }
+
+/* ── Page heading (all modules) ── */
+#content .fac-module-heading h1, #app .fac-module-heading h1{font-size:26px!important;font-weight:800!important;color:#3C3625!important;letter-spacing:-.01em}
+#app .fac-module-heading__subtitle{color:#5D5A4E!important;font-size:14px!important;max-width:70ch}
+#app .fac-module-display-icon{background:#fff!important;border:1px solid #E6E2D6!important;border-radius:14px!important;color:#A85622!important;box-shadow:none!important}
+/* Working glass panels become solid surfaces */
+#app #content .lg-glass-surface, #app .module-content .lg-glass-surface{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid #E6E2D6!important;box-shadow:0 1px 2px rgba(60,54,37,.05)!important}
+#app .module-content .lg-noise{display:none!important}
+html.dark #app .module-content .lg-glass-surface, body.dark #app .module-content .lg-glass-surface{background:#1E1B12!important;border-color:rgba(255,255,255,.12)!important}
+
+/* ── Page head actions: one primary (sunset), the rest quiet pills ── */
+#app #content .fac-module-heading .module-head-actions :is(button, .btn, .btn-sm){border-radius:999px!important;box-shadow:none!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#app #content .fac-module-heading .module-head-actions :is(button, .btn, .btn-sm):not(.btn-primary):not(.btn-submit){background:#fff!important;border:1px solid #E6E2D6!important;color:#3C3625!important}
+#app #content .fac-module-heading .module-head-actions :is(button, .btn, .btn-sm):not(.btn-primary):not(.btn-submit):hover{border-color:#A85622!important;color:#8E4619!important}
+#app #content .fac-module-heading .module-head-actions :is(.btn-primary, .btn-submit){background:#A85622!important;border:1px solid #A85622!important;color:#fff!important}
+#app #content .fac-module-heading .module-head-actions :is(.btn-primary, .btn-submit):hover{background:#8E4619!important}
+#app #content .fac-module-heading .module-head-actions :is(.btn-primary, .btn-submit) *{color:#fff!important}
+/* "Needs my action" hero panel title */
+#app #content [class*="_actPanel"] [class*="_actTitle"]{color:#fff!important;font-size:18px!important;font-weight:800!important}
+
+/* ── Direction C on the bespoke department dashboards (Finance, HR, Projects, Assets, Admin) ── */
+#app #content :is(.fip .fip-card, .fip .fip-pane, .hrp .pn, .assetp .pn, .admin-console .gxg){
+  background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  border:1px solid #E6E2D6!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(60,54,37,.05)!important;
+  transition:transform .2s ease,box-shadow .2s ease}
+#app #content :is(.fip .fip-card, .hrp .pn, .assetp .pn):hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(60,54,37,.08)!important}
+#app #content :is(.fip-head-icon, .hrp .hic, .assetp .hic){background:#fff!important;box-shadow:none!important;border-radius:14px!important;color:#A85622!important}
+#app #content :is(.fip .fip-head h1, .hrp h1){font-weight:800!important;color:#3C3625!important;font-size:26px!important}
+/* "Needs my action" as the Mountain Green hero */
+#app #content :is(.fip .fip-pane.fac-act-hero, .hrp .pn.act){background:#4B471A!important;border-color:#4B471A!important;color:#fff!important;box-shadow:0 14px 30px -18px rgba(60,54,37,.55)!important}
+#app #content :is(.fip .fac-act-hero, .hrp .pn.act) :is(h3, strong, b, p, small, .fip-empty, .ah small){color:#fff!important}
+#app #content :is(.fip .fac-act-hero, .hrp .pn.act) :is(small, p){opacity:.85}
+#app #content :is(.fip .fac-act-hero, .hrp .pn.act) a:not(.fip-btn):not(.hb){color:#fff!important;text-decoration:underline;text-underline-offset:3px}
+#app #content :is(.fip .fac-act-hero, .hrp .pn.act) :is(.fip-action, .ai2){background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.16)!important;border-radius:16px!important;color:#fff!important;box-shadow:none!important}
+#app #content :is(.fip .fac-act-hero, .hrp .pn.act) :is(.fip-btn, .hb){background:#fff!important;color:#4B471A!important;border-color:#fff!important}
+@media(prefers-reduced-motion:reduce){#app #content :is(.fip .fip-card, .hrp .pn, .assetp .pn){transition:none}#app #content :is(.fip .fip-card, .hrp .pn, .assetp .pn):hover{transform:none}}
+body.dark #app #content :is(.fip .fip-card, .fip .fip-pane:not(.fac-act-hero), .hrp .pn:not(.act), .assetp .pn){background:#1E1B12!important;border-color:rgba(255,255,255,.12)!important}
+
+/* ── KPI tiles on unit pages (direction B): one tidy anatomy, labels never truncate ── */
+#app #content [data-dashboard-metric]:not(#__fac){
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  grid-template-columns:none!important;grid-template-rows:none!important;gap:0!important;
+  min-height:112px!important;height:auto!important;padding:14px 16px!important;
+  background:#fff!important;border:1px solid #E6E2D6!important;border-top:1px solid #E6E2D6!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(60,54,37,.05)!important;
+}
+#app #content [data-dashboard-metric]:not(#__fac) > *{grid-column:auto!important;grid-row:auto!important;align-self:auto!important}
+#app #content [data-dashboard-metric]:not(#__fac) [data-metric-top]{order:0;margin:0 0 10px!important}
+#app #content [data-dashboard-metric]:not(#__fac) [data-metric-label]{order:1;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;font-size:13px!important;font-weight:600!important;color:#5D5A4E!important}
+#app #content [data-dashboard-metric]:not(#__fac) [data-metric-value]{order:2;font-size:28px!important;font-weight:800!important;color:#3C3625!important;margin:4px 0 0!important}
+#app #content [data-dashboard-metric]:not(#__fac) [data-metric-caption]{order:3;margin:6px 0 0!important;font-size:12px!important;color:#6A665A!important}
+#app #content [data-dashboard-metric][role="button"]:not(#__fac):hover{border-color:#A85622!important}
+body.dark #app #content [data-dashboard-metric]:not(#__fac){background:#1E1B12!important;border-color:rgba(255,255,255,.12)!important}
+/* inner parts of bespoke cards are not cards themselves (global [class*=card]/[class*=panel] rules caught them) */
+#app #content .fip :is([class*="fip-card-"], [class*="fip-pane-"]):not(#__fac){background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#app #content .fip .fip-card-top:not(#__fac){margin-bottom:10px!important}
+
+/* ── Direction: the frame mirrors with the language (sidebar left in English, right in Arabic) ── */
+html[dir="rtl"] #app .sidebar.department-shell, html[dir="rtl"] #app.fac-premium #sidebar.department-shell{margin:16px 16px 16px 0!important}
+html[dir="rtl"] #app #sidebar .rail-collapse svg, html[dir="rtl"] #app #sidebar .sand-collapse svg, html[dir="rtl"] #app #sidebar [aria-label*="ollapse"] svg{transform:scaleX(-1)}
+html[dir="rtl"] #app #sidebar .sand-page.active, html[dir="rtl"] #app #sidebar .sand-pages a[aria-current="page"]{box-shadow:none}
+/* Mixed Arabic/English text in an Arabic page: ArabicShell marks elements whose text is in
+   Latin script, so each such line keeps its own punctuation order while staying right-aligned. */
+html[dir="rtl"] [data-fac-bidi]{unicode-bidi:plaintext}
+html[dir="rtl"] [data-fac-bidi="r"]{text-align:right}
+html[dir="rtl"] #app [style*="text-align: left"]{text-align:right!important}
+html[dir="rtl"] #app th[style*="text-align: right"], html[dir="rtl"] #app td[style*="text-align: right"]{text-align:left!important}
+
+/* BV-01: no all caps — labels keep the case they are written in */
+#app :is(.sand-section-head span, #sand-everyone-title, .kpi-label, .rail-context-section, [class*="menuHead"], .section-label, [class*="sectionTitle"], .stat-lbl, .mn-label, [class*="eyebrow"]):not(#__fac){text-transform:none!important;letter-spacing:0!important}
+
+/* ── Unit pages in the dashboard language (Dec 2026): panels, tabs, banners, tables ── */
+#app #content [data-dashboard-panel]:not(#__fac), #app #content .card:not(table *):not(#__fac), #app #content .panel:not(table *):not(#__fac){background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid #E6E2D6!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(60,54,37,.05)!important}
+#app #content [data-dashboard-metric][role="button"]:not(#__fac){transition:transform .18s ease,box-shadow .18s ease}
+#app #content [data-dashboard-metric][role="button"]:not(#__fac):hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(60,54,37,.08)!important}
+#app #content :is([role="tablist"], .module-tabs, .tabs):not(#__fac){gap:4px}
+#app #content [role="tab"]:not(#__fac){border-radius:999px!important}
+#app #content [role="tab"][aria-selected="true"]:not(#__fac){background:#4B471A!important;color:#fff!important;border-color:#4B471A!important}
+#app #content table:not(#__fac) thead th{background:#F7F6F2!important;color:#3C3625!important;font-weight:700!important}
+#app #content table:not(#__fac) tbody tr:hover td{background:#FBFAF7!important}
+@media (prefers-reduced-motion:reduce){#app #content [data-dashboard-metric][role="button"]:not(#__fac):hover{transform:none}}
+body.dark #app #content [data-dashboard-panel]:not(#__fac), body.dark #app #content :is(.card,.panel):not(table *):not(#__fac){background:#1E1B12!important;border-color:rgba(255,255,255,.12)!important}
+body.dark #app #content table:not(#__fac) thead th{background:#24211a!important;color:#F1EEE4!important}
+#app #content [role="tab"]:not(#__fac){min-height:34px;padding-inline:14px!important}
+/* One primary colour for the main action everywhere (Desert Sunset), including bespoke pages */
+#app #content :is(.fip .fip-btn-p, .hrp .hb.p, .hrp .hb-p, .assetp .hb.p):not(#__fac){background:#A85622!important;background-image:none!important;border-color:#A85622!important;color:#fff!important;border-radius:999px!important;box-shadow:none!important}
+#app #content :is(.fip .fip-btn-p, .hrp .hb.p, .hrp .hb-p, .assetp .hb.p):not(#__fac):hover{background:#8E4619!important}
+#app #content .fip .fip-btn:not(.fip-btn-p):not(#__fac){border-radius:999px!important;background:#fff!important;background-image:none!important;border:1px solid #E6E2D6!important;color:#3C3625!important;box-shadow:none!important}

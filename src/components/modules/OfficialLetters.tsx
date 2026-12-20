@@ -19,12 +19,18 @@ import {
 } from '@/lib/letter-filters';
 
 const LS = { LETTERS: 'adv_letters', TEMPLATES: 'adv_templates', SEQ: 'adv_letter_seq', SIGS: 'adv_sigs' };
+/**
+ * Version of the letter layout stored in `adv_field_pos`.
+ * Bump it when a default position changes: a layout saved by an older version
+ * is then replaced by the new defaults. A layout saved by the same version is kept.
+ */
+const FIELD_LAYOUT_VERSION = 1;
 const load = <T,>(k: string, fb: T): T => { if (typeof window === 'undefined') return fb; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : fb; } catch { return fb; } };
 const save = (k: string, d: any) => { try { localStorage.setItem(k, JSON.stringify(d)); } catch {} };
 const today = () => new Date().toISOString().slice(0, 10);
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
-const pColor = (p: string) => ({ Low: '#6B7280', Medium: '#7A3B15', High: '#C46A35', Urgent: '#A32A22' }[p] || '#888');
+const pColor = (p: string) => ({ Low: '#767266', Medium: '#7A3B13', High: '#C46A34', Urgent: '#A32A22' }[p] || '#888');
 const sBadge = (s: string) => ({ Draft: 'badge-gray', 'Pending Manager Approval': 'badge-gold', Approved: 'badge-green', Sent: 'badge-blue', Archived: 'badge-gray', Rejected: 'badge-red', 'Returned for Correction': 'badge-gold', Resubmitted: 'badge-blue', New: 'badge-blue', Completed: 'badge-green' }[s] || 'badge-gray');
 
 /* ── Correspondence register (سجل المراسلات) helpers ── */
@@ -110,11 +116,11 @@ function OcLinkIcon({ id }: { id: string }) {
   );
 }
 
-export default function OfficialLetters({ mode, embedded, heading, reviewOnly }: { reviewOnly?: boolean; mode?: 'fac' | 'outgoing' | 'incoming'; embedded?: boolean; heading?: { title: string; subtitle?: string } } = {}) {
+export default function OfficialLetters({ mode, embedded, heading, reviewOnly, openLetterId, newLetter }: { reviewOnly?: boolean; mode?: 'fac' | 'outgoing' | 'incoming'; embedded?: boolean; heading?: { title: string; subtitle?: string }; openLetterId?: string; newLetter?: 'fac' | 'general' | 'outgoing_view' } = {}) {
   const ctx = useERP();
   const { currentUser, uploadFile, sharedFiles, addNotification, focusRequestId, setFocusRequestId, updateRequest, lang } = ctx;
   const isAr = lang === 'ar';
-  const [sub, setSub] = useState<SubView>(() => { if (reviewOnly) return 'manager'; try { const t = localStorage.getItem('adv_tab'); if (t) { localStorage.removeItem('adv_tab'); return t as SubView; } } catch {} return mode === 'outgoing' ? 'outgoing' : mode === 'fac' ? 'fac' : mode === 'incoming' ? 'incoming' : 'compose'; });
+  const [sub, setSub] = useState<SubView>(() => { if (reviewOnly) return 'manager'; if (newLetter) return 'compose'; if (openLetterId) return 'compose'; try { const t = localStorage.getItem('adv_tab'); if (t) { localStorage.removeItem('adv_tab'); return t as SubView; } } catch {} return mode === 'outgoing' ? 'outgoing' : mode === 'fac' ? 'fac' : mode === 'incoming' ? 'incoming' : 'compose'; });
   // One server-backed letter store shared with the Administration register.
   // Legacy browser copies (adv_letters / admin_letters) are folded into the
   // seed and uploaded, so nothing a user already saved is lost.
@@ -129,26 +135,30 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     { id: 'TMPL-04', name: 'Meeting Minutes', category: 'Meetings', subject: 'Meeting Minutes — {{meetingTitle}}', body: '<p><strong>Meeting:</strong> {{meetingTitle}}</p><p><strong>Date:</strong> {{date}}</p><p><strong>Attendees:</strong> {{attendees}}</p><ol><li>{{agendaItem1}}</li><li>{{agendaItem2}}</li></ol><p><strong>Action Items:</strong></p><ul><li>{{action1}}</li></ul>', variables: ['meetingTitle', 'date', 'attendees', 'agendaItem1', 'agendaItem2', 'action1'], createdBy: 'System', createdAt: '2026-06-01' },
   ]));
   const [seq, setSeq] = useState(() => load(LS.SEQ, 100));
-  const [editId, setEditId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(openLetterId || null);
   const [viewLetter, setViewLetter] = useState<AdvancedLetter | null>(null);
   const [filter, setFilter] = useState({ status: '', priority: '', q: '', dateFrom: '', dateTo: '', recipient: '', fac: '' });
   const [printDest, setPrintDest] = useState<'fac' | 'general'>('general');
   const [printPreviewLetter, setPrintPreviewLetter] = useState<AdvancedLetter | null>(null);
-  const [defaultFolder, setDefaultFolder] = useState<'fac' | 'general' | 'outgoing_view'>('general');
+  const [defaultFolder, setDefaultFolder] = useState<'fac' | 'general' | 'outgoing_view'>(() => newLetter ?? 'general');
   const [letterheadLogo, setLetterheadLogo] = useState<string>(() => { try { return localStorage.getItem('adv_letterhead_logo') || ''; } catch { return ''; } });
   const [letterheadOffset, setLetterheadOffset] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_offset')) || 180; } catch { return 180; } });
   const [lhScale, setLhScale] = useState<number>(() => { try { return Number(localStorage.getItem('adv_letterhead_scale')) || 1; } catch { return 1; } });
   const defaultFieldPos: Record<string, { top: number; left?: number; right?: number; width?: number; height?: number }> = {
-    enRef: { top: 155, left: 30, width: 200 },
-    enDate: { top: 180, left: 30, width: 140 },
-    arRef: { top: 155, right: 30, width: 200 },
-    arDate: { top: 180, right: 30, width: 200 },
-    body: { top: 260, left: 30, right: 30, width: 500, height: 300 },
+    /* The ref and the date sit on the printed "Ref.:" and "Date :" lines of the letterhead. */
+    enRef: { top: 188, left: 140, width: 200 },
+    enDate: { top: 233, left: 140, width: 140 },
+    /* The Arabic values end 30 px left of the printed "المرجع :" and "التاريخ :" labels. */
+    arRef: { top: 188, right: 170, width: 200 },
+    arDate: { top: 233, right: 170, width: 200 },
+    /* The text area fills the page from under the date line down to the signature. */
+    body: { top: 260, left: 30, right: 30 },
   };
   const [fieldPos, setFieldPos] = useState<Record<string, any>>(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('adv_field_pos') || 'null');
-      if (stored) { for (const k of Object.keys(defaultFieldPos)) { if (!(k in stored)) stored[k] = defaultFieldPos[k]; } return stored; }
+      /* A layout saved by this version is used as it is; an older one is replaced. */
+      if (stored?.v === FIELD_LAYOUT_VERSION && stored.pos) return { ...defaultFieldPos, ...stored.pos };
       return defaultFieldPos;
     } catch { return defaultFieldPos; }
   });
@@ -194,7 +204,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
   useEffect(() => { save(LS.SEQ, seq); }, [seq]);
   useEffect(() => { try { localStorage.setItem('adv_letterhead_offset', String(letterheadOffset)); } catch {} }, [letterheadOffset]);
   useEffect(() => { try { localStorage.setItem('adv_letterhead_scale', String(lhScale)); } catch {} }, [lhScale]);
-  useEffect(() => { try { localStorage.setItem('adv_field_pos', JSON.stringify(fieldPos)); } catch {} }, [fieldPos]);
+  useEffect(() => { try { localStorage.setItem('adv_field_pos', JSON.stringify({ v: FIELD_LAYOUT_VERSION, pos: fieldPos })); } catch {} }, [fieldPos]);
 
   useEffect(() => {
     if (!letterheadLogo) {
@@ -339,44 +349,52 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
   // ─── Print / PDF export ───
   const printLetter = (l: AdvancedLetter) => {
     const qrDataUrl = generateQR(l);
-    const sigHtml = l.signatures?.filter(s => s.dataUrl).map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto" alt="Sig"/><div style="font-size:11px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
+    const sigHtml = l.signatures?.filter(s => s.dataUrl).map(s => `<div style="display:inline-block;text-align:center;margin:10px"><img src="${s.dataUrl}" style="height:50px;display:block;margin:0 auto" alt="Sig"/><div style="font-size:12px;color:#666">${s.userName}<br/>${s.userRole}</div></div>`).join('') || '';
     const win = window.open('', '_blank');
     if (!win) return;
-    const px2mm = (px: number) => (px / 794) * 210;
+    /* The letterhead page on screen is 794 px wide (210 mm at 96 dpi) and keeps the
+       A4 shape. The print uses the same pixel grid, so the ref and the date land on
+       the printed "Ref.:" and "Date :" lines exactly as they do on screen. */
     const fp = (field: string, sub?: string) => fieldPos[field] ? fieldPos[field][sub || 'top'] || 0 : 0;
     const enRef = l.letterNo;
     const enDate = l.date;
     const arRefText = l.arRef || l.letterNo;
     const arDateText = l.arDate || l.date;
-    const letterBody = l.body || l.description || '';
+    /* An unfilled template field such as {{subjectLine}} must not print. */
+    const letterBody = (l.body || l.description || '').replace(/\{\{[^}]*\}\}/g, '');
     const lhHtml = showLetterhead && letterheadLogo
-      ? `<img src="${letterheadLogo}" style="width:100%;display:block"/>`
+      ? `<img class="lh" src="${letterheadLogo}" style="width:${Math.round(lhScale * 100)}%"/>`
       : '';
+    const bodyBox = (fp('body', 'width') ? `width:${fp('body', 'width')}px;` : `right:${fp('body', 'right') || 30}px;`)
+      + (fp('body', 'height') ? `height:${fp('body', 'height')}px;` : `bottom:${fp('body', 'bottom') || 28}px;`);
     const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${l.letterNo}</title>
     <style>
       @page { size: A4; margin: 0; }
-      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; margin: 0; padding: 0; }
-      .page { width: 210mm; min-height: 297mm; position: relative; margin: 0 auto; overflow: hidden; page-break-after: always; }
+      html, body { margin: 0; padding: 0; }
+      body { font-family: 'Times New Roman', serif; font-size: 12pt; color: #222; line-height: 1.6; }
+      .page { width: 210mm; height: 297mm; position: relative; overflow: hidden; page-break-after: always; }
+      .paper { position: absolute; top: 0; left: 0; width: 794px; height: 1123px; overflow: hidden; }
+      .lh { display: block; margin: 0 auto; }
       .field { position: absolute; font-family: 'Times New Roman', serif; }
       .field-en { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; }
       .field-ar { font-size: 13pt; font-weight: 700; color: #333; font-family: monospace; direction: rtl; }
-      .field-body { font-size: 12pt; line-height: 1.6; color: #222; }
-      .qr-section { text-align: right; margin-bottom: 3mm; }
-      .qr-section img { width: 20mm; height: 20mm; }
+      .field-body { font-size: 12pt; line-height: 1.6; color: #222; overflow: hidden; }
     </style></head><body dir="${isArabic ? 'rtl' : 'ltr'}">
     <div class="page" dir="${isArabic ? 'rtl' : 'ltr'}">
+    <div class="paper">
     ${lhHtml}
     ${isArabic ? `
-    <div class="field field-ar" style="top:${px2mm(fp('arRef','top'))}mm;right:${px2mm(fp('arRef','right'))}mm">${arRefText}</div>
-    <div class="field field-ar" style="top:${px2mm(fp('arDate','top'))}mm;right:${px2mm(fp('arDate','right'))}mm">${fmtDateAr(arDateText)}</div>
+    <div class="field field-ar" style="top:${fp('arRef','top')}px;right:${fp('arRef','right')}px;${fp('arRef','width') ? `width:${fp('arRef','width')}px;` : ''}text-align:right">${arRefText}</div>
+    <div class="field field-ar" style="top:${fp('arDate','top')}px;right:${fp('arDate','right')}px;${fp('arDate','width') ? `width:${fp('arDate','width')}px;` : ''}text-align:right">${fmtDateAr(arDateText)}</div>
     ` : `
-    <div class="field field-en" style="top:${px2mm(fp('enRef','top'))}mm;left:${px2mm(fp('enRef','left'))}mm">${enRef}</div>
-    <div class="field field-en" style="top:${px2mm(fp('enDate','top'))}mm;left:${px2mm(fp('enDate','left'))}mm"><strong>${fmtDate(enDate)}</strong></div>
+    <div class="field field-en" style="top:${fp('enRef','top')}px;left:${fp('enRef','left')}px">${enRef}</div>
+    <div class="field field-en" style="top:${fp('enDate','top')}px;left:${fp('enDate','left')}px">${fmtDate(enDate)}</div>
     `}
     <!-- Body -->
-    <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${px2mm(fp('body','top'))}mm;left:${px2mm(fp('body','left'))}mm;${fp('body','width') ? `width:${px2mm(fp('body','width'))}mm;` : `right:${px2mm(fp('body','right') || 30)}mm;`}${fp('body','height') ? `height:${px2mm(fp('body','height'))}mm;` : 'bottom:18mm;'}overflow:auto;text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif"}">
+    <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${fp('body','top')}px;left:${fp('body','left')}px;${bodyBox}text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif"}">
     ${letterBody}
     ${sigHtml ? `<div style="margin-top:4mm">${sigHtml}</div>` : ''}
+    </div>
     </div>
     </div></body></html>`;
     win.document.write(printHtml);
@@ -473,7 +491,8 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
       initLoaded.current = true;
       if (editing) {
         if (editorRef.current) editorRef.current.innerHTML = sanitizeRichHtml(editing.body || '');
-      } else if (templates[0]) {
+      } else if (templates[0] && !/\{\{/.test(templates[0].subject)) {
+        /* A template subject such as {{subjectLine}} is not a letter name. */
         setSubject(templates[0].subject);
       }
     }, []);
@@ -699,7 +718,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
         minHeight: 20,
         fontSize: isBody ? 12 : (key === 'enRef' || key === 'enDate' || key === 'arRef' || key === 'arDate') ? 13 : 10,
         fontWeight: isBody ? 400 : 700,
-        textAlign: key === 'subject' ? 'center' : undefined,
+        textAlign: key === 'subject' ? 'center' : isAr ? 'right' : undefined,
         color: '#333',
         fontFamily: isBody ? "'Times New Roman',serif" : 'monospace',
         lineHeight: isBody ? 1.8 : 1.4,
@@ -850,7 +869,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
 
       {/* ─── A4 Paper — letterhead with field-positioned overlays ─── */}
       <div ref={designContainerRef} style={{
-        background: showLetterhead ? '#fff' : '#f9f9f9', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', marginBottom: 14,
+        background: showLetterhead ? '#fff' : '#fbf9f5', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', marginBottom: 14,
         width: '100%', maxWidth: 794, margin: '0 auto 14px', touchAction: 'none', aspectRatio: '210 / 297',
       }}>
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>
@@ -889,7 +908,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
           <button className="btn-cancel" onClick={() => { setSubject(''); setRecipient(''); setDesc(''); setAttachments([]); if (editorRef.current) editorRef.current.innerHTML = ''; }}> Clear</button>
         </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+            <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => {
             const currentBody = getBodyHtml();
             const l: AdvancedLetter = {
               id: uid(), letterNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
@@ -901,7 +920,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
             setPreviewLetter(l);
             showToast('Print preview ready', 'info');
           }}> Print Preview</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+          <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => {
             const currentBody = getBodyHtml();
             const l: AdvancedLetter = {
               id: uid(), letterNo, date: letterDate, subject, type: 'Internal', recipient, description: desc || subject,
@@ -913,14 +932,14 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
             printLetter(l);
             showToast('Print / PDF sent to printer', 'info');
           }}> Print / PDF</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+          <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => {
             handleSign();
             showToast('Digital signature generated', 'success');
           }}> Sign</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => {
+          <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => {
             handleEmail();
           }}> Email</button>
-          <button className="btn-sm" style={{ borderColor: '#6B7280' }} onClick={() => { handleSave('Draft'); }}> Save Draft</button>
+          <button className="btn-sm" style={{ borderColor: '#767266' }} onClick={() => { handleSave('Draft'); }}> Save Draft</button>
           <button className="btn-sm" style={{ borderColor: 'var(--fac-primary)', color: 'var(--fac-primary)' }} onClick={() => { handleSave('Archived'); }}> Archive</button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <select className="form-select" style={{ fontSize: 12, padding: '3px 6px', width: 140 }} value={selectedManager} onChange={e => setSelectedManager(e.target.value)} title="Select manager to approve">
@@ -950,7 +969,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
       {/* Save Template Dialog */}
       {showSaveTmpl && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setShowSaveTmpl(false)}>
         <div className="card" style={{ padding: 20, width: 360 }} onClick={e => e.stopPropagation()}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12 }}> Save as Template</div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}> Save as Template</div>
           <input className="form-input" value={templateName} onChange={e => setTemplateName(e.target.value)} placeholder="Template name" style={{ fontSize: 12, marginBottom: 12 }} autoFocus />
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 12 }}>Saves current subject + body as a reusable template.</div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -977,13 +996,13 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
                 {showLetterhead && <img src={letterheadLogo} style={{ width: `${Math.round(lhScale * 100)}%`, display: 'block', margin: '0 auto', pointerEvents: 'none' }} alt="Letterhead" />}
                 {isArabic ? (
                   <>
-                    <div style={{ position: 'absolute', top: fieldPos.arRef.top, right: fieldPos.arRef.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{previewLetter.arRef || previewLetter.letterNo}</div>
-                    <div style={{ position: 'absolute', top: fieldPos.arDate.top, right: fieldPos.arDate.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(previewLetter.arDate || previewLetter.date)}</div>
+                    <div style={{ position: 'absolute', top: fieldPos.arRef.top, right: fieldPos.arRef.right, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{previewLetter.arRef || previewLetter.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fieldPos.arDate.top, right: fieldPos.arDate.right, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(previewLetter.arDate || previewLetter.date)}</div>
                   </>
                 ) : (
                   <>
-                    <div style={{ position: 'absolute', top: fieldPos.enRef.top, left: fieldPos.enRef.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{previewLetter.letterNo}</div>
-                    <div style={{ position: 'absolute', top: fieldPos.enDate.top, left: fieldPos.enDate.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(previewLetter.date)}</strong></div>
+                    <div style={{ position: 'absolute', top: fieldPos.enRef.top, left: fieldPos.enRef.left, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{previewLetter.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fieldPos.enDate.top, left: fieldPos.enDate.left, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(previewLetter.date)}</strong></div>
                   </>
                 )}
                 <div style={{ position: 'absolute', top: fieldPos.body.top, left: fieldPos.body.left, width: fieldPos.body.width || undefined, right: !fieldPos.body.width ? (fieldPos.body.right || 30) : undefined, height: fieldPos.body.height || undefined, bottom: !fieldPos.body.height ? 28 : undefined, overflow: 'auto', fontSize: 12, lineHeight: 1.6, direction: isArabic ? 'rtl' : 'ltr', textAlign: isArabic ? 'right' : 'left', fontFamily: isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif" }}>
@@ -999,7 +1018,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
           </div>
         </div>
       </div>}
-      {toast && <div style={{ position: 'fixed', bottom: 24, right: 24, padding: '12px 20px', borderRadius: 10, color: '#fff', fontSize: 15, fontWeight: 600, zIndex: 99999, boxShadow: '0 4px 20px rgba(0,0,0,.2)', background: toast.type === 'success' ? '#10B981' : toast.type === 'error' ? '#EF4444' : '#3B82F6' }}>{toast.message}</div>}
+      {toast && <div style={{ position: 'fixed', bottom: 24, right: 24, padding: '12px 20px', borderRadius: 10, color: '#fff', fontSize: 16, fontWeight: 600, zIndex: 99999, boxShadow: '0 4px 20px rgba(0,0,0,.2)', background: toast.type === 'success' ? '#59B37D' : toast.type === 'error' ? '#E55446' : '#4190BA' }}>{toast.message}</div>}
     </div>;
   }
 
@@ -1214,7 +1233,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                               {l.isConfidential && <span title={isAr ? 'سري' : 'Confidential'}>🔒</span>}
                               <span>{l.subject || (isAr ? 'بدون موضوع' : 'Untitled')}</span>
-                              {l.signatures?.length > 0 && <span title={isAr ? 'موقّع' : 'Signed'} style={{ fontSize: 12, color: '#2E6B4F' }}>✍</span>}
+                              {l.signatures?.length > 0 && <span title={isAr ? 'موقّع' : 'Signed'} style={{ fontSize: 12, color: '#1F6E43' }}>✍</span>}
                               {(l.tags || []).includes('FAC') && <span className="corr-badge corr-pri-high" style={{ fontSize: 12 }}>FAC</span>}
                               {!(l.tags || []).includes('FAC') && l.archivedAt && <span className="corr-badge corr-st-archived" style={{ fontSize: 12 }}>{isAr ? 'صادر' : 'Outgoing'}</span>}
                             </div>
@@ -1285,10 +1304,10 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
 
                                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                   <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨 {isAr ? 'طباعة PDF' : 'Print PDF'}</button>
-                                  <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={e => { e.stopPropagation(); sendLetterByEmail(l); }}>📧 {isAr ? 'إرسال بالبريد' : 'Email'}</button>
-                                  {!isIncoming && canReview(l) && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={e => { e.stopPropagation(); signLetter(l.id); }}>✍ {isAr ? 'توقيع واعتماد' : 'Sign & Approve'}</button>}
+                                  <button className="btn-sm" style={{ background: '#126B93', color: '#fff' }} onClick={e => { e.stopPropagation(); sendLetterByEmail(l); }}>📧 {isAr ? 'إرسال بالبريد' : 'Email'}</button>
+                                  {!isIncoming && canReview(l) && <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={e => { e.stopPropagation(); signLetter(l.id); }}>✍ {isAr ? 'توقيع واعتماد' : 'Sign & Approve'}</button>}
                                   {canReview(l) && <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={e => { e.stopPropagation(); setRejectLetter(l); setRejectComment(''); }}>{isAr ? 'رفض' : 'Reject'}</button>}
-                                  {canReview(l) && <button className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={e => { e.stopPropagation(); setReviseLetter(l); setReviseComment(''); }}>{isAr ? 'طلب تعديل' : 'Request Changes'}</button>}
+                                  {canReview(l) && <button className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={e => { e.stopPropagation(); setReviseLetter(l); setReviseComment(''); }}>{isAr ? 'طلب تعديل' : 'Request Changes'}</button>}
                                   <button className="btn-sm" onClick={e => { e.stopPropagation(); setLetters(prev => prev.map(x => x.id === l.id ? { ...x, archivedAt: now() } : x)); addAudit(l.id, 'Archived', 'Letter archived'); }}>{isAr ? 'أرشفة' : 'Archive'}</button>
                                   {!isIncoming && (l.status === 'Draft' || l.status === 'Returned for Correction') && <button className="btn-sm" onClick={e => { e.stopPropagation(); setEditId(l.id); setSub('compose'); }}>✎ {isAr ? 'تعديل' : 'Edit'}</button>}
                                 </div>
@@ -1420,15 +1439,15 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     const pending = pendingApprovals;
     return <div>
       <div className="card" style={{ padding: '16px 20px', marginBottom: 16, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FEF3C7', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#92400E' }}>{pending.length}</div><div data-metric-label style={{ fontSize: 12, color: '#92400E' }}>Pending Approvals</div></div>
-        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#D1FAE5', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#065F46' }}>{letters.filter(l => l.status === 'Approved' && l.approvalDate?.startsWith(today().slice(0, 10))).length}</div><div data-metric-label style={{ fontSize: 12, color: '#065F46' }}>Approved Today</div></div>
-        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FEE2E2', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#991B1B' }}>{letters.filter(l => l.status === 'Rejected' && l.auditTrail.some(a => a.action === 'Rejected' && a.date.startsWith(today().slice(0, 10)))).length}</div><div data-metric-label style={{ fontSize: 12, color: '#991B1B' }}>Rejected Today</div></div>
+        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FCF4C7', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#914103' }}>{pending.length}</div><div data-metric-label style={{ fontSize: 12, color: '#914103' }}>Pending Approvals</div></div>
+        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#D5F9E0', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#005172' }}>{letters.filter(l => l.status === 'Approved' && l.approvalDate?.startsWith(today().slice(0, 10))).length}</div><div data-metric-label style={{ fontSize: 12, color: '#005172' }}>Approved Today</div></div>
+        <div data-inner-kpi style={{ flex: 1, minWidth: 140, textAlign: 'center', padding: 12, background: '#FEE3DE', borderRadius: 10 }}><div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: '#A32A22' }}>{letters.filter(l => l.status === 'Rejected' && l.auditTrail.some(a => a.action === 'Rejected' && a.date.startsWith(today().slice(0, 10)))).length}</div><div data-metric-label style={{ fontSize: 12, color: '#A32A22' }}>Rejected Today</div></div>
       </div>
       {pending.length === 0 ? <div className="placeholder"><div className="ph-title">No pending approvals</div><div className="ph-desc">All caught up!</div></div> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {pending.map(l => <div key={l.id} className="card-sm" onClick={() => setViewLetter(viewLetter?.id === l.id ? null : l)} style={{ cursor: 'pointer', borderLeft: `4px solid ${pColor(l.priority)}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
-              <span style={{ fontWeight: 700, fontSize: 13 }}>{l.subject || 'Untitled'}</span>
+              <span style={{ fontWeight: 700, fontSize: 14 }}>{l.subject || 'Untitled'}</span>
               <span className={`badge ${sBadge(l.status)}`} style={{ fontSize: 12 }}>{l.status}</span>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
@@ -1443,9 +1462,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
               <div dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(l.body || '') }} />
               {l.attachments?.map((a, i) => <div key={i} style={{ padding: '2px 0', fontSize: 12 }}>📎 {a.name}</div>)}
               <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => { signLetter(l.id); setViewLetter(null); }}>✓ Approve</button>
+                <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => { signLetter(l.id); setViewLetter(null); }}>✓ Approve</button>
                 <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => { setRejectLetter(l); setViewLetter(null); }}>✕ Reject</button>
-                <button className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={() => { setReviseLetter(l); setViewLetter(null); }}>↩ Request Changes</button>
+                <button className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={() => { setReviseLetter(l); setViewLetter(null); }}>↩ Request Changes</button>
                 <button className="btn-sm" onClick={() => printLetter(l)}>🖨 Print</button>
               </div>
             </div>}
@@ -1472,16 +1491,16 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
         <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>📊 Administration Dashboard</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 12 }}>
           {[
-            { label: 'Draft Letters', count: draft.length, color: '#6B7280', bg: '#F3F4F6' },
-            { label: 'Pending Approval', count: pending.length, color: '#92400E', bg: '#FEF3C7' },
-            { label: 'Approved', count: approved.length, color: '#065F46', bg: '#D1FAE5' },
-            { label: 'Rejected', count: rejected.length, color: '#991B1B', bg: '#FEE2E2' },
-            { label: 'Revision Required', count: revised.length, color: '#7C3AED', bg: '#EDE9FE' },
-            { label: 'Incoming', count: incoming.length, color: '#1E40AF', bg: '#DBEAFE' },
+            { label: 'Draft Letters', count: draft.length, color: '#767266', bg: '#F5F4F0' },
+            { label: 'Pending Approval', count: pending.length, color: '#914103', bg: '#FCF4C7' },
+            { label: 'Approved', count: approved.length, color: '#005172', bg: '#D5F9E0' },
+            { label: 'Rejected', count: rejected.length, color: '#A32A22', bg: '#FEE3DE' },
+            { label: 'Revision Required', count: revised.length, color: '#2578A0', bg: '#DBF0FD' },
+            { label: 'Incoming', count: incoming.length, color: '#005172', bg: '#D5EDFB' },
             { label: 'Outgoing', count: all.length, color: '#005172', bg: '#E0F2FE' },
-            { label: "Today's Letters", count: todayLetters.length, color: '#166534', bg: '#DCFCE7' },
-            { label: 'This Month', count: thisMonth.length, color: '#9D174D', bg: '#FCE7F3' },
-            { label: 'Total Letters', count: letters.length, color: '#1F2937', bg: '#E5E7EB' },
+            { label: "Today's Letters", count: todayLetters.length, color: '#1F6E43', bg: '#DDFCE6' },
+            { label: 'This Month', count: thisMonth.length, color: '#A32A22', bg: '#FFE8E4' },
+            { label: 'Total Letters', count: letters.length, color: '#2E2817', bg: '#E8E7E3' },
           ].map(s => <div data-inner-kpi key={s.label} style={{ textAlign: 'center', padding: '16px 8px', background: s.bg, borderRadius: 10 }}>
             <div data-metric-value style={{ fontSize: 28, fontWeight: 700, color: s.color }}>{s.count}</div>
             <div data-metric-label style={{ fontSize: 12, color: s.color, marginTop: 4 }}>{s.label}</div>
@@ -1489,16 +1508,16 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
         </div>
       </div>
       {myPending.length > 0 && <div className="card" style={{ padding: '14px 18px', marginBottom: 12 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: '#92400E' }}>⏳ Pending Approvals ({myPending.length})</div>
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: '#914103' }}>⏳ Pending Approvals ({myPending.length})</div>
         {myPending.map(l => <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 600 }}>{l.subject || 'Untitled'}</div>
             <div style={{ color: 'var(--text-sub)', marginTop: 2 }}>{l.letterNo} · {l.createdByName} · Submitted: {l.submittedAt || l.date}</div>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => signLetter(l.id)}>✓ Approve</button>
+            <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => signLetter(l.id)}>✓ Approve</button>
             <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => { setRejectLetter(l); }}>✕ Reject</button>
-            <button className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={() => { setReviseLetter(l); }}>↩ Request Changes</button>
+            <button className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={() => { setReviseLetter(l); }}>↩ Request Changes</button>
           </div>
         </div>)}
       </div>}
@@ -1717,9 +1736,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     });
     return <div>
       <div className="card" style={{ padding: '12px 16px', marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 700, fontSize: 13 }}>📁 FAC Official Letters</span>
+        <span style={{ fontWeight: 700, fontSize: 14 }}>📁 FAC Official Letters</span>
         <span style={{ flex: 1 }} />
-        <button className="btn-sm" style={{ background: '#D97706', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('fac'); setSub('compose'); }}>+ Create FAC Letter</button>
+        <button className="btn-sm" style={{ background: '#D97639', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('fac'); setSub('compose'); }}>+ Create FAC Letter</button>
         <input className="form-input" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} placeholder=" Search FAC letters..." value={facFilter.q} onChange={e => setFacFilter(p => ({ ...p, q: e.target.value }))} />
         <select className="form-select" style={{ width: 100, fontSize: 12, padding: '4px 8px' }} value={facFilter.status} onChange={e => setFacFilter(p => ({ ...p, status: e.target.value }))}>
           <option value="">All</option><option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option><option value="Completed">Completed</option>
@@ -1729,9 +1748,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
           <button className="btn-sm" style={{ background: selDate ? '#005172' : 'var(--bg2,#eee)', color: selDate ? '#fff' : 'var(--text-main)', fontSize: 12, padding: '2px 8px', cursor: 'pointer', border: 'none', borderRadius: 6 }} onClick={() => setShowCal(p => !p)}>📅 {selDate ? new Date(selDate).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date'}</button>
           {showCal && <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #ddd', borderRadius: 10, boxShadow: '0 4px 20px rgba(0,0,0,0.15)', zIndex: 100, padding: 10, width: 240 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f7f5f1', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
               <span style={{ fontSize: 12, fontWeight: 700, flex: 1, textAlign: 'center' }}>{new Date(calDate + '-01').toLocaleDateString('en', { month: 'long', year: 'numeric' })}</span>
-              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f7f5f1', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1, fontSize: 12, textAlign: 'center' }}>
               {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d} style={{ fontWeight: 700, padding: '2px 0', color: '#999', fontSize: 12 }}>{d}</div>)}
@@ -1756,7 +1775,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
       {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">No FAC letters yet</div><div className="ph-sub">Click "+ Create FAC Letter" to create one</div></div> :
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: 'var(--bg2, #f5f5f5)', textAlign: 'center' }}>
+            <tr style={{ background: 'var(--bg2, #f7f5f1)', textAlign: 'center' }}>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 30 }}>#</th>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 60 }}>مرفق</th>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center' }}>الجهة</th>
@@ -1779,7 +1798,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
               <td style={{ padding: '7px 6px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                   <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>
-                  <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
+                  <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
                 </div>
               </td>
             </tr>)}
@@ -1802,9 +1821,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     });
     return <div>
       <div className="card" style={{ padding: '12px 16px', marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 700, fontSize: 13 }}>📨 Outgoing Letters</span>
+        <span style={{ fontWeight: 700, fontSize: 14 }}>📨 Outgoing Letters</span>
         <span style={{ flex: 1 }} />
-        <button className="btn-sm" style={{ background: '#D97706', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('outgoing_view'); setSub('compose'); }}>+ Create Outgoing Letter</button>
+        <button className="btn-sm" style={{ background: '#D97639', color: '#fff', fontWeight: 700 }} onClick={() => { setDefaultFolder('outgoing_view'); setSub('compose'); }}>+ Create Outgoing Letter</button>
         <input className="form-input" style={{ width: 160, fontSize: 12, padding: '4px 8px' }} placeholder=" Search outgoing letters..." value={outFilter.q} onChange={e => setOutFilter(p => ({ ...p, q: e.target.value }))} />
         <select className="form-select" style={{ width: 100, fontSize: 12, padding: '4px 8px' }} value={outFilter.status} onChange={e => setOutFilter(p => ({ ...p, status: e.target.value }))}>
           <option value="">All</option><option value="Draft">Draft</option><option value="Pending Manager Approval">Pending</option><option value="Approved">Approved</option><option value="Completed">Completed</option>
@@ -1814,9 +1833,9 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
           <button className="btn-sm" style={{ background: selDate ? '#005172' : 'var(--bg2,#eee)', color: selDate ? '#fff' : 'var(--text-main)', fontSize: 12, padding: '2px 8px', cursor: 'pointer', border: 'none', borderRadius: 6 }} onClick={() => setShowCal(p => !p)}>📅 {selDate ? new Date(selDate).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date'}</button>
           {showCal && <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid #ddd', borderRadius: 10, boxShadow: '0 4px 20px rgba(0,0,0,0.15)', zIndex: 100, padding: 10, width: 240 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f7f5f1', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m-2, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>◀</button>
               <span style={{ fontSize: 12, fontWeight: 700, flex: 1, textAlign: 'center' }}>{new Date(calDate + '-01').toLocaleDateString('en', { month: 'long', year: 'numeric' })}</span>
-              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f5f5f5', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
+              <button className="btn-sm" style={{ fontSize: 12, padding: '1px 6px', cursor: 'pointer', border: '1px solid #ccc', background: '#f7f5f1', borderRadius: 3 }} onClick={() => { const [y,m] = calDate.split('-').map(Number); const d = new Date(y, m, 1); setCalDate(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }}>▶</button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 1, fontSize: 12, textAlign: 'center' }}>
               {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => <div key={d} style={{ fontWeight: 700, padding: '2px 0', color: '#999', fontSize: 12 }}>{d}</div>)}
@@ -1841,7 +1860,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
       {filtered.length === 0 ? <div className="placeholder"><div className="ph-title">لا توجد خطابات صادرة بعد</div><div className="ph-sub">انقر على "+ إنشاء خطاب صادر" لإنشاء واحد</div></div> :
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: 'var(--bg2, #f5f5f5)', textAlign: 'center' }}>
+            <tr style={{ background: 'var(--bg2, #f7f5f1)', textAlign: 'center' }}>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 30 }}>#</th>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center' }}>الموضوع</th>
               <th style={{ padding: '7px 6px', borderBottom: '2px solid var(--border)', fontWeight: 600, textAlign: 'center', width: 60 }}>مرفق</th>
@@ -1866,7 +1885,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
               <td style={{ padding: '7px 6px', textAlign: 'center' }}>
                 <div style={{ display: 'flex', gap: 4, justifyContent: 'center' }}>
                   <button className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => setPrintPreviewLetter(l)}>🖨 Print</button>
-                  <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
+                  <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 8px' }} onClick={() => sendLetterByEmail(l)}>📧 Email</button>
                 </div>
               </td>
             </tr>)}
@@ -1946,8 +1965,8 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
               <option value="general">Outgoing</option>
               <option value="fac">FAC Official Letter</option>
             </select>
-            <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => { const l = printPreviewLetter; if (l) sendLetterByEmail(l); }}>📧 Email</button>
-            <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => {
+            <button className="btn-sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => { const l = printPreviewLetter; if (l) sendLetterByEmail(l); }}>📧 Email</button>
+            <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => {
               const l = printPreviewLetter;
               try {
                 const doc = new jsPDF({ format: 'a4', unit: 'mm' });
@@ -1968,7 +1987,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
                 if (letterheadLogo) { const img = new Image(); img.onload = () => { try { doc.addImage(img, 'PNG', 0, 0, 210, 297); } catch {} afterAdd(); }; img.onerror = afterAdd; img.src = letterheadLogo; } else { afterAdd(); }
               } catch {}
             }}>⬇ Download PDF</button>
-            <button className="btn-sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => {
+            <button className="btn-sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => {
               const l = printPreviewLetter;
               printLetter(l);
               setTimeout(() => {
@@ -1991,13 +2010,13 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
                 const fp2 = fieldPos;
                 return isAr ? (
                   <>
-                    <div style={{ position: 'absolute', top: fp2.arRef.top, right: fp2.arRef.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{ll.arRef || ll.letterNo}</div>
-                    <div style={{ position: 'absolute', top: fp2.arDate.top, right: fp2.arDate.right, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(ll.arDate || ll.date)}</div>
+                    <div style={{ position: 'absolute', top: fp2.arRef.top, right: fp2.arRef.right, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{ll.arRef || ll.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fp2.arDate.top, right: fp2.arDate.right, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace', direction: 'rtl' }}>{fmtDateAr(ll.arDate || ll.date)}</div>
                   </>
                 ) : (
                   <>
-                    <div style={{ position: 'absolute', top: fp2.enRef.top, left: fp2.enRef.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{ll.letterNo}</div>
-                    <div style={{ position: 'absolute', top: fp2.enDate.top, left: fp2.enDate.left, fontSize: 13, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(ll.date)}</strong></div>
+                    <div style={{ position: 'absolute', top: fp2.enRef.top, left: fp2.enRef.left, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}>{ll.letterNo}</div>
+                    <div style={{ position: 'absolute', top: fp2.enDate.top, left: fp2.enDate.left, fontSize: 14, fontWeight: 700, color: '#333', fontFamily: 'monospace' }}><strong>{fmtDate(ll.date)}</strong></div>
                   </>
                 );
               })()}
@@ -2016,7 +2035,7 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     {/* Reject Modal */}
     {rejectLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setRejectLetter(null)}>
       <div className="card" style={{ padding: 20, width: 400 }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--fac-danger)' }}>✕ Reject Letter</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: 'var(--fac-danger)' }}>✕ Reject Letter</div>
         <div style={{ fontSize: 12, marginBottom: 8 }}>Letter: <strong>{rejectLetter.subject || 'Untitled'}</strong> ({rejectLetter.letterNo})</div>
         <div className="form-group"><label className="form-label">Rejection Reason <span style={{ color: 'var(--fac-danger)' }}>*</span></label>
           <textarea className="form-input" rows={3} value={rejectComment} onChange={e => setRejectComment(e.target.value)} placeholder="Mandatory: explain why this letter is rejected..." style={{ fontSize: 12 }} />
@@ -2040,14 +2059,14 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     {/* Revision Request Modal */}
     {reviseLetter && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }} onClick={() => setReviseLetter(null)}>
       <div className="card" style={{ padding: 20, width: 400 }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: '#7C3AED' }}>↩ Request Changes</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: '#2578A0' }}>↩ Request Changes</div>
         <div style={{ fontSize: 12, marginBottom: 8 }}>Letter: <strong>{reviseLetter.subject || 'Untitled'}</strong> ({reviseLetter.letterNo})</div>
         <div className="form-group"><label className="form-label">Revision Comments <span style={{ color: 'var(--fac-danger)' }}>*</span></label>
           <textarea className="form-input" rows={3} value={reviseComment} onChange={e => setReviseComment(e.target.value)} placeholder="Describe what changes are needed..." style={{ fontSize: 12 }} />
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button className="btn-cancel" onClick={() => setReviseLetter(null)}>Cancel</button>
-          <button className="btn-primary" style={{ background: '#7C3AED', borderColor: '#7C3AED' }} disabled={!reviseComment.trim()} onClick={() => {
+          <button className="btn-primary" style={{ background: '#2578A0', borderColor: '#2578A0' }} disabled={!reviseComment.trim()} onClick={() => {
             if (!letters.some(letter => letter.id === reviseLetter.id && canReview(letter))) return;
             setLetters(prev => prev.map(x => x.id === reviseLetter.id ? { ...x, status: 'Returned for Correction', revisionComment: reviseComment.trim(), requestedBy: currentUser?.name } : x));
             addAudit(reviseLetter.id, 'Returned for Correction', `Changes requested by ${currentUser?.name}: ${reviseComment.trim()}`);
@@ -2061,10 +2080,10 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly }:
     </div>}
     {m365Setup && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000 }} onClick={() => setM365Setup(false)}>
       <div className="card" style={{ padding: 24, maxWidth: 520, width: '90%' }} onClick={e => e.stopPropagation()}>
-        <h3 style={{ margin: '0 0 4px', fontSize: 15 }}>Microsoft 365 Setup</h3>
+        <h3 style={{ margin: '0 0 4px', fontSize: 16 }}>Microsoft 365 Setup</h3>
         <p style={{ fontSize: 12, color: '#666', margin: '0 0 16px', lineHeight: 1.4 }}>
           To attach the PDF letterhead automatically in Outlook Web, enter your Azure AD app details below.
-          <br/>Need help? Go to <strong>Azure Portal → App Registrations → New Registration</strong> — use <code style={{ background: '#f0f0f0', padding: '1px 4px', borderRadius: 3 }}>http://localhost:3000</code> as Redirect URI, grant <strong>Mail.ReadWrite</strong> (delegated), then copy the Client ID.
+          <br/>Need help? Go to <strong>Azure Portal → App Registrations → New Registration</strong> — use <code style={{ background: '#f2f0ec', padding: '1px 4px', borderRadius: 3 }}>http://localhost:3000</code> as Redirect URI, grant <strong>Mail.ReadWrite</strong> (delegated), then copy the Client ID.
         </p>
         <SetupM365Form onDone={() => { setM365Setup(false); }} />
       </div>
@@ -2079,26 +2098,26 @@ function SetupM365Form({ onDone }: { onDone: () => void }) {
   return <div>
     <div style={{ marginBottom: 12 }}>
       <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Client ID</label>
-      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13, fontFamily: 'monospace' }} value={cfg.clientId} onChange={e => setCfg(p => ({ ...p, clientId: e.target.value }))} placeholder="00000000-0000-0000-0000-000000000000" />
+      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 14, fontFamily: 'monospace' }} value={cfg.clientId} onChange={e => setCfg(p => ({ ...p, clientId: e.target.value }))} placeholder="00000000-0000-0000-0000-000000000000" />
     </div>
     <div style={{ marginBottom: 12 }}>
       <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Tenant ID <span style={{ fontWeight: 400, color: '#999' }}>(or 'common')</span></label>
-      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 13, fontFamily: 'monospace' }} value={cfg.tenantId} onChange={e => setCfg(p => ({ ...p, tenantId: e.target.value }))} placeholder="common" />
+      <input style={{ width: '100%', padding: '7px 10px', border: '1px solid #ddd', borderRadius: 6, fontSize: 14, fontFamily: 'monospace' }} value={cfg.tenantId} onChange={e => setCfg(p => ({ ...p, tenantId: e.target.value }))} placeholder="common" />
     </div>
     <div style={{ marginBottom: 16 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
         <input type="checkbox" checked={cfg.enabled} onChange={e => setCfg(p => ({ ...p, enabled: e.target.checked }))} />
         Enable Microsoft 365 Integration
       </label>
     </div>
     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
       {cfg.enabled && cfg.clientId && !getSavedAccount() && (
-        <button style={{ fontSize: 12, color: '#006B97', border: '1px solid #006B97', background: 'none', padding: '6px 14px', borderRadius: 6, cursor: 'pointer' }} onClick={async () => { setSigning(true); setErr(''); const a = await signInToMicrosoft365(); if (!a) setErr('Sign in failed. Check your Client ID and try again.'); setSigning(false); }}>
+        <button style={{ fontSize: 12, color: '#126B93', border: '1px solid #126B93', background: 'none', padding: '6px 14px', borderRadius: 6, cursor: 'pointer' }} onClick={async () => { setSigning(true); setErr(''); const a = await signInToMicrosoft365(); if (!a) setErr('Sign in failed. Check your Client ID and try again.'); setSigning(false); }}>
           {signing ? 'Signing in...' : 'Sign in with Microsoft'}
         </button>
       )}
       <button className="btn-cancel" onClick={onDone}>Cancel</button>
-      <button className="btn-primary" style={{ background: '#006B97', borderColor: '#006B97' }} onClick={() => { saveM365Config({ ...cfg, enabled: true }); onDone(); }}>Save & Continue</button>
+      <button className="btn-primary" style={{ background: '#126B93', borderColor: '#126B93' }} onClick={() => { saveM365Config({ ...cfg, enabled: true }); onDone(); }}>Save & Continue</button>
     </div>
     {err && <div style={{ marginTop: 12, fontSize: 12, color: 'var(--fac-danger)' }}>{err}</div>}
   </div>;

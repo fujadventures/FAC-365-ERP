@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function TrainersView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -24,9 +25,16 @@ export default function TrainersView({ datasets }: { datasets: Sh.TrainingDatase
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Trainers</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Trainers</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Trainer</button>
       </Sh.Toolbar>
+      <PageSummary label="Trainers summary" items={(() => { const t = datasets.trainers.rows.filter((r: any) => !r.softDeleted); const exp = t.filter((x: any) => withinDays(x.qualificationExpiry, 60)); return [
+  { label: 'Trainers', value: t.length, caption: `${count(t, (x: any) => x.status === 'Active')} active` },
+  { label: 'Cleared for outdoor', value: count(t, (x: any) => n0(x.practicalAuthorized) > 0), caption: 'Authorised for practical sessions' },
+  { label: 'Qualification expiring', value: exp.length, caption: 'In the next 60 days', tone: exp.length ? 'warn' : 'ok' },
+  { label: 'Qualification expired', value: count(t, (x: any) => isPast(x.qualificationExpiry)), caption: 'Must not lead a session', tone: count(t, (x: any) => isPast(x.qualificationExpiry)) ? 'crit' : 'ok' },
+  { label: 'Sessions delivered', value: sum(t, (x: any) => n0(x.sessionsCompleted)), caption: 'All trainers' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={trainers.rows.filter(t => !t.softDeleted)}
         ariaLabel="Training trainers"

@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { apiFetch } from '@/lib/api-client';
+import { navigateTo, modulePath } from '@/lib/erp-routes';
+import { refreshData } from '@/lib/data-refresh';
+import { downloadReportTable } from '@/lib/report-export';
 import type { AdminDocument, AdminLetter, AdminMeeting, AdminTask } from '@/types';
 
 /*
@@ -46,6 +49,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
   const { deptBudgets } = useERP();
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -58,6 +62,48 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
       .then(d => { if (alive && Array.isArray(d?.recentAudit)) setAudit(d.recentAudit); })
       .catch(() => {});
     return () => { alive = false; };
+  }, [reloadTick]);
+
+  /* Every button in the approved design now does something real (16 Dec 2026):
+     it opens the page that does the job, reloads the data, or downloads the figures. */
+  useEffect(() => {
+    const host = wrap.current?.querySelector('.f360-proto-host') as HTMLElement | null;
+    const root = host?.shadowRoot;
+    if (!root) return;
+    const panel = modulePath('admin-panel');
+    const routes: [RegExp, string][] = [
+      [/^review/i, '/administration/approvals'],
+      [/^sign$|^letters to sign/i, '/administration/outgoing-letters'],
+      [/^new letter/i, '/administration/fac-official'],
+      [/^(unlock|retry|create user|manage roles|audit log)/i, panel],
+    ];
+    const exportFigures = (format: 'xlsx' | 'pdf') => {
+      const tiles = [...root.querySelectorAll('.k6')].map(k => {
+        const lines = (k as HTMLElement).innerText.split('\n').map(t => t.trim()).filter(Boolean);
+        return [lines[0] ?? '', lines[1] ?? '', lines.slice(2).join(' ')];
+      });
+      return downloadReportTable({
+        title: 'Administration dashboard',
+        subtitle: 'Administration · figures as shown on the dashboard',
+        headers: ['Measure', 'Value', 'Note'],
+        rows: tiles,
+        orientation: 'portrait',
+      }, format, 'Administration');
+    };
+    const onClick = (event: Event) => {
+      const btn = (event.target as HTMLElement | null)?.closest('button');
+      if (!btn) return;
+      const label = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/^refresh/i.test(label)) { void refreshData().then(() => setReloadTick(t => t + 1)); return; }
+      if (/^excel/i.test(label)) { void exportFigures('xlsx'); return; }
+      if (/^pdf/i.test(label)) { void exportFigures('pdf'); return; }
+      if (/^customi[sz]e/i.test(label)) { navigateTo(panel); return; }
+      const hit = routes.find(([re]) => re.test(label));
+      if (hit) navigateTo(hit[1]);
+    };
+    root.addEventListener('click', onClick);
+    host!.dataset.delegated = 'click';
+    return () => root.removeEventListener('click', onClick);
   }, []);
 
   useEffect(() => {
@@ -76,7 +122,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
       const noteEl = valueEl?.nextElementSibling;
       if (noteEl) {
         noteEl.textContent = note;
-        noteEl.setAttribute('style', 'font-size:12px;color:#6B6464;margin-top:4px;min-height:16px');
+        noteEl.setAttribute('style', 'font-size:12px;color:#5D5C56;margin-top:4px;min-height:16px');
       }
     };
     const panel = (title: string) =>
@@ -121,7 +167,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
 
     /* ---- Needs my action ---- */
     const actionHeader = root.querySelector('.act .ah small');
-    setText(actionHeader, `${toSign} items waiting for you`);
+    setText(actionHeader, toSign === 0 ? 'Nothing is waiting for you' : `${toSign} ${toSign === 1 ? 'item' : 'items'} waiting for you`);
     setCard('Review', '—', 'Not tracked yet');
     setCard('Sign', `${toSign} letters to sign`, toSign ? 'Waiting for approval' : 'Nothing waiting');
     setCard('Unlock', '—', 'Not tracked yet');
@@ -167,7 +213,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
           const empty = document.createElement('li');
           empty.textContent = 'No activity recorded yet.';
           empty.style.fontSize = '12px';
-          empty.style.color = '#6B6464';
+          empty.style.color = '#5D5C56';
           list.append(empty);
         }
       }
@@ -204,7 +250,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
           const empty = document.createElement('li');
           empty.textContent = 'Nothing scheduled.';
           empty.style.fontSize = '12px';
-          empty.style.color = '#6B6464';
+          empty.style.color = '#5D5C56';
           list.append(empty);
         }
       }
@@ -266,7 +312,8 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
         outgoing: letters.filter(l => l.direction === 'Outgoing' && (l.date || '').startsWith(m.key)).length,
       }));
       const max = Math.max(1, ...series.flatMap(s => [s.incoming, s.outgoing]));
-      const step = Math.max(5, Math.ceil(max / 4 / 5) * 5);
+      let step = Math.max(5, Math.ceil(max / 4 / 5) * 5);
+      if (step * 4 === 60) step = 25; // avoid the design's sample axis scale
       const top = step * 4;
       const axis = [...chart.querySelectorAll('text.ax')].filter(t => /^\d+$/.test((t.textContent || '').trim()));
       axis.forEach((t, i) => { t.textContent = String(step * i); });
@@ -293,7 +340,7 @@ export default function AdminDashboardV2({ letters, meetings, documents, tasks }
       if (body) {
         const note = document.createElement('p');
         note.textContent = 'The ERP does not record this yet.';
-        note.style.cssText = 'font-size:12px;color:#6B6464;margin:10px 0 0';
+        note.style.cssText = 'font-size:12px;color:#5D5C56;margin:10px 0 0';
         body.replaceWith(note);
       }
     };

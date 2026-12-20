@@ -352,12 +352,12 @@ export default function LPOManagementSystem() {
       body{font-family:Arial,sans-serif;font-size:12px;padding:20px}
       table{width:100%;border-collapse:collapse;margin-top:10px}
       th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}
-      th{background:#f5f5f5}
-      h1{font-size:18px;margin:0 0 5px}
+      th{background:#f7f5f1}
+      h1{font-size:20px;margin:0 0 5px}
       .summary{display:flex;gap:20px;margin-bottom:15px;flex-wrap:wrap}
-      .card{background:#f9f9f9;border:1px solid #eee;border-radius:6px;padding:8px 14px;text-align:center}
-      .val{font-size:18px;font-weight:700}
-      .lbl{font-size:10px;color:#888}
+      .card{background:#fbf9f5;border:1px solid #eee;border-radius:6px;padding:8px 14px;text-align:center}
+      .val{font-size:20px;font-weight:700}
+      .lbl{font-size:12px;color:#888}
     </style></head><body>
     <h1>LPO Management Report</h1>
     <p>Generated: ${now()}</p>
@@ -488,14 +488,14 @@ export default function LPOManagementSystem() {
         {[
           { label: 'Total LPOs', value: stats.total, color: '#005172' },
           { label: 'Total Value', value: fc(stats.totalValue), color: '#005172' },
-          { label: 'Pending LPOs', value: stats.pendingLpo, color: '#D4A017' },
-          { label: 'Pending Invoices', value: stats.pendingInvoice, color: '#C46A35' },
+          { label: 'Pending LPOs', value: stats.pendingLpo, color: '#D59D4F' },
+          { label: 'Pending Invoices', value: stats.pendingInvoice, color: '#C46A34' },
           { label: 'Pending Payments', value: stats.pendingPayment, color: '#A85622' },
-          { label: 'Paid', value: stats.paid, color: '#16A34A' },
-          { label: 'Closed', value: stats.closed, color: '#6B7280' },
+          { label: 'Paid', value: stats.paid, color: '#439D68' },
+          { label: 'Closed', value: stats.closed, color: '#767266' },
         ].map(s => (
           <div key={s.label} className="kpi-card" style={{ minWidth: 100, flex: 1, borderTop: `3px solid ${s.color}` }}>
-            <div className="kpi-value" style={{ color: s.color, fontSize: 18 }}>{s.value}</div>
+            <div className="kpi-value" style={{ color: s.color, fontSize: 20 }}>{s.value}</div>
             <div className="kpi-label" style={{ fontSize: 12 }}>{s.label}</div>
           </div>
         ))}
@@ -521,7 +521,7 @@ export default function LPOManagementSystem() {
       <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--border)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#1e293b', color: '#fff' }}>
+            <tr style={{ background: '#2e2818', color: '#fff' }}>
               <th style={{ padding: '10px 8px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" onChange={e => { if (e.target.checked) setSelected(new Set(paged.map(i => i.lpoNumber))); else setSelected(new Set()); }} checked={paged.length > 0 && paged.every(i => selected.has(i.lpoNumber))} />
               </th>
@@ -544,12 +544,12 @@ export default function LPOManagementSystem() {
           </thead>
           <tbody>
             {paged.length === 0 ? (
-              <tr><td colSpan={16} style={{ padding: 40, textAlign: 'center', color: 'var(--text-sub)', fontSize: 13 }}>No LPO records found.</td></tr>
+              <tr><td colSpan={16} style={{ padding: 40, textAlign: 'center', color: 'var(--text-sub)', fontSize: 14 }}>No LPO records found.</td></tr>
             ) : paged.map((i, idx) => (
               <tr key={i.lpoNumber}
-                style={{ cursor: 'pointer', background: idx % 2 === 0 ? '#fff' : '#F8FAFC', transition: 'background 0.15s' }}
-                onMouseEnter={e => (e.currentTarget.style.background = '#E2E8F0')}
-                onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? '#fff' : '#F8FAFC')}
+                style={{ cursor: 'pointer', background: idx % 2 === 0 ? '#fff' : '#FBFAF5', transition: 'background 0.15s' }}
+                onMouseEnter={e => (e.currentTarget.style.background = '#E0E9EF')}
+                onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? '#fff' : '#FBFAF5')}
                 onClick={() => setSelectedLpo(i)}
               >
                 <td style={{ padding: '8px 8px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
@@ -567,7 +567,7 @@ export default function LPOManagementSystem() {
                   {i.lpoAttachment ? (
                     <a href={i.lpoAttachment} download={i.lpoAttachmentName} onClick={e => e.stopPropagation()}
                       style={{ color: 'var(--fac-primary)', fontSize: 12, textDecoration: 'underline' }}>View</a>
-                  ) : <span style={{ color: '#D1D5DB', fontSize: 12 }}>—</span>}
+                  ) : <span style={{ color: '#DAD7CB', fontSize: 12 }}>—</span>}
                 </td>
                 <td style={{ padding: '8px 12px', fontSize: 12 }}>{i.invoiceNumber || '—'}</td>
                 <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace', fontSize: 12, fontWeight: 600 }}>{fc(i.lpoAmount)}</td>
@@ -624,7 +624,7 @@ export default function LPOManagementSystem() {
                 </div>
                 <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Amount</div>
-                  <div style={{ marginTop: 4, fontFamily: 'monospace', fontWeight: 700, fontSize: 15, color: 'var(--fac-primary)' }}>{fc(selectedLpo.lpoAmount)}</div>
+                  <div style={{ marginTop: 4, fontFamily: 'monospace', fontWeight: 700, fontSize: 16, color: 'var(--fac-primary)' }}>{fc(selectedLpo.lpoAmount)}</div>
                 </div>
                 <div style={{ flex: 1, minWidth: 140, padding: 10, background: 'var(--fac-surface-2)', borderRadius: 6, border: '1px solid var(--border)' }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#888', textTransform: 'uppercase' }}>Updated</div>
@@ -707,15 +707,15 @@ export default function LPOManagementSystem() {
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 8 }}>Documents</div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {selectedLpo.lpoAttachment ? (
-                    <div style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>Signed LPO</div>
+                    <div style={{ background: '#D5F9E0', border: '1px solid #B0F2C6', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#005172', marginBottom: 4 }}>Signed LPO</div>
                       <a href={selectedLpo.lpoAttachment} download={selectedLpo.lpoAttachmentName}
                         style={{ color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.lpoAttachmentName}</a>
                     </div>
                   ) : null}
                   {selectedLpo.invoiceAttachment ? (
-                    <div style={{ background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#92400E', marginBottom: 4 }}>Supplier Invoice</div>
+                    <div style={{ background: '#FCF4C7', border: '1px solid #FEE1BB', borderRadius: 6, padding: '10px 14px', flex: 1, minWidth: 200 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#914103', marginBottom: 4 }}>Supplier Invoice</div>
                       <a href={selectedLpo.invoiceAttachment} download={selectedLpo.invoiceAttachmentName}
                         style={{ color: 'var(--fac-primary)', fontWeight: 600, textDecoration: 'underline', fontSize: 12 }}>{selectedLpo.invoiceAttachmentName}</a>
                     </div>

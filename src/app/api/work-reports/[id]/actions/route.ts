@@ -9,6 +9,7 @@
  * comments). The client UI never decides permissions — this route enforces them.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { pickApprover } from '@/lib/approval-engine';
 import { authenticateCsrf } from '@/lib/auth';
 import { getReportById, upsertReport, getAllReports, hasActiveDuplicate, getWrConfig, assignedManagerFor } from '@/lib/work-report-store';
 import {
@@ -22,6 +23,7 @@ import {
   triggerWorkReportSubmitted, triggerWorkReportReturned, triggerWorkReportForwarded,
   triggerWorkReportDecision,
 } from '@/lib/email-triggers';
+import { alertDailyDecision } from '@/lib/my-task-notify';
 
 type WRAUser = { username: string; name: string; role: string; dept: string; managerUsername?: string };
 
@@ -45,7 +47,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!VALID_ACTIONS.includes(action)) return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 
   // ── validate the transition ────────────────────────────────────────────────
-  const err = validateTransition(report, action, user, { comment: body.comment });
+  let err = validateTransition(report, action, user, { comment: body.comment });
+  // Out of office (B4b): the assigned manager's decision may be taken by the
+  // person covering for them (never on that manager's own report).
+  if (err && ['approve', 'reject', 'manager-return'].includes(action) && report.empId !== auth.username) {
+    const pick = await pickApprover({ ...auth.user, username: auth.username },
+      p => !validateTransition(report, action, wrUser(p as never), { comment: body.comment }), [report.empId]);
+    if (pick) err = null;
+  }
   if (err) {
     const messages: Record<string, string> = {
       'invalid-action': 'Unknown action',
@@ -62,7 +71,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // ── submit / resubmit: content + duplicate checks ─────────────────────────
   if (action === 'submit' || action === 'resubmit') {
     const cfg = await getWrConfig();
-    const missing = missingSubmissionFields(report, cfg);
+    const missing = missingSubmissionFields(report, cfg, report.periodType);
     if (missing.length) {
       return NextResponse.json({ error: `Complete the required fields before submitting: ${missing.join(', ')}` }, { status: 400 });
     }
@@ -169,10 +178,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else if (action === 'forward') {
     emailSafe(triggerWorkReportForwarded(next.reportNo, next.periodType, periodText, next.empName, next.managerUsername));
   } else if (action === 'approve' || action === 'reject' || action === 'manager-return') {
-    emailSafe(triggerWorkReportDecision(
-      action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'returned',
-      next.empName, next.reportNo, periodText, user.name, next.returnReason || '', next.empId, nowIso,
-    ));
+    const decision = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'returned';
+    if (next.periodType === 'daily') {
+      /* Daily reports go through the My Tasks alert path: it keeps one log and
+         holds the email until the person is at work and not on leave. */
+      emailSafe(alertDailyDecision(next, decision, user.name, next.returnReason || '').then(() => {}));
+    } else {
+      emailSafe(triggerWorkReportDecision(
+        decision, next.empName, next.reportNo, periodText, user.name, next.returnReason || '', next.empId, nowIso,
+      ));
+    }
   }
 
   // Duplicate submission guard across different records (e.g. two open drafts

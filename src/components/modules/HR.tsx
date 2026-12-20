@@ -1,4 +1,6 @@
 'use client';
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
+import { PageSummary, type SummaryItem, count, sum, n0, inYear, inMonth, isoToday, withinDays, daysBetween, aedShort } from '@/components/ui/PageSummary';
 import PageActionBar from '@/components/ui/PageActionBar';
 import './hr/HRWhiteTables.css';
 import './hr/HRWorkspace.css';
@@ -20,6 +22,24 @@ import {
 
 import HrAnalyticsDashboard from '@/components/modules/hr/HrAnalyticsDashboard';
 import HrDashboard, { type HrAction } from '@/components/modules/hr/HrDashboard';
+import HrDashboardV2 from '@/components/modules/hr/HrDashboardV2';
+import HrEmployeesV2 from '@/components/modules/hr/HrEmployeesV2';
+import HrRequestsV2 from '@/components/modules/hr/HrRequestsV2';
+import HrApprovalsV2 from '@/components/modules/hr/HrApprovalsV2';
+import HrPerformanceV2 from '@/components/modules/hr/HrPerformanceV2';
+import HrRecruitmentV2 from '@/components/modules/hr/HrRecruitmentV2';
+import HrRelationsV2 from '@/components/modules/hr/HrRelationsV2';
+import HrSettingsV2 from '@/components/modules/hr/HrSettingsV2';
+import HrBudgetV2 from '@/components/modules/hr/HrBudgetV2';
+import HrWorkforceV2 from '@/components/modules/hr/HrWorkforceV2';
+import HrDocumentsV2 from '@/components/modules/hr/HrDocumentsV2';
+import HrOnboardingV2 from '@/components/modules/hr/HrOnboardingV2';
+import HrMyHrV2 from '@/components/modules/hr/HrMyHrV2';
+import HrLeaveV2 from '@/components/modules/hr/HrLeaveV2';
+import HrAttendanceV2 from '@/components/modules/hr/HrAttendanceV2';
+import HrPayrollV2 from '@/components/modules/hr/HrPayrollV2';
+import JobDescriptionsPage from '@/components/modules/hr/JobDescriptionsPage';
+import MyJobPage from '@/components/modules/hr/MyJobPage';
 import { onLeaveToday } from '@/lib/hr-dashboard';
 import AttendancePage from './hr/AttendancePage';
 import EmployeeDocumentsCenter from '@/components/modules/hr/EmployeeDocumentsCenter';
@@ -318,23 +338,23 @@ const printContent = (title: string, bodyHtml: string) => {
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; }
-      h1 { font-size: 22px; color: #005172; }
+      h1 { font-size: 24px; color: #005172; }
       .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #005172; padding-bottom: 12px; }
       .header h1 { margin: 0; } .meta { font-size: 12px; color: #666; margin-top: 4px; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
       th { background: #005172; color: #fff; padding: 8px 10px; text-align: left; font-weight: 600; }
-      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
-      tr:nth-child(even) td { background: #f8fafc; }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-      .badge-green { background: #dcfce7; color: #166534; }
-      .badge-red { background: #fee2e2; color: #A32A22; }
-      .badge-gold { background: #fef3c7; color: #92400e; }
-      .badge-blue { background: #dbeafe; color: #1e40af; }
-      .badge-gray { background: #f1f5f9; color: #475569; }
+      td { padding: 8px 10px; border-bottom: 1px solid #e0e9ef; }
+      tr:nth-child(even) td { background: #fbfaf5; }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+      .badge-green { background: #ddfce6; color: #1F6E43; }
+      .badge-red { background: #fee3de; color: #A32A22; }
+      .badge-gold { background: #fcf4c7; color: #914103; }
+      .badge-blue { background: #d5edfb; color: #005172; }
+      .badge-gray { background: #f6f4ef; color: #405866; }
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
-    ${withPrintReportDashboard(sanitizeRichHtml(bodyHtml), title)}<div class="footer"><p style="text-align:center;font-size:11px;color:#888;margin-top:24px;border-top:1px solid #e2e8f0;padding-top:12px">HR Module · Fujairah Adventures Centre ERP</p></div>
+    ${withPrintReportDashboard(sanitizeRichHtml(bodyHtml), title)}<div class="footer"><p style="text-align:center;font-size:12px;color:#888;margin-top:24px;border-top:1px solid #e0e9ef;padding-top:12px">HR Module · Fujairah Adventures Centre ERP</p></div>
     <script>window.print()</script></body></html>`);
   w.document.close();
 };
@@ -351,7 +371,7 @@ export default function HR() {
   useEffect(()=>{const onError=(e:Event)=>setEmployeeSyncError(String((e as CustomEvent).detail||'Employee sync failed'));window.addEventListener('hr-sync-error',onError);return()=>window.removeEventListener('hr-sync-error',onError)},[]);
   const [showReconciliation,setShowReconciliation]=useState(false);
   const [view, setView] = useModuleView<View>('hr', 'dashboard', HR_VIEWS, { view: 'requests', slug: 'service-requests' }, VIEW_MAP[activeModule as string] || 'dashboard', VIEW_MAP);
-  const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 11, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' };
+  const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' };
 
   const [hireCandidate,setHireCandidate]=useState<Candidate|null>(null);
   const [attendanceReloadKey, setAttendanceReloadKey] = useState(0);
@@ -419,11 +439,11 @@ export default function HR() {
   /* Who this account actually manages, as the server reads the directory.
      "Manager" in a job title is not a team, and the bridge refuses approvals
      from anyone outside the requester's reporting line. */
-  const [managedScope, setManagedScope] = useState<{ isManager: boolean; teamEmpIds: string[] } | null>(null);
+  const [managedScope, setManagedScope] = useState<{ isManager: boolean; teamEmpIds: string[]; coverHrAdmin?: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     setManagedScope(null);
-    apiJson<{ isManager: boolean; teamEmpIds: string[] }>('/api/hr/scope')
+    apiJson<{ isManager: boolean; teamEmpIds: string[]; coverHrAdmin?: boolean }>('/api/hr/scope')
       .then(s => { if (live) setManagedScope(s); })
       .catch(() => { /* fail closed: only HR administration keeps approval buttons */ });
     return () => { live = false; };
@@ -479,6 +499,8 @@ export default function HR() {
     return () => { live = false; };
   }, [policyReloadKey]);
 
+  /** HR review of leave while covering for an HR administrator (out of office). */
+  const canHrReviewLeave = isHRAdmin || !!managedScope?.coverHrAdmin;
   const canManagerSign = (empId: string) => isHRAdmin || (!!managedScope && managedScope.isManager && managedScope.teamEmpIds.includes(empId));
 
   const addActivity = useCallback((type: HRActivity['type'], desc: string, user: string, details: string) => {
@@ -581,7 +603,7 @@ export default function HR() {
      where the existing approval checks live. */
   const hrActions: HrAction[] = [
     ...leaveRequests.filter(r => r.status === 'Pending').slice(0, 2).map(r => ({
-      id: `leave-${r.id}`, title: `Leave · ${r.empName}`, detail: [`${r.days} ${Number(r.days) === 1 ? 'day' : 'days'}`, r.dept].filter(Boolean).join(' · '),
+      id: `leave-${r.id}`, title: `Leave · ${r.empName}`, detail: [`${r.days}​ ${Number(r.days) === 1 ? 'day' : 'days'}`, r.dept].filter(Boolean).join(' · '),
       tone: 'at' as const, button: 'Review', primary: true, onClick: () => { setLeaveTab('requests'); setView('leave'); },
     })),
     ...expiringVisas(empDocuments, today(), 7).slice(0, 1).map(d => ({
@@ -607,10 +629,10 @@ export default function HR() {
 
   const hrStats = [
     { icon: <Users size={18}/>, val: hrEmployees.length, lbl: 'Total Employees', color: '#005172' },
-    { icon: <UserCheck size={18}/>, val: activeCount, lbl: 'Active Employees', color: '#2E6B4F' },
-    { icon: <CalendarDays size={18}/>, val: pendingLeaveCount, lbl: 'Pending Leave', color: '#C46A35' },
+    { icon: <UserCheck size={18}/>, val: activeCount, lbl: 'Active Employees', color: '#1F6E43' },
+    { icon: <CalendarDays size={18}/>, val: pendingLeaveCount, lbl: 'Pending Leave', color: '#C46A34' },
     { icon: <ClipboardList size={18}/>, val: pendingServiceCount, lbl: 'HR Requests Pending', color: '#0A3E56' },
-    { icon: <Clock size={18}/>, val: todayPresent(attendance,today()), lbl: 'Today Present', color: '#006B97' },
+    { icon: <Clock size={18}/>, val: todayPresent(attendance,today()), lbl: 'Today Present', color: '#126B93' },
   ];
 
   /* A change the workflow refused, or a server this device could not reach,
@@ -623,7 +645,7 @@ export default function HR() {
 
   return (
     <div className="hr-white-tables hr-workspace" data-hr-view={view}>
-      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
+      {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
       {view==='hr-dashboard'&&<nav aria-label="Human Resources dashboard tabs" style={{display:'flex',gap:8,margin:'14px 0 20px'}}><Button variant={(view as string)==='dashboard'?'primary':'outline-premium'} size="sm" aria-current={(view as string)==='dashboard'?'page':undefined} onClick={()=>setView('dashboard')}>Human Resources</Button><Button variant={view==='hr-dashboard'?'primary':'outline-premium'} size="sm" aria-current={view==='hr-dashboard'?'page':undefined} onClick={()=>setView('hr-dashboard')}>HR Analytics</Button></nav>}
       {hireCandidate&&<HireCandidateForm candidateId={hireCandidate.id} name={hireCandidate.name} department={jobs.find(j=>j.id===hireCandidate.jobId)?.department||''} title={jobs.find(j=>j.id===hireCandidate.jobId)?.title||''} onClose={()=>setHireCandidate(null)} onSaved={()=>{window.location.reload()}}/>}
 
@@ -638,42 +660,23 @@ export default function HR() {
 
           
 
-          {(view as string) === 'dashboard' && (
-            <HrDashboard
+          {(view as string) === 'dashboard' && !isLegacyView() && <DeptHome id="hr" />}
+          {(view as string) === 'dashboard' && isLegacyView() && (
+            <HrDashboardV2
               employees={hrEmployees} attendance={attendance} leaves={leaveRequests} serviceRequests={serviceRequests}
-              jobs={jobs} documents={empDocuments} budgets={deptBudgets} actions={hrActions} today={today()}
-              onOpen={target => {
-                if (target === 'finance') { setActiveModule('finance' as Parameters<typeof setActiveModule>[0]); return; }
-                if (target === 'leave') setLeaveTab('requests');
-                if (target === 'requests') setServiceFilter('all');
-                setView(target as View);
-              }}
-              onRefresh={() => { setAttendanceReloadKey(k => k + 1); void refreshLeaves?.(); void refreshService?.(); void refreshJobs?.(); void reloadEmpDocuments?.(); }}
+              jobs={jobs} documents={empDocuments} budgets={deptBudgets} actions={hrActions}
             />
           )}
 
           {/* ─── EMPLOYEES ─── */}
           {employeeSyncError&&<p role="alert">{employeeSyncError}</p>}
           {view === 'employees' && (
-            <EmployeesPage
-              employees={hrEmployees}
-              departments={DEPARTMENTS}
-              documents={empDocuments}
-              canEdit={isHRAdmin}
-              initialDepartment={selectedDept || ''}
-              onAdd={() => { setEditId(null); setShowForm('employee'); }}
-              onEdit={employee => { setEditId(employee.id); setShowForm('employee'); }}
-              onDocuments={employee => { setDocEmpFilter(employee.id); setView('documents'); }}
-              onPrint={() => {
-                printContent('Employee Directory', `<table><thead><tr><th>ID</th><th>Name</th><th>Dept</th><th>Role</th><th>Status</th><th>Email</th><th>Phone</th><th>Join Date</th></tr></thead>
-                <tbody>${hrEmployees.map(e => `<tr><td>${e.id}</td><td>${e.name}</td><td>${e.dept}</td><td>${e.role}</td><td><span class="badge badge-${e.status === 'Active' ? 'green' : e.status === 'On Leave' ? 'gold' : 'gray'}">${e.status}</span></td><td>${e.email}</td><td>${e.phone}</td><td>${e.join}</td></tr>`).join('')}</tbody></table>`);
-              }}
-            />
+            <HrEmployeesV2 employees={hrEmployees} onAdd={() => { setEditId(null); setShowForm('employee'); }} onEdit={employee => { setEditId(employee.id); setShowForm('employee'); }} />
           )}
 
           {/* ─── ATTENDANCE — enterprise Attendance Center (five views, one engine) ─── */}
-          {view === 'attendance' && (
-            <AttendancePage
+          {view === 'attendance' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <AttendancePage
               attendance={attendance}
               hrEmployees={hrEmployees}
               leaveRequests={leaveRequests}
@@ -683,75 +686,22 @@ export default function HR() {
               onRecordsChanged={() => setAttendanceReloadKey(k => k + 1)}
               onAdd={() => { setEditId(null); setShowForm('attendance'); }}
             />
-          )}
+            : <HrAttendanceV2 rows={attendance} employees={hrEmployees} onNew={() => { setEditId(null); setShowForm('attendance'); }} />)}
 
           {/* ─── LEAVE MANAGEMENT ─── */}
-          {view === 'leave' && leaveDesignPreview && (
-            <div>
-              <button type="button" className="btn btn-secondary" style={{ marginBottom: 12 }} onClick={() => setLeaveDesignPreview(false)}>
-                ← Back to live data
-              </button>
-              <HrProtoPage page="leave" />
-            </div>
-          )}
-          {view === 'leave' && !leaveDesignPreview && (
-            <>
+          {view === 'leave' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? (() => { return (<>
               <div className="hr-compact-page-tools" aria-label="Leave management controls">
                 <h2>Leave Management</h2>
-                <div className="hr-compact-tabs">
-                <Button size="sm" style={{ background: leaveTab === 'requests' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'requests' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('requests')}> Requests ({leaveRequests.length})</Button>
-                <Button size="sm" style={{ background: leaveTab === 'balances' ? 'var(--burnt-lt)' : 'transparent', color: leaveTab === 'balances' ? 'var(--burnt)' : 'var(--text-sub)' }} onClick={() => setLeaveTab('balances')}> Leave Balances</Button>
-                </div>
-                <Button size="sm" variant="outline-premium" onClick={() => setLeaveDesignPreview(true)}>Design preview</Button>
                 <Button variant="primary" onClick={() => { setEditId(null); setShowForm('leave'); }}>+ New Leave</Button>
               </div>
+            </>); })()
+            : <HrLeaveV2 requests={leaveRequests} balances={leaveBalances} isHRAdmin={isHRAdmin} canManagerSign={canManagerSign}
+                onApprove={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Manager Approved',managerApproval:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Manager approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id}`); }}
+                onHrReview={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Approved',hrReview:{by:currentUser?.name||'',date:today()}}:x)); addActivity('Leave',`Leave approved: ${r.empName} (${r.type})`,currentUser?.name||'',`${r.id} HR reviewed`); }}
+                onReject={(r)=>{ setLeaveRequests(prev=>prev.map(x=>x.id===r.id?{...x,status:'Rejected'}:x)); }}
+                onNew={()=>{ setEditId(null); setShowForm('leave'); }} />)}
 
-              {leaveTab === 'requests' && (
-                <DataTable<LeaveRequest> title="Leave Requests" ariaLabel="Leave requests register" exportName="HR Leave Requests" exportSection="HR" ownDownloads defaultDense rows={leaveRequests} initialSort={{key:'from',dir:'desc'}} columns={[
-                  {key:'id',label:'Reference',hidden:true},{key:'empName',label:'Employee'},{key:'dept',label:'Department'},{key:'type',label:'Leave Type'},{key:'from',label:'From'},{key:'to',label:'To'},{key:'days',label:'Days',numeric:true},{key:'status',label:'Status',render:(_,r)=>statusBadge(r.status)},
-                  {key:'reason',label:'Reason',hidden:true},{key:'manager',label:'Manager Approval',value:r=>r.managerApproval?`${r.managerApproval.by} · ${r.managerApproval.date}`:'Pending',hidden:true},{key:'hrReview',label:'HR Review',value:r=>r.hrReview?`${r.hrReview.by} · ${r.hrReview.date}`:'Pending',hidden:true},
-                  {key:'actions',label:'Actions',sortable:false,render:(_,lr)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                            {lr.status === 'Pending' && canManagerSign(lr.empId) && (
-                              <Button size="sm" variant="success" style={{ fontSize: 12 }}
-                                onClick={() => {
-                                  setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
-                                  addActivity('Leave', `Manager approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id}`);
-                                }}> Approve</Button>
-                            )}
-                            {lr.status === 'Manager Approved' && isHRAdmin && (
-                              <Button size="sm" variant="success" style={{ fontSize: 12 }}
-                                onClick={() => {
-                                  setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x));
-                                  addActivity('Leave', `Leave approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id} HR reviewed`);
-                                }}> HR Review</Button>
-                            )}
-                            {lr.status === 'Pending' && canManagerSign(lr.empId) && (
-                              <Button size="sm" variant="danger" style={{ fontSize: 12 }}
-                                onClick={() => {
-                                  setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Rejected' } : x));
-                                }}> Reject</Button>
-                            )}
-                  </div>},
-                ]}/>
-              )}
-
-              {leaveTab === 'balances' && (() => {
-                const recorded=hrEmployees.filter(emp=>leaveBalances[emp.id]);
-                return <><div className="fin-filters"><p style={{margin:0,fontSize:12,color:'var(--text-sub)'}}>Entitlements are recorded for {recorded.length} of {hrEmployees.length} employees.</p>{isHRAdmin&&<><Button size="sm" variant="outline-premium" onClick={()=>setShowReconciliation(true)}>Review Leave Reconciliation</Button><Button variant="primary" onClick={()=>{setEditId(null);setShowForm('entitlement');}}>+ Set Entitlements</Button></>}</div>
-                <DataTable<Employee> title="Leave Balances" ariaLabel="Leave entitlements register" exportName="HR Leave Balances" exportSection="HR" ownDownloads defaultDense rows={recorded} columns={[
-                  {key:'name',label:'Employee'},{key:'dept',label:'Department'},
-                  ...LEAVE_BUCKETS.flatMap(key=>[
-                    {key:key+'Available',label:LEAVE_BUCKET_LABELS[key]+' Available',numeric:true,value:(r:Employee)=>{const b=leaveBalances[r.id][key];return b.total-b.used-b.pending;}},
-                    {key:key+'Total',label:LEAVE_BUCKET_LABELS[key]+' Entitlement',numeric:true,hidden:true,value:(r:Employee)=>leaveBalances[r.id][key].total},
-                    {key:key+'Used',label:LEAVE_BUCKET_LABELS[key]+' Used',numeric:true,hidden:true,value:(r:Employee)=>leaveBalances[r.id][key].used},
-                    {key:key+'Pending',label:LEAVE_BUCKET_LABELS[key]+' Pending',numeric:true,hidden:true,value:(r:Employee)=>leaveBalances[r.id][key].pending},
-                  ]),{key:'actions',label:'Actions',sortable:false,render:(_,emp)=>isHRAdmin?<Button size="sm" variant="outline-premium" onClick={()=>{setEditId(emp.id);setShowForm('entitlement');}}>Edit entitlements</Button>:null},
-                ]} emptyMessage="No balance on record. Set entitlements before approving leave." footerNote="Available excludes approved usage and pending reservations. Columns includes entitlement, used and pending amounts."/></>;
-              })()}
-            </>
-          )}
-
-          {/* ─── HR REQUESTS ─── */}
           {view === 'requests' && (
             <>
               <div className="hr-compact-page-tools">
@@ -764,6 +714,14 @@ export default function HR() {
                   <Button variant="primary" onClick={() => { setEditId(null); setShowForm('service'); }}>+ New Request</Button>
                 </div>
               </div>
+
+              <PageSummary label="HR service requests summary" items={[
+                { label: 'Waiting for the manager', value: count(serviceRequests, r => r.status === 'Pending'), caption: 'Manager decides first', tone: count(serviceRequests, r => r.status === 'Pending') ? 'warn' : undefined, onClick: () => setServiceFilter('Pending') },
+                { label: 'With HR', value: count(serviceRequests, r => r.status === 'Manager Approved' || r.status === 'HR Processing'), caption: 'Approved, being processed', onClick: () => setServiceFilter('HR Processing') },
+                { label: 'Completed this month', value: count(serviceRequests, r => r.status === 'Completed' && inMonth(r.completedDate)), caption: 'Letters and updates done', onClick: () => setServiceFilter('Completed') },
+                { label: 'Waiting over 5 days', value: count(serviceRequests, r => !['Completed', 'Rejected'].includes(r.status) && !!r.submittedDate && daysBetween(String(r.submittedDate).slice(0, 10), isoToday()) > 5), caption: 'Submitted more than 5 days ago', tone: count(serviceRequests, r => !['Completed', 'Rejected'].includes(r.status) && !!r.submittedDate && daysBetween(String(r.submittedDate).slice(0, 10), isoToday()) > 5) ? 'crit' : 'ok' },
+                { label: 'Most requested', value: (() => { const m = new Map<string, number>(); serviceRequests.forEach(r => m.set(r.type, (m.get(r.type) || 0) + 1)); const top = [...m.entries()].sort((a, b) => b[1] - a[1])[0]; return top ? top[0] : '—'; })(), caption: 'By request type' },
+              ] as SummaryItem[]} />
 
               {/* Filter */}
               <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
@@ -804,7 +762,11 @@ export default function HR() {
           )}
 
           {/* ─── RECRUITMENT ─── */}
-          {view === 'recruitment' && (
+          {view === 'recruitment' && (() => {
+            if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
+              return <HrRecruitmentV2 rows={jobs} onNew={() => { setEditId(null); setShowForm('job'); }} onEdit={(job) => { setEditId((job as any).id); setShowForm('job'); }} />;
+            }
+            return (
             <>
               <div className="hr-compact-page-tools">
                 <div className="section-label" style={{ margin: 0 }}> Recruitment</div>
@@ -821,6 +783,13 @@ export default function HR() {
                 </div>
               </div>
 
+              <PageSummary label="Recruitment summary" items={[
+                { label: 'Open positions', value: sum(jobs.filter(j => j.status === 'Open'), j => n0(j.openings)), caption: `${count(jobs, j => j.status === 'Open')} job openings`, onClick: () => setJobFilter('Open') },
+                { label: 'Candidates in the pipeline', value: count(candidates, c => !['Hired', 'Rejected'].includes(c.interviewStatus)), caption: `${candidates.length} applied in total` },
+                { label: 'Interviews in 7 days', value: count(candidates, c => withinDays(c.interviewDate, 7)), caption: 'Scheduled interviews' },
+                { label: 'Offers made', value: count(candidates, c => c.interviewStatus === 'Offer Made'), caption: 'Waiting for the answer', tone: count(candidates, c => c.interviewStatus === 'Offer Made') ? 'warn' : undefined },
+                { label: 'Hired this year', value: count(candidates, c => c.interviewStatus === 'Hired' && inYear(c.appliedDate)), caption: 'By application year' },
+              ] as SummaryItem[]} />
 <DataTable<JobPosting> title="Job Openings" ariaLabel="Job openings register" exportName="HR Job Openings" exportSection="HR" ownDownloads defaultDense rows={jobFilter==='all'?jobs:jobs.filter(j=>j.status===jobFilter)} columns={[
                 {key:'title',label:'Job Title'},{key:'department',label:'Department'},{key:'type',label:'Employment Type'},{key:'openings',label:'Openings',numeric:true},{key:'status',label:'Status',render:(_,j)=>statusBadge(j.status)},{key:'postedDate',label:'Posted Date'},
                 {key:'experience',label:'Experience',hidden:true},{key:'salaryRange',label:'Salary Range',hidden:true},{key:'description',label:'Description',hidden:true},{key:'skills',label:'Required Skills',hidden:true,value:j=>skillNames(j.requiredSkills).join(', ')},{key:'candidates',label:'Candidates',numeric:true,value:j=>candidates.filter(c=>c.jobId===j.id).length},
@@ -831,10 +800,15 @@ export default function HR() {
                 {key:'actions',label:'Actions',sortable:false,render:(_,c)=>isHRAdmin&&!['Hired','Rejected'].includes(c.interviewStatus)?<select aria-label={'Update candidate stage for '+c.name} className="form-select" style={{fontSize:12,minWidth:160}} value={c.interviewStatus} onChange={e=>{if(e.target.value==='Hired'){setHireCandidate(c);return;}setCandidates(prev=>prev.map(x=>x.id===c.id?{...x,interviewStatus:e.target.value as Candidate['interviewStatus']}:x));}}><option value="New">New</option><option value="Shortlisted">Shortlisted</option><option value="Interviewed">Interviewed</option><option value="Offer Made">Offer Made</option>{c.interviewStatus==='Offer Made'&&<option value="Hired">Hire & Start Onboarding</option>}<option value="Rejected">Rejected</option></select>:null},
               ]}/></div>
             </>
-          )}
+          ); })()}
 
           {/* ─── PAYROLL ─── */}
-          {view === 'payroll' && (
+          {view === 'payroll' && (() => {
+            if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
+              const monthRecs = payrolls.filter(p => Number(p.month) === payrollMonth + 1 && p.year === payrollYear);
+              return <HrPayrollV2 rows={monthRecs} monthLabel={monthNames[payrollMonth]} onNew={() => { setEditId(null); setShowForm('payroll'); }} />;
+            }
+            return (
             <>
               <div className="hr-compact-page-tools">
                 <div className="section-label" style={{ margin: 0 }}> Payroll Management</div>
@@ -856,22 +830,21 @@ export default function HR() {
                 </div>
               </div>
 
-              {/* Summary Cards */}
-              {(() => {
+              <PageSummary label="Payroll summary" items={(() => {
                 const monthRecs = payrolls.filter(p => Number(p.month) === payrollMonth + 1 && p.year === payrollYear);
-                const totalPayroll = monthRecs.reduce((s, p) => s + p.netPay, 0);
-                const totalBonus = monthRecs.reduce((s, p) => s + p.bonus, 0);
-                const totalOvertime = monthRecs.reduce((s, p) => s + p.overtime, 0);
-                const paid = monthRecs.filter(p => p.status === 'Paid').length;
-                return (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-primary)' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-primary)' }}>{formatCurrency(totalPayroll)}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Total Payroll</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#2E6B4F' }}>{monthRecs.length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Employees</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#C46A35' }}>{formatCurrency(totalBonus)}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Total Bonus</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #0A3E56' }}><div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#0A3E56' }}>{paid}/{monthRecs.length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Paid</div></div>
-                  </div>
-                );
-              })()}
+                const prevM = payrollMonth === 0 ? 12 : payrollMonth, prevY = payrollMonth === 0 ? payrollYear - 1 : payrollYear;
+                const prev = payrolls.filter(p => Number(p.month) === prevM && p.year === prevY);
+                const net = sum(monthRecs, p => n0(p.netPay)), prevNet = sum(prev, p => n0(p.netPay));
+                const change = prevNet ? Math.round((net - prevNet) / prevNet * 100) : null;
+                const paid = count(monthRecs, p => p.status === 'Paid');
+                return [
+                  { label: 'Net payroll', value: aedShort(net), caption: change == null ? `${monthNames[payrollMonth]} ${payrollYear}` : `${change >= 0 ? '+' : ''}${change}% on the month before` },
+                  { label: 'Employees paid', value: `${paid} / ${monthRecs.length}`, caption: monthRecs.length ? 'Marked paid this month' : 'No payroll lines this month', tone: monthRecs.length && paid < monthRecs.length ? 'warn' : undefined },
+                  { label: 'Not on this payroll', value: Math.max(0, hrEmployees.filter(e => e.status === 'Active').length - monthRecs.length), caption: 'Active employees without a line', tone: hrEmployees.filter(e => e.status === 'Active').length > monthRecs.length ? 'warn' : 'ok' },
+                  { label: 'Overtime', value: aedShort(sum(monthRecs, p => n0(p.overtime))), caption: 'This month' },
+                  { label: 'Bonus and allowances', value: aedShort(sum(monthRecs, p => n0(p.bonus) + n0(p.allowances))), caption: 'This month' },
+                ] as SummaryItem[];
+              })()} />
 
               {/* Payroll Records */}
               <DataTable<MonthlyPayroll> title="Monthly Payroll" ariaLabel="Monthly payroll register" exportName="HR Monthly Payroll" exportSection="HR" ownDownloads defaultDense rows={payrolls.filter(p=>Number(p.month)===payrollMonth+1&&p.year===payrollYear)} columns={[
@@ -879,11 +852,11 @@ export default function HR() {
                 ...(['basic','allowances','overtime','bonus','deductions','netPay'] as const).map(key=>({key,label:({basic:'Basic',allowances:'Allowances',overtime:'Overtime',bonus:'Bonus',deductions:'Deductions',netPay:'Net Pay'})[key],render:(v:unknown)=>formatCurrency(Number(v)||0)})),
                 {key:'status',label:'Status',render:v=>statusBadge(String(v))}, {key:'paymentDate',label:'Payment Date',hidden:true}, {key:'actions',label:'Actions',sortable:false,render:(_,p)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>                        <Button size="sm" style={{ fontSize: 12, padding: '2px 6px' }} onClick={() => {
                           printContent('Salary Slip', `<div style="border:2px solid #005172;padding:24px;max-width:600px;margin:0 auto;">
-                            <h1 style="text-align:center;font-size:18px;border-bottom:2px solid #005172;padding-bottom:10px">Fujairah Adventures Centre</h1>
+                            <h1 style="text-align:center;font-size:20px;border-bottom:2px solid #005172;padding-bottom:10px">Fujairah Adventures Centre</h1>
                             <h2 style="text-align:center;font-size:14px;margin:10px 0">Salary Slip — ${monthNames[p.month - 1]} ${p.year}</h2>
                             <table style="margin:16px 0"><tr><td style="font-weight:700">Employee:</td><td>${p.empName}</td><td style="font-weight:700">Department:</td><td>${payrollDept(p)}</td></tr></table>
                             <table style="margin:16px 0">
-                              <tr><th style="background:#f1f5f9;color:#333;padding:6px 10px;border-bottom:2px solid #005172">Component</th><th style="background:#f1f5f9;color:#333;padding:6px 10px;border-bottom:2px solid #005172">Amount</th></tr>
+                              <tr><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #005172">Component</th><th style="background:#f6f4ef;color:#333;padding:6px 10px;border-bottom:2px solid #A85622">Amount</th></tr>
                               <tr><td>Basic Salary</td><td style="text-align:right">${formatCurrency(p.basic)}</td></tr>
                               <tr><td>Allowances</td><td style="text-align:right">${formatCurrency(p.allowances)}</td></tr>
                               <tr><td>Overtime</td><td style="text-align:right">${formatCurrency(p.overtime)}</td></tr>
@@ -891,7 +864,7 @@ export default function HR() {
                               <tr><td style="color:#A32A22">Deductions</td><td style="text-align:right;color:#A32A22">-${formatCurrency(p.deductions)}</td></tr>
                               <tr style="border-top:2px solid #005172"><td style="font-weight:700;font-size:14px">Net Pay</td><td style="text-align:right;font-weight:700;font-size:14px;color:#005172">${formatCurrency(p.netPay)}</td></tr>
                             </table>
-                            <p style="font-size:11px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
+                            <p style="font-size:12px;color:#888;text-align:center;margin-top:16px">Payment Date: ${p.paymentDate || 'Pending'} · Status: ${p.status}</p>
                           </div>`);
                         }}> Slip</Button>
                         {isHRAdmin&&!p.id.startsWith('WPS:')&&p.status==='Draft'&&<Button size="sm" variant="outline-premium" onClick={async()=>{try{await apiJson('/api/payroll',{method:'POST',body:JSON.stringify({action:'prepare-manual',data:{id:p.id}})});window.dispatchEvent(new Event('hr-records-changed'));setView('wps');}catch(e){alert(e instanceof Error?e.message:'Could not prepare payroll run.')}}}>Prepare Payroll Run</Button>}
@@ -899,10 +872,14 @@ export default function HR() {
               ]}/>
 
             </>
-          )}
+          ); })()}
 
           {/* ─── PERFORMANCE ─── */}
-          {view === 'performance' && (
+          {view === 'performance' && (() => {
+            if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
+              return <HrPerformanceV2 rows={performances} onNew={() => { setEditId(null); setShowForm('performance'); }} />;
+            }
+            return (
             <>
               <div className="hr-compact-page-tools">
                 <div className="section-label" style={{ margin: 0 }}> Performance Management (KPI & Reviews)</div>
@@ -912,27 +889,25 @@ export default function HR() {
                 </div>
               </div>
 
-              {/* Rating Distribution */}
-              {(() => {
-                const exc = performances.filter(p => p.rating === 'Excellent').length;
-                const good = performances.filter(p => p.rating === 'Good').length;
-                const avg = performances.filter(p => p.rating === 'Average').length;
-                const ni = performances.filter(p => p.rating === 'Needs Improvement').length;
-                return (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 16 }}>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{exc}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Excellent</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-primary)' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: 'var(--fac-primary)' }}>{good}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Good</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{avg}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Average</div></div>
-                    <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: 'var(--fac-danger)' }}>{ni}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Needs Improv.</div></div>
-                  </div>
-                );
-              })()}
+              <PageSummary label="Performance summary" items={(() => {
+                const y = new Date().getFullYear();
+                const thisYear = performances.filter(p => Number(p.year) === y);
+                const avg = thisYear.length ? Math.round(sum(thisYear, p => n0(p.kpiScore)) / thisYear.length) : null;
+                const reviewed = new Set(thisYear.map(p => p.empId));
+                return [
+                  { label: 'Reviews this year', value: thisYear.length, caption: `${performances.length} on record` },
+                  { label: 'Average KPI score', value: avg == null ? '—' : `${avg}%`, caption: `Reviews in ${y}` },
+                  { label: 'Excellent or good', value: count(thisYear, p => p.rating === 'Excellent' || p.rating === 'Good'), caption: `${count(thisYear, p => p.rating === 'Excellent')} excellent` },
+                  { label: 'Needs improvement', value: count(thisYear, p => p.rating === 'Needs Improvement'), caption: 'Agree a development plan', tone: count(thisYear, p => p.rating === 'Needs Improvement') ? 'warn' : undefined },
+                  { label: 'Not reviewed yet', value: hrEmployees.filter(e => !reviewed.has(e.id)).length, caption: `Of ${hrEmployees.length} employees, ${y}`, tone: hrEmployees.some(e => !reviewed.has(e.id)) ? 'warn' : 'ok' },
+                ] as SummaryItem[];
+              })()} />
 
               <DataTable<PerformanceReview> title="Performance Reviews" ariaLabel="Performance reviews register" exportName="HR Performance Reviews" exportSection="HR" ownDownloads defaultDense rows={performances} initialSort={{key:'reviewDate',dir:'desc'}} columns={[
                 {key:'empName',label:'Employee'},{key:'dept',label:'Department'},{key:'period',label:'Review Period',value:pr=>`${pr.year}-${String(pr.month).padStart(2,'0')}`,render:(_,pr)=>`${monthNames[pr.month-1]} ${pr.year}`},{key:'kpiScore',label:'Score %',numeric:true,render:(_,pr)=><strong>{pr.kpiScore}%</strong>},{key:'rating',label:'Rating',render:(_,pr)=>statusBadge(pr.rating)},{key:'targetsAchieved',label:'Achieved',numeric:true},{key:'targetsTotal',label:'Targets',numeric:true},{key:'reviewedBy',label:'Reviewed By'},{key:'reviewDate',label:'Review Date'},{key:'managerFeedback',label:'Feedback',hidden:true},{key:'description',label:'Notes',hidden:true},{key:'actions',label:'Actions',sortable:false,render:(_,pr)=>isHRAdmin?<Button size="sm" variant="outline-premium" onClick={()=>{setEditId(pr.id);setShowForm('performance');}}>Edit Review</Button>:null},
               ]}/>
             </>
-          )}
+          ); })()}
 
           {/* ─── CALENDAR ─── */}
           {view === 'calendar' && (
@@ -944,13 +919,17 @@ export default function HR() {
               eventTypes={[
                 { type: 'Leave', color: '#A85622', icon: '' },
                 { type: 'Review', color: '#0A3E56', icon: '' },
-                { type: 'Training', color: '#006B97', icon: '' },
+                { type: 'Training', color: '#126B93', icon: '' },
                 { type: 'Meeting', color: '#005172', icon: '' },
               ]}
             />
           )}
 
-          {view === 'users' && (
+          {view === 'users' && (() => {
+            if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
+              return <HrWorkforceV2 employees={hrEmployees} />;
+            }
+            return (
             <div className="panel">
               <div className="panel-head">
                 <div>
@@ -980,9 +959,21 @@ export default function HR() {
 
               )}
             </div>
-          )}
+          ); })()}
 
           {view === 'hr-requests' && (() => {
+            if (!(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1')) {
+              return <HrRequestsV2
+                requests={serviceRequests}
+                onNew={() => { setEditId(null); setShowForm('service'); }}
+                onApproveManager={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
+                onHrProcess={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: r.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: r.requiresManager ? { by: '', date: '' } : null } : x)); addActivity('Request', `HR processing: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
+                onComplete={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x)); addActivity('Document', `Request completed: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
+                onReject={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
+                canManagerSign={canManagerSign}
+                isHRAdmin={isHRAdmin}
+              />;
+            }
             const myReqs = hrRequests.filter(r => r.empId === currentUser?.username);
             const filteredReqs = (reqTab === 'my-requests' ? myReqs : hrRequests).filter(r => (!reqStatusFilter || r.status === reqStatusFilter) && (!reqTypeFilter || r.type === reqTypeFilter) && (!reqDateFrom || r.submittedDate >= reqDateFrom) && (!reqDateTo || r.submittedDate <= reqDateTo) && (!reqFilter || r.subject.toLowerCase().includes(reqFilter.toLowerCase()) || r.reqNo.toLowerCase().includes(reqFilter.toLowerCase())));
             const reqStats = { total: myReqs.length, pending: myReqs.filter(r => r.status === 'Draft' || r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval').length, approved: myReqs.filter(r => r.status === 'Approved' || r.status === 'In Progress').length, rejected: myReqs.filter(r => r.status === 'Rejected').length, completed: myReqs.filter(r => r.status === 'Completed' || r.status === 'Closed').length };
@@ -1048,26 +1039,26 @@ export default function HR() {
 
               {selectedReq && (() => { const r = selectedReq; return (
                 <div className="modal-overlay hr-clean-dialog" onClick={() => setSelectedReq(null)}><div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560, padding: 0, borderRadius: 14, maxHeight: '80vh', overflow: 'auto' }}>
-                  <div style={{ background: '#2C3E50', color: '#fff', padding: '14px 18px', borderRadius: '12px 12px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ background: '#3C3625', color: '#fff', padding: '14px 18px', borderRadius: '12px 12px 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{r.reqNo} - {r.type}</div>
                     <button onClick={() => setSelectedReq(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#fff' }}>✕ Close</button>
                   </div>
                   <div style={{ padding: 16 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '5px 14px', fontSize: 12, marginBottom: 14 }}>
-                      <span style={{ color: '#8C9A9E' }}>Employee:</span><span style={{ fontWeight: 600 }}>{r.empName}</span>
-                      <span style={{ color: '#8C9A9E' }}>Department:</span><span>{r.dept}</span>
-                      <span style={{ color: '#8C9A9E' }}>Designation:</span><span>{r.designation}</span>
-                      <span style={{ color: '#8C9A9E' }}>Subject:</span><span>{r.subject}</span>
-                      <span style={{ color: '#8C9A9E' }}>Priority:</span><span><span className={`badge ${r.priority === 'Urgent' ? 'badge-red' : r.priority === 'High' ? 'badge-gold' : r.priority === 'Normal' ? 'badge-blue' : 'badge-gray'}`} style={{ fontSize: 12 }}>{r.priority}</span></span>
-                      <span style={{ color: '#8C9A9E' }}>Status:</span><span><span className={`badge ${r.status === 'Approved' || r.status === 'Completed' || r.status === 'Closed' ? 'badge-green' : r.status === 'Rejected' ? 'badge-red' : r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{r.status}</span></span>
-                      <span style={{ color: '#8C9A9E' }}>Submitted:</span><span>{r.submittedDate}</span>
-                      {r.completedDate && <><span style={{ color: '#8C9A9E' }}>Completed:</span><span>{r.completedDate}</span></>}
+                      <span style={{ color: '#9B978C' }}>Employee:</span><span style={{ fontWeight: 600 }}>{r.empName}</span>
+                      <span style={{ color: '#9B978C' }}>Department:</span><span>{r.dept}</span>
+                      <span style={{ color: '#9B978C' }}>Designation:</span><span>{r.designation}</span>
+                      <span style={{ color: '#9B978C' }}>Subject:</span><span>{r.subject}</span>
+                      <span style={{ color: '#9B978C' }}>Priority:</span><span><span className={`badge ${r.priority === 'Urgent' ? 'badge-red' : r.priority === 'High' ? 'badge-gold' : r.priority === 'Normal' ? 'badge-blue' : 'badge-gray'}`} style={{ fontSize: 12 }}>{r.priority}</span></span>
+                      <span style={{ color: '#9B978C' }}>Status:</span><span><span className={`badge ${r.status === 'Approved' || r.status === 'Completed' || r.status === 'Closed' ? 'badge-green' : r.status === 'Rejected' ? 'badge-red' : r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{r.status}</span></span>
+                      <span style={{ color: '#9B978C' }}>Submitted:</span><span>{r.submittedDate}</span>
+                      {r.completedDate && <><span style={{ color: '#9B978C' }}>Completed:</span><span>{r.completedDate}</span></>}
                     </div>
-                    {r.description && <div style={{ marginBottom: 10, padding: 10, background: '#F8F6F3', borderRadius: 10, fontSize: 12 }}><strong>Description:</strong><p style={{ margin: '4px 0 0', color: 'var(--text-sub)' }}>{r.description}</p></div>}
+                    {r.description && <div style={{ marginBottom: 10, padding: 10, background: '#F7F6F3', borderRadius: 10, fontSize: 12 }}><strong>Description:</strong><p style={{ margin: '4px 0 0', color: 'var(--text-sub)' }}>{r.description}</p></div>}
                     {r.remarks && <div style={{ marginBottom: 10, fontSize: 12 }}><strong>Remarks:</strong> {r.remarks}</div>}
-                    {r.rejectionReason && <div style={{ marginBottom: 10, padding: 8, background: '#FEF2F2', borderRadius: 10, border: '1px solid #FCA5A5', fontSize: 12 }}><strong style={{ color: 'var(--fac-danger)' }}>Rejection Reason:</strong> {r.rejectionReason}</div>}
-                    {r.hrReview && <div style={{ marginBottom: 10, padding: 8, background: '#F0FDF4', borderRadius: 10, border: '1px solid #BBF7D0', fontSize: 12 }}><strong>HR Review:</strong> {r.hrReview.comment} — <em>{r.hrReview.by}, {r.hrReview.date}</em></div>}
-                    {r.managerApproval && <div style={{ marginBottom: 10, padding: 8, background: '#EFF6FF', borderRadius: 10, border: '1px solid #BFDBFE', fontSize: 12 }}><strong>Manager Approval:</strong> {r.managerApproval.comment} — <em>{r.managerApproval.by}, {r.managerApproval.date}</em></div>}
+                    {r.rejectionReason && <div style={{ marginBottom: 10, padding: 8, background: '#FEF2F0', borderRadius: 10, border: '1px solid #FCA79A', fontSize: 12 }}><strong style={{ color: 'var(--fac-danger)' }}>Rejection Reason:</strong> {r.rejectionReason}</div>}
+                    {r.hrReview && <div style={{ marginBottom: 10, padding: 8, background: '#F0FDF4', borderRadius: 10, border: '1px solid #BCF7CF', fontSize: 12 }}><strong>HR Review:</strong> {r.hrReview.comment} — <em>{r.hrReview.by}, {r.hrReview.date}</em></div>}
+                    {r.managerApproval && <div style={{ marginBottom: 10, padding: 8, background: '#EDF7FE', borderRadius: 10, border: '1px solid #B4DFF9', fontSize: 12 }}><strong>Manager Approval:</strong> {r.managerApproval.comment} — <em>{r.managerApproval.by}, {r.managerApproval.date}</em></div>}
                     {r.comments.length > 0 && <div style={{ marginBottom: 10 }}><strong style={{ fontSize: 12 }}>Comments</strong>{r.comments.map((c, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}><strong>{c.by}</strong> <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>({c.date})</span><p style={{ margin: '2px 0 0' }}>{c.text}</p></div>)}</div>}
                     {isHRAdmin && <div style={{ display: 'flex', gap: 6, marginTop: 12 }}><input className="form-input" style={{ flex: 1, fontSize: 12, padding: '6px 8px' }} placeholder="Add comment..." value={reqComment} onChange={e => setReqComment(e.target.value)} />
                       <Button size="sm" variant="primary" onClick={() => { if (reqComment.trim()) { setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, comments: [...x.comments, { by: currentUser?.name || '', date: today(), text: reqComment }] } : x)); setReqComment(''); } }}>Send</Button></div>}
@@ -1113,7 +1104,7 @@ export default function HR() {
                   <div style={{ marginBottom: 8 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}><span>Document Compliance Rate</span><span style={{ fontWeight: 700 }}>{hrEmployees.length > 0 ? Math.round(((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100) : 0}%</span></div>
                     <div style={{ height: 12, background: '#DAD7CB', borderRadius: 6, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', background: hrEmployees.length > 0 && missingDocs.length < hrEmployees.length / 2 ? '#2E6B4F' : '#A32A22', borderRadius: 6, width: `${hrEmployees.length > 0 ? ((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100 : 0}%` }} />
+                      <div style={{ height: '100%', background: hrEmployees.length > 0 && missingDocs.length < hrEmployees.length / 2 ? '#1F6E43' : '#A32A22', borderRadius: 6, width: `${hrEmployees.length > 0 ? ((hrEmployees.length - missingDocs.length) / hrEmployees.length) * 100 : 0}%` }} />
                     </div>
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginTop: 8, marginBottom: 6 }}>Expiry Alerts</div>
@@ -1132,10 +1123,10 @@ export default function HR() {
                   <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Expiry Monitoring</div>
                   {[
                     { label: 'Employees with Expiring Visas', count: empDocuments.filter(d => d.category === 'Identity Documents' && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#A32A22' },
-                    { label: 'Expiring Emirates IDs', count: empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#C46A35' },
+                    { label: 'Expiring Emirates IDs', count: empDocuments.filter(d => d.name.toLowerCase().includes('emirates') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#C46A34' },
                     { label: 'Expiring Passports', count: empDocuments.filter(d => d.name.toLowerCase().includes('passport') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#A85622' },
                     { label: 'Expiring Labour Cards', count: empDocuments.filter(d => d.name.toLowerCase().includes('labour') && (d.status === 'Expiring Soon' || d.status === 'Expired')).length, color: '#0A3E56' },
-                    { label: 'Missing Documents', count: missingDocs.length, color: '#13262D' },
+                    { label: 'Missing Documents', count: missingDocs.length, color: '#282313' },
                     { label: 'Expired Documents', count: empDocuments.filter(d => d.status === 'Expired').length, color: '#A32A22' },
                   ].map((s, i) => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: i < 5 ? '1px dashed var(--border)' : 'none' }}>
@@ -1182,10 +1173,10 @@ export default function HR() {
                   {deptHrStats.length === 0 && <div style={{ textAlign: 'center', padding: 16, color: 'var(--text-sub)', fontSize: 12 }}>No data</div>}
                 </div>
                 <div className='card' style={{ padding: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#2E6B4F', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Trends</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#1F6E43', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '.04em' }}>Monthly HR Trends</div>
                   <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 90, padding: '4px 0' }}>
                     {monthlyTrend.map((m, i) => (<div key={m.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                      <div style={{ width: '100%', background: 'linear-gradient(to top, #2E6B4F, #2D8A5E)', height: Math.max(3, (m.count / maxMonth) * 80), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
+                      <div style={{ width: '100%', background: 'linear-gradient(to top, #1F6E43, #358959)', height: Math.max(3, (m.count / maxMonth) * 80), borderRadius: '4px 4px 0 0', minHeight: 3 }} />
                       <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{m.month.slice(0, 3)}</span>
                     </div>))}
                   </div>
@@ -1199,9 +1190,9 @@ export default function HR() {
                     <div style={{ position: 'relative', width: 80, height: 80 }}>
                       <svg viewBox="0 0 36 36" style={{ width: 80, height: 80 }}>
                         <path d="M18 2a16 16 0 1 1 0 32 16 16 0 0 1 0-32" fill="none" stroke="#DAD7CB" strokeWidth="3" />
-                        <path d="M18 2a16 16 0 0 1 16 16" fill="none" stroke={complianceRate >= 80 ? '#2E6B4F' : complianceRate >= 50 ? '#C46A35' : '#A32A22'} strokeWidth="3" strokeDasharray={`${complianceRate}, 100`} />
+                        <path d="M18 2a16 16 0 0 1 16 16" fill="none" stroke={complianceRate >= 80 ? '#1F6E43' : complianceRate >= 50 ? '#C46A34' : '#A32A22'} strokeWidth="3" strokeDasharray={`${complianceRate}, 100`} />
                       </svg>
-                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', fontSize: 18, fontWeight: 800, color: complianceRate >= 80 ? '#2E6B4F' : complianceRate >= 50 ? '#C46A35' : '#A32A22' }}>{complianceRate}%</div>
+                      <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', fontSize: 20, fontWeight: 800, color: complianceRate >= 80 ? '#1F6E43' : complianceRate >= 50 ? '#C46A34' : '#A32A22' }}>{complianceRate}%</div>
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}><span>Employees with documents</span><span style={{ fontWeight: 700 }}>{hrEmployees.length - hrEmployees.filter(e => !empDocuments.some(d => d.empId === e.id)).length}/{hrEmployees.length}</span></div>
@@ -1220,82 +1211,35 @@ export default function HR() {
             </div>);
           })()}
 
-          {view === 'my-budget' && <EnterpriseBudgetModule noHeader department="HR" />}
+          {view === 'my-budget' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <EnterpriseBudgetModule noHeader department="HR" />
+            : <HrBudgetV2 />)}
 
           {/* ─── APPROVALS (unified queue) ─── */}
-          {view === 'approvals' && (() => {
-            const leaveQueue = leaveRequests.filter(r => r.status === 'Pending' || r.status === 'Manager Approved');
-            const serviceQueue = serviceRequests.filter(r => r.status === 'Pending' || r.status === 'Manager Approved');
-            const docQueue = hrRequests.filter(r => r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval');
-            return (<>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-                <div className="section-label" style={{ margin: 0 }}> Approval Centre ({leaveQueue.length + serviceQueue.length + docQueue.length})</div>
-                <Button size="sm" onClick={() => {
-                  const rows = [
-                    ...leaveQueue.map(r => `<tr><td>Leave</td><td>${r.empName}</td><td>${r.type}</td><td>${r.days}</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
-                    ...serviceQueue.map(r => `<tr><td>Service</td><td>${r.empName}</td><td>${r.type}</td><td>—</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
-                    ...docQueue.map(r => `<tr><td>Document</td><td>${r.empName}</td><td>${r.type}</td><td>—</td><td>${r.status}</td><td>${r.submittedDate}</td></tr>`),
-                  ];
-                  printContent('Pending Approvals', `<table><thead><tr><th>Type</th><th>Employee</th><th>Subject / Type</th><th>Days</th><th>Status</th><th>Submitted</th></tr></thead><tbody>${rows.join('')}</tbody></table>`);
-                }}>🖨 Print</Button>
-              </div>
-
-              <div className="panel hr-approval-section">
-                <DataTable<LeaveRequest> title="Leave Approvals" ariaLabel="Leave Approvals" exportName="HR Leave Approvals" exportSection="HR" ownDownloads defaultDense rows={leaveQueue} columns={[
-                  {key:'empName',label:'Employee'},{key:'dept',label:'Department'},{key:'type',label:'Leave Type'},{key:'from',label:'From'},{key:'to',label:'To'},{key:'days',label:'Days',numeric:true},{key:'reason',label:'Reason',hidden:true},{key:'status',label:'Status',render:(_,lr)=>statusBadge(lr.status)},
-                  {key:'actions',label:'Actions',sortable:false,render:(_,lr)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                          {lr.status === 'Pending' && canManagerSign(lr.empId) && <Button size="sm" variant="success" onClick={() => {
-                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Leave', `Manager approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', lr.id);
-                          }}>✓ Manager</Button>}
-                          {lr.status === 'Pending' && canManagerSign(lr.empId) && <Button size="sm" variant="danger" onClick={() => {
-                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Rejected' } : x));
-                            addActivity('Leave', `Rejected: ${lr.empName} (${lr.type})`, currentUser?.name || '', lr.id);
-                          }}>✕ Reject</Button>}
-                          {lr.status === 'Manager Approved' && isHRAdmin && <Button size="sm" variant="success" onClick={() => {
-                            setLeaveRequests(prev => prev.map(x => x.id === lr.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Leave', `Leave approved: ${lr.empName} (${lr.type})`, currentUser?.name || '', `${lr.id} HR reviewed`);
-                          }}>✓ HR Review</Button>}
-</div>},
-                ]}/>
-              </div>
-
-              <div className="panel hr-approval-section" style={{ marginTop: 12 }}>
-                <DataTable<HRServiceRequest> title="Service Request Approvals" ariaLabel="Service Request Approvals" exportName="HR Service Request Approvals" exportSection="HR" ownDownloads defaultDense rows={serviceQueue} columns={[
-                  {key:'empName',label:'Employee'},{key:'dept',label:'Department'},{key:'type',label:'Request Type'},{key:'submittedDate',label:'Submitted'},{key:'details',label:'Details',hidden:true},{key:'status',label:'Status',render:(_,sr)=>statusBadge(sr.status)},
-                  {key:'actions',label:'Actions',sortable:false,render:(_,sr)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                          {sr.status === 'Pending' && canManagerSign(sr.empId) && sr.requiresManager && <Button size="sm" variant="success" onClick={() => {
-                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x));
-                            addActivity('Request', `Manager approved: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                          }}>✓ Manager</Button>}
-                          {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && <Button size="sm" variant="primary" onClick={() => {
-                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: sr.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: sr.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: sr.requiresManager ? { by: '', date: '' } : null } : x));
-                            addActivity('Request', `HR processing: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                          }}>HR Process</Button>}
-                          {(sr.status === 'Pending' || sr.status === 'Manager Approved') && isHRAdmin && <Button size="sm" variant="success" onClick={() => {
-                            setServiceRequests(prev => prev.map(x => x.id === sr.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x));
-                            addActivity('Document', `Request completed: ${sr.empName} (${sr.type})`, currentUser?.name || '', sr.id);
-                          }}>✓ Complete</Button>}
-</div>},
-                ]}/>
-              </div>
-
-              <div className="panel hr-approval-section" style={{ marginTop: 12 }}>
-                <DataTable<HRDocRequest> title="Document Request Approvals" ariaLabel="Document Request Approvals" exportName="HR Document Request Approvals" exportSection="HR" ownDownloads defaultDense rows={docQueue} columns={[
-                  {key:'reqNo',label:'Reference'},{key:'empName',label:'Employee'},{key:'dept',label:'Department'},{key:'subject',label:'Subject'},{key:'type',label:'Request Type'},{key:'submittedDate',label:'Submitted'},{key:'status',label:'Status',render:(_,r)=>statusBadge(r.status)},
-                  {key:'actions',label:'Actions',sortable:false,render:(_,r)=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><Button size="sm" variant="outline-premium" onClick={()=>setSelectedReq(r)}>Open Request</Button>
-                          {isHRAdmin && r.status === 'Submitted' && <Button size="sm" variant="primary" onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'HR Review' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Under review' } } : x)); }}>→ HR Review</Button>}
-                          {isHRAdmin && (r.status === 'Submitted' || r.status === 'HR Review' || r.status === 'Manager Approval') && <Button size="sm" variant="success" onClick={e => { e.stopPropagation(); setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Approved' } } : x)); }}>✓</Button>}
-                          {isHRAdmin && <Button size="sm" variant="danger" onClick={e => { e.stopPropagation(); const reason = prompt('Rejection reason:'); if (reason) setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: reason, hrReview: { by: currentUser?.name || '', date: today(), comment: reason } } : x)); }}>✕</Button>}
-</div>},
-                ]}/>
-              </div>
-            </>);
-          })()}
+          {view === 'approvals' && <HrApprovalsV2
+            leave={leaveRequests}
+            service={serviceRequests}
+            docs={hrRequests}
+            isHRAdmin={isHRAdmin}
+            canManagerSign={canManagerSign}
+            onLeaveApprove={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Leave', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id}`); }}
+            onLeaveHr={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Approved', hrReview: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Leave', `Leave approved: ${r.empName} (${r.type})`, currentUser?.name || '', `${r.id} HR reviewed`); }}
+            onLeaveReject={(r) => { setLeaveRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
+            onSvcManager={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Manager Approved', managerApproval: { by: currentUser?.name || '', date: today() } } : x)); addActivity('Request', `Manager approved: ${r.empName} (${r.type})`, currentUser?.name || '', r.id); }}
+            onSvcHr={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.requiresManager ? 'Manager Approved' : 'HR Processing', hrApproval: r.requiresManager ? null : { by: currentUser?.name || '', date: today() }, managerApproval: r.requiresManager ? { by: '', date: '' } : null } : x)); }}
+            onSvcComplete={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Completed', hrApproval: { by: currentUser?.name || '', date: today() }, completedDate: today() } : x)); }}
+            onSvcReject={(r) => { setServiceRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' } : x)); }}
+            onDocReview={(r) => { setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: r.status === 'Submitted' ? 'HR Review' as HRReqStatus : 'Approved' as HRReqStatus, hrReview: { by: currentUser?.name || '', date: today(), comment: 'Reviewed' } } : x)); }}
+            onDocReject={(r) => { setHrRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'Rejected' as HRReqStatus, rejectionReason: 'Rejected' } : x)); }}
+          />}
+          
 
           {/* ─── EMPLOYEE DOCUMENTS ─── */}
-          {view === 'documents' && (
-            <EmployeeDocumentsCenter
+          {view === 'job-descriptions' && <JobDescriptionsPage />}
+          {view === 'my-job' && <MyJobPage />}
+
+          {view === 'documents' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <EmployeeDocumentsCenter
               employees={hrEmployees}
               documents={empDocuments}
               loading={empDocsLoading}
@@ -1306,27 +1250,34 @@ export default function HR() {
               initialEmpId={docEmpFilter}
               onOpenRequests={() => setView('hr-requests')}
             />
-          )}
+            : <HrDocumentsV2 documents={empDocuments} onNew={() => setView('employees')} />)}
 
           {/* ─── ONBOARDING ─── */}
-          {view === 'onboarding' && <HROnboardingView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} setServiceRequests={setServiceRequests} isHRAdmin={isHRAdmin} statusBadge={statusBadge} initials={initials} documents={empDocuments} />}
+          {view === 'onboarding' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <HROnboardingView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} setServiceRequests={setServiceRequests} isHRAdmin={isHRAdmin} statusBadge={statusBadge} initials={initials} documents={empDocuments} />
+            : <HrOnboardingV2 employees={hrEmployees} requests={serviceRequests} />)}
 
           {/* ─── SELF-SERVICE ─── */}
-          {view === 'self-service' && <HRSelfServiceView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} hrRequests={hrRequests} payrolls={payrolls} attendance={attendance} leaveBalances={leaveBalances} startNewRequest={() => { setEditId(null); setShowForm('service'); }} statusBadge={statusBadge} setView={setView} />}
+          {view === 'self-service' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <HRSelfServiceView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} hrRequests={hrRequests} payrolls={payrolls} attendance={attendance} leaveBalances={leaveBalances} startNewRequest={() => { setEditId(null); setShowForm('service'); }} statusBadge={statusBadge} setView={setView} />
+            : <HrMyHrV2 requests={[...serviceRequests, ...hrRequests].filter((r:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (r.empId === myEmpId || r.empId === currentUser?.username); })} payslips={payrolls.filter((p:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (p.empId === myEmpId); })} leaveBalance={currentUser ? leaveBalances[(hrEmployees.find(e=>e.name===currentUser.name)?.id)||''] : undefined} employee={hrEmployees.find(e=>e.name===currentUser?.name) || null} />)}
 
           {/* ─── PAYROLL & WPS ─── */}
           {view === 'wps' && <PayrollWPS embedded />}
 
           {/* ─── SETTINGS ─── */}
-          {view === 'grievances' && <HrEmployeeRelations kind="grievances" />}
+          {view === 'grievances' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <HrEmployeeRelations kind="grievances" />
+            : <HrRelationsV2 rows={[]} />)}
           {view === 'announcements' && <HrEmployeeRelations kind="announcements" />}
-          {view === 'settings' && (
-            <HRSettingsView
+          {view === 'settings' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
+            ? <HRSettingsView
               th={th} hrEmployees={hrEmployees} DEPARTMENTS={DEPARTMENTS} jobs={jobs} HR_REQ_TYPES={HR_REQ_TYPES}
               policy={leavePolicy} canEditPolicy={canEditPolicy} policyError={policyError}
               onPolicyRetry={() => setPolicyReloadKey(k => k + 1)}
               onPolicySaved={p => { setLeavePolicy(p); setCanEditPolicy(true); }}
             />
+            : <HrSettingsV2 departments={(DEPARTMENTS || []).map((d: any) => ({ name: d }))} requestTypes={HR_REQ_TYPES.map((t: any) => t.label || t.name || String(t))} leavePolicy={leavePolicy} />
           )}
 
       </div>
@@ -1500,7 +1451,7 @@ function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
     setSaving(true);setSaveError('');try{await onSave({
       ...original,avatar,id: original?.id || '', name, dept, role, nationality, visa, status, email, phone, join, probationEnd,
       tasks: original?.tasks || 0, perf: original?.perf || 0,
-      color: original?.color || ['#005172','#2E6B4F','#C46A35','#0A3E56','#A85622','#7A3B15','#A32A22','#13262D'][Math.floor(Math.random() * 8)],
+      color: original?.color || ['#005172','#1F6E43','#C46A34','#0A3E56','#A85622','#7A3B13','#A32A22','#282313'][Math.floor(Math.random() * 8)],
       access: original?.access || {}, description, files: editedAttachments(original?.files,files) as Attachment[],
     });}catch(error){setSaveError(error instanceof Error?error.message:'Employee could not be saved.');}finally{setSaving(false);}
   };
@@ -2034,9 +1985,9 @@ function HROnboardingView({ th, hrEmployees, serviceRequests, setServiceRequests
     </div>
 
     <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginBottom: 14 }}>
-      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{hires90.length}</div><div data-metric-label className="kpi-label">Joiners (90 Days)</div></DashboardMetric>
-      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{onboardReqs.length}</div><div data-metric-label className="kpi-label">Onboarding Requests</div></DashboardMetric>
-      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{onboardReqs.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">Onboarding Open</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{hires90.length}</div><div data-metric-label className="kpi-label">Joiners (90 Days)</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{onboardReqs.length}</div><div data-metric-label className="kpi-label">Onboarding Requests</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{onboardReqs.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">Onboarding Open</div></DashboardMetric>
     </DashboardMetricGrid>
 
     <div className="panel" style={{ marginBottom: 12 }}>
@@ -2097,16 +2048,16 @@ function HRSelfServiceView({ th, hrEmployees, serviceRequests, hrRequests, payro
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }} className="card-sm">
       <div className="emp-avatar" style={{ background: me?.color || '#005172', width: 44, height: 44, fontSize: 16 }}>{me ? initials(me.name) : '?'}</div>
       <div>
-        <div style={{ fontWeight: 700, fontSize: 15 }}>{me?.name || currentUser?.name}</div>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>{me?.name || currentUser?.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{me ? `${me.role} · ${me.dept}` : currentUser?.role} {me?.email ? `· ${me.email}` : ''}</div>
       </div>
     </div>
 
     <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10, marginBottom: 14 }}>
-      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{bal ? bal.annual.total - bal.annual.used - bal.annual.pending : '—'}</div><div data-metric-label className="kpi-label">Annual Leave Left</div></DashboardMetric>
-      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myService.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length + myDocs.filter(r => r.status !== 'Completed' && r.status !== 'Closed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">My Open Requests</div></DashboardMetric>
-      <DashboardMetric className="kpi-card k3" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myAttend.filter(a => a.date >= new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)).length}</div><div data-metric-label className="kpi-label">Attendance (7 Days)</div></DashboardMetric>
-      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 22 }}>{myPayslips.length}</div><div data-metric-label className="kpi-label">Payslips Available</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k1" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{bal ? bal.annual.total - bal.annual.used - bal.annual.pending : '—'}</div><div data-metric-label className="kpi-label">Annual Leave Left</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k2" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{myService.filter(r => r.status !== 'Completed' && r.status !== 'Rejected').length + myDocs.filter(r => r.status !== 'Completed' && r.status !== 'Closed' && r.status !== 'Rejected').length}</div><div data-metric-label className="kpi-label">My Open Requests</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k3" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{myAttend.filter(a => a.date >= new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)).length}</div><div data-metric-label className="kpi-label">Attendance (7 Days)</div></DashboardMetric>
+      <DashboardMetric className="kpi-card k5" style={{ textAlign: 'center' }}><div data-metric-value className="kpi-value" style={{ fontSize: 24 }}>{myPayslips.length}</div><div data-metric-label className="kpi-label">Payslips Available</div></DashboardMetric>
     </DashboardMetricGrid>
 
     <div className="panel" style={{ marginBottom: 12 }}>

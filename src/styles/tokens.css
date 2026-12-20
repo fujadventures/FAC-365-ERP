@@ -2,10 +2,10 @@
    FAC 360 — Design Tokens (the ONLY place colour, type, spacing,
    radius and elevation values are written).
 
-   Brand (Fujairah Adventures owner palette):
-     Ocean #004D72 · Charcoal ink #252525 · Dune Mist #D3D1C5 ·
-     Desert sunset #A75623 · Olive green #4A4A33 · Cave Stone #5E5555
-   Font: FuturaCyrillic.
+   Brand (Fujairah Adventures Centre official palette):
+     Night Sky #3C3625 · Desert Sunset #A85622 · Mountain Green #4B471A ·
+     Ocean Blue #005172 · Desert Sand #C6BC89 · Morning Mist #DAD7CB
+   Font: Almarai (Arabic + English), as in the website tokens (FAC v10).
 
    Rules
    - Components use var(--fac-*) (or the legacy aliases at the bottom).
@@ -15,45 +15,45 @@
 
 :root {
   /* ── Brand core ─────────────────────────────────────────────── */
-  --fac-primary: #004D72;            /* ocean — links, info, active nav */
-  --fac-primary-deep: #003A56;
-  --fac-primary-mid: #266887;
-  --fac-primary-tint: #E0EAEE;
-  --fac-accent: #A75623;             /* desert sunset — primary actions */
-  --fac-accent-mid: #B46F44;
-  --fac-accent-deep: #7D411A;
-  --fac-accent-tint: #F4EBE5;
-  --fac-green: #4A4A33;              /* olive green — brand, not status */
-  --fac-green-mid: #656552;
-  --fac-green-tint: #E9E9E7;
-  --fac-sand: #C2A96B;               /* desert sand — chart / decorative */
-  --fac-ink: #252525;                /* charcoal ink */
+  --fac-primary: #005172;            /* ocean — links, info, active nav */
+  --fac-primary-deep: #043A53;
+  --fac-primary-mid: #286788;
+  --fac-primary-tint: #E1EAEF;
+  --fac-accent: #A85622;             /* desert sunset — primary actions */
+  --fac-accent-mid: #B56E46;
+  --fac-accent-deep: #7D411B;
+  --fac-accent-tint: #F5EBE6;
+  --fac-green: #4B471A;              /* olive green — brand, not status */
+  --fac-green-mid: #666552;
+  --fac-green-tint: #EAE9E5;
+  --fac-sand: #C6BC89;               /* desert sand — chart / decorative */
+  --fac-ink: #3C3625;                /* charcoal ink */
 
   /* ── Neutrals / surfaces ───────────────────────────────────── */
-  --fac-canvas: #D3D1C5;             /* dune mist — page behind the app shell */
-  --fac-shell: #F3F2ED;              /* app shell */
+  --fac-canvas: #DAD7CB;             /* dune mist — page behind the app shell */
+  --fac-shell: #F4F2ED;              /* app shell */
   --fac-surface: #FFFFFF;            /* cards, panels, nav rail */
-  --fac-surface-2: #F4F3EE;          /* inputs, secondary rows */
+  --fac-surface-2: #F5F3EE;          /* inputs, secondary rows */
   --fac-surface-hover: #ECEAE2;      /* row hover */
-  --fac-line: #E7E4DA;               /* 1px borders */
-  --fac-line-strong: #C9C5B6;        /* dividers that must be seen */
+  --fac-line: #E6E4DA;               /* 1px borders */
+  --fac-line-strong: #C9C5B8;        /* dividers that must be seen */
 
   /* ── Text (contrast ≥ 4.5:1 on surface and surface-2) ──────── */
-  --fac-text: #252525;
-  --fac-text-2: #5E5555;             /* cave stone — secondary text */
-  --fac-text-sub: #4C6169;
-  --fac-text-mute: #5F6F74;          /* darkened from #6C7B80 so 12px passes AA */
+  --fac-text: #3C3625;
+  --fac-text-2: #5A5750;             /* cave stone — secondary text */
+  --fac-text-sub: #4E606B;
+  --fac-text-mute: #706C60;          /* darkened from #7C786C so 12px passes AA */
   --fac-text-on-accent: #FFFFFF;
 
   /* ── Status (one meaning per colour) ───────────────────────── */
-  --fac-success: #1F6E43;  --fac-success-tint: #DFEFE5;
-  --fac-warning: #7E5200;  --fac-warning-tint: #F6E8C6;
+  --fac-success: #1F6E43;  --fac-success-tint: #E0EFE4;
+  --fac-warning: #7E5200;  --fac-warning-tint: #F1EAC7;
   --fac-danger:  #A32A22;  --fac-danger-tint:  #F8DDD9;
-  --fac-info:    #004D72;  --fac-info-tint:    #E0EAEE;
-  --fac-neutral-status: #4D5F64; --fac-neutral-status-tint: #E7E4DA;
+  --fac-info:    #005172;  --fac-info-tint:    #E1EAEF;
+  --fac-neutral-status: #5F5B50; --fac-neutral-status-tint: #E6E4DA;
 
   /* ── Typography ────────────────────────────────────────────── */
-  --fac-font: 'FuturaCyrillic', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --fac-font: 'Almarai', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
   --fac-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   /* Type scale — 12px is the floor. */
   --fac-t-xs: 12px;                  /* captions, chips, table meta */
@@ -92,11 +92,11 @@
   --fac-icon-btn: 40px;
 
   /* ── Elevation ─────────────────────────────────────────────── */
-  --fac-elev-1: 0 1px 2px rgba(19, 38, 45, .04), 0 10px 28px rgba(19, 38, 45, .06);
-  --fac-elev-2: 0 2px 4px rgba(19, 38, 45, .05), 0 16px 40px rgba(19, 38, 45, .10);
-  --fac-elev-3: 0 24px 70px rgba(19, 38, 45, .14);
+  --fac-elev-1: 0 1px 2px rgba(40, 35, 19, .04), 0 10px 28px rgba(40, 35, 19, .06);
+  --fac-elev-2: 0 2px 4px rgba(40, 35, 19, .05), 0 16px 40px rgba(40, 35, 19, .10);
+  --fac-elev-3: 0 24px 70px rgba(40, 35, 19, .14);
   --fac-elev-primary: 0 2px 10px rgba(168, 86, 34, .25);
-  --fac-ring: 0 0 0 3px rgba(0, 77, 114, .28);
+  --fac-ring: 0 0 0 3px rgba(0, 81, 114, .28);
   --fac-ring-danger: 0 0 0 3px rgba(163, 42, 34, .22);
 
   /* ── Motion ────────────────────────────────────────────────── */
@@ -110,59 +110,59 @@
 
   /* ── Glass + control radii ─────────────────────────────────── */
   --fac-glass-bg: rgba(255, 255, 255, .72);
-  --fac-glass-line: rgba(211, 209, 197, .7);
-  --fac-glass-shadow: 0 8px 24px rgba(37, 37, 37, .06);
+  --fac-glass-line: rgba(218, 215, 203, .7);
+  --fac-glass-shadow: 0 8px 24px rgba(39, 37, 31, .06);
   --fac-radius-control: 10px;
   --fac-radius-card: 14px;
   --fac-radius-panel: 22px;
 }
 
 body.dark {
-  --fac-primary: #4A9BC2;
+  --fac-primary: #4D9AC4;
   --fac-primary-deep: #0F4660;
-  --fac-primary-mid: #4A9BC2;
-  --fac-primary-tint: #153847;
-  --fac-accent: #E0955F;
-  --fac-accent-mid: #EFA267;
-  --fac-accent-deep: #C46A35;
-  --fac-accent-tint: #3A2518;
-  --fac-green: #3F8A66;
-  --fac-green-mid: #6CCB93;
-  --fac-green-tint: #123424;
-  --fac-sand: #CDB878;
-  --fac-ink: #ECE8E1;
-  --fac-text-2: #B8B0B0;
+  --fac-primary-mid: #4D9AC4;
+  --fac-primary-tint: #183748;
+  --fac-accent: #E39266;
+  --fac-accent-mid: #F39F70;
+  --fac-accent-deep: #C46A34;
+  --fac-accent-tint: #302A1A;
+  --fac-green: #468960;
+  --fac-green-mid: #71CA93;
+  --fac-green-tint: #153421;
+  --fac-sand: #C6BC89;
+  --fac-ink: #EAE9E1;
+  --fac-text-2: #B4B2AC;
 
-  --fac-canvas: #04090B;
-  --fac-shell: #091419;
-  --fac-surface: #112329;
-  --fac-surface-2: #0C1D23;
-  --fac-surface-hover: #173038;
-  --fac-line: #1E3740;
-  --fac-line-strong: #35505A;
+  --fac-canvas: #0A0804;
+  --fac-shell: #151208;
+  --fac-surface: #252011;
+  --fac-surface-2: #1F1A0C;
+  --fac-surface-hover: #312C1B;
+  --fac-line: #3C3625;
+  --fac-line-strong: #384F5D;
 
-  --fac-text: #E9EFF0;
-  --fac-text-sub: #B7C6CA;
-  --fac-text-mute: #9DB1B6;
-  --fac-text-on-accent: #0C1D23;
+  --fac-text: #EFEEE9;
+  --fac-text-sub: #C7C3B7;
+  --fac-text-mute: #B1ADA0;
+  --fac-text-on-accent: #1F1A0C;
 
-  --fac-success: #6CCB93;  --fac-success-tint: #123424;
-  --fac-warning: #E3B456;  --fac-warning-tint: #3A2D10;
-  --fac-danger:  #F09088;  --fac-danger-tint:  #3E1A17;
-  --fac-info:    #3E9FC4;  --fac-info-tint:    #153847;
-  --fac-neutral-status: #9DB1B6; --fac-neutral-status-tint: #1B3139;
+  --fac-success: #71CA93;  --fac-success-tint: #153421;
+  --fac-warning: #E9B062;  --fac-warning-tint: #3C3625;
+  --fac-danger:  #F09184;  --fac-danger-tint:  #3C1D0A;
+  --fac-info:    #4E9CC6;  --fac-info-tint:    #183748;
+  --fac-neutral-status: #B1ADA0; --fac-neutral-status-tint: #332D1C;
 
   --fac-elev-1: 0 1px 2px rgba(0, 0, 0, .30), 0 10px 28px rgba(0, 0, 0, .28);
   --fac-elev-2: 0 2px 4px rgba(0, 0, 0, .40), 0 16px 40px rgba(0, 0, 0, .35);
   --fac-elev-3: 0 24px 70px rgba(0, 0, 0, .50);
   --fac-elev-primary: 0 2px 10px rgba(0, 0, 0, .5);
-  --fac-glass-bg: rgba(37, 37, 37, .72);
-  --fac-glass-line: rgba(236, 232, 225, .12);
+  --fac-glass-bg: rgba(39, 37, 31, .72);
+  --fac-glass-line: rgba(234, 233, 225, .12);
   --fac-glass-shadow: 0 8px 24px rgba(0, 0, 0, .35);
   --fac-radius-control: 10px;
   --fac-radius-card: 14px;
   --fac-radius-panel: 22px;
-  --fac-ring: 0 0 0 3px rgba(60, 141, 180, .35);
+  --fac-ring: 0 0 0 3px rgba(63, 140, 181, .35);
 }
 
 @media (prefers-reduced-motion: reduce) {

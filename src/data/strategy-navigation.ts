@@ -7,7 +7,7 @@ export type StrategyNavView =
   | 'strategic' | 'goals' | 'unit-goals' | 'linkage'
   | 'initiatives' | 'processes' | 'services'
   | 'kpis' | 'kpis-annual-plan' | 'kpis-strategic' | 'kpis-operational'
-  | 'kpis-struggling' | 'kpis-no-readings' | 'kpis-enter-readings'
+  | 'kpis-struggling' | 'kpis-no-readings' | 'kpis-enter-readings' | 'kpis-catalogue'
   | 'risks' | 'corrective-actions'
   | 'requests' | 'reports'
   | 'evaluation' | 'templates';
@@ -81,6 +81,7 @@ export const STRATEGY_NAV_GROUPS: StrategyNavGroup[] = [
           { id: 'kpis-struggling', label: 'Struggling KPIs' },
           { id: 'kpis-no-readings', label: 'KPIs without readings' },
           { id: 'kpis-enter-readings', label: 'Enter readings' },
+          { id: 'kpis-catalogue', label: 'KPI catalogue' },
         ],
       },
       { id: 'risks', label: 'Risks' },

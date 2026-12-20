@@ -13,14 +13,14 @@ import type { ITLicence, ITEvent, ITChangeRequest } from './shared';
 const EVENT_TYPES: CalEventType[] = [
   { type: 'Maintenance', color: '#A85622', icon: '' },
   { type: 'Change Window', color: '#0A3E56', icon: '' },
-  { type: 'Ticket Due', color: '#C53030', icon: '' },
-  { type: 'Licence Renewal', color: '#B45309', icon: '' },
+  { type: 'Ticket Due', color: '#C4332A', icon: '' },
+  { type: 'Licence Renewal', color: '#A85622', icon: '' },
   { type: 'Backup', color: '#005172', icon: '' },
-  { type: 'Release', color: '#006B97', icon: '' },
-  { type: 'Deadline', color: '#13262D', icon: '' },
-  { type: 'Meeting', color: '#13262D', icon: '' },
+  { type: 'Release', color: '#126B93', icon: '' },
+  { type: 'Deadline', color: '#282313', icon: '' },
+  { type: 'Meeting', color: '#282313', icon: '' },
   { type: 'Security Review', color: '#A32A22', icon: '' },
-  { type: 'Training', color: '#2563EB', icon: '' },
+  { type: 'Training', color: '#2779A2', icon: '' },
 ];
 
 export default function ITCalendarView(): React.ReactElement {

@@ -272,7 +272,7 @@ export default function ResourcesView() {
                   {allocRows.map(a => {
                     const late = a.status === 'Issued' && a.endDate && a.endDate < today();
                     return (
-                      <tr key={a.id} style={{ background: late ? 'rgba(184,48,48,0.05)' : undefined }}>
+                      <tr key={a.id} style={{ background: late ? 'rgba(184,49,40,0.05)' : undefined }}>
                         <td style={tdStyle}><strong>{a.allocationNo}</strong></td>
                         <td style={tdStyle}>{a.resourceName || resourceName(a.resourceId)}</td>
                         <td style={tdStyle}>{a.eventTitle || eventTitle(a.eventId)}</td>

@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState, type CSSProperties } from 'react';
+import { downloadReportTable } from '@/lib/report-export';
+import { refreshData } from '@/lib/data-refresh';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import Icon from '@/components/proto-v2/icons';
 import type { AdminMeeting, AdvancedLetter } from '@/types';
@@ -99,6 +101,20 @@ export default function AdminCalendarV2({
     { label: 'In Outlook', value: String(monthItems.length), note: MONTHS[cursor.getMonth()], tone: 'in', icon: 'cal' as const },
   ];
 
+  const [busy, setBusy] = useState(false);
+  /** The month on screen as a report: every meeting, reply deadline and decision date in it. */
+  const exportMonth = (format: 'xlsx' | 'pdf') => {
+    const list = items.filter(i => i.date.startsWith(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`)).sort((a, b) => a.date.localeCompare(b.date));
+    return downloadReportTable({
+      title: `Admin calendar — ${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`,
+      subtitle: 'Administration · meetings, reply deadlines and decision dates',
+      headers: ['Date', 'Time', 'Type', 'Title', 'Owner'],
+      rows: list.map(i => [i.date, i.time, i.type, i.title, i.owner]),
+      meta: [{ label: 'Month', value: `${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}` }, { label: 'Items', value: String(list.length) }],
+      orientation: 'portrait',
+    }, format, 'Administration');
+  };
+
   const move = (delta: number) => setCursor(c => new Date(c.getFullYear(), c.getMonth() + delta, 1));
 
   return (
@@ -112,13 +128,13 @@ export default function AdminCalendarV2({
           </div>
         </div>
         <div className="hf">
-          <label className="sel"><small>Reporting period</small><span><Icon name="cal" />This month<Icon name="down" size={15} /></span></label>
-          <label className="sel"><small>Fiscal year</small><span><Icon name="layers" />{cursor.getFullYear()}<Icon name="down" size={15} /></span></label>
-          <button className="btn btn-secondary" onClick={() => {}}><Icon name="grid" />Customize</button>
-          <button className="btn btn-secondary" onClick={() => {}}><Icon name="refresh" />Refresh</button>
+          <label className="sel"><small>Month shown</small><span><Icon name="cal" />{MONTHS[cursor.getMonth()]}</span></label>
+          <label className="sel"><small>Year</small><span><Icon name="layers" />{cursor.getFullYear()}</span></label>
+          <button className="btn btn-secondary" onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}><Icon name="cal" />Today</button>
+          <button className="btn btn-secondary" disabled={busy} onClick={async () => { setBusy(true); try { await refreshData(); } finally { setBusy(false); } }}><Icon name="refresh" />{busy ? 'Refreshing…' : 'Refresh'}</button>
           <div className="btn-group">
-            <button className="btn btn-excel" onClick={() => {}}><Icon name="file" size={18} />Excel</button>
-            <button className="btn btn-pdf" onClick={() => {}}><Icon name="file" size={18} />PDF</button>
+            <button className="btn btn-excel" onClick={() => void exportMonth('xlsx')}><Icon name="file" size={18} />Excel</button>
+            <button className="btn btn-pdf" onClick={() => void exportMonth('pdf')}><Icon name="file" size={18} />PDF</button>
           </div>
         </div>
       </section>

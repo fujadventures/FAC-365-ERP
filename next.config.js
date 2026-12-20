@@ -8,7 +8,7 @@ const nextConfig = {
   rewrites() {
     return {
       fallback: [
-        { source: '/marketing', destination: '/marketing.html' },
+        /* /marketing is the ERP Marketing & Events department (the SaaS landing page stays at /marketing.html) */
         {
           source: '/:module((?!api(?:/|$)|_next(?:/|$))[a-z][a-z0-9-]*)/:submodule([a-z0-9-]+)?',
           destination: '/',

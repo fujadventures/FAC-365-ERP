@@ -139,7 +139,7 @@
 
 @property --lg-bg {
   syntax: '<color>';
-  initial-value: #1c1c1e;
+  initial-value: #1e1c16;
   inherits: true;
 }
 
@@ -222,45 +222,45 @@
     --lg-glass-contrast: 0.9;
     --lg-glass-brightness: 1;
     --lg-glass-alpha: 0.02;
-    --lg-bg: #1c1c1e;
+    --lg-bg: #1e1c16;
     --lg-panel: rgba(255, 255, 255, 0.04);
-    --lg-foreground: #f5f5f7;
-    --lg-muted-foreground: #e5e5ea;
-    --lg-border: rgba(245, 245, 247, 0.22);
-    --lg-control-surface: rgba(245, 245, 247, 0.08);
-    --lg-control-surface-hover: rgba(245, 245, 247, 0.14);
-    --lg-opaque-surface: #2c2c2e;
+    --lg-foreground: #f7f5f1;
+    --lg-muted-foreground: #e7e5e1;
+    --lg-border: rgba(247, 245, 241, 0.22);
+    --lg-control-surface: rgba(247, 245, 241, 0.08);
+    --lg-control-surface-hover: rgba(247, 245, 241, 0.14);
+    --lg-opaque-surface: #2e2c26;
     /* Floating layers keep 4.5:1 text contrast over a pure white or black backdrop. */
-    --lg-overlay-surface: rgb(44 44 46 / 0.78);
+    --lg-overlay-surface: rgb(46 44 38 / 0.78);
     --lg-scrim: rgb(0 0 0 / 0.45);
     /* Slabs are clear glass. The page shows through, dimmed by brightness so
        muted text keeps 4.5:1 over pure white. The lens rim is dimmed less, but
        never above what holds that bar at the very edge. */
-    --lg-slab-tint: rgb(28 28 30 / 0.3);
+    --lg-slab-tint: rgb(30 28 22 / 0.3);
     --lg-slab-brightness: 0.38;
     --lg-slab-rim-brightness: 0.46;
     --lg-slab-blur: 3;
     /* The header is a clearer slab. Its links sit clear of the rim, so the rim
        lets the page through undimmed, bent and split into colour, while the top
        keeps muted links at 4.5:1 over pure white. */
-    --lg-header-tint: rgb(28 28 30 / 0.35);
+    --lg-header-tint: rgb(30 28 22 / 0.35);
     --lg-header-brightness: 0.55;
     --lg-header-rim-brightness: 1;
     /* Familiar blue for actions; Vermilion belongs to the brand and artwork. */
-    --lg-accent: #0067d9;
+    --lg-accent: #22769e;
     --lg-accent-foreground: #ffffff;
     /* Prominent buttons are blue glass. The tint recolours whatever lies
        behind them and caps how bright it can get, so white text keeps 4.5:1
        over any backdrop. The fill stands in where there is no glass: reduced
        transparency, forced colours and a GlassScene. */
-    --lg-prominent-fill: #0067d9;
+    --lg-prominent-fill: #22769e;
     --lg-prominent-tint: grayscale(1) contrast(0.4) brightness(0.55) sepia(1) hue-rotate(174deg)
       saturate(6) brightness(1.12);
     --lg-prominent-glow: 178 214 255;
     --lg-prominent-shade: 4 33 65;
     /* Focus stays neutral so it does not read as a blue selected state. */
-    --lg-focus-ring: #b8b8be;
-    --lg-invalid: #ff7a8e;
+    --lg-focus-ring: #bbb9b3;
+    --lg-invalid: #fa8273;
     --lg-disabled-opacity: 0.45;
     --lg-motion-duration: 200ms;
     /* Springy settle for presses, toggles and moving indicators */
@@ -268,12 +268,12 @@
     --lg-ease-out: cubic-bezier(0.32, 0.72, 0, 1);
     /* System controls: the resting track, the switch's on state and the white
        knob that turns to clear glass under a finger */
-    --lg-track: rgb(118 118 128 / 0.36);
-    --lg-switch-on: #0067d9;
+    --lg-track: rgb(122 119 109 / 0.36);
+    --lg-switch-on: #22769e;
     --lg-knob: #ffffff;
     --lg-knob-shadow:
-      0 2px 6px rgb(28 28 30 / 0.16), 0 1px 2px rgb(28 28 30 / 0.1),
-      0 0 0 0.5px rgb(28 28 30 / 0.05);
+      0 2px 6px rgb(30 28 22 / 0.16), 0 1px 2px rgb(30 28 22 / 0.1),
+      0 0 0 0.5px rgb(30 28 22 / 0.05);
 
     /* The fixed light the CSS glass is lit by: where its highlight sits (0 to
        1 across the glass), the direction it strikes the rims from, and its
@@ -345,18 +345,18 @@
   /* Light theme */
   [data-lg-theme='light'] {
     color-scheme: light;
-    --lg-bg: #faf9f7;
+    --lg-bg: #fbf9f5;
     --lg-panel: rgba(255, 255, 255, 0.5);
     --lg-glass-alpha: 0.15;
     --lg-glass-blur: 16px;
     --lg-glass-contrast: 1;
     --lg-glass-sat: 1.6;
     --lg-glass-brightness: 1.06;
-    --lg-ink-dark: #222224;
-    --lg-ink-light: #222224;
+    --lg-ink-dark: #24221C;
+    --lg-ink-light: #24221C;
     --lg-ink: var(--lg-ink-dark);
-    --lg-foreground: #222224;
-    --lg-muted-foreground: #505055;
+    --lg-foreground: #24221C;
+    --lg-muted-foreground: #52504C;
     --lg-border: rgba(0, 0, 0, 0.14);
     --lg-control-surface: rgba(255, 255, 255, 0.72);
     --lg-control-surface-hover: rgba(255, 255, 255, 0.95);
@@ -371,13 +371,13 @@
     --lg-header-tint: rgb(255 255 255 / 0.77);
     --lg-header-brightness: 1;
     --lg-header-rim-brightness: 1;
-    --lg-accent: #0067d9;
+    --lg-accent: #22769e;
     --lg-prominent-tint: grayscale(1) contrast(0.5) brightness(0.35) sepia(1) hue-rotate(172deg)
       saturate(6) brightness(1.4);
-    --lg-focus-ring: #66666a;
-    --lg-invalid: #c4153f;
-    --lg-track: rgb(118 118 128 / 0.2);
-    --lg-switch-on: #0067d9;
+    --lg-focus-ring: #686663;
+    --lg-invalid: #be2d25;
+    --lg-track: rgb(122 119 109 / 0.2);
+    --lg-switch-on: #22769e;
     --lg-noise-alpha: 0.02;
     --lg-reflex-light: 1;
     --lg-reflex-dark: 0.8;
@@ -435,11 +435,11 @@
   /* Tinted slabs frost harder and hold a denser tint; the rim still lets more
      light through. The header matches the other slabs. */
   [data-lg-theme='dark'][data-lg-mode='tinted'] {
-    --lg-slab-tint: rgb(28 28 30 / 0.55);
+    --lg-slab-tint: rgb(30 28 22 / 0.55);
     --lg-slab-brightness: 0.55;
     --lg-slab-rim-brightness: 0.65;
     --lg-slab-blur: 14;
-    --lg-header-tint: rgb(28 28 30 / 0.55);
+    --lg-header-tint: rgb(30 28 22 / 0.55);
     --lg-header-brightness: 0.55;
     --lg-header-rim-brightness: 0.65;
   }
@@ -476,12 +476,12 @@
       --lg-sheen-alpha: 0;
       --lg-lens-body-brightness: var(--lg-glass-brightness);
       --lg-lens-rim-brightness: var(--lg-glass-brightness);
-      --lg-overlay-surface: rgb(28 28 30 / 0.88);
-      --lg-slab-tint: rgb(28 28 30 / 0.55);
+      --lg-overlay-surface: rgb(30 28 22 / 0.88);
+      --lg-slab-tint: rgb(30 28 22 / 0.55);
       --lg-slab-brightness: 0.5;
       --lg-slab-rim-brightness: 0.65;
       --lg-slab-blur: 14;
-      --lg-header-tint: rgb(28 28 30 / 0.55);
+      --lg-header-tint: rgb(30 28 22 / 0.55);
       --lg-header-brightness: 0.5;
       --lg-header-rim-brightness: 0.65;
     }
@@ -536,17 +536,17 @@
   }
 
   [data-lg-theme='dark'][data-lg-reduce-transparency='1'] {
-    --lg-opaque-surface: #2c2c2e;
-    --lg-control-surface: #3a3a3c;
-    --lg-control-surface-hover: #48484a;
-    --lg-track: #48484a;
+    --lg-opaque-surface: #2e2c26;
+    --lg-control-surface: #3c3625;
+    --lg-control-surface-hover: #494845;
+    --lg-track: #494845;
   }
 
   [data-lg-theme='light'][data-lg-reduce-transparency='1'] {
     --lg-opaque-surface: #ffffff;
-    --lg-control-surface: #f0f0f2;
-    --lg-control-surface-hover: #e3e3e7;
-    --lg-track: #e6e6e9;
+    --lg-control-surface: #f2f0ec;
+    --lg-control-surface-hover: #e5e3e0;
+    --lg-track: #e7e6e3;
   }
 
   [data-lg-reduce-motion='1'] {
@@ -718,8 +718,8 @@
       inset -0.3px -1px 4px 0 rgb(0 0 0 / calc(var(--lg-rim-dark) * 0.1)),
       inset -1.5px 2.5px 0 -2px rgb(0 0 0 / calc(var(--lg-rim-dark) * 0.14)),
       inset 0 3px 4px -2px rgb(0 0 0 / calc(var(--lg-rim-dark) * 0.14)),
-      inset var(--lg-rim-ca-offset) 0 3px -1px rgb(80 160 255 / var(--lg-rim-ca-alpha)),
-      inset calc(-1 * var(--lg-rim-ca-offset)) 0 3px -1px rgb(255 90 150 / var(--lg-rim-ca-alpha)),
+      inset var(--lg-rim-ca-offset) 0 3px -1px rgb(90 168 211 / var(--lg-rim-ca-alpha)),
+      inset calc(-1 * var(--lg-rim-ca-offset)) 0 3px -1px rgb(252 105 90 / var(--lg-rim-ca-alpha)),
       inset var(--lg-rim-offset-x) var(--lg-rim-offset-y) 3px rgb(255 255 255 / var(--lg-rim-alpha));
     /* to bottom right keeps both highlights on the corners at any aspect
        ratio; a fixed angle would smear them along a wide pill. */
@@ -2198,7 +2198,7 @@
     --lg-check-size: 1.25rem;
     /* The edge of an empty box is what says it can be ticked, so it holds 3:1 over the
        glass it sits on, which the hairline border of a text field does not. */
-    --lg-check-edge: rgb(244 245 249 / 0.78);
+    --lg-check-edge: rgb(247 245 241 / 0.78);
 
     position: relative;
     display: inline-grid;
@@ -2224,7 +2224,7 @@
 
   [data-lg-theme='light'] .lg-checkbox,
   [data-lg-theme='light'] .lg-radio {
-    --lg-check-edge: rgb(27 29 36 / 0.6);
+    --lg-check-edge: rgb(32 29 22 / 0.6);
   }
 
   .lg-checkbox {
@@ -2629,7 +2629,7 @@
 
   .lg-alert {
     --lg-alert-fill: 13 44 82;
-    --lg-alert-ink: #b2d6ff;
+    --lg-alert-ink: #a6daf9;
     --lg-alert-tint: 0 103 217;
     --lg-alert-highlight: rgb(255 255 255 / 0.12);
 
@@ -2656,44 +2656,44 @@
 
   .lg-alert[data-tone='success'] {
     --lg-alert-fill: 22 60 48;
-    --lg-alert-ink: #7cebc0;
+    --lg-alert-ink: #9fdbfd;
     --lg-alert-tint: 51 214 159;
   }
 
   .lg-alert[data-tone='warning'] {
     --lg-alert-fill: 70 54 22;
-    --lg-alert-ink: #ffd27a;
+    --lg-alert-ink: #fed096;
     --lg-alert-tint: 255 189 56;
   }
 
   .lg-alert[data-tone='danger'] {
     --lg-alert-fill: 76 30 44;
-    --lg-alert-ink: #ffa6b7;
+    --lg-alert-ink: #fdab9f;
     --lg-alert-tint: 255 92 122;
   }
 
   [data-lg-theme='light'] .lg-alert {
     --lg-alert-fill: 229 241 255;
-    --lg-alert-ink: #0054b3;
+    --lg-alert-ink: #116084;
     --lg-alert-tint: 0 103 217;
     --lg-alert-highlight: rgb(255 255 255 / 0.9);
   }
 
   [data-lg-theme='light'] .lg-alert[data-tone='success'] {
     --lg-alert-fill: 224 247 238;
-    --lg-alert-ink: #08603f;
+    --lg-alert-ink: #185f39;
     --lg-alert-tint: 20 168 116;
   }
 
   [data-lg-theme='light'] .lg-alert[data-tone='warning'] {
     --lg-alert-fill: 255 243 219;
-    --lg-alert-ink: #824c00;
+    --lg-alert-ink: #7e5200;
     --lg-alert-tint: 232 150 12;
   }
 
   [data-lg-theme='light'] .lg-alert[data-tone='danger'] {
     --lg-alert-fill: 255 229 236;
-    --lg-alert-ink: #a8113a;
+    --lg-alert-ink: #a32a22;
     --lg-alert-tint: 232 52 90;
   }
 
@@ -2873,8 +2873,8 @@
   }
 
   .lg-avatar-fallback {
-    --lg-avatar-from: #747479;
-    --lg-avatar-to: #535359;
+    --lg-avatar-from: #767470;
+    --lg-avatar-to: #56544E;
 
     display: flex;
     align-items: center;
@@ -2886,47 +2886,47 @@
   }
 
   .lg-avatar-fallback[data-tone='0'] {
-    --lg-avatar-from: #2d6de9;
-    --lg-avatar-to: #1a4fc7;
+    --lg-avatar-from: #2e7fa8;
+    --lg-avatar-to: #01648b;
   }
 
   .lg-avatar-fallback[data-tone='1'] {
-    --lg-avatar-from: #b93f24;
-    --lg-avatar-to: #882c1a;
+    --lg-avatar-from: #ba3d32;
+    --lg-avatar-to: #882b23;
   }
 
   .lg-avatar-fallback[data-tone='2'] {
-    --lg-avatar-from: #707075;
-    --lg-avatar-to: #56565b;
+    --lg-avatar-from: #72706C;
+    --lg-avatar-to: #585652;
   }
 
   .lg-avatar-fallback[data-tone='3'] {
-    --lg-avatar-from: #d0386f;
-    --lg-avatar-to: #a82458;
+    --lg-avatar-from: #d14136;
+    --lg-avatar-to: #a32a22;
   }
 
   .lg-avatar-fallback[data-tone='4'] {
-    --lg-avatar-from: #b9540f;
-    --lg-avatar-to: #9c4308;
+    --lg-avatar-from: #a85622;
+    --lg-avatar-to: #974811;
   }
 
   .lg-avatar-fallback[data-tone='5'] {
-    --lg-avatar-from: #1f8150;
-    --lg-avatar-to: #146c3c;
+    --lg-avatar-from: #23814e;
+    --lg-avatar-to: #1f6e43;
   }
 
   .lg-avatar-fallback[data-tone='6'] {
-    --lg-avatar-from: #0e7d8b;
-    --lg-avatar-to: #0a6674;
+    --lg-avatar-from: #30779c;
+    --lg-avatar-to: #256180;
   }
 
   .lg-avatar-fallback[data-tone='7'] {
-    --lg-avatar-from: #747479;
-    --lg-avatar-to: #535359;
+    --lg-avatar-from: #767470;
+    --lg-avatar-to: #56544E;
   }
 
   .lg-avatar-status {
-    --lg-status: #8e8e93;
+    --lg-status: #908e8a;
 
     position: absolute;
     top: calc(var(--lg-avatar-size) * 0.8536 - var(--lg-avatar-dot) / 2);
@@ -2938,27 +2938,27 @@
   }
 
   .lg-avatar[data-status='online'] > .lg-avatar-status {
-    --lg-status: #33d69f;
+    --lg-status: #75ce97;
   }
 
   .lg-avatar[data-status='away'] > .lg-avatar-status {
-    --lg-status: #ffbd38;
+    --lg-status: #f8be70;
   }
 
   .lg-avatar[data-status='busy'] > .lg-avatar-status {
-    --lg-status: #ff5c7a;
+    --lg-status: #fa6758;
   }
 
   [data-lg-theme='light'] .lg-avatar[data-status='online'] > .lg-avatar-status {
-    --lg-status: #14a874;
+    --lg-status: #4aa46e;
   }
 
   [data-lg-theme='light'] .lg-avatar[data-status='away'] > .lg-avatar-status {
-    --lg-status: #e8960c;
+    --lg-status: #f28c51;
   }
 
   [data-lg-theme='light'] .lg-avatar[data-status='busy'] > .lg-avatar-status {
-    --lg-status: #e8345a;
+    --lg-status: #dd4c40;
   }
 
   .lg-avatar[data-status] > .lg-avatar-face {
@@ -4371,7 +4371,7 @@
   /* Light glass on a white page would hide the white bubble, so the track
      sinks into a faint slate well. */
   [data-lg-theme='light']:not([data-lg-reduce-transparency='1']) .lg-segmented::before {
-    background-color: rgb(100 108 140 / 0.12);
+    background-color: rgb(80 115 135 / 0.12);
   }
 
   [data-lg-theme='light'] .lg-segmented > .lg-segmented-indicator {
@@ -4521,7 +4521,7 @@
 
   .lg-badge {
     --lg-badge-fill: 44 44 46;
-    --lg-badge-ink: #f5f5f7;
+    --lg-badge-ink: #f7f5f1;
     --lg-badge-tint: 142 142 147;
     --lg-badge-highlight: rgb(255 255 255 / 0.12);
 
@@ -4549,67 +4549,67 @@
 
   .lg-badge[data-tone='blue'] {
     --lg-badge-fill: 13 44 82;
-    --lg-badge-ink: #b2d6ff;
+    --lg-badge-ink: #a6daf9;
     --lg-badge-tint: 0 103 217;
   }
 
   .lg-badge[data-tone='green'] {
     --lg-badge-fill: 22 60 48;
-    --lg-badge-ink: #7cebc0;
+    --lg-badge-ink: #9fdbfd;
     --lg-badge-tint: 51 214 159;
   }
 
   .lg-badge[data-tone='orange'] {
     --lg-badge-fill: 70 54 22;
-    --lg-badge-ink: #ffd27a;
+    --lg-badge-ink: #fed096;
     --lg-badge-tint: 255 189 56;
   }
 
   .lg-badge[data-tone='red'] {
     --lg-badge-fill: 76 30 44;
-    --lg-badge-ink: #ffa6b7;
+    --lg-badge-ink: #fdab9f;
     --lg-badge-tint: 255 92 122;
   }
 
   .lg-badge[data-tone='purple'] {
     --lg-badge-fill: 44 36 92;
-    --lg-badge-ink: #c7b8ff;
+    --lg-badge-ink: #81cffb;
     --lg-badge-tint: 155 128 255;
   }
 
   [data-lg-theme='light'] .lg-badge {
     --lg-badge-fill: 242 242 244;
-    --lg-badge-ink: #222224;
+    --lg-badge-ink: #24221C;
     --lg-badge-highlight: rgb(255 255 255 / 0.9);
   }
 
   [data-lg-theme='light'] .lg-badge[data-tone='blue'] {
     --lg-badge-fill: 229 241 255;
-    --lg-badge-ink: #0054b3;
+    --lg-badge-ink: #116084;
     --lg-badge-tint: 0 103 217;
   }
 
   [data-lg-theme='light'] .lg-badge[data-tone='green'] {
     --lg-badge-fill: 224 247 238;
-    --lg-badge-ink: #08603f;
+    --lg-badge-ink: #185f39;
     --lg-badge-tint: 20 168 116;
   }
 
   [data-lg-theme='light'] .lg-badge[data-tone='orange'] {
     --lg-badge-fill: 255 243 219;
-    --lg-badge-ink: #824c00;
+    --lg-badge-ink: #7e5200;
     --lg-badge-tint: 232 150 12;
   }
 
   [data-lg-theme='light'] .lg-badge[data-tone='red'] {
     --lg-badge-fill: 255 229 236;
-    --lg-badge-ink: #a8113a;
+    --lg-badge-ink: #a32a22;
     --lg-badge-tint: 232 52 90;
   }
 
   [data-lg-theme='light'] .lg-badge[data-tone='purple'] {
     --lg-badge-fill: 237 232 255;
-    --lg-badge-ink: #5532d0;
+    --lg-badge-ink: #146286;
     --lg-badge-tint: 106 76 240;
   }
 
@@ -5351,17 +5351,17 @@
       --lg-glass-brightness: 1;
       --lg-refraction-scale: 0;
       --lg-lens-depth: 0;
-      --lg-opaque-surface: #2c2c2e;
-      --lg-control-surface: #3a3a3c;
-      --lg-control-surface-hover: #48484a;
-      --lg-track: #48484a;
+      --lg-opaque-surface: #2e2c26;
+      --lg-control-surface: #3c3625;
+      --lg-control-surface-hover: #494845;
+      --lg-track: #494845;
     }
 
     :root[data-lg-theme='light']:not([data-lg-reduce-transparency='0']) {
       --lg-opaque-surface: #ffffff;
-      --lg-control-surface: #f0f0f2;
-      --lg-control-surface-hover: #e3e3e7;
-      --lg-track: #e6e6e9;
+      --lg-control-surface: #f2f0ec;
+      --lg-control-surface-hover: #e5e3e0;
+      --lg-track: #e7e6e3;
     }
 
     :root:not([data-lg-reduce-transparency='0']) .lg-glass-surface::before {

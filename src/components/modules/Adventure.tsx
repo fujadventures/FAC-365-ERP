@@ -87,18 +87,18 @@ const printContent = (title: string, bodyHtml: string) => {
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; }
-      h1 { font-size: 22px; color: #2E6B4F; }
-      .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #2E6B4F; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
-      th { background: #2E6B4F; color: #fff; padding: 8px 10px; text-align: left; }
-      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
-      tr:nth-child(even) td { background: #f8fafc; }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-      .badge-green { background: #dcfce7; color: #166534; }
-      .badge-red { background: #fee2e2; color: #A32A22; }
-      .badge-gold { background: #fef3c7; color: #92400e; }
-      .badge-blue { background: #dbeafe; color: #1e40af; }
-      .badge-gray { background: #f1f5f9; color: #475569; }
+      h1 { font-size: 24px; color: #1F6E43; }
+      .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #1F6E43; }
+      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+      th { background: #1F6E43; color: #fff; padding: 8px 10px; text-align: left; }
+      td { padding: 8px 10px; border-bottom: 1px solid #e0e9ef; }
+      tr:nth-child(even) td { background: #fbfaf5; }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+      .badge-green { background: #ddfce6; color: #1F6E43; }
+      .badge-red { background: #fee3de; color: #A32A22; }
+      .badge-gold { background: #fcf4c7; color: #914103; }
+      .badge-blue { background: #d5edfb; color: #005172; }
+      .badge-gray { background: #f6f4ef; color: #405866; }
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
@@ -209,7 +209,7 @@ export default function Adventure() {
                     {attentionItems.slice(0, 6).map(i => (
                       <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '5px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <span>{i.name}<span style={{ color: 'var(--muted)', marginLeft: 6 }}>{i.location}</span></span>
-                        <span style={{ color: '#C46A35', fontWeight: 600, whiteSpace: 'nowrap' }}>{i.status === 'In Maintenance' ? i.status : i.condition}</span>
+                        <span style={{ color: '#C46A34', fontWeight: 600, whiteSpace: 'nowrap' }}>{i.status === 'In Maintenance' ? i.status : i.condition}</span>
                       </div>
                     ))}
                   </div>}
@@ -267,7 +267,7 @@ export default function Adventure() {
                           <div key={sc} className="card-sm" style={{ padding: '6px 10px', minWidth: 100 }}>
                             <div style={{ fontSize: 16 }}>{subcatIcon[sc] || ''}</div>
                             <div style={{ fontSize: 12, fontWeight: 600 }}>{sc}</div>
-                            <div style={{ fontSize: 14, fontWeight: 700, color: '#2E6B4F' }}>{total}</div>
+                            <div style={{ fontSize: 14, fontWeight: 700, color: '#1F6E43' }}>{total}</div>
                             <div style={{ fontSize: 12, color: 'var(--muted)' }}>{avail} available</div>
                           </div>
                         );
@@ -310,15 +310,15 @@ export default function Adventure() {
                             <div style={{ color: 'var(--text-sub)' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</div>
                             <div style={{ fontWeight: 600 }}>{a.value ? formatCurrency(a.value) : '—'}</div>
                             <div style={{ fontSize: 12 }}>{a.supplier || '—'}</div>
-                            <div style={{ fontSize: 12, color: a.safetyExpiry && a.safetyExpiry < today() ? '#A32A22' : '#2E6B4F' }}>{a.safetyExpiry || '—'}</div>
+                            <div style={{ fontSize: 12, color: a.safetyExpiry && a.safetyExpiry < today() ? '#A32A22' : '#1F6E43' }}>{a.safetyExpiry || '—'}</div>
                           </div>
                         ))}
                       </div>
                     </div>
                     {detailItem && (
-                      <div className="card" style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${detailItem.condition === 'New' || detailItem.condition === 'Good' ? '#2E6B4F' : detailItem.condition === 'Worn' ? '#C46A35' : '#A32A22'}` }}>
+                      <div className="card" style={{ border: '1px solid var(--border)', borderLeft: `4px solid ${detailItem.condition === 'New' || detailItem.condition === 'Good' ? '#1F6E43' : detailItem.condition === 'Worn' ? '#C46A34' : '#A32A22'}` }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <div style={{ fontWeight: 700, fontSize: 13 }}>{detailItem.name} — Details</div>
+                          <div style={{ fontWeight: 700, fontSize: 14 }}>{detailItem.name} — Details</div>
                           <div style={{ display: 'flex', gap: 4 }}>
                             <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => { setEditId(detailItem.id); setShowForm('item'); }}> Edit</button>
                             <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => { setShowForm('inspection'); setEditId(detailItem.id); }}> Inspect</button>
@@ -372,13 +372,13 @@ export default function Adventure() {
               <div style={{ display: 'flex', gap: 4, marginBottom: 12, flexWrap: 'wrap' }}>
                 {['all', 'REQ_SUB', 'PEND_DEPT', 'APPROVED', 'ISSUED', 'RETURNED', 'DEPT_REJ', 'FINAL_REJ'].map(f => (
                   <button key={f} className="btn-sm"
-                    style={{ background: reqFilter === f ? 'rgba(26,107,74,0.12)' : 'transparent', color: reqFilter === f ? '#2E6B4F' : 'var(--text-sub)' }}
+                    style={{ background: reqFilter === f ? 'rgba(31,110,67,0.12)' : 'transparent', color: reqFilter === f ? '#1F6E43' : 'var(--text-sub)' }}
                     onClick={() => setReqFilter(f)}>{f === 'all' ? 'All' : f}</button>
                 ))}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {(reqFilter === 'all' ? requests : requests.filter(r => r.status === reqFilter)).map(r => (
-                  <div key={r.id} className="card" style={{ borderLeft: `4px solid ${r.priority === 'Urgent' ? '#A32A22' : r.priority === 'High' ? '#C46A35' : '#2E6B4F'}` }}>
+                  <div key={r.id} className="card" style={{ borderLeft: `4px solid ${r.priority === 'Urgent' ? '#A32A22' : r.priority === 'High' ? '#C46A34' : '#1F6E43'}` }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, fontSize: 12 }}>{r.empName} — {r.assetCat} › {r.assetType} × {r.quantity}</div>
@@ -390,14 +390,14 @@ export default function Adventure() {
                         {statusBadge(r.status)}
                         {r.status === 'PEND_DEPT' && isAdmin && (
                           <>
-                            <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 12 }}
+                            <button className="btn-sm" style={{ background: '#ddfce6', color: '#1F6E43', fontSize: 12 }}
                               onClick={() => { setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'APPROVED' } : x)); }}></button>
-                            <button className="btn-sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)', fontSize: 12 }}
+                            <button className="btn-sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', fontSize: 12 }}
                               onClick={() => setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'DEPT_REJ' } : x))}></button>
                           </>
                         )}
                         {r.status === 'APPROVED' && isAdmin && (
-                          <button className="btn-sm" style={{ background: '#dcfce7', color: '#2E6B4F', fontSize: 12 }}
+                          <button className="btn-sm" style={{ background: '#ddfce6', color: '#1F6E43', fontSize: 12 }}
                             onClick={() => { setRequests(prev => prev.map(x => x.id === r.id ? { ...x, status: 'ISSUED', issuedDate: today() } : x)); }}> Issue</button>
                         )}
                         {r.status === 'ISSUED' && (
@@ -423,9 +423,9 @@ export default function Adventure() {
                 <button className="btn-primary" onClick={() => { setEditId(null); setShowForm('inspection'); }}>+ New Inspection</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Passed</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Needs Repair</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: 'var(--fac-danger)' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Failed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1F6E43' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: '#1F6E43' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Passed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A34' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: '#C46A34' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Needs Repair</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: 'var(--fac-danger)' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Failed</div></div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {inspections.map(i => (
@@ -449,11 +449,11 @@ export default function Adventure() {
           {/* ─── CALENDAR ─── */}
           {view === 'calendar' && (
             <CalendarView moduleName="Adventure" lsKey="adv_calendar" eventTypes={[
-              { type: 'Equipment Check', color: '#2E6B4F', icon: '' },
-              { type: 'Inspection', color: '#C46A35', icon: '' },
+              { type: 'Equipment Check', color: '#1F6E43', icon: '' },
+              { type: 'Inspection', color: '#C46A34', icon: '' },
               { type: 'Trip', color: '#005172', icon: '' },
               { type: 'Maintenance', color: '#A85622', icon: '' },
-              { type: 'Training', color: '#7A3B15', icon: '' },
+              { type: 'Training', color: '#7A3B13', icon: '' },
             ]} />
           )}
 
@@ -613,9 +613,9 @@ function EquipmentForm({ editItem, employees, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#2E6B4F" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#1F6E43" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#1F6E43" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#1F6E43" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">{editItem ? 'Update' : 'Add Equipment'}</button></div>
         </form>
       </div>
@@ -691,9 +691,9 @@ function AdvRequestForm({ employees, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Trip Name</label><input className="form-input" value={tripName} onChange={e => setTripName(e.target.value)} placeholder="e.g. Jebel Jais Climb" /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#2E6B4F" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#1F6E43" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#1F6E43" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#1F6E43" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Submit Request</button></div>
         </form>
       </div>
@@ -752,9 +752,9 @@ function AdvInspectionForm({ items, editItemId, onSave, onClose }: {
           <div className="form-group"><label className="form-label">Action</label><input className="form-input" value={action} onChange={e => setAction(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Next Inspection</label><input className="form-input" type="date" value={nextInspection} onChange={e => setNextInspection(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#2E6B4F" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#2E6B4F" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#1F6E43" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#1F6E43" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#1F6E43" />
           <div className="form-actions"><button type="button" className="btn-cancel" onClick={onClose}>Cancel</button><button type="submit" className="btn-submit">Save Inspection</button></div>
         </form>
       </div>

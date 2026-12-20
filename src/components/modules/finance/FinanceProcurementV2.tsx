@@ -178,9 +178,9 @@ export default function FinanceProcurementV2() {
               <div><h3>Quotations rule</h3><p>Checked before an LPO can be approved</p></div>
             </header>
             <dl className="dlg rdl">
-              <dt>Under AED 5,000</dt><dd>1 quotation</dd>
-              <dt>AED 5,000 – 10,000</dt><dd>2 quotations</dd>
-              <dt>Above AED 10,000</dt><dd>3 quotations, or a written reason</dd>
+              <dt>Under AED 5,\u200B000</dt><dd>1 quotation</dd>
+              <dt>AED 5,\u200B000 – 10,\u200B000</dt><dd>2 quotations</dd>
+              <dt>Above AED 10,\u200B000</dt><dd>3 quotations, or a written reason</dd>
               <dt>Single supplier</dt><dd>GM signs the reason</dd>
             </dl>
           </article>
@@ -248,7 +248,7 @@ export default function FinanceProcurementV2() {
           { name: 'supplier', label: 'Supplier', kind: 'text', required: true },
           { name: 'amount', label: 'Amount incl. VAT (AED)', kind: 'money', required: true },
           { name: 'delivery', label: 'Delivery date', kind: 'date', required: true },
-          { name: 'terms', label: 'Payment terms', kind: 'select', options: ['30 days', 'On invoice', '50% advance'] },
+          { name: 'terms', label: 'Payment terms', kind: 'select', options: ['30\u200Bdays', 'On invoice', '50% advance'] },
           { name: 'quotations', label: 'Quotations (all)', kind: 'file', wide: true },
         ],
       }],

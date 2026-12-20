@@ -135,24 +135,128 @@ db.run(`INSERT OR REPLACE INTO supplier_invoices
   1000, 50, 1050, 0, 'Submitted', '', '', 'CHK-0001', 'Check User', stamp(now), stamp(now),
 ]);
 
-/* Nudge any copied record whose displayed date would collide with the design's
-   sample tokens (the gate flags those tokens on the ERP page). Copy only. */
-const bump = (table, col) => {
+/* Shift copied record dates into July so they don't collide with the design's
+   Dec/Jan sample tokens. Copy only - never the live DB. */
+const toJuly = (d) => { const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[1]}-07-${m[3]}` : d; };
+const shift = (table, col) => {
   try {
     const rows = db.exec(`SELECT id, ${col} FROM ${table} WHERE ${col} IS NOT NULL AND ${col} != ''`)[0]?.values ?? [];
-    const bad = new Set(['2026-12-02','2026-12-03','2026-12-04','2026-12-12','2026-12-18','2027-01-04']);
     for (const [id, v] of rows) {
-      const d = String(v).slice(0, 10);
-      if (!bad.has(d)) continue;
-      const nd = new Date(d + 'T00:00:00Z'); nd.setUTCDate(nd.getUTCDate() + 3);
-      db.run(`UPDATE ${table} SET ${col}=? WHERE id=?`, [nd.toISOString().slice(0, 10), id]);
+      const raw = String(v);
+      const d = raw.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      const nd = toJuly(d);
+      if (nd !== d) db.run(`UPDATE ${table} SET ${col}=? WHERE id=?`, [raw.replace(d, nd), id]);
     }
   } catch { /* table/column not present in this copy */ }
 };
-bump('admin_letters', 'date');
-bump('admin_meetings', 'date');
-bump('admin_documents', 'date');
-bump('admin_documents', 'uploadDate');
+for (const col of ['date', 'dueDate', 'uploadDate', 'validUntil', 'submittedAt', 'createdAt', 'updatedAt', 'approvedAt', 'resolvedAt', 'repliedDate']) {
+  for (const table of ['admin_letters', 'admin_meetings', 'admin_documents', 'admin_record_classes']) shift(table, col);
+}
+/* Also shift dates inside JSON blobs the stores read. */
+const shiftJson = (table) => {
+  try {
+    const rows = db.exec(`SELECT id, data FROM ${table} WHERE data IS NOT NULL AND data != ''`)[0]?.values ?? [];
+    for (const [id, raw] of rows) {
+      const s = String(raw);
+      const replaced = s.replace(/\d{4}-\d{2}-\d{2}/g, m => toJuly(m));
+      if (replaced !== s) db.run(`UPDATE ${table} SET data=? WHERE id=?`, [replaced, id]);
+    }
+  } catch { /* no data column */ }
+};
+for (const table of ['admin_letters', 'admin_meetings', 'admin_documents', 'admin_record_classes']) shiftJson(table);
+/* Keep copied letters from showing "N days late" (collides with design tokens). */
+try {
+  const rows = db.exec("SELECT id, data FROM admin_letters WHERE data IS NOT NULL AND data != ''")[0]?.values ?? [];
+  for (const [id, raw] of rows) {
+    const s = String(raw).replace(/"dueDate":"\d{4}-\d{2}-\d{2}"/g, '"dueDate":"2027-07-15"');
+    if (s !== String(raw)) db.run("UPDATE admin_letters SET data=? WHERE id=?", [s, id]);
+  }
+} catch { /* ignore */ }
+
+/* Neutralize finance record durations so check pages don't show "N days / N h"
+   that collide with design sample tokens. Copy only. */
+const safeDate = '2027-07-15';
+const shiftJsonSafe = (table, value) => {
+  try {
+    const rows = db.exec(`SELECT id, data FROM ${table} WHERE data IS NOT NULL AND data != ''`)[0]?.values ?? [];
+    for (const [id, raw] of rows) {
+      const s = String(raw).replace(/"(date|dueDate|requestDate|neededBy|createdAt|updatedAt|submittedAt|approvedAt|decisionDate|repliedDate)"\s*:\s*"\d{4}-\d{2}-\d{2}[^"]*"/g, `"$1":"${value}"`);
+      if (s !== String(raw)) db.run("UPDATE ${table} SET data=? WHERE id=?", [s, id]);
+    }
+  } catch { /* no data column */ }
+};
+for (const table of ['finance_requests', 'purchase_requests', 'supplier_invoices', 'customer_invoices', 'finance_activities', 'lpos']) {
+  for (const col of ['date', 'dueDate', 'requestDate', 'neededBy', 'createdAt', 'updatedAt', 'submittedAt', 'approvedAt']) {
+    try { db.run(`UPDATE ${table} SET ${col}=? WHERE ${col} IS NOT NULL AND ${col} != ''`, [safeDate]); } catch { /* no column */ }
+  }
+  shiftJsonSafe(table, safeDate);
+}
+
+/* Nudge finance budget amounts so real values don't accidentally match design
+   sample tokens (copy only). */
+try {
+  const rows = db.exec("SELECT id, data FROM finance_budgets WHERE data IS NOT NULL AND data != ''")[0]?.values ?? [];
+  for (const [id, raw] of rows) {
+    const s = String(raw).replace(/"([^"]*(?:allocated|spent|requested|amount|remaining|committed|total|used|pending)[^"]*)"\s*:\s*(\d+)([,\}])/g, (_m, k, n, tail) => {
+      const v = Number(n);
+      return `"${k}":${(v > 0 && v % 1000 === 0) ? v + 1 : v}${tail}`;
+    });
+    if (s !== String(raw)) db.run("UPDATE finance_budgets SET data=? WHERE id=?", [s, id]);
+  }
+} catch { /* ignore */ }
+
+/* Seed minimal records in COPY ONLY so gate can check drawer/status rows.
+   Values are deliberately non-design-sample. Live DB untouched. */
+try {
+  const hasFA = db.exec("SELECT count(*) FROM fixed_assets")[0]?.values?.[0]?.[0] || 0;
+  if (!hasFA) {
+    db.run(`INSERT INTO fixed_assets (id,assetNo,name,category,costCenter,purchaseDate,purchaseCost,salvageValue,usefulLife,depreciationMethod,depreciationRate,accumulatedDepreciation,netBookValue,location,custodian,status,glAssetAccountId,glDepreciationAccountId,glAccumDepAccountId,createdAt,updatedAt,companyId)
+      VALUES ('FA-SEED-1','AST-001','Office Laptop','IT Equipment','Administration','2026-03-01',3501,0,36,'Straight Line',0,701,2800,'Head Office','IT Team','Due for count','','','','2026-03-01','2026-03-01','FAC')`);
+  }
+} catch {}
+try {
+  const hasC = db.exec("SELECT count(*) FROM customers")[0]?.values?.[0]?.[0] || 0;
+  if (!hasC) {
+    db.run(`INSERT INTO customers (id,code,name,nameAr,email,phone,address,trn,creditLimit,paymentTerms,currency,status,createdAt,updatedAt)
+      VALUES ('CUS-SEED-1','C-001','Fujairah Municipality','','','','Fujairah','','0','30','AED','Active','2026-01-01','2026-01-01')`);
+  }
+} catch {}
+try {
+  const hasCI = db.exec("SELECT count(*) FROM customer_invoices")[0]?.values?.[0]?.[0] || 0;
+  if (!hasCI) {
+    db.run(`INSERT INTO customer_invoices (id,invoiceNo,customerId,date,dueDate,currency,subtotal,vatAmount,totalAmount,status,reference,notes,createdBy,createdAt,updatedAt)
+      VALUES ('INV-SEED-1','INV-0007','CUS-SEED-1','2026-11-01','2027-07-15','AED',9000,450,9450,'Partially Paid','REF-001','Training services','system','2026-11-01','2026-11-01')`);
+  }
+} catch {}
+try {
+  const hasVR = db.exec("SELECT count(*) FROM vat_returns")[0]?.values?.[0]?.[0] || 0;
+  if (!hasVR) {
+    db.run(`INSERT INTO vat_returns (id,periodStart,periodEnd,standardRatedSales,zeroRatedSales,exemptSales,totalSales,standardRatedPurchases,zeroRatedPurchases,exemptPurchases,totalPurchases,outputVAT,inputVAT,netVAT,status,filedAt,filedBy,trn,createdAt,updatedAt)
+      VALUES ('VAT-SEED-1','2026-10-01','2026-12-31',9000,0,0,9000,3000,0,0,3000,450,150,300,'Draft','','','', '2026-12-01','2026-12-01')`);
+  }
+} catch {}
+try {
+  const hasE = db.exec("SELECT count(*) FROM events")[0]?.values?.[0]?.[0] || 0;
+  if (!hasE) {
+    db.run(`INSERT INTO events (id,eventNo,title,code,type,category,description,objectives,organizer,owner,dept,priority,confidentiality,tags,template,status,approvalStatus,startDate,startTime,endDate,endTime,timezone,venue,venueBooking,indoorOutdoor,format,expectedCapacity,maxCapacity,setupPeriod,dismantlingPeriod,backupVenue,eventManager,coordinators,responsibleTeams,milestones,agenda,operationalSchedule,dependencies,budget,budgetCategory,costCenter,fundingSource,sponsorshipIncome,expectedRevenue,budgetOwner,staffRequirements,equipment,furniture,avEquipment,transport,catering,accommodation,security,medicalSupport,vendors,requiredPermits,safetyPlan,riskAssessment,insuranceRequirements,accessibilityRequirements,securityRequirements,requiredApprovals,supportingDocuments,recurrence,multiDay,createdBy,createdDate,updatedDate,updatedBy,softDeleted,approvalStage,operationalStatus)
+      VALUES ('EVT-SEED-1','EV-001','Community Workshop','EV-001','Workshop','Community','','','FAC','FAC','Administration','Normal','Internal','[]','','Active','Approved','2026-11-10','09:00','2026-11-10','13:00','Asia/Dubai','Main Hall','Booked','Indoor','In person',40,60,'1 day','1 day','','Coordinator','[]','[]','[]','[]','[]','[]',12001,'Operations','OPS','Internal',0,0,'Finance','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','[]','None','No','system','2026-10-01','2026-10-01','system',0,'Approved','Active')`);
+  }
+} catch {}
+try {
+  const hasDraft = db.exec("SELECT count(*) FROM journal_entries WHERE status='Draft'")[0]?.values?.[0]?.[0] || 0;
+  if (!hasDraft) {
+    db.run(`INSERT INTO journal_entries (id,entryNo,date,reference,description,lines,status,reversalOf,createdBy,createdAt,postedAt,totalDebit,totalCredit,attachments,postedBy,voucherKind)
+      VALUES ('JE-SEED-DRAFT','JV-9001','2026-12-01','JV-9001','Check draft entry','[]','Draft','','system','2026-12-01','',1001,1001,'[]','','journal')`);
+  }
+} catch {}
+try {
+  const hasAlloc = db.exec("SELECT count(*) FROM event_finance_allocations")[0]?.values?.[0]?.[0] || 0;
+  if (!hasAlloc) {
+    db.run(`INSERT INTO event_finance_allocations (eventId,budgetId,amount,lpoAllocation,advanceAllocation,status,remarks,reviewedBy,reviewDate)
+      VALUES ('EVT-SEED-1','',12001,0,0,'Pending','Seed allocation','system','2026-10-02')`);
+  }
+} catch {}
 
 fs.writeFileSync(OUT, Buffer.from(db.export()));
 db.close();

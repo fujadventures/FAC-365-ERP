@@ -12,7 +12,7 @@
 .att-view-controls input,.att-view-controls select{background:var(--card-bg);min-height:36px;max-width:100%}
 #content .fac-attendance .att-summary-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px!important;margin-bottom:0!important}
 .fac-attendance .att-analysis-grid{gap:16px!important;align-items:stretch!important;min-width:0}
-#content .fac-attendance .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px!important;padding:18px!important;box-shadow:0 2px 8px rgb(19 38 45 / 3%);min-width:0;margin-bottom:0!important}
+#content .fac-attendance .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px!important;padding:18px!important;box-shadow:0 2px 8px rgb(40 35 19 / 3%);min-width:0;margin-bottom:0!important}
 #content .fac-attendance .card-title{background:none;border:0;box-shadow:none;padding:0;margin:0 0 14px;border-radius:0;font-size:14px;font-weight:600;line-height:1.5}
 .fac-attendance .placeholder{box-shadow:none;border:1px dashed var(--card-border);border-radius:10px;background:var(--card-bg);font-size:12px}
 .fac-attendance .table-wrap{min-width:0;max-width:100%;box-shadow:none!important;border-radius:10px!important}

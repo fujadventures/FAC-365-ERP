@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { FileSpreadsheet, FileText } from 'lucide-react';
 import {useReportScope} from '@/components/reports/FinanceReportDownloads';
 import { downloadReportTable, type ReportTable } from '@/lib/report-export';
 
@@ -126,10 +126,10 @@ export default function ViewExport({ getRoot, title, section = 'Reports', classN
 
   return (
     <>
-      <button type="button" className={buttonClass} disabled={busy} onClick={() => void download('xlsx')} title="Download this view as Excel">
-        <Download size={13} aria-hidden="true" /><span className="pa-label">Excel</span>
+      <button type="button" className={`${buttonClass} btn-excel`} disabled={busy} onClick={() => void download('xlsx')} title="Download this view as Excel">
+        <FileSpreadsheet size={13} aria-hidden="true" /><span className="pa-label">Excel</span>
       </button>
-      <button type="button" className={buttonClass} disabled={busy} onClick={() => void download('pdf')} title="Download this view as PDF">
+      <button type="button" className={`${buttonClass} btn-pdf`} disabled={busy} onClick={() => void download('pdf')} title="Download this view as PDF">
         <FileText size={13} aria-hidden="true" /><span className="pa-label">PDF</span>
       </button>
       {error && <span role="status" className="pa-note">{error}</span>}

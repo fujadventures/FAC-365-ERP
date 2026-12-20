@@ -6,15 +6,15 @@ import { useERP } from '@/context/ERPContext';
 const AVATAR_OPTIONS = [
   { initials: '', color: '#005172' },
   { initials: '', color: '#A85622' },
-  { initials: '', color: '#13262D' },
-  { initials: '', color: '#2E6B4F' },
-  { initials: '', color: '#7A3B15' },
-  { initials: '', color: '#006B97' },
-  { initials: '', color: '#C46A35' },
-  { initials: '', color: '#7A3B15' },
+  { initials: '', color: '#282313' },
+  { initials: '', color: '#1F6E43' },
+  { initials: '', color: '#7A3B13' },
+  { initials: '', color: '#126B93' },
+  { initials: '', color: '#C46A34' },
+  { initials: '', color: '#7A3B13' },
   { initials: '', color: '#A32A22' },
   { initials: '', color: '#0A3E56' },
-  { initials: '', color: '#7A3B15' },
+  { initials: '', color: '#7A3B13' },
   { initials: '', color: '#005172' },
 ];
 
@@ -95,9 +95,9 @@ export function ProfileModal() {
           <div className="emp-modal-info" style={{ flex: 1 }}>
             {editMode ? (
               <input className="form-input" value={name} onChange={e => setName(e.target.value)}
-                style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }} placeholder="Full name" />
+                style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }} placeholder="Full name" />
             ) : (
-              <div className="emp-modal-name" style={{ fontSize: 17 }}>{currentUser.name}</div>
+              <div className="emp-modal-name" style={{ fontSize: 20 }}>{currentUser.name}</div>
             )}
             <div className="emp-modal-role">{currentUser.role} — {currentUser.dept}</div>
             {editMode ? (
@@ -137,7 +137,7 @@ export function ProfileModal() {
               </div>
               <div className="emp-detail-item">
                 <span className="emp-detail-label">Status</span>
-                <span className="emp-detail-value" style={{ color: '#2E6B4F' }}>{currentUser.status}</span>
+                <span className="emp-detail-value" style={{ color: '#1F6E43' }}>{currentUser.status}</span>
               </div>
               <div className="emp-detail-item">
                 <span className="emp-detail-label">Last Login</span>
@@ -187,7 +187,7 @@ export function ProfileModal() {
           {/* AI Assistant Info */}
           <div className="emp-modal-section">
             <div className="emp-modal-section-title">AI Assistant Access</div>
-            <div style={{ padding: '10px 14px', background: 'linear-gradient(135deg, #2A2510, #A85622)', borderRadius: 10, color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
+            <div style={{ padding: '10px 14px', background: 'linear-gradient(135deg, #2A2514, #A85622)', borderRadius: 10, color: '#fff', fontSize: 12, lineHeight: 1.6 }}>
               <div style={{ fontWeight: 700, marginBottom: 4 }}> Your AI Assistant</div>
               <div>Ask me about budgets, KPIs, employee data, permits, projects, or generate department reports. My data is limited to {currentUser.dept} department.</div>
               <div style={{ marginTop: 6, opacity: 0.8, fontSize: 12 }}>Click the  AI Assistant button in the header to start.</div>
@@ -292,7 +292,7 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
       {user.mfaEnabled ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#166534' }}> Enabled</div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: '#1F6E43' }}> Enabled</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Microsoft Authenticator configured</div>
           </div>
           <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12, opacity: loading ? 0.6 : 1 }} disabled={loading}>Disable</button>
@@ -307,12 +307,12 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
           <p style={{ fontSize: 12, marginBottom: 10, color: 'var(--text)' }}>Open Microsoft Authenticator, tap + → Work or school account → Scan QR code, then scan the code below. Enter the 6-digit code it shows to verify.</p>
           <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 10, padding: 12, marginBottom: 10, fontFamily: 'monospace', fontSize: 12, wordBreak: 'break-all', color: '#333', maxWidth: 300 }}>{uri}</div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-            <input type="text" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ width: 120, fontSize: 18, letterSpacing: 6, textAlign: 'center', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'monospace' }} />
+            <input type="text" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ width: 120, fontSize: 20, letterSpacing: 6, textAlign: 'center', padding: '8px 12px', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'monospace' }} />
             <button className="btn-submit" onClick={handleVerify} style={{ fontSize: 12, padding: '8px 16px', opacity: loading ? 0.6 : 1 }} disabled={loading || otp.length !== 6}>Verify & Enable</button>
             <button className="btn-cancel" onClick={() => setStep('idle')} style={{ fontSize: 12 }}>Cancel</button>
           </div>
           {err && <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>{err}</div>}
-          {msg && <div style={{ fontSize: 12, color: '#166534' }}>{msg}</div>}
+          {msg && <div style={{ fontSize: 12, color: '#1F6E43' }}>{msg}</div>}
         </div>
       ) : null}
     </div>

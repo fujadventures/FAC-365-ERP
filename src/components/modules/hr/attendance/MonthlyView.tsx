@@ -7,8 +7,8 @@ import {
 } from '@/lib/attendance';
 import { exportPdf, exportXlsx, EmptyState, KpiCard, StackedLine, reportName, useAttIndex, ViewHeader } from './widgets';
 
-const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 10, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
-const cell = { padding: '6px 10px', fontSize: 11, fontVariantNumeric: 'tabular-nums' as const };
+const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
+const cell = { padding: '6px 10px', fontSize: 12, fontVariantNumeric: 'tabular-nums' as const };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const isoMonth = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -135,7 +135,7 @@ export default function MonthlyView({ rows, employees, leaves, policy, month, on
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">Month-over-month trend</div>
           <StackedLine labels={momTrend.labels} series={[
-            { name: 'Present days', color: '#2E6B4F', values: momTrend.present },
+            { name: 'Present days', color: '#1F6E43', values: momTrend.present },
             { name: 'Late days', color: '#A85622', values: momTrend.late },
             { name: 'Absent days', color: '#A32A22', values: momTrend.absent },
             { name: 'Leave days', color: '#0A3E56', values: momTrend.leave },

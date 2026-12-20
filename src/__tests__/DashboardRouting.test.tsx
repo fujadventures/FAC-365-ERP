@@ -18,6 +18,12 @@ vi.mock('@/components/modals/RequestFormModal', () => ({ default: () => null }))
 vi.mock('@/components/modules/ManagerDashboard', () => ({ default: () => <div data-testid="manager-dash">Manager Dashboard</div> }));
 vi.mock('@/components/proto/ProtoDashboard', () => ({ default: ({ module }: { module: string }) => <div data-testid={module === 'organization' ? 'manager-dash' : `proto-${module}`}>Prototype {module}</div> }));
 vi.mock('@/components/modules/EmployeeDashboard', () => ({ default: () => <div data-testid="employee-dash">Employee Dashboard</div> }));
+// Home (approved Dec 2026): personal work for everyone; the overview for managers,
+// scoped to the whole centre only for organisation-level access.
+vi.mock('@/components/ui/MyWorkHome', () => ({ default: () => <div data-testid="my-work">My work</div> }));
+vi.mock('@/components/ui/OverviewBoard', () => ({ default: () => <div data-testid="old-overview">Old overview</div> }));
+// The Home dashboard carries "my work" and the overview in one page.
+vi.mock('@/components/ui/HomeDashboard', () => ({ default: ({ canSeeCentre }: { canSeeCentre: boolean }) => <div><div data-testid="my-work">My work</div><div data-testid={canSeeCentre ? 'overview-centre' : 'overview-unit'}>Overview</div></div> }));
 
 describe('ClientApp - Role-based Dashboard Routing', () => {
   beforeEach(() => {
@@ -36,7 +42,7 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
     expect(screen.queryByText('Header')).toBeNull();
   });
 
-  it('renders ManagerDashboard for Manager role on dashboard', () => {
+  it('renders the centre overview for a Management-department manager', () => {
     // The organisation command centre is reserved for Management-department
     // managers; a department manager gets their own (employee) dashboard.
     (useERP as any).mockReturnValue(createMockERPContext({
@@ -45,29 +51,30 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
       activeModule: 'dashboard',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('manager-dash')).toBeInTheDocument();
+    expect(screen.getByTestId('my-work')).toBeInTheDocument();
+    expect(screen.getByTestId('overview-centre')).toBeInTheDocument();
     expect(screen.queryByTestId('employee-dash')).toBeNull();
   });
 
-  it('gives a department manager the employee dashboard, not the command centre', () => {
+  it('gives a department manager the overview of their own unit, not the whole centre', () => {
     (useERP as any).mockReturnValue(createMockERPContext({
       loggedIn: true,
       currentUser: mockManagerUser,
       activeModule: 'dashboard',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('employee-dash')).toBeInTheDocument();
-    expect(screen.queryByTestId('manager-dash')).toBeNull();
+    expect(screen.getByTestId('overview-unit')).toBeInTheDocument();
+    expect(screen.queryByTestId('overview-centre')).toBeNull();
   });
 
-  it('renders ManagerDashboard for Super Admin role on dashboard', () => {
+  it('renders the centre overview for Super Admin role on dashboard', () => {
     (useERP as any).mockReturnValue(createMockERPContext({
       loggedIn: true,
       currentUser: mockSuperAdminUser,
       activeModule: 'dashboard',
     }));
     render(<ClientApp />);
-    expect(screen.getByTestId('manager-dash')).toBeInTheDocument();
+    expect(screen.getByTestId('overview-centre')).toBeInTheDocument();
   });
 
   it('renders EmployeeDashboard for Employee role on dashboard', () => {
@@ -78,7 +85,8 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
     }));
     render(<ClientApp />);
     expect(screen.getByTestId('employee-dash')).toBeInTheDocument();
-    expect(screen.queryByTestId('manager-dash')).toBeNull();
+    expect(screen.queryByTestId('overview-centre')).toBeNull();
+    expect(screen.queryByTestId('overview-unit')).toBeNull();
   });
 
   it('defaults to dashboard when activeModule is not allowed', () => {
@@ -101,8 +109,8 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
   it('shows LoginOverlay when not logged in', () => {
     (useERP as any).mockReturnValue(createMockERPContext({ loggedIn: false }));
     const { container } = render(<ClientApp />);
-    const loginOverlay = container.querySelector('.login-overlay');
+    const loginOverlay = container.querySelector('.fac-login');
     expect(loginOverlay).toBeInTheDocument();
-    expect(container.querySelector('h2')?.textContent).toMatch(/Welcome/i);
+    expect(container.querySelector('h1')?.textContent).toMatch(/Sign in/i);
   });
 });

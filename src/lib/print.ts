@@ -21,26 +21,26 @@ export const printContent = (title: string, bodyHtml: string) => {
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; color: #1a1a1a; line-height: 1.5; }
-      h1 { font-size: 22px; margin-bottom: 6px; color: #005172; }
+      body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; color: #1c1a14; line-height: 1.5; }
+      h1 { font-size: 24px; margin-bottom: 6px; color: #005172; }
       .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #005172; padding-bottom: 14px; }
       .header h1 { margin-bottom: 2px; }
-      .header .sub { font-size: 13px; color: #666; }
+      .header .sub { font-size: 14px; color: #666; }
       .meta { display: flex; gap: 20px; font-size: 12px; color: #555; margin-bottom: 18px; flex-wrap: wrap; }
-      .meta span { background: #f5f5f5; padding: 4px 12px; border-radius: 4px; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+      .meta span { background: #f7f5f1; padding: 4px 12px; border-radius: 4px; }
+      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
       th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #ddd; }
       th { background: #005172; color: #fff; font-weight: 600; font-size: 12px; }
-      tr:nth-child(even) { background: #f9f9f9; }
+      tr:nth-child(even) { background: #fbf9f5; }
       .section { margin: 18px 0; }
-      .section h3 { font-size: 15px; color: #005172; margin-bottom: 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }
-      .badge-gold { background: #FEF3C7; color: #92400E; }
-      .badge-green { background: #D1FAE5; color: #065F46; }
-      .badge-red { background: #FEE2E2; color: #991B1B; }
-      .badge-blue { background: #DBEAFE; color: #1E40AF; }
-      .badge-gray { background: #F3F4F6; color: #374151; }
-      .footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #ccc; font-size: 11px; color: #888; text-align: center; }
+      .section h3 { font-size: 16px; color: #005172; margin-bottom: 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+      .badge-gold { background: #FCF4C7; color: #914103; }
+      .badge-green { background: #D5F9E0; color: #005172; }
+      .badge-red { background: #FEE3DE; color: #A32A22; }
+      .badge-blue { background: #D5EDFB; color: #005172; }
+      .badge-gray { background: #F5F4F0; color: #31434E; }
+      .footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #ccc; font-size: 12px; color: #888; text-align: center; }
       @page { size: A4; margin: 16mm; }
       @media print {
         body { padding: 8px 16px; }

@@ -64,8 +64,8 @@ export function AttBadge({ status, text }: { status: string; text?: string }) {
 /* ───────────── KPI card ───────────── */
 
 const TONES: Record<string, string> = {
-  ocean: '#005172', teal: '#2E6B4F', gold: '#A85622', red: '#A32A22',
-  indigo: '#0A3E56', sand: '#C2A96B', slate: '#4D5F64', plum: '#7C3AED',
+  ocean: '#005172', teal: '#1F6E43', gold: '#A85622', red: '#A32A22',
+  indigo: '#0A3E56', sand: '#B8AD72', slate: '#5F5B50', plum: '#2578A0',
 };
 
 export function KpiCard({ label, value, sub, tone = 'ocean', wide }: {

@@ -191,11 +191,11 @@ export function ITBadge({ s, color }: { s: string; color?: string }) {
 }
 
 export const thStyle: React.CSSProperties = {
-  padding: '8px 10px', fontWeight: 600, fontSize: 11, textAlign: 'left',
+  padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left',
   color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em',
 };
 
-export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 11 };
+export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 12 };
 
 export const formatMoney = (n: number): string => 'AED ' + (Number.isFinite(n) ? n.toLocaleString('en-AE') : '0');
 
@@ -339,7 +339,7 @@ export function ITSectionHeader({ title, subtitle, action }: { title: string; su
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
       <div>
-        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>{title}</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '-0.01em' }}>{title}</div>
         {subtitle && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{subtitle}</div>}
       </div>
       {action && <div style={{ display: 'flex', gap: 6 }}>{action}</div>}
@@ -356,7 +356,7 @@ export function ITCard({ title, children, action, padded = true }: { title?: str
     }}>
       {title && (
         <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>{title}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-main)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>{title}</div>
           {action}
         </div>
       )}
@@ -398,16 +398,16 @@ export function ITActionButton({ children, variant = 'primary', ...rest }: { chi
 /** Status pill with colour. */
 export function ITStatusPill({ status, colorOverride }: { status: string; colorOverride?: string }) {
   const m: Record<string, string> = {
-    New: '#13262D', Assigned: '#005172', 'In Progress': '#2563EB',
-    'Pending User': '#A85622', 'Pending Vendor': '#B8860B', 'Pending Change': '#0A3E56',
-    Resolved: '#2E6B4F', Closed: '#6B7280', Cancelled: '#A32A22',
-    Open: '#A85622', Approved: '#2E6B4F', Rejected: '#A32A22',
-    Submitted: '#005172', Draft: '#4D5F64', Completed: '#2E6B4F',
-    Active: '#006B97', Overdue: '#A32A22', Warning: '#B45309', 'On Track': '#2E6B4F',
-    Scheduled: '#005172', Implementation: '#2563EB', Validation: '#006B97',
-    Critical: '#A32A22', High: '#C46A35', Medium: '#005172', Low: '#475569',
+    New: '#282313', Assigned: '#005172', 'In Progress': '#2779A2',
+    'Pending User': '#A85622', 'Pending Vendor': '#BA8433', 'Pending Change': '#0A3E56',
+    Resolved: '#1F6E43', Closed: '#767266', Cancelled: '#A32A22',
+    Open: '#A85622', Approved: '#1F6E43', Rejected: '#A32A22',
+    Submitted: '#005172', Draft: '#5F5B50', Completed: '#1F6E43',
+    Active: '#126B93', Overdue: '#A32A22', Warning: '#A85622', 'On Track': '#1F6E43',
+    Scheduled: '#005172', Implementation: '#2779A2', Validation: '#126B93',
+    Critical: '#A32A22', High: '#C46A34', Medium: '#005172', Low: '#405866',
   };
-  const color = colorOverride || m[status] || '#6B7280';
+  const color = colorOverride || m[status] || '#767266';
   return (
     <span style={{
       display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 12,
@@ -429,7 +429,7 @@ export function ITNavSection({ title, items, activeId, onSelect }: {
         return (
           <div key={item.id} onClick={() => onSelect(item.id)} style={{
             display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px',
-            fontSize: 12.5, fontWeight: 500, color: active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
+            fontSize: 12, fontWeight: 500, color: active ? 'var(--sidebar-text-active)' : 'var(--sidebar-text)',
             background: active ? 'var(--ocean-lt)' : 'transparent',
             borderRadius: 10, cursor: 'pointer', borderLeft: active ? '3px solid var(--table-head)' : '3px solid transparent',
           }} onMouseEnter={() => { }} onMouseLeave={() => { }}>

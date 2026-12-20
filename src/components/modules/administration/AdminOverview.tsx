@@ -105,7 +105,7 @@ function GroupedBars({ rows }: { rows: { label: string; a: number; b: number }[]
           </g>
         );
       })}
-      <line x1={left} x2={width - 8} y1={8 + plotH} y2={8 + plotH} stroke="#DAD6CB" />
+      <line x1={left} x2={width - 8} y1={8 + plotH} y2={8 + plotH} stroke="#DAD7CB" />
     </svg>
   );
 }
@@ -128,8 +128,8 @@ function AreaLine({ rows }: { rows: { label: string; v: number }[] }) {
     <svg className="f360-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Letters per month">
       <defs>
         <linearGradient id="f360Area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#004D72" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#004D72" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#005172" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#005172" stopOpacity="0.02" />
         </linearGradient>
       </defs>
       {[0, 1, 2, 3, 4].map(i => {
@@ -379,7 +379,7 @@ export default function AdminOverview({
         <div className="f360-pane-head">
           <div>
             <h3>Needs my action</h3>
-            <p>{waitingCount} item{waitingCount === 1 ? '' : 's'} waiting for you</p>
+            <p>{waitingCount === 0 ? 'Nothing is waiting for you' : `${waitingCount} item${waitingCount === 1 ? '' : 's'} waiting for you`}</p>
           </div>
           <div className="f360-pane-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenApprovals}>
@@ -461,7 +461,7 @@ export default function AdminOverview({
           </div>
           <div className="f360-legend">
             <span><i style={{ background: 'var(--f360-ocean)' }} />Incoming</span>
-            <span><i style={{ background: 'repeating-linear-gradient(45deg, var(--f360-sun) 0 2px, #f6d7c2 2px 4px)' }} />Outgoing</span>
+            <span><i style={{ background: 'repeating-linear-gradient(45deg, var(--f360-sun) 0 2px, #f8d6c4 2px 4px)' }} />Outgoing</span>
           </div>
           <GroupedBars rows={monthly} />
         </div>

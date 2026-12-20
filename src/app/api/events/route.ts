@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { findProfile, pickApprover } from '@/lib/approval-engine';
+import { currentOnBehalfOf } from '@/lib/change-log';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import type { AuthResult } from '@/lib/auth';
 import { getDb, queryAll, queryById, saveDb, tableColumns, upsert } from '@/lib/db';
@@ -352,14 +354,18 @@ export async function POST(req: NextRequest) {
   if (!['Approved', 'Rejected', 'Returned for Revision'].includes(decision)) {
     return NextResponse.json({ error: 'Invalid decision' }, { status: 400 });
   }
-  if (!isApprover(auth as AuthResult)) {
-    return NextResponse.json({ error: 'Forbidden — your role cannot approve event records' }, { status: 403 });
-  }
   /* An event is reviewed by the Marketing Manager first. Finance prepares the
      budget and the General Manager releases it, both inside Event Finance, so
      approving here does not silently finish the chain. An administrator can act
-     in Marketing's seat so the workflow cannot dead-end while the post is empty. */
-  if (table === 'events' && !(isMarketingManager(user) || isSystemAdministrator(user))) {
+     in Marketing's seat so the workflow cannot dead-end while the post is empty.
+     Out of office (B4b): a delegate may use the absent approver's seat. */
+  const pick = await pickApprover({ ...user, username } as AuthResult['user'] & { username: string },
+    p => isApprover({ user: p, username: p.username } as AuthResult));
+  if (!pick) {
+    return NextResponse.json({ error: 'Forbidden — your role cannot approve event records' }, { status: 403 });
+  }
+  if (table === 'events' && !(await pickApprover({ ...user, username } as AuthResult['user'] & { username: string },
+    p => isApprover({ user: p, username: p.username } as AuthResult) && (isMarketingManager(p) || isSystemAdministrator(p))))) {
     return NextResponse.json({
       error: 'The Marketing Manager reviews event approvals. Finance prepares the budget and the General Manager releases it in Event Finance.',
     }, { status: 403 });
@@ -368,6 +374,14 @@ export async function POST(req: NextRequest) {
   const db = await getDb();
   const record = queryById(db, table, id);
   if (!record) return NextResponse.json({ error: 'Record not found' }, { status: 404 });
+  const acting = await currentOnBehalfOf();
+  const owner = String(record.createdBy || record.requestedBy || record.budgetOwner || record.owner || record.eventManager || '');
+  if (acting && owner) {
+    const absent = await findProfile(acting);
+    if ([acting, absent?.name].map(v => String(v || '').toLowerCase()).includes(owner.toLowerCase())) {
+      return NextResponse.json({ error: 'This record belongs to the person you are covering for. Another approver must decide it.' }, { status: 403 });
+    }
+  }
 
   /* Segregation of duties — server is the authority (UI mirrors this). */
   const submittedBy = String(record.createdBy || record.requestedBy || record.budgetOwner || record.owner || record.eventManager || '');

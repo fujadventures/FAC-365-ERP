@@ -6,7 +6,6 @@ import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AdvancedLetter, DigitalSignature } from '@/types';
 import { hoursWaiting, waitingOn, stageOf, type AdminOutgoingUser } from './AdminOutgoingPage';
-import { USERS } from '@/data/users';
 
 /*
  * Administration · FAC Official Letters in the approved prototype layout
@@ -27,7 +26,6 @@ const ACTIVE = ['review', 'sign', 'ready', 'returned'];
 const isFac = (l: AdvancedLetter) => (l.tags ?? []).includes('FAC') && !l.archivedAt;
 
 const uid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
-const today = () => new Date().toISOString().slice(0, 10);
 const stamp = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
 
 const limitHours = (l: AdvancedLetter) => (l.priority === 'High' || l.priority === 'Urgent' ? 60 : 120);
@@ -74,6 +72,7 @@ export default function AdminFacLettersV2({
     home: { label: 'Administration', href: '/administration' },
     icon: 'file',
     idOf: l => l.id,
+    detailRef: l => l.letterNo || l.id,
     detailTitle: l => l.subject || l.letterNo,
     statusOf: l => FAC_LABEL[stageOf(l)] ?? 'Requested',
     statusTone: STAGE_TONE,
@@ -119,6 +118,7 @@ export default function AdminFacLettersV2({
     })),
     chips: ['Type', 'For'],
     notes: [
+      { text: 'Items waiting on another person can be reassigned from the open letter when needed.', tone: 'in' },
       { text: 'Salary certificates, NOCs and experience letters are filled from the employee file. The bank or authority scans the QR to check the letter is real.', tone: 'at' },
     ],
     flow: ['Requested', 'HR check', 'Signature', 'Issued'],
@@ -144,7 +144,7 @@ export default function AdminFacLettersV2({
         show: l => ['review', 'sign'].includes(stageOf(l)) && (isManager || isAdmin),
         run: l => update(l, { status: 'Returned for Correction' }, 'Returned', 'Returned for correction'),
       },
-      { label: 'Open letter', run: l => onEdit(l.id) },
+      { label: 'Edit letter text', tone: 'primary', run: l => onEdit(l.id) },
     ],
     history: l => (l.auditTrail ?? []).map(t => ({
       title: `${t.action}${t.userName ? ' · ' + t.userName : ''}`,
@@ -175,30 +175,30 @@ export default function AdminFacLettersV2({
       sections: [{
         legend: 'Letter',
         fields: [
-          { name: 'template', label: 'Template', kind: 'select', options: ['Salary certificate', 'Experience letter', 'No objection letter', 'To whom it may concern', 'Bank letter', 'Other'], required: true },
-          { name: 'employee', label: 'Employee', kind: 'select', options: USERS.map(u => u.name), required: true },
-          { name: 'to', label: 'Addressed to', required: true },
+          { name: 'template', label: 'Template', kind: 'select', options: ['Blank', 'Salary certificate', 'NOC', 'Experience letter'], required: true },
+          { name: 'employee', label: 'Employee', required: true },
+          { name: 'recipient', label: 'Addressed to', required: true },
           { name: 'language', label: 'Language', kind: 'select', options: ['Arabic', 'English', 'Both'], required: true },
           { name: 'notes', label: 'Notes', kind: 'textarea', wide: true },
         ],
       }],
-      submit: 'Create letter',
-      flowNote: 'Draft → Review → Signature. Letterhead and text: open the letter and choose Edit.',
+      submit: 'Create',
+      flowNote: 'Open the letter from the list to write the text and send it.',
       onSubmit: v => {
-        const id = 'ADV-' + uid();
-        const seq = letters.filter(x => (x.tags ?? []).includes('FAC')).length + 1;
+        const id = 'FAC-' + uid();
         const row = {
-          id, letterNo: `FAC/OFF/${new Date().getFullYear()}/${String(seq).padStart(3, '0')}`, date: today(),
-          subject: `${v.template} · ${v.employee}`, recipient: v.to?.trim() || '', description: v.notes?.trim() || `${v.template} for ${v.employee}`,
-          type: 'Internal', priority: 'Medium', status: 'Draft', createdBy: currentUser?.username || '', createdByName: currentUser?.name || '',
-          attachments: [], comments: [], direction: 'Outgoing', body: '', signatures: [], qrData: '', templateId: v.template,
-          tags: ['FAC', 'lang:' + v.language, 'employee:' + v.employee], cc: [], bcc: [],
-          auditTrail: [{ id: uid(), letterId: id, action: 'Created', user: currentUser?.username || '', userName: currentUser?.name || '', date: stamp(), details: `${v.template} for ${v.employee}` }],
-        } as AdvancedLetter;
+          id, letterNo: `FAC/LTR/${new Date().getFullYear()}/${uid()}`, date: new Date().toISOString().slice(0, 10),
+          subject: v.recipient?.trim() || 'FAC official letter', recipient: v.recipient?.trim() || '',
+          type: v.template && v.template !== 'Blank' ? v.template : 'FAC', priority: 'Medium', status: 'Draft',
+          createdBy: currentUser?.username || '', createdByName: currentUser?.name || '', comments: [],
+          attachments: [], direction: 'Outgoing', body: v.notes?.trim() || '', signatures: [], qrData: '',
+          tags: ['FAC', ...(v.language ? ['lang:' + v.language] : [])], cc: [], bcc: [], auditTrail: [],
+          templateId: v.template && v.template !== 'Blank' ? v.template : undefined,
+        } as unknown as AdvancedLetter;
         setLetters(prev => [row, ...prev]);
       },
     },
-  }), [currentUser, isAdmin, isManager, letters, onEdit, onNew, setLetters]);
+  }), [currentUser, isAdmin, isManager, onEdit, onNew, setLetters]);
 
   return (
     <ProtoV2 label="FAC official letters">

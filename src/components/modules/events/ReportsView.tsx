@@ -349,7 +349,7 @@ export default function ReportsView() {
 
         <Panel title="Expenses by category">
           {expenseByCategory.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No expenses recorded.</div> : expenseByCategory.slice(0, 10).map(([cat, v]) => (
-            <BarRow key={cat} label={cat} value={v} max={Math.max(1, ...expenseByCategory.map(x => x[1]))} color="#B45309" suffix="" />
+            <BarRow key={cat} label={cat} value={v} max={Math.max(1, ...expenseByCategory.map(x => x[1]))} color="#A85622" suffix="" />
           ))}
         </Panel>
 
@@ -361,24 +361,24 @@ export default function ReportsView() {
 
         <Panel title="Attendance by event" action="registered attendees">
           {attendanceByEvent.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No registrations.</div> : attendanceByEvent.map(a => (
-            <BarRow key={a.title} label={a.title} value={a.count} max={Math.max(1, ...attendanceByEvent.map(x => x.count))} color="#10B981" />
+            <BarRow key={a.title} label={a.title} value={a.count} max={Math.max(1, ...attendanceByEvent.map(x => x.count))} color="#59B37D" />
           ))}
         </Panel>
 
         <Panel title="Risk & incident profile">
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>Risk register by severity</div>
           {riskSeverity.map(r => (
-            <BarRow key={`r-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...riskSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#C2A96B' : '#1F6E43'} />
+            <BarRow key={`r-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...riskSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#B8AD72' : '#1F6E43'} />
           ))}
           <div style={{ fontSize: 12, color: 'var(--text-sub)', margin: '8px 0 6px' }}>Incidents by severity</div>
           {incidentSeverity.map(r => (
-            <BarRow key={`i-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...incidentSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#C2A96B' : '#1F6E43'} />
+            <BarRow key={`i-${r.sev}`} label={r.sev} value={r.count} max={Math.max(1, ...incidentSeverity.map(x => x.count))} color={r.sev === 'Critical' || r.sev === 'High' ? '#A32A22' : r.sev === 'Medium' ? '#B8AD72' : '#1F6E43'} />
           ))}
         </Panel>
 
         <Panel title="Sponsorship by tier" action="cash received">
           {sponsorTiers.length === 0 ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No sponsorship cash recorded.</div> : sponsorTiers.map(([tier, v]) => (
-            <BarRow key={tier} label={tier} value={v} max={Math.max(1, ...sponsorTiers.map(x => x[1]))} color="#7A3B15" />
+            <BarRow key={tier} label={tier} value={v} max={Math.max(1, ...sponsorTiers.map(x => x[1]))} color="#7A3B13" />
           ))}
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>In-kind value: {formatMoney(sponsorshipInKind)}</div>
         </Panel>

@@ -55,7 +55,7 @@ interface PhotoTeam {
 
 const COVERAGE_TYPES = ['Photography', 'Videography', 'Drone Coverage', 'Live Streaming'];
 const ASSIGN_STATUSES = ['Scheduled', 'On Site', 'Editing', 'Review', 'Published', 'Completed'];
-const STATUS_C = (s: string) => ({ Scheduled: '#005172', 'On Site': '#A85622', Editing: '#7A3B15', Review: '#0A3E56', Published: '#2E6B4F', Completed: '#006B97' }[s] || '#4D5F64');
+const STATUS_C = (s: string) => ({ Scheduled: '#005172', 'On Site': '#A85622', Editing: '#7A3B13', Review: '#0A3E56', Published: '#1F6E43', Completed: '#126B93' }[s] || '#5F5B50');
 const ROLES = ['Photographer', 'Videographer', 'Drone Operator', 'Editor', 'Media Coordinator'];
 
 function StatCard({ label, value, color, onClick }: { label: string; value: string | number; color: string; onClick?: () => void }) {
@@ -238,7 +238,7 @@ export default function Photographers() {
                         <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{a.photos + a.videos + a.droneFootage + a.editedFiles}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           {a.files && a.files.length > 0 ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: '#006B97', cursor: 'pointer' }}
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: '#126B93', cursor: 'pointer' }}
                               title={a.files.map(f => `${f.name} (${fmtSize(f.size)})`).join('\n')}>
                               <span style={{ fontSize: 12 }}>&#x1F4CE;</span>{a.files.length}
                             </span>
@@ -266,10 +266,10 @@ export default function Photographers() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12 }}>
                   {teamShown.map(t => (
-                    <div key={t.id} className="card" style={{ borderLeft: `4px solid ${t.status === 'Active' ? '#006B97' : '#4D5F64'}` }}>
+                    <div key={t.id} className="card" style={{ borderLeft: `4px solid ${t.status === 'Active' ? '#126B93' : '#5F5B50'}` }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                         <div><div className="card-title" style={{ marginBottom: 2 }}>{t.name}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>{t.role} · {t.speciality}</div></div>
-                        <span className="badge" style={{ background: (t.status === 'Active' ? '#006B97' : '#4D5F64') + '18', color: t.status === 'Active' ? '#006B97' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#006B97' : '#4D5F64'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
+                        <span className="badge" style={{ background: (t.status === 'Active' ? '#126B93' : '#5F5B50') + '18', color: t.status === 'Active' ? '#005172' : '#A85622', border: `1px solid ${t.status === 'Active' ? '#4B471A' : '#C6BC89'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
                       </div>
                       <div style={{ fontSize: 12, marginBottom: 2 }}>Assignments: <strong>{t.assignmentsCompleted}</strong></div>
                       <div style={{ fontSize: 12 }}>Rating: {'★'.repeat(Math.round(t.rating))} ({t.rating})</div>
@@ -290,13 +290,13 @@ export default function Photographers() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
                   {assignments.filter(a => a.photos + a.videos + a.droneFootage + a.editedFiles > 0).map(a => (
                     <div key={a.id} className="card" style={{ padding: 14 }}>
-                      <div className="card-title" style={{ fontSize: 13, marginBottom: 6 }}>{a.eventName}</div>
+                      <div className="card-title" style={{ fontSize: 14, marginBottom: 6 }}>{a.eventName}</div>
                       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>{a.coverageType} · {a.dateTime.slice(0, 10)}</div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 12 }}>
                         <span>Photos: {a.photos}</span><span>Videos: {a.videos}</span>
                         <span>Drone: {a.droneFootage}</span><span>Edited: {a.editedFiles}</span>
                       </div>
-                      <ProgressBar label="Total" value={Math.min(100, (a.photos + a.videos + a.droneFootage + a.editedFiles) / 5 * 100)} color="#006B97" />
+                      <ProgressBar label="Total" value={Math.min(100, (a.photos + a.videos + a.droneFootage + a.editedFiles) / 5 * 100)} color="#126B93" />
                     </div>
                   ))}
                 </div>
@@ -309,7 +309,7 @@ export default function Photographers() {
               moduleName="Photographers"
               lsKey="photo_calendar"
               eventTypes={[
-                { type: 'Assignment', color: '#006B97', icon: '' },
+                { type: 'Assignment', color: '#126B93', icon: '' },
                 { type: 'Edit Due', color: '#A85622', icon: '' },
                 { type: 'Event', color: '#005172', icon: '' },
                 { type: 'Review', color: '#0A3E56', icon: '' },
@@ -326,7 +326,7 @@ export default function Photographers() {
                   {team.map(t => (
                     <div key={t.id} style={{ marginBottom: 6 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}><span>{t.name}</span><span>{t.assignmentsCompleted} assignments</span></div>
-                      <ProgressBar label="" value={Math.min(100, t.assignmentsCompleted > 0 ? (t.assignmentsCompleted / Math.max(...team.map(x => x.assignmentsCompleted), 1)) * 100 : 0)} color="#006B97" />
+                      <ProgressBar label="" value={Math.min(100, t.assignmentsCompleted > 0 ? (t.assignmentsCompleted / Math.max(...team.map(x => x.assignmentsCompleted), 1)) * 100 : 0)} color="#126B93" />
                     </div>
                   ))}
                   {team.length === 0 && <span style={{ fontSize: 12, color: 'var(--muted)' }}>No data</span>}
@@ -340,7 +340,7 @@ export default function Photographers() {
                       const max = Math.max(1, ...Object.values(monthCounts));
                       return (
                         <div key={m} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#006B97,#006B97cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
+                          <div style={{ width: '100%', background: 'linear-gradient(180deg,#126B93,#126B93cc)', borderRadius: '4px 4px 0 0', height: count > 0 ? Math.max(20, (count / max) * 100) : 8, minHeight: 8 }} />
                           <div style={{ fontSize: 12, color: 'var(--muted)', transform: 'rotate(-45deg)', whiteSpace: 'nowrap' }}>{m}</div>
                         </div>
                       );
@@ -351,7 +351,7 @@ export default function Photographers() {
               <div className="card">
                 <div className="card-title">Quick Summary</div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, fontSize: 12 }}>
-                  <div><div style={{ fontWeight: 700, color: '#006B97', marginBottom: 4 }}>Assignments</div><div>Total: {assignments.length}</div><div>Scheduled: {scheduled.length}</div><div>Active: {active.length}</div><div>Completed: {completed.length}</div></div>
+                  <div><div style={{ fontWeight: 700, color: '#126B93', marginBottom: 4 }}>Assignments</div><div>Total: {assignments.length}</div><div>Scheduled: {scheduled.length}</div><div>Active: {active.length}</div><div>Completed: {completed.length}</div></div>
                   <div><div style={{ fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>Team</div><div>Members: {totalTeam}</div><div>Active: {team.filter(t => t.status === 'Active').length}</div><div>Total Assignments: {team.reduce((s, t) => s + t.assignmentsCompleted, 0)}</div><div>Avg Rating: {team.length > 0 ? (team.reduce((s, t) => s + t.rating, 0) / team.length).toFixed(1) : 0}</div></div>
                   <div><div style={{ fontWeight: 700, color: 'var(--fac-accent)', marginBottom: 4 }}>Media</div><div>Total Files: {num(totalMedia)}</div><div>Photos: {assignments.reduce((s, a) => s + a.photos, 0)}</div><div>Videos: {assignments.reduce((s, a) => s + a.videos, 0)}</div><div>Drone: {assignments.reduce((s, a) => s + a.droneFootage, 0)}</div></div>
                 </div>
@@ -413,7 +413,7 @@ export default function Photographers() {
                 {assignForm.files.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
                     {assignForm.files.map((file, i) => (
-                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#006B9710', border: '1px solid #006B9730', borderRadius: 6, padding: '2px 8px', fontSize: 12, color: '#006B97' }}>
+                      <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#126B9310', border: '1px solid #126B9330', borderRadius: 6, padding: '2px 8px', fontSize: 12, color: '#126B93' }}>
                         <span>{file.name}</span>
                         <span style={{ color: 'var(--muted)' }}>({fmtSize(file.size)})</span>
                         <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--fac-danger)', fontSize: 12, padding: 0, lineHeight: 1 }} onClick={() => setAssignForm(f => ({ ...f, files: f.files.filter((_, j) => j !== i) }))}>&times;</button>

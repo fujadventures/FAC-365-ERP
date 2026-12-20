@@ -81,7 +81,7 @@ const statusBadge = (s: string) => {
 };
 
 const conditionColor = (c: string) =>
-  c === 'Excellent' ? '#2E6B4F' : c === 'Good' ? '#005172' : c === 'Fair' ? '#C46A35' : c === 'Poor' || c === 'Worn' ? '#A32A22' : '#A32A22';
+  c === 'Excellent' ? '#1F6E43' : c === 'Good' ? '#005172' : c === 'Fair' ? '#C46A34' : c === 'Poor' || c === 'Worn' ? '#A32A22' : '#A85622';
 
 const printContent = (title: string, bodyHtml: string) => {
   const w = window.open('', '_blank');
@@ -90,18 +90,18 @@ const printContent = (title: string, bodyHtml: string) => {
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body { font-family: 'Segoe UI', Arial, sans-serif; padding: 30px 40px; }
-      h1 { font-size: 22px; color: #005172; }
+      h1 { font-size: 24px; color: #005172; }
       .header { text-align: center; margin-bottom: 24px; border-bottom: 3px solid #005172; }
-      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+      table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
       th { background: #005172; color: #fff; padding: 8px 10px; text-align: left; }
-      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
-      tr:nth-child(even) td { background: #f8fafc; }
-      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-      .badge-green { background: #dcfce7; color: #166534; }
-      .badge-red { background: #fee2e2; color: #A32A22; }
-      .badge-gold { background: #fef3c7; color: #92400e; }
-      .badge-blue { background: #dbeafe; color: #1e40af; }
-      .badge-gray { background: #f1f5f9; color: #475569; }
+      td { padding: 8px 10px; border-bottom: 1px solid #e0e9ef; }
+      tr:nth-child(even) td { background: #fbfaf5; }
+      .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+      .badge-green { background: #ddfce6; color: #1F6E43; }
+      .badge-red { background: #fee3de; color: #A32A22; }
+      .badge-gold { background: #fcf4c7; color: #914103; }
+      .badge-blue { background: #d5edfb; color: #005172; }
+      .badge-gray { background: #f6f4ef; color: #405866; }
       @media print { body { padding: 20px; } }
     </style></head><body>
     <div class="header"><h1>Fujairah Adventures Centre</h1><div class="meta">${title} · ${now()}</div></div>
@@ -436,13 +436,13 @@ export default function Assets() {
   };
   const STATUS_FLOW = [
     { code: 'REQ_SUB', label: 'Submitted', color: '#005172', bg: 'rgba(0,81,114,0.1)' },
-    { code: 'PEND_DEPT', label: 'Pending Dept', color: '#C46A35', bg: 'rgba(234,88,12,0.1)' },
-    { code: 'DEPT_REJ', label: 'Dept Rejected', color: '#A32A22', bg: 'rgba(184,48,48,0.1)' },
-    { code: 'PEND_FINAL', label: 'Pending Final', color: '#7A3B15', bg: 'rgba(122,59,21,0.1)' },
-    { code: 'APPROVED', label: 'Approved', color: '#2E6B4F', bg: 'rgba(26,107,74,0.1)' },
-    { code: 'FINAL_REJ', label: 'Final Rejected', color: '#A32A22', bg: 'rgba(220,38,38,0.1)' },
-    { code: 'ISSUED', label: 'Issued', color: '#0A3E56', bg: 'rgba(99,102,241,0.1)' },
-    { code: 'RETURNED', label: 'Returned', color: '#4D5F64', bg: 'rgba(100,116,139,0.1)' },
+    { code: 'PEND_DEPT', label: 'Pending Dept', color: '#C46A34', bg: 'rgba(210,112,51,0.1)' },
+    { code: 'DEPT_REJ', label: 'Dept Rejected', color: '#A32A22', bg: 'rgba(184,49,40,0.1)' },
+    { code: 'PEND_FINAL', label: 'Pending Final', color: '#7A3B13', bg: 'rgba(122,59,19,0.1)' },
+    { code: 'APPROVED', label: 'Approved', color: '#1F6E43', bg: 'rgba(31,110,67,0.1)' },
+    { code: 'FINAL_REJ', label: 'Final Rejected', color: '#A32A22', bg: 'rgba(207,63,52,0.1)' },
+    { code: 'ISSUED', label: 'Issued', color: '#0A3E56', bg: 'rgba(53,133,174,0.1)' },
+    { code: 'RETURNED', label: 'Returned', color: '#5F5B50', bg: 'rgba(92,119,135,0.1)' },
   ];
 
   const addActivity = useCallback((action: string, assetName: string, user: string, details: string, assetId: string) => {
@@ -665,11 +665,11 @@ export default function Assets() {
                       {(()=>{
                         const catCounts = ASSET_CATS.map(c => ({cat: c.cat, count: assets.filter(a => a.cat === c.cat).length})).filter(c => c.count > 0).sort((a,b) => b.count - a.count);
                         const maxCount = Math.max(1, ...catCounts.map(c => c.count));
-                        const catColors = ['#005172','#A85622','#C98A1B','#2E6B4F','#0A3E56','#A32A22','#13262D'];
+                        const catColors = ['#005172','#A85622','#DA7C44','#1F6E43','#0A3E56','#A32A22','#282313'];
                         return catCounts.map((c,i) => (
                           <div key={c.cat} style={{display:'flex',alignItems:'center',gap:8}}>
                             <span style={{fontSize:12,fontWeight:600,color: 'var(--fac-text-sub)',minWidth:100,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c.cat}</span>
-                            <div className="bar-track" style={{flex:1,height:4,background:'rgba(161,92,47,0.08)',borderRadius:2,overflow:'hidden'}}>
+                            <div className="bar-track" style={{flex:1,height:4,background:'rgba(168,86,34,0.08)',borderRadius:2,overflow:'hidden'}}>
                               <div className="bar-fill" style={{width:`${(c.count / maxCount) * 100}%`,height:'100%',background:catColors[i % catColors.length],borderRadius:2}} />
                             </div>
                             <span style={{fontSize:12,fontWeight:700,color: 'var(--fac-text)',minWidth:18,textAlign:'right'}}>{c.count}</span>
@@ -692,8 +692,8 @@ export default function Assets() {
                           </div>
                           <div style={{display:'flex',flexDirection:'column',gap:4}}>
                             {pendingRequests.slice(0,5).map(r => (
-                              <div key={r.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(161,92,47,0.04)'}}>
-                                <div style={{width:22,height:22,borderRadius:6,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',background:r.status === 'PEND_DEPT' ? 'rgba(234,88,12,0.1)' : 'rgba(122,59,21,0.1)',color:r.status === 'PEND_DEPT' ? '#C46A35' : '#7A3B15'}}>
+                              <div key={r.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(168,86,34,0.04)'}}>
+                                <div style={{width:22,height:22,borderRadius:6,flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center',background:r.status === 'PEND_DEPT' ? 'rgba(210,112,51,0.1)' : 'rgba(122,59,19,0.1)',color:r.status === 'PEND_DEPT' ? '#C46A34' : '#7A3B13'}}>
                                   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M4 2h8l4 4v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M12 2v4h4"/></svg>
                                 </div>
                                 <div style={{flex:1,minWidth:0}}>
@@ -713,12 +713,12 @@ export default function Assets() {
                           </div>
                           <div style={{display:'flex',flexDirection:'column',gap:4}}>
                             {maintenanceDue.slice(0,5).map(a => (
-                              <div key={a.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(161,92,47,0.04)'}}>
+                              <div key={a.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(168,86,34,0.04)'}}>
                                 <div style={{flex:1,minWidth:0}}>
                                   <div style={{fontSize:12,fontWeight:600,color: 'var(--fac-text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{a.name}</div>
                                   <div style={{fontSize:12,color: 'var(--fac-text-sub)',marginTop:1}}>{a.cat} · {a.location || 'No location'}</div>
                                 </div>
-                                <span style={{fontSize:12,fontWeight:600,color:String(a.nextMaint).slice(0,10) < today() ? '#A32A22' : '#C98A1B'}}>{String(a.nextMaint).slice(0,10)}</span>
+                                <span style={{fontSize:12,fontWeight:600,color:String(a.nextMaint).slice(0,10) < today() ? '#A32A22' : '#DA7C44'}}>{String(a.nextMaint).slice(0,10)}</span>
                               </div>
                             ))}
                           </div>
@@ -732,7 +732,7 @@ export default function Assets() {
                           </div>
                           <div style={{display:'flex',flexDirection:'column',gap:4}}>
                             {failedInspections.slice(0,5).map(i => (
-                              <div key={i.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(184,48,48,0.05)'}}>
+                              <div key={i.id} style={{display:'flex',gap:8,alignItems:'center',padding:'6px 8px',borderRadius:6,background:'rgba(184,49,40,0.05)'}}>
                                 <div style={{flex:1,minWidth:0}}>
                                   <div style={{fontSize:12,fontWeight:600,color: 'var(--fac-text)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{i.assetName || i.assetId}</div>
                                   <div style={{fontSize:12,color: 'var(--fac-text-sub)',marginTop:1}}>{i.condition} · {i.date}</div>
@@ -779,7 +779,7 @@ export default function Assets() {
                           }));
                           const w = window.open('', '_blank');
                           if (!w) return;
-                          w.document.write(`<!DOCTYPE html><html><head><title>QR Labels</title><style>body{font-family:system-ui;padding:20px}@media print{@page{size:A4;margin:10mm}}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.label{text-align:center;border:1px solid #ccc;border-radius:8px;padding:16px;page-break-inside:avoid}img{width:120px;height:120px;display:block;margin:0 auto 8px}h3{margin:0 0 2px;font-size:13px;color:#1e293b}.bid{font-size:11px;color:#005172;font-weight:600}.bdept{font-size:10px;color:#6B7280}}</style></head><body><div class="grid">${labels.join('')}</div><script>window.print()</script></body></html>`);
+                          w.document.write(`<!DOCTYPE html><html><head><title>QR Labels</title><style>body{font-family:system-ui;padding:20px}@media print{@page{size:A4;margin:10mm}}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.label{text-align:center;border:1px solid #ccc;border-radius:8px;padding:16px;page-break-inside:avoid}img{width:120px;height:120px;display:block;margin:0 auto 8px}h3{margin:0 0 2px;font-size:14px;color:#2e2818}.bid{font-size:12px;color:#005172;font-weight:600}.bdept{font-size:12px;color:#767266}}</style></head><body><div class="grid">${labels.join('')}</div><script>window.print()</script></body></html>`);
                           w.document.close();
                         }}>Print QR Labels</Button>
                       <Button type="button" variant="outline-premium" size="sm" disabled={migrating} onClick={migrateToServer}>
@@ -797,7 +797,7 @@ export default function Assets() {
                 <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
                   <table data-export-managed aria-label="All assets" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
-                      <tr style={{ background: '#1e293b', color: '#fff' }}>
+                      <tr style={{ background: '#2e2818', color: '#fff' }}>
                         {[
                           { key: 'qr', label: '' },
                           { key: 'id', label: 'Asset #' },
@@ -834,13 +834,13 @@ export default function Assets() {
                         const isLowStock = a.minStock > 0 && a.qty <= a.minStock;
                         return (
                           <tr key={a.id} style={{
-                            background: i % 2 === 0 ? '#fff' : '#f8fafc',
+                            background: i % 2 === 0 ? '#fff' : '#fbfaf5',
                             cursor: 'pointer', transition: 'background 0.12s',
-                            borderBottom: '1px solid #f1f5f9',
+                            borderBottom: '1px solid #f6f4ef',
                           }}
                             onClick={() => setDetailAsset(a)}
-                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f0f7ff'}
-                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
+                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#eef8fe'}
+                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#fbfaf5'}
                           >
                             <td style={{ padding: '10px 12px', textAlign: 'center', width: 32 }}>
                               <QRCodeImage assetId={a.id} size={26} style={{ verticalAlign: 'middle', display: 'inline-block' }} />
@@ -849,25 +849,25 @@ export default function Assets() {
                             <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--fac-text)' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                                 <span>{a.name}</span>
-                                {isExpired && <span style={{ color: 'var(--fac-danger)', fontSize: 13 }} title="Safety expired">⚠</span>}
-                                {isWarrantyExp && <span style={{ color: '#D97706', fontSize: 13 }} title="Warranty expired">⌛</span>}
-                                {isLowStock && <span style={{ color: '#C46A35', fontSize: 13 }} title="Low stock">📦</span>}
+                                {isExpired && <span style={{ color: 'var(--fac-danger)', fontSize: 14 }} title="Safety expired">⚠</span>}
+                                {isWarrantyExp && <span style={{ color: '#D97639', fontSize: 14 }} title="Warranty expired">⌛</span>}
+                                {isLowStock && <span style={{ color: '#C46A34', fontSize: 14 }} title="Low stock">📦</span>}
                               </div>
                               <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 1 }}>{a.subcat || ''} · {a.supplier || 'No supplier'}</div>
                             </td>
                             <td style={{ padding: '10px 12px', fontSize: 12, whiteSpace: 'nowrap' }}>
-                              <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 6, fontWeight: 600 }}>{a.cat}</span>
+                              <span style={{ background: '#FCF4C7', color: '#914103', padding: '2px 8px', borderRadius: 6, fontWeight: 600 }}>{a.cat}</span>
                             </td>
-                            <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: isLowStock ? '#A32A22' : '#059669', fontSize: 14 }}>{a.qty}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: '#374151', fontSize: 12, fontFamily: 'monospace' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : <span style={{color:'#D1D5DB'}}>—</span>}</td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: 'var(--fac-text-sub)', fontSize: 12, fontFamily: 'monospace' }}>{a.netBookValue ? formatCurrency(a.netBookValue) : <span style={{color:'#D1D5DB'}}>—</span>}</td>
-                            <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || <span style={{color:'#D1D5DB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'center', fontWeight: 700, color: isLowStock ? '#A32A22' : '#38935F', fontSize: 14 }}>{a.qty}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: '#31434E', fontSize: 12, fontFamily: 'monospace' }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : <span style={{color:'#DAD7CB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: 'var(--fac-text-sub)', fontSize: 12, fontFamily: 'monospace' }}>{a.netBookValue ? formatCurrency(a.netBookValue) : <span style={{color:'#DAD7CB'}}>—</span>}</td>
+                            <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap', maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || <span style={{color:'#DAD7CB'}}>—</span>}</td>
                             <td style={{ padding: '10px 12px', color: 'var(--fac-text-mute)', fontSize: 12, whiteSpace: 'nowrap', fontFamily: 'monospace' }}>{a.purchaseDate || '—'}</td>
                             <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                               <span style={{
                                 padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600,
-                                background: a.condition === 'Excellent' ? '#D1FAE5' : a.condition === 'Good' ? '#DBEAFE' : a.condition === 'Fair' ? '#FEF3C7' : '#FEE2E2',
-                                color: a.condition === 'Excellent' ? '#065F46' : a.condition === 'Good' ? '#1E40AF' : a.condition === 'Fair' ? '#92400E' : '#991B1B',
+                                background: a.condition === 'Excellent' ? '#D5F9E0' : a.condition === 'Good' ? '#D5EDFB' : a.condition === 'Fair' ? '#FCF4C7' : '#FEE3DE',
+                                color: a.condition === 'Excellent' ? '#005172' : a.condition === 'Good' ? '#A85622' : a.condition === 'Fair' ? '#914103' : '#A32A22',
                               }}>{a.condition}</span>
                             </td>
                             <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
@@ -878,7 +878,7 @@ export default function Assets() {
                   </table>
                   {filteredAssets.length === 0 && (
                     <div style={{ padding: 60, textAlign: 'center' }}>
-                      <div style={{ fontSize: 32, marginBottom: 8 }}>📋</div>
+                      <div style={{ fontSize: 28, marginBottom: 8 }}>📋</div>
                       <div style={{ color: 'var(--fac-text-mute)', fontSize: 14, fontWeight: 500 }}>No assets match your filters</div>
                       <button onClick={() => { setCatFilter('All'); setYearFilter('All'); setAssetSearch(''); }} style={{ marginTop: 12, padding: '8px 20px', borderRadius: 10, border: '1px solid var(--fac-line)', background: '#fff', cursor: 'pointer', fontSize: 12, color: 'var(--fac-primary)', fontWeight: 600 }}>Clear Filters</button>
                     </div>
@@ -887,13 +887,13 @@ export default function Assets() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderTop: '1px solid var(--fac-line)', background: '#fff' }}>
                       <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{filteredAssets.length} assets · Page {safePage + 1} of {totalPages}</span>
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: safePage === 0 ? '#f3f4f6' : '#fff', color: safePage === 0 ? '#d1d5db' : '#374151', cursor: safePage === 0 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>← Prev</button>
+                        <button onClick={() => setPage(p => Math.max(0, p - 1))} disabled={safePage === 0} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: safePage === 0 ? '#f5f4f0' : '#fff', color: safePage === 0 ? '#dad7cb' : '#31434E', cursor: safePage === 0 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>← Prev</button>
                         {[0, 1, 2].map(i => {
                           const p = Math.min(Math.max(0, safePage - 1) + i, totalPages - 1);
                           if (p < 0 || p >= totalPages || (i > 0 && p <= Math.max(0, safePage - 1))) return null;
-                          return <button key={p} onClick={() => setPage(p)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: p === safePage ? '#005172' : '#fff', color: p === safePage ? '#fff' : '#374151', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{p + 1}</button>;
+                          return <button key={p} onClick={() => setPage(p)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: p === safePage ? '#005172' : '#fff', color: p === safePage ? '#fff' : '#31434E', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{p + 1}</button>;
                         })}
-                        <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={safePage >= totalPages - 1} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: safePage >= totalPages - 1 ? '#f3f4f6' : '#fff', color: safePage >= totalPages - 1 ? '#d1d5db' : '#374151', cursor: safePage >= totalPages - 1 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>Next →</button>
+                        <button onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))} disabled={safePage >= totalPages - 1} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: safePage >= totalPages - 1 ? '#f5f4f0' : '#fff', color: safePage >= totalPages - 1 ? '#dad7cb' : '#31434E', cursor: safePage >= totalPages - 1 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>Next →</button>
                       </div>
                     </div>
                   )}
@@ -920,10 +920,10 @@ export default function Assets() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, 1fr)', gap: 8, marginBottom: 16 }}>
                 <button data-inner-kpi onClick={() => setReqFilter('all')}
                   style={{
-                    padding: '8px 4px', borderRadius: 10, border: `2px solid ${reqFilter === 'all' ? '#7A3B15' : 'var(--border)'}`,
-                    background: reqFilter === 'all' ? 'rgba(122,59,21,0.1)' : 'transparent', cursor: 'pointer', textAlign: 'center',
+                    padding: '8px 4px', borderRadius: 10, border: `2px solid ${reqFilter === 'all' ? '#7A3B13' : 'var(--border)'}`,
+                    background: reqFilter === 'all' ? 'rgba(122,59,19,0.1)' : 'transparent', cursor: 'pointer', textAlign: 'center',
                   }}>
-                  <div data-metric-value style={{ fontSize: 18, fontWeight: 700, color: '#7A3B15' }}>{requests.length}</div>
+                  <div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: '#7A3B13' }}>{requests.length}</div>
                   <div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.3 }}>All</div>
                 </button>
                 {STATUS_FLOW.map(s => {
@@ -934,7 +934,7 @@ export default function Assets() {
                         padding: '8px 4px', borderRadius: 10, border: `2px solid ${reqFilter === s.code ? s.color : 'var(--border)'}`,
                         background: reqFilter === s.code ? s.bg : 'transparent', cursor: 'pointer', textAlign: 'center',
                       }}>
-                      <div data-metric-value style={{ fontSize: 18, fontWeight: 700, color: s.color }}>{count}</div>
+                      <div data-metric-value style={{ fontSize: 20, fontWeight: 700, color: s.color }}>{count}</div>
                       <div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.3 }}>{s.label}</div>
                     </button>
                   );
@@ -951,14 +951,14 @@ export default function Assets() {
 
                   return (
                     <div key={r.id} className="card" style={{
-                      borderLeft: `4px solid ${r.priority === 'Urgent' ? '#A32A22' : r.priority === 'High' ? '#C46A35' : r.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`,
+                      borderLeft: `4px solid ${r.priority === 'Urgent' ? '#A32A22' : r.priority === 'High' ? '#C46A34' : r.priority === 'Medium' ? '#7A3B13' : '#767266'}`,
                     }}>
                       {/* Row 1: Header */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 6 }}>
                         <div style={{ flex: 1 }}>
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                            <span style={{ fontWeight: 700, fontSize: 13 }}>{r.empName}</span>
-                            <span style={{ fontSize: 12, color: '#7A3B15' }}>{r.assetCat} › {r.assetType} × {r.quantity}</span>
+                            <span style={{ fontWeight: 700, fontSize: 14 }}>{r.empName}</span>
+                            <span style={{ fontSize: 12, color: '#7A3B13' }}>{r.assetCat} › {r.assetType} × {r.quantity}</span>
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>
                             {r.dept} · {r.purpose}{r.tripName ? ` · ${r.tripName}` : ''}
@@ -975,10 +975,10 @@ export default function Assets() {
                       {/* Row 2: Workflow Approvers */}
                       <div style={{ display: 'flex', gap: 16, marginTop: 8, fontSize: 12, color: 'var(--muted)', flexWrap: 'wrap' }}>
                         <span>Dept Head: <strong style={{ color: r.deptHead ? 'var(--text-main)' : '#999' }}>{r.deptHead || '—'}</strong>
-                          {r.deptHeadApproval && <span style={{ color: '#2E6B4F' }}> ✓ {r.deptHeadApproval.date}</span>}
+                          {r.deptHeadApproval && <span style={{ color: '#1F6E43' }}> ✓ {r.deptHeadApproval.date}</span>}
                         </span>
                         <span>Final Mgr: <strong style={{ color: r.finalManager ? 'var(--text-main)' : '#999' }}>{r.finalManager || '—'}</strong>
-                          {r.finalApproval && <span style={{ color: '#2E6B4F' }}> ✓ {r.finalApproval.date}</span>}
+                          {r.finalApproval && <span style={{ color: '#1F6E43' }}> ✓ {r.finalApproval.date}</span>}
                         </span>
                       </div>
 
@@ -997,7 +997,7 @@ export default function Assets() {
                           <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--text-sub)' }}>Audit Trail</div>
                           {r.auditLog.map((a, i) => (
                             <div key={i} style={{ display: 'flex', gap: 6, marginBottom: 2 }}>
-                              <span style={{ color: '#7A3B15', whiteSpace: 'nowrap' }}>{a.date}</span>
+                              <span style={{ color: '#7A3B13', whiteSpace: 'nowrap' }}>{a.date}</span>
                               <span style={{ fontWeight: 600 }}>{a.user}</span>
                               <span style={{ color: 'var(--fac-primary)' }}>{a.action}</span>
                               {a.comment && <span style={{ color: 'var(--muted)' }}>— {a.comment}</span>}
@@ -1114,7 +1114,7 @@ export default function Assets() {
                       background: 'var(--fac-surface-2)', transition: 'all 0.15s',
                     }}
                     onFocus={e => { e.target.style.borderColor = '#A32A22'; e.target.style.background = '#fff'; }}
-                    onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                    onBlur={e => { e.target.style.borderColor = '#e0e9ef'; e.target.style.background = '#fbfaf5'; }}
                   />
                   <Button variant="primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Equipment</Button>
                 </div>
@@ -1125,18 +1125,18 @@ export default function Assets() {
                   <button key={c} onClick={() => setShowAdvCat(c === 'All' ? '' : c)}
                     style={{
                       padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                      border: `1.5px solid ${(c === 'All' && !showAdvCat) || showAdvCat === c ? '#A32A22' : '#e2e8f0'}`,
-                      background: (c === 'All' && !showAdvCat) || showAdvCat === c ? 'rgba(184,48,48,0.08)' : 'transparent',
-                      color: (c === 'All' && !showAdvCat) || showAdvCat === c ? '#A32A22' : '#4D5F64', cursor: 'pointer', transition: 'all 0.15s',
+                      border: `1.5px solid ${(c === 'All' && !showAdvCat) || showAdvCat === c ? '#A32A22' : '#e0e9ef'}`,
+                      background: (c === 'All' && !showAdvCat) || showAdvCat === c ? 'rgba(184,49,40,0.08)' : 'transparent',
+                      color: (c === 'All' && !showAdvCat) || showAdvCat === c ? '#A32A22' : '#5F5B50', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
                     {c === 'All' ? 'All' : c.replace('Adventure - ', '')}
                   </button>
                 ))}
               </div>
 
-              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #f3f1ec', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                 <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Almarai","Segoe UI",Arial,sans-serif' }}>
                     <thead>
                       <tr style={{ background: 'var(--fac-danger)', color: '#fff' }}>
                         {[
@@ -1188,39 +1188,39 @@ export default function Assets() {
                           const isExpired = a.safetyExpiry && a.safetyExpiry < today();
                           return (
                             <tr key={a.id} style={{
-                              background: i % 2 === 0 ? '#fff' : '#fef2f2',
+                              background: i % 2 === 0 ? '#fff' : '#fef2f0',
                               cursor: 'pointer', transition: 'background 0.12s',
-                              borderBottom: '1px solid #f1f5f9',
+                              borderBottom: '1px solid #f6f4ef',
                             }}
                               onClick={() => setDetailAsset(a)}
-                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fef2f2'}
-                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#fef2f2'}
+                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fef2f0'}
+                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#fef2f0'}
                             >
                               <td style={{ padding: '9px 10px', fontWeight: 700, color: 'var(--fac-danger)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.id}</td>
                               <td style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--fac-text)' }}>
                                 {a.name}
                                 {isExpired && <span style={{ marginLeft: 5, color: 'var(--fac-danger)', fontSize: 12 }}>⚠</span>}
-                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#C46A35', fontSize: 12 }}>⚠</span>}
+                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#C46A34', fontSize: 12 }}>⚠</span>}
                               </td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-danger)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.cat.replace('Adventure - ', '')}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.subcat}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
-                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#A32A22' : '#2E6B4F', fontSize: 13 }}>{a.qty} <span style={{ fontWeight: 400, color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.unit || 'pcs'}</span></td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#A32A22' : '#1F6E43', fontSize: 14 }}>{a.qty} <span style={{ fontWeight: 400, color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.unit || 'pcs'}</span></td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
                               <td style={{ padding: '9px 10px', textAlign: 'center', color: 'var(--fac-text-sub)', fontSize: 12 }}>{a.usageCount || 0}x</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.lastInspected || '—'}</td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', fontSize: 12 }}>
                                 {a.safetyExpiry ? (
-                                  <span style={{ color: isExpired ? '#A32A22' : '#2E6B4F', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
+                                  <span style={{ color: isExpired ? '#A32A22' : '#1F6E43', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
                                 ) : '—'}
                               </td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>
                                 <span style={{
                                   padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600,
-                                  background: a.safetyCertStatus === 'Valid' ? 'rgba(26,107,74,0.1)' :
-                                    a.safetyCertStatus === 'Expired' ? 'rgba(184,48,48,0.1)' : 'rgba(234,88,12,0.1)',
-                                  color: a.safetyCertStatus === 'Valid' ? '#2E6B4F' :
-                                    a.safetyCertStatus === 'Expired' ? '#A32A22' : '#C46A35',
+                                  background: a.safetyCertStatus === 'Valid' ? 'rgba(31,110,67,0.1)' :
+                                    a.safetyCertStatus === 'Expired' ? 'rgba(184,49,40,0.1)' : 'rgba(210,112,51,0.1)',
+                                  color: a.safetyCertStatus === 'Valid' ? '#1F6E43' :
+                                    a.safetyCertStatus === 'Expired' ? '#A32A22' : '#C46A34',
                                 }}>{a.safetyCertStatus || 'N/A'}</span>
                               </td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
@@ -1228,9 +1228,9 @@ export default function Assets() {
                                 <span style={{ display: 'flex', gap: 4 }}>
                                   <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', fontSize: 12, cursor: 'pointer', color: 'var(--fac-text-sub)' }}
                                     onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>Edit</button>
-                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#f0fdf4', fontSize: 12, cursor: 'pointer', color: '#2E6B4F' }}
+                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#f0fdf4', fontSize: 12, cursor: 'pointer', color: '#1F6E43' }}
                                     onClick={e => { e.stopPropagation(); setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x)); addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id); }}>Issue</button>
-                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fef2f2', fontSize: 12, cursor: 'pointer', color: 'var(--fac-danger)' }}
+                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fef2f0', fontSize: 12, cursor: 'pointer', color: 'var(--fac-danger)' }}
                                     onClick={e => { e.stopPropagation(); if (confirm(`Delete "${a.name}"?`)) { setAssets(prev => prev.filter(x => x.id !== a.id)); addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id); } }}>Del</button>
                                 </span>
                               </td>
@@ -1240,7 +1240,7 @@ export default function Assets() {
                     </tbody>
                   </table>
                   {assets.filter(a => adventureCats.includes(a.cat) && (!showAdvCat || a.cat === showAdvCat)).length === 0 && (
-                    <div style={{ padding: 40, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 13 }}>No equipment found</div>
+                    <div style={{ padding: 40, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 14 }}>No equipment found</div>
                   )}
                 </div>
               </div>
@@ -1263,8 +1263,8 @@ export default function Assets() {
                       fontSize: 12, width: 220, outline: 'none', fontFamily: 'inherit',
                       background: 'var(--fac-surface-2)', transition: 'all 0.15s',
                     }}
-                    onFocus={e => { e.target.style.borderColor = '#2E6B4F'; e.target.style.background = '#fff'; }}
-                    onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                    onFocus={e => { e.target.style.borderColor = '#1F6E43'; e.target.style.background = '#fff'; }}
+                    onBlur={e => { e.target.style.borderColor = '#e0e9ef'; e.target.style.background = '#fbfaf5'; }}
                   />
                   <Button variant="primary" onClick={() => { setEditId(null); setShowForm('asset'); }}>+ Add Equipment</Button>
                 </div>
@@ -1275,20 +1275,20 @@ export default function Assets() {
                   <button key={c} onClick={() => setCatFilter(c)}
                     style={{
                       padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                      border: `1.5px solid ${catFilter === c ? '#2E6B4F' : '#e2e8f0'}`,
-                      background: catFilter === c ? 'rgba(26,107,74,0.08)' : 'transparent',
-                      color: catFilter === c ? '#2E6B4F' : '#4D5F64', cursor: 'pointer', transition: 'all 0.15s',
+                      border: `1.5px solid ${catFilter === c ? '#1F6E43' : '#e0e9ef'}`,
+                      background: catFilter === c ? 'rgba(31,110,67,0.08)' : 'transparent',
+                      color: catFilter === c ? '#1F6E43' : '#5F5B50', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
                     {c === 'All' ? 'All' : c.replace('Adventure - ', '').replace(' &', ',')}
                   </button>
                 ))}
               </div>
 
-              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #f3f1ec', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                 <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Almarai","Segoe UI",Arial,sans-serif' }}>
                     <thead>
-                      <tr style={{ background: '#2E6B4F', color: '#fff' }}>
+                      <tr style={{ background: '#1F6E43', color: '#fff' }}>
                         {[
                           { key: 'id', label: 'Asset#' },
                           { key: 'name', label: 'Equipment' },
@@ -1340,29 +1340,29 @@ export default function Assets() {
                             <tr key={a.id} style={{
                               background: i % 2 === 0 ? '#fff' : '#f0fdf4',
                               cursor: 'pointer', transition: 'background 0.12s',
-                              borderBottom: '1px solid #f1f5f9',
+                              borderBottom: '1px solid #f6f4ef',
                             }}
                               onClick={() => setDetailAsset(a)}
                               onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#f0fdf4'}
                               onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = i % 2 === 0 ? '#fff' : '#f0fdf4'}
                             >
-                              <td style={{ padding: '9px 10px', fontWeight: 700, color: '#2E6B4F', fontSize: 12, whiteSpace: 'nowrap' }}>{a.id}</td>
+                              <td style={{ padding: '9px 10px', fontWeight: 700, color: '#1F6E43', fontSize: 12, whiteSpace: 'nowrap' }}>{a.id}</td>
                               <td style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--fac-text)' }}>
                                 {a.name}
                                 {isExpired && <span style={{ marginLeft: 5, color: 'var(--fac-danger)', fontSize: 12 }}>⚠</span>}
-                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#C46A35', fontSize: 12 }}>⚠</span>}
+                                {a.minStock > 0 && a.qty <= a.minStock && <span style={{ marginLeft: 4, color: '#C46A34', fontSize: 12 }}>⚠</span>}
                               </td>
-                              <td style={{ padding: '9px 10px', color: '#2E6B4F', fontSize: 12, whiteSpace: 'nowrap' }}>{a.cat.replace('Adventure - ', '')}</td>
+                              <td style={{ padding: '9px 10px', color: '#1F6E43', fontSize: 12, whiteSpace: 'nowrap' }}>{a.cat.replace('Adventure - ', '')}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.subcat}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap', maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.location}>{a.location || '—'}</td>
-                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#A32A22' : '#2E6B4F', fontSize: 13 }}>{a.qty} <span style={{ fontWeight: 400, color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.unit || 'pcs'}</span></td>
+                              <td style={{ padding: '9px 10px', textAlign: 'center', fontWeight: 700, color: a.minStock > 0 && a.qty <= a.minStock ? '#A32A22' : '#1F6E43', fontSize: 14 }}>{a.qty} <span style={{ fontWeight: 400, color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.unit || 'pcs'}</span></td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.condition)}</td>
-                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.purchaseCost ? '#1e293b' : '#94a3b8', fontSize: 12 }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</td>
+                              <td style={{ padding: '9px 10px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap', color: a.purchaseCost ? '#2e2818' : '#8da6b5', fontSize: 12 }}>{a.purchaseCost ? formatCurrency(a.purchaseCost) : '—'}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap' }}>{a.purchaseDate || '—'}</td>
                               <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12, whiteSpace: 'nowrap', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.supplier || ''}>{a.supplier || '—'}</td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap', fontSize: 12 }}>
                                 {a.safetyExpiry ? (
-                                  <span style={{ color: isExpired ? '#A32A22' : '#2E6B4F', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
+                                  <span style={{ color: isExpired ? '#A32A22' : '#1F6E43', fontWeight: isExpired ? 700 : 400 }}>{a.safetyExpiry}</span>
                                 ) : '—'}
                               </td>
                               <td style={{ padding: '9px 10px', whiteSpace: 'nowrap' }}>{statusBadge(a.status)}</td>
@@ -1370,9 +1370,9 @@ export default function Assets() {
                                 <span style={{ display: 'flex', gap: 4 }}>
                                   <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', fontSize: 12, cursor: 'pointer', color: 'var(--fac-text-sub)' }}
                                     onClick={e => { e.stopPropagation(); setEditId(a.id); setShowForm('asset'); }}>Edit</button>
-                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#f0fdf4', fontSize: 12, cursor: 'pointer', color: '#2E6B4F' }}
+                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#f0fdf4', fontSize: 12, cursor: 'pointer', color: '#1F6E43' }}
                                     onClick={e => { e.stopPropagation(); setAssets(prev => prev.map(x => x.id === a.id ? { ...x, status: 'In Use', assignedEmp: currentUser?.name || '' } : x)); addActivity('Assigned', a.name, currentUser?.name || '', 'Issued', a.id); }}>Issue</button>
-                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fef2f2', fontSize: 12, cursor: 'pointer', color: 'var(--fac-danger)' }}
+                                  <button style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fef2f0', fontSize: 12, cursor: 'pointer', color: 'var(--fac-danger)' }}
                                     onClick={e => { e.stopPropagation(); if (confirm(`Delete "${a.name}"?`)) { setAssets(prev => prev.filter(x => x.id !== a.id)); addActivity('Deleted', a.name, currentUser?.name || '', 'Asset deleted', a.id); } }}>Del</button>
                                 </span>
                               </td>
@@ -1382,7 +1382,7 @@ export default function Assets() {
                     </tbody>
                   </table>
                   {assets.filter(a => adventureCats.includes(a.cat) && (catFilter === 'All' || a.cat === catFilter)).length === 0 && (
-                    <div style={{ padding: 40, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 13 }}>No equipment found</div>
+                    <div style={{ padding: 40, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 14 }}>No equipment found</div>
                   )}
                 </div>
               </div>
@@ -1405,9 +1405,9 @@ export default function Assets() {
 
               {/* Summary Cards */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 16 }}>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #2E6B4F' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#2E6B4F' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Passed</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A35' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: '#C46A35' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Requires Repair</div></div>
-                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 22, fontWeight: 700, color: 'var(--fac-danger)' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Failed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #1F6E43' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: '#1F6E43' }}>{inspections.filter(i => i.status === 'Pass').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Passed</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid #C46A34' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: '#C46A34' }}>{inspections.filter(i => i.status === 'Requires Repair').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Requires Repair</div></div>
+                <div data-inner-kpi className="card-sm" style={{ textAlign: 'center', borderTop: '3px solid var(--fac-danger)' }}><div data-metric-value style={{ fontSize: 24, fontWeight: 700, color: 'var(--fac-danger)' }}>{inspections.filter(i => i.status === 'Fail').length}</div><div data-metric-label style={{ fontSize: 12, color: 'var(--text-sub)' }}>Failed</div></div>
               </div>
 
               {/* Filters */}
@@ -1428,17 +1428,17 @@ export default function Assets() {
                     fontSize: 12, width: 220, outline: 'none', fontFamily: 'inherit',
                     background: 'var(--fac-surface-2)', transition: 'all 0.15s',
                   }}
-                  onFocus={e => { e.target.style.borderColor = '#C46A35'; e.target.style.background = '#fff'; }}
-                  onBlur={e => { e.target.style.borderColor = '#e2e8f0'; e.target.style.background = '#f8fafc'; }}
+                  onFocus={e => { e.target.style.borderColor = '#C46A34'; e.target.style.background = '#fff'; }}
+                  onBlur={e => { e.target.style.borderColor = '#e0e9ef'; e.target.style.background = '#fbfaf5'; }}
                 />
               </div>
 
               {/* Inspections Table */}
-              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #eef2f6', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: '#fff', borderRadius: 14, border: '1px solid #f3f1ec', overflow: 'hidden', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
                 <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 400px)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Inter","Segoe UI",Arial,sans-serif' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, fontFamily: '"Almarai","Segoe UI",Arial,sans-serif' }}>
                     <thead>
-                      <tr style={{ background: '#C46A35', color: '#fff' }}>
+                      <tr style={{ background: '#C46A34', color: '#fff' }}>
                         {[
                           { key: 'assetName', label: 'Asset' },
                           { key: 'inspector', label: 'Inspector' },
@@ -1466,13 +1466,13 @@ export default function Assets() {
                     <tbody>
                       {inspPageItems.map((i, idx) => (
                         <tr key={i.id} style={{
-                          background: idx % 2 === 0 ? '#fff' : '#fef2f2',
+                          background: idx % 2 === 0 ? '#fff' : '#fef2f0',
                           cursor: 'pointer', transition: 'background 0.12s',
-                          borderBottom: '1px solid #f1f5f9',
+                          borderBottom: '1px solid #f6f4ef',
                         }}
                           onClick={() => setDetailAsset(assets.find(a => a.id === i.assetId) || null)}
-                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fef2f2'}
-                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = idx % 2 === 0 ? '#fff' : '#fef2f2'}
+                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#fef2f0'}
+                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = idx % 2 === 0 ? '#fff' : '#fef2f0'}
                         >
                           <td style={{ padding: '9px 10px', fontWeight: 600, color: 'var(--fac-text)' }}>{i.assetName}</td>
                           <td style={{ padding: '9px 10px', color: 'var(--fac-text-sub)', fontSize: 12 }}>{i.inspector}</td>
@@ -1486,7 +1486,7 @@ export default function Assets() {
                       ))}
                       {filteredInspections.length === 0 && (
                         <tr>
-                          <td colSpan={8} style={{ textAlign: 'center', padding: 40, color: 'var(--fac-text-mute)', fontSize: 13 }}>No inspections found</td>
+                          <td colSpan={8} style={{ textAlign: 'center', padding: 40, color: 'var(--fac-text-mute)', fontSize: 14 }}>No inspections found</td>
                         </tr>
                       )}
                     </tbody>
@@ -1495,13 +1495,13 @@ export default function Assets() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderTop: '1px solid var(--fac-line)', background: '#fff' }}>
                       <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{filteredInspections.length} inspections · Page {inspPage + 1} of {inspTotalPages}</span>
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button onClick={() => setInspPage(p => Math.max(0, p - 1))} disabled={inspPage === 0} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: inspPage === 0 ? '#f3f4f6' : '#fff', color: inspPage === 0 ? '#d1d5db' : '#374151', cursor: inspPage === 0 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>← Prev</button>
+                        <button onClick={() => setInspPage(p => Math.max(0, p - 1))} disabled={inspPage === 0} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: inspPage === 0 ? '#f5f4f0' : '#fff', color: inspPage === 0 ? '#dad7cb' : '#31434E', cursor: inspPage === 0 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>← Prev</button>
                         {[0, 1, 2].map(i => {
                           const p = Math.min(Math.max(0, inspPage - 1) + i, inspTotalPages - 1);
                           if (p < 0 || p >= inspTotalPages || (i > 0 && p <= Math.max(0, inspPage - 1))) return null;
-                          return <button key={p} onClick={() => setInspPage(p)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: p === inspPage ? '#C46A35' : '#fff', color: p === inspPage ? '#fff' : '#374151', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{p + 1}</button>;
+                          return <button key={p} onClick={() => setInspPage(p)} style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: p === inspPage ? '#C46A34' : '#fff', color: p === inspPage ? '#fff' : '#31434E', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>{p + 1}</button>;
                         })}
-                        <button onClick={() => setInspPage(p => Math.min(inspTotalPages - 1, p + 1))} disabled={inspPage >= inspTotalPages - 1} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: inspPage >= inspTotalPages - 1 ? '#f3f4f6' : '#fff', color: inspPage >= inspTotalPages - 1 ? '#d1d5db' : '#374151', cursor: inspPage >= inspTotalPages - 1 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>Next →</button>
+                        <button onClick={() => setInspPage(p => Math.min(inspTotalPages - 1, p + 1))} disabled={inspPage >= inspTotalPages - 1} style={{ padding: '4px 12px', borderRadius: 6, border: '1px solid var(--fac-line)', background: inspPage >= inspTotalPages - 1 ? '#f5f4f0' : '#fff', color: inspPage >= inspTotalPages - 1 ? '#dad7cb' : '#31434E', cursor: inspPage >= inspTotalPages - 1 ? 'default' : 'pointer', fontSize: 12, fontWeight: 600 }}>Next →</button>
                       </div>
                     </div>
                   )}
@@ -1560,10 +1560,10 @@ export default function Assets() {
           {/* ─── CALENDAR ─── */}
           {view === 'calendar' && (
             <CalendarView moduleName="Assets" lsKey="ast_calendar" eventTypes={[
-              { type: 'Purchase', color: '#2E6B4F', icon: '' },
-              { type: 'Inspection', color: '#C46A35', icon: '' },
+              { type: 'Purchase', color: '#1F6E43', icon: '' },
+              { type: 'Inspection', color: '#C46A34', icon: '' },
               { type: 'Maintenance', color: '#005172', icon: '' },
-              { type: 'Transfer', color: '#7A3B15', icon: '' },
+              { type: 'Transfer', color: '#7A3B13', icon: '' },
               { type: 'Request', color: '#A85622', icon: '' },
             ]} />
           )}
@@ -1739,7 +1739,7 @@ export default function Assets() {
                     const qrDataUrl = await generateQRDataURL(getAssetQRUrl(asset.id), 200);
                     const w = window.open('', '_blank');
                     if (!w) return;
-                    w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:2px dashed #005172;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px;color:#1e293b}.id{font-size:14px;color:#005172;font-weight:700;margin-bottom:4}.dept{font-size:12px;color:#6B7280;margin-bottom:2}.cat{font-size:11px;color:#9CA3AF}.logo{font-size:18px;font-weight:800;color:#005172;margin-bottom:8}</style></head><body><div class="label"><div class="logo">FAC</div><img src="${qrDataUrl}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="cat">${asset.cat}</div></div><script>window.print()</script></body></html>`);
+                    w.document.write(`<!DOCTYPE html><html><head><title>QR Label - ${asset.name}</title><style>body{font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fff}.label{text-align:center;padding:24px;border:2px dashed #005172;border-radius:12px;max-width:300px}img{width:200px;height:200px;display:block;margin:0 auto 12px}h2{margin:0 0 4px;font-size:16px;color:#2e2818}.id{font-size:14px;color:#A85622;font-weight:700;margin-bottom:4}.dept{font-size:12px;color:#767266;margin-bottom:2}.cat{font-size:12px;color:#A7A296}.logo{font-size:20px;font-weight:800;color:#4B471A;margin-bottom:8}</style></head><body><div class="label"><div class="logo">FAC</div><img src="${qrDataUrl}" alt="QR"/><h2>${asset.name}</h2><div class="id">${asset.id}</div><div class="dept">${asset.dept || ''}</div><div class="cat">${asset.cat}</div></div><script>window.print()</script></body></html>`);
                     w.document.close();
                   }} style={{ padding: '4px 12px', background: 'var(--fac-primary)', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>Print Label</button>
                 </div>
@@ -1809,7 +1809,7 @@ export default function Assets() {
 
 const inputStyle: React.CSSProperties = {
   width: '100%', padding: '3px 6px', borderRadius: 4, border: '1px solid #ccc',
-  fontSize: 11, fontFamily: 'inherit', textAlign: 'right', boxSizing: 'border-box',
+  fontSize: 12, fontFamily: 'inherit', textAlign: 'right', boxSizing: 'border-box',
 };
 
 /* ─── DETAIL ROW ─── */
@@ -1873,7 +1873,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
     return f;
   }, [filteredAssets, dateFrom, dateTo, minVal, maxValFilter, selCats]);
 
-  const barColors = ['#005172','#A85622','#13262D','#C46A35','#7A3B15','#2E6B4F','#006B97','#C46A35'];
+  const barColors = ['#005172','#A85622','#282313','#C46A34','#7A3B13','#1F6E43','#126B93','#4B471A'];
 
   return (
     <div style={{ padding: 16 }}>
@@ -1881,7 +1881,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '2px solid var(--fac-line)', paddingBottom: 0 }}>
         {([['analytics','Analytics & Charts'],['filter','Advanced Filter'],['export','Export & Bulk']] as const).map(([id,label]) => (
           <button key={id} onClick={() => setActiveTab(id)}
-            style={{ padding: '10px 20px', border: 'none', background: activeTab === id ? '#005172' : 'transparent', color: activeTab === id ? '#fff' : '#6B7280', cursor: 'pointer', fontSize: 13, fontWeight: 600, borderRadius: '8px 8px 0 0', transition: 'all .15s' }}>
+            style={{ padding: '10px 20px', border: 'none', background: activeTab === id ? '#005172' : 'transparent', color: activeTab === id ? '#fff' : '#767266', cursor: 'pointer', fontSize: 14, fontWeight: 600, borderRadius: '8px 8px 0 0', transition: 'all .15s' }}>
             {label}
           </button>
         ))}
@@ -1895,14 +1895,14 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
             {([
               ['Total Assets', assets.length, '#005172'],
               ['Filtered Assets', filteredAssets.length, '#A85622'],
-              ['Total Value', `AED ${(totalValue/1000).toFixed(0)}K`, '#2E6B4F'],
-              ['Total Cost', `AED ${(totalCost/1000).toFixed(0)}K`, '#13262D'],
-              ['Categories', uniqueCats.length, '#006B97'],
-              ['Departments', deptDist.length, '#C46A35'],
+              ['Total Value', `AED ${(totalValue/1000).toFixed(0)}K`, '#1F6E43'],
+              ['Total Cost', `AED ${(totalCost/1000).toFixed(0)}K`, '#282313'],
+              ['Categories', uniqueCats.length, '#126B93'],
+              ['Departments', deptDist.length, '#C46A34'],
             ] as [string, string | number, string][]).map(([lbl, val, color]) => (
               <div data-inner-kpi key={lbl} style={{ background: '#fff', borderRadius: 10, padding: '14px 16px', border: '1px solid var(--fac-line)' }}>
                 <div data-metric-label style={{ fontSize: 12, color: 'var(--fac-text-mute)', fontWeight: 600, marginBottom: 4 }}>{lbl}</div>
-                <div data-metric-value style={{ fontSize: 22, fontWeight: 800, color }}>{val}</div>
+                <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color }}>{val}</div>
               </div>
             ))}
           </div>
@@ -1915,7 +1915,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
                 {catTotals.slice(0, 8).map(([cat, val], i) => (
                   <div key={cat}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                      <span style={{ fontWeight: 600, color: '#374151' }}>{cat}</span>
+                      <span style={{ fontWeight: 600, color: '#31434E' }}>{cat}</span>
                       <span style={{ color: 'var(--fac-text-sub)' }}>AED {(val/1000).toFixed(0)}K</span>
                     </div>
                     <div style={{ height: 8, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
@@ -1933,7 +1933,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
                 {statusDist.map(([status, count]) => (
                   <div key={status}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                      <span style={{ fontWeight: 600, color: '#374151' }}>{status}</span>
+                      <span style={{ fontWeight: 600, color: '#31434E' }}>{status}</span>
                       <span style={{ color: 'var(--fac-text-sub)' }}>{count} ({((count/assets.length)*100).toFixed(0)}%)</span>
                     </div>
                     <div style={{ height: 8, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
@@ -1951,7 +1951,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
                 {condDist.map(([cond, count]) => (
                   <div key={cond}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                      <span style={{ fontWeight: 600, color: '#374151' }}>{cond}</span>
+                      <span style={{ fontWeight: 600, color: '#31434E' }}>{cond}</span>
                       <span style={{ color: 'var(--fac-text-sub)' }}>{count}</span>
                     </div>
                     <div style={{ height: 8, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
@@ -1969,11 +1969,11 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
                 {deptDist.map(([dept, count]) => (
                   <div key={dept}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                      <span style={{ fontWeight: 600, color: '#374151' }}>{dept}</span>
+                      <span style={{ fontWeight: 600, color: '#31434E' }}>{dept}</span>
                       <span style={{ color: 'var(--fac-text-sub)' }}>{count}</span>
                     </div>
                     <div style={{ height: 8, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${(count/assets.length)*100}%`, background: '#13262D', borderRadius: 6 }} />
+                      <div style={{ height: '100%', width: `${(count/assets.length)*100}%`, background: '#282313', borderRadius: 6 }} />
                     </div>
                   </div>
                 ))}
@@ -1986,20 +1986,20 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
       {/* ── Advanced Filter Tab ── */}
       {activeTab === 'filter' && (
         <div style={{ background: '#fff', borderRadius: 10, border: '1px solid var(--fac-line)', padding: 20 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 16px 0', color: 'var(--fac-text)' }}>Advanced Filters</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 16px 0', color: 'var(--fac-text)' }}>Advanced Filters</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 16 }}>
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Purchase Date From</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#31434E', marginBottom: 4 }}>Purchase Date From</label>
               <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
                 style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', fontSize: 12, fontFamily: 'inherit' }} />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Purchase Date To</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#31434E', marginBottom: 4 }}>Purchase Date To</label>
               <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
                 style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', fontSize: 12, fontFamily: 'inherit' }} />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Category</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#31434E', marginBottom: 4 }}>Category</label>
               <select value={selCats[0] || ''} onChange={e => setSelCats(e.target.value ? [e.target.value] : [])}
                 style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', fontSize: 12, fontFamily: 'inherit' }}>
                 <option value="">All Categories</option>
@@ -2007,12 +2007,12 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
               </select>
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Min Value (AED)</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#31434E', marginBottom: 4 }}>Min Value (AED)</label>
               <input type="number" value={minVal} onChange={e => setMinVal(e.target.value)} placeholder="0"
                 style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', fontSize: 12, fontFamily: 'inherit' }} />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 4 }}>Max Value (AED)</label>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#31434E', marginBottom: 4 }}>Max Value (AED)</label>
               <input type="number" value={maxValFilter} onChange={e => setMaxValFilter(e.target.value)} placeholder="999999"
                 style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', fontSize: 12, fontFamily: 'inherit' }} />
             </div>
@@ -2031,22 +2031,22 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
               <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ background: 'var(--fac-surface-2)', position: 'sticky', top: 0 }}>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>ID</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>Name</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>Category</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>Status</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>Value</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#374151', borderBottom: '1px solid var(--fac-line)' }}>Date</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>ID</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>Name</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>Category</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>Status</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>Value</th>
+                    <th style={{ padding: '8px 10px', textAlign: 'left', fontWeight: 600, color: '#31434E', borderBottom: '1px solid var(--fac-line)' }}>Date</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dateFiltered.map(a => (
-                    <tr key={a.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
+                    <tr key={a.id} style={{ borderBottom: '1px solid #f5f4f0' }}>
                       <td style={{ padding: '6px 10px', fontWeight: 600, color: 'var(--fac-primary)' }}>{a.id}</td>
                       <td style={{ padding: '6px 10px', color: 'var(--fac-text)' }}>{a.name}</td>
                       <td style={{ padding: '6px 10px', color: 'var(--fac-text-sub)' }}>{a.cat}</td>
                       <td style={{ padding: '6px 10px' }}>{statusBadge(a.status)}</td>
-                      <td style={{ padding: '6px 10px', color: '#374151' }}>AED {(a.value || 0).toLocaleString()}</td>
+                      <td style={{ padding: '6px 10px', color: '#31434E' }}>AED {(a.value || 0).toLocaleString()}</td>
                       <td style={{ padding: '6px 10px', color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.purchaseDate}</td>
                     </tr>
                   ))}
@@ -2061,15 +2061,15 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
       {activeTab === 'export' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <div style={{ background: '#fff', borderRadius: 10, border: '1px solid var(--fac-line)', padding: 20 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 12px 0', color: 'var(--fac-text)' }}>Export Data</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px 0', color: 'var(--fac-text)' }}>Export Data</h3>
             <p style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 16 }}>Export {filteredAssets.length} filtered assets to CSV format. Includes all fields.</p>
             <button onClick={exportCSV}
-              style={{ padding: '10px 24px', background: 'var(--fac-primary)', color: '#fff', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
+              style={{ padding: '10px 24px', background: 'var(--fac-primary)', color: '#fff', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>
               Export CSV ({filteredAssets.length} assets)
             </button>
           </div>
           <div style={{ background: '#fff', borderRadius: 10, border: '1px solid var(--fac-line)', padding: 20 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 12px 0', color: 'var(--fac-text)' }}>Bulk Status Update</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 12px 0', color: 'var(--fac-text)' }}>Bulk Status Update</h3>
             <p style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 16 }}>Update status for all {filteredAssets.length} filtered assets at once.</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {['Active','In Maintenance','Available','Damaged','Retired'].map(s => (
@@ -2077,7 +2077,7 @@ function AdvancedView({ assets, filteredAssets, catFilter, setCatFilter, onBulkS
                   if (!confirm(`Set all ${filteredAssets.length} filtered assets to "${s}"?`)) return;
                   onBulkStatusUpdate(s, filteredAssets.map(a => a.id));
                 }}
-                  style={{ padding: '7px 14px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#374151' }}>
+                  style={{ padding: '7px 14px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#31434E' }}>
                   {s}
                 </button>
               ))}
@@ -2102,7 +2102,7 @@ function WorkOrdersView({ assets, transactions, history }: {
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#1e293b', color: '#fff' }}>
+            <tr style={{ background: '#2e2818', color: '#fff' }}>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Asset #</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Description</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Category</th>
@@ -2113,12 +2113,12 @@ function WorkOrdersView({ assets, transactions, history }: {
           </thead>
           <tbody>
             {assets.filter(a => a.nextMaint).map((a, i) => (
-              <tr key={a.id} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+              <tr key={a.id} style={{ background: i % 2 === 0 ? '#fff' : '#fbfaf5', borderBottom: '1px solid #f6f4ef' }}>
                 <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)', fontFamily: 'monospace' }}>{a.id}</td>
                 <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--fac-text)' }}>{a.name}</td>
                 <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)' }}>{a.cat}</td>
                 <td style={{ padding: '10px 12px' }}>
-                  <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, background: '#FEF3C7', color: '#92400E' }}>Pending</span>
+                  <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, background: '#FCF4C7', color: '#914103' }}>Pending</span>
                 </td>
                 <td style={{ padding: '10px 12px', color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.nextMaint}</td>
                 <td style={{ padding: '10px 12px' }}>
@@ -2164,27 +2164,27 @@ function WarrantiesView({ assets }: { assets: Asset[] }) {
       {/* ── Mini Dashboard ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
         <div data-inner-kpi onClick={() => setWarrantyFilter('active')} style={{ 
-          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'active' ? '#2E7D32' : '#e5e7eb'}`, 
+          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'active' ? '#1C7D4B' : '#e8e7e3'}`, 
           padding: '12px 16px', cursor: 'pointer', transition: 'all 0.15s',
-          boxShadow: warrantyFilter === 'active' ? '0 2px 8px rgba(46,125,50,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
+          boxShadow: warrantyFilter === 'active' ? '0 2px 8px rgba(28,125,75,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
         }}>
           <div data-metric-label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#E8F5E9', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2E7D32' }}>
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#E6F5EB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#1C7D4B' }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#2E7D32' }}>Active Warranties</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#1C7D4B' }}>Active Warranties</span>
           </div>
           <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: 'var(--fac-text)', lineHeight: 1 }}>{activeWarranties.length}</div>
           <div data-metric-caption style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 2 }}>Currently covered</div>
         </div>
         
         <div data-inner-kpi onClick={() => setWarrantyFilter('expired')} style={{ 
-          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'expired' ? '#A32A22' : '#e5e7eb'}`, 
+          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'expired' ? '#A32A22' : '#e8e7e3'}`, 
           padding: '12px 16px', cursor: 'pointer', transition: 'all 0.15s',
-          boxShadow: warrantyFilter === 'expired' ? '0 2px 8px rgba(184,48,48,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
+          boxShadow: warrantyFilter === 'expired' ? '0 2px 8px rgba(184,49,40,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
         }}>
           <div data-metric-label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#FCE8E8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fac-danger)' }}>
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#FCE8E5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fac-danger)' }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/></svg>
             </div>
             <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-danger)' }}>Expired Warranties</span>
@@ -2194,30 +2194,30 @@ function WarrantiesView({ assets }: { assets: Asset[] }) {
         </div>
         
         <div data-inner-kpi onClick={() => setWarrantyFilter('expiring')} style={{ 
-          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'expiring' ? '#C46A35' : '#e5e7eb'}`, 
+          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'expiring' ? '#C46A34' : '#e8e7e3'}`, 
           padding: '12px 16px', cursor: 'pointer', transition: 'all 0.15s',
-          boxShadow: warrantyFilter === 'expiring' ? '0 2px 8px rgba(234,88,12,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
+          boxShadow: warrantyFilter === 'expiring' ? '0 2px 8px rgba(210,112,51,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
         }}>
           <div data-metric-label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#FEF3C7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#C46A35' }}>
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#FCF4C7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#C46A34' }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#C46A35' }}>Expiring Soon</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#C46A34' }}>Expiring Soon</span>
           </div>
           <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: 'var(--fac-text)', lineHeight: 1 }}>{expiringSoon.length}</div>
           <div data-metric-caption style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 2 }}>Within 30 days</div>
         </div>
         
         <div data-inner-kpi onClick={() => setWarrantyFilter('claims')} style={{ 
-          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'claims' ? '#7A3B15' : '#e5e7eb'}`, 
+          background: '#fff', borderRadius: 10, border: `2px solid ${warrantyFilter === 'claims' ? '#7A3B13' : '#e8e7e3'}`, 
           padding: '12px 16px', cursor: 'pointer', transition: 'all 0.15s',
-          boxShadow: warrantyFilter === 'claims' ? '0 2px 8px rgba(122,59,21,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
+          boxShadow: warrantyFilter === 'claims' ? '0 2px 8px rgba(122,59,19,0.15)' : '0 1px 3px rgba(0,0,0,0.04)'
         }}>
           <div data-metric-label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#F3E3DC', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A3B15' }}>
+            <div style={{ width: 24, height: 24, borderRadius: 6, background: '#F3E3DB', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A3B13' }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" width="14" height="14"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#7A3B15' }}>Warranty Claims</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#7A3B13' }}>Warranty Claims</span>
           </div>
           <div data-metric-value style={{ fontSize: 24, fontWeight: 800, color: 'var(--fac-text)', lineHeight: 1 }}>{pendingClaims}</div>
           <div data-metric-caption style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 2 }}>Pending/in progress</div>
@@ -2234,7 +2234,7 @@ function WarrantiesView({ assets }: { assets: Asset[] }) {
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#1e293b', color: '#fff' }}>
+            <tr style={{ background: '#2e2818', color: '#fff' }}>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Asset #</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Description</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Category</th>
@@ -2247,13 +2247,13 @@ function WarrantiesView({ assets }: { assets: Asset[] }) {
             {filteredWarrantyAssets.map((a, i) => {
               const isExpired = a.warranty && a.warranty < today();
               return (
-                <tr key={a.id} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                <tr key={a.id} style={{ background: i % 2 === 0 ? '#fff' : '#fbfaf5', borderBottom: '1px solid #f6f4ef' }}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)', fontFamily: 'monospace' }}>{a.id}</td>
                   <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--fac-text)' }}>{a.name}</td>
                   <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)' }}>{a.cat}</td>
-                  <td style={{ padding: '10px 12px', color: isExpired ? '#A32A22' : '#374151', fontWeight: 600 }}>{a.warranty}</td>
+                  <td style={{ padding: '10px 12px', color: isExpired ? '#A32A22' : '#31434E', fontWeight: 600 }}>{a.warranty}</td>
                   <td style={{ padding: '10px 12px' }}>
-                    <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, background: isExpired ? '#FEE2E2' : '#D1FAE5', color: isExpired ? '#991B1B' : '#065F46' }}>
+                    <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, fontWeight: 600, background: isExpired ? '#FEE3DE' : '#D5F9E0', color: isExpired ? '#A32A22' : '#005172' }}>
                       {isExpired ? 'Expired' : 'Active'}
                     </span>
                   </td>
@@ -2286,7 +2286,7 @@ function VendorsView({ assets }: { assets: Asset[] }) {
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#1e293b', color: '#fff' }}>
+            <tr style={{ background: '#2e2818', color: '#fff' }}>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Vendor</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Assets Supplied</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Total Value</th>
@@ -2298,10 +2298,10 @@ function VendorsView({ assets }: { assets: Asset[] }) {
               const vendorAssets = assets.filter(a => a.supplier === v);
               const totalValue = vendorAssets.reduce((sum, a) => sum + (a.purchaseCost || 0), 0);
               return (
-                <tr key={v} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                <tr key={v} style={{ background: i % 2 === 0 ? '#fff' : '#fbfaf5', borderBottom: '1px solid #f6f4ef' }}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)' }}>{v}</td>
-                  <td style={{ padding: '10px 12px', color: '#374151', fontWeight: 600 }}>{vendorAssets.length}</td>
-                  <td style={{ padding: '10px 12px', color: '#374151', fontFamily: 'monospace' }}>{formatCurrency(totalValue)}</td>
+                  <td style={{ padding: '10px 12px', color: '#31434E', fontWeight: 600 }}>{vendorAssets.length}</td>
+                  <td style={{ padding: '10px 12px', color: '#31434E', fontFamily: 'monospace' }}>{formatCurrency(totalValue)}</td>
                   <td style={{ padding: '10px 12px' }}>
                     <button style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>View</button>
                   </td>
@@ -2332,7 +2332,7 @@ function TagsView({ assets }: { assets: Asset[] }) {
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
           <thead>
-            <tr style={{ background: '#1e293b', color: '#fff' }}>
+            <tr style={{ background: '#2e2818', color: '#fff' }}>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Tag</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Assets Tagged</th>
               <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12 }}>Categories</th>
@@ -2344,11 +2344,11 @@ function TagsView({ assets }: { assets: Asset[] }) {
               const taggedAssets = assetsByTag(t);
               const categories = [...new Set(taggedAssets.map(a => a.cat))];
               return (
-                <tr key={t} style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
+                <tr key={t} style={{ background: i % 2 === 0 ? '#fff' : '#fbfaf5', borderBottom: '1px solid #f6f4ef' }}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)' }}>
-                    <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 6, fontWeight: 600, fontSize: 12 }}>{t}</span>
+                    <span style={{ background: '#FCF4C7', color: '#914103', padding: '2px 8px', borderRadius: 6, fontWeight: 600, fontSize: 12 }}>{t}</span>
                   </td>
-                  <td style={{ padding: '10px 12px', color: '#374151', fontWeight: 600 }}>{taggedAssets.length}</td>
+                  <td style={{ padding: '10px 12px', color: '#31434E', fontWeight: 600 }}>{taggedAssets.length}</td>
                   <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)' }}>{categories.join(', ')}</td>
                   <td style={{ padding: '10px 12px' }}>
                     <button style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--fac-line)', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>View</button>
@@ -2502,9 +2502,9 @@ function AssetForm({ editAsset, employees, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the asset details, specifications, etc." /></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={notes} onChange={e => setNotes(e.target.value)} /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B13" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B13" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B13" />
           <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">{editAsset ? 'Update' : 'Add Asset'}</Button></div>
         </form>
         )}
@@ -2603,7 +2603,7 @@ function RequestForm({ employees, onSave, onClose }: {
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the reason for request, details, etc." /></div>
 
           <div style={{ borderTop: '1px solid var(--border)', marginTop: 8, paddingTop: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: '#7A3B15', marginBottom: 6 }}>Approval Routing</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#7A3B13', marginBottom: 6 }}>Approval Routing</div>
             <div className="form-group"><label className="form-label">Department Head (Reviewer) *</label>
               <select className="form-select" value={deptHead} onChange={e => setDeptHead(e.target.value)} required>
                 <option value="">Select</option>
@@ -2621,9 +2621,9 @@ function RequestForm({ employees, onSave, onClose }: {
             </div>
           </div>
 
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B13" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B13" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B13" />
           <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Submit Request</Button></div>
         </form>
         )}
@@ -2690,9 +2690,9 @@ function InspectionForm({ assets, editAssetId, onSave, onClose }: {
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Additional inspection details" /></div>
           <div className="form-group"><label className="form-label">Action Taken</label><input className="form-input" value={action} onChange={e => setAction(e.target.value)} placeholder="e.g. Return to inventory, Schedule repair" /></div>
           <div className="form-group"><label className="form-label">Next Inspection Date</label><input className="form-input" type="date" value={nextInspection} onChange={e => setNextInspection(e.target.value)} /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B13" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B13" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B13" />
           <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Save Inspection</Button></div>
         </form>
         )}
@@ -2768,9 +2768,9 @@ function MovementForm({ assets, editAssetId, onSave, onClose }: {
           </div>
           <div className="form-group"><label className="form-label">Notes</label><input className="form-input" value={notes} onChange={e => setNotes(e.target.value)} /></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe the movement details" /></div>
-          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B15" />
-          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B15" />
-          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B15" />
+          <FileUpload files={files} setFiles={(fn) => setFiles(typeof fn === 'function' ? fn(files) : fn)} color="#7A3B13" />
+          <FileUpload files={filesB} setFiles={(fn) => setFilesB(typeof fn === 'function' ? fn(filesB) : fn)} color="#7A3B13" />
+          <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#7A3B13" />
           <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Record</Button></div>
         </form>
         )}

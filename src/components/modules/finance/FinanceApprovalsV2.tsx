@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { openOutOfOffice } from '@/lib/approval-ui';
 import { useERP } from '@/context/ERPContext';
 import { useFinanceWorkflow } from '@/lib/use-finance-workflow';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
@@ -108,8 +109,8 @@ const waited = (since: string) => {
   const h = hoursSince(since);
   if (!Number.isFinite(h) || h < 0) return '—';
   if (h < 1) return 'Just now';
-  if (h < 24) return `${Math.round(h)} h`;
-  return `${Math.floor(h / 24)} d ${Math.round(h % 24)} h`;
+  if (h < 24) return `${Math.round(h)}\u200Bh`;
+  return `${Math.floor(h / 24)}\u200Bd ${Math.round(h % 24)}\u200Bh`;
 };
 
 const budgetCheck = (r: FinReq) => {
@@ -236,7 +237,7 @@ export default function FinanceApprovalsV2() {
         { label: 'Waiting on me', value: String(waiting.length), note: 'Your own', tone: 'at', icon: 'checks', tab: 'Waiting' },
         { label: 'Covering', value: '0', note: 'No delegation set', tone: 'in', icon: 'users', tab: 'Covering' },
         { label: 'With a warning', value: String(warnings.length), note: 'Check before approving', tone: 'cr', icon: 'alert' },
-        { label: 'Over 3 days', value: String(overdue.length), note: 'Reminded or escalated', tone: 'cr', icon: 'clock' },
+        { label: 'Over 3\u200Bdays', value: String(overdue.length), note: 'Reminded or escalated', tone: 'cr', icon: 'clock' },
         {
           label: 'Value waiting',
           value: money(waiting.reduce((s, r) => s + r.amount, 0)),
@@ -272,7 +273,7 @@ export default function FinanceApprovalsV2() {
       {
         label: 'Out of office',
         icon: 'cal',
-        disabledReason: 'Delegation is not stored yet. Ask the ERP administrator to add it.',
+        run: () => openOutOfOffice(),
       },
     ],
     history: r => r.history.map(h => ({ title: h.action, meta: `${h.userName || 'System'} · ${h.date}${h.details ? ' · ' + h.details : ''}` })),

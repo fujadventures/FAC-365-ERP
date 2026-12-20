@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function FinanceView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -36,13 +37,19 @@ export default function FinanceView({ datasets }: { datasets: Sh.TrainingDataset
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Finance & Invoices</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Finance & Invoices</h2>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <span>Collected: <strong>{Sh.formatMoney(totalRevenue)}</strong></span>
           <span>Outstanding: <strong>{Sh.formatMoney(outstanding)}</strong></span>
           <button className="btn btn-primary" onClick={() => setModal(true)}>+ New Invoice</button>
         </div>
       </Sh.Toolbar>
+      <PageSummary label="Finance summary" items={(() => { const i = datasets.invoices.rows; const overdue = i.filter((x: any) => n0(x.outstanding) > 0 && isPast(x.dueDate)); return [
+  { label: 'Invoiced', value: aedShort(sum(i, (x: any) => n0(x.amount))), caption: `${i.length} invoices` },
+  { label: 'Collected', value: aedShort(sum(i, (x: any) => n0(x.paid))), caption: 'Paid so far' },
+  { label: 'Outstanding', value: aedShort(sum(i, (x: any) => n0(x.outstanding))), caption: `${count(i, (x: any) => n0(x.outstanding) > 0)} invoices open` },
+  { label: 'Overdue', value: aedShort(sum(overdue, (x: any) => n0(x.outstanding))), caption: `${overdue.length} past the due date`, tone: overdue.length ? 'crit' : 'ok' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={invoices.rows}
         ariaLabel="Training invoices"

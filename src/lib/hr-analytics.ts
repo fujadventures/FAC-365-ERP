@@ -1,6 +1,6 @@
 import { punchesOf } from '@/lib/attendance';
 import type {AttendanceRecord,Employee,LeaveRequest,Candidate,PerformanceReview,MonthlyPayroll} from '@/types';
-export const HR_ATTENDANCE_SERIES=[{key:'Present',color:'#005172'},{key:'Late',color:'#c4812e'},{key:'Absent',color:'#bf5149'},{key:'Half Day',color:'#8791bf'}] as const;
+export const HR_ATTENDANCE_SERIES=[{key:'Present',color:'#005172'},{key:'Late',color:'#ce7846'},{key:'Absent',color:'#bf5146'},{key:'Half Day',color:'#699bb8'}] as const;
 export function monthWindow(month:string,today:string){const [year,m]=month.split('-').map(Number);const end=new Date(Date.UTC(year,m,0)).toISOString().slice(0,10);return {from:month+'-01',to:month===today.slice(0,7)?today:end}}
 export function calendarDays(end:string,length:number){return Array.from({length},(_,i)=>{const d=new Date(end+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(length-1-i));return d.toISOString().slice(0,10)})}
 export function uniqueAttendance(rows:readonly AttendanceRecord[]){const unique=new Map<string,AttendanceRecord>();for(const row of rows)unique.set(row.empId+'|'+row.date,row);return [...unique.values()]}

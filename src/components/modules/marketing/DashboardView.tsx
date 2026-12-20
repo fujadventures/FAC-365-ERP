@@ -275,7 +275,7 @@ export default function DashboardView({ m, navigation }: { m: Ctx; navigation: R
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {awaitingApproval.slice(0, 7).map((a, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12 }}>
-                      <span style={{ fontWeight: 600, color: '#334155' }}>{a.title}</span>
+                      <span style={{ fontWeight: 600, color: '#2B4452' }}>{a.title}</span>
                       <span style={{ color: 'var(--fac-text-mute)', fontSize: 12 }}>{a.ref} · by {a.by || '—'}</span>
                     </div>
                   ))}
@@ -286,7 +286,7 @@ export default function DashboardView({ m, navigation }: { m: Ctx; navigation: R
               <Panel title="Budget Threshold Alerts">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {alerts.sort((a, b) => b.t - a.t).map(a => (
-                    <div key={a.t} onClick={() => m.go('budget')} style={{ cursor: 'pointer', fontSize: 12, padding: '6px 8px', borderRadius: 6, background: util >= tBg(a.t) ? '#FEF2F2' : '#FFFBEB', border: `1px solid ${util >= tBg(a.t) ? '#FECACA' : '#FDE68A'}`, color: util >= tBg(a.t) ? '#B91C1C' : '#92400E' }}>
+                    <div key={a.t} onClick={() => m.go('budget')} style={{ cursor: 'pointer', fontSize: 12, padding: '6px 8px', borderRadius: 6, background: util >= tBg(a.t) ? '#FEF2F0' : '#FEFBEB', border: `1px solid ${util >= tBg(a.t) ? '#FECBC3' : '#FEE1BB'}`, color: util >= tBg(a.t) ? '#B6241E' : '#914103' }}>
                       ⚠ {a.msg}
                     </div>
                   ))}
@@ -298,7 +298,7 @@ export default function DashboardView({ m, navigation }: { m: Ctx; navigation: R
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {upcoming.map(c => (
                     <div key={c.id} style={{ fontSize: 12 }}>
-                      <div style={{ fontWeight: 600, color: '#334155' }}>{c.name}</div>
+                      <div style={{ fontWeight: 600, color: '#2B4452' }}>{c.name}</div>
                       <div style={{ color: 'var(--fac-text-mute)', fontSize: 12 }}>starts {fmtDate(c.startDate)} · {c.owner || 'Unassigned'}</div>
                     </div>
                   ))}
@@ -318,7 +318,7 @@ function tBg(t: number) { return t >= 100 ? 100 : t >= 90 ? 90 : t >= 75 ? 75 : 
 function ProgressBarPct({ pct }: { pct: number }) {
   return (
     <div style={{ height: 7, background: 'var(--fac-surface-2)', borderRadius: 6, overflow: 'hidden' }}>
-      <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#B91C1C' : pct > 75 ? '#B45309' : '#005172', borderRadius: 6 }} />
+      <div style={{ height: '100%', width: `${pct}%`, background: pct > 90 ? '#B6241E' : pct > 75 ? '#A85622' : '#005172', borderRadius: 6 }} />
     </div>
   );
 }

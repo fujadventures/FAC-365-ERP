@@ -3,6 +3,7 @@
  * Submitted → Under Review → Approved/Rejected → Assigned → In Progress →
  * Completed, comments, attachments, activity log and convert-to-campaign.
  */
+import { PageSummary, type SummaryItem, count, withinDays, isPast } from '@/components/ui/PageSummary';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
@@ -173,7 +174,7 @@ export default function RequestsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Requests</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Requests</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Requests · {listing.length} requests</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -181,6 +182,18 @@ export default function RequestsView({ m }: { m: Ctx }) {
           <button className="btn-primary btn-sm" onClick={openCreate}>+ New Marketing Request</button>
         </div>
       </div>
+
+      <PageSummary label="Marketing requests summary" items={(() => {
+        const r = m.requests;
+        const open = r.filter(x => !/completed|delivered|rejected|cancel|closed/i.test(String(x.status)));
+        return [
+          { label: 'Open requests', value: open.length, caption: `${r.length} received in total` },
+          { label: 'Not assigned', value: count(open, x => !x.assignedTo), caption: 'Waiting for an owner', tone: count(open, x => !x.assignedTo) ? 'warn' : 'ok' },
+          { label: 'Due in 7 days', value: count(open, x => withinDays(x.requiredDate, 7)), caption: 'By the required date' },
+          { label: 'Overdue', value: count(open, x => isPast(x.requiredDate)), caption: 'Past the required date', tone: count(open, x => isPast(x.requiredDate)) ? 'crit' : 'ok' },
+          { label: 'Urgent or high', value: count(open, x => x.priority === 'Urgent' || x.priority === 'High'), caption: 'Open with high priority' },
+        ] as SummaryItem[];
+      })()} />
 
       {/* Toolbar */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
@@ -190,7 +203,7 @@ export default function RequestsView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
         {listing.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Request ID', 'Title', 'Type', 'Requester', 'Priority', 'Required Date', 'Assigned', 'Status', 'Est. Budget', 'Actions'].map(h => (
@@ -198,10 +211,10 @@ export default function RequestsView({ m }: { m: Ctx }) {
             ))}</tr></thead>
             <tbody>
               {listing.map(r => (
-                <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={r.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{r.id}</span></td>
                   <td style={td()}>
-                    <span onClick={() => setDetailId(r.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{r.title}</span>
+                    <span onClick={() => setDetailId(r.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{r.title}</span>
                     {isOverdue(r.requiredDate) && !['Completed', 'Rejected'].includes(r.status) && <span style={{ marginLeft: 6 }}><Badge status="Overdue" /></span>}
                   </td>
                   <td style={td()}>{r.type}</td>
@@ -275,12 +288,12 @@ export default function RequestsView({ m }: { m: Ctx }) {
             <button className="btn-ghost btn-sm" onClick={() => { setDetailId(null); openEdit(detail); }}>Edit</button>
           </>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EBF2F6', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <Badge status={detail.priority} />
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Type: <b>{detail.type}</b></span>
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Requester: <b>{detail.requester || '—'}</b> ({detail.dept})</span>
-            <span style={{ fontSize: 12, color: isOverdue(detail.requiredDate) ? '#B91C1C' : '#475569' }}>Due {fmtDate(detail.requiredDate)}{isOverdue(detail.requiredDate) && !['Completed', 'Rejected'].includes(detail.status) ? ' · overdue' : ''}</span>
+            <span style={{ fontSize: 12, color: isOverdue(detail.requiredDate) ? '#B6241E' : '#405866' }}>Due {fmtDate(detail.requiredDate)}{isOverdue(detail.requiredDate) && !['Completed', 'Rejected'].includes(detail.status) ? ' · overdue' : ''}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <Fieldk label="Business Purpose"><p style={{ fontSize: 12, color: 'var(--fac-text-sub)', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.purpose || '—'}</p></Fieldk>

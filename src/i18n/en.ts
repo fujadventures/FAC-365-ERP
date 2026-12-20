@@ -103,7 +103,7 @@ const en: Record<string, string> = {
   'nav.photographers': 'Photographers',
   'nav.kpi': 'KPI',
   'nav.workReport': 'Work Report',
-  'nav.planner': 'Planner',
+  'nav.planner': 'My Tasks & Daily Work',
 
   // Destination Management
   'dest.title': 'Destination Management',

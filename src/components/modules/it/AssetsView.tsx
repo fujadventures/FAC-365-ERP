@@ -74,12 +74,14 @@ function RegisterSection(): React.ReactElement {
         </div>
         <button className="btn-sm" onClick={() => it.exportCsv('it-assets', sorted, a => ({
           Asset: a.id, Name: a.name, Department: a.dept || '', Category: a.cat, Manufacturer: a.manufacturer || '', Model: a.model || '',
-          Serial: a.serialNo || '', AssignedTo: a.assignedEmp || a.assignedTo || '', Status: a.status,
+          Serial: a.serialNo || '', AssignedTo: a.assignedTo || '', Status: a.status,
           Condition: a.condition || '', Purchase: a.purchaseDate || '', WarrantyEnd: a.warrantyEnd || '', Value: a.purchaseCost || 0,
         }))}>⇩ Export</button>
       </div>
 
-      <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        {/* Column widths: the asset name gets the room, short codes stay narrow, the row button always fits. */}
+        <colgroup><col style={{ width: '20%' }} /><col style={{ width: '12%' }} /><col style={{ width: '10%' }} /><col style={{ width: '11%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '8%' }} /><col style={{ width: '9%' }} /><col style={{ width: '9%' }} />{it.isItAdmin && <col style={{ width: 72 }} />}</colgroup>
         <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
           <th style={thStyle}>Asset</th><th style={thStyle}>Department</th><th style={thStyle}>Category</th><th style={thStyle}>Model</th>
           <th style={thStyle}>Serial</th><th style={thStyle}>Assigned To</th><th style={{ ...thStyle, textAlign: 'center' }}>Status</th>
@@ -89,18 +91,18 @@ function RegisterSection(): React.ReactElement {
           const wd = a.warrantyEnd ? daysUntil(a.warrantyEnd) : null;
           return (
             <tr key={a.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ ...tdStyle, fontWeight: 600 }}>{a.name}{a.assetTag && <div>{a.assetTag}</div>}</td>
+              <td style={{ ...tdStyle, fontWeight: 600, overflowWrap: 'anywhere' }}>{a.name}{a.assetTag && <div>{a.assetTag}</div>}</td>
               <td style={tdStyle}>{a.dept || '—'}</td>
               <td style={tdStyle}>{a.cat}</td>
               <td style={tdStyle}>{a.manufacturer || ''} {a.model || ''}</td>
               <td style={{ ...tdStyle, fontSize: 12 }}>{a.serialNo || '—'}</td>
-              <td style={tdStyle}>{a.assignedEmp || a.assignedTo || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
+              <td style={tdStyle}>{a.assignedTo || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={a.status} /></td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: wd !== null && wd < 0 ? '#A32A22' : wd !== null && wd <= 60 ? '#B45309' : undefined }}>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: wd !== null && wd < 0 ? '#A32A22' : wd !== null && wd <= 60 ? '#A85622' : undefined }}>
                 {a.warrantyEnd || '—'}{wd !== null && wd >= 0 && wd <= 60 ? ` (${wd}d)` : ''}
               </td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: a.nextMaint && (daysUntil(a.nextMaint) || 0) < 0 ? '#A32A22' : undefined }}>{a.nextMaint || '—'}</td>
-              {it.isItAdmin && <td style={tdStyle}><button className="btn-sm" onClick={() => setEditingId(a.id)}>Edit IT details</button></td>}
+              {it.isItAdmin && <td style={tdStyle}><button className="btn-sm" aria-label={`Edit IT details for ${a.name}`} title="Edit IT details" onClick={() => setEditingId(a.id)}>Edit</button></td>}
             </tr>
           );
         })}</tbody>
@@ -161,7 +163,7 @@ function LicenceSection(): React.ReactElement {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
         <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
-          {expiring.length > 0 && <span style={{ color: '#B45309' }}>⚠ {expiring.length} licence(s) renew within 30 days. </span>}
+          {expiring.length > 0 && <span style={{ color: '#A85622' }}>⚠ {expiring.length} licence(s) renew within 30 days. </span>}
           {overAllocated.length > 0 && <span style={{ color: 'var(--fac-danger)' }}>⚠ {overAllocated.length} over-allocated. </span>}
           {expiring.length === 0 && overAllocated.length === 0 && <span>No licence alerts.</span>}
           {' '}Compliance is verified from recorded seats only — entitlement data from vendors is required for a full compliance statement.
@@ -189,11 +191,11 @@ function LicenceSection(): React.ReactElement {
                 ) : l.qtyAllocated}
                 <span style={{ color: 'var(--text-sub)' }}> / {l.qtyPurchased}</span>
               </td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: l.qtyAllocated > l.qtyPurchased ? '#A32A22' : '#2E6B4F' }}>
+              <td style={{ ...tdStyle, textAlign: 'center', color: l.qtyAllocated > l.qtyPurchased ? '#A32A22' : '#1F6E43' }}>
                 {Math.max(0, l.qtyPurchased - l.qtyAllocated)}
               </td>
               <td style={tdStyle}>{l.vendor || '—'}{l.contractRef ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{l.contractRef}</div> : null}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: rd !== null && rd <= 30 ? '#B45309' : undefined }}>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: rd !== null && rd <= 30 ? '#A85622' : undefined }}>
                 {l.renewalDate || '—'}{rd !== null && rd >= 0 && rd <= 30 ? ` (${rd}d)` : ''}
               </td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>{l.subscriptionCost ? formatMoney(l.subscriptionCost) : '—'}</td>

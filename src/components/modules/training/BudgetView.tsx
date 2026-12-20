@@ -30,7 +30,7 @@ export default function BudgetView({ datasets }: { datasets: Sh.TrainingDatasets
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Budget & Expenses</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Budget & Expenses</h2>
         <button className="btn btn-outline" onClick={() => setBModal(true)}>+ Budget</button>
         <button className="btn btn-primary" onClick={() => setEModal(true)}>+ Expense</button>
       </Sh.Toolbar>

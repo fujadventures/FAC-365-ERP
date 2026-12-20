@@ -10,6 +10,6 @@ export async function generateQRDataURL(text: string, size = 200): Promise<strin
   return QRCode.toDataURL(text, {
     width: size,
     margin: 1,
-    color: { dark: '#1a1a2e', light: '#ffffff' },
+    color: { dark: '#221c0c', light: '#ffffff' },
   });
 }

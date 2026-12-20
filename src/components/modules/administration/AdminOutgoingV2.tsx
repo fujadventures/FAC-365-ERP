@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
+import { openOutOfOffice } from '@/lib/approval-ui';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
@@ -34,7 +35,7 @@ function waitingText(l: AdvancedLetter): string {
   if (!ACTIVE.includes(stageOf(l))) return '—';
   const h = hoursWaiting(l);
   const d = Math.floor(h / 24);
-  const base = d ? `${d} d ${h % 24} h` : `${h} h`;
+  const base = d ? `${d} d ${h % 24}h` : `${h} h`;
   const share = h / limitHours(l);
   if (share >= 1) return `${base} · escalated`;
   if (share >= 0.4) return `${base} · reminded`;
@@ -125,7 +126,7 @@ export default function AdminOutgoingV2({
     extraButtons: [
       { label: 'Templates', icon: 'file', run: onNew },
       { label: 'Sign with UAE PASS', icon: 'shield', disabledReason: 'Needs a UAE PASS service-provider account for FAC' },
-      { label: 'Out of office', icon: 'users', disabledReason: 'Comes with company-wide delegation (Organization)' },
+      { label: 'Out of office', icon: 'users', run: () => openOutOfOffice() },
     ],
     flow: ['Draft', 'Review', 'Signature', 'Dispatch', 'Sent'],
     actions: [

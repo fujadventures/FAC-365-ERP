@@ -1,5 +1,6 @@
 'use client';
 import React, { useMemo, useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 type StoredFile = { name: string; size: number; type: string; data: string };
@@ -219,11 +220,17 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Digital Logbook</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Digital Logbook</h2>
         <span className="badge badge-amber">{pending} awaiting review</span>
         <span className="badge badge-green">{approvedHours} approved hours</span>
         <button className="btn btn-primary" onClick={openAdd}>+ New Entry</button>
       </Sh.Toolbar>
+      <PageSummary label="Logbook summary" items={(() => { const l = datasets.logbook.rows; return [
+  { label: 'Entries', value: l.length, caption: `${count(l, (x: any) => inMonth(x.activityDate))} this month` },
+  { label: 'Awaiting review', value: count(l, (x: any) => /submitted|in review/i.test(String(x.status))), caption: 'Trainer to approve', tone: count(l, (x: any) => /submitted|in review/i.test(String(x.status))) ? 'warn' : undefined },
+  { label: 'Approved hours', value: sum(l, (x: any) => n0(x.approvedHours)), caption: 'Count towards qualification' },
+  { label: 'Changes requested', value: count(l, (x: any) => x.status === 'Changes Requested'), caption: 'Back with the learner' },
+] as SummaryItem[]; })()} />
 
       <Sh.Toolbar>
         <select className="form-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} style={{ width: 160 }}>
@@ -241,7 +248,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
       </Sh.Toolbar>
 
       {error && (
-        <div style={{ background: 'rgba(197,48,48,0.06)', border: '1px solid rgba(197,48,48,0.2)', color: '#9B2C2C', borderRadius: 10, padding: '7px 10px', fontSize: 12, marginBottom: 10 }}>
+        <div style={{ background: 'rgba(196,51,42,0.06)', border: '1px solid rgba(196,51,42,0.2)', color: '#A32A22', borderRadius: 10, padding: '7px 10px', fontSize: 12, marginBottom: 10 }}>
           {error}
         </div>
       )}
@@ -363,7 +370,7 @@ export default function LogbookView({ datasets }: { datasets: Sh.TrainingDataset
                   <div key={`${file.name}-${index}`} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, background: 'rgba(0,81,114,0.05)', border: '1px solid rgba(0,81,114,0.12)', borderRadius: 6, padding: '4px 8px' }}>
                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</span>
                     <span style={{ color: 'var(--text-sub)' }}>{fmtSize(file.size)}</span>
-                    <button type="button" onClick={() => setFiles(prev => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', color: 'var(--fac-danger)', cursor: 'pointer', fontSize: 13 }}>✕</button>
+                    <button type="button" onClick={() => setFiles(prev => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', color: 'var(--fac-danger)', cursor: 'pointer', fontSize: 14 }}>✕</button>
                   </div>
                 ))}
               </div>

@@ -93,13 +93,13 @@ export default function SurveyPlayer() {
 
   const renderQuestion = (q: SurveyQuestion, idx: number) => {
     const styleBase: React.CSSProperties = {
-      width: '100%', padding: '10px 14px', borderRadius: 10, border: `1.5px solid #e5e7eb`,
+      width: '100%', padding: '10px 14px', borderRadius: 10, border: `1.5px solid #e8e7e3`,
       fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', background: '#fff',
     };
     const val = answers[q.id];
     const label = (showNum: boolean) => (
       <>
-        <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--fac-text)' }}>{showNum ? `${idx + 1}. ` : ''}{q.text || 'Untitled question'}</span>
+        <span style={{ fontWeight: 700, fontSize: 16, color: 'var(--fac-text)' }}>{showNum ? `${idx + 1}. ` : ''}{q.text || 'Untitled question'}</span>
         {q.required && <span style={{ color: 'var(--fac-danger)' }}> *</span>}
         {q.description && <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 3, fontWeight: 400 }}>{q.description}</div>}
       </>
@@ -108,11 +108,11 @@ export default function SurveyPlayer() {
 
     switch (q.type) {
       case 'section':
-        return <div style={{ margin: '18px 0', padding: '14px 18px', background: theme + '0a', borderRadius: 10, borderLeft: `4px solid ${theme}` }}><div style={{ fontWeight: 800, fontSize: 16, color: 'var(--fac-text)' }}>📑 {q.text}</div>{q.description && <div style={{ fontSize: 13, color: 'var(--fac-text-sub)', marginTop: 4 }}>{q.description}</div>}</div>;
+        return <div style={{ margin: '18px 0', padding: '14px 18px', background: theme + '0a', borderRadius: 10, borderLeft: `4px solid ${theme}` }}><div style={{ fontWeight: 800, fontSize: 16, color: 'var(--fac-text)' }}>📑 {q.text}</div>{q.description && <div style={{ fontSize: 14, color: 'var(--fac-text-sub)', marginTop: 4 }}>{q.description}</div>}</div>;
       case 'heading':
-        return <h3 style={{ margin: '16px 0 6px', fontSize: 18, fontWeight: 800, color: 'var(--fac-text)' }}>{q.text}</h3>;
+        return <h3 style={{ margin: '16px 0 6px', fontSize: 20, fontWeight: 800, color: 'var(--fac-text)' }}>{q.text}</h3>;
       case 'information_text':
-        return <div style={{ padding: '12px 16px', background: 'var(--fac-surface-2)', borderRadius: 10, fontSize: 13, color: '#374151', margin: '6px 0' }}>ℹ️ {q.text}</div>;
+        return <div style={{ padding: '12px 16px', background: 'var(--fac-surface-2)', borderRadius: 10, fontSize: 14, color: '#31434E', margin: '6px 0' }}>ℹ️ {q.text}</div>;
       case 'long_text':
         return <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div><textarea rows={3} value={typeof val === 'string' ? val : ''} placeholder={q.placeholder || 'Write your answer...'} onChange={e => set(q.id, e.target.value)} style={styleBase} /></div>;
       case 'single_choice':
@@ -146,7 +146,7 @@ export default function SurveyPlayer() {
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {Array.from({ length: 11 }, (_, n) => n).map(n => (
-                <button key={n} type="button" onClick={() => set(q.id, n)} style={{ width: 40, height: 40, borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === n ? theme : '#fff', color: val === n ? '#fff' : '#111827', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{n}</button>
+                <button key={n} type="button" onClick={() => set(q.id, n)} style={{ width: 40, height: 40, borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === n ? theme : '#fff', color: val === n ? '#fff' : '#1D1808', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{n}</button>
               ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 4 }}><span>Not likely</span><span>Very likely</span></div>
@@ -158,7 +158,7 @@ export default function SurveyPlayer() {
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {Array.from({ length: max - min + 1 }, (_, i) => min + i).map(n => (
-                <button key={n} type="button" onClick={() => set(q.id, n)} style={{ minWidth: 40, height: 40, padding: '0 8px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === n ? theme : '#fff', color: val === n ? '#fff' : '#111827', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{n}</button>
+                <button key={n} type="button" onClick={() => set(q.id, n)} style={{ minWidth: 40, height: 40, padding: '0 8px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === n ? theme : '#fff', color: val === n ? '#fff' : '#1D1808', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{n}</button>
               ))}
             </div>
           </div>
@@ -176,14 +176,14 @@ export default function SurveyPlayer() {
         return (
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div><div style={{ display: 'flex', gap: 8 }}>
             {(q.emojiOptions.length ? q.emojiOptions : ['😞', '😕', '😐', '🙂', '😍']).map((em, i) => (
-              <button key={i} type="button" onClick={() => set(q.id, i)} style={{ fontSize: 30, padding: '8px', borderRadius: 10, border: '2px solid ' + (val === i ? theme : '#e5e7eb'), background: val === i ? theme + '0f' : '#fff', cursor: 'pointer' }}>{em}</button>
+              <button key={i} type="button" onClick={() => set(q.id, i)} style={{ fontSize: 28, padding: '8px', borderRadius: 10, border: '2px solid ' + (val === i ? theme : '#e8e7e3'), background: val === i ? theme + '0f' : '#fff', cursor: 'pointer' }}>{em}</button>
             ))}
           </div></div>
         );
       case 'yes_no':
         return (
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div><div style={{ display: 'flex', gap: 10 }}>
-            {['Yes', 'No'].map(o => <button key={o} type="button" onClick={() => set(q.id, o)} style={{ padding: '8px 28px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === o ? theme : '#fff', color: val === o ? '#fff' : '#111827', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{o}</button>)}
+            {['Yes', 'No'].map(o => <button key={o} type="button" onClick={() => set(q.id, o)} style={{ padding: '8px 28px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === o ? theme : '#fff', color: val === o ? '#fff' : '#1D1808', fontWeight: 700, cursor: 'pointer', fontSize: 14 }}>{o}</button>)}
           </div></div>
         );
       case 'likert': {
@@ -192,7 +192,7 @@ export default function SurveyPlayer() {
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {scale.map((pt, i) => (
-                <button key={i} type="button" onClick={() => set(q.id, i + 1)} style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === i + 1 ? theme : '#fff', color: val === i + 1 ? '#fff' : '#111827', fontWeight: 600, cursor: 'pointer', fontSize: 12 }}>{pt}</button>
+                <button key={i} type="button" onClick={() => set(q.id, i + 1)} style={{ padding: '6px 10px', borderRadius: 10, border: '1.5px solid var(--fac-line)', background: val === i + 1 ? theme : '#fff', color: val === i + 1 ? '#fff' : '#1D1808', fontWeight: 600, cursor: 'pointer', fontSize: 12 }}>{pt}</button>
               ))}
             </div>
           </div>
@@ -205,10 +205,10 @@ export default function SurveyPlayer() {
         return (
           <div><div style={{ marginBottom: 6 }}>{label(showNum)}</div>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 13 }}>
-                <thead><tr style={{ background: 'var(--fac-surface-2)' }}><th style={{ padding: 8, textAlign: 'left', color: 'var(--fac-text-sub)' }}></th>{cols.map((c, ci) => <th key={ci} style={{ padding: 8, fontWeight: 700, color: '#374151' }}>{c}</th>)}</tr></thead>
+              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: 14 }}>
+                <thead><tr style={{ background: 'var(--fac-surface-2)' }}><th style={{ padding: 8, textAlign: 'left', color: 'var(--fac-text-sub)' }}></th>{cols.map((c, ci) => <th key={ci} style={{ padding: 8, fontWeight: 700, color: '#31434E' }}>{c}</th>)}</tr></thead>
                 <tbody>{rows.map((r, ri) => (
-                  <tr key={ri} style={{ borderTop: '1px solid #F3F4F6' }}>
+                  <tr key={ri} style={{ borderTop: '1px solid #F5F4F0' }}>
                     <td style={{ padding: 8, fontWeight: 600 }}>{r}</td>
                     {cols.map((c, ci) => (
                       <td key={ci} style={{ padding: 8, textAlign: 'center' }}>
@@ -335,7 +335,7 @@ export default function SurveyPlayer() {
   if (notFound) return (
     <div style={{ maxWidth: 560, margin: '60px auto', padding: 40, textAlign: 'center', fontFamily: 'system-ui' }}>
       <div style={{ fontSize: 48, marginBottom: 16 }}>🔍</div>
-      <h1 style={{ fontSize: 22, color: 'var(--fac-danger)', fontWeight: 700, marginBottom: 8 }}>Survey Not Found</h1>
+      <h1 style={{ fontSize: 24, color: 'var(--fac-danger)', fontWeight: 700, marginBottom: 8 }}>Survey Not Found</h1>
       <p style={{ fontSize: 14, color: '#666', marginBottom: 24 }}>This survey does not exist or is no longer accepting responses.</p>
       <Link href="/" style={{ padding: '10px 24px', background: 'var(--fac-primary)', color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>Go to Fujairah Adventures</Link>
     </div>
@@ -344,7 +344,7 @@ export default function SurveyPlayer() {
   if (!survey) return (
     <div style={{ maxWidth: 560, margin: '60px auto', padding: 40, textAlign: 'center', fontFamily: 'system-ui' }}>
       <div style={{ fontSize: 48, marginBottom: 16 }}>⏳</div>
-      <h1 style={{ fontSize: 22, color: 'var(--fac-primary)', fontWeight: 700 }}>Loading Survey...</h1>
+      <h1 style={{ fontSize: 24, color: 'var(--fac-primary)', fontWeight: 700 }}>Loading Survey...</h1>
     </div>
   );
 
@@ -355,8 +355,8 @@ export default function SurveyPlayer() {
       <div style={{ maxWidth: 620, margin: '60px auto', padding: 40, textAlign: 'center', fontFamily: 'system-ui' }}>
         <div style={{ fontSize: 64, marginBottom: 16 }}>✅</div>
         <h1 style={{ fontSize: 24, color: theme, fontWeight: 800, marginBottom: 8 }}>Thank You!</h1>
-        <p style={{ fontSize: 15, color: '#374151', marginBottom: 8 }}>{message}</p>
-        {tp?.enabled && tp?.showResponseNumber && <p style={{ fontSize: 13, color: 'var(--fac-text-sub)' }}>Your response number is <strong style={{ color: theme }}>#{submitted.no}</strong></p>}
+        <p style={{ fontSize: 16, color: '#31434E', marginBottom: 8 }}>{message}</p>
+        {tp?.enabled && tp?.showResponseNumber && <p style={{ fontSize: 14, color: 'var(--fac-text-sub)' }}>Your response number is <strong style={{ color: theme }}>#{submitted.no}</strong></p>}
         <div style={{ marginTop: 24 }}>
           <Link href="/" style={{ padding: '10px 24px', background: theme, color: '#fff', borderRadius: 10, textDecoration: 'none', fontWeight: 600, fontSize: 14 }}>Back to Website</Link>
         </div>
@@ -373,11 +373,11 @@ export default function SurveyPlayer() {
         <div style={{ background: theme, borderRadius: 14, padding: 16, color: '#fff', marginBottom: 16, textAlign: 'center', boxShadow: '0 6px 18px rgba(0,0,0,.12)', position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...patternBackground(survey.appearance.backgroundPattern as SurveyPatternKey, hexToRgba('#ffffff', 0.14)) }} />
           <div style={{ position: 'relative', zIndex: 1 }}>
-            <div style={{ fontSize: 22, marginBottom: 4 }}>📋</div>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{survey.name}</h1>
-            {survey.nameAr && <div style={{ fontSize: 13, opacity: 0.9, marginTop: 3, direction: 'rtl' }}>{survey.nameAr}</div>}
-            {survey.description && <p style={{ fontSize: 12.5, opacity: 0.95, marginTop: 6 }}>{survey.description}</p>}
-            <div style={{ fontSize: 12.5, opacity: 0.95, marginTop: 8, lineHeight: 1.5, maxWidth: 560, margin: '8px auto 0' }}><strong>Dear Adventurer,</strong> Kindly give us a few minutes to share your feedback. Your notes help us shape safer trails and better guided experiences at Fujairah Adventures.</div>
+            <div style={{ fontSize: 24, marginBottom: 4 }}>📋</div>
+            <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800 }}>{survey.name}</h1>
+            {survey.nameAr && <div style={{ fontSize: 14, opacity: 0.9, marginTop: 3, direction: 'rtl' }}>{survey.nameAr}</div>}
+            {survey.description && <p style={{ fontSize: 12, opacity: 0.95, marginTop: 6 }}>{survey.description}</p>}
+            <div style={{ fontSize: 12, opacity: 0.95, marginTop: 8, lineHeight: 1.5, maxWidth: 560, margin: '8px auto 0' }}><strong>Dear Adventurer,</strong> Kindly give us a few minutes to share your feedback. Your notes help us shape safer trails and better guided experiences at Fujairah Adventures.</div>
             <div style={{ fontSize: 12, opacity: 0.8, marginTop: 6 }}>{survey.department} • {survey.category} • {survey.surveyType}</div>
           </div>
         </div>
@@ -405,14 +405,14 @@ export default function SurveyPlayer() {
         {/* Questions */}
         <div style={{ background: '#fff', borderRadius: 14, padding: 24, border: '1px solid var(--fac-line)', boxShadow: '0 2px 12px rgba(0,0,0,.05)' }}>
           {questions.filter(q => !STRUCT.includes(q.type)).map((q, i) => (
-            <div key={q.id} style={{ padding: '16px 0', borderBottom: i < questions.length - 1 ? '1px solid #F3F4F6' : 'none' }}>
+            <div key={q.id} style={{ padding: '16px 0', borderBottom: i < questions.length - 1 ? '1px solid #F5F4F0' : 'none' }}>
               {renderQuestion(q, i)}
             </div>
           ))}
           {questions.length === 0 && <div style={{ padding: 30, textAlign: 'center', color: 'var(--fac-text-sub)' }}>This survey has no questions yet.</div>}
 
           <div style={{ marginTop: 20 }}>
-            {error && <div style={{ padding: '10px 14px', background: '#FEF2F2', color: 'var(--fac-danger)', borderRadius: 10, fontSize: 13, fontWeight: 600, marginBottom: 12 }}>⚠️ {error}</div>}
+            {error && <div style={{ padding: '10px 14px', background: '#FEF2F0', color: 'var(--fac-danger)', borderRadius: 10, fontSize: 14, fontWeight: 600, marginBottom: 12 }}>⚠️ {error}</div>}
             <button onClick={submit} style={{ width: '100%', padding: '14px', background: theme, color: '#fff', border: 'none', borderRadius: 14, fontSize: 16, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', boxShadow: `0 6px 16px ${theme}40` }}>Submit Response</button>
           </div>
         </div>

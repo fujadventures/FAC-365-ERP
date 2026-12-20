@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { downloadReportTable, type ReportTable } from '@/lib/report-export';
 
 type Cell = string | number | boolean | null;
@@ -43,11 +43,11 @@ export function ReportDownloads() {
   return (
     <>
       <span className="fac-primary-reports">
-        <button type="button" data-report-downloads className="btn-sm btn-outline pa-btn" disabled={ctx.busy}
+        <button type="button" data-report-downloads className="btn-sm btn-excel pa-btn" disabled={ctx.busy}
           onClick={() => ctx.download('xlsx')} aria-label="Download Excel" title="Download this view as Excel">
-          <Download size={13} aria-hidden="true" /><span className="pa-label">Excel</span>
+          <FileSpreadsheet size={13} aria-hidden="true" /><span className="pa-label">Excel</span>
         </button>
-        <button type="button" data-report-downloads className="btn-sm btn-outline pa-btn" disabled={ctx.busy}
+        <button type="button" data-report-downloads className="btn-sm btn-pdf pa-btn" disabled={ctx.busy}
           onClick={() => ctx.download('pdf')} aria-label="Download PDF" title="Download this view as PDF">
           <FileText size={13} aria-hidden="true" /><span className="pa-label">PDF</span>
         </button>

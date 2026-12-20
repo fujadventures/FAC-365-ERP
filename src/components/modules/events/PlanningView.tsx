@@ -158,7 +158,7 @@ export default function PlanningView() {
                   {rows.map(m => {
                     const late = m.status !== 'Completed' && m.dueDate && m.dueDate < today();
                     return (
-                      <tr key={m.id} style={{ background: late ? 'rgba(184,48,48,0.05)' : undefined }}>
+                      <tr key={m.id} style={{ background: late ? 'rgba(184,49,40,0.05)' : undefined }}>
                         <td style={tdStyle}><strong>{m.title}</strong></td>
                         <td style={tdStyle}>{m.dueDate || '—'}{late ? <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}> · overdue</span> : null}</td>
                         <td style={tdStyle}>{m.owner || '—'}</td>

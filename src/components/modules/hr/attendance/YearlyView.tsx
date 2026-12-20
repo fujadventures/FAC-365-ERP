@@ -7,8 +7,8 @@ import {
 } from '@/lib/attendance';
 import { AttBadge, exportPdf, exportXlsx, EmptyState, GroupedBars, StackedLine, KpiCard, reportName, ViewHeader } from './widgets';
 
-const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 10, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
-const cell = { padding: '6px 10px', fontSize: 11, fontVariantNumeric: 'tabular-nums' as const };
+const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
+const cell = { padding: '6px 10px', fontSize: 12, fontVariantNumeric: 'tabular-nums' as const };
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const yearBounds = (y: number): { from: string; to: string } => ({ from: `${y}-01-01`, to: `${y}-12-31` });
 const monthBounds = (y: number, m: number): { from: string; to: string } => ({
@@ -129,7 +129,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
         <div className="card" style={{ padding: 12 }}>
           <div className="card-title">January–December employee-days</div>
           <GroupedBars labels={byMonth.map(m => m.label)} height={170} series={[
-            { name: 'Present', color: '#2E6B4F', values: byMonth.map(m => m.s.presentEmployeeDays) },
+            { name: 'Present', color: '#1F6E43', values: byMonth.map(m => m.s.presentEmployeeDays) },
             { name: 'Late', color: '#A85622', values: byMonth.map(m => m.s.lateEmployeeDays) },
             { name: 'Absent', color: '#A32A22', values: byMonth.map(m => m.s.absentEmployeeDays) },
           ]} />
@@ -138,7 +138,7 @@ export default function YearlyView({ rows, employees, leaves, policy, year, onYe
           <div className="card-title">Working hours &amp; overtime trend</div>
           <StackedLine labels={byMonth.map(m => m.label)} height={170} series={[
             { name: 'Worked hours', color: '#005172', values: byMonth.map(m => Math.round(m.s.workMinutes / 60)) },
-            { name: 'Overtime hours', color: '#13262D', values: byMonth.map(m => Math.round(m.s.overtimeMinutes / 60)) },
+            { name: 'Overtime hours', color: '#282313', values: byMonth.map(m => Math.round(m.s.overtimeMinutes / 60)) },
           ]} />
         </div>
       </div>

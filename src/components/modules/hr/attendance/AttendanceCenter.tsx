@@ -201,9 +201,9 @@ export default function AttendanceCenter({ attendance, hrEmployees, leaveRequest
         </div>
         {syncMsg && (
           <div style={{ fontSize: 12, padding: '6px 12px', borderRadius: 10, marginBottom: 10,
-            background: syncMsg.toLowerCase().includes('fail') ? 'rgba(184,48,48,0.08)' : 'rgba(26,107,74,0.08)',
-            border: `1px solid ${syncMsg.toLowerCase().includes('fail') ? 'rgba(184,48,48,0.4)' : 'rgba(26,107,74,0.4)'}`,
-            color: syncMsg.toLowerCase().includes('fail') ? '#A32A22' : '#2E6B4F' }}>
+            background: syncMsg.toLowerCase().includes('fail') ? 'rgba(184,49,40,0.08)' : 'rgba(31,110,67,0.08)',
+            border: `1px solid ${syncMsg.toLowerCase().includes('fail') ? 'rgba(184,49,40,0.4)' : 'rgba(31,110,67,0.4)'}`,
+            color: syncMsg.toLowerCase().includes('fail') ? '#A32A22' : '#1F6E43' }}>
             {syncMsg}
           </div>
         )}

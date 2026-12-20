@@ -141,7 +141,7 @@ export default function TicketsView(): React.ReactElement {
           <div className="kpi-card k2" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.unassigned}</div><div className="kpi-label">Unassigned</div></div>
           <div className="kpi-card k3" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.inProgress}</div><div className="kpi-label">In Progress</div></div>
           <div className="kpi-card k4" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.awaitingUser + stats.awaitingVendor}</div><div className="kpi-label">Awaiting User/Vendor</div></div>
-          <div className="kpi-card k5" style={{ textAlign: 'center', ...(stats.overdue > 0 ? { border: '2px solid #C46A35' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.overdue > 0 ? '#C46A35' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
+          <div className="kpi-card k5" style={{ textAlign: 'center', ...(stats.overdue > 0 ? { border: '2px solid #C46A34' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.overdue > 0 ? '#C46A34' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
           <div className="kpi-card k6" style={{ textAlign: 'center', ...(stats.breached > 0 ? { border: '2px solid var(--fac-danger)' } : {}) }}><div className="kpi-value" style={{ fontSize: 20, color: stats.breached > 0 ? '#A32A22' : undefined }}>{stats.breached}</div><div className="kpi-label">SLA Breached</div></div>
         </div>
 
@@ -179,11 +179,11 @@ export default function TicketsView(): React.ReactElement {
         <div className="table-wrap"><ResizableTable columns={ticketColumns} data-testid="it-tickets-table">
           <tbody>{sorted.slice(pg.skip, pg.skip + pg.size).map(t => (
             <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(t.id)}>
-              <td style={tdStyle}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{t.id}</span></td>
+              <td style={tdStyle}><span className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12 }}>{t.id}</span></td>
               <td title={t.title} style={{ ...tdStyle, fontWeight: 600 }}>{t.title}</td>
               <td title={`${t.requester} · ${t.requesterDept || t.dept || ''}`} style={tdStyle}>{t.requester}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.requesterDept || t.dept}</div></td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ background: itPriorityColor(t.priority) + '18', color: itPriorityColor(t.priority), padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700 }}>{t.priority}</span></td>
-              <td style={{ ...tdStyle, textAlign: 'center' }}>{t.assignee || <span style={{ color: '#C46A35', fontSize: 12 }}>Unassigned</span>}</td>
+              <td style={{ ...tdStyle, textAlign: 'center' }}>{t.assignee || <span style={{ color: '#C46A34', fontSize: 12 }}>Unassigned</span>}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{t.createdDate}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: t.dueDate && (daysUntil(t.dueDate) || 0) < 0 && !['Resolved', 'Closed'].includes(t.status) ? '#A32A22' : 'var(--text-main)' }}>{t.dueDate || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
@@ -275,10 +275,10 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, padding: 0, borderRadius: 14, maxHeight: '86vh', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ background: '#2C3E50', color: '#fff', padding: '12px 16px', borderRadius: '12px 12px 0 0' }}>
+        <div style={{ background: '#3C3625', color: '#fff', padding: '12px 16px', borderRadius: '12px 12px 0 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{ticket.id}</span>
+              <span className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12 }}>{ticket.id}</span>
               <strong style={{ fontSize: 14 }}>{ticket.title}</strong>
               <B s={ticket.status} />
               <B s={ticket.priority} />
@@ -339,9 +339,9 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
           {tab === 'conversation' && (
             <div>
               {comments.map(c => (
-                <div key={c.id} style={{ marginBottom: 10, padding: 10, borderRadius: 10, border: `1px solid ${c.role === 'internal' ? '#BFDBFE' : '#BBF7D0'}`, background: c.role === 'internal' ? '#EFF6FF' : '#F0FDF4' }}>
+                <div key={c.id} style={{ marginBottom: 10, padding: 10, borderRadius: 10, border: `1px solid ${c.role === 'internal' ? '#B4DFF9' : '#BCF7CF'}`, background: c.role === 'internal' ? '#EDF7FE' : '#F0FDF4' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                    <strong>{c.author}{c.role !== 'public' && <span style={{ color: '#1e40af', fontSize: 12, fontWeight: 700 }}> · INTERNAL NOTE — not visible to requester</span>}{c.role === 'public' && <span style={{ color: '#2E6B4F', fontSize: 12, fontWeight: 700 }}> · public reply</span>}</strong>
+                    <strong>{c.author}{c.role !== 'public' && <span style={{ color: '#005172', fontSize: 12, fontWeight: 700 }}> · INTERNAL NOTE — not visible to requester</span>}{c.role === 'public' && <span style={{ color: '#1F6E43', fontSize: 12, fontWeight: 700 }}> · public reply</span>}</strong>
                     <span style={{ color: 'var(--text-sub)', fontSize: 12 }}>{c.date}</span>
                   </div>
                   <div style={{ fontSize: 12 }}>{c.body}</div>
@@ -555,7 +555,7 @@ function TicketForm({ onSubmit, onClose }: { onSubmit: (d: { title: string; desc
               <input className="form-input" value={f.projectRef} onChange={e => setF({ ...f, projectRef: e.target.value })} placeholder="Optional" /></div>
           </div>
           <div className="form-group"><label className="form-label">Diagnostic attachments</label>
-            <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#13262D" /></div>
+            <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#282313" /></div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>The ticket number is generated automatically. SLA response/resolution targets follow the configured policy for the selected priority.</div>
           <div className="form-actions">
             <button type="button" className="btn-cancel" onClick={onClose}>Cancel</button>
@@ -621,17 +621,17 @@ function ProblemsPanel(): React.ReactElement {
             <div key={p.id} className="card" style={{ cursor: 'pointer', borderLeft: `4px solid ${p.knownError ? '#A32A22' : '#005172'}` }} onClick={() => setSel(p)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{p.problemNo} — {p.title} {p.knownError === 1 && <span className="badge badge-red" style={{ fontSize: 12 }}>Known Error</span>}</div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>{p.problemNo} — {p.title} {p.knownError === 1 && <span className="badge badge-red" style={{ fontSize: 12 }}>Known Error</span>}</div>
                   <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Owner: {p.owner} · Since {p.createdDate} · {p.rootCause ? `Root cause: ${p.rootCause}` : 'Root cause pending'}</div>
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Impacts: {p.impactedServices || '—'}{p.workaround ? ` · Workaround available` : ''}</div>
                   <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>
-                    {linked.map(t => <span key={t.id} className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{t.id}</span>)}
+                    {linked.map(t => <span key={t.id} className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12 }}>{t.id}</span>)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                   <B s={p.status} />
                   {it.isItAdmin && <button className="btn-sm" style={{ fontSize: 12 }} onClick={e => { e.stopPropagation(); openLinkTicket(p); }}>+ Link Ticket</button>}
-                  {it.isItAdmin && !doneState.includes(p.status) && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff', fontSize: 12 }} onClick={e => { e.stopPropagation(); upd(p, { status: 'Fixed', resolutionDate: today(), permanentFix: p.permanentFix || f.rootCause || 'See root cause' }); }}>✓ Fix</button>}
+                  {it.isItAdmin && !doneState.includes(p.status) && <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff', fontSize: 12 }} onClick={e => { e.stopPropagation(); upd(p, { status: 'Fixed', resolutionDate: today(), permanentFix: p.permanentFix || f.rootCause || 'See root cause' }); }}>✓ Fix</button>}
                 </div>
               </div>
             </div>
@@ -735,17 +735,17 @@ export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: bool
           {articles.filter(a => (!q || `${a.title} ${a.tags} ${a.body}`.toLowerCase().includes(q.toLowerCase()))).map(a => (
             <div key={a.id} className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, gap: 6 }}>
-                <span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12 }}>{a.articleNo}</span>
+                <span className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12 }}>{a.articleNo}</span>
                 <div style={{ display: 'flex', gap: 4 }}><B s={a.status} /><span className="badge badge-gray" style={{ fontSize: 12 }}>v{a.version}</span></div>
               </div>
-              <div style={{ fontWeight: 700, fontSize: 13 }}>{a.title}</div>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>{a.title}</div>
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>{a.type} · {a.category}{a.reviewDate ? ` · Review due ${a.reviewDate}` : ''}</div>
               <div style={{ fontSize: 12, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</div>
               {a.tags && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>🏷 {a.tags}</div>}
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
                 <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>By {a.author} · {a.updatedDate}</span>
                 {it.isItAdmin && a.status === 'Draft' && (
-                  <button className="btn-sm" style={{ fontSize: 12, background: '#2E6B4F', color: '#fff' }} onClick={() => {
+                  <button className="btn-sm" style={{ fontSize: 12, background: '#1F6E43', color: '#fff' }} onClick={() => {
                     it.datasets.kb.setRows(prev => prev.map(x => x.id === a.id ? { ...x, status: 'Approved' } : x));
                     it.datasets.kb.pushRow({ ...a, status: 'Approved' } as ITKbArticle);
                   }}>✓ Approve</button>
@@ -905,15 +905,15 @@ export function ChangesPanel(): React.ReactElement {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {rows.map(c => (
-          <div key={c.id} className="card" style={{ borderLeft: `4px solid ${c.type === 'Emergency Change' ? '#A32A22' : c.type === 'Standard Change' ? '#2E6B4F' : '#005172'}`, cursor: 'pointer' }} onClick={() => { setSelId(c.id); setReview(c.review || ''); setWindowOverride(null); }}>
+          <div key={c.id} className="card" style={{ borderLeft: `4px solid ${c.type === 'Emergency Change' ? '#A32A22' : c.type === 'Standard Change' ? '#1F6E43' : '#005172'}`, cursor: 'pointer' }} onClick={() => { setSelId(c.id); setReview(c.review || ''); setWindowOverride(null); }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{c.changeNo} — {c.title} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-sub)' }}>({c.type})</span></div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{c.changeNo} — {c.title} <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-sub)' }}>({c.type})</span></div>
                 <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Owner {c.owner} · Systems {c.systems || '—'} · Planned {c.plannedStart || '—'} → {c.plannedEnd || '—'}</div>
               </div>
               <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                 <B s={c.status} />
-                {c.approvedBy && <span style={{ fontSize: 12, color: '#2E6B4F' }}>✓ {c.approvedBy}</span>}
+                {c.approvedBy && <span style={{ fontSize: 12, color: '#1F6E43' }}>✓ {c.approvedBy}</span>}
               </div>
             </div>
           </div>

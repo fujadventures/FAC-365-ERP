@@ -113,7 +113,7 @@ export default function GalleryView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Gallery & Media</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Gallery & Media</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Gallery & Media · {m.media.filter(x => !x.archived).length} active assets</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -124,14 +124,14 @@ export default function GalleryView({ m }: { m: Ctx }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 12 }}>
         <Kpi label="Total Assets" value={m.media.length} onClick={() => { setArchivedF(false); }} />
-        <Kpi label="Images & Videos" value={m.media.filter(x => ['Image', 'Video'].includes(x.kind)).length} color="#1D4ED8" />
-        <Kpi label="Expiring ≤30 days" value={expiring.length} color="#B45309" onClick={() => setSearch('')} sub="Usage rights lapsing" />
-        <Kpi label="Expired Rights" value={expired.length} color="#B91C1C" />
-        <Kpi label="Archived" value={m.media.filter(x => x.archived).length} color="#4D5F64" onClick={() => setArchivedF(a => !a)} />
+        <Kpi label="Images & Videos" value={m.media.filter(x => ['Image', 'Video'].includes(x.kind)).length} color="#0B6890" />
+        <Kpi label="Expiring ≤30 days" value={expiring.length} color="#A85622" onClick={() => setSearch('')} sub="Usage rights lapsing" />
+        <Kpi label="Expired Rights" value={expired.length} color="#B6241E" />
+        <Kpi label="Archived" value={m.media.filter(x => x.archived).length} color="#5F5B50" onClick={() => setArchivedF(a => !a)} />
       </div>
 
       {(expiring.length > 0 || expired.length > 0) && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+        <div style={{ background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#914103', marginBottom: 12 }}>
           <b>Rights alerts:</b>{' '}
           {expired.length > 0 && <>{expired.length} asset(s) with expired usage rights ({expired.slice(0, 3).map(x => x.name).join(', ')}{expired.length > 3 ? '…' : ''}). </>}
           {expiring.length > 0 && <>{expiring.length} asset(s) expiring within 30 days ({expiring.slice(0, 3).map(x => x.name).join(', ')}{expiring.length > 3 ? '…' : ''}).</>}
@@ -153,11 +153,11 @@ export default function GalleryView({ m }: { m: Ctx }) {
       {listing.length ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
           {listing.map(x => (
-            <div key={x.id} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'hidden' }}>
+            <div key={x.id} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'hidden' }}>
               <div onClick={() => setDetailId(x.id)} style={{ height: 110, background: 'var(--fac-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden' }}>
                 {isImage(x.fileType) && x.fileData
                   ? <img src={x.fileData} alt={x.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <div style={{ fontSize: 26 }}>📄</div>}
+                  : <div style={{ fontSize: 24 }}>📄</div>}
               </div>
               <div style={{ padding: 10 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={x.name}>{x.name}</div>
@@ -254,9 +254,9 @@ export default function GalleryView({ m }: { m: Ctx }) {
           </>
         }>
           {isImage(detail.fileType) && detail.fileData ? (
-            <img src={detail.fileData} alt={detail.name} style={{ width: '100%', maxHeight: 300, objectFit: 'contain', background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EDF1F7' }} />
+            <img src={detail.fileData} alt={detail.name} style={{ width: '100%', maxHeight: 300, objectFit: 'contain', background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EBF2F6' }} />
           ) : (
-            <div style={{ textAlign: 'center', padding: 24, background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EDF1F7' }}>
+            <div style={{ textAlign: 'center', padding: 24, background: 'var(--fac-surface-2)', borderRadius: 10, border: '1px solid #EBF2F6' }}>
               <div style={{ fontSize: 40 }}>📄</div>
               <div style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>No inline preview for this file type — use Download</div>
             </div>
@@ -271,7 +271,7 @@ export default function GalleryView({ m }: { m: Ctx }) {
             <div>Campaign: <b>{detail.campaignName || '—'}</b></div>
             <div>Platform: <b>{detail.platform || '—'}</b></div>
             <div>Usage rights: <b>{detail.rights}</b></div>
-            <div>Rights expiry: <b style={{ color: isOverdue(detail.expiry) ? '#B91C1C' : '#334155' }}>{detail.expiry ? fmtDate(detail.expiry) : '—'}{detail.expiry && isOverdue(detail.expiry) ? ' (expired)' : ''}</b></div>
+            <div>Rights expiry: <b style={{ color: isOverdue(detail.expiry) ? '#B6241E' : '#2B4452' }}>{detail.expiry ? fmtDate(detail.expiry) : '—'}{detail.expiry && isOverdue(detail.expiry) ? ' (expired)' : ''}</b></div>
             <div>Uploaded by: <b>{detail.uploadedBy || '—'}</b></div>
             <div>Upload date: <b>{fmtDate(detail.uploadDate)}</b></div>
             <div style={{ gridColumn: '1 / -1' }}>Tags: {(detail.tags || []).length ? detail.tags.join(', ') : '—'}</div>
@@ -295,7 +295,7 @@ export default function GalleryView({ m }: { m: Ctx }) {
           }}>Delete Permanently</button>
         </>
       }>
-        <p style={{ fontSize: 12, color: '#334155' }}>
+        <p style={{ fontSize: 12, color: '#2B4452' }}>
           Delete <b>{confirmDel?.name}</b> ({confirmDel?.id}) permanently? This cannot be undone — consider archiving instead to keep the audit trail.
         </p>
       </Modal>
@@ -306,5 +306,5 @@ export default function GalleryView({ m }: { m: Ctx }) {
 }
 
 function BadgeExp() {
-  return <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700, background: '#FFF7ED', color: '#9A3412', border: '1px solid #FED7AA' }}>Expiring</span>;
+  return <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 700, background: '#FFF6F2', color: '#A32A22', border: '1px solid #FFD4BE' }}>Expiring</span>;
 }

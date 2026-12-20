@@ -617,8 +617,8 @@ describe('Data Layer - Seed Data & Constants', () => {
     expect(labels).toContain('Salary Certificate');
   });
 
-  it('first seed employee is Amar Zain Al-Din in Management', () => {
-    expect(EMPLOYEES[0].name).toBe('Amar Zain Al-Din');
+  it('first seed employee is Amr Zain Al-Din in Management', () => {
+    expect(EMPLOYEES[0].name).toBe('Amr Zain Al-Din');
     expect(EMPLOYEES[0].dept).toBe('Management');
   });
 

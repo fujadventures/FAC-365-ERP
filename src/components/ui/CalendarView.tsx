@@ -120,7 +120,7 @@ export default function CalendarView({ moduleName, eventTypes, lsKey, agendaTabl
                 <div key={day} onClick={() => { const d = isSel ? null : dateStr; setSelectedDate(d); if (d && onDateClick) onDateClick(d); }} style={{
                   textAlign: 'center', padding: '5px 0', cursor: 'pointer', borderRadius: 6,
                   fontSize: 12, fontWeight: isToday ? 800 : 500,
-                  background: isSel ? '#005172' : isToday ? '#F0EED8' : 'transparent',
+                  background: isSel ? '#005172' : isToday ? '#F1EDD8' : 'transparent',
                   color: isSel ? '#fff' : 'var(--text-main)',
                   transition: 'all .1s',
                 }}>
@@ -187,7 +187,7 @@ export default function CalendarView({ moduleName, eventTypes, lsKey, agendaTabl
                   borderLeft: `3px solid ${t.color}`,
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-main)' }}>{e.title}</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-main)' }}>{e.title}</span>
                     <span style={{ fontSize: 12, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>{e.date}</span>
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-sub)', display: 'flex', alignItems: 'center', gap: 4 }}>

@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function StudentsView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -24,9 +25,16 @@ export default function StudentsView({ datasets }: { datasets: Sh.TrainingDatase
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Students</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Students</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Student</button>
       </Sh.Toolbar>
+      <PageSummary label="Students summary" items={(() => { const s = datasets.students.rows.filter((r: any) => !r.softDeleted); const e = datasets.enrollments.rows; return [
+  { label: 'Learners', value: s.length, caption: `${count(s, (x: any) => x.status === 'Active')} active` },
+  { label: 'Graduated', value: count(s, (x: any) => x.status === 'Graduated'), caption: 'Completed their programme' },
+  { label: 'New this month', value: count(s, (x: any) => inMonth(x.registrationDate)), caption: 'Registered this month' },
+  { label: 'With an enrolment', value: new Set(e.map((x: any) => x.studentId)).size, caption: `${s.length - new Set(e.map((x: any) => x.studentId)).size} not enrolled yet` },
+  { label: 'UAE nationals', value: count(s, (x: any) => /emirat|uae/i.test(String(x.nationality))), caption: 'By recorded nationality' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={students.rows.filter(s => !s.softDeleted)}
         ariaLabel="Training students"

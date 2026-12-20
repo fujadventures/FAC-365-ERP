@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { openApprovalRules, openOutOfOffice } from '@/lib/approval-ui';
 import '@/styles/admin-console.css';
 
 /*
@@ -109,7 +110,7 @@ const IC = {
   arrows: <path d="m8 9 4-4 4 4M16 15l-4 4-4-4" />,
 };
 
-const AVC = ['#004D72', '#A75623', '#4A4A33', '#5E5555', '#00618f', '#7a3c14'];
+const AVC = ['#005172', '#A85622', '#4B471A', '#5A5750', '#c6bc89', '#7a3c14'];
 const avatarColor = (name: string) => {
   let s = 0;
   for (let i = 0; i < name.length; i++) s += name.charCodeAt(i);
@@ -138,8 +139,7 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
   const [drawerTab, setDrawerTab] = useState<'details' | 'thread' | 'activity' | 'comments'>('details');
   const [comment, setComment] = useState('');
   const [mentionOpen, setMentionOpen] = useState(false);
-  const [modal, setModal] = useState<null | 'ooo' | 'rules'>(null);
-  const [toast, setToast] = useState('');
+    const [toast, setToast] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
@@ -310,10 +310,10 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
         </div>
         <div className="ol-acts">
           {config.outOfOffice && (
-            <button type="button" className="btn btn-secondary" onClick={() => setModal('ooo')}>{I(IC.ooo, 16)} Out of office</button>
+            <button type="button" className="btn btn-secondary" onClick={openOutOfOffice}>{I(IC.ooo, 16)} Out of office</button>
           )}
           {config.reminderRules && (
-            <button type="button" className="btn btn-secondary" onClick={() => setModal('rules')}>{I(IC.bell, 16)} Reminder rules</button>
+            <button type="button" className="btn btn-secondary" onClick={openApprovalRules}>{I(IC.bell, 16)} Reminder rules</button>
           )}
           {config.secondaryActions?.map(a => (
             <button key={a.label} type="button" className="btn btn-secondary" onClick={a.onClick}>{a.label}</button>
@@ -520,7 +520,7 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
                 const th = config.thread?.(openRow) ?? null;
                 return th ? (
                   <>
-                    <p style={{ margin: '0 0 14px', fontSize: 13, color: '#6B6464' }}>Every letter on this subject, incoming and outgoing, in order.</p>
+                    <p style={{ margin: '0 0 14px', fontSize: 14, color: '#5D5C56' }}>Every letter on this subject, incoming and outgoing, in order.</p>
                     <ul className="ol-tl">
                       {th.map((x, i) => (
                         <li key={`${x.no}-${i}`} className={x.kind}>
@@ -531,7 +531,7 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
                     </ul>
                   </>
                 ) : (
-                  <p style={{ color: '#6B6464', fontSize: 13 }}>Not part of a thread yet.</p>
+                  <p style={{ color: '#5D5C56', fontSize: 14 }}>Not part of a thread yet.</p>
                 );
               })()}
               {drawerTab === 'activity' && (() => {
@@ -556,7 +556,7 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
                     </div>
                   </div>
                 )) : (
-                  <p style={{ color: '#6B6464', fontSize: 13 }}>No comments yet. Ask your question here instead of by email, so it stays with the record.</p>
+                  <p style={{ color: '#5D5C56', fontSize: 14 }}>No comments yet. Ask your question here instead of by email, so it stays with the record.</p>
                 );
               })()}
             </div>
@@ -584,49 +584,6 @@ export default function AdminConsole({ config, rows }: { config: AdminConsoleCon
           </>
         )}
       </aside>
-
-      {/* Out of office */}
-      <div className={`ol-md${modal === 'ooo' ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="oooT">
-        <div className="ol-mb">
-          <h3 id="oooT">Out of office</h3>
-          <p>While you are away, new items waiting for you go to your delegate. It ends by itself on the return date.</p>
-          <div className="ol-2">
-            <div className="ol-f"><label>From</label><input type="date" defaultValue="2026-12-14" /></div>
-            <div className="ol-f"><label>Back on</label><input type="date" defaultValue="2026-12-18" /></div>
-          </div>
-          <div className="ol-f"><label>Delegate to</label>
-            <select defaultValue={people[0] ?? ''}>{people.map(p => <option key={p}>{p}</option>)}</select>
-          </div>
-          <div className="ol-chk"><input type="checkbox" defaultChecked /><label>Approvals</label></div>
-          <div className="ol-chk"><input type="checkbox" /><label>Signatures (needs the same signing level)</label></div>
-          <div className="ol-chk"><input type="checkbox" defaultChecked /><label>Move items already waiting for me</label></div>
-          <div className="ol-mf">
-            <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => { setModal(null); showToast('Out of office is on. Your delegate receives your items.'); }}>Turn on</button>
-          </div>
-        </div>
-      </div>
-
-      {/* Reminder rules */}
-      <div className={`ol-md${modal === 'rules' ? ' on' : ''}`} role="dialog" aria-modal="true" aria-labelledby="rT">
-        <div className="ol-mb">
-          <h3 id="rT">Reminder rules</h3>
-          <p>What happens when an item waits too long at one person.</p>
-          <div className="ol-2">
-            <div className="ol-f"><label>First reminder after</label><select defaultValue="48 hours"><option>24 hours</option><option>48 hours</option><option>72 hours</option></select></div>
-            <div className="ol-f"><label>Second reminder after</label><select defaultValue="96 hours"><option>96 hours</option><option>120 hours</option></select></div>
-          </div>
-          <div className="ol-2">
-            <div className="ol-f"><label>Escalate after</label><select defaultValue="5 working days"><option>3 working days</option><option>5 working days</option><option>7 working days</option></select></div>
-            <div className="ol-f"><label>Escalate to</label><select defaultValue="Their manager"><option>Their manager</option><option>Administration head</option><option>General Manager</option></select></div>
-          </div>
-          <div className="ol-chk"><input type="checkbox" defaultChecked /><label>High priority: half the time</label></div>
-          <div className="ol-mf">
-            <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={() => { setModal(null); showToast('Reminder rules saved.'); }}>Save rules</button>
-          </div>
-        </div>
-      </div>
 
       <div className={`ol-toast${toast ? ' on' : ''}`} role="status" aria-live="polite">{toast}</div>
     </div>

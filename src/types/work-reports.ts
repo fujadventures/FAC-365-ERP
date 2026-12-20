@@ -6,7 +6,11 @@
  * Draft → Submitted → Administration review → Manager approval.
  */
 
-export type WorkReportPeriodType = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+/**
+ * 'daily' is the daily work report used by My Tasks & Daily Work. It is the
+ * same record, approval chain and reminder engine, with a one-day period.
+ */
+export type WorkReportPeriodType = 'daily' | 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 
 export type WorkReportStatus =
   | 'Draft'
@@ -70,6 +74,10 @@ export interface EmployeeWorkReport {
   achievements: string;                      // Achievements & deliverables
   pending: string;                           // Pending tasks & incomplete activities
   challenges: string;                        // Challenges or issues encountered
+  /** Daily reports only (older rows leave these empty). */
+  inProgress?: string;                       // Work in progress
+  delayed?: string;                          // Delayed tasks
+  delayReason?: string;                      // Reason for the delay
   planned: string;                           // Planned activities for next period
   support: string;                           // Support or resources required
   remarks: string;                           // Additional remarks
@@ -114,14 +122,14 @@ export interface WorkReportConfig {
 }
 
 export const WORK_REPORT_STATUS_COLORS: Record<WorkReportStatus, string> = {
-  'Draft': '#6B7280',
+  'Draft': '#767266',
   'Submitted': '#005172',
-  'Pending Administration Review': '#C98A1B',
-  'Returned to Employee': '#B4432E',
+  'Pending Administration Review': '#DA7C44',
+  'Returned to Employee': '#B44237',
   'Pending Manager Approval': '#4B471A',
-  'Returned by Manager': '#B4432E',
+  'Returned by Manager': '#B44237',
   'Approved': '#2E8B57',
-  'Rejected': '#C0392B',
+  'Rejected': '#C0382E',
 };
 
 export const WORK_REPORT_ACTIONS = ['submit', 'return', 'forward', 'mark-reviewed', 'approve', 'reject', 'manager-return', 'resubmit'] as const;

@@ -124,7 +124,7 @@ export default function ReportsPage() {
           <article className="pn" key={file.id} style={{ padding: '16px 18px' }}>
             <header className="ph" style={{ marginBottom: 10 }}>
               <span className="pic"><file.icon size={19} aria-hidden="true" /></span>
-              <div><h3 style={{ fontSize: 15 }}>{file.title}</h3><p>{file.sub}</p></div>
+              <div><h3 style={{ fontSize: 16 }}>{file.title}</h3><p>{file.sub}</p></div>
             </header>
             <AssetButton size="xs" onClick={() => void downloadFile(file.id)}>Download</AssetButton>
           </article>

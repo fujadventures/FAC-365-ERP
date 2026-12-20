@@ -156,7 +156,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Budget</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Marketing Budget</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Budget · FY {m.settings.fiscalYear} · Available = Approved − Committed − Actual</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -168,20 +168,20 @@ export default function BudgetView({ m }: { m: Ctx }) {
       {/* KPI cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
         <Kpi label="Total Requested" value={fmtMoney(totals.requested, cur)} />
-        <Kpi label="Approved Budget" value={fmtMoney(totals.approved, cur)} color="#7C3AED" />
-        <Kpi label="Committed" value={fmtMoney(totals.committed, cur)} color="#1D4ED8" sub="Pending / approved expenses" />
-        <Kpi label="Actual Spending" value={fmtMoney(totals.spent, cur)} color="#B91C1C" sub="Disbursed expenses" />
-        <Kpi label="Available Budget" value={fmtMoney(totals.available, cur)} color={totals.available > 0 ? '#15803D' : '#B91C1C'} />
-        <Kpi label="Pending Requests" value={totals.pending} color="#B45309" onClick={() => setStatusF('Pending Approval')} />
-        <Kpi label="Budget Utilization" value={`${utilization}%`} color={utilization >= 90 ? '#B91C1C' : utilization >= 75 ? '#B45309' : '#005172'} sub="Actual ÷ Approved" />
+        <Kpi label="Approved Budget" value={fmtMoney(totals.approved, cur)} color="#2578A0" />
+        <Kpi label="Committed" value={fmtMoney(totals.committed, cur)} color="#0B6890" sub="Pending / approved expenses" />
+        <Kpi label="Actual Spending" value={fmtMoney(totals.spent, cur)} color="#B6241E" sub="Disbursed expenses" />
+        <Kpi label="Available Budget" value={fmtMoney(totals.available, cur)} color={totals.available > 0 ? '#1E7E4C' : '#B6241E'} />
+        <Kpi label="Pending Requests" value={totals.pending} color="#A85622" onClick={() => setStatusF('Pending Approval')} />
+        <Kpi label="Budget Utilization" value={`${utilization}%`} color={utilization >= 90 ? '#B6241E' : utilization >= 75 ? '#A85622' : '#005172'} sub="Actual ÷ Approved" />
       </div>
 
       {highest !== null ? (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-danger)', marginBottom: 12 }}>
+        <div style={{ background: '#FEF2F0', border: '1px solid #FECBC3', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: 'var(--fac-danger)', marginBottom: 12 }}>
           ⚠ Budget utilization reached <b>{utilization}%</b> — thresholds crossed: {crossed.join('%, ')}%. Configure thresholds in Settings.
         </div>
       ) : totals.approved > 0 ? (
-        <div style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#15803D', marginBottom: 12 }}>
+        <div style={{ background: '#F0FDF4', border: '1px solid #BCF7CF', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#1E7E4C', marginBottom: 12 }}>
           ✓ Utilization {utilization}% — all configured thresholds ({m.settings.budgetThresholds.join('%, ')}%) are clear.
         </div>
       ) : (
@@ -193,7 +193,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
       {/* Approved by category */}
       {catRows.length > 0 && (
         <Panel title="Approved Budget by Category" style={{ marginBottom: 12, maxWidth: 420 }}>
-          <MiniBar rows={catRows} format={v => fmtMoney(v, cur)} color="#7C3AED" onClick={() => setSearch('')} />
+          <MiniBar rows={catRows} format={v => fmtMoney(v, cur)} color="#2578A0" onClick={() => setSearch('')} />
         </Panel>
       )}
 
@@ -205,7 +205,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 430px)', marginBottom: 14 }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 430px)', marginBottom: 14 }}>
         {listing.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>
@@ -217,7 +217,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
               {listing.map(b => {
                 const x = en(b);
                 return (
-                  <tr key={b.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={b.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{b.id}</span></td>
                     <td style={td()}>{b.year}</td>
                     <td style={td()}>{b.period}</td>
@@ -227,7 +227,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
                     <td style={td(true)}>{b.approved ? fmtMoney(b.approved, cur) : '—'}</td>
                     <td style={td(true)}>{fmtMoney(x.committed, cur)}</td>
                     <td style={td(true)}>{fmtMoney(x.spent, cur)}</td>
-                    <td style={{ ...td(true), color: x.available < 0 ? '#B91C1C' : undefined }}>{fmtMoney(x.available, cur)}</td>
+                    <td style={{ ...td(true), color: x.available < 0 ? '#B6241E' : undefined }}>{fmtMoney(x.available, cur)}</td>
                     <td style={td()}><Badge status={b.status} /></td>
                     <td style={td()}>
                       {b.status === 'Pending Approval' && m.canApprove ? (
@@ -296,7 +296,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
             ) : <span style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>Awaiting approval decision</span>
           ) : <button className="btn-outline btn-sm" onClick={() => setDetailId(null)}>Close</button>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EBF2F6', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{detail.type} · {detail.year} · {detail.period}</span>
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Campaign: <b>{detail.campaignName || '—'}</b></span>
@@ -313,7 +313,7 @@ export default function BudgetView({ m }: { m: Ctx }) {
                 ['Requested by', `${detail.requestedBy || '—'} · ${fmtDate(detail.createdAt)}`],
                 ['Approved by', detail.approvedBy || '—'],
               ].map(([k, v]) => (
-                <tr key={k} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={k} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={td()}><b>{k}</b></td>
                   <td style={td()}>{v}</td>
                 </tr>

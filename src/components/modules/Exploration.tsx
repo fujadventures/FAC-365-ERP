@@ -1,4 +1,5 @@
 'use client';
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
@@ -9,6 +10,7 @@ import { EXPLORATION_VIEWS, type ExplorationView } from '@/data/exploration-navi
 import { useModuleView } from '@/lib/use-module-view';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
+import { useServerTable, ServerTableNotice } from '@/hooks/useServerTable';
 import CalendarView from '@/components/ui/CalendarView';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
 import DeptEmployees from '@/components/ui/DeptEmployees';
@@ -81,11 +83,9 @@ const SIGS=['Local','Regional','National','International'];
 const CONS=['Excellent','Good','Fair','Poor','Critical'];
 const M_ROLES=['Field Lead','GIS Specialist','Photographer','Researcher','Safety Officer','Guide'];
 
-const stC=(s:string)=>({Planning:'#6B7280',Active:'#C46A35',Completed:'#2E6B4F',Cancelled:'#C53030',Draft:'#6B7280',Submitted:'#2563EB','Under Review':'#A85622',Approved:'#2E6B4F',Rejected:'#C53030',Low:'#2E6B4F',Medium:'#A85622',High:'#C46A35',Extreme:'#C53030',Easy:'#2E6B4F',Moderate:'#A85622',Hard:'#C46A35',Excellent:'#2E6B4F',Good:'#2563EB',Fair:'#A85622',Poor:'#C53030',Critical:'#A32A22',Local:'#6B7280',Regional:'#2563EB',National:'#A85622',International:'#C46A35',Unprotected:'#C53030','Watch List':'#A85622',Protected:'#2E6B4F',Restricted:'#A32A22',Trail:'#2E6B4F',Heritage:'#A85622',Petroglyph:'#C46A35','Natural Attraction':'#006B97',Archaeological:'#A32A22',Cave:'#7A3B15','Water Source':'#2563EB',Viewpoint:'#0A3E56'}[s]||'#888');
-const tyC=(t:string)=>({'Trail Discovery':'#2E6B4F','Heritage Survey':'#A85622','GIS Mapping':'#2563EB',Photography:'#0A3E56','Geological Survey':'#13262D','Marine Exploration':'#005172',Archaeological:'#A32A22','General Recon':'#7A3B15'}[t]||'#888');
+const stC=(s:string)=>({Planning:'#767266',Active:'#C46A34',Completed:'#1F6E43',Cancelled:'#C4332A',Draft:'#005172',Submitted:'#2779A2','Under Review':'#A85622',Approved:'#4B471A',Rejected:'#C6BC89',Low:'#3C3625',Medium:'#CB8A5E',High:'#86814E',Extreme:'#7E9FB0',Easy:'#1F6E43',Moderate:'#A85622',Hard:'#C46A34',Excellent:'#1F6E43',Good:'#2779A2',Fair:'#A85622',Poor:'#C4332A',Critical:'#A32A22',Local:'#767266',Regional:'#2779A2',National:'#A85622',International:'#C46A34',Unprotected:'#C4332A','Watch List':'#A85622',Protected:'#1F6E43',Restricted:'#A32A22',Trail:'#1F6E43',Heritage:'#A85622',Petroglyph:'#C46A34','Natural Attraction':'#126B93',Archaeological:'#A32A22',Cave:'#7A3B13','Water Source':'#2779A2',Viewpoint:'#0A3E56'}[s]||'#888');
+const tyC=(t:string)=>({'Trail Discovery':'#1F6E43','Heritage Survey':'#A85622','GIS Mapping':'#2779A2',Photography:'#0A3E56','Geological Survey':'#282313','Marine Exploration':'#005172',Archaeological:'#A32A22','General Recon':'#7A3B13'}[t]||'#888');
 
-const ls=(k:string)=>{try{return JSON.parse(localStorage.getItem('exp_'+k)||'[]')}catch{return[]}};
-const lss=(k:string,v:any)=>{try{localStorage.setItem('exp_'+k,JSON.stringify(v))}catch{}};
 
 const SEED_MISSIONS:Mission2[]=[
   {id:'MIS-001',title:'Northern Hajar Trail Survey',type:'Trail Discovery',teamLead:'Abdulrahman Al Awdah',teamMembers:['Ali Al Dhanhani','Manei Al Sereidi'],goals:'Discover and map 5 new hiking trails in the Northern Hajar range',targetArea:'Northern Hajar Mountains',status:'Active',progress:65,startDate:'2026-01-15',endDate:'2026-06-30',budget:85000,actualCost:42000,notes:'Good weather conditions, local guides cooperative',findings:'3 potential trails identified, 2 with water sources'},
@@ -128,14 +128,26 @@ const SEED_TEAM:TeamMember2[]=[
 export default function Exploration() {
   const { budgetData, currentUser } = useERP();
   const [tab,setTab]=useModuleView<ExplorationView>('exploration', 'dashboard', EXPLORATION_VIEWS);
-  const [missions,setMissions]=useState<Mission2[]>(()=>SEED_MISSIONS);
-  const [sites,setSites]=useState<Site2[]>(()=>SEED_SITES);
-  const [petros,setPetros]=useState<Petroglyph2[]>(()=>SEED_PETROS);
-  const [reports,setReports]=useState<FieldReport2[]>(()=>SEED_REPORTS);
-  const [media,setMedia]=useState<Media2[]>(()=>SEED_MEDIA);
-  const [team,setTeam]=useState<TeamMember2[]>(()=>SEED_TEAM);
-  const [warns,setWarns]=useState<WarningEntry[]>(()=>ls('warnings') as WarningEntry[]);
-  const [fines,setFines]=useState<FineEntry[]>(()=>ls('fines') as FineEntry[]);
+  // Registers live in the ERP database (19 Dec 2026). SEED_* rows are the old
+  // built-in samples: never saved, only used to skip untouched samples when this
+  // browser's old localStorage copy is moved up.
+  const missionsT=useServerTable<Mission2>('exploration_missions',{legacyKey:'exp_missions',samples:SEED_MISSIONS});
+  const {rows:missions,setRows:setMissions}=missionsT;
+  const sitesT=useServerTable<Site2>('exploration_sites',{legacyKey:'exp_sites',samples:SEED_SITES,normalize:r=>({...r,waterAccess:!!Number(r.waterAccess)})});
+  const {rows:sites,setRows:setSites}=sitesT;
+  const petrosT=useServerTable<Petroglyph2>('exploration_petroglyphs',{legacyKey:'exp_petros',samples:SEED_PETROS});
+  const {rows:petros,setRows:setPetros}=petrosT;
+  const reportsT=useServerTable<FieldReport2>('exploration_reports',{legacyKey:'exp_reports',samples:SEED_REPORTS});
+  const {rows:reports,setRows:setReports}=reportsT;
+  const mediaT=useServerTable<Media2>('exploration_media',{legacyKey:'exp_media',samples:SEED_MEDIA});
+  const {rows:media,setRows:setMedia}=mediaT;
+  const teamT=useServerTable<TeamMember2>('exploration_team',{legacyKey:'exp_team',samples:SEED_TEAM,normalize:r=>({...r,active:!!Number(r.active)})});
+  const {rows:team,setRows:setTeam}=teamT;
+  const warnsT=useServerTable<WarningEntry>('exploration_warnings',{legacyKey:'exp_warnings'});
+  const {rows:warns,setRows:setWarns}=warnsT;
+  const finesT=useServerTable<FineEntry>('exploration_fines',{legacyKey:'exp_fines'});
+  const {rows:fines,setRows:setFines}=finesT;
+  const expTables=[missionsT,sitesT,petrosT,reportsT,mediaT,teamT,warnsT,finesT];
   const [sf,setSf]=useState<Record<string,boolean>>({});
   const [selMis,setSelMis]=useState<string|null>(null);
   const [selSite,setSelSite]=useState<Site2|null>(null);
@@ -155,14 +167,6 @@ export default function Exploration() {
   const [fmMedia,setFmMedia]=useState<Media2>({id:'',siteId:'',type:'Photo',dataUrl:'',caption:'',tags:'',uploadedAt:today(),photographer:'',resolution:'',size:0,description:'',files:[]as Attachment[]});
   const [fmMember,setFmMember]=useState<TeamMember2>({id:'',name:'',role:'Field Lead',expertise:'',phone:'',active:true,missions:0,certs:'',description:'',files:[]as Attachment[]});
 
-  useEffect(()=>{lss('missions',missions)},[missions]);
-  useEffect(()=>{lss('sites',sites)},[sites]);
-  useEffect(()=>{lss('petros',petros)},[petros]);
-  useEffect(()=>{lss('reports',reports)},[reports]);
-  useEffect(()=>{lss('media',media)},[media]);
-  useEffect(()=>{lss('team',team)},[team]);
-  useEffect(()=>{lss('warnings',warns)},[warns]);
-  useEffect(()=>{lss('fines',fines)},[fines]);
   useEffect(()=>{setFStat('All');setFType('All');setQ('');setSelMis(null);setSelSite(null)},[tab]);
 
   const activeMis=missions.filter(m=>m.status==='Active');
@@ -217,15 +221,16 @@ export default function Exploration() {
   const siteMap=useMemo(()=>{const m:Record<string,Site2>={};sites.forEach(s=>{m[s.id]=s});return m},[sites]);
 
   const statsArray = [
-    { l:'Total Missions', v:missions.length, ic:'', c:'#C46A35' },
-    { l:'Active Missions', v:activeMis.length, ic:'', c:'#C46A35' },
-    { l:'Completed', v:compMis.length, ic:'', c:'#2E6B4F' },
-    { l:'Sites Found', v:sites.length, ic:'', c:'#2E6B4F' },
-    { l:'Petroglyphs', v:petros.length, ic:'', c:'#C46A35' },
+    { l:'Total Missions', v:missions.length, ic:'', c:'#C46A34' },
+    { l:'Active Missions', v:activeMis.length, ic:'', c:'#C46A34' },
+    { l:'Completed', v:compMis.length, ic:'', c:'#1F6E43' },
+    { l:'Sites Found', v:sites.length, ic:'', c:'#1F6E43' },
+    { l:'Petroglyphs', v:petros.length, ic:'', c:'#C46A34' },
   ];
 
   return (<div>
       <ModuleHeader moduleId="exploration" title={tab === 'dashboard' ? undefined : (EXPLORATION_VIEWS.find(v => v.id === tab)?.label)} />
+      {tab !== 'dashboard' && <ServerTableNotice errors={expTables.map(t => t.error)} onClose={() => expTables.forEach(t => t.clearError())} />}
 
     <div style={{ display: 'flex', gap: 20 }}>
 
@@ -233,8 +238,9 @@ export default function Exploration() {
         
 
     {/* === DASHBOARD === */}
-    {tab==='dashboard'&&USE_PROTO_DASHBOARD&&<ProtoDashboard module="exploration" />}
-    {tab==='dashboard'&&!USE_PROTO_DASHBOARD&&(<DashboardSurface><div>
+    {tab==='dashboard'&&!isLegacyView()&&<DeptHome id="exploration" />}
+    {tab==='dashboard'&&isLegacyView()&&USE_PROTO_DASHBOARD&&<ProtoDashboard module="exploration" />}
+    {tab==='dashboard'&&isLegacyView()&&!USE_PROTO_DASHBOARD&&(<DashboardSurface><div>
       <DeptEmployees dept="Exploration" />
 
       <EnterpriseDashboard
@@ -258,11 +264,11 @@ export default function Exploration() {
     {tab==='missions'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
         <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-          {['All',...M_STATS].map(s=>(<button key={s} onClick={()=>{setFStat(s)}} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fStat===s?700:400,background:fStat===s?'#C46A35':'var(--input-bg)',color:fStat===s?'#fff':'var(--text-main)'}}>{s}</button>))}
-          {['All',...M_TYPES].slice(0,5).map(t=>(<button key={t} onClick={()=>{setFType(t)}} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fType===t?700:400,background:fType===t?'#C46A35':'var(--input-bg)',color:fType===t?'#fff':'var(--text-main)'}}>{t}</button>))}
+          {['All',...M_STATS].map(s=>(<button key={s} onClick={()=>{setFStat(s)}} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fStat===s?700:400,background:fStat===s?'#C46A34':'var(--input-bg)',color:fStat===s?'#fff':'var(--text-main)'}}>{s}</button>))}
+          {['All',...M_TYPES].slice(0,5).map(t=>(<button key={t} onClick={()=>{setFType(t)}} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fType===t?700:400,background:fType===t?'#C46A34':'var(--input-bg)',color:fType===t?'#fff':'var(--text-main)'}}>{t}</button>))}
           <input placeholder='Search missions...' value={q} onChange={e=>setQ(e.target.value)} style={{padding:'4px 8px',borderRadius:6,border:'1px solid var(--card-border)',background:'var(--input-bg)',color:'var(--text-main)',fontSize:12,width:160}}/>
         </div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmMis({id:'',title:'',type:'Trail Discovery',teamLead:'',teamMembers:[],goals:'',targetArea:'',status:'Planning',progress:0,startDate:'',endDate:'',budget:0,actualCost:0,notes:'',findings:'',files:[]});setSf(s=>({...s,mis:true}))}}>+ New Mission</Button>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMis({id:'',title:'',type:'Trail Discovery',teamLead:'',teamMembers:[],goals:'',targetArea:'',status:'Planning',progress:0,startDate:'',endDate:'',budget:0,actualCost:0,notes:'',findings:'',files:[]});setSf(s=>({...s,mis:true}))}}>+ New Mission</Button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(300px, 1fr))',gap:12}}>
         {filteredMis.map(m=>{
@@ -288,7 +294,7 @@ export default function Exploration() {
         const misSites=sites.filter(s=>s.missionId===m.id);
         const misRp=reports.filter(r=>r.missionId===m.id);
         return(<div className='modal-overlay' onClick={()=>setSelMis(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:600,background:'var(--card)',borderRadius:14,padding:20}}>
-          <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{m.title}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.type} · {m.status}</div></div><button onClick={()=>setSelMis(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{m.title}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.type} · {m.status}</div></div><button onClick={()=>setSelMis(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
             <div><span style={{color:'var(--text-sub)'}}>Team Lead:</span> {m.teamLead}</div><div><span style={{color:'var(--text-sub)'}}>Target Area:</span> {m.targetArea}</div>
             <div><span style={{color:'var(--text-sub)'}}>Start:</span> {m.startDate}</div><div><span style={{color:'var(--text-sub)'}}>End:</span> {m.endDate}</div>
@@ -316,8 +322,8 @@ export default function Exploration() {
           <div className="form-group"><label className="form-label">Goals</label><textarea className="form-input" rows={2} value={fmMis.goals} onChange={e=>setFmMis(p=>({...p,goals:e.target.value}))} style={{resize:'vertical'}}/></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={fmMis.notes} onChange={e=>setFmMis(p=>({...p,notes:e.target.value}))} style={{resize:'vertical'}}/></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fmMis.description} onChange={e=>setFmMis(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-          <FileUpload files={fmMis.files||[]} setFiles={(fn)=>setFmMis(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,mis:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>{editId?'Save':'Create Mission'}</Button></div>
+          <FileUpload files={fmMis.files||[]} setFiles={(fn)=>setFmMis(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,mis:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>{editId?'Save':'Create Mission'}</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -326,10 +332,10 @@ export default function Exploration() {
     {tab==='sites'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
         <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-          {['All',...S_TYPES].slice(0,6).map(t=>(<button key={t} onClick={()=>setFType(t)} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fType===t?700:400,background:fType===t?'#C46A35':'var(--input-bg)',color:fType===t?'#fff':'var(--text-main)'}}>{t}</button>))}
+          {['All',...S_TYPES].slice(0,6).map(t=>(<button key={t} onClick={()=>setFType(t)} style={{padding:'4px 10px',borderRadius:6,border:'none',cursor:'pointer',fontSize:12,fontWeight:fType===t?700:400,background:fType===t?'#C46A34':'var(--input-bg)',color:fType===t?'#fff':'var(--text-main)'}}>{t}</button>))}
           <input placeholder='Search sites...' value={q} onChange={e=>setQ(e.target.value)} style={{padding:'4px 8px',borderRadius:6,border:'1px solid var(--card-border)',background:'var(--input-bg)',color:'var(--text-main)',fontSize:12,width:160}}/>
         </div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmSite({id:'',missionId:'',name:'',type:'Trail',gpsLat:0,gpsLng:0,difficulty:'Moderate',distance:0,elevation:0,terrain:'',safetyRisk:'Low',description:'',flora:'',fauna:'',culturalSignificance:'',protection:'Unprotected',status:'Draft',submittedAt:'',approvedAt:'',waterAccess:false,emergencyAccess:'',seasonality:'',restrictions:'',files:[]});setSf(s=>({...s,site:true}))}}>+ New Site</Button>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmSite({id:'',missionId:'',name:'',type:'Trail',gpsLat:0,gpsLng:0,difficulty:'Moderate',distance:0,elevation:0,terrain:'',safetyRisk:'Low',description:'',flora:'',fauna:'',culturalSignificance:'',protection:'Unprotected',status:'Draft',submittedAt:'',approvedAt:'',waterAccess:false,emergencyAccess:'',seasonality:'',restrictions:'',files:[]});setSf(s=>({...s,site:true}))}}>+ New Site</Button>
       </div>
       <div className='table-wrap'><table style={{width:'100%',borderCollapse:'collapse'}}>
         <thead><tr style={{background:'var(--table-head)',borderBottom:'2px solid var(--card-border)'}}>
@@ -357,7 +363,7 @@ export default function Exploration() {
         })}</tbody>
       </table></div>
       {selSite&&(<div className='modal-overlay' onClick={()=>setSelSite(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:600,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selSite.name}</div><button onClick={()=>setSelSite(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selSite.name}</div><button onClick={()=>setSelSite(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Type:</span> {selSite.type}</div><div><span style={{color:'var(--text-sub)'}}>Difficulty:</span> {selSite.difficulty}</div><div><span style={{color:'var(--text-sub)'}}>Status:</span> {selSite.status}</div>
           <div><span style={{color:'var(--text-sub)'}}>Distance:</span> {selSite.distance} km</div><div><span style={{color:'var(--text-sub)'}}>Elevation:</span> {selSite.elevation} m</div><div><span style={{color:'var(--text-sub)'}}>Risk:</span> {selSite.safetyRisk}</div>
@@ -367,7 +373,7 @@ export default function Exploration() {
         <div style={{fontSize:12,marginBottom:4}}><span style={{color:'var(--text-sub)'}}>Description:</span> {selSite.description}</div>
         {selSite.flora&&<div style={{fontSize:12,marginBottom:2}}><span style={{color:'var(--text-sub)'}}>Flora:</span> {selSite.flora}</div>}
         {selSite.fauna&&<div style={{fontSize:12,marginBottom:2}}><span style={{color:'var(--text-sub)'}}>Fauna:</span> {selSite.fauna}</div>}
-        {selSite.culturalSignificance&&<div style={{fontSize:12,marginTop:4,padding:8,background:'#C46A3510',borderRadius:6,borderLeft:'3px solid #C46A35'}}><span style={{color:'var(--text-sub)'}}>Cultural Significance:</span> {selSite.culturalSignificance}</div>}
+        {selSite.culturalSignificance&&<div style={{fontSize:12,marginTop:4,padding:8,background:'#C46A3410',borderRadius:6,borderLeft:'3px solid #C46A34'}}><span style={{color:'var(--text-sub)'}}>Cultural Significance:</span> {selSite.culturalSignificance}</div>}
         <div style={{marginTop:8,borderTop:'1px solid var(--border)',paddingTop:8,fontSize:12,color:'var(--text-sub)',display:'flex',gap:16}}>
           <span> {misMap[selSite.missionId]?.title||'—'}</span><span> {selSite.restrictions||'No restrictions'}</span><span> {selSite.seasonality||'Year-round'}</span>
         </div>
@@ -392,8 +398,8 @@ export default function Exploration() {
           <div className="form-row"><div className="form-group"><label className="form-label">Flora</label><input className="form-input" value={fmSite.flora} onChange={e=>setFmSite(p=>({...p,flora:e.target.value}))}/></div>
           <div className="form-group"><label className="form-label">Fauna</label><input className="form-input" value={fmSite.fauna} onChange={e=>setFmSite(p=>({...p,fauna:e.target.value}))}/></div></div>
           <div className="form-group"><label className="form-label">Cultural Significance</label><textarea className="form-input" rows={2} value={fmSite.culturalSignificance} onChange={e=>setFmSite(p=>({...p,culturalSignificance:e.target.value}))} style={{resize:'vertical'}}/></div>
-          <FileUpload files={fmSite.files||[]} setFiles={(fn)=>setFmSite(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,site:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>{editId?'Save':'Register Site'}</Button></div>
+          <FileUpload files={fmSite.files||[]} setFiles={(fn)=>setFmSite(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,site:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>{editId?'Save':'Register Site'}</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -401,8 +407,8 @@ export default function Exploration() {
     {/* === PETROGLYPHS === */}
     {tab==='petroglyphs'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div><span style={{fontWeight:600,fontSize:13}}> Petroglyph Archive ({petros.length})</span></div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmPetro({id:'',siteId:'',name:'',image:'',description:'',eraEstimate:'',significance:'Local',condition:'Good',dimensions:'',material:'',discoveredAt:'',researcher:'',files:[]});setSf(s=>({...s,pet:true}))}}>+ Record Petroglyph</Button>
+        <div><span style={{fontWeight:600,fontSize:14}}> Petroglyph Archive ({petros.length})</span></div>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmPetro({id:'',siteId:'',name:'',image:'',description:'',eraEstimate:'',significance:'Local',condition:'Good',dimensions:'',material:'',discoveredAt:'',researcher:'',files:[]});setSf(s=>({...s,pet:true}))}}>+ Record Petroglyph</Button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))',gap:12}}>
         {petros.map(p=>{
@@ -410,7 +416,7 @@ export default function Exploration() {
           return(<div key={p.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:14,cursor:'pointer'}} onClick={()=>setSelPetro(p)}>
             <div style={{height:120,background:'var(--input-bg)',borderRadius:10,marginBottom:8,display:'flex',alignItems:'center',justifyContent:'center',fontSize:40}}></div>
             <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
-              <span style={{fontWeight:700,fontSize:13}}>{p.name}</span>
+              <span style={{fontWeight:700,fontSize:14}}>{p.name}</span>
               <span style={{background:stC(p.significance)+'20',color:stC(p.significance),padding:'2px 6px',borderRadius:6,fontSize:12,fontWeight:600}}>{p.significance}</span>
             </div>
             <div style={{fontSize:12,color:'var(--text-sub)',marginBottom:4}}>{site?.name||p.siteId} · {p.eraEstimate}</div>
@@ -419,7 +425,7 @@ export default function Exploration() {
         })}
       </div>
       {selPetro&&(<div className='modal-overlay' onClick={()=>setSelPetro(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:500,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selPetro.name}</div><button onClick={()=>setSelPetro(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selPetro.name}</div><button onClick={()=>setSelPetro(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Site:</span> {siteMap[selPetro.siteId]?.name||selPetro.siteId}</div>
           <div><span style={{color:'var(--text-sub)'}}>Era:</span> {selPetro.eraEstimate}</div>
@@ -445,8 +451,8 @@ export default function Exploration() {
           <div className="form-group"><label className="form-label">Discovered</label><input type="date" className="form-input" value={fmPetro.discoveredAt} onChange={e=>setFmPetro(p=>({...p,discoveredAt:e.target.value}))}/></div></div>
           <div className="form-group"><label className="form-label">Researcher</label><input className="form-input" value={fmPetro.researcher} onChange={e=>setFmPetro(p=>({...p,researcher:e.target.value}))}/></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fmPetro.description} onChange={e=>setFmPetro(p=>({...p,description:e.target.value}))} style={{resize:'vertical'}}/></div>
-          <FileUpload files={fmPetro.files||[]} setFiles={(fn)=>setFmPetro(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,pet:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>{editId?'Save':'Record'}</Button></div>
+          <FileUpload files={fmPetro.files||[]} setFiles={(fn)=>setFmPetro(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,pet:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>{editId?'Save':'Record'}</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -454,32 +460,32 @@ export default function Exploration() {
     {/* === FIELD REPORTS === */}
     {tab==='reports'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div><span style={{fontWeight:600,fontSize:13}}> Field Reports ({reports.length})</span></div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmReport({id:'',missionId:'',author:'',date:today(),content:'',gpsLat:0,gpsLng:0,hazards:'',weather:'',visibility:'',photos:[],notes:'',files:[]});setSf(s=>({...s,rpt:true}))}}>+ New Report</Button>
+        <div><span style={{fontWeight:600,fontSize:14}}> Field Reports ({reports.length})</span></div>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmReport({id:'',missionId:'',author:'',date:today(),content:'',gpsLat:0,gpsLng:0,hazards:'',weather:'',visibility:'',photos:[],notes:'',files:[]});setSf(s=>({...s,rpt:true}))}}>+ New Report</Button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr',gap:12}}>
         {reports.map(r=>{
           const m=misMap[r.missionId];
           return(<div key={r.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:14,cursor:'pointer'}} onClick={()=>setSelReport(r)}>
             <div style={{display:'flex',justifyContent:'space-between',marginBottom:6}}>
-              <div><span style={{fontWeight:600,fontSize:13}}>{r.author}</span> <span style={{fontSize:12,color:'var(--text-sub)'}}>· {r.date} · {m?.title||r.missionId}</span></div>
+              <div><span style={{fontWeight:600,fontSize:14}}>{r.author}</span> <span style={{fontSize:12,color:'var(--text-sub)'}}>· {r.date} · {m?.title||r.missionId}</span></div>
               <span style={{fontSize:12,color:'var(--text-sub)'}}> {r.gpsLat},{r.gpsLng}</span>
             </div>
             <div style={{fontSize:12,marginBottom:4}}> {r.weather} ·  {r.visibility}</div>
             <div style={{fontSize:12,color:'var(--text-sub)',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{r.content}</div>
-            {r.hazards&&<div style={{fontSize:12,marginTop:4,color:r.hazards!=='None'?'#C53030':'var(--text-sub)'}}> Hazards: {r.hazards}</div>}
+            {r.hazards&&<div style={{fontSize:12,marginTop:4,color:r.hazards!=='None'?'#C4332A':'var(--text-sub)'}}> Hazards: {r.hazards}</div>}
           </div>)
         })}
       </div>
       {selReport&&(<div className='modal-overlay' onClick={()=>setSelReport(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:550,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selReport.author}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selReport.date} · {misMap[selReport.missionId]?.title||selReport.missionId}</div></div><button onClick={()=>setSelReport(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selReport.author}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selReport.date} · {misMap[selReport.missionId]?.title||selReport.missionId}</div></div><button onClick={()=>setSelReport(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
         <div style={{display:'flex',gap:16,fontSize:12,color:'var(--text-sub)',marginBottom:8}}>
           <span> {selReport.gpsLat},{selReport.gpsLng}</span>
           <span> {selReport.weather}</span>
           <span> {selReport.visibility}</span>
         </div>
         <div style={{fontSize:12,marginBottom:8,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{selReport.content}</div>
-        {selReport.hazards&&<div style={{fontSize:12,padding:8,background:selReport.hazards!=='None'?'#C5303010':'var(--input-bg)',borderRadius:6,borderLeft:selReport.hazards!=='None'?'3px solid #C53030':'3px solid transparent'}}> <strong>Hazards:</strong> {selReport.hazards}</div>}
+        {selReport.hazards&&<div style={{fontSize:12,padding:8,background:selReport.hazards!=='None'?'#C4332A10':'var(--input-bg)',borderRadius:6,borderLeft:selReport.hazards!=='None'?'3px solid #C4332A':'3px solid transparent'}}> <strong>Hazards:</strong> {selReport.hazards}</div>}
         {selReport.notes&&<div style={{fontSize:12,marginTop:8,color:'var(--text-sub)'}}> {selReport.notes}</div>}
       </div></div>)}
       {sf.rpt&&(<div className='modal-overlay' onClick={()=>setSf(s=>({...s,rpt:false}))}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:550,background:'var(--card)',borderRadius:14,padding:20}}>
@@ -495,8 +501,8 @@ export default function Exploration() {
           <div className="form-group"><label className="form-label">Hazards</label><input className="form-input" value={fmReport.hazards} onChange={e=>setFmReport(p=>({...p,hazards:e.target.value}))} placeholder="None or describe hazards"/></div>
           <div className="form-group"><label className="form-label">Report Content</label><textarea className="form-input" rows={4} value={fmReport.content} onChange={e=>setFmReport(p=>({...p,content:e.target.value}))} required style={{resize:'vertical'}}/></div>
           <div className="form-group"><label className="form-label">Notes</label><textarea className="form-input" rows={2} value={fmReport.notes} onChange={e=>setFmReport(p=>({...p,notes:e.target.value}))} style={{resize:'vertical'}}/></div>
-          <FileUpload files={fmReport.files||[]} setFiles={(fn)=>setFmReport(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,rpt:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>{editId?'Save':'Submit Report'}</Button></div>
+          <FileUpload files={fmReport.files||[]} setFiles={(fn)=>setFmReport(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,rpt:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>{editId?'Save':'Submit Report'}</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -504,8 +510,8 @@ export default function Exploration() {
     {/* === MEDIA === */}
     {tab==='media'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div><span style={{fontWeight:600,fontSize:13}}> Media Library ({media.length})</span></div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmMedia({id:'',siteId:'',type:'Photo',dataUrl:'',caption:'',tags:'',uploadedAt:today(),photographer:'',resolution:'',size:0,description:'',files:[]});setSf(s=>({...s,med:true}))}}>+ Add Media</Button>
+        <div><span style={{fontWeight:600,fontSize:14}}> Media Library ({media.length})</span></div>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMedia({id:'',siteId:'',type:'Photo',dataUrl:'',caption:'',tags:'',uploadedAt:today(),photographer:'',resolution:'',size:0,description:'',files:[]});setSf(s=>({...s,med:true}))}}>+ Add Media</Button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(200px, 1fr))',gap:12}}>
         {media.map(m=>{
@@ -520,7 +526,7 @@ export default function Exploration() {
         })}
       </div>
       {selMedia&&(<div className='modal-overlay' onClick={()=>setSelMedia(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selMedia.caption||'Media'}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selMedia.type}</div></div><button onClick={()=>setSelMedia(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div><div style={{fontSize:16,fontWeight:700}}>{selMedia.caption||'Media'}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{selMedia.type}</div></div><button onClick={()=>setSelMedia(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
         <div style={{height:160,background:'var(--input-bg)',borderRadius:10,marginBottom:8,display:'flex',alignItems:'center',justifyContent:'center',fontSize:48}}></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12}}>
           <div><span style={{color:'var(--text-sub)'}}>Site:</span> {siteMap[selMedia.siteId]?.name||selMedia.siteId}</div>
@@ -542,8 +548,8 @@ export default function Exploration() {
           <div className="form-row"><div className="form-group"><label className="form-label">Size (MB)</label><input type="number" step="0.1" className="form-input" value={fmMedia.size} onChange={e=>setFmMedia(p=>({...p,size:+e.target.value}))}/></div>
           <div className="form-group"><label className="form-label">Tags</label><input className="form-input" value={fmMedia.tags} onChange={e=>setFmMedia(p=>({...p,tags:e.target.value}))} placeholder="comma,separated,tags"/></div></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fmMedia.description} onChange={e=>setFmMedia(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-          <FileUpload files={fmMedia.files||[]} setFiles={(fn)=>setFmMedia(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,med:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>Add Media</Button></div>
+          <FileUpload files={fmMedia.files||[]} setFiles={(fn)=>setFmMedia(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,med:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>Add Media</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -551,15 +557,15 @@ export default function Exploration() {
     {/* === TEAM === */}
     {tab==='team'&&(<div>
       <div style={{display:'flex',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
-        <div><span style={{fontWeight:600,fontSize:13}}> Exploration Team ({team.filter(t=>t.active).length} active)</span></div>
-        <Button variant="primary" style={{background:'#C46A35'}} onClick={()=>{setEditId(null);setFmMember({id:'',name:'',role:'Field Lead',expertise:'',phone:'',active:true,missions:0,certs:'',description:'',files:[]});setSf(s=>({...s,mem:true}))}}>+ Add Member</Button>
+        <div><span style={{fontWeight:600,fontSize:14}}> Exploration Team ({team.filter(t=>t.active).length} active)</span></div>
+        <Button variant="primary" style={{background:'#C46A34'}} onClick={()=>{setEditId(null);setFmMember({id:'',name:'',role:'Field Lead',expertise:'',phone:'',active:true,missions:0,certs:'',description:'',files:[]});setSf(s=>({...s,mem:true}))}}>+ Add Member</Button>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(260px, 1fr))',gap:12}}>
         {team.map(m=>(<div key={m.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:14,cursor:'pointer'}} onClick={()=>setSelMember(m)}>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:6}}>
             <div style={{display:'flex',alignItems:'center',gap:8}}>
-              <div style={{width:36,height:36,borderRadius:'50%',background:'#C46A35',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:14}}>{m.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
-              <div><div style={{fontWeight:700,fontSize:13}}>{m.name}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.role}</div></div>
+              <div style={{width:36,height:36,borderRadius:'50%',background:'#C46A34',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700,fontSize:14}}>{m.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>
+              <div><div style={{fontWeight:700,fontSize:14}}>{m.name}</div><div style={{fontSize:12,color:'var(--text-sub)'}}>{m.role}</div></div>
             </div>
             <span style={{background:stC(m.active?'Active':'Cancelled')+'20',color:stC(m.active?'Active':'Cancelled'),padding:'2px 6px',borderRadius:6,fontSize:12,fontWeight:600}}>{m.active?'Active':'Inactive'}</span>
           </div>
@@ -568,7 +574,7 @@ export default function Exploration() {
         </div>))}
       </div>
       {selMember&&(<div className='modal-overlay' onClick={()=>setSelMember(null)}><div className='modal' onClick={e=>e.stopPropagation()} style={{maxWidth:450,background:'var(--card)',borderRadius:14,padding:20}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selMember.name}</div><button onClick={()=>setSelMember(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:18}}>✕</button></div>
+        <div style={{display:'flex',justifyContent:'space-between',marginBottom:8}}><div style={{fontSize:16,fontWeight:700}}>{selMember.name}</div><button onClick={()=>setSelMember(null)} style={{background:'none',border:'none',cursor:'pointer',fontSize:20}}>✕</button></div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,fontSize:12,marginBottom:8}}>
           <div><span style={{color:'var(--text-sub)'}}>Role:</span> {selMember.role}</div><div><span style={{color:'var(--text-sub)'}}>Phone:</span> {selMember.phone}</div>
           <div><span style={{color:'var(--text-sub)'}}>Missions:</span> {selMember.missions}</div><div><span style={{color:'var(--text-sub)'}}>Status:</span> {selMember.active?'Active':'Inactive'}</div>
@@ -585,8 +591,8 @@ export default function Exploration() {
           <div className="form-group"><label className="form-label">Expertise</label><input className="form-input" value={fmMember.expertise} onChange={e=>setFmMember(p=>({...p,expertise:e.target.value}))} placeholder="e.g. Trail Discovery,Navigation,GIS"/></div>
           <div className="form-group"><label className="form-label">Certifications</label><textarea className="form-input" rows={2} value={fmMember.certs} onChange={e=>setFmMember(p=>({...p,certs:e.target.value}))} style={{resize:'vertical'}}/></div>
           <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={fmMember.description} onChange={e=>setFmMember(p=>({...p,description:e.target.value}))} placeholder="Describe in detail" /></div>
-          <FileUpload files={fmMember.files||[]} setFiles={(fn)=>setFmMember(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A35" />
-          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,mem:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A35'}}>{editId?'Save':'Add Member'}</Button></div>
+          <FileUpload files={fmMember.files||[]} setFiles={(fn)=>setFmMember(p=>({...p,files:typeof fn==='function'?fn(p.files||[]):fn}))} color="#C46A34" />
+          <div className="form-actions"><Button variant="secondary" onClick={()=>setSf(s=>({...s,mem:false}))}>Cancel</Button><Button variant="primary" type="submit" style={{background:'#C46A34'}}>{editId?'Save':'Add Member'}</Button></div>
         </form>
       </div></div>)}
     </div>)}
@@ -594,7 +600,7 @@ export default function Exploration() {
     {/* === APPROVALS === */}
     {tab==='approvals'&&(<div>
       <div className='section-label' style={{marginBottom:12}}> Pending Approvals ({pendSites.length})</div>
-      {pendSites.length===0?<div style={{textAlign:'center',padding:24,color:'var(--text-sub)',fontSize:13}}>No pending approvals. All sites reviewed.</div>:
+      {pendSites.length===0?<div style={{textAlign:'center',padding:24,color:'var(--text-sub)',fontSize:14}}>No pending approvals. All sites reviewed.</div>:
       <div style={{display:'grid',gap:12}}>{pendSites.map(s=>{
         const m=misMap[s.missionId];
         return(<div key={s.id} style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:16}}>
@@ -620,8 +626,8 @@ export default function Exploration() {
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16,marginBottom:16}}>
         <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:16}}>
           <div className='section-label' style={{marginBottom:12}}> Mission Success Rate</div>
-          <div style={{fontSize:24,fontWeight:800,color:'#C46A35',textAlign:'center',marginBottom:8}}>{missions.length?Math.round(compMis.length/missions.length*100):0}%</div>
-          <div style={{height:6,background:'var(--input-bg)',borderRadius:3,marginBottom:8}}><div style={{height:'100%',width:missions.length?((compMis.length/missions.length)*100)+'%':'0%',background:'#C46A35',borderRadius:3}}/></div>
+          <div style={{fontSize:24,fontWeight:800,color:'#C46A34',textAlign:'center',marginBottom:8}}>{missions.length?Math.round(compMis.length/missions.length*100):0}%</div>
+          <div style={{height:6,background:'var(--input-bg)',borderRadius:3,marginBottom:8}}><div style={{height:'100%',width:missions.length?((compMis.length/missions.length)*100)+'%':'0%',background:'#C46A34',borderRadius:3}}/></div>
           <div style={{fontSize:12,color:'var(--text-sub)',textAlign:'center'}}>{compMis.length} of {missions.length} missions completed</div>
           <div style={{marginTop:12}}>{missions.map(m=>{
             return(<div key={m.id} style={{marginBottom:4}}><div style={{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:2}}><span>{m.title}</span><span style={{fontWeight:700}}>{m.progress}%</span></div><div style={{height:3,background:'var(--input-bg)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:m.progress+'%',background:stC(m.status),borderRadius:2}}/></div></div>)
@@ -643,9 +649,9 @@ export default function Exploration() {
         </div>
         <div style={{background:'var(--card)',border:'1px solid var(--card-border)',borderRadius:14,padding:16}}>
           <div className='section-label' style={{marginBottom:8}}> Budget vs Actual</div>
-          <div style={{fontSize:22,fontWeight:800,color:'#C46A35',textAlign:'center',marginBottom:4}}>AED {num(missions.reduce((s,m)=>s+m.actualCost,0))}</div>
+          <div style={{fontSize:24,fontWeight:800,color:'#C46A34',textAlign:'center',marginBottom:4}}>AED {num(missions.reduce((s,m)=>s+m.actualCost,0))}</div>
           <div style={{fontSize:12,color:'var(--text-sub)',textAlign:'center',marginBottom:8}}>of AED {num(missions.reduce((s,m)=>s+m.budget,0))} budget used</div>
-          <div style={{height:6,background:'var(--input-bg)',borderRadius:3,marginBottom:12}}><div style={{height:'100%',width:missions.reduce((s,m)=>s+m.budget,0)?Math.min(100,(missions.reduce((s,m)=>s+m.actualCost,0)/missions.reduce((s,m)=>s+m.budget,0))*100)+'%':'0%',background:'#C46A35',borderRadius:3}}/></div>
+          <div style={{height:6,background:'var(--input-bg)',borderRadius:3,marginBottom:12}}><div style={{height:'100%',width:missions.reduce((s,m)=>s+m.budget,0)?Math.min(100,(missions.reduce((s,m)=>s+m.actualCost,0)/missions.reduce((s,m)=>s+m.budget,0))*100)+'%':'0%',background:'#C46A34',borderRadius:3}}/></div>
           {missions.slice(0,4).map(m=>(<div key={m.id} style={{marginBottom:4}}><div style={{display:'flex',justifyContent:'space-between',fontSize:12}}><span>{m.title}</span><span style={{fontWeight:600}}>AED {num(m.actualCost)} / {num(m.budget)}</span></div></div>))}
         </div>
       </div>
@@ -665,8 +671,8 @@ export default function Exploration() {
       </div>
     </div>)}
     {tab==='calendar'&&(<div><CalendarView moduleName="Exploration" lsKey="exp_calendar" eventTypes={[
-      {type:'Mission',color:'#C46A35',icon:''},{type:'Site Visit',color:'#2E6B4F',icon:''},
-      {type:'Field Report',color:'#A85622',icon:''},{type:'Media',color:'#7A3B15',icon:''},
+      {type:'Mission',color:'#C46A34',icon:''},{type:'Site Visit',color:'#1F6E43',icon:''},
+      {type:'Field Report',color:'#A85622',icon:''},{type:'Media',color:'#7A3B13',icon:''},
       {type:'Review',color:'#005172',icon:''},
     ]} /></div>)}
 

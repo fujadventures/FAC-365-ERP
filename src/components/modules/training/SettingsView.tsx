@@ -19,7 +19,7 @@ export default function SettingsView({ datasets }: { datasets: Sh.TrainingDatase
 
   return (
     <div>
-      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Settings</h2></Sh.Toolbar>
+      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Settings</h2></Sh.Toolbar>
       <form onSubmit={save} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <input className="form-input" placeholder="Key" value={key} onChange={e => setKey(e.target.value)} style={{ width: 200 }} />
         <input className="form-input" placeholder="Value" value={value} onChange={e => setValue(e.target.value)} style={{ width: 300 }} />

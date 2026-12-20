@@ -38,4 +38,4 @@ export const PROTO_DASHBOARDS: Record<ProtoModule, { css: string; html: string; 
 
 /** Show the exact prototype dashboards (sample figures) in the department homes.
  *  Set to false to switch back to the live-data dashboards. */
-export const USE_PROTO_DASHBOARD = true;
+export const USE_PROTO_DASHBOARD = false;

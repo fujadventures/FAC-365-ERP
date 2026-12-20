@@ -167,12 +167,12 @@ export function EmployeeModal() {
   if (!empModalOpen || !emp) return null;
 
   const col = DEPT_COLORS[emp.dept] || '#A85622';
-  const perfColor = emp.perf >= 90 ? '#13262D' : emp.perf >= 80 ? '#7A3B15' : emp.perf >= 70 ? '#A85622' : '#C53030';
+  const perfColor = emp.perf >= 90 ? '#282313' : emp.perf >= 80 ? '#7A3B13' : emp.perf >= 70 ? '#A85622' : '#C4332A';
 
   const docStatusBadge = (s: string) => {
-    const m: Record<string, string> = { Active: '#166534', Expired: '#A32A22', 'Expiring Soon': '#92400e' };
-    const b: Record<string, string> = { Active: '#dcfce7', Expired: '#fee2e2', 'Expiring Soon': '#fef3c7' };
-    return <span style={{ background: b[s] || '#f1f5f9', color: m[s] || '#475569', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 600 }}>{s}</span>;
+    const m: Record<string, string> = { Active: '#1F6E43', Expired: '#A32A22', 'Expiring Soon': '#914103' };
+    const b: Record<string, string> = { Active: '#ddfce6', Expired: '#fee3de', 'Expiring Soon': '#fcf4c7' };
+    return <span style={{ background: b[s] || '#f6f4ef', color: m[s] || '#405866', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 600 }}>{s}</span>;
   };
 
   return (
@@ -197,8 +197,8 @@ export function EmployeeModal() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid var(--border)', padding: '0 20px' }}>
-          <button onClick={() => setTab('details')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'details' ? 700 : 500, color: tab === 'details' ? col : 'var(--muted)', borderBottom: tab === 'details' ? `2px solid ${col}` : '2px solid transparent', fontSize: 13 }}>Details</button>
-          <button onClick={() => setTab('documents')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'documents' ? 700 : 500, color: tab === 'documents' ? col : 'var(--muted)', borderBottom: tab === 'documents' ? `2px solid ${col}` : '2px solid transparent', fontSize: 13 }}>Documents {empDocs.length > 0 && <span style={{ background: col, color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 12, marginLeft: 4 }}>{empDocs.length}</span>}</button>
+          <button onClick={() => setTab('details')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'details' ? 700 : 500, color: tab === 'details' ? col : 'var(--muted)', borderBottom: tab === 'details' ? `2px solid ${col}` : '2px solid transparent', fontSize: 14 }}>Details</button>
+          <button onClick={() => setTab('documents')} style={{ padding: '10px 16px', border: 'none', background: 'none', cursor: 'pointer', fontWeight: tab === 'documents' ? 700 : 500, color: tab === 'documents' ? col : 'var(--muted)', borderBottom: tab === 'documents' ? `2px solid ${col}` : '2px solid transparent', fontSize: 14 }}>Documents {empDocs.length > 0 && <span style={{ background: col, color: '#fff', borderRadius: 10, padding: '1px 6px', fontSize: 12, marginLeft: 4 }}>{empDocs.length}</span>}</button>
         </div>
         <div className="emp-modal-body">
           {tab === 'details' && (

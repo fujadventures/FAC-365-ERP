@@ -58,14 +58,14 @@ const MENU_PARENT: Partial<Record<MenuId, MenuId>> = {
 };
 
 const SC: Record<string, string> = {
-  'Not Started': '#6B7280', 'In Progress': '#005172', 'Completed': '#2E6B4F', 'Delayed': '#A32A22',
-  'On Target': '#2E6B4F', 'Needs Improvement': '#C46A35', 'Critical': '#A32A22',
-  'Assigned': '#0A3E56', 'Accepted': '#006B97', 'Extension Requested': '#C46A35',
-  'Draft': '#6B7280', 'Submitted': '#0A3E56', 'Reviewed': '#006B97',
+  'Not Started': '#767266', 'In Progress': '#005172', 'Completed': '#1F6E43', 'Delayed': '#A32A22',
+  'On Target': '#1F6E43', 'Needs Improvement': '#C46A34', 'Critical': '#A32A22',
+  'Assigned': '#0A3E56', 'Accepted': '#126B93', 'Extension Requested': '#C46A34',
+  'Draft': '#767266', 'Submitted': '#0A3E56', 'Reviewed': '#126B93',
   'Quarterly': '#005172', 'Annual': '#A85622',
 };
 
-const hc = (s: string) => SC[s] || '#6B7280';
+const hc = (s: string) => SC[s] || '#767266';
 
 function num(n: number) { return n.toLocaleString('en-US'); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -226,16 +226,16 @@ export default function EmployeeStrategy() {
       missionEn: 'Empower the community to practice adventure sports by developing mountain and environmental trails, providing specialized infrastructure and safe services.',
       values: [
         { ar: 'السلامة', en: 'Safety', icon: '', color: '#005172' },
-        { ar: 'روح المغامرة', en: 'Adventure Spirit', icon: '', color: '#C46A35' },
-        { ar: 'المسؤولية المجتمعية', en: 'Community Responsibility', icon: '', color: '#2E6B4F' },
+        { ar: 'روح المغامرة', en: 'Adventure Spirit', icon: '', color: '#C46A34' },
+        { ar: 'المسؤولية المجتمعية', en: 'Community Responsibility', icon: '', color: '#1F6E43' },
         { ar: 'الابتكار', en: 'Innovation', icon: '', color: '#0A3E56' },
-        { ar: 'الاستدامة', en: 'Sustainability', icon: '', color: '#006B97' },
+        { ar: 'الاستدامة', en: 'Sustainability', icon: '', color: '#126B93' },
       ],
       pillars: [
         { ar: 'استقطاب وتنمية مهارات المغامرين المواطنين', en: 'Attract & Develop Citizen Adventurers', icon: '', color: '#005172' },
         { ar: 'تعزيز شبكة الشراكات العالمية', en: 'Enhance Global Partnership Network', icon: '', color: '#0A3E56' },
-        { ar: 'خلق بيئة آمنة لممارسة أنشطة المغامرات', en: 'Create a Safe Adventure Environment', icon: '', color: '#2E6B4F' },
-        { ar: 'تطوير البنية التحتية وتوسعة المسارات الجبلية', en: 'Develop Infrastructure & Expand Trails', icon: '', color: '#C46A35' },
+        { ar: 'خلق بيئة آمنة لممارسة أنشطة المغامرات', en: 'Create a Safe Adventure Environment', icon: '', color: '#1F6E43' },
+        { ar: 'تطوير البنية التحتية وتوسعة المسارات الجبلية', en: 'Develop Infrastructure & Expand Trails', icon: '', color: '#C46A34' },
         { ar: 'تعزيز مكانة الفجيرة في سياحة المغامرات', en: 'Enhance Fujairah\'s Position in Adventure Tourism', icon: '', color: '#A85622' },
       ],
       objectives: [
@@ -309,7 +309,7 @@ export default function EmployeeStrategy() {
           </div>
           <div className="panel-select" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 12, color: 'var(--text-sub)', background: 'var(--input-bg)', padding: '4px 10px', borderRadius: 6, fontWeight: 600 }}>{alignOpen ? ' Enabled' : ' Disabled'}</span>
-            <span style={{ fontSize: 18, color: 'var(--text-sub)', transition: 'transform .2s', transform: alignOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+            <span style={{ fontSize: 20, color: 'var(--text-sub)', transition: 'transform .2s', transform: alignOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
           </div>
         </div>
       </div>
@@ -328,7 +328,7 @@ export default function EmployeeStrategy() {
               <div style={{ fontSize: 12, color: 'var(--text-sub)', fontStyle: 'italic' }}>{org.visionEn}</div>
             </div>
           </div>
-          <div className="panel" style={{ borderTop: '3px solid #2E6B4F' }}>
+          <div className="panel" style={{ borderTop: '3px solid #1F6E43' }}>
             <div className="panel-head">
               <div>
                 <div className="panel-title">Mission — الرسالة</div>
@@ -366,7 +366,7 @@ export default function EmployeeStrategy() {
             </div>
             <div>
               {org.pillars.map((p, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
-                <div style={{ width: 26, height: 26, borderRadius: 10, background: p.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>{p.icon}</div>
+                <div style={{ width: 26, height: 26, borderRadius: 10, background: p.color + '18', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>{p.icon}</div>
                 <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 600 }}>{p.en}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.ar}</div></div>
               </div>)}
             </div>
@@ -407,9 +407,9 @@ export default function EmployeeStrategy() {
           {['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'].map((q, i) => (
             <div key={q} style={{ background: 'var(--input-bg)', borderRadius: 10, padding: 10, textAlign: 'center' }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{q}</div>
-              <div style={{ fontSize: 20, fontWeight: 800, color: i === 0 ? '#2E6B4F' : i === 1 ? '#006B97' : i === 2 ? '#0A3E56' : '#A85622' }}>{[85, 72, 45, 15][i]}%</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: i === 0 ? '#1F6E43' : i === 1 ? '#126B93' : i === 2 ? '#0A3E56' : '#A85622' }}>{[85, 72, 45, 15][i]}%</div>
               <div style={{ height: 3, background: 'var(--border)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
-                <div style={{ height: '100%', width: [85, 72, 45, 15][i] + '%', background: i === 0 ? '#2E6B4F' : i === 1 ? '#006B97' : i === 2 ? '#0A3E56' : '#A85622', borderRadius: 2 }} />
+                <div style={{ height: '100%', width: [85, 72, 45, 15][i] + '%', background: i === 0 ? '#1F6E43' : i === 1 ? '#126B93' : i === 2 ? '#0A3E56' : '#A85622', borderRadius: 2 }} />
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{['Completed', 'In Progress', 'Planned', 'Upcoming'][i]}</div>
             </div>
@@ -461,7 +461,7 @@ export default function EmployeeStrategy() {
           <div style={{ display: 'flex', gap: 4 }}>
             <button className="btn-sm" title="Edit" aria-label="Edit" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(o.id); setF({ name: o.name, description: o.description, relatedGoalId: o.relatedGoalId, weight: o.weight, startDate: o.startDate, endDate: o.endDate, progress: o.progress, status: o.status, files: (o as any).files || [] }); setShowF('obj'); }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
             <button className="btn-sm" title="Delete" aria-label="Delete" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { if (confirm('Delete?')) setObjs(prev => prev.filter(x => x.id !== o.id)); }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>
-            <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setObjs(prev => prev.map(x => x.id === o.id ? { ...x, progress: Math.min(100, x.progress + 10), status: x.progress + 10 >= 100 ? 'Completed' : 'In Progress' as EmpObjective['status'] } : x)); }}>+10%</button>
+            <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setObjs(prev => prev.map(x => x.id === o.id ? { ...x, progress: Math.min(100, x.progress + 10), status: x.progress + 10 >= 100 ? 'Completed' : 'In Progress' as EmpObjective['status'] } : x)); }}>+10%</button>
           </div>
         </div>)}
       </div>
@@ -507,7 +507,7 @@ export default function EmployeeStrategy() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
         {shown.map(k => {
           const ach = Math.round((k.currentValue / k.target) * 100);
-          const col = ach >= 80 ? '#2E6B4F' : ach >= 50 ? '#C46A35' : '#A32A22';
+          const col = ach >= 80 ? '#1F6E43' : ach >= 50 ? '#C46A34' : '#A32A22';
           return <div key={k.id} className="card" style={{ padding: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{k.name}</span>
@@ -520,7 +520,7 @@ export default function EmployeeStrategy() {
               <div style={{ flex: 1, height: 6, background: 'var(--input-bg)', borderRadius: 3, overflow: 'hidden' }}>
                 <div style={{ height: '100%', width: Math.min(ach, 100) + '%', background: col, borderRadius: 3 }} />
               </div>
-              <span style={{ fontSize: 13, fontWeight: 800, color: col }}>{ach}%</span>
+              <span style={{ fontSize: 14, fontWeight: 800, color: col }}>{ach}%</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-sub)' }}>
               <span className="badge" style={{ background: col + '18', color: col, fontSize: 12 }}>{k.status}</span>
@@ -583,7 +583,7 @@ export default function EmployeeStrategy() {
             <span style={{ fontSize: 12, fontWeight: 700, color: hc(t.status) }}>{t.progress}%</span>
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-            {t.status === 'Assigned' && <button className="btn-sm" style={{ background: '#006B97', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: 'Accepted' as StrategicTask['status'] } : x))}>✓ Accept</button>}
+            {t.status === 'Assigned' && <button className="btn-sm" style={{ background: '#126B93', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: 'Accepted' as StrategicTask['status'] } : x))}>✓ Accept</button>}
             {t.status !== 'Completed' && <button className="btn-sm" title="Edit" aria-label="Edit" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => { setEditId(t.id); setF({ title: t.title, description: t.description, type: t.type, dueDate: t.dueDate, progress: t.progress, status: t.status, extensionReason: t.extensionReason, completionReport: t.completionReport, files: (t as any).files || [] }); setShowF('task'); }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>}
             {t.status !== 'Completed' && <button className="btn-sm" style={{ background: 'var(--fac-accent)', color: '#fff', fontSize: 12, padding: '2px 6px' }} onClick={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, progress: Math.min(100, x.progress + 10), status: x.progress + 10 >= 100 ? 'Completed' as StrategicTask['status'] : 'In Progress' as StrategicTask['status'] } : x))}>+10%</button>}
           </div>
@@ -632,8 +632,8 @@ export default function EmployeeStrategy() {
             <span className="badge" style={{ background: hc(r.status) + '18', color: hc(r.status), fontSize: 12 }}>{r.status}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
-            <div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Final Score</div><div style={{ fontSize: 18, fontWeight: 800, color: r.finalScore >= 80 ? '#2E6B4F' : r.finalScore >= 60 ? '#C46A35' : '#A32A22' }}>{r.finalScore}%</div></div>
-            <div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Strategic Contribution</div><div style={{ fontSize: 18, fontWeight: 800, color: '#0A3E56' }}>{r.strategicContributionScore}%</div></div>
+            <div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Final Score</div><div style={{ fontSize: 20, fontWeight: 800, color: r.finalScore >= 80 ? '#1F6E43' : r.finalScore >= 60 ? '#C46A34' : '#A32A22' }}>{r.finalScore}%</div></div>
+            <div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Strategic Contribution</div><div style={{ fontSize: 20, fontWeight: 800, color: '#0A3E56' }}>{r.strategicContributionScore}%</div></div>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}> {r.achievements?.slice(0, 60) || 'No achievements recorded'}</div>
           <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
@@ -687,9 +687,9 @@ export default function EmployeeStrategy() {
         <div className="card" style={{ padding: 16 }}>
           <div className="section-label" style={{ margin: 0, marginBottom: 10, fontSize: 12 }}> Leaderboard</div>
           {leaderboard.map((l, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-            <div style={{ fontSize: 22 }}>{['', '', '', '', ''][i]}</div>
+            <div style={{ fontSize: 24 }}>{['', '', '', '', ''][i]}</div>
             <div style={{ flex: 1 }}><div style={{ fontSize: 12, fontWeight: 700 }}>{l.name}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{l.dept} · {l.award}</div></div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: l.score >= 90 ? '#2E6B4F' : l.score >= 80 ? '#006B97' : '#0A3E56' }}>{l.score}%</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: l.score >= 90 ? '#1F6E43' : l.score >= 80 ? '#126B93' : '#0A3E56' }}>{l.score}%</div>
           </div>)}
         </div>
         <div className="card" style={{ padding: 16 }}>
@@ -707,7 +707,7 @@ export default function EmployeeStrategy() {
             <thead><tr><th>Rank</th><th>Department</th><th>Goals</th><th>KPIs</th><th>Performance</th><th>Score</th></tr></thead>
             <tbody>{Object.entries(deptPerf).sort((a, b) => b[1].perf - a[1].perf).map(([dept, d], i) => (
               <tr key={dept}><td style={{ fontWeight: 700 }}>{['', '', '', ...[i + 1 + '']][i] || i + 1}</td><td>{dept}</td><td>{d.goals}%</td><td>{d.kpis}%</td><td>{d.perf}%</td>
-                <td><div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: d.perf + '%', background: d.perf >= 85 ? '#2E6B4F' : d.perf >= 70 ? '#C46A35' : '#A32A22', borderRadius: 2 }} /></div></td>
+                <td><div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}><div style={{ height: '100%', width: d.perf + '%', background: d.perf >= 85 ? '#1F6E43' : d.perf >= 70 ? '#C46A34' : '#A32A22', borderRadius: 2 }} /></div></td>
               </tr>
             ))}</tbody>
           </table>
@@ -738,8 +738,8 @@ export default function EmployeeStrategy() {
       <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, marginBottom: 16 }}>
         <StatTile icon={<Users size={18}/>} val={String(teamMembers.length)} lbl="Team Members" col="#0A3E56" />
         <StatTile icon={<Target size={18}/>} val={teamKpi + '%'} lbl="Team KPI Avg" col="#005172" />
-        <StatTile icon={<TrendingUp size={18}/>} val={teamPerf + '%'} lbl="Team Performance" col="#2E6B4F" />
-        <StatTile icon={<CheckCircle2 size={18}/>} val={String(onTarget)} lbl="On Target" col="#006B97" />
+        <StatTile icon={<TrendingUp size={18}/>} val={teamPerf + '%'} lbl="Team Performance" col="#1F6E43" />
+        <StatTile icon={<CheckCircle2 size={18}/>} val={String(onTarget)} lbl="On Target" col="#126B93" />
         <StatTile icon={<AlertTriangle size={18}/>} val={String(riskCount)} lbl="Risk Areas" col="#A32A22" />
       </DashboardMetricGrid>
       <div className="card" style={{ padding: 16, marginBottom: 16 }}>
@@ -750,8 +750,8 @@ export default function EmployeeStrategy() {
             <tbody>{teamMembers.map((m, i) => (
               <tr key={i}>
                 <td style={{ fontWeight: 600 }}>{m.name}</td><td>{m.dept}</td>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2 }}><div style={{ height: '100%', width: m.kpi + '%', background: m.kpi >= 80 ? '#2E6B4F' : m.kpi >= 60 ? '#C46A35' : '#A32A22', borderRadius: 2 }} /></div>{m.kpi}%</div></td>
-                <td>{m.tasks}%</td><td><span style={{ fontWeight: 700, color: m.perf >= 80 ? '#2E6B4F' : m.perf >= 60 ? '#C46A35' : '#A32A22' }}>{m.perf}%</span></td>
+                <td><div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2 }}><div style={{ height: '100%', width: m.kpi + '%', background: m.kpi >= 80 ? '#1F6E43' : m.kpi >= 60 ? '#C46A34' : '#A32A22', borderRadius: 2 }} /></div>{m.kpi}%</div></td>
+                <td>{m.tasks}%</td><td><span style={{ fontWeight: 700, color: m.perf >= 80 ? '#1F6E43' : m.perf >= 60 ? '#C46A34' : '#A32A22' }}>{m.perf}%</span></td>
                 <td><span className="badge" style={{ background: hc(m.status) + '18', color: hc(m.status), fontSize: 12 }}>{m.status === 'On Target' ? '' : m.status === 'Needs Improvement' ? '' : ''} {m.status}</span></td>
               </tr>
             ))}</tbody>
@@ -773,7 +773,7 @@ export default function EmployeeStrategy() {
               <span>{g.title?.slice(0, 30)}</span><span style={{ fontWeight: 700 }}>{g.progress}%</span>
             </div>
             <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: g.progress + '%', background: g.progress >= 70 ? '#2E6B4F' : g.progress >= 40 ? '#C46A35' : '#A32A22', borderRadius: 2 }} />
+              <div style={{ height: '100%', width: g.progress + '%', background: g.progress >= 70 ? '#1F6E43' : g.progress >= 40 ? '#C46A34' : '#A32A22', borderRadius: 2 }} />
             </div>
           </div>)}
         </div>
@@ -799,7 +799,7 @@ export default function EmployeeStrategy() {
             eventTypes={[
               { type: 'Review', color: '#0A3E56', icon: '' },
               { type: 'KPI Due', color: '#A85622', icon: '' },
-              { type: 'Training', color: '#006B97', icon: '' },
+              { type: 'Training', color: '#126B93', icon: '' },
               { type: 'Meeting', color: '#005172', icon: '' },
             ]}
           />

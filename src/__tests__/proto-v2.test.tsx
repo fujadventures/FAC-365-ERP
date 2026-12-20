@@ -17,7 +17,7 @@ describe('ProtoV2', () => {
     expect(host.shadowRoot).toBeTruthy();
 
     const root = host.shadowRoot as ShadowRoot;
-    expect(root.querySelector('style')?.textContent).toContain('--ocean:#004D72');
+    expect(root.querySelector('style')?.textContent).toContain('--ocean:#005172');
     expect(root.querySelector('main .head h1')?.textContent).toBe('Budget');
 
     // The light DOM must not carry the page markup; only the host is rendered.

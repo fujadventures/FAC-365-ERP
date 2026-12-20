@@ -123,7 +123,7 @@ export default function DocumentsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Documents & Records</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Documents & Records</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Controlled register of reports, permits, certificates, drawings and evidence with version history and expiry control.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -172,7 +172,7 @@ export default function DocumentsView() {
                     <td style={{ padding: 6, fontSize: 12 }}>{x.destName}</td>
                     <td style={{ padding: 6, fontSize: 12 }}>{x.category}</td>
                     <td style={{ padding: 6, fontSize: 12 }}>v{x.version || 1} {isLatest ? <span className="badge badge-green" style={{ fontSize: 12 }}>current</span> : <span className="badge badge-gray" style={{ fontSize: 12 }}>superseded</span>}</td>
-                    <td style={{ padding: 6, fontSize: 12, color: days !== null && days < 0 ? '#A32A22' : days !== null && days <= 30 ? '#B45309' : undefined }}>{x.expiryDate || '—'}{days !== null && days < 0 ? ' (expired)' : days !== null && days <= 30 ? ` (${days}d)` : ''}</td>
+                    <td style={{ padding: 6, fontSize: 12, color: days !== null && days < 0 ? '#A32A22' : days !== null && days <= 30 ? '#A85622' : undefined }}>{x.expiryDate || '—'}{days !== null && days < 0 ? ' (expired)' : days !== null && days <= 30 ? ` (${days}d)` : ''}</td>
                     <td style={{ padding: 6, fontSize: 12 }}>{x.uploadedDate || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{x.uploadedBy}</div></td>
                     <td style={{ padding: 6, fontSize: 12 }}>{x.fileType || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{toNum(x.fileSize) ? `${toNum(x.fileSize)} KB` : ''}</div></td>
                     <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>

@@ -149,8 +149,15 @@ export const WR_REQUIRED_TEXT_FIELDS = ['responsibilities', 'activities', 'achie
 export function missingSubmissionFields(
   report: Pick<EmployeeWorkReport, 'responsibilities' | 'activities' | 'achievements' | 'pending' | 'planned' | 'attachments'>,
   config: Pick<WorkReportConfig, 'requireAttachments' | 'requirePlanned'>,
+  periodType?: WorkReportPeriodType,
 ): string[] {
   const missing: string[] = [];
+  /* A daily report needs only the work done today; the corporate weekly and
+     monthly reports keep their four required sections. */
+  if (periodType === 'daily') {
+    if (!String(report.activities || '').trim()) missing.push('Completed work');
+    return missing;
+  }
   for (const f of WR_REQUIRED_TEXT_FIELDS) {
     if (!String(report[f] || '').trim()) missing.push({ responsibilities: 'Key Responsibilities & Tasks Completed', activities: 'Work Activities & Progress', achievements: 'Achievements & Deliverables', pending: 'Pending Tasks & Incomplete Activities' }[f]);
   }
@@ -206,6 +213,16 @@ export function periodFor(
 
   const monthName = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const fmt = (d: Date) => `${String(d.getUTCDate()).padStart(2, '0')} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+
+  if (periodType === 'daily') {
+    const day = `${local.getUTCFullYear()}-${String(local.getUTCMonth() + 1).padStart(2, '0')}-${String(local.getUTCDate()).padStart(2, '0')}`;
+    return {
+      periodKey: day,
+      periodLabel: `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][local.getUTCMonth()]} ${local.getUTCDate()}, ${local.getUTCFullYear()}`,
+      periodStart: day,
+      periodEnd: day,
+    };
+  }
 
   if (periodType === 'weekly') {
     const dow = local.getUTCDay() || 7; // Mon=1..Sun=7
@@ -267,6 +284,12 @@ export function periodDeadline(
 ): string {
   const start = new Date(periodStart + 'T00:00:00Z');
   const hour = Math.max(0, Math.min(23, config.deadlineHour ?? 17));
+  if (periodType === 'daily') {
+    /* The day's report is due at the end of that same day. */
+    const due = new Date(start.getTime());
+    due.setUTCHours(23, 0, 0, 0);
+    return due.toISOString();
+  }
   if (periodType === 'weekly') {
     // Due on the configured weekday of the NEXT week (submit last week by e.g. Monday 17:00)
     const day = Math.max(1, Math.min(7, config.weeklyDeadlineDay ?? 1)); // 1=Mon..7=Sun

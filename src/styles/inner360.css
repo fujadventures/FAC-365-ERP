@@ -1,0 +1,29 @@
+/* inner360 — every department's inner pages in the Home / department dashboard look (Dec 2026).
+   Loaded last, so it settles the older layers: one title size, KPI tiles across the full width,
+   white 18px cards with the same soft edge as .h360, and no page wider than the top bar. */
+
+/* Title row: the page name reads like the dashboard heading, actions stay on the right. */
+html body #app #content .fac-filter-row:not(#__i1){align-items:center!important}
+html body #app #content .fac-filter-row > h2:first-child:not(#__i1),
+html body #app #content :is(.page-header,.module-header,.dest-page-head) h2:not(#__i1){font-size:26px!important;font-weight:800!important;color:#27251F!important;letter-spacing:-.01em;margin:0!important;flex:1 1 auto;line-height:1.2}
+
+/* KPI strip: tiles share the whole row, so no blank space is left on the right. */
+html body #app #content .fac-page-summary [data-dashboard-metric-grid]:not(#__i1){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:12px!important;width:100%!important;max-width:none!important}
+html body #app #content .fac-page-summary [data-dashboard-metric]:not(#__i1){width:auto!important;max-width:none!important;min-width:0!important;background:#fff!important;border:0!important;border-radius:18px!important;box-shadow:0 1px 2px rgba(39,37,31,.05),0 0 0 1px rgba(39,37,31,.07)!important;padding:14px 16px!important;transition:box-shadow .2s ease,transform .2s ease}
+html body #app #content .fac-page-summary [data-dashboard-metric]:hover:not(#__i1){box-shadow:0 6px 20px rgba(39,37,31,.07),0 0 0 1px rgba(39,37,31,.08)!important;transform:translateY(-1px)}
+html body #app #content .fac-page-summary [data-dashboard-metric] [data-metric-label]:not(#__i1){font-size:12px!important;font-weight:600!important;color:#5D5C56!important}
+html body #app #content .fac-page-summary [data-dashboard-metric] [data-metric-value]:not(#__i1){font-size:26px!important;font-weight:800!important;color:#27251F!important;line-height:1.15}
+html body #app #content .fac-page-summary [data-dashboard-metric] [data-metric-caption]:not(#__i1){font-size:12px!important;color:#5D5C56!important}
+
+/* Table and panel cards: same white card as the dashboard. */
+html body #app #content [data-page-summary] ~ :is(div,section)[class*="_root"]:not(#__i1),
+html body #app #content :is(.card,.panel,.content-card,.table-card,.erp-card):not(.h360 *):not(#__i1){border-radius:18px!important;border:0!important;box-shadow:0 1px 2px rgba(39,37,31,.05),0 0 0 1px rgba(39,37,31,.07)!important;background:#fff!important}
+
+/* Wide tables scroll sideways inside their card; the row buttons (Edit, Delete …) stay pinned
+   on the right so a row can always be acted on without scrolling. */
+html body #app #content .table-wrap table:has(tbody td:last-child > div > .btn) :is(th,td):last-child:not(#__i1){position:sticky;inset-inline-end:0;z-index:1;background:#fff;box-shadow:-8px 0 12px -10px rgba(39,37,31,.25)}
+html body #app #content .table-wrap table:has(tbody td:last-child > div > .btn) thead th:last-child:not(#__i1){background:#F4F2EC;z-index:2}
+
+/* Prototype-built pages (Administration, HR, Finance views) were widened for an older shell and ran
+   44px past the top bar on the right. Keep them inside the content column so both edges line up. */
+html body #app #content .f360-proto-host:not(#__i1){margin-left:-22px!important;margin-right:-28px!important;max-width:none!important}

@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function BatchesView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -29,9 +30,16 @@ export default function BatchesView({ datasets }: { datasets: Sh.TrainingDataset
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Batches</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Batches</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Batch</button>
       </Sh.Toolbar>
+      <PageSummary label="Batches summary" items={(() => { const b = datasets.batches.rows.filter((r: any) => !r.softDeleted); return [
+  { label: 'Batches', value: b.length, caption: `${count(b, (x: any) => /progress|running|active/i.test(String(x.status)))} running now` },
+  { label: 'Starting in 30 days', value: count(b, (x: any) => withinDays(x.startDate, 30)), caption: 'Check trainer and venue' },
+  { label: 'Seats taken', value: `${sum(b, (x: any) => n0(x.enrolledCount))} / ${sum(b, (x: any) => n0(x.capacity))}`, caption: 'Enrolled against capacity' },
+  { label: 'Full batches', value: count(b, (x: any) => n0(x.capacity) > 0 && n0(x.enrolledCount) >= n0(x.capacity)), caption: 'No seat left', tone: count(b, (x: any) => n0(x.capacity) > 0 && n0(x.enrolledCount) >= n0(x.capacity)) ? 'warn' : undefined },
+  { label: 'Without a trainer', value: count(b, (x: any) => !x.trainerId), caption: 'Assign before the start date', tone: count(b, (x: any) => !x.trainerId) ? 'crit' : 'ok' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={batches.rows}
         ariaLabel="Training batches"

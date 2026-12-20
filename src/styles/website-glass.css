@@ -1,0 +1,173 @@
+/* ==================================================================
+   FAC 360 — website glass material (FAC Website UI Design · v10)
+   Source values from the website file: backdrop-blur 12px;
+   glass/light #FFFFFF24 + border/glass #FFFFFF52 (over imagery);
+   glass/dark #1F1C1461 + border/on-dark #FFFFFF29; pill controls.
+   On the ERP's light canvas the same material is used with a
+   denser white so text keeps its contrast. Visual only: no size,
+   spacing or position values are set here.
+   ================================================================== */
+:root{
+  --web-glass-blur: blur(12px) saturate(140%);
+  --web-glass-fill: rgba(255,255,255,.52);
+  --web-glass-fill-strong: rgba(255,255,255,.66);
+  --web-glass-ring: inset 0 0 0 1px rgba(255,255,255,.72);
+  --web-glass-edge: 0 1px 0 rgba(255,255,255,.9) inset, 0 10px 30px -12px rgba(31,28,20,.18);
+  --web-glass-control: rgba(255,255,255,.58);
+}
+body.dark{
+  --web-glass-fill: rgba(31,28,20,.38);          /* glass/dark */
+  --web-glass-fill-strong: rgba(31,28,20,.55);
+  --web-glass-ring: inset 0 0 0 1px rgba(255,255,255,.16); /* border/on-dark */
+  --web-glass-edge: 0 1px 0 rgba(255,255,255,.06) inset, 0 12px 32px -12px rgba(0,0,0,.5);
+  --web-glass-control: rgba(255,255,255,.14);    /* glass/light */
+}
+
+/* Canvas the glass sits on: Morning Mist with the brand's sunset and ocean light
+   and faint mountain contour lines (no photography). */
+html body{
+  background-color:#DAD7CB !important;
+  background-image:
+    radial-gradient(70rem 46rem at 100% -12%, rgba(168,86,34,.30), transparent 62%),
+    radial-gradient(60rem 42rem at -12% 112%, rgba(0,81,114,.22), transparent 60%),
+    radial-gradient(40rem 30rem at 48% 40%, rgba(198,188,137,.28), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='720' viewBox='0 0 720 720'%3E%3Cg fill='none' stroke='%233C3625' stroke-opacity='.07' stroke-width='1.1'%3E%3Cpath d='M-20 520c90-50 150-150 260-160s170 70 280 36 140-110 220-130'/%3E%3Cpath d='M-20 566c100-48 160-136 270-146s170 66 278 34 138-100 222-122'/%3E%3Cpath d='M-20 474c80-52 140-164 250-176s170 74 282 38 142-120 218-140'/%3E%3Cpath d='M-20 428c70-54 130-176 240-190s170 78 284 40 144-130 216-150'/%3E%3Cpath d='M-20 150c110 36 180 110 290 98s160-98 270-86 130 60 200 72'/%3E%3Cpath d='M-20 198c110 36 180 102 290 90s160-90 270-78 130 56 200 68'/%3E%3C/g%3E%3C/svg%3E") !important;
+  background-attachment: fixed !important;
+}
+body.dark{
+  background-color:#14120C !important;
+  background-image:
+    radial-gradient(70rem 46rem at 100% -12%, rgba(168,86,34,.26), transparent 62%),
+    radial-gradient(60rem 42rem at -12% 112%, rgba(0,81,114,.28), transparent 60%) !important;
+}
+/* Let the canvas show through the shell. */
+#app, #app.fac-premium, #main { background: transparent !important; }
+
+/* Sidebar = website glass panel */
+#sidebar.sidebar, #sidebar.sand-shell{
+  background: var(--web-glass-fill) !important; background-image:none !important;
+  -webkit-backdrop-filter: var(--web-glass-blur); backdrop-filter: var(--web-glass-blur);
+  border-color: rgba(255,255,255,.72) !important;
+  box-shadow: var(--web-glass-edge) !important;
+}
+body.dark #sidebar.sidebar, body.dark #sidebar.sand-shell{ border-color: rgba(255,255,255,.16) !important; }
+
+/* Top bar controls = website IconButton / pill glass */
+header.topbar :is(.icon-btn, .lang-select),
+#sidebar :is(.rail-search, .sand-search),
+header.topbar :is(.search-box, [class*="search"]):not(input){
+  background: var(--web-glass-control) !important; background-image:none !important;
+  -webkit-backdrop-filter: var(--web-glass-blur); backdrop-filter: var(--web-glass-blur);
+  border-color: rgba(255,255,255,.8) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 4px 14px -8px rgba(31,28,20,.25) !important;
+}
+body.dark header.topbar :is(.icon-btn, .lang-select),
+body.dark #sidebar :is(.rail-search, .sand-search),
+body.dark header.topbar :is(.search-box, [class*="search"]):not(input){ border-color: rgba(255,255,255,.32) !important; }
+header.topbar :is(.icon-btn, .lang-select):hover{ background: rgba(255,255,255,.78) !important; }
+body.dark header.topbar :is(.icon-btn, .lang-select):hover{ background: rgba(255,255,255,.18) !important; } /* overlay/nav-hover */
+header.topbar .icon-btn{ border-radius: 999px !important; }
+
+/* Page panels outside the prototype views: same glass, data tables stay solid */
+#content :is(.card, .panel, .stat-tile, .kpi-card, .fin-tile, .card-sm):not(table *){
+  background: var(--web-glass-fill-strong) !important;
+  -webkit-backdrop-filter: var(--web-glass-blur); backdrop-filter: var(--web-glass-blur);
+  border-color: rgba(255,255,255,.72) !important;
+}
+#content :is(table, .data-table, .erp-table) { background: #fff; }
+body.dark #content :is(table, .data-table, .erp-table) { background: var(--fac-surface, #1E1B12); }
+
+@media (prefers-reduced-transparency: reduce){
+  #sidebar, header.topbar :is(.icon-btn,.lang-select), #content :is(.card,.panel,.stat-tile,.kpi-card){
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:#fff !important;
+  }
+}
+
+/* ---- Sidebar department tiles: four per row so every label reads in full ---- */
+#sidebar .sand-dept-grid{ grid-template-columns: repeat(4, minmax(0,1fr)) !important; }
+#sidebar .sand-dept-tile{ font-size:11px !important; }
+#sidebar .sand-dept-tile span{ text-overflow: clip !important; }
+
+/* ---- Interaction: the shell answers the pointer ---- */
+#sidebar :is(.nav-item, .sand-dept-tile, button), header.topbar :is(button, .icon-btn, .lang-select){
+  transition: transform .16s cubic-bezier(.2,.7,.2,1), background-color .16s, box-shadow .16s, color .16s;
+}
+#sidebar .sand-dept-tile:hover{ transform: translateY(-2px); box-shadow: 0 8px 18px -10px rgba(168,86,34,.45) !important; }
+#sidebar .nav-item:hover{ transform: translateX(2px); }
+[dir="rtl"] #sidebar .nav-item:hover{ transform: translateX(-2px); }
+header.topbar :is(button, .icon-btn, .lang-select):hover{ transform: translateY(-1px); }
+:is(button, a, [role="button"]):active{ transform: scale(.97); }
+:focus-visible{ outline: 2px solid #A85622 !important; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce){
+  #sidebar *, header.topbar *{ transition: none !important; transform: none !important; }
+}
+
+/* ── Official logo (FAC 360 wordmark removed at Ramy's request, 15 Dec) ── */
+#app #sidebar.department-shell .sand-logo.sand-logo-mark{
+  width:auto; height:46px; padding:0; border-radius:0;
+  background:none; box-shadow:none; display:flex; align-items:center;
+}
+#app #sidebar.department-shell .sand-logo-mark img{ height:46px; width:auto; display:block; }
+#app #sidebar.department-shell .sand-brand-fill{ flex:1; }
+#app #sidebar.department-shell .sand-brand{ padding-block:4px 10px; }
+#app #sidebar.department-shell .rail-mark.rail-logo{ width:60px; height:44px; }
+#app #sidebar.department-shell .rail-logo img{ width:58px; height:auto; display:block; }
+#app #sidebar.department-shell .logo-night{ display:none !important; }
+body.dark #app #sidebar.department-shell .logo-day{ display:none !important; }
+body.dark #app #sidebar.department-shell .logo-night{ display:block !important; }
+
+/* ── Audit Phase 1 (15 Dec) ─────────────────────────────────────────── */
+/* Empty states: a calm glass card that explains what the page is for. */
+#content .empty-state{
+  margin:8px 0; padding:40px 24px; border-radius:20px;
+  background:rgba(255,255,255,.55); border:1px solid rgba(255,255,255,.8);
+  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+#content .empty-state .empty-icon{background:rgba(168,86,34,.10); color:#A85622; border-radius:14px}
+#content .empty-state .empty-title{color:#3C3625; font-size:16px; font-weight:700}
+#content .empty-state .empty-desc{color:#5D5B57; font-size:14px; max-width:460px; line-height:1.6}
+body.dark #content .empty-state{background:rgba(31,28,20,.38); border-color:rgba(255,255,255,.16)}
+body.dark #content .empty-state .empty-title{color:#EAE9E1}
+body.dark #content .empty-state .empty-desc{color:#CCC9C0}
+
+/* Destructive row actions read as destructive (they were styled like View/Edit). */
+#content button[style*="fac-danger"]:not([style*="background"]),
+#content button[style*="rgb(163, 42, 34)"]:not([style*="background"]){
+  color:#A32A22 !important; border-color:rgba(163,42,34,.38) !important; background:rgba(163,42,34,.06) !important;
+}
+#content button[style*="fac-danger"]:not([style*="background"]):hover,
+#content button[style*="rgb(163, 42, 34)"]:not([style*="background"]):hover{ background:rgba(163,42,34,.12) !important; }
+#content td button[style*="fac-danger"]:not([style*="background"]){ margin-inline-start:8px; }
+
+/* Sortable column headers: bigger hit area without changing the row height. */
+#content th button, #content th [role="button"]{ padding-block:7px !important; margin-block:-7px !important; }
+
+/* Placeholder text readable on glass. */
+#app input::placeholder, #app textarea::placeholder{ color:#5D5B57; opacity:1; }
+body.dark #app input::placeholder, body.dark #app textarea::placeholder{ color:#A29E94; }
+
+/* Header stays on one line on laptops: the search pill gives up width first
+   (logout used to wrap onto a second row over the welcome band at ≤1440px). */
+#app header.topbar{ flex-wrap:nowrap !important; }
+#app header.topbar > [class*="_trigger"]{ width:auto !important; flex:0 1 400px !important; min-width:180px !important; }
+#app header.topbar > .topbar-profile{ flex:0 1 auto; min-width:0; }
+#app header.topbar > .topbar-profile *{ white-space:nowrap; }
+#app header.topbar > *{ flex-shrink:0; }
+#app header.topbar > [class*="_trigger"], #app header.topbar > .topbar-spacer{ flex-shrink:1 !important; }
+
+/* KPI tiles that carry a caption line grow to fit it (Marketing Budget cut the number off). */
+#app #content :is(.kpi-card,.stat-tile,[data-inner-kpi],.kpi):has(>[data-metric-caption]){
+  height:auto !important; min-height:58px !important; padding-block:10px !important;
+  grid-template-rows:auto auto auto !important; align-content:center !important;
+}
+#app #content :is(.kpi-card,.stat-tile,[data-inner-kpi],.kpi) > [data-metric-caption]{ grid-column:2 !important; grid-row:auto !important; margin:0 !important; }
+#app #content :is(.kpi-card,.stat-tile,[data-inner-kpi],.kpi):has(>[data-metric-caption]) > [data-metric-top]{ grid-row:1 / 4 !important; align-self:center !important; }
+
+/* Sidebar department row: when a department is open, its badge says enough —
+   the "Departments" word is kept for screen readers only, so nothing gets cut. */
+#app #sidebar.department-shell .sand-depts-toggle:not(.open):has(.sand-depts-current) .sand-depts-title{
+  position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;
+}
+#app #sidebar.department-shell .sand-depts-toggle:not(.open):has(.sand-depts-current) .sand-tag{ margin-inline-start:auto; }
+#app header.topbar > .topbar-profile{ flex-shrink:0 !important; }
+#app header.topbar > .topbar-profile > *{ flex-shrink:0; }

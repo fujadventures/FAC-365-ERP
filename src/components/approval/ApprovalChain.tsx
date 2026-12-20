@@ -8,10 +8,10 @@ export interface ApprovalInfo {
 }
 
 const st = (s: string) => {
-  if (s === 'Approved') return { bg: '#2E6B4F15', fg: '#2E6B4F', icon: '✓' };
-  if (s === 'Rejected') return { bg: '#C5303015', fg: '#C53030', icon: '✕' };
-  if (s === 'Not Required') return { bg: '#6B728015', fg: '#6B7280', icon: '–' };
-  return { bg: '#C2A96B15', fg: '#C2A96B', icon: '⏳' };
+  if (s === 'Approved') return { bg: '#1F6E4315', fg: '#1F6E43', icon: '✓' };
+  if (s === 'Rejected') return { bg: '#C4332A15', fg: '#C4332A', icon: '✕' };
+  if (s === 'Not Required') return { bg: '#76726615', fg: '#767266', icon: '–' };
+  return { bg: '#B8AD7215', fg: '#B8AD72', icon: '⏳' };
 };
 
 export function ApprovalChainWidget({ approval, targetDept }: { approval: ApprovalInfo; targetDept: string }) {
@@ -37,12 +37,12 @@ export function ApprovalChainWidget({ approval, targetDept }: { approval: Approv
                   : 'Awaiting approval'}
               </div>
             </div>
-            <span className={`badge ${c.fg === '#2E6B4F' ? 'badge-green' : c.fg === '#C53030' ? 'badge-red' : c.fg === '#6B7280' ? 'badge-gray' : 'badge-gold'}`} style={{ fontSize: 12, flexShrink: 0 }}>{s.status as string}</span>
+            <span className={`badge ${c.fg === '#1F6E43' ? 'badge-green' : c.fg === '#C4332A' ? 'badge-red' : c.fg === '#767266' ? 'badge-gray' : 'badge-gold'}`} style={{ fontSize: 12, flexShrink: 0 }}>{s.status as string}</span>
           </div>
         );
       })}
       {approval.deptHead.status === 'Approved' && approval.gm.status === 'Approved' && (
-        <div style={{ marginTop: 4, fontSize: 12, color: '#2E6B4F', fontWeight: 600 }}>✓ Fully approved</div>
+        <div style={{ marginTop: 4, fontSize: 12, color: '#1F6E43', fontWeight: 600 }}>✓ Fully approved</div>
       )}
     </div>
   );

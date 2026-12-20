@@ -152,7 +152,7 @@ export default function ContractorsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Contractors & Suppliers</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Contractors & Suppliers</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Assignments reuse the ERP supplier register; compliance, insurance and performance are tracked against live work.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -171,7 +171,7 @@ export default function ContractorsView() {
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
         {([['assignments', 'Assignments'], ['directory', 'Supplier directory']] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #006B97)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #126B93)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 
@@ -208,7 +208,7 @@ export default function ContractorsView() {
                         <td style={{ padding: 6, fontSize: 12 }}>
                           {a.complianceStatus || '—'}
                           {comp.expired.length > 0 && <div style={{ color: 'var(--fac-danger)', fontSize: 12 }}>insurance expired</div>}
-                          {!comp.expired.length && comp.expiring.length > 0 && <div style={{ color: '#B45309', fontSize: 12 }}>{comp.expiring.length} expiring</div>}
+                          {!comp.expired.length && comp.expiring.length > 0 && <div style={{ color: '#A85622', fontSize: 12 }}>{comp.expiring.length} expiring</div>}
                         </td>
                         <td style={{ padding: 6 }}><EvBadge s={a.status} /></td>
                         <td style={{ padding: 6, whiteSpace: 'nowrap' }} onClick={e => e.stopPropagation()}>
@@ -249,8 +249,8 @@ export default function ContractorsView() {
                       <td style={{ padding: 6, fontSize: 12 }}>{s.last || '—'}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>
                         {comp.expired.length ? <span style={{ color: 'var(--fac-danger)' }}>Insurance expired</span>
-                          : comp.expiring.length ? <span style={{ color: '#B45309' }}>{comp.expiring.length} document(s) expiring</span>
-                            : comp.docs ? <span style={{ color: '#2E6B4F' }}>Compliant documents on file</span>
+                          : comp.expiring.length ? <span style={{ color: '#A85622' }}>{comp.expiring.length} document(s) expiring</span>
+                            : comp.docs ? <span style={{ color: '#1F6E43' }}>Compliant documents on file</span>
                               : <span style={{ color: 'var(--text-sub)' }}>No compliance documents</span>}
                       </td>
                       <td style={{ padding: 6 }}><EvBadge s={status === 'Pending Approval' ? 'Pending Approval' : status} /></td>
@@ -271,7 +271,7 @@ export default function ContractorsView() {
             <div key={s.name} style={{ fontSize: 12, padding: '3px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
               <strong>{s.name}</strong>
               {c.expired.map(x => <div key={x.id} style={{ color: 'var(--fac-danger)' }}>{x.category} expired {x.expiryDate}</div>)}
-              {c.expiring.map(x => <div key={x.id} style={{ color: '#B45309' }}>{x.category} expires {x.expiryDate}</div>)}
+              {c.expiring.map(x => <div key={x.id} style={{ color: '#A85622' }}>{x.category} expires {x.expiryDate}</div>)}
             </div>
           ))}
           {!directory.some(s => { const c = complianceFor(s.name); return c.expired.length || c.expiring.length; }) && <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>No compliance expiries detected. Register insurance and contract documents against the contractor name in Documents.</div>}

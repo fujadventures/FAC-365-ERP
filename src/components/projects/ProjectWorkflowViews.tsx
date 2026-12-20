@@ -18,10 +18,10 @@ const card: React.CSSProperties = {
   background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 4,
   boxShadow: 'var(--sh)', padding: 14,
 };
-const muted: React.CSSProperties = { color: 'var(--text-muted, #6B7280)' };
+const muted: React.CSSProperties = { color: 'var(--text-muted, #767266)' };
 
 function Empty({ text }: { text: string }) {
-  return <div style={{ ...card, textAlign: 'center', ...muted, fontSize: 13, padding: 28 }}>{text}</div>;
+  return <div style={{ ...card, textAlign: 'center', ...muted, fontSize: 14, padding: 28 }}>{text}</div>;
 }
 
 function useActor() {
@@ -74,7 +74,7 @@ export function MyTasksView() {
         return (
           <div key={t.id} style={{ ...card, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div>
-              <div style={{ fontWeight: 600, fontSize: 13 }}>{t.task || t.title}</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>{t.task || t.title}</div>
               <div style={{ fontSize: 12, ...muted }}>{pname} · due {t.dueDate || '—'}</div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -108,7 +108,7 @@ export function PendingApprovalsView({ config, threshold }: ViewProps) {
                 {p.dept} · submitted by {p.submittedBy || '—'} · {STAGE_LABELS[currentStageId(p)] || currentStageId(p)}
               </div>
             </div>
-            <div style={{ fontSize: 13, fontWeight: 700 }}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>
               AED {Number(p.estimatedBudget || p.budget || 0).toLocaleString()}
             </div>
           </div>
@@ -129,7 +129,7 @@ export function ActivityAuditView({ projectId = '' }: { projectId?: string }) {
   const activity = ctx.projectActivity.filter(row => !projectId || row.projectId === projectId);
   const audit = ctx.auditLogs.filter(a => (a.module || '').startsWith('project') && !projectId);
 
-  const rowStyle: React.CSSProperties = { ...card, padding: '8px 12px', fontSize: 12.5 };
+  const rowStyle: React.CSSProperties = { ...card, padding: '8px 12px', fontSize: 12 };
 
   return (
     <div>

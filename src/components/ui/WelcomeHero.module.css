@@ -1,0 +1,39 @@
+.hero{position:relative;overflow:hidden;border-radius:24px;margin:0 22px 8px;min-height:208px;isolation:isolate;color:#fff;
+  box-shadow:0 18px 40px -22px rgba(31,28,20,.55)}
+/* Scene: solid brand gradient — Night Sky into Desert Sunset (15 Dec, replaces the illustrated dusk). */
+.scene{position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(115deg,#3C3625 0%,#4A3A25 42%,#7A4423 72%,#A85622 100%);}
+.inner{display:flex;gap:16px;align-items:stretch;padding:20px;flex-wrap:wrap}
+.glassDark{background:rgba(255,255,255,.07);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.16);border-radius:20px}
+.greet{flex:1 1 420px;padding:20px 24px;min-width:0}
+.date{margin:0;font-size:12px;opacity:.82;letter-spacing:.02em}
+.title{margin:6px 0 4px;font-size:28px;line-height:1.25;font-weight:700;color:#fff}
+.line{margin:0 0 14px;font-size:16px;opacity:.92}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  color:#fff;font:inherit;font-size:14px;cursor:default;transition:background-color .16s,transform .16s}
+button.pill{cursor:pointer}
+button.pill:hover{background:rgba(255,255,255,.24);transform:translateY(-1px)}
+button.pill:active{transform:scale(.97)}
+.pill b{font-size:16px;font-weight:700}
+.progress{flex:0 1 300px;display:flex;align-items:center;gap:16px;padding:20px 24px}
+.progTitle{margin:0;font-size:16px;font-weight:700}
+.progSub{margin:4px 0 0;font-size:14px;opacity:.85}
+.ringText{fill:#fff;font-size:18px;font-weight:700;font-family:inherit}
+.ring{transition:stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1)}
+@keyframes heroIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){.greet{animation:heroIn .5s cubic-bezier(.2,.7,.2,1) both}.progress{animation:heroIn .5s .08s cubic-bezier(.2,.7,.2,1) both}}
+/* celebration */
+.party{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
+.partyMsg{background:rgba(31,28,20,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.2);
+  padding:10px 20px;border-radius:999px;font-size:16px;font-weight:700;animation:heroIn .4s both}
+.party i{position:absolute;top:50%;left:50%;width:8px;height:12px;border-radius:2px;
+  background:hsl(calc(20 + var(--i) * 7), 70%, 55%);
+  animation:burst 2.4s cubic-bezier(.15,.7,.3,1) forwards;
+  --a:calc(var(--i) * 12.86deg)}
+.party i:nth-child(3n){background:#005172}.party i:nth-child(4n){background:#C6BC89}.party i:nth-child(5n){background:#fff}
+@keyframes burst{0%{transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) rotate(0);opacity:1}
+  100%{transform:translate(-50%,-50%) rotate(var(--a)) translateY(-160px) rotate(540deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.party i{display:none}}

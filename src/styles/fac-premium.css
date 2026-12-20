@@ -1,11 +1,11 @@
 /* FAC workspace contract. Applies only inside the signed-in ERP, never reports. */
 .fac-premium{
   --fac-glass:rgba(255,255,255,.72);--fac-panel:rgba(255,255,255,.95);
-  --fac-hairline:rgba(255,255,255,.85);--fac-stroke:#deded8;
-  --fac-radius:10px;--fac-control:34px;--fac-depth:0 2px 7px rgb(19 38 45 / 6%);
-  --fac-backdrop:radial-gradient(ellipse at 95% 0%,#8ab2b4aa,transparent 42%),radial-gradient(ellipse at 0% 100%,#e4ba94aa,transparent 47%),linear-gradient(125deg,#d7d5ca,#eee6dc 46%,#dadbd4);
+  --fac-hairline:rgba(255,255,255,.85);--fac-stroke:#dad7cb;
+  --fac-radius:10px;--fac-control:34px;--fac-depth:0 2px 7px rgb(40 35 19 / 6%);
+  --fac-backdrop:radial-gradient(ellipse at 95% 0%,#90aec1aa,transparent 42%),radial-gradient(ellipse at 0% 100%,#e9b69baa,transparent 47%),linear-gradient(125deg,#dad7cb,#f1e5de 46%,#dad7cb);
 }
-#app.fac-premium{background:var(--fac-backdrop);max-width:none;border-radius:20px;border:1px solid var(--fac-hairline);box-shadow:0 12px 38px #13262d18}
+#app.fac-premium{background:var(--fac-backdrop);max-width:none;border-radius:20px;border:1px solid var(--fac-hairline);box-shadow:0 12px 38px #28231318}
 .fac-premium #main,.fac-premium #content{background:transparent;min-width:0}
 .fac-premium #content{padding:14px 20px 24px;gap:14px}
 .fac-premium .topbar{padding:12px 20px 6px;gap:8px}
@@ -17,7 +17,7 @@
 }
 .fac-premium #sidebar .rail-context{min-width:0;flex:1}
 .fac-premium #sidebar .rail-search{background:#ffffff75;border:1px solid #ffffffb0;border-radius:10px}
-.fac-premium #sidebar :is(.rail-destination,.rail-page-link){color:#243c47}
+.fac-premium #sidebar :is(.rail-destination,.rail-page-link){color:#3c3625}
 .fac-premium #sidebar :is(.rail-destination,.rail-page-link).active{background:#005172;color:#fff;box-shadow:none}
 .fac-premium #sidebar .rail-account{background:transparent}
 /* Department heading is canonical in workspace-layout.css; no premium override needed. */
@@ -27,14 +27,14 @@
 .fac-premium #content .page-action-group{min-width:0}
 .fac-premium #content :is(.page-action-bar,.filter-bar) :is(input,select){min-height:var(--fac-control);height:var(--fac-control);background:#fff;max-width:100%}
 .fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel,.btn-danger,.btn-ghost,.btn-sm,.btn-xs){border-radius:6px!important;box-shadow:none!important;transform:none;line-height:1.4}
-.fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit){background:var(--fac-primary);color:#fff}
-body.dark .fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit){background:var(--fac-primary-deep)}
+.fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit){background:var(--fac-accent);color:#fff}
+body.dark .fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit){background:var(--fac-accent-deep)}
 .fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel){min-height:34px;padding:7px 12px;font-size:12px}
 .fac-premium #content :is(.form-input,.form-select){border-radius:6px!important;font-size:12px;min-height:34px;background:#fff}
 .fac-premium #content .section-label{border:0!important;padding:0!important;margin:0;font-size:12px;font-weight:600;letter-spacing:.03em;line-height:1.5}
 .fac-premium #content .section-label::before,.fac-premium #content .section-label::after{display:none}
-.fac-premium #content :is(.panel,.card):not([data-inner-kpi]):not([data-dashboard-metric]){border-radius:var(--fac-radius)!important;box-shadow:var(--fac-depth);border:1px solid #e5e1da;background:var(--fac-panel);min-width:0}
-.fac-premium #content :is(.panel-title,.card-title){background:transparent!important;border-radius:0!important;box-shadow:none!important;font-size:14px;line-height:1.4;color:#13262d}
+.fac-premium #content :is(.panel,.card):not([data-inner-kpi]):not([data-dashboard-metric]){border-radius:var(--fac-radius)!important;box-shadow:var(--fac-depth);border:1px solid #dad7cb;background:var(--fac-panel);min-width:0}
+.fac-premium #content :is(.panel-title,.card-title){background:transparent!important;border-radius:0!important;box-shadow:none!important;font-size:14px;line-height:1.4;color:#282313}
 .fac-premium #content :is(.panel-title,.card-title)::before{display:none}
 .fac-premium #content :is(.panel-sub,.fin-sub){font-size:12px;line-height:1.5}
 .fac-premium #content .table-wrap{border-radius:10px!important;box-shadow:none!important;background:#fff}
@@ -51,35 +51,35 @@ body.dark .fac-premium #content :is(.btn-primary,.btn-primary-alt,.btn-submit){b
 .fac-premium #content .fac-native-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding:8px 0;min-width:0}
 .fac-premium #content .fac-native-tools button{min-height:30px;padding:5px 10px;font-size:12px;border-radius:6px}
 .fac-premium #content .fac-native-tools [role=status]{font-size:12px;color:#a32a22}
-@supports not (backdrop-filter:blur(1px)){.fac-premium{--fac-glass:#f5f2ed}}
+@supports not (backdrop-filter:blur(1px)){.fac-premium{--fac-glass:#f4f2ed}}
 @media(min-width:1300px){.fac-premium #content .pa-search{min-width:150px}}
-@media(max-width:900px){.fac-premium #sidebar.department-shell{padding:0;gap:0}.fac-premium #sidebar .rail-context,.fac-premium #sidebar .department-rail{background:rgba(249,246,240,.97)!important;border-radius:0}.fac-premium #content{padding:12px}.fac-premium .topbar{padding:10px 12px 4px}}
-@media(prefers-reduced-transparency:reduce){.fac-premium{--fac-glass:#f5f2ed;--fac-panel:#fff}.fac-premium #sidebar .department-rail,.fac-premium #sidebar .rail-context{backdrop-filter:none;-webkit-backdrop-filter:none}}
-body.dark .fac-premium{--fac-glass:rgba(17,35,41,.9);--fac-panel:#112329;--fac-hairline:#35505a;--fac-stroke:#35505a;--fac-backdrop:linear-gradient(135deg,#0d191f,#26302f)}
-body.dark .fac-premium #content :is(.fac-module-heading h1,.panel-title,.card-title){color:#eef3f4!important}
-body.dark .fac-premium #content :is(.form-input,.form-select){background:#112329!important;color:#e9eff0}
-body.dark .fac-premium #sidebar :is(.rail-destination,.rail-page-link){color:#d3e1e5}
+@media(max-width:900px){.fac-premium #sidebar.department-shell{padding:0;gap:0}.fac-premium #sidebar .rail-context,.fac-premium #sidebar .department-rail{background:rgba(248,247,240,.97)!important;border-radius:0}.fac-premium #content{padding:12px}.fac-premium .topbar{padding:10px 12px 4px}}
+@media(prefers-reduced-transparency:reduce){.fac-premium{--fac-glass:#f4f2ed;--fac-panel:#fff}.fac-premium #sidebar .department-rail,.fac-premium #sidebar .rail-context{backdrop-filter:none;-webkit-backdrop-filter:none}}
+body.dark .fac-premium{--fac-glass:rgba(37,32,17,.9);--fac-panel:#252011;--fac-hairline:#384f5d;--fac-stroke:#384f5d;--fac-backdrop:linear-gradient(135deg,#1b170c,#302e26)}
+body.dark .fac-premium #content :is(.fac-module-heading h1,.panel-title,.card-title){color:#f3f2ee!important}
+body.dark .fac-premium #content :is(.form-input,.form-select){background:#252011!important;color:#efeee9}
+body.dark .fac-premium #sidebar :is(.rail-destination,.rail-page-link){color:#d4e0e7}
 @media print{#app.fac-premium{background:#fff;box-shadow:none;border:0}.fac-premium #content{background:#fff}.fac-native-tools{display:none!important}}
 
 /* Form portals share the signed-in workspace contract, even outside #app. */
 body:has(#app.fac-premium) :is(.form-window,.modal):not(:has(.fac-report-root)){
   border-radius:14px!important;border:1px solid #ffffffc0;background:#fff;
-  max-width:calc(100vw - 28px);max-height:92dvh;box-shadow:0 16px 48px #13262d30;
+  max-width:calc(100vw - 28px);max-height:92dvh;box-shadow:0 16px 48px #28231330;
 }
-body:has(#app.fac-premium) .form-head{background:#f6f4ef;border-bottom:1px solid #e5e1da;padding:14px 18px;border-radius:14px 14px 0 0!important}
-body:has(#app.fac-premium) .form-title{font-size:16px;font-weight:600;color:#13262d}
+body:has(#app.fac-premium) .form-head{background:#f6f4ef;border-bottom:1px solid #dad7cb;padding:14px 18px;border-radius:14px 14px 0 0!important}
+body:has(#app.fac-premium) .form-title{font-size:16px;font-weight:600;color:#282313}
 body:has(#app.fac-premium) .form-body{padding:18px;overflow-y:auto}
 body:has(#app.fac-premium) .form-label{font-size:12px;letter-spacing:0;text-transform:none;line-height:1.5}
 body:has(#app.fac-premium) .form-group{margin-bottom:14px}
-body:has(#app.fac-premium) .form-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid #e5e1da;padding-top:12px}
+body:has(#app.fac-premium) .form-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid #dad7cb;padding-top:12px}
 body:has(#app.fac-premium) .form-actions button{min-height:34px;border-radius:6px!important;font-size:12px;padding:7px 14px;box-shadow:none}
 body:has(#app.fac-premium) .form-close{border-radius:6px!important;width:30px;height:30px}
 @media(max-width:540px){body:has(#app.fac-premium) .form-row{display:flex;flex-direction:column;gap:0}}
 
 /* Secondary datasets keep a named export menu rather than repeated icon pairs. */
 .fac-premium .fac-extra-reports{position:relative;font-size:12px;flex:none}
-.fac-premium .fac-extra-reports>summary{cursor:pointer;border:1px solid #b9c7cb;background:white;border-radius:6px;padding:7px 10px;white-space:nowrap;min-height:34px;list-style:none}
-.fac-premium .fac-extra-reports>div{position:absolute;z-index:80;right:0;top:100%;margin-top:5px;min-width:230px;background:#fff;border:1px solid #d8dfdf;border-radius:10px;padding:8px;box-shadow:0 8px 24px #13262d22}
+.fac-premium .fac-extra-reports>summary{cursor:pointer;border:1px solid #c8c4b8;background:white;border-radius:6px;padding:7px 10px;white-space:nowrap;min-height:34px;list-style:none}
+.fac-premium .fac-extra-reports>div{position:absolute;z-index:80;right:0;top:100%;margin-top:5px;min-width:230px;background:#fff;border:1px solid #dad7cb;border-radius:10px;padding:8px;box-shadow:0 8px 24px #28231322}
 .fac-premium .fac-extra-reports .pa-pair{display:flex;flex-direction:column;gap:4px}
 .fac-premium .fac-extra-reports .pa-label{display:inline!important}
 .fac-premium .fac-extra-reports button{justify-content:flex-start;width:100%;text-align:left}

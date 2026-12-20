@@ -240,7 +240,7 @@ export default function SettingsView() {
 
   const exportAudit = () => {
     printReport('Destination audit trail', `
-      <div style="font-size:10px;margin-bottom:8px">${auditRows.length} entries · generated ${today()}</div>
+      <div style="font-size:12px;margin-bottom:8px">${auditRows.length} entries · generated ${today()}</div>
       <table><thead><tr><th>Date</th><th>User</th><th>Action</th><th>Entity</th><th>Record</th><th>Details</th></tr></thead>
       <tbody>${auditRows.slice(0, 500).map(a => `<tr><td>${a.date}</td><td>${a.user}</td><td>${a.action}</td><td>${a.entity}</td><td>${a.entityId}</td><td>${a.details || ''}</td></tr>`).join('')}</tbody></table>
     `);
@@ -250,7 +250,7 @@ export default function SettingsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Settings</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Settings</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Workflow rules, financial thresholds, notification policy, permissions and the immutable governance trail.
           </div>
@@ -267,7 +267,7 @@ export default function SettingsView() {
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 8, flexWrap: 'wrap' }}>
         {ALL_GROUPS.map(g => (
-          <button key={g.id} className="btn-sm" style={{ background: tab === g.id ? 'var(--primary, #006B97)' : undefined, color: tab === g.id ? '#fff' : undefined }}
+          <button key={g.id} className="btn-sm" style={{ background: tab === g.id ? 'var(--primary, #126B93)' : undefined, color: tab === g.id ? '#fff' : undefined }}
             onClick={() => setTab(g.id)}>{g.label}</button>
         ))}
       </div>
@@ -313,7 +313,7 @@ export default function SettingsView() {
               {NOTIFICATION_CATEGORIES.map(c => {
                 const on = notifyCategories.includes(c);
                 return (
-                  <label key={c} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '3px 8px', border: `1px solid ${on ? '#006B97' : 'var(--border-color, #e2e8f0)'}`, borderRadius: 14, cursor: 'pointer', background: on ? 'rgba(43,108,176,0.08)' : undefined }}>
+                  <label key={c} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, padding: '3px 8px', border: `1px solid ${on ? '#126B93' : 'var(--border-color, #e0e9ef)'}`, borderRadius: 14, cursor: 'pointer', background: on ? 'rgba(30,115,155,0.08)' : undefined }}>
                     <input type="checkbox" checked={on} onChange={() => toggleCategory(c)} style={{ display: 'none' }} />
                     {on ? '✓' : '＋'} {c}
                   </label>
@@ -480,7 +480,7 @@ export default function SettingsView() {
               return checks.map(c => (
                 <div key={c.label} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, padding: '4px 0', borderBottom: '1px solid var(--border-color, var(--fac-line))' }}>
                   <span style={{ flex: 1 }}>{c.label}</span>
-                  <strong style={{ color: c.count ? '#A32A22' : '#2E6B4F' }}>{c.count}</strong>
+                  <strong style={{ color: c.count ? '#A32A22' : '#1F6E43' }}>{c.count}</strong>
                   {c.count > 0 && <button className="btn-sm" onClick={() => ctx.goto(c.view)}>Review</button>}
                 </div>
               ));

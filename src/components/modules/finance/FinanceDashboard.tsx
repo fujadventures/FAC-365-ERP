@@ -143,13 +143,13 @@ export default function FinanceDashboard({ year, years, setYear, budgets, canVie
       </div>
 
       {/* needs my action */}
-      <section className="fip-pane">
+      <section className={`fip-pane fac-act-hero${attention.length === 0 ? ' fac-act-empty' : ''}`}>
         <div className="fip-pane-head">
-          <div><h3>Needs my action</h3><p>{attention.length} queues waiting for you</p></div>
+          <div><h3>Needs my action</h3><p>{attention.length === 0 ? 'Nothing is waiting for you' : `${attention.length} ${attention.length === 1 ? 'queue' : 'queues'} waiting for you`}</p></div>
           <a className="fip-link" href={links.approvals}>All my tasks <ArrowRight size={15} aria-hidden="true" /></a>
         </div>
         {attention.length === 0
-          ? <p className="fip-empty">No finance queue needs you today.</p>
+          ? null
           : (
             <div className="fip-actions">
               {attention.slice(0, 4).map(item => (

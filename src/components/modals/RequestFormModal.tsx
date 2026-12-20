@@ -260,7 +260,7 @@ export default function RequestFormModal() {
           <div style={{ background: 'var(--row-hover)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, fontSize: 12, color: 'var(--text-sub)' }}>
             <strong>Note:</strong> Your request will be assigned directly to the selected employee.
           </div>
-          {submitError && <div style={{ background: '#fee2e2', color: 'var(--fac-danger)', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>{submitError}</div>}
+          {submitError && <div style={{ background: '#fee3de', color: 'var(--fac-danger)', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>{submitError}</div>}
           <div className="form-actions">
             <button className="btn-cancel" onClick={handleClose}>Cancel</button>
             <button className="btn-submit" onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit'}</button>

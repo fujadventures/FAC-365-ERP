@@ -3,6 +3,7 @@
  * Status transitions are validated in one place (transition helper) and every
  * change is stamped into the campaign history + module activity log.
  */
+import { PageSummary, type SummaryItem, count, sum, n0, withinDays, aedShort } from '@/components/ui/PageSummary';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { Badge } from '@/components/ui/Badge';
@@ -204,7 +205,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
     <div>
       <div className="page-toolbar">
         <div style={{ minWidth: 0 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Campaigns</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>Campaigns</h2>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>Marketing · {listing.length} campaigns</div>
         </div>
         <div className="page-toolbar-actions">
@@ -212,6 +213,21 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           <button className="btn-primary btn-sm" onClick={openCreate}>+ New Campaign</button>
         </div>
       </div>
+
+      <PageSummary label="Campaigns summary" items={(() => {
+        const live = m.campaigns.filter(c => !c.archived);
+        const running = live.filter(c => /active|live|running|in progress|launched/i.test(String(c.status)));
+        const appr = sum(live, c => n0(c.approvedBudget)), spent = sum(live, c => n0(c.spent));
+        const overSpent = live.filter(c => n0(c.approvedBudget) > 0 && n0(c.spent) > n0(c.approvedBudget));
+        return [
+          { label: 'Running now', value: running.length, caption: `${live.length} campaigns on record` },
+          { label: 'Waiting for approval', value: count(live, c => /submitted|pending|review/i.test(String(c.status))), caption: 'Submitted, not yet approved', tone: count(live, c => /submitted|pending|review/i.test(String(c.status))) ? 'warn' : undefined },
+          { label: 'Starting in 30 days', value: count(live, c => withinDays(c.startDate, 30)), caption: 'Prepare content and assets' },
+          { label: 'Budget used', value: appr ? `${Math.round(spent / appr * 100)}%` : '—', caption: `${aedShort(spent)} of ${aedShort(appr)} approved` },
+          { label: 'Over budget', value: overSpent.length, caption: 'Spent more than approved', tone: overSpent.length ? 'crit' : 'ok' },
+          { label: 'Leads', value: sum(live, c => n0(c.leads)), caption: 'Recorded on campaigns' },
+        ] as SummaryItem[];
+      })()} />
 
       {/* Filters */}
       <div className="page-toolbar">
@@ -230,7 +246,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: 'var(--card)', borderRadius: 14, border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(19,38,45,0.03), 0 8px 24px rgba(19,38,45,0.05)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
+      <div style={{ background: 'var(--card)', borderRadius: 14, border: '1px solid var(--border)', boxShadow: '0 1px 2px rgba(40,35,19,0.03), 0 8px 24px rgba(40,35,19,0.05)', overflow: 'auto', maxHeight: 'calc(100vh - 350px)' }}>
         {pageRows.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
@@ -238,10 +254,10 @@ export default function CampaignsView({ m }: { m: Ctx }) {
             </thead>
             <tbody>
               {pageRows.map(c => (
-                <tr key={c.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={c.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{c.id}</span></td>
                   <td style={td()}>
-                    <span onClick={() => { setDetailId(c.id); setTab('overview'); }} style={{ fontWeight: 600, color: 'var(--fac-text)', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{c.name}</span>
+                    <span onClick={() => { setDetailId(c.id); setTab('overview'); }} style={{ fontWeight: 600, color: 'var(--fac-text)', cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{c.name}</span>
                     {isEndingSoon(c.endDate) && c.status === 'Active' && <span style={{ marginLeft: 6 }}><Badge status="Expiring" /></span>}
                   </td>
                   <td style={td()}>{c.type}</td>
@@ -330,7 +346,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           </>
         }>
           {/* Status header strip */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EBF2F6', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Owner: <b>{detail.owner || '—'}</b></span>
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{fmtDate(detail.startDate)} → {fmtDate(detail.endDate)}</span>
@@ -339,11 +355,11 @@ export default function CampaignsView({ m }: { m: Ctx }) {
           </div>
 
           {/* Tabs */}
-          <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EDF1F7', marginBottom: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EBF2F6', marginBottom: 12, flexWrap: 'wrap' }}>
             {(['overview', 'objectives', 'channels', 'social', 'budget', 'documents', 'approvals', 'history'] as Tab[]).map(t => (
               <button key={t} onClick={() => setTab(t)} style={{
                 padding: '7px 12px', fontSize: 12, fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer',
-                color: tab === t ? '#005172' : '#4D5F64', borderBottom: tab === t ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
+                color: tab === t ? '#005172' : '#5F5B50', borderBottom: tab === t ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
               }}>{t === 'budget' ? 'Budget & Expenses' : t === 'social' ? 'Social Posts' : t === 'objectives' ? 'Objectives & Targets' : t[0].toUpperCase() + t.slice(1)}</button>
             ))}
           </div>
@@ -370,7 +386,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
                 <thead><tr><th style={thP()}>Metric</th><th style={thP(true)}>Target</th><th style={thP(true)}>Actual</th><th style={thP(true)}>Achievement</th></tr></thead>
                 <tbody>
                   {detail.targets.map((t, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={i} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={td()}>{t.metric}</td>
                       <td style={td(true)}>{t.target.toLocaleString()}</td>
                       <td style={td(true)}>{t.actual.toLocaleString()}</td>
@@ -386,7 +402,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
             (detail.channels || []).length ? (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {detail.channels.map(ch => (
-                  <span key={ch} style={{ padding: '5px 12px', background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 14, fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>{ch}</span>
+                  <span key={ch} style={{ padding: '5px 12px', background: '#EEF5F9', border: '1px solid #CEE0EB', borderRadius: 14, fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>{ch}</span>
                 ))}
               </div>
             ) : <Empty text="No channels selected — edit the campaign to add marketing channels" />
@@ -397,7 +413,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th style={thP()}>Post</th><th style={thP()}>Platform</th><th style={thP()}>Scheduled</th><th style={thP()}>Status</th></tr></thead>
                 <tbody>{detailPosts.map(p => (
-                  <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={p.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={td()}>{p.title}</td><td style={td()}>{p.platform}</td>
                     <td style={td()}>{p.scheduledDate ? `${fmtDate(p.scheduledDate)} ${p.scheduledTime}` : '—'}</td>
                     <td style={td()}><StatusChip status={p.status} /></td>
@@ -415,7 +431,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead><tr><th style={thP()}>ID</th><th style={thP()}>Category</th><th style={thP(true)}>Approved</th><th style={thP()}>Status</th></tr></thead>
                     <tbody>{detailBudgets.map(b => (
-                      <tr key={b.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <tr key={b.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                         <td style={td()}>{b.id}</td><td style={td()}>{b.category}</td>
                         <td style={td(true)}>{fmtMoney(b.approved || b.requested, m.settings.currency)}</td>
                         <td style={td()}><StatusChip status={b.status} /></td>
@@ -430,7 +446,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead><tr><th style={thP()}>ID</th><th style={thP()}>Category</th><th style={thP(true)}>Total</th><th style={thP()}>Status</th></tr></thead>
                     <tbody>{detailExpenses.map(e => (
-                      <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                      <tr key={e.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                         <td style={td()}>{e.id}</td><td style={td()}>{e.category}</td>
                         <td style={td(true)}>{fmtMoney(e.total, m.settings.currency)}</td>
                         <td style={td()}><StatusChip status={e.status} /></td>
@@ -449,7 +465,7 @@ export default function CampaignsView({ m }: { m: Ctx }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th style={thP()}>Date</th><th style={thP()}>Stage</th><th style={thP()}>Decision</th><th style={thP()}>Actor</th><th style={thP()}>Reason</th></tr></thead>
                 <tbody>{detailApprovals.map(a => (
-                  <tr key={a.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={a.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={td()}>{a.date}</td><td style={td()}>{a.stage}</td>
                     <td style={td()}><StatusChip status={a.decision === 'Rejected' ? 'Rejected' : a.decision} /></td>
                     <td style={td()}>{a.actor || '—'}</td><td style={td()}>{a.reason || '—'}</td>
@@ -579,13 +595,13 @@ function FormSections({ form, setForm, files, setFiles, teamText, setTeamText, c
 }
 
 /* ─── tiny style helpers ─── */
-const lblK: React.CSSProperties = { display: 'block', fontSize: 10.5, fontWeight: 700, color: '#475569', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.2 };
-const inpK: React.CSSProperties = { width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid #E2E8F0', fontSize: 12, outline: 'none', background: '#fff', color: '#0F172A', fontWeight: 500 };
+const lblK: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: '#405866', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.2 };
+const inpK: React.CSSProperties = { width: '100%', padding: '7px 10px', borderRadius: 6, border: '1px solid #E0E9EF', fontSize: 12, outline: 'none', background: '#fff', color: '#1D1707', fontWeight: 500 };
 const grid2: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 };
 const grid4: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 10 };
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ border: '1px solid #EDF1F7', borderRadius: 10, padding: 12 }}>
+    <div style={{ border: '1px solid #EBF2F6', borderRadius: 10, padding: 12 }}>
       <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 10 }}>{title}</div>
       {children}
     </div>
@@ -602,13 +618,13 @@ export function Fieldk({ label, children }: { label: string; children: React.Rea
   return <div><div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text-mute)', marginBottom: 3, textTransform: 'uppercase' }}>{label}</div>{children}</div>;
 }
 
-export const thP = (right = false): React.CSSProperties => ({ padding: '7px 10px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap' });
+export const thP = (right = false): React.CSSProperties => ({ padding: '7px 10px', fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: '#5F5B50', borderBottom: '1px solid #E0E9EF', textAlign: right ? 'right' : 'left', whiteSpace: 'nowrap' });
 
 export function td(right = false): React.CSSProperties {
-  return { padding: '8px 10px', verticalAlign: 'top', textAlign: right ? 'right' : 'left', color: '#334155' };
+  return { padding: '8px 10px', verticalAlign: 'top', textAlign: right ? 'right' : 'left', color: '#2B4452' };
 }
 
-const thPlain = (): React.CSSProperties => ({ padding: '8px 10px', fontSize: 10, textTransform: 'uppercase', color: '#4D5F64', borderBottom: '1px solid #E2E8F0', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#F8FAFC', zIndex: 1 });
+const thPlain = (): React.CSSProperties => ({ padding: '8px 10px', fontSize: 12, textTransform: 'uppercase', color: '#5F5B50', borderBottom: '1px solid #E0E9EF', whiteSpace: 'nowrap', position: 'sticky' as const, top: 0, background: '#FBFAF5', zIndex: 1 });
 
 const CAMPAIGN_CSV_COLS = [
   { key: 'id', label: 'Campaign ID' }, { key: 'name', label: 'Name' }, { key: 'type', label: 'Type' },

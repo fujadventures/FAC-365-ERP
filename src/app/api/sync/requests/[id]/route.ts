@@ -1,4 +1,5 @@
-import {canAccessDepartmentRequest,requestIdentityDenial,requestTransitionDenial} from '@/lib/request-access';
+import {requestIdentityDenial} from '@/lib/request-access';
+import {canSeeRequest,requestDecisionCheck} from '@/lib/request-delegation';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateCsrf } from '@/lib/auth';
 import { saveRequest, getRequestById } from '../../store';
@@ -18,9 +19,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     const current=await getRequestById(id);const actor={...auth.user,username:auth.username};
-    if(!current||!canAccessDepartmentRequest(actor,current))return NextResponse.json({error:'Request access denied.'},{status:403});
+    if(!current||!(await canSeeRequest(actor,current)))return NextResponse.json({error:'Request access denied.'},{status:403});
     const denial=requestIdentityDenial(actor,body,current);if(denial)return NextResponse.json({error:denial},{status:403});
-    const transitionDenial=requestTransitionDenial(actor,body,current);if(transitionDenial)return NextResponse.json({error:transitionDenial},{status:403});
+    const decision=await requestDecisionCheck(actor,body,current);if(decision.denial)return NextResponse.json({error:decision.denial},{status:403});
+    // A decision taken while covering for an absent approver records on whose behalf.
+    if(decision.onBehalfOf)(body as Record<string,unknown>).lastDecisionOnBehalfOf={by:auth.username,for:decision.onBehalfOf,at:new Date().toISOString()};
 
     // A reply posted from any service desk must be appended to the existing
     // thread, not stored as a bare `comment` field on the request record.

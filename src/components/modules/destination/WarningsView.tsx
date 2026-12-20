@@ -172,7 +172,7 @@ export default function WarningsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Warnings & Safety</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Warnings & Safety</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Hazard lifecycle with access restriction, corrective work linkage and server-verified closure.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>

@@ -41,9 +41,9 @@
   max-height: 20px;
 }
 #content .fac-module-heading__text h1 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
-  color: var(--text-main, #13262D);
+  color: var(--text-main, #282313);
   margin: 0;
   line-height: 1.25;
   letter-spacing: -0.01em;
@@ -61,9 +61,9 @@
   font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;
   box-sizing:border-box;box-shadow:none;transform:none;
 }
-#content :is(.btn-primary,.btn-primary-alt,.btn-submit) { background:var(--ocean-blue);color:var(--white); }
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit) { background:var(--fac-accent);color:var(--white); }
 #content :is(.btn-secondary,.btn-outline,.btn-cancel) { background:var(--card);color:var(--ocean-blue);border:1px solid var(--ocean-blue); }
-#content :is(.btn-primary,.btn-primary-alt,.btn-submit):hover:not(:disabled) { background:var(--ocean-dk);transform:none; }
+#content :is(.btn-primary,.btn-primary-alt,.btn-submit):hover:not(:disabled) { background:var(--fac-accent-deep);transform:none; }
 #content :is(.btn-secondary,.btn-outline,.btn-cancel):hover:not(:disabled) { background:var(--ocean-lt);transform:none; }
 #content :is(.btn-primary,.btn-primary-alt,.btn-submit,.btn-secondary,.btn-outline,.btn-cancel,.btn-danger,.btn-ghost):focus-visible {
   outline:2px solid var(--ocean-blue);outline-offset:3px;
@@ -85,20 +85,20 @@
 #content .tab-item { border-radius:6px!important;min-height:34px;line-height:1.4; }
 #content .tab-item.active { background:var(--ocean-blue);color:var(--white);box-shadow:none; }
 @media(max-width:700px) {
-  #content .fac-module-heading__text h1 { font-size:18px; }
+  #content .fac-module-heading__text h1 { font-size:20px; }
   #content .fac-module-icon { width:36px;height:36px; }
   #content .page-action-group { flex:1 1 100%;margin-inline-start:0; }
   #content .page-action-title { white-space:normal; }
   #content .pa-search { flex:1 1 180px;min-width:0; }
 }
-@media print { #content .fac-module-heading { border-color:#ddd!important; } }
+@media print { #content .fac-module-heading { border-color:#dad7cb!important; } }
 
 /* The workspace surface is distinct from the unchanged department rail. */
 @media screen {
   #content { gap:16px; }
   /* heading already canonical; nothing to override here */
-  #content .panel { border-radius:10px;padding:20px;box-shadow:0 2px 8px rgb(19 38 45 / 3%); }
-  #content .panel-title { font-size:15px;line-height:1.4; }
+  #content .panel { border-radius:10px;padding:20px;box-shadow:0 2px 8px rgb(40 35 19 / 3%); }
+  #content .panel-title { font-size:16px;line-height:1.4; }
   #content .panel-sub { font-size:12px;line-height:1.5;margin-top:4px; }
   #content .filter-bar, #content .fac-register-filters {
     display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;
@@ -118,7 +118,7 @@
 }
 @media(max-width:700px) {
   #content .fac-module-heading { padding: 0; }
-  #content .fac-module-heading__text h1 { font-size: 18px; }
+  #content .fac-module-heading__text h1 { font-size: 20px; }
   #content .fac-register-filters>label{flex:1 1 140px;}
 }
 
@@ -151,12 +151,12 @@
   color: var(--fac-primary);
 }
 #content .fac-module-heading--display .fac-module-display-icon svg { width: 26px; height: 26px; }
-#content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 30px; font-weight: 700; color: var(--fac-ink); letter-spacing: -0.01em; }
+#content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 28px; font-weight: 700; color: var(--fac-ink); letter-spacing: -0.01em; }
 #content .fac-module-heading--display .fac-module-heading__subtitle { margin: 4px 0 0; font-size: 14px; color: var(--fac-text-2); }
 #content .fac-module-heading--display .pa-btn .pa-label { display: inline; }
-#content .fac-module-heading--display .module-head-actions :is(button, .btn-sm) { min-height: 40px; padding: 0 14px; border-radius: var(--fac-radius-control) !important; font-size: 13px; }
+#content .fac-module-heading--display .module-head-actions :is(button, .btn-sm) { min-height: 40px; padding: 0 14px; border-radius: var(--fac-radius-control) !important; font-size: 14px; }
 @media (max-width: 700px) {
-  #content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 22px; }
+  #content .fac-module-heading--display .fac-module-heading__text h1 { font-size: 24px; }
   #content .fac-module-heading--display .fac-module-display-icon { width: 44px; height: 44px; }
 }
 #content .fac-module-heading--display .module-head-actions :is(button, .btn-sm) {

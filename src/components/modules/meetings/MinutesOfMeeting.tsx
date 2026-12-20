@@ -237,8 +237,8 @@ export default function MinutesOfMeeting({
     const ext = draft.externalParticipants?.length
       ? `<div style="font-size:12px;margin-top:-8px;margin-bottom:10px">External participants: ${esc(draft.externalParticipants.join(', '))}</div>` : '';
     const agendaSec = agendaNumbered.length
-      ? `<div class="bump"><table><thead><tr><th style="width:34px">#</th><th style="width:190px">Topic</th><th style="width:130px">Presented by</th><th>Discussion / notes</th></tr></thead><tbody>${agendaNumbered.map(it => `<tr><td>${it.no}</td><td>${esc(it.topic || '—')}${it.objective ? `<div style="font-size:11px;color:#666;font-style:italic">Objective: ${esc(it.objective)}</div>` : ''}</td><td>${esc(it.presentedBy || '—')}</td><td>${esc(it.discussion || '—')}</td></tr>`).join('')}</tbody></table></div>`
-      : (draft.agenda ? `<div class="bump"><pre style="white-space:pre-wrap;font-size:13px">${esc(draft.agenda)}</pre></div>` : '');
+      ? `<div class="bump"><table><thead><tr><th style="width:34px">#</th><th style="width:190px">Topic</th><th style="width:130px">Presented by</th><th>Discussion / notes</th></tr></thead><tbody>${agendaNumbered.map(it => `<tr><td>${it.no}</td><td>${esc(it.topic || '—')}${it.objective ? `<div style="font-size:12px;color:#666;font-style:italic">Objective: ${esc(it.objective)}</div>` : ''}</td><td>${esc(it.presentedBy || '—')}</td><td>${esc(it.discussion || '—')}</td></tr>`).join('')}</tbody></table></div>`
+      : (draft.agenda ? `<div class="bump"><pre style="white-space:pre-wrap;font-size:14px">${esc(draft.agenda)}</pre></div>` : '');
     const secs: [string, string][] = [
       ['Meeting Summary', mom.summary],
       ['Key Points & Observations', mom.keyPoints],
@@ -251,7 +251,7 @@ export default function MinutesOfMeeting({
       ? `<div class="section bump"><h3>Decisions Taken</h3><table><thead><tr><th style="width:34px">#</th><th style="width:220px">Agenda item</th><th>Decision</th></tr></thead><tbody>${mom.decisions.map((d, i) => `<tr><td>${i + 1}</td><td>${esc((agendaNumbered.find(it => it.id === d.agendaId) || {}).topic || '—')}</td><td>${esc(d.text || '—')}</td></tr>`).join('')}</tbody></table></div>`
       : '';
     const actionsSec = `<div class="section bump"><h3>Action Items</h3>${actions.length
-      ? `<table><thead><tr><th style="width:34px">#</th><th>Action</th><th style="width:120px">Assigned</th><th style="width:60px">Priority</th><th style="width:80px">Due</th><th style="width:80px">Status</th></tr></thead><tbody>${actions.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.description)}${a.remarks ? `<div style="font-size:11px;color:#666">${esc(a.remarks)}</div>` : ''}</td><td>${esc(a.assignee || '—')}</td><td>${esc(a.priority || '—')}</td><td>${esc(a.dueDate || '—')}</td><td>${esc(a.status || '—')}</td></tr>`).join('')}</tbody></table>`
+      ? `<table><thead><tr><th style="width:34px">#</th><th>Action</th><th style="width:120px">Assigned</th><th style="width:60px">Priority</th><th style="width:80px">Due</th><th style="width:80px">Status</th></tr></thead><tbody>${actions.map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.description)}${a.remarks ? `<div style="font-size:12px;color:#666">${esc(a.remarks)}</div>` : ''}</td><td>${esc(a.assignee || '—')}</td><td>${esc(a.priority || '—')}</td><td>${esc(a.dueDate || '—')}</td><td>${esc(a.status || '—')}</td></tr>`).join('')}</tbody></table>`
       : '<p style="font-size:12px;color:#666">No action items.</p>'}</div>`;
     const approvals = `<div class="section bump"><h3>Approval</h3><table>
       <tr><td style="width:170px;font-weight:600">Recorded by</td><td>${esc(mom.recordedBy || '—')}${mom.recordedAt ? ` · ${esc(mom.recordedAt)}` : ''}</td></tr>
@@ -274,7 +274,7 @@ export default function MinutesOfMeeting({
       ${att}${ext}
       <div class="section bump"><h3>Agenda</h3>${agendaSec}</div>
       ${decisionsSec}
-      ${secs.filter(([, v]) => v.trim()).map(([t, v]) => `<div class="section bump"><h3>${t}</h3><div style="font-size:13px;white-space:pre-wrap">${esc(v)}</div></div>`).join('')}
+      ${secs.filter(([, v]) => v.trim()).map(([t, v]) => `<div class="section bump"><h3>${t}</h3><div style="font-size:14px;white-space:pre-wrap">${esc(v)}</div></div>`).join('')}
       ${actionsSec}
       ${approvals}
     `);
@@ -610,10 +610,10 @@ export default function MinutesOfMeeting({
             )}
             {acts.includes('save-draft') && <button type="button" className="btn-sm" onClick={() => onSaveClick('save-draft')}>💾 Save Draft</button>}
             {acts.includes('submit') && <button type="button" className="btn-submit" style={{ fontSize: 12 }} onClick={onSubmitClick}>📤 Submit for Approval</button>}
-            {acts.includes('approve') && <button type="button" className="btn-submit" style={{ fontSize: 12, background: '#2E6B4F' }} onClick={onApproveClick}>✓ Approve</button>}
-            {acts.includes('return') && <button type="button" className="btn-sm" style={{ background: '#C46A35', color: '#fff' }} onClick={onReturnClick}>↩ Return for Correction</button>}
+            {acts.includes('approve') && <button type="button" className="btn-submit" style={{ fontSize: 12, background: '#1F6E43' }} onClick={onApproveClick}>✓ Approve</button>}
+            {acts.includes('return') && <button type="button" className="btn-sm" style={{ background: '#C46A34', color: '#fff' }} onClick={onReturnClick}>↩ Return for Correction</button>}
             {acts.includes('finalize') && <button type="button" className="btn-sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={onFinalizeClick}>🔐 Finalize</button>}
-            {acts.includes('revise') && <button type="button" className="btn-sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={onReviseClick}>✎ Open Revision</button>}
+            {acts.includes('revise') && <button type="button" className="btn-sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={onReviseClick}>✎ Open Revision</button>}
           </div>
         </div>
       </div>

@@ -384,20 +384,20 @@ export function canCloseWarning(w: Warning): WorkflowCheck {
 
 export const statusColor = (s: string): string => {
   const m: Record<string, string> = {
-    Active: '#1A6B4A', Approved: '#1A6B4A', Completed: '#1A6B4A', Paid: '#1A6B4A', Closed: '#475569',
-    Resolved: '#1A6B4A', Pass: '#1A6B4A', 'Signed Off': '#1A6B4A', Excellent: '#1A6B4A',
-    Draft: '#94A3B8', Submitted: '#F59E0B', Review: '#F59E0B', Pending: '#F59E0B',
-    'Under Review': '#F59E0B', 'Technical Review': '#F59E0B', 'Budget Approval': '#F59E0B',
-    'Pending Approval': '#F59E0B', 'Needs Attention': '#F59E0B', Fair: '#F59E0B',
-    Scheduled: '#3B82F6', 'In Progress': '#3B82F6', Implementation: '#3B82F6', Issued: '#3B82F6',
-    'Under Investigation': '#3B82F6', 'Quality Inspection': '#6366F1', 'Safety Verification': '#6366F1',
-    'Cost Approval': '#6366F1', Procurement: '#6366F1', Authorized: '#6366F1',
-    'Under Maintenance': '#EA580C', 'Awaiting Materials': '#EA580C', 'On Hold': '#EA580C',
-    'Requires Attention': '#EA580C', Overdue: '#B83030', Failed: '#B83030', Fail: '#B83030',
-    Critical: '#B83030', Rejected: '#B83030', Poor: '#B83030', 'Temporarily Closed': '#B45309',
-    'Seasonal Closure': '#B45309', Inactive: '#64748B', Cancelled: '#64748B', Decommissioned: '#64748B',
+    Active: '#1F6E43', Approved: '#005172', Completed: '#A85622', Paid: '#4B471A', Closed: '#405866',
+    Resolved: '#1F6E43', Pass: '#005172', 'Signed Off': '#A85622', Excellent: '#4B471A',
+    Draft: '#8DA6B5', Submitted: '#FC965B', Review: '#005172', Pending: '#A85622',
+    'Under Review': '#FC965B', 'Technical Review': '#FC965B', 'Budget Approval': '#FC965B',
+    'Pending Approval': '#FC965B', 'Needs Attention': '#FC965B', Fair: '#FC965B',
+    Scheduled: '#4190BA', 'In Progress': '#005172', Implementation: '#A85622', Issued: '#4B471A',
+    'Under Investigation': '#4190BA', 'Quality Inspection': '#3585AE', 'Safety Verification': '#3585AE',
+    'Cost Approval': '#3585AE', Procurement: '#3585AE', Authorized: '#3585AE',
+    'Under Maintenance': '#D27033', 'Awaiting Materials': '#D27033', 'On Hold': '#D27033',
+    'Requires Attention': '#D27033', Overdue: '#B83128', Failed: '#005172', Fail: '#A85622',
+    Critical: '#B83128', Rejected: '#005172', Poor: '#A85622', 'Temporarily Closed': '#4B471A',
+    'Seasonal Closure': '#A85622', Inactive: '#5C7787', Cancelled: '#005172', Decommissioned: '#4B471A',
   };
-  return m[s] || '#475569';
+  return m[s] || '#405866';
 };
-export const priorityColor = (p: string): string => ({ Critical: '#B83030', High: '#EA580C', Medium: '#005172', Low: '#1A6B4A' }[p] || '#475569');
-export const conditionColor = (c: string): string => ({ Excellent: '#1A6B4A', Good: '#0F766E', Fair: '#F59E0B', Poor: '#EA580C', Critical: '#B83030' }[c] || '#475569');
+export const priorityColor = (p: string): string => ({ Critical: '#B83128', High: '#D27033', Medium: '#005172', Low: '#1F6E43' }[p] || '#405866');
+export const conditionColor = (c: string): string => ({ Excellent: '#1F6E43', Good: '#2B6E90', Fair: '#FC965B', Poor: '#D27033', Critical: '#B83128' }[c] || '#405866');

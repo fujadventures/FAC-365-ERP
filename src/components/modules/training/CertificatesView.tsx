@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function CertificatesView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -49,9 +50,16 @@ export default function CertificatesView({ datasets }: { datasets: Sh.TrainingDa
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Certificates</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Certificates</h2>
         <button className="btn btn-primary" onClick={() => setModal(true)}>+ Issue Certificate</button>
       </Sh.Toolbar>
+      <PageSummary label="Certificates summary" items={(() => { const c = datasets.certificates.rows; return [
+  { label: 'Certificates', value: c.length, caption: `${count(c, (x: any) => inYear(x.issueDate))} issued this year` },
+  { label: 'Active', value: count(c, (x: any) => x.status === 'Active'), caption: 'Verifiable by QR' },
+  { label: 'Expiring in 60 days', value: count(c, (x: any) => x.status === 'Active' && withinDays(x.expiryDate, 60)), caption: 'Remind the holder to renew', tone: count(c, (x: any) => x.status === 'Active' && withinDays(x.expiryDate, 60)) ? 'warn' : undefined },
+  { label: 'Pending issue', value: count(c, (x: any) => x.status === 'Pending'), caption: 'Waiting for approval' },
+  { label: 'Revoked', value: count(c, (x: any) => x.status === 'Revoked'), caption: 'No longer valid' },
+] as SummaryItem[]; })()} />
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <input className="form-input" placeholder="Verify certificate number" value={verifyNo} onChange={e => setVerifyNo(e.target.value)} style={{ width: 260 }} />
         <button className="btn btn-outline" onClick={verify}>Verify</button>

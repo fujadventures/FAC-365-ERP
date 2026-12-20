@@ -10,8 +10,8 @@
 
 @layer components {
   .lg-logo-reveal {
-    --lg-logo-reveal-stage: #1c1c1e;
-    --lg-logo-reveal-ink: #f5f5f7;
+    --lg-logo-reveal-stage: #1e1c16;
+    --lg-logo-reveal-ink: #f7f5f1;
 
     position: relative;
     display: grid;
@@ -25,8 +25,8 @@
   }
 
   [data-lg-theme='light'] .lg-logo-reveal {
-    --lg-logo-reveal-stage: #faf9f7;
-    --lg-logo-reveal-ink: #222224;
+    --lg-logo-reveal-stage: #fbf9f5;
+    --lg-logo-reveal-ink: #24221C;
   }
 
   /* The glass tile grows to a little under twice the mark, so nearly half the stage leaves room. */

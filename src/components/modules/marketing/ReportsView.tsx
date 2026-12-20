@@ -325,14 +325,14 @@ export default function ReportsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Reports & Analytics</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Reports & Analytics</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Reports · totals reconcile with the underlying records</div>
         </div>
         <button className="btn-ghost btn-sm" onClick={() => window.print()} title="Print-friendly layout">🖨 Print</button>
       </div>
 
       {/* Report filters */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, background: '#fff', border: '1px solid #E7EBF0', borderRadius: 10, padding: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, background: '#fff', border: '1px solid #E6ECEF', borderRadius: 10, padding: 10 }}>
         <select value={period} onChange={e => setPeriod(e.target.value)} style={selStyle}>{PERIODS.map(p => <option key={p}>{p}</option>)}</select>
         {period === 'Custom' && (<><input type="date" value={from} onChange={e => setFrom(e.target.value)} style={selStyle} /><input type="date" value={to} onChange={e => setTo(e.target.value)} style={selStyle} /></>)}
         <select value={campaignF} onChange={e => setCampaignF(e.target.value)} style={selStyle}><option value="all">All Campaigns</option>{campaignOptions.map(id => <option key={id} value={id}>{m.campaigns.find(c => c.id === id)?.name || id}</option>)}</select>
@@ -345,8 +345,8 @@ export default function ReportsView({ m }: { m: Ctx }) {
       {/* Catalogue */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, marginBottom: 14 }}>
         {reports.map(r => (
-          <div key={r.id} onClick={() => setOpen(r.id)} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: 14, cursor: 'pointer' }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>{r.name}</div>
+          <div key={r.id} onClick={() => setOpen(r.id)} style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', padding: 14, cursor: 'pointer' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginBottom: 4 }}>{r.name}</div>
             <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginBottom: 8 }}>{r.desc}</div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--fac-text-mute)' }}>
               <span>{r.summary.map(s => s.label).join(' · ')}</span>
@@ -368,7 +368,7 @@ export default function ReportsView({ m }: { m: Ctx }) {
             {active.summary.map(s => <Kpi key={s.label} label={s.label} value={s.value} />)}
           </div>
           {active.notes && (
-            <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 10 }}>
+            <div style={{ background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#914103', marginBottom: 10 }}>
               ⓘ {active.notes}
             </div>
           )}
@@ -378,7 +378,7 @@ export default function ReportsView({ m }: { m: Ctx }) {
                 <thead><tr>{active.cols.map(c => <th key={c.key} style={thP(c.right)}>{c.label}</th>)}</tr></thead>
                 <tbody>
                   {active.rows.map((row, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={i} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       {active.cols.map(c => (
                         <td key={c.key} style={{ ...td(c.right), fontWeight: c.right ? 600 : 500 }}>
                           {typeof row[c.key] === 'string' && ['Pending Approval', 'Approved', 'Rejected', 'Completed', 'Paid', 'Draft', 'Scheduled', 'Published', 'Sent to Finance', 'Partially Paid', 'Cancelled', 'Submitted', 'Under Review', 'In Progress', 'Assigned'].includes(row[c.key] as string)

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
 import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
 import { computePerformance } from '@/lib/project-metrics';
@@ -39,7 +40,9 @@ export default function ProjectGovernance({ project }: { project: Project }) {
   );
   const perf = useMemo(() => computePerformance(project, tasks), [project, tasks]);
   const locked = String(project.baselineLocked).toLowerCase() === 'true';
-  const canDecide = ctx.currentUser?.role === 'Super Admin' || ctx.currentUser?.role === 'Manager';
+  const coveringFor = useCoveringFor(ctx.currentUser?.username);
+  const canDecide = ctx.currentUser?.role === 'Super Admin' || ctx.currentUser?.role === 'Manager'
+    || coveringFor.some(u => u.role === 'Manager'); // out of office (B4b); the server checks the project
 
   const submitCr = async () => {
     setBusy(true);
@@ -74,18 +77,18 @@ export default function ProjectGovernance({ project }: { project: Project }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>Progress</span><span style={{ fontWeight: 700 }}>{perf.progress}%</span></div>
-          {bar(perf.progress, perf.progress >= 100 ? '#2E6B4F' : '#005172')}
+          {bar(perf.progress, perf.progress >= 100 ? '#1F6E43' : '#005172')}
         </div>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
             <span>Budget used</span>
-            <span style={{ fontWeight: 700, color: perf.isOverBudget ? '#C53030' : '#2E6B4F' }}>{num(perf.budget.actual)} / {num(perf.budget.budget)}</span>
+            <span style={{ fontWeight: 700, color: perf.isOverBudget ? '#C4332A' : '#1F6E43' }}>{num(perf.budget.actual)} / {num(perf.budget.budget)}</span>
           </div>
-          {bar(perf.budget.budget > 0 ? (perf.budget.actual / perf.budget.budget) * 100 : 0, perf.isOverBudget ? '#C53030' : '#A85622')}
+          {bar(perf.budget.budget > 0 ? (perf.budget.actual / perf.budget.budget) * 100 : 0, perf.isOverBudget ? '#C4332A' : '#A85622')}
         </div>
         <div style={{ fontSize: 12 }}>
           Schedule: <strong>{perf.schedule.actualPct}%</strong> vs planned {perf.schedule.plannedPct}%
-          <span style={{ color: perf.isDelayed ? '#C53030' : '#2E6B4F', marginLeft: 4 }}>({perf.schedule.variancePct >= 0 ? '+' : ''}{perf.schedule.variancePct}%)</span>
+          <span style={{ color: perf.isDelayed ? '#C4332A' : '#1F6E43', marginLeft: 4 }}>({perf.schedule.variancePct >= 0 ? '+' : ''}{perf.schedule.variancePct}%)</span>
         </div>
         <div style={{ fontSize: 12 }}>
           KPI achievement: <strong>{perf.kpiPct}%</strong>{perf.openTasks > 0 ? ` · ${perf.openTasks} open task(s)` : ''}
@@ -107,9 +110,9 @@ export default function ProjectGovernance({ project }: { project: Project }) {
       )}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#856A4A' }}>Change Requests ({changes.length})</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#8B6652' }}>Change Requests ({changes.length})</span>
         {locked && (
-          <button type="button" className="btn-sm" disabled={busy} onClick={() => setShowCrForm(v => !v)} style={{ background: '#856A4A', color: '#fff' }}>
+          <button type="button" className="btn-sm" disabled={busy} onClick={() => setShowCrForm(v => !v)} style={{ background: '#8B6652', color: '#fff' }}>
             {showCrForm ? 'Close' : 'New Change Request'}
           </button>
         )}

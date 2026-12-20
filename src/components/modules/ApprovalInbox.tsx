@@ -68,7 +68,11 @@ export default function ApprovalInbox() {
         { key: 'kind', label: 'Type' },
         { key: 'title', label: 'Subject' },
         { key: 'amount', label: 'Amount', numeric: true, align: 'right', render: value => amount(value as number | null) },
-        { key: 'status', label: 'Next step' },
+        {
+          key: 'status', label: 'Next step',
+          render: (value: unknown, row: InboxItem) => <>{String(value || '')}{row.onBehalfOf
+            ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Covering for {row.onBehalfOf}</div> : null}</>,
+        },
         { key: 'submittedBy', label: 'Raised by' },
         {
           key: 'submittedAt', label: 'Date',

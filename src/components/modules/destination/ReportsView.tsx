@@ -738,8 +738,8 @@ export default function ReportsView() {
     const totalRow = report.columns.some(c => c.total)
       ? `<tr style="font-weight:600">${report.columns.map(c => `<td>${c.total ? formatMoney(totals[c.key]) : c.key === report.columns[0].key ? 'TOTAL' : ''}</td>`).join('')}</tr>` : '';
     printReport(report.title, `
-      <div style="font-size:11px;margin-bottom:8px">${report.description}</div>
-      <div style="font-size:10px;margin-bottom:8px">Destination: ${destFilter ? (dests.find(x => x.id === destFilter)?.name || destFilter) : 'All'} · Period: ${from || 'start'} → ${to || 'today'} · ${rows.length} row(s) · Generated ${today()}</div>
+      <div style="font-size:12px;margin-bottom:8px">${report.description}</div>
+      <div style="font-size:12px;margin-bottom:8px">Destination: ${destFilter ? (dests.find(x => x.id === destFilter)?.name || destFilter) : 'All'} · Period: ${from || 'start'} → ${to || 'today'} · ${rows.length} row(s) · Generated ${today()}</div>
       <table><thead><tr>${head}</tr></thead><tbody>${body}${totalRow}</tbody></table>
     `);
   };
@@ -750,7 +750,7 @@ export default function ReportsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Reports & Analytics</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Reports & Analytics</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             {REPORTS.length} live reports across destinations, maintenance, finance, safety, inventory and governance. All figures reconcile with the source registers.
           </div>
@@ -779,8 +779,8 @@ export default function ReportsView() {
                   <button key={r.id} onClick={() => { setReportId(r.id); setDetail(null); }} style={{
                     display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', borderRadius: 6,
                     fontSize: 12, border: 'none', cursor: 'pointer',
-                    background: r.id === report.id ? 'var(--primary, #006B97)' : 'transparent',
-                    color: r.id === report.id ? '#fff' : 'var(--text-main, #1e293b)',
+                    background: r.id === report.id ? 'var(--primary, #126B93)' : 'transparent',
+                    color: r.id === report.id ? '#fff' : 'var(--text-main, #2e2818)',
                   }}>{r.title}</button>
                 ))}
               </div>
@@ -841,7 +841,7 @@ export default function ReportsView() {
                   </tr>
                 ))}
                 {!!rows.length && (
-                  <tr style={{ borderTop: '2px solid var(--border-color, var(--fac-line))', background: 'var(--input-bg, #f8fafc)' }}>
+                  <tr style={{ borderTop: '2px solid var(--border-color, var(--fac-line))', background: 'var(--input-bg, #fbfaf5)' }}>
                     {report.columns.map((c, i) => (
                       <td key={c.key} style={{ padding: 6, fontSize: 12, fontWeight: 700, textAlign: c.money || c.total ? 'right' : 'left' }}>
                         {c.total ? formatMoney(totals[c.key]) : i === 0 ? `TOTAL (${rows.length})` : ''}

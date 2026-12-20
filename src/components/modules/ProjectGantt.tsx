@@ -6,7 +6,7 @@ import type { ProjectMilestoneRecord } from '@/lib/project-workspace';
 import type { Project, ProjectTask } from '@/types';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const PROJECT_COLORS = ['#2563EB','#16A34A','#D4A017','#9333EA','#A32A22','#C46A35','#006B97','#0A3E56','#A32A22','#005172','#6B7280','#7C3AED'];
+const PROJECT_COLORS = ['#2779A2','#439D68','#D59D4F','#A85622','#A32A22','#C46A34','#005172','#0A3E56','#4B471A','#C6BC89','#767266','#3C3625'];
 
 function getProjectColor(index: number): string {
   return PROJECT_COLORS[index % PROJECT_COLORS.length];
@@ -97,10 +97,10 @@ export default function ProjectGantt({
   const toggleExpand = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
 
   const statusColor = (s: string) => ({
-    Draft: '#6B7280', 'Pending Approval': '#D4A017', Approved: '#2563EB',
-    Planning: '#006B97', 'In Progress': '#16A34A', 'On Hold': '#C46A35',
-    Delayed: '#A32A22', Completed: '#059669', Cancelled: '#6B7280',
-  }[s] || '#6B7280');
+    Draft: '#767266', 'Pending Approval': '#D59D4F', Approved: '#2779A2',
+    Planning: '#126B93', 'In Progress': '#439D68', 'On Hold': '#C46A34',
+    Delayed: '#A32A22', Completed: '#38935F', Cancelled: '#767266',
+  }[s] || '#767266');
 
   return (
     <div>
@@ -186,7 +186,7 @@ export default function ProjectGantt({
                           <div key={milestone.id} style={{
                             position: 'absolute', top: 8, left: msPos - 5, width: 0, height: 0,
                             borderLeft: '6px solid transparent', borderRight: '6px solid transparent',
-                            borderBottom: milestone.status === 'Completed' ? '10px solid #2E6B4F' : '10px solid #D4A017', zIndex: 3,
+                            borderBottom: milestone.status === 'Completed' ? '10px solid #1F6E43' : '10px solid #D59D4F', zIndex: 3,
                           }} title={milestone.name + ' · ' + milestone.dueDate} />
                         );
                       })}
@@ -199,9 +199,9 @@ export default function ProjectGantt({
                     const isCritical = critical && !critical.hasCycle && critical.critical.has(task.id);
                     const predecessors = (task.dependencies || []).map(link => tasks.find(item => item.id === link.taskId))
                       .filter(item => item != null).map(item => item.task || item.title);
-                    const tColors = ['#93C5FD', '#86EFAC', '#FDE68A', '#C4B5FD', '#FCA5A5', '#FDBA74'];
+                    const tColors = ['#80CBF5', '#92ECB3', '#FEE1BB', '#005172', '#FCA79A', '#A85622'];
                     return (
-                      <div key={task.id} style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: '#FAFBFC' }}>
+                      <div key={task.id} style={{ display: 'flex', borderBottom: '1px solid var(--border)', background: '#FBFBFA' }}>
                         <div style={{ width: 320, flexShrink: 0, borderRight: '1px solid var(--border)', padding: '4px 12px 4px 32px', display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 12, fontWeight: 500, flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title || task.task}</span>
                           {isCritical && <span className="badge badge-red">Critical</span>}
@@ -215,7 +215,7 @@ export default function ProjectGantt({
                             borderRadius: 6, background: tColors[ti % tColors.length], opacity: 0.8,
                             display: 'flex', alignItems: 'center', padding: '0 6px', cursor: 'pointer',
                           }} title={`${task.title || task.task}: ${task.startDate || project.startDate} → ${task.dueDate || project.endDate}`}>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: '#1a1a1a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: '#1c1a14', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {task.progress || 0}%
                             </span>
                           </div>
@@ -238,7 +238,7 @@ export default function ProjectGantt({
       {/* Legend */}
       <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap', fontSize: 12, color: 'var(--text-sub)' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 12, height: 3, background: 'var(--fac-danger)', display: 'inline-block' }} /> Today</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '8px solid #D4A017', display: 'inline-block' }} /> Milestone</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '8px solid #D59D4F', display: 'inline-block' }} /> Milestone</span>
       </div>
     </div>
   );

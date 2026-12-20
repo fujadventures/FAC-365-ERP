@@ -39,7 +39,7 @@ export default function AttendanceView({ datasets }: { datasets: Sh.TrainingData
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Attendance</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Attendance</h2>
       </Sh.Toolbar>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <select className="form-select" value={sessionType} onChange={e => { setSessionType(e.target.value as any); setSessionId(''); }}>

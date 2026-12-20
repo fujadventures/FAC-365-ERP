@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function AssessmentsView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -44,9 +45,15 @@ export default function AssessmentsView({ datasets }: { datasets: Sh.TrainingDat
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Assessments</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Assessments</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Assessment</button>
       </Sh.Toolbar>
+      <PageSummary label="Assessments summary" items={(() => { const a = datasets.assessments.rows; const r = datasets.assessmentResults.rows; const passed = count(r, (x: any) => /pass/i.test(String(x.status))); return [
+  { label: 'Assessments', value: a.length, caption: `${count(a, (x: any) => withinDays(x.date, 14))} in the next 14 days` },
+  { label: 'Results recorded', value: r.length, caption: 'Marks entered' },
+  { label: 'Pass rate', value: r.length ? `${Math.round(passed / r.length * 100)}%` : '—', caption: `${passed} passed` },
+  { label: 'Awaiting marks', value: count(a, (x: any) => isPast(x.date) && !r.some((y: any) => y.assessmentId === x.id)), caption: 'Held, no result yet', tone: count(a, (x: any) => isPast(x.date) && !r.some((y: any) => y.assessmentId === x.id)) ? 'warn' : undefined },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={assessments.rows}
         ariaLabel="Training assessments"

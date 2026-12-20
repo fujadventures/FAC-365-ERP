@@ -1,0 +1,68 @@
+import {
+  L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+} from './core';
+
+export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
+  const { today } = ctx;
+  const camps = read('campaigns', ['id', 'name', 'status', 'budget', 'plannedBudget', 'approvedBudget', 'spent', 'startDate', 'endDate', 'channel', 'owner', 'archived', 'updatedAt'])
+    .filter(live).filter(c => !is(c.status, /cancel|rejected|archived/i));
+  const active = camps.filter(c => is(c.status, /active|running|live|approved|in progress/i) || (day(c.startDate) <= today && day(c.endDate) >= today && !is(c.status, /draft|pending|completed|closed/i)));
+  const pending = camps.filter(c => is(c.status, /pending|submitted|review/i));
+  const budgetOf = (c: Record<string, unknown>) => num(c.approvedBudget) || num(c.budget) || num(c.plannedBudget);
+  const budget = camps.reduce((s, c) => s + budgetOf(c), 0);
+  const spent = camps.reduce((s, c) => s + num(c.spent), 0);
+  const ending = camps.filter(c => !is(c.status, /completed|closed/i) && isDate(day(c.endDate)) && day(c.endDate) >= today && daysBetween(today, day(c.endDate)) <= 14);
+  const reqs = read('marketing_requests', ['id', 'title', 'type', 'requester', 'dept', 'status', 'priority', 'requiredDate', 'createdAt', 'assignedTo']);
+  const openReq = reqs.filter(r => !is(r.status, /^(done|completed?|delivered|closed|cancel+ed|rejected)$/i));
+  const reqWaiting = reqs.filter(r => is(r.status, /^(new|submitted|pending)$/i));
+  const posts = read('social_posts', ['id', 'title', 'platform', 'status', 'scheduledDate', 'postedDate', 'campaignName']);
+  const scheduled = posts.filter(p => is(p.status, /scheduled|approved/i) && day(p.scheduledDate) >= today);
+  const appr = read('marketing_approvals', ['id', 'refType', 'refTitle', 'requester', 'amount', 'stage', 'decision', 'actor', 'date']).sort((a, b) => day(b.date).localeCompare(day(a.date)));
+
+  const decisions: DeptDecision[] = [
+    ...pending.map(c => ({ key: 'cp' + c.id, title: L(`Campaign approval · ${str(c.name)}`, `اعتماد حملة · ${str(c.name)}`), meta: [budgetOf(c) ? `AED ${money(budgetOf(c))}` : '', str(c.owner), day(c.startDate)].filter(Boolean).join(' · '), date: day(c.updatedAt || c.startDate), late: isDate(day(c.startDate)) && day(c.startDate) < today, go: 'marketing-approvals', action: APPROVE, tone: 'amb' as const })),
+    ...reqWaiting.map(r => ({ key: 'mr' + r.id, title: L(`${str(r.type) || 'Content'} request · ${str(r.title)}`, `طلب ${str(r.type) || 'محتوى'} · ${str(r.title)}`), meta: [str(r.requester), str(r.dept), `${ageDays(str(r.createdAt), today)} d`].filter(Boolean).join(' · '), date: day(r.createdAt), late: isDate(day(r.requiredDate)) && day(r.requiredDate) < today, go: 'marketing-requests', action: REVIEW, tone: 'gry' as const })),
+  ];
+  const alertEn: string[] = [], alertAr: string[] = [];
+  const lateCamp = pending.filter(c => isDate(day(c.startDate)) && day(c.startDate) < today);
+  if (lateCamp.length) { alertEn.push(`${lateCamp.length} ${lateCamp.length === 1 ? 'campaign has' : 'campaigns have'} passed the start date without approval`); alertAr.push(`${lateCamp.length} حملة تجاوزت تاريخ البدء دون اعتماد`); }
+  const lateReq = openReq.filter(r => isDate(day(r.requiredDate)) && day(r.requiredDate) < today);
+  if (lateReq.length) { alertEn.push(`${lateReq.length} content ${lateReq.length === 1 ? 'request is' : 'requests are'} past the required date`); alertAr.push(`${lateReq.length} طلب محتوى تجاوز الموعد`); }
+
+  return {
+    dept: 'marketing', today, fiscalYear: ctx.fiscalYear,
+    title: L('Marketing', 'التسويق'),
+    subtitle: L('Campaigns, content requests, social posts and approvals', 'الحملات وطلبات المحتوى والمنشورات والاعتمادات'),
+    kpis: [
+      { key: 'active', label: L('Active campaigns', 'حملات نشطة'), value: active.length, meta: L(`${camps.length} campaigns on record`, `${camps.length} حملة مسجلة`), color: '#005172' },
+      { key: 'budget', label: L('Campaign budget', 'ميزانية الحملات'), value: money(budget), unit: 'AED', meta: L('Approved or planned', 'المعتمد أو المخطط'), color: '#4B471A' },
+      { key: 'spent', label: L('Campaign spend', 'صرف الحملات'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, budget)} of budget`, `${pctLabel(spent, budget)} من الميزانية`), color: '#A85622' },
+      { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: pending.length + reqWaiting.length, meta: L('Campaigns and requests', 'حملات وطلبات'), color: '#9A6B0F' },
+      { key: 'requests', label: L('Content requests', 'طلبات المحتوى'), value: openReq.length, meta: L('Open design and content work', 'أعمال تصميم ومحتوى مفتوحة'), color: '#5A5750' },
+      { key: 'posts', label: L('Posts scheduled', 'منشورات مجدولة'), value: scheduled.length, meta: L('From today onward', 'من اليوم فصاعدًا'), color: '#2F6B3A' },
+      { key: 'ending', label: L('Ending in 14 days', 'تنتهي خلال 14 يومًا'), value: ending.length, meta: L('Campaigns reaching the end date', 'حملات تقترب من نهايتها'), color: '#8E2A22' },
+    ],
+    alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
+    decisions: sortDecisions(decisions),
+    panels: [
+      { kind: 'list', key: 'campaigns', title: L('Campaigns', 'الحملات'), sub: L('Dates · status', 'التواريخ · الحالة'), empty: L('No campaigns recorded.', 'لا حملات مسجلة.'), go: 'marketing-campaigns',
+        items: camps.slice().sort((a, b) => day(b.startDate).localeCompare(day(a.startDate))).slice(0, 5).map(c => ({ key: str(c.id), title: str(c.name), meta: [`${day(c.startDate)} → ${day(c.endDate)}`, str(c.channel)].filter(Boolean).join(' · '), pill: L(str(c.status), str(c.status)), tone: is(c.status, /pending/i) ? 'amb' as const : is(c.status, /active|approved/i) ? 'grn' as const : 'gry' as const })) },
+      { kind: 'bars', key: 'budget', title: L('Budget by campaign', 'الميزانية حسب الحملة'), sub: L('AED · share spent', 'بالدرهم · نسبة الصرف'), empty: L('No campaign budgets recorded.', 'لا ميزانيات حملات مسجلة.'), go: 'marketing-budget',
+        rows: camps.filter(c => budgetOf(c) > 0).sort((a, b) => budgetOf(b) - budgetOf(a)).slice(0, 5).map(c => ({ label: L(str(c.name), str(c.name)), value: budgetOf(c), display: money(budgetOf(c)), note: L(`${pctLabel(num(c.spent), budgetOf(c))} spent`, `${pctLabel(num(c.spent), budgetOf(c))} مصروف`) })) },
+      { kind: 'bars', key: 'pipeline', title: L('Content pipeline', 'مسار المحتوى'), sub: L('Requests by status', 'الطلبات حسب الحالة'), empty: L('No content requests yet.', 'لا طلبات محتوى بعد.'), go: 'marketing-requests', rows: bars(countBy(reqs, r => str(r.status))) },
+      { kind: 'cols', key: 'posts', title: L('Social posts by month', 'المنشورات حسب الشهر'), sub: L('Posted, last 6 months', 'المنشورة، آخر 6 أشهر'), empty: L('No social posts recorded.', 'لا منشورات مسجلة.'), legend: [L('Posts', 'منشورات')], go: 'marketing-social',
+        cols: monthly(posts, today, 6, r => day(r.postedDate || r.scheduledDate)) },
+      { kind: 'table', key: 'approvals', title: L('Approval history', 'سجل الاعتمادات'), sub: L('Latest marketing decisions', 'أحدث قرارات التسويق'), empty: L('No marketing approvals recorded.', 'لا اعتمادات تسويق مسجلة.'), go: 'marketing-approvals',
+        head: [L('Date', 'التاريخ'), L('Item', 'العنصر'), L('Stage', 'المرحلة'), L('Decision', 'القرار'), L('AED', 'درهم')],
+        rows: appr.slice(0, 6).map(a => [day(a.date), str(a.refTitle || a.refType), str(a.stage), str(a.decision), money(num(a.amount))]) },
+    ],
+    deadlines: upcoming([
+      ...camps.map(c => ({ date: day(c.startDate), title: str(c.name), source: L('Campaign starts', 'بدء حملة') })),
+      ...camps.filter(c => !is(c.status, /completed|closed/i)).map(c => ({ date: day(c.endDate), title: str(c.name), source: L('Campaign ends', 'نهاية حملة') })),
+      ...openReq.map(r => ({ date: day(r.requiredDate), title: str(r.title), source: L('Content needed by', 'موعد تسليم محتوى') })),
+      ...scheduled.map(p => ({ date: day(p.scheduledDate), title: str(p.title || p.platform), source: L('Post scheduled', 'منشور مجدول') })),
+    ], today),
+    note: null,
+  };
+}

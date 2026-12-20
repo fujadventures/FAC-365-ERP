@@ -1,0 +1,67 @@
+/* ==================================================================
+   FAC 360 design system — foundation layer (research report §C1–C3, §E, §G)
+   Loaded last. Visual only: no component, route or workflow changes.
+   - Canvas: plain Morning Mist. Glass stays on the frame only
+     (sidebar, top bar) and the headline band.
+   - Working surfaces (cards, panels, tables, forms) are solid.
+   - Radii: 4 controls · 8 cards · full for pills/avatars.
+   - Buttons: 32 (compact) / 40 (default) / 48 (form submit), radius 4.
+     Primary = Desert Sunset; secondary = Ocean Blue outline.
+   - Focus: 2px Ocean Blue ring. Motion ≤150 ms, functional only.
+   ================================================================== */
+:root{
+  --fx-ink:#3C3625; --fx-mist:#DAD7CB; --fx-sun:#A85622; --fx-sun-d:#8E4619;
+  --fx-ocean:#005172; --fx-olive:#4B471A; --fx-line:#E3DFD3; --fx-line-2:#ECE9E0;
+  --fx-mute:#5D5B57; --fx-field:#8A8470; --fx-r-ctl:4px; --fx-r-card:8px;
+}
+
+/* 1 · Canvas: no gradients, no contour pattern */
+html body{ background-color:var(--fx-mist) !important; background-image:none !important; }
+body.dark{ background-color:#14120C !important; background-image:none !important; }
+
+/* 2 · Working surfaces are solid (glass only on the frame) */
+#content :is(.card, .panel, .stat-tile, .kpi-card, .fin-tile, .card-sm, .section-card, .module-card):not(table *){
+  background:#fff !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+  border:1px solid var(--fx-line) !important; border-radius:var(--fx-r-card) !important;
+  box-shadow:none !important;
+}
+body.dark #content :is(.card, .panel, .stat-tile, .kpi-card, .fin-tile, .card-sm, .section-card, .module-card):not(table *){
+  background:#1E1B12 !important; border-color:rgba(255,255,255,.12) !important;
+}
+#content [data-dashboard-metric]{ border-radius:var(--fx-r-card) !important; box-shadow:none !important; }
+
+/* 3 · One button system */
+#content :is(.btn, .btn-primary, .btn-outline, .btn-ghost, .btn-secondary, .btn-submit, .btn-cancel, .btn-sm, .btn-xs, .btn-danger, .btn-success){
+  height:40px !important; min-height:40px !important; padding:0 16px !important;
+  border-radius:var(--fx-r-ctl) !important; font-size:14px !important; font-weight:700 !important;
+  line-height:1 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:8px !important;
+  box-shadow:none !important; transform:none !important; transition:background-color .1s,border-color .1s,color .1s !important;
+}
+#content :is(.btn-sm, .btn-xs, td .btn, td button.btn, .table-actions .btn){ height:32px !important; min-height:32px !important; padding:0 12px !important; }
+#content :is(.btn-primary, .btn-submit){ background:var(--fx-sun) !important; border:1px solid var(--fx-sun) !important; color:#fff !important; }
+#content :is(.btn-primary, .btn-submit):hover{ background:var(--fx-sun-d) !important; border-color:var(--fx-sun-d) !important; }
+#content :is(.btn-outline, .btn-secondary, .btn-cancel){ background:#fff !important; border:1px solid var(--fx-ocean) !important; color:var(--fx-ocean) !important; }
+#content :is(.btn-outline, .btn-secondary, .btn-cancel):hover{ background:#EAF2F5 !important; }
+#content .btn-ghost{ background:transparent !important; border:1px solid transparent !important; color:var(--fx-ocean) !important; }
+#content .btn-ghost:hover{ background:rgba(0,81,114,.07) !important; }
+#content .btn-danger{ background:#fff !important; border:1px solid rgba(163,42,34,.45) !important; color:#A32A22 !important; }
+#content .btn-danger:hover{ background:rgba(163,42,34,.08) !important; }
+
+/* 4 · Fields: 40 px, radius 4, visible border (≥3:1) */
+#content :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, .form-input, .form-select){
+  min-height:40px; border-radius:var(--fx-r-ctl) !important; border:1px solid var(--fx-field) !important; background-color:#fff;
+}
+#content textarea{ border-radius:var(--fx-r-ctl) !important; border:1px solid var(--fx-field) !important; }
+body.dark #content :is(input, select, textarea, .form-input, .form-select){ background-color:#1E1B12; border-color:rgba(255,255,255,.3) !important; }
+#content :is(.form-label, label.form-label){ font-size:14px !important; font-weight:700 !important; color:var(--fx-ink) !important; }
+
+/* 5 · Tables: readable header, calm rows */
+#content table:not([class*="_"]) thead th{ font-size:12px !important; font-weight:700 !important; color:var(--fx-mute) !important; text-transform:none !important; letter-spacing:0 !important; }
+#content table:not([class*="_"]) tbody td{ border-bottom:1px solid var(--fx-line-2); }
+
+/* 6 · Status pills keep one shape */
+#content :is(.badge, .status-badge, .pill, .chip):not(button){ border-radius:999px !important; }
+
+/* 7 · Focus and motion */
+#app :focus-visible{ outline:2px solid var(--fx-ocean) !important; outline-offset:2px !important; }
+@media (prefers-reduced-motion:reduce){ #app *{ animation:none !important; transition:none !important; } }

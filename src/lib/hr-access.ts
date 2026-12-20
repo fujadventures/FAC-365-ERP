@@ -127,6 +127,12 @@ const OWNER_COLUMN: Record<string, string> = {
   leave_balances: 'empId',
 };
 
+/** The row belongs to the scope's own employee record (leave, service and document requests). */
+export function isOwnHrRow(scope: HrScope, table: string, row: Record<string, unknown> | null): boolean {
+  const owner = OWNER_COLUMN[table];
+  return !!owner && !!row && scope.ownEmpIds.map(String).includes(String(row[owner]));
+}
+
 /** Tables only HR administration may change at all. */
 const HR_WRITE_ONLY = ['payroll', 'payslips', 'salary_structures', 'payroll_runs', 'job_postings', 'candidates', 'performance_reviews'];
 
@@ -390,4 +396,34 @@ export async function logHrWrite(
 
 function hrComment(value: unknown): string {
   return value && typeof value === 'object' ? String((value as { comment?: string }).comment ?? '') : '';
+}
+
+
+/* ─────────────────────── out of office (B4b) ─────────────────────── */
+
+/** HR requests whose approval step follows out of office. */
+export const DELEGABLE_HR_TABLES = ['leave_requests', 'hr_service_requests', 'hr_doc_requests'];
+const OPEN_STAGES = ['Pending', 'Submitted', 'Manager Approved', 'HR Review', 'Manager Approval'];
+
+/** The HR scopes of the people `username` covers for today. */
+export async function coverHrScopes(username: string): Promise<{ name: string; scope: HrScope }[]> {
+  const { activeDelegatorsFor, findProfile } = await import('@/lib/approval-engine');
+  const out: { name: string; scope: HrScope }[] = [];
+  for (const name of await activeDelegatorsFor(username)) {
+    const p = await findProfile(name);
+    if (p) out.push({ name, scope: await resolveHrScope({ ...p, username: p.username } as HrActor) });
+  }
+  return out;
+}
+
+/** Rows a delegate may see to decide: open requests in the absent approver's reach, not that approver's own. */
+export function coveredHrRows<T extends Record<string, unknown>>(table: string, rows: T[], covers: { scope: HrScope }[]): T[] {
+  if (!DELEGABLE_HR_TABLES.includes(table)) return [];
+  const out: T[] = [];
+  for (const c of covers) {
+    for (const r of scopeHrRows(table, rows, c.scope)) {
+      if (!isOwnHrRow(c.scope, table, r) && OPEN_STAGES.includes(String(r.status ?? ''))) out.push(r);
+    }
+  }
+  return out;
 }

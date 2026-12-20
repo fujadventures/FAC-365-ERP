@@ -324,13 +324,13 @@ export interface AuditEntry {
 }
 
 export const SURVEY_STATUS_COLORS: Record<SurveyStatus, string> = {
-  Draft: '#64748B',
-  Scheduled: '#0D9488',
+  Draft: '#5C7787',
+  Scheduled: '#3A89B3',
   Review: '#A85622',
-  Published: '#1A6B4A',
-  Paused: '#C46A35',
-  Closed: '#B83030',
-  Archived: '#7A7660',
+  Published: '#1F6E43',
+  Paused: '#C46A34',
+  Closed: '#B83128',
+  Archived: '#787760',
 };
 
 export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {

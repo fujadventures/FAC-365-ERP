@@ -184,7 +184,7 @@ export default function SocialView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Social Media</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Social Media</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Social Media · {totalP} posts</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -194,23 +194,23 @@ export default function SocialView({ m }: { m: Ctx }) {
       </div>
 
       {/* Manual-publishing notice (real limitation, not decoration) */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#914103', marginBottom: 12 }}>
         <b>Integration status:</b> no social platform API is connected — publishing is recorded manually after it happens. Posts are marked Published only via explicit confirmation with metrics entry.
       </div>
 
       {/* Overview stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10, marginBottom: 12 }}>
         <Kpi label="Total Posts" value={totalP} onClick={() => { setStatusF('all'); }} />
-        <Kpi label="Draft" value={stat('Draft')} color="#4D5F64" onClick={() => setStatusF('Draft')} />
-        <Kpi label="Pending Approval" value={stat('Pending Approval')} color="#B45309" onClick={() => setStatusF('Pending Approval')} />
-        <Kpi label="Scheduled" value={stat('Scheduled')} color="#1D4ED8" onClick={() => setStatusF('Scheduled')} />
-        <Kpi label="Published" value={stat('Published')} color="#15803D" onClick={() => setStatusF('Published')} />
-        <Kpi label="Failed" value={stat('Failed')} color="#B91C1C" onClick={() => setStatusF('Failed')} />
+        <Kpi label="Draft" value={stat('Draft')} color="#5F5B50" onClick={() => setStatusF('Draft')} />
+        <Kpi label="Pending Approval" value={stat('Pending Approval')} color="#A85622" onClick={() => setStatusF('Pending Approval')} />
+        <Kpi label="Scheduled" value={stat('Scheduled')} color="#0B6890" onClick={() => setStatusF('Scheduled')} />
+        <Kpi label="Published" value={stat('Published')} color="#1E7E4C" onClick={() => setStatusF('Published')} />
+        <Kpi label="Failed" value={stat('Failed')} color="#B6241E" onClick={() => setStatusF('Failed')} />
       </div>
 
       {platformRows.length > 0 && (
         <Panel title="Platform Distribution" style={{ marginBottom: 12, maxWidth: 420 }}>
-          <MiniBar rows={platformRows} onClick={l => setPlatformF(l)} color="#1D4ED8" />
+          <MiniBar rows={platformRows} onClick={l => setPlatformF(l)} color="#0B6890" />
         </Panel>
       )}
 
@@ -225,7 +225,7 @@ export default function SocialView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 430px)' }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 430px)' }}>
         {listing.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Post ID', 'Title', 'Platform', 'Campaign', 'Owner', 'Scheduled', 'Status', 'Published', 'Actions'].map(h => (
@@ -233,10 +233,10 @@ export default function SocialView({ m }: { m: Ctx }) {
             ))}</tr></thead>
             <tbody>
               {listing.map(p => (
-                <tr key={p.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                <tr key={p.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                   <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{p.id}</td>
                   <td style={{ padding: '8px 10px' }}>
-                    <span onClick={() => setDetailId(p.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{p.title}</span>
+                    <span onClick={() => setDetailId(p.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{p.title}</span>
                     {overdue(p) && <span style={{ marginLeft: 6 }}><Badge status="Overdue" /></span>}
                   </td>
                   <td style={{ padding: '8px 10px' }}>{p.platform}</td>
@@ -352,20 +352,20 @@ export default function SocialView({ m }: { m: Ctx }) {
             {detail.status !== 'Published' && detail.status !== 'Cancelled' && <button className="btn-ghost btn-sm" onClick={() => transition(detail, 'Cancelled')}>Cancel</button>}
           </>
         }>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EDF1F7', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', background: 'var(--fac-surface-2)', border: '1px solid #EBF2F6', borderRadius: 10, padding: '8px 12px', marginBottom: 12 }}>
             <Badge status={detail.status} />
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>{detail.platform}{detail.account ? ` · ${detail.account}` : ''}</span>
             <span style={{ fontSize: 12, color: 'var(--fac-text-sub)' }}>Owner: <b>{detail.owner || '—'}</b></span>
-            {detail.scheduledDate && <span style={{ fontSize: 12, color: overdue(detail) ? '#B91C1C' : '#475569' }}>Scheduled {fmtDate(detail.scheduledDate)} {detail.scheduledTime}{overdue(detail) ? ' · overdue' : ''}</span>}
-            {detail.publishedDate && <span style={{ fontSize: 12, color: '#15803D' }}>Published {fmtDate(detail.publishedDate)}</span>}
+            {detail.scheduledDate && <span style={{ fontSize: 12, color: overdue(detail) ? '#B6241E' : '#405866' }}>Scheduled {fmtDate(detail.scheduledDate)} {detail.scheduledTime}{overdue(detail) ? ' · overdue' : ''}</span>}
+            {detail.publishedDate && <span style={{ fontSize: 12, color: '#1E7E4C' }}>Published {fmtDate(detail.publishedDate)}</span>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
             <div>
-              <FieldL label="Caption"><p style={{ fontSize: 12, color: '#334155', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.content || '—'}</p></FieldL>
+              <FieldL label="Caption"><p style={{ fontSize: 12, color: '#2B4452', margin: 0, whiteSpace: 'pre-wrap' }}>{detail.content || '—'}</p></FieldL>
               <div style={{ height: 10 }} />
               <FieldL label="Hashtags"><p style={{ fontSize: 12, color: 'var(--fac-primary)', margin: 0, fontWeight: 600 }}>{detail.hashtags || '—'}</p></FieldL>
               <div style={{ height: 10 }} />
-              <FieldL label="Call to Action / Destination"><p style={{ fontSize: 12, margin: 0 }}>{detail.cta || '—'} {detail.destinationUrl ? <a href={detail.destinationUrl} style={{ color: '#1D4ED8' }}>{detail.destinationUrl}</a> : null}</p></FieldL>
+              <FieldL label="Call to Action / Destination"><p style={{ fontSize: 12, margin: 0 }}>{detail.cta || '—'} {detail.destinationUrl ? <a href={detail.destinationUrl} style={{ color: '#0B6890' }}>{detail.destinationUrl}</a> : null}</p></FieldL>
               <div style={{ height: 10 }} />
               <FieldL label="Attachments"><AttachmentList files={detail.attachments || []} /></FieldL>
               <div style={{ height: 10 }} />
@@ -387,7 +387,7 @@ export default function SocialView({ m }: { m: Ctx }) {
                 <>
                   <div style={{ height: 10 }} />
                   <FieldL label="Recorded Performance (manual)">
-                    <div style={{ fontSize: 12, color: '#334155' }}>
+                    <div style={{ fontSize: 12, color: '#2B4452' }}>
                       Reach: <b>{(detail.metrics?.reach || 0).toLocaleString()}</b><br />
                       Clicks: <b>{(detail.metrics?.clicks || 0).toLocaleString()}</b><br />
                       Conversions: <b>{(detail.metrics?.conversions || 0).toLocaleString()}</b>
@@ -409,7 +409,7 @@ export default function SocialView({ m }: { m: Ctx }) {
               <button className="btn-primary btn-sm" onClick={() => markPublished(publishModal.metrics)}>Confirm — Published</button>
             </>
           }>
-          <p style={{ fontSize: 12, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 10px' }}>
+          <p style={{ fontSize: 12, color: '#914103', background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 10px' }}>
             No platform API is connected. Confirming marks the post as <b>manually published on {publishModal.post.platform}</b> with today's date. Enter the actual metrics from the platform, then confirm.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -438,15 +438,15 @@ export default function SocialView({ m }: { m: Ctx }) {
 
 function PostPreview({ post, compact = false }: { post: SocialPostRec; compact?: boolean }) {
   const platformColors: Record<string, string> = {
-    Instagram: '#E1306C', Facebook: '#1877F2', LinkedIn: '#0A66C2', TikTok: '#010101', YouTube: '#FF0000', X: '#111111',
+    Instagram: '#D9493D', Facebook: '#3686AF', LinkedIn: '#1A7098', TikTok: '#010100', YouTube: '#005172', X: '#13110B',
   };
-  const color = platformColors[post.platform] || '#4D5F64';
+  const color = platformColors[post.platform] || '#5F5B50';
   return (
     <div style={{ border: '1px solid var(--fac-line)', borderRadius: 10, overflow: 'hidden', maxWidth: compact ? '100%' : 320 }}>
       <div style={{ background: color, color: '#fff', padding: '8px 12px', fontSize: 12, fontWeight: 700 }}>{post.platform} · preview{post.account ? ` — ${post.account}` : ''}</div>
       <div style={{ padding: 12, background: '#fff' }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>{post.title}</div>
-        <div style={{ fontSize: 12, color: '#334155', whiteSpace: 'pre-wrap' }}>{post.content || '—'}</div>
+        <div style={{ fontSize: 12, color: '#2B4452', whiteSpace: 'pre-wrap' }}>{post.content || '—'}</div>
         {post.hashtags && <div style={{ fontSize: 12, color, fontWeight: 600, marginTop: 6 }}>{post.hashtags}</div>}
         {post.cta && (
           <div style={{ marginTop: 10, background: color, color: '#fff', borderRadius: 6, padding: '6px 10px', fontSize: 12, fontWeight: 700, display: 'inline-block' }}>{post.cta}</div>

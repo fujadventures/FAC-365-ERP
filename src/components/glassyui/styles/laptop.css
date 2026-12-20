@@ -22,45 +22,45 @@
 @layer components {
   .lg-laptop {
     /* Black. */
-    --lg-laptop-metal-light: #55555a;
-    --lg-laptop-metal: #2d2d30;
-    --lg-laptop-metal-dark: #1d1d1f;
-    --lg-laptop-metal-deep: #101011;
+    --lg-laptop-metal-light: #575551;
+    --lg-laptop-metal: #302d27;
+    --lg-laptop-metal-dark: #1f1d17;
+    --lg-laptop-metal-deep: #12100A;
     --lg-laptop-edge: rgb(255 255 255 / 0.24);
-    --lg-laptop-shell-light: #424246;
-    --lg-laptop-shell: #2c2c2f;
-    --lg-laptop-shell-dark: #1f1f22;
-    --lg-laptop-deck-back: #1d1d20;
-    --lg-laptop-deck: #313135;
-    --lg-laptop-deck-front: #444449;
-    --lg-laptop-well: #070708;
-    --lg-laptop-key: #161618;
+    --lg-laptop-shell-light: #44423F;
+    --lg-laptop-shell: #2f2c26;
+    --lg-laptop-shell-dark: #211f19;
+    --lg-laptop-deck-back: #1f1d17;
+    --lg-laptop-deck: #3C3625;
+    --lg-laptop-deck-front: #464440;
+    --lg-laptop-well: #090703;
+    --lg-laptop-key: #181610;
     --lg-laptop-grille: rgb(0 0 0 / 0.55);
     --lg-laptop-pad: rgb(255 255 255 / 0.04);
-    --lg-laptop-cover: #0d0d0e;
-    --lg-laptop-glass: #060607;
+    --lg-laptop-cover: #0f0d07;
+    --lg-laptop-glass: #080603;
 
     container-type: inline-size;
     margin: 0;
   }
 
   .lg-laptop[data-finish='silver'] {
-    --lg-laptop-metal-light: #fbfbfc;
-    --lg-laptop-metal: #dadbdd;
-    --lg-laptop-metal-dark: #b3b5b8;
-    --lg-laptop-metal-deep: #85878b;
+    --lg-laptop-metal-light: #fbfbfa;
+    --lg-laptop-metal: #dad7cb;
+    --lg-laptop-metal-dark: #b6b5b1;
+    --lg-laptop-metal-deep: #888783;
     --lg-laptop-edge: rgb(255 255 255 / 0.95);
-    --lg-laptop-shell-light: #f3f4f5;
-    --lg-laptop-shell: #dadbdd;
-    --lg-laptop-shell-dark: #c2c3c6;
-    --lg-laptop-deck-back: #a3a5a9;
-    --lg-laptop-deck: #cbccd0;
-    --lg-laptop-deck-front: #e1e2e4;
-    --lg-laptop-well: #0b0b0c;
-    --lg-laptop-key: #19191b;
+    --lg-laptop-shell-light: #f5f4f0;
+    --lg-laptop-shell: #dad7cb;
+    --lg-laptop-shell-dark: #c4c3c0;
+    --lg-laptop-deck-back: #a6a5a1;
+    --lg-laptop-deck: #dad7cb;
+    --lg-laptop-deck-front: #e3e2de;
+    --lg-laptop-well: #0d0b06;
+    --lg-laptop-key: #1b1913;
     --lg-laptop-grille: rgb(0 0 0 / 0.32);
     --lg-laptop-pad: rgb(255 255 255 / 0.22);
-    --lg-laptop-cover: #2c2d2f;
+    --lg-laptop-cover: #2f2d26;
   }
 
   .lg-laptop-body {
@@ -266,7 +266,7 @@
     border-radius: 50%;
     background:
       radial-gradient(circle at 36% 34%, rgb(255 255 255 / 0.4) 0 5%, transparent 9%),
-      radial-gradient(circle, #26304f 0 14%, #0d1020 30%, #040406 46%, #1b1b1f 58%, #0b0b0c 70%);
+      radial-gradient(circle, #0d364a 0 14%, #161103 30%, #050402 46%, #1e1b15 58%, #0d0b06 70%);
   }
 
   /* A reflection of the light above. It slides down the glass as the lid rises. */
@@ -458,7 +458,7 @@
     width: calc(18.8 * var(--lg-laptop-u));
     height: calc(1.13 * var(--lg-laptop-u));
     border-radius: 0 0 calc(1.9 * var(--lg-laptop-u)) calc(1.9 * var(--lg-laptop-u));
-    background: #0b0b0c;
+    background: #0d0b06;
   }
 
   .lg-laptop-front::before {

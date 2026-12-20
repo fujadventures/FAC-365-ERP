@@ -156,7 +156,7 @@ export default function FinesView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Fines & Penalties</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Fines & Penalties</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Violation register with authorisation, appeals, payment tracking and incident linkage.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>

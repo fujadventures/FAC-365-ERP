@@ -4,6 +4,7 @@
  * Banking Center — bank accounts, statement import (JSON or CSV), reconciliation.
  * Backed by /api/bank/* (server DB).
  */
+import { PageSummary, type SummaryItem, sum, n0, aedShort } from '@/components/ui/PageSummary';
 import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiJson } from '@/lib/api-client';
@@ -194,7 +195,20 @@ export default function BankingCenter() {
         {tab === 'statements' && <button className="btn-primary-alt" onClick={() => setImpForm({ bankAccountId: accounts[0]?.id || '', statementDate: today(), openingBalance: '', closingBalance: '', fileReference: '', lines: [] })}>+ Import Statement</button>}
       </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 14 }}>{msg}</div>}
+
+      <PageSummary label="Banking summary" items={(() => {
+        const bal = sum(accounts, a => n0(a.currentBalance));
+        const unlinked = accounts.filter(a => !a.glAccountId);
+        const openStmts = statements.filter(st => !/reconciled|closed|complete/i.test(st.status));
+        const latest = [...statements].sort((a, b) => String(b.statementDate).localeCompare(String(a.statementDate)))[0];
+        return [
+          { label: 'Cash at bank', value: aedShort(bal), caption: `${accounts.length} bank accounts`, onClick: () => setTab('accounts') },
+          { label: 'Statements to reconcile', value: openStmts.length, caption: `${statements.length} imported in total`, tone: openStmts.length ? 'warn' : 'ok', onClick: () => setTab('reconcile') },
+          { label: 'Latest statement', value: latest ? String(latest.statementDate).slice(0, 10) : '—', caption: latest ? `Closing ${aedShort(n0(latest.closingBalance))}` : 'No statement imported yet', onClick: () => setTab('statements') },
+          { label: 'Not linked to the ledger', value: unlinked.length, caption: 'Bank accounts without a GL account', tone: unlinked.length ? 'crit' : 'ok', onClick: () => setTab('accounts') },
+        ] as SummaryItem[];
+      })()} />
 
       <ModuleSubNav label="Banking screens" tabs={tabs} active={tab}
         onSelect={id => setTab(id as Tab)} />

@@ -1,4 +1,5 @@
 'use client';
+import { PageSummary, type SummaryItem, count, sum, n0, withinDays, isPast, daysBetween, isoToday } from '@/components/ui/PageSummary';
 import React, { useMemo, useState } from 'react';
 import {
   useDestination, RecordForm, Modal, Panel, EvBadge, Toolbar, EmptyRow, Pager, usePaged,
@@ -219,10 +220,20 @@ export default function DestinationsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Destination Registry</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Destination Registry</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Complete location profiles, operational status, hierarchy and maintenance history.</div>
         </div>
         <button className="btn-submit" onClick={() => setForm({ mode: 'new' })}>+ New Destination</button>
+      </div>
+
+      <div style={{ marginTop: 12 }}>
+        <PageSummary label="Destinations summary" items={[
+          { label: 'Destinations', value: live.length, caption: `${count(live, x => /open|active|operational/i.test(String(x.status)))} open to visitors` },
+          { label: 'Closed or restricted', value: count(live, x => /closed|restrict|suspend/i.test(String(x.status))), caption: 'Check restrictions before promoting', tone: count(live, x => /closed|restrict|suspend/i.test(String(x.status))) ? 'warn' : undefined },
+          { label: 'Open risks', value: sum(live, x => n0(x.openRisks)), caption: `${count(live, x => n0(x.openRisks) > 0)} destinations with a risk`, tone: sum(live, x => n0(x.openRisks)) ? 'crit' : 'ok' },
+          { label: 'Maintenance due', value: count(live, x => withinDays(x.nextMaintenance, 30) || isPast(x.nextMaintenance)), caption: 'Due within 30 days or overdue', tone: count(live, x => isPast(x.nextMaintenance)) ? 'warn' : undefined },
+          { label: 'Not inspected in 90 days', value: count(live, x => !x.lastInspection || daysBetween(String(x.lastInspection).slice(0, 10), isoToday()) > 90), caption: 'Plan an inspection' },
+        ] as SummaryItem[]} />
       </div>
 
       <div className="card" style={{ padding: 10, marginTop: 10 }}>
@@ -289,7 +300,7 @@ export default function DestinationsView() {
           </div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', borderBottom: '1px solid var(--border-color, var(--fac-line))', paddingBottom: 8, marginBottom: 10 }}>
             {PROFILE_TABS.map(t => (
-              <button key={t} className="btn-sm" style={{ background: profileTab === t ? 'var(--primary, #006B97)' : undefined, color: profileTab === t ? '#fff' : undefined }} onClick={() => setProfileTab(t)}>{t}</button>
+              <button key={t} className="btn-sm" style={{ background: profileTab === t ? 'var(--primary, #126B93)' : undefined, color: profileTab === t ? '#fff' : undefined }} onClick={() => setProfileTab(t)}>{t}</button>
             ))}
           </div>
 
@@ -346,7 +357,7 @@ export default function DestinationsView() {
               <div className="card" style={{ minHeight: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 16 }}>
                 {profile.latitude && profile.longitude ? (
                   <div>
-                    <div style={{ fontSize: 30 }}>📍</div>
+                    <div style={{ fontSize: 28 }}>📍</div>
                     <div style={{ fontSize: 12, fontWeight: 600 }}>{profile.latitude}, {profile.longitude}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
                       Stored coordinates. External map tiles are not embedded to keep the ERP offline-capable.

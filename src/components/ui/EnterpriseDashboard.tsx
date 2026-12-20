@@ -134,7 +134,7 @@ export default function EnterpriseDashboard({
         <section className={styles.actPanel} aria-label={`${department} pending actions`}>
           <div className={styles.actHead}>
             <h3 className={styles.actTitle}>Needs my action</h3>
-            <small>{pending.length} {pending.length === 1 ? 'item' : 'items'} waiting for you</small>
+            <small>{`${pending.length} ${pending.length === 1 ? 'item' : 'items'} waiting for you`}</small>
             {canApprove && (
               <button type="button" className={styles.actViewAll} onClick={() => setActiveModule('approvals-inbox')}>View all</button>
             )}

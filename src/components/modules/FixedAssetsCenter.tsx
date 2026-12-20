@@ -4,6 +4,7 @@
  * Fixed Assets Center — asset register, depreciation runs, disposal.
  * Backed by /api/fixed-assets/* (server DB).
  */
+import { PageSummary, type SummaryItem, sum, n0, aedShort } from '@/components/ui/PageSummary';
 import { financeReport, useFinanceReport } from '@/components/reports/FinanceReportDownloads';
 import { useState, useEffect, useCallback } from 'react';
 import { apiJson } from '@/lib/api-client';
@@ -347,7 +348,22 @@ export default function FixedAssetsCenter() {
         )}
       </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 14 }}>{msg}</div>}
+
+      <PageSummary label="Fixed assets summary" items={(() => {
+        const live = assets.filter(a => !/dispos|retire|sold|written/i.test(a.status));
+        const cost = sum(live, a => n0(a.purchaseCost));
+        const acc = sum(live, a => n0(a.accumulatedDepreciation));
+        const lastRun = [...runs].sort((a, b) => String(b.periodEnd).localeCompare(String(a.periodEnd)))[0];
+        const pending = txns.filter(t => !/approved|posted|rejected|cancel|complete/i.test(String(t.status ?? '')));
+        return [
+          { label: 'Assets in service', value: live.length, caption: `${assets.length - live.length} disposed or retired`, onClick: () => setTab('register') },
+          { label: 'Cost', value: aedShort(cost), caption: 'Purchase cost of assets in service' },
+          { label: 'Net book value', value: aedShort(cost - acc), caption: `${aedShort(acc)} depreciated so far` },
+          { label: 'Last depreciation run', value: lastRun ? String(lastRun.periodEnd).slice(0, 10) : '—', caption: lastRun ? `${lastRun.status} · ${aedShort(n0(lastRun.totalAmount))}` : 'No run recorded yet', tone: lastRun ? undefined : 'warn', onClick: () => setTab('depreciation') },
+          { label: 'Waiting for approval', value: pending.length, caption: 'Additions, transfers and disposals', tone: pending.length ? 'warn' : undefined, onClick: () => setTab('approvals') },
+        ] as SummaryItem[];
+      })()} />
 
       <ModuleSubNav label="Fixed asset screens" tabs={tabs} active={tab}
         onSelect={id => setTab(id as Tab)} />
@@ -416,12 +432,12 @@ export default function FixedAssetsCenter() {
                 <div className="card-title" style={{ marginBottom: 10 }}>
                   {txnDetail.transaction.ref} — {TXN_TYPE_LABELS[txnDetail.transaction.type] || txnDetail.transaction.type}
                 </div>
-                <div style={{ fontSize: 13, marginBottom: 10 }}>
+                <div style={{ fontSize: 14, marginBottom: 10 }}>
                   <div>Asset: {txnDetail.transaction.assetNo} — {txnDetail.transaction.assetName}</div>
                   <div>Value: {fc(txnDetail.transaction.transactionValue)} · Stage: {STAGE_LABELS[txnDetail.transaction.stage] || txnDetail.transaction.stage} · Status: {txnDetail.transaction.status}</div>
                 </div>
 
-                <div style={{ fontSize: 13, marginBottom: 12 }}>
+                <div style={{ fontSize: 14, marginBottom: 12 }}>
                   {txnDetail.steps.map(s => (
                     <div key={s.id} style={{ borderBottom: '1px solid var(--row-hover)', padding: '6px 0' }}>
                       <strong>{STAGE_LABELS[s.stage] || s.stage}</strong> — {s.action} by {s.actor} <span style={{ color: 'var(--text-muted)' }}>{s.date.slice(0, 10)}</span>
@@ -451,7 +467,7 @@ export default function FixedAssetsCenter() {
                   </div>
                 )}
                 {!txnDetail.availableActions.length && (
-                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 10 }}>
+                  <div style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 10 }}>
                     No actions available for your permissions
                     {txnDetail.transaction.currentApprover ? ` (waiting on ${txnDetail.transaction.currentApprover})` : ''}.
                   </div>
@@ -516,7 +532,7 @@ export default function FixedAssetsCenter() {
 
           {reportTable && (
             <>
-              <div style={{ fontSize: 13, margin: '10px 0 6px' }}>
+              <div style={{ fontSize: 14, margin: '10px 0 6px' }}>
                 <strong>{reportTable.title}</strong> · {reportTable.total} row{reportTable.total === 1 ? '' : 's'} · generated from live data
               </div>
               <div className="table-wrap" style={{ maxHeight: 480, overflow: 'auto' }}>
@@ -629,7 +645,7 @@ export default function FixedAssetsCenter() {
               <div className="form-row">
                 <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <input type="checkbox" checked={reqForm.intercompany} onChange={e => setReqForm({ ...reqForm, intercompany: e.target.checked })} />
-                  <label style={{ fontSize: 13 }}>Intercompany transfer (adds mandatory Finance Review)</label>
+                  <label style={{ fontSize: 14 }}>Intercompany transfer (adds mandatory Finance Review)</label>
                 </div>
               </div>
             )}

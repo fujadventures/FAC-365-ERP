@@ -218,8 +218,8 @@ export const inputStyle: React.CSSProperties = {
   ...selStyle, fontWeight: 500,
 };
 export const kpiStyle: React.CSSProperties = {
-  background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0',
-  boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: '12px 14px', textAlign: 'left' as const,
+  background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF',
+  boxShadow: '0 1px 2px rgba(2,44,64,0.04)', padding: '12px 14px', textAlign: 'left' as const,
 };
 
 export function Kpi({ label, value, icon, color = '#005172', onClick, sub }: {
@@ -233,16 +233,16 @@ export function Kpi({ label, value, icon, color = '#005172', onClick, sub }: {
       </div>
       <div data-metric-value>{value}</div>
       <div data-metric-label style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text-sub)', marginTop: 3 }}>{label}</div>
-      {sub && <div style={{ fontSize: 12, color: '#7A8A8F', marginTop: 2 }}>{sub}</div>}
+      {sub && <div data-metric-caption style={{ fontSize: 12, color: '#5F5C53', marginTop: 2 }}>{sub}</div>}
     </DashboardMetric>
   );
 }
 
 export function Panel({ title, children, extra, style }: { title: string; children: React.ReactNode; extra?: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <DashboardPanel style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: 14, ...style }}>
+    <DashboardPanel style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', padding: 14, ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--fac-text)' }}>{title}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)' }}>{title}</div>
         {extra}
       </div>
       {children}
@@ -252,8 +252,8 @@ export function Panel({ title, children, extra, style }: { title: string; childr
 
 export function Empty({ text = 'No records found' }: { text?: string }) {
   return (
-    <div style={{ padding: '18px 0', textAlign: 'center', color: '#7A8A8F', fontSize: 12 }}>
-      <svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="#CBD5E1" style={{ marginBottom: 6 }}>
+    <div style={{ padding: '18px 0', textAlign: 'center', color: '#5F5C53', fontSize: 12 }}>
+      <svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="#C8D6DF" style={{ marginBottom: 6 }}>
         <rect x="10" y="8" width="28" height="32" rx="3" /><path d="M17 18h14M17 24h14M17 30h8" />
       </svg>
       <div>{text}</div>
@@ -276,7 +276,7 @@ export function MiniBar({ rows, onClick, color = '#005172', format }: {
             <span style={{ color: 'var(--fac-text-sub)', fontWeight: 600 }}>{r.label}</span>
             <span style={{ fontWeight: 700, color: 'var(--fac-text)' }}>{format ? format(r.value) : r.value.toLocaleString()}</span>
           </div>
-          <div style={{ height: 8, background: '#EFECE3', borderRadius: 6, overflow: 'hidden' }}>
+          <div style={{ height: 8, background: '#EEECE3', borderRadius: 6, overflow: 'hidden' }}>
             <div style={{ height: '100%', width: `${Math.round((r.value / max) * 100)}%`, background: color, borderRadius: 6, transition: 'width .3s', minWidth: r.value ? 3 : 0 }} />
           </div>
         </div>
@@ -293,16 +293,16 @@ export function MonthlyBars({ data, height = 130 }: { data: { m: string; plan: n
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height, paddingLeft: 2 }}>
         {data.map(d => (
           <div key={d.m} style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 2, height: '100%', title: `${d.m}: plan ${d.plan.toLocaleString()}, actual ${d.actual.toLocaleString()}` } as React.CSSProperties}>
-            <div style={{ flex: 1, background: '#C2A96B', borderRadius: '3px 3px 0 0', height: `${(d.plan / max) * 100}%`, minHeight: d.plan ? 2 : 0 }} />
+            <div style={{ flex: 1, background: '#B8AD72', borderRadius: '3px 3px 0 0', height: `${(d.plan / max) * 100}%`, minHeight: d.plan ? 2 : 0 }} />
             <div style={{ flex: 1, background: 'var(--fac-primary)', borderRadius: '3px 3px 0 0', height: `${(d.actual / max) * 100}%`, minHeight: d.actual ? 2 : 0 }} />
           </div>
         ))}
       </div>
       <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-        {data.map(d => <div key={d.m} style={{ flex: 1, fontSize: 12, textAlign: 'center', color: '#7A8A8F' }}>{d.m}</div>)}
+        {data.map(d => <div key={d.m} style={{ flex: 1, fontSize: 12, textAlign: 'center', color: '#5F5C53' }}>{d.m}</div>)}
       </div>
       <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 12, color: 'var(--fac-text-sub)' }}>
-        <span><span style={{ display: 'inline-block', width: 8, height: 8, background: '#C2A96B', borderRadius: 2, marginRight: 4 }} />Planned / Approved</span>
+        <span><span style={{ display: 'inline-block', width: 8, height: 8, background: '#B8AD72', borderRadius: 2, marginRight: 4 }} />Planned / Approved</span>
         <span><span style={{ display: 'inline-block', width: 8, height: 8, background: 'var(--fac-primary)', borderRadius: 2, marginRight: 4 }} />Actual Spending</span>
       </div>
     </div>
@@ -339,11 +339,11 @@ export function ReasonPrompt({ open, title, onClose, onConfirm, placeholder = 'R
 }
 
 export function AttachmentList({ files }: { files: Attachment[] }) {
-  if (!files?.length) return <div style={{ fontSize: 12, color: '#7A8A8F' }}>No attachments</div>;
+  if (!files?.length) return <div style={{ fontSize: 12, color: '#5F5C53' }}>No attachments</div>;
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
       {files.map((f, i) => (
-        <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#EFECE3', border: '1px solid var(--fac-line)', borderRadius: 6, padding: '3px 8px', fontSize: 12, color: '#334155' }}>
+        <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#EEECE3', border: '1px solid var(--fac-line)', borderRadius: 6, padding: '3px 8px', fontSize: 12, color: '#2B4452' }}>
           {f.name}
           {f.data && <a href={f.data} download={f.name} style={{ color: 'var(--fac-primary)', fontWeight: 700, textDecoration: 'none' }}>download</a>}
         </span>
@@ -375,7 +375,7 @@ export function useUnsavedGuard(dirty: boolean, onConfirmLeave: () => void): { a
         <button className="btn-danger btn-sm" onClick={() => { askLeave.setOpen(false); onConfirmLeave(); }}>Discard changes</button>
       </>
     }>
-      <p style={{ fontSize: 12, color: '#334155' }}>You have unsaved changes. Discard them?</p>
+      <p style={{ fontSize: 12, color: '#2B4452' }}>You have unsaved changes. Discard them?</p>
     </Modal>
   );
   return { ask: () => { if (dirty) askLeave.setOpen(true); else onConfirmLeave(); }, modal };

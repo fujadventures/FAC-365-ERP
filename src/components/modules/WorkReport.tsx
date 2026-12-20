@@ -219,9 +219,9 @@ export default function WorkReport() {
   }, [myEntries]);
 
   const statusDist = [
-    { label: 'Completed', value: completedTasks, color: '#2E6B4F' },
+    { label: 'Completed', value: completedTasks, color: '#1F6E43' },
     { label: 'In Progress', value: inProgressTasks, color: '#005172' },
-    { label: 'Pending', value: pendingTasks, color: '#C46A35' },
+    { label: 'Pending', value: pendingTasks, color: '#C46A34' },
     { label: 'Delayed', value: delayedTasks, color: '#A32A22' },
   ];
 
@@ -431,7 +431,7 @@ export default function WorkReport() {
       }
 
       const rating = efficiency >= 85 ? 'Excellent' : efficiency >= 70 ? 'Good' : efficiency >= 55 ? 'Satisfactory' : 'Needs Improvement';
-      const ratingColor = efficiency >= 85 ? '#2E6B4F' : efficiency >= 70 ? '#006B97' : efficiency >= 55 ? '#A85622' : '#A32A22';
+      const ratingColor = efficiency >= 85 ? '#1F6E43' : efficiency >= 70 ? '#126B93' : efficiency >= 55 ? '#A85622' : '#A32A22';
 
       const strengths: string[] = [];
       const weaknesses: string[] = [];
@@ -463,24 +463,24 @@ export default function WorkReport() {
         const items = kpis.length > 0 ? kpis : [{ name: 'Tasks', target: Math.max(b.completedTasks, b.pendingTasks, b.delayedTasks, 1), achieved: b.completedTasks, pct: b.completionRate, weight: 1 }];
         const max = Math.max(...items.map(x => Math.max(x.target, x.achieved, 1)));
         const bars = items.map((k, i) =>
-          `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:10px">
+          `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:12px">
             <div style="width:80px;text-align:right;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k.name}</div>
             <div style="flex:1;display:flex;align-items:center;gap:2px;height:16px">
-              <div style="height:10px;width:${(k.target/max)*100}%;background:#DFEEF3;border-radius:4px;position:relative">
+              <div style="height:10px;width:${(k.target/max)*100}%;background:#E0EDF5;border-radius:4px;position:relative">
                 <div style="height:10px;width:${(k.achieved/Math.max(k.target,1))*100}%;background:#005172;border-radius:4px"></div>
               </div>
-              <div style="height:10px;width:${(k.achieved/max)*100}%;background:#2E6B4F;border-radius:4px;opacity:0.7"></div>
+              <div style="height:10px;width:${(k.achieved/max)*100}%;background:#1F6E43;border-radius:4px;opacity:0.7"></div>
             </div>
             <div style="width:30px;text-align:right;color:#333;font-weight:600">${k.pct}%</div>
           </div>`
         ).join('');
-        return `<div style="margin-bottom:12px"><div style="font-size:11px;font-weight:600;color:#005172;margin-bottom:6px">KPI Target vs Achieved</div><div style="display:flex;gap:10px;margin-bottom:4px;font-size:9px;color:#999"><span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#005172;display:inline-block;border-radius:2px"></span>Target</span><span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#2E6B4F;display:inline-block;border-radius:2px"></span>Achieved</span></div>${bars}</div>`;
+        return `<div style="margin-bottom:12px"><div style="font-size:12px;font-weight:600;color:#005172;margin-bottom:6px">KPI Target vs Achieved</div><div style="display:flex;gap:10px;margin-bottom:4px;font-size:12px;color:#999"><span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#005172;display:inline-block;border-radius:2px"></span>Target</span><span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;background:#1F6E43;display:inline-block;border-radius:2px"></span>Achieved</span></div>${bars}</div>`;
       }
       if (type === 'pie') {
         const items = [
-          { label: 'Completed', value: b.completedTasks, color: '#2E6B4F' },
+          { label: 'Completed', value: b.completedTasks, color: '#1F6E43' },
           { label: 'In Progress', value: b.totalTasks - b.completedTasks - b.pendingTasks - b.delayedTasks, color: '#005172' },
-          { label: 'Pending', value: b.pendingTasks, color: '#C46A35' },
+          { label: 'Pending', value: b.pendingTasks, color: '#C46A34' },
           { label: 'Delayed', value: b.delayedTasks, color: '#A32A22' },
         ].filter(x => x.value > 0);
         const total = items.reduce((s, x) => s + x.value, 0) || 1;
@@ -488,11 +488,11 @@ export default function WorkReport() {
         const segs = items.map(x => {
           const pct = x.value / total; const dash = pct * 283; const o = offset; offset += dash; return { ...x, dash, o };
         });
-        return `<div><div style="font-size:11px;font-weight:600;color:#005172;margin-bottom:6px">Task Distribution</div>
+        return `<div><div style="font-size:12px;font-weight:600;color:#005172;margin-bottom:6px">Task Distribution</div>
           <svg width="100" height="100" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="#eee" stroke-width="10"/>
             ${segs.map(s => `<circle cx="50" cy="50" r="45" fill="none" stroke="${s.color}" stroke-width="10" stroke-dasharray="${s.dash} ${283-s.dash}" stroke-dashoffset="${-s.o}" transform="rotate(-90,50,50)"/>`).join('')}
           </svg>
-          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${items.map(x => `<span style="display:flex;align-items:center;gap:3px;font-size:9px;color:#666"><span style="width:6px;height:6px;background:${x.color};display:inline-block;border-radius:50%"></span>${x.label} (${x.value})</span>`).join('')}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${items.map(x => `<span style="display:flex;align-items:center;gap:3px;font-size:12px;color:#666"><span style="width:6px;height:6px;background:${x.color};display:inline-block;border-radius:50%"></span>${x.label} (${x.value})</span>`).join('')}</div>
         </div>`;
       }
       return '';
@@ -501,27 +501,27 @@ export default function WorkReport() {
     const html = `<!DOCTYPE html><html><head><title>Professional Work Report - ${b.empName}</title>
     <style>
       @page { margin: 15mm; size: A4; }
-      body { font-family: 'Segoe UI',Arial,sans-serif; color: #333; margin: 0; padding: 0; font-size: 11px; line-height: 1.5; }
+      body { font-family: 'Segoe UI',Arial,sans-serif; color: #333; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }
       .page { max-width: 800px; margin: 0 auto; padding: 20px; }
       .cover { text-align: center; padding: 60px 20px 40px; page-break-after: always; border-bottom: 3px solid #005172; }
       .cover h1 { font-size: 28px; color: #005172; margin: 0 0 6px; font-weight: 800; }
       .cover .sub { font-size: 14px; color: #666; margin-bottom: 30px; }
       .cover .detail { font-size: 12px; color: #444; margin: 3px 0; }
-      .cover .company { font-size: 10px; color: #999; margin-top: 30px; }
+      .cover .company { font-size: 12px; color: #999; margin-top: 30px; }
       .section { margin-bottom: 20px; page-break-inside: avoid; }
       .section h2 { font-size: 14px; color: #005172; border-bottom: 2px solid #005172; padding-bottom: 4px; margin: 0 0 10px; font-weight: 700; }
       .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 12px; }
       .grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px; margin-bottom: 12px; }
-      .metric { text-align: center; padding: 10px; background: #f8f9fa; border-radius: 6px; }
+      .metric { text-align: center; padding: 10px; background: #faf9f4; border-radius: 6px; }
       .metric .val { font-size: 20px; font-weight: 700; }
-      .metric .lbl { font-size: 9px; color: #666; margin-top: 2px; }
-      .table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 10px; }
-      .table th { background: #005172; color: #fff; padding: 6px 8px; text-align: left; font-size: 9px; }
+      .metric .lbl { font-size: 12px; color: #666; margin-top: 2px; }
+      .table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+      .table th { background: #005172; color: #fff; padding: 6px 8px; text-align: left; font-size: 12px; }
       .table td { padding: 5px 8px; border-bottom: 1px solid #eee; }
-      .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 9px; font-weight: 600; }
-      .signature { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 2px solid #005172; font-size: 10px; color: #999; }
+      .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+      .signature { text-align: center; margin-top: 30px; padding-top: 20px; border-top: 2px solid #005172; font-size: 12px; color: #999; }
       .kpi-row { margin-bottom: 6px; }
-      .kpi-row .bar-wrap { height: 12px; background: #f0f0f0; border-radius: 6px; overflow: hidden; position: relative; }
+      .kpi-row .bar-wrap { height: 12px; background: #f2f0ec; border-radius: 6px; overflow: hidden; position: relative; }
       .kpi-row .bar-fill { height: 100%; border-radius: 6px; transition: width .3s; }
       .performance { display: inline-block; padding: 4px 14px; border-radius: 16px; color: #fff; font-weight: 700; font-size: 14px; }
     </style></head><body><div class="page">
@@ -529,7 +529,7 @@ export default function WorkReport() {
         <div style="font-size:40px;margin-bottom:10px">📊</div>
         <h1>Work Performance Report</h1>
         <div class="sub">${b.period.charAt(0).toUpperCase() + b.period.slice(1)} Performance Report</div>
-        <div style="margin:20px 0"><span class="performance" style="background:${ratingColor};font-size:18px;padding:6px 20px">${rating}</span></div>
+        <div style="margin:20px 0"><span class="performance" style="background:${ratingColor};font-size:20px;padding:6px 20px">${rating}</span></div>
         <div class="detail"><strong>Employee:</strong> ${b.empName}</div>
         <div class="detail"><strong>ID:</strong> ${b.empId}</div>
         <div class="detail"><strong>Department:</strong> ${b.dept}</div>
@@ -539,17 +539,17 @@ export default function WorkReport() {
         <div class="company">Fujairah Adventures Centre · Enterprise Resource Planning System<br>Strategic Department · Work Report Management</div>
       </div>
       <div class="section"><h2>Executive Summary</h2>
-        <p style="font-size:11px;line-height:1.7">${b.aiSummary}</p>
-        <p style="font-size:11px"><strong>KPI Achievement:</strong> ${kpiAchievement}% &nbsp;|&nbsp; <strong>Productivity Level:</strong> ${efficiency >= 85 ? 'Excellent' : efficiency >= 70 ? 'Good' : efficiency >= 55 ? 'Average' : 'Needs Improvement'} &nbsp;|&nbsp; <strong>Overall Efficiency:</strong> ${efficiency}/100</p>
-        <p style="font-size:11px;color:#666">${insights.strategicNotes}</p>
+        <p style="font-size:12px;line-height:1.7">${b.aiSummary}</p>
+        <p style="font-size:12px"><strong>KPI Achievement:</strong> ${kpiAchievement}% &nbsp;|&nbsp; <strong>Productivity Level:</strong> ${efficiency >= 85 ? 'Excellent' : efficiency >= 70 ? 'Good' : efficiency >= 55 ? 'Average' : 'Needs Improvement'} &nbsp;|&nbsp; <strong>Overall Efficiency:</strong> ${efficiency}/100</p>
+        <p style="font-size:12px;color:#666">${insights.strategicNotes}</p>
       </div>
       <div class="section"><h2>KPI Dashboard</h2>
         <div class="grid-4">
           <div class="metric"><div class="val" style="color:#005172">${kpis.length}</div><div class="lbl">Total KPIs Assigned</div></div>
-          <div class="metric"><div class="val" style="color:#2E6B4F">${kpis.filter(k => k.pct >= 80).length}</div><div class="lbl">KPIs Achieved</div></div>
+          <div class="metric"><div class="val" style="color:#1F6E43">${kpis.filter(k => k.pct >= 80).length}</div><div class="lbl">KPIs Achieved</div></div>
           <div class="metric"><div class="val" style="color:#0A3E56">${kpiAchievement}%</div><div class="lbl">KPI Achievement</div></div>
-          <div class="metric"><div class="val" style="color:#006B97">${b.completionRate}%</div><div class="lbl">Task Completion Rate</div></div>
-          <div class="metric"><div class="val" style="color:#C46A35">${efficiency}</div><div class="lbl">Productivity Score</div></div>
+          <div class="metric"><div class="val" style="color:#126B93">${b.completionRate}%</div><div class="lbl">Task Completion Rate</div></div>
+          <div class="metric"><div class="val" style="color:#C46A34">${efficiency}</div><div class="lbl">Productivity Score</div></div>
           <div class="metric"><div class="val" style="color:#A85622">${efficiency}%</div><div class="lbl">Efficiency</div></div>
         </div>
         ${chartSvg('kpi-bar')}
@@ -557,8 +557,8 @@ export default function WorkReport() {
       </div>
       <div class="section"><h2>Work Performance Analysis</h2>
         <div class="grid-4">
-          <div class="metric"><div class="val" style="color:#2E6B4F">${b.completedTasks}</div><div class="lbl">Completed</div></div>
-          <div class="metric"><div class="val" style="color:#C46A35">${b.pendingTasks}</div><div class="lbl">Pending</div></div>
+          <div class="metric"><div class="val" style="color:#1F6E43">${b.completedTasks}</div><div class="lbl">Completed</div></div>
+          <div class="metric"><div class="val" style="color:#C46A34">${b.pendingTasks}</div><div class="lbl">Pending</div></div>
           <div class="metric"><div class="val" style="color:#005172">${b.totalTasks - b.completedTasks - b.pendingTasks - b.delayedTasks}</div><div class="lbl">In Progress</div></div>
           <div class="metric"><div class="val" style="color:#A32A22">${b.delayedTasks}</div><div class="lbl">Delayed</div></div>
         </div>
@@ -572,32 +572,32 @@ export default function WorkReport() {
       </div>
       <div class="section"><h2>KPI Alignment Analysis</h2>
         <table class="table"><tr><th>KPI</th><th>Target</th><th>Achieved</th><th>%</th><th>Status</th></tr>
-          ${kpis.length > 0 ? kpis.map(k => `<tr><td>${k.name}</td><td>${k.target}</td><td>${k.achieved}</td><td>${k.pct}%</td><td><span class="tag" style="background:${k.pct >= 80 ? '#2E6B4F' : '#A32A22'};color:#fff">${k.pct >= 80 ? '✓ On Track' : '⚠ Needs Attention'}</span></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:#999">No KPI data available for this period</td></tr>'}
+          ${kpis.length > 0 ? kpis.map(k => `<tr><td>${k.name}</td><td>${k.target}</td><td>${k.achieved}</td><td>${k.pct}%</td><td><span class="tag" style="background:${k.pct >= 80 ? '#1F6E43' : '#A32A22'};color:#fff">${k.pct >= 80 ? '✓ On Track' : '⚠ Needs Attention'}</span></td></tr>`).join('') : '<tr><td colspan="5" style="text-align:center;color:#999">No KPI data available for this period</td></tr>'}
         </table>
-        <div style="font-size:10px;color:#666;margin-top:6px"><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span style="width:8px;height:8px;background:#2E6B4F;display:inline-block;border-radius:2px"></span> Overperformance (≥80%)</span><span style="display:inline-flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:#A32A22;display:inline-block;border-radius:2px"></span> Underperformance (&lt;80%)</span></div>
+        <div style="font-size:12px;color:#666;margin-top:6px"><span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><span style="width:8px;height:8px;background:#1F6E43;display:inline-block;border-radius:2px"></span> Overperformance (≥80%)</span><span style="display:inline-flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:#A32A22;display:inline-block;border-radius:2px"></span> Underperformance (&lt;80%)</span></div>
       </div>
       <div class="section"><h2>AI Insights & Evaluation</h2>
-        <div style="margin-bottom:10px"><strong style="color:#2E6B4F;font-size:11px">Strengths</strong><ul style="margin:4px 0;padding-left:18px;font-size:10px">${insights.strengths.map(s => `<li>${s}</li>`).join('')}</ul></div>
-        <div style="margin-bottom:10px"><strong style="color:#A32A22;font-size:11px">Areas for Improvement</strong><ul style="margin:4px 0;padding-left:18px;font-size:10px">${insights.weaknesses.map(s => `<li>${s}</li>`).join('')}</ul></div>
-        <div style="margin-bottom:10px"><strong style="color:#005172;font-size:11px">Recommendations</strong><ul style="margin:4px 0;padding-left:18px;font-size:10px">${insights.recommendations.map(s => `<li>${s}</li>`).join('')}</ul></div>
-        <div style="background:#f0f4f8;border-radius:6px;padding:10px;font-size:10px;line-height:1.6"><strong>Strategic Alignment:</strong> ${insights.strategicNotes}</div>
+        <div style="margin-bottom:10px"><strong style="color:#1F6E43;font-size:12px">Strengths</strong><ul style="margin:4px 0;padding-left:18px;font-size:12px">${insights.strengths.map(s => `<li>${s}</li>`).join('')}</ul></div>
+        <div style="margin-bottom:10px"><strong style="color:#A32A22;font-size:12px">Areas for Improvement</strong><ul style="margin:4px 0;padding-left:18px;font-size:12px">${insights.weaknesses.map(s => `<li>${s}</li>`).join('')}</ul></div>
+        <div style="margin-bottom:10px"><strong style="color:#005172;font-size:12px">Recommendations</strong><ul style="margin:4px 0;padding-left:18px;font-size:12px">${insights.recommendations.map(s => `<li>${s}</li>`).join('')}</ul></div>
+        <div style="background:#f5f3ee;border-radius:6px;padding:10px;font-size:12px;line-height:1.6"><strong>Strategic Alignment:</strong> ${insights.strategicNotes}</div>
       </div>
       ${periodComp ? `
       <div class="section"><h2>Period Comparison</h2>
         <div class="grid-2">
-          <div class="metric"><div class="val" style="color:${periodComp.trend === 'up' ? '#2E6B4F' : periodComp.trend === 'down' ? '#A32A22' : '#0A3E56'}">${periodComp.trend === 'up' ? '▲' : periodComp.trend === 'down' ? '▼' : '◆'} ${Math.abs(periodComp.changePct)}%</div><div class="lbl">Performance Change</div></div>
-          <div class="metric"><div class="val" style="color:#006B97">${periodComp.prevScore} → ${b.overallScore}</div><div class="lbl">Score Trend: <span style="font-weight:600;color:${periodComp.trend === 'up' ? '#2E6B4F' : periodComp.trend === 'down' ? '#A32A22' : '#0A3E56'}">${periodComp.trend === 'up' ? 'Improving' : periodComp.trend === 'down' ? 'Declining' : 'Stable'}</span></div></div>
+          <div class="metric"><div class="val" style="color:${periodComp.trend === 'up' ? '#1F6E43' : periodComp.trend === 'down' ? '#A32A22' : '#0A3E56'}">${periodComp.trend === 'up' ? '▲' : periodComp.trend === 'down' ? '▼' : '◆'} ${Math.abs(periodComp.changePct)}%</div><div class="lbl">Performance Change</div></div>
+          <div class="metric"><div class="val" style="color:#126B93">${periodComp.prevScore} → ${b.overallScore}</div><div class="lbl">Score Trend: <span style="font-weight:600;color:${periodComp.trend === 'up' ? '#1F6E43' : periodComp.trend === 'down' ? '#A32A22' : '#0A3E56'}">${periodComp.trend === 'up' ? 'Improving' : periodComp.trend === 'down' ? 'Declining' : 'Stable'}</span></div></div>
         </div>
         <table class="table"><tr><th>Metric</th><th>Previous</th><th>Current</th><th>Change</th></tr>
-          <tr><td>Completion Rate</td><td>${periodComp.prevCompletion}%</td><td>${b.completionRate}%</td><td style="color:${b.completionRate >= periodComp.prevCompletion ? '#2E6B4F' : '#A32A22'}">${b.completionRate - periodComp.prevCompletion > 0 ? '+' : ''}${b.completionRate - periodComp.prevCompletion}%</td></tr>
-          <tr><td>Productivity</td><td>${periodComp.prevProductivity}</td><td>${b.productivityScore}</td><td style="color:${b.productivityScore >= periodComp.prevProductivity ? '#2E6B4F' : '#A32A22'}">${b.productivityScore - periodComp.prevProductivity > 0 ? '+' : ''}${b.productivityScore - periodComp.prevProductivity}</td></tr>
-          <tr><td>Overall Score</td><td>${periodComp.prevScore}</td><td>${b.overallScore}</td><td style="color:${b.overallScore >= periodComp.prevScore ? '#2E6B4F' : '#A32A22'}">${b.overallScore - periodComp.prevScore > 0 ? '+' : ''}${b.overallScore - periodComp.prevScore}</td></tr>
+          <tr><td>Completion Rate</td><td>${periodComp.prevCompletion}%</td><td>${b.completionRate}%</td><td style="color:${b.completionRate >= periodComp.prevCompletion ? '#1F6E43' : '#A32A22'}">${b.completionRate - periodComp.prevCompletion > 0 ? '+' : ''}${b.completionRate - periodComp.prevCompletion}%</td></tr>
+          <tr><td>Productivity</td><td>${periodComp.prevProductivity}</td><td>${b.productivityScore}</td><td style="color:${b.productivityScore >= periodComp.prevProductivity ? '#1F6E43' : '#A32A22'}">${b.productivityScore - periodComp.prevProductivity > 0 ? '+' : ''}${b.productivityScore - periodComp.prevProductivity}</td></tr>
+          <tr><td>Overall Score</td><td>${periodComp.prevScore}</td><td>${b.overallScore}</td><td style="color:${b.overallScore >= periodComp.prevScore ? '#1F6E43' : '#A32A22'}">${b.overallScore - periodComp.prevScore > 0 ? '+' : ''}${b.overallScore - periodComp.prevScore}</td></tr>
         </table>
       </div>` : ''}
       <div class="section"><h2>Final Scorecard</h2>
-        <div style="text-align:center;padding:16px;background:#f8f9fa;border-radius:8px;margin-bottom:10px">
+        <div style="text-align:center;padding:16px;background:#faf9f4;border-radius:8px;margin-bottom:10px">
           <div style="font-size:36px;font-weight:800;color:${ratingColor}">${efficiency}/100</div>
-          <div style="font-size:11px;color:#666">Overall Performance Score</div>
+          <div style="font-size:12px;color:#666">Overall Performance Score</div>
         </div>
         <div class="grid-2">
           <div class="metric"><div class="val" style="color:#0A3E56">${kpiAchievement}%</div><div class="lbl">KPI Achievement</div></div>
@@ -607,9 +607,9 @@ export default function WorkReport() {
       <div class="signature">
         <div style="font-size:12px;color:#005172;font-weight:600">System Generated Report</div>
         <div style="margin:10px 0">Approved by Strategic Department</div>
-        <div style="border:1px dashed #ccc;width:200px;height:50px;margin:10px auto;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:10px">Digital Signature</div>
+        <div style="border:1px dashed #ccc;width:200px;height:50px;margin:10px auto;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:12px">Digital Signature</div>
         <div>Generated on ${today()} · Fujairah Adventures ERP System</div>
-        <div style="margin-top:4px;font-size:9px">Report ID: ${b.id} · This is a computer-generated document</div>
+        <div style="margin-top:4px;font-size:12px">Report ID: ${b.id} · This is a computer-generated document</div>
       </div>
     </div></body></html>`;
     const w = window.open('', '_blank');
@@ -644,34 +644,34 @@ export default function WorkReport() {
           <h1 style="color:#005172;margin:0">Work Performance Report</h1>
           <p style="color:#666;margin:4px 0">${r.period.charAt(0).toUpperCase() + r.period.slice(1)} Report · ${r.periodStart} to ${r.periodEnd}</p>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:13px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:14px">
           <div><strong>Employee:</strong> ${r.empName}</div>
           <div><strong>ID:</strong> ${r.empId}</div>
           <div><strong>Department:</strong> ${r.dept}</div>
           <div><strong>Designation:</strong> ${r.designation}</div>
         </div>
-        <div style="background:#f0f4f8;border-radius:8px;padding:12px;margin-bottom:16px">
+        <div style="background:#f5f3ee;border-radius:8px;padding:12px;margin-bottom:16px">
           <h3 style="margin:0 0 8px;color:#005172">Executive Summary</h3>
           <p style="margin:0;font-size:12px;line-height:1.5">${r.aiSummary}</p>
         </div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px">
-          <div style="text-align:center;padding:8px;background:#e8f5e9;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#2E6B4F">${r.completionRate}%</div><div style="font-size:10px;color:#666">Completion</div></div>
-          <div style="text-align:center;padding:8px;background:#fff3e0;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#C46A35">${r.productivityScore}</div><div style="font-size:10px;color:#666">Productivity</div></div>
-          <div style="text-align:center;padding:8px;background:#e3f2fd;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#005172">${r.totalHours}h</div><div style="font-size:10px;color:#666">Total Hours</div></div>
-          <div style="text-align:center;padding:8px;background:#f3e5f5;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#0A3E56">${r.overallScore}</div><div style="font-size:10px;color:#666">Overall Score</div></div>
+          <div style="text-align:center;padding:8px;background:#e6f5eb;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#1F6E43">${r.completionRate}%</div><div style="font-size:12px;color:#666">Completion</div></div>
+          <div style="text-align:center;padding:8px;background:#f9f5e0;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#C46A34">${r.productivityScore}</div><div style="font-size:12px;color:#666">Productivity</div></div>
+          <div style="text-align:center;padding:8px;background:#e2f2fc;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#005172">${r.totalHours}h</div><div style="font-size:12px;color:#666">Total Hours</div></div>
+          <div style="text-align:center;padding:8px;background:#fae6db;border-radius:6px"><div style="font-size:20px;font-weight:700;color:#0A3E56">${r.overallScore}</div><div style="font-size:12px;color:#666">Overall Score</div></div>
         </div>
         <div style="margin-bottom:16px">
           <h3 style="color:#005172;margin:0 0 8px">Task Summary</h3>
           <table style="width:100%;border-collapse:collapse;font-size:12px">
-            <tr style="background:#f0f4f8"><th style="padding:6px;text-align:left;border:1px solid #ddd">Metric</th><th style="padding:6px;text-align:center;border:1px solid #ddd">Value</th></tr>
+            <tr style="background:#f5f3ee"><th style="padding:6px;text-align:left;border:1px solid #ddd">Metric</th><th style="padding:6px;text-align:center;border:1px solid #ddd">Value</th></tr>
             <tr><td style="padding:6px;border:1px solid #ddd">Total Tasks</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.totalTasks}</td></tr>
             <tr><td style="padding:6px;border:1px solid #ddd">Completed</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.completedTasks}</td></tr>
             <tr><td style="padding:6px;border:1px solid #ddd">Pending</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.pendingTasks}</td></tr>
             <tr><td style="padding:6px;border:1px solid #ddd">Delayed</td><td style="padding:6px;border:1px solid #ddd;text-align:center">${r.delayedTasks}</td></tr>
           </table>
         </div>
-        ${r.reviews.length > 0 ? `<div style="margin-bottom:16px"><h3 style="color:#005172;margin:0 0 8px">Reviews</h3>${r.reviews.map(rv => `<div style="padding:8px;background:#f9f9f9;border-radius:6px;margin-bottom:6px;font-size:12px"><strong>${rv.reviewer}</strong> (${rv.role}) — ${rv.status} · Rating: ${rv.rating}/5<p style="margin:4px 0 0;color:#666">${rv.comments}</p></div>`).join('')}</div>` : ''}
-        <div style="text-align:center;color:#999;font-size:10px;border-top:1px solid #ddd;padding-top:8px">Report generated on ${today()} · Work Report Management System</div>
+        ${r.reviews.length > 0 ? `<div style="margin-bottom:16px"><h3 style="color:#005172;margin:0 0 8px">Reviews</h3>${r.reviews.map(rv => `<div style="padding:8px;background:#fbf9f5;border-radius:6px;margin-bottom:6px;font-size:12px"><strong>${rv.reviewer}</strong> (${rv.role}) — ${rv.status} · Rating: ${rv.rating}/5<p style="margin:4px 0 0;color:#666">${rv.comments}</p></div>`).join('')}</div>` : ''}
+        <div style="text-align:center;color:#999;font-size:12px;border-top:1px solid #ddd;padding-top:8px">Report generated on ${today()} · Work Report Management System</div>
       </div>`
     );
   };
@@ -773,7 +773,7 @@ export default function WorkReport() {
             </PageActionBar>
 
             {shownEntries.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>No entries yet. Start logging your daily work.</div>
+              <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 14 }}>No entries yet. Start logging your daily work.</div>
             ) : (
               <div className="card" style={{ padding: 0 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr 100px 80px 60px', gap: 8, padding: '8px 12px', background: 'var(--row-hover)', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase' }}>
@@ -791,7 +791,7 @@ export default function WorkReport() {
                       <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.projectName}</div>
                     </div>
                     <div><span className={`badge ${e.status === 'Completed' ? 'badge-green' : e.status === 'Delayed' ? 'badge-red' : e.status === 'In Progress' ? 'badge-blue' : 'badge-gold'}`} style={{ fontSize: 12 }}>{e.status}</span></div>
-                    <div><span className="badge badge-gray" style={{ fontSize: 12, background: e.priority === 'Critical' ? '#A32A22' : e.priority === 'High' ? '#C46A35' : e.priority === 'Medium' ? '#005172' : '#4D5F64', color: '#fff' }}>{e.priority}</span></div>
+                    <div><span className="badge badge-gray" style={{ fontSize: 12, background: e.priority === 'Critical' ? '#A32A22' : e.priority === 'High' ? '#C46A34' : e.priority === 'Medium' ? '#005172' : '#5F5B50', color: '#fff' }}>{e.priority}</span></div>
                     <div style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-main)' }}>{e.hoursWorked}h</div>
                   </div>
                 ))}
@@ -809,14 +809,14 @@ export default function WorkReport() {
               <Button variant="primary" size="sm" onClick={() => setShowForm('update')}>+ New Update</Button>
             </PageActionBar>
             {shownUpdates.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 13 }}>No project updates yet.</div>
+              <div className="card" style={{ textAlign: 'center', padding: 40, color: 'var(--muted)', fontSize: 14 }}>No project updates yet.</div>
             ) : (
               <div style={{ display: 'grid', gap: 12 }}>
                 {shownUpdates.slice(0, 20).map(u => (
                   <div key={u.id} className="card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                       <div>
-                        <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: 13 }}>{u.projectName}</div>
+                        <div style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: 14 }}>{u.projectName}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{u.milestone} · {u.date}</div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
@@ -828,7 +828,7 @@ export default function WorkReport() {
                     </div>
                     {u.achievements && <div style={{ fontSize: 12, color: 'var(--text-main)', marginBottom: 4 }}> Achievements: {u.achievements}</div>}
                     {u.issues && <div style={{ fontSize: 12, color: 'var(--fac-danger)', marginBottom: 4 }}> Issues: {u.issues}</div>}
-                    {u.nextPlan && <div style={{ fontSize: 12, color: '#2E6B4F' }}> Next: {u.nextPlan}</div>}
+                    {u.nextPlan && <div style={{ fontSize: 12, color: '#1F6E43' }}> Next: {u.nextPlan}</div>}
                   </div>
                 ))}
               </div>
@@ -872,17 +872,17 @@ export default function WorkReport() {
               <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}>
                 {[
                   { label: 'Total Tasks', value: myEntries.length, color: '#005172' },
-                  { label: 'Completed', value: completedTasks, color: '#2E6B4F' },
-                  { label: 'Pending', value: pendingTasks, color: '#C46A35' },
+                  { label: 'Completed', value: completedTasks, color: '#1F6E43' },
+                  { label: 'Pending', value: pendingTasks, color: '#C46A34' },
                   { label: 'Delayed', value: delayedTasks, color: '#A32A22' },
                   { label: 'In Progress', value: inProgressTasks, color: '#005172' },
                   { label: 'Total Hours', value: totalHours, color: '#0A3E56', suffix: 'h' },
-                  { label: 'Completion', value: completionRate, color: '#006B97', suffix: '%' },
+                  { label: 'Completion', value: completionRate, color: '#126B93', suffix: '%' },
                   { label: 'Productivity', value: productivityScore, color: '#A85622', suffix: '/100' },
                   { label: 'Overall', value: overallScore, color: '#0A3E56', suffix: '/100' },
                 ].map(k => (
                   <DashboardMetric key={k.label} className="stat-tile" style={{ borderTop: `3px solid ${k.color}`, textAlign: 'center', padding: '8px 4px' }}>
-                    <div data-metric-value className="stat-val" style={{ color: k.color, fontSize: 18 }}>{k.value}{k.suffix || ''}</div>
+                    <div data-metric-value className="stat-val" style={{ color: k.color, fontSize: 20 }}>{k.value}{k.suffix || ''}</div>
                     <div data-metric-label className="stat-lbl" style={{ fontSize: 12 }}>{k.label}</div>
                   </DashboardMetric>
                 ))}
@@ -907,7 +907,7 @@ export default function WorkReport() {
                         <Button size="sm" onClick={() => setViewReport(r)}>View</Button>
                         <Button size="sm" onClick={() => printReport(r)}>Print</Button>
                         <Button size="sm" onClick={() => exportExcel(r)}>CSV</Button>
-                        {r.status === 'Draft' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => submitReport(r.id)}>Submit</button>}
+                        {r.status === 'Draft' && <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => submitReport(r.id)}>Submit</button>}
                       </div>
                     </div>
                   ))}
@@ -972,8 +972,8 @@ export default function WorkReport() {
                   <DashboardMetricGrid style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10, marginBottom: 16 }}>
                     {[
                       { label: 'Total Reports', value: reports.length, color: '#005172' },
-                      { label: 'Approved', value: reports.filter(r => r.status === 'Approved').length, color: '#2E6B4F' },
-                      { label: 'Pending Review', value: reports.filter(r => r.status === 'Submitted' || r.status === 'Manager Review' || r.status === 'Dept Head Review').length, color: '#C46A35' },
+                      { label: 'Approved', value: reports.filter(r => r.status === 'Approved').length, color: '#1F6E43' },
+                      { label: 'Pending Review', value: reports.filter(r => r.status === 'Submitted' || r.status === 'Manager Review' || r.status === 'Dept Head Review').length, color: '#C46A34' },
                       { label: 'Avg Score', value: reports.length ? Math.round(reports.reduce((s, r) => s + r.overallScore, 0) / reports.length) : 0, color: '#0A3E56', suffix: '/100' },
                     ].map(k => (
                       <DashboardMetric key={k.label} className="stat-tile" style={{ borderTop: `3px solid ${k.color}`, textAlign: 'center' }}>
@@ -991,7 +991,7 @@ export default function WorkReport() {
                           <span style={{ color: 'var(--text-sub)', marginLeft: 8 }}>{r.dept} · {r.period} report</span>
                         </div>
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <span style={{ fontWeight: 700, color: r.overallScore >= 70 ? '#2E6B4F' : r.overallScore >= 50 ? '#C46A35' : '#A32A22' }}>{r.overallScore}/100</span>
+                          <span style={{ fontWeight: 700, color: r.overallScore >= 70 ? '#1F6E43' : r.overallScore >= 50 ? '#C46A34' : '#A32A22' }}>{r.overallScore}/100</span>
                           <span className={`badge ${r.status === 'Approved' ? 'badge-green' : r.status === 'Rejected' ? 'badge-red' : 'badge-gold'}`} style={{ fontSize: 12 }}>{r.status}</span>
                           <Button size="sm" onClick={() => setViewReport(r)}>View</Button>
                         </div>
@@ -1078,13 +1078,13 @@ export default function WorkReport() {
               <div style={{ display: 'flex', gap: 6 }}>
                 <Button size="sm" onClick={() => printReport(viewReport)}>Print</Button>
                 <Button size="sm" onClick={() => exportExcel(viewReport)}>CSV</Button>
-                {viewReport.status === 'Draft' && <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => submitReport(viewReport.id)}>Submit</button>}
+                {viewReport.status === 'Draft' && <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => submitReport(viewReport.id)}>Submit</button>}
                 <button className="form-close" onClick={() => setViewReport(null)}>✕</button>
               </div>
             </div>
             <div className="form-body">
               <div style={{ textAlign: 'center', marginBottom: 16 }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--fac-primary)' }}>Work Performance Report</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--fac-primary)' }}>Work Performance Report</div>
                 <div style={{ fontSize: 12, color: 'var(--text-sub)', textTransform: 'capitalize' }}>{viewReport.period} Report · {viewReport.periodStart} to {viewReport.periodEnd}</div>
               </div>
 
@@ -1102,13 +1102,13 @@ export default function WorkReport() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 16 }}>
                 {[
-                  { label: 'Completion', value: `${viewReport.completionRate}%`, color: '#2E6B4F' },
-                  { label: 'Productivity', value: viewReport.productivityScore.toString(), color: '#C46A35' },
+                  { label: 'Completion', value: `${viewReport.completionRate}%`, color: '#1F6E43' },
+                  { label: 'Productivity', value: viewReport.productivityScore.toString(), color: '#C46A34' },
                   { label: 'Total Hours', value: `${viewReport.totalHours}h`, color: '#005172' },
                   { label: 'Overall Score', value: viewReport.overallScore.toString(), color: '#0A3E56' },
                 ].map(k => (
                   <div key={k.label} style={{ textAlign: 'center', padding: 12, background: 'var(--row-hover)', borderRadius: 10 }}>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: k.color }}>{k.value}</div>
+                    <div style={{ fontSize: 24, fontWeight: 800, color: k.color }}>{k.value}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{k.label}</div>
                   </div>
                 ))}
@@ -1118,8 +1118,8 @@ export default function WorkReport() {
                 <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--fac-primary)', marginBottom: 6 }}>Task Summary</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 12 }}>
                   <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Total Tasks: <strong>{viewReport.totalTasks}</strong></div>
-                  <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Completed: <strong style={{ color: '#2E6B4F' }}>{viewReport.completedTasks}</strong></div>
-                  <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Pending: <strong style={{ color: '#C46A35' }}>{viewReport.pendingTasks}</strong></div>
+                  <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Completed: <strong style={{ color: '#1F6E43' }}>{viewReport.completedTasks}</strong></div>
+                  <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Pending: <strong style={{ color: '#C46A34' }}>{viewReport.pendingTasks}</strong></div>
                   <div style={{ padding: '4px 8px', background: 'var(--row-hover)', borderRadius: 6 }}>Delayed: <strong style={{ color: 'var(--fac-danger)' }}>{viewReport.delayedTasks}</strong></div>
                 </div>
               </div>
@@ -1171,7 +1171,7 @@ export default function WorkReport() {
               <div style={{ textAlign: 'center', padding: '40px 20px 30px', borderBottom: '3px solid var(--fac-primary)', marginBottom: 20 }}>
                 <div style={{ fontSize: 40, marginBottom: 8 }}>📊</div>
                 <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--fac-primary)' }}>Work Performance Report</div>
-                <div style={{ fontSize: 13, color: '#666', textTransform: 'capitalize', marginBottom: 16 }}>{profReport.base.period} Performance Report</div>
+                <div style={{ fontSize: 14, color: '#666', textTransform: 'capitalize', marginBottom: 16 }}>{profReport.base.period} Performance Report</div>
                 <div style={{ display: 'inline-block', padding: '4px 18px', borderRadius: 14, background: profReport.ratingColor, color: '#fff', fontWeight: 700, fontSize: 16, marginBottom: 16 }}>{profReport.rating}</div>
                 <div style={{ fontSize: 12, lineHeight: 1.8, color: '#444' }}>
                   <div><strong>Employee:</strong> {profReport.base.empName}</div>
@@ -1199,13 +1199,13 @@ export default function WorkReport() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
                   {[
                     { label: 'KPIs Assigned', value: profReport.kpis.length, color: '#005172' },
-                    { label: 'KPIs Achieved', value: profReport.kpis.filter(k => k.pct >= 80).length, color: '#2E6B4F' },
+                    { label: 'KPIs Achieved', value: profReport.kpis.filter(k => k.pct >= 80).length, color: '#1F6E43' },
                     { label: 'KPI Achievement', value: `${profReport.kpiAchievement}%`, color: '#0A3E56' },
-                    { label: 'Task Completion', value: `${profReport.base.completionRate}%`, color: '#006B97' },
-                    { label: 'Productivity Score', value: profReport.efficiency, color: '#C46A35' },
+                    { label: 'Task Completion', value: `${profReport.base.completionRate}%`, color: '#126B93' },
+                    { label: 'Productivity Score', value: profReport.efficiency, color: '#C46A34' },
                     { label: 'Efficiency', value: `${profReport.efficiency}%`, color: '#A85622' },
                   ].map(k => (
-                    <div key={k.label} style={{ background: '#f8f9fa', borderRadius: 10, padding: '10px', textAlign: 'center', borderTop: `3px solid ${k.color}` }}>
+                    <div key={k.label} style={{ background: '#faf9f4', borderRadius: 10, padding: '10px', textAlign: 'center', borderTop: `3px solid ${k.color}` }}>
                       <div style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.value}</div>
                       <div style={{ fontSize: 12, color: '#888' }}>{k.label}</div>
                     </div>
@@ -1216,7 +1216,7 @@ export default function WorkReport() {
                   <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)', marginBottom: 6 }}>KPI Target vs Achieved</div>
                   <div style={{ display: 'flex', gap: 10, marginBottom: 4, fontSize: 12, color: '#999' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}><span style={{ width: 8, height: 8, background: 'var(--fac-primary)', borderRadius: 2, display: 'inline-block' }}></span> Target</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}><span style={{ width: 8, height: 8, background: '#2E6B4F', borderRadius: 2, display: 'inline-block' }}></span> Achieved</span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}><span style={{ width: 8, height: 8, background: '#1F6E43', borderRadius: 2, display: 'inline-block' }}></span> Achieved</span>
                   </div>
                   {(profReport.kpis.length > 0 ? profReport.kpis : [{ name: 'Task Performance', target: Math.max(profReport.base.totalTasks, 1), achieved: profReport.base.completedTasks, pct: profReport.base.completionRate, weight: 1 }]).map((k, i) => {
                     const max = Math.max(k.target, k.achieved, 1);
@@ -1224,10 +1224,10 @@ export default function WorkReport() {
                       <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, fontSize: 12 }}>
                         <div style={{ width: 80, textAlign: 'right', color: '#666', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0 }}>{k.name}</div>
                         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2, height: 16 }}>
-                          <div style={{ height: 10, width: `${(k.target / max) * 100}%`, background: '#DFEEF3', borderRadius: 6, position: 'relative', minWidth: 4 }}>
+                          <div style={{ height: 10, width: `${(k.target / max) * 100}%`, background: '#E0EDF5', borderRadius: 6, position: 'relative', minWidth: 4 }}>
                             <div style={{ height: 10, width: `${(k.achieved / Math.max(k.target, 1)) * 100}%`, background: 'var(--fac-primary)', borderRadius: 6 }}></div>
                           </div>
-                          <div style={{ height: 10, width: `${(k.achieved / max) * 100}%`, background: '#2E6B4F', borderRadius: 6, opacity: 0.6, minWidth: 4 }}></div>
+                          <div style={{ height: 10, width: `${(k.achieved / max) * 100}%`, background: '#1F6E43', borderRadius: 6, opacity: 0.6, minWidth: 4 }}></div>
                         </div>
                         <div style={{ width: 30, textAlign: 'right', color: '#333', fontWeight: 600 }}>{k.pct}%</div>
                       </div>
@@ -1237,9 +1237,9 @@ export default function WorkReport() {
                 {/* Task Distribution */}
                 <div style={{ display: 'flex', gap: 20, alignItems: 'center' }}>
                   <PieChart data={[
-                    { label: 'Completed', value: profReport.base.completedTasks, color: '#2E6B4F' },
+                    { label: 'Completed', value: profReport.base.completedTasks, color: '#1F6E43' },
                     { label: 'In Progress', value: profReport.base.totalTasks - profReport.base.completedTasks - profReport.base.pendingTasks - profReport.base.delayedTasks, color: '#005172' },
-                    { label: 'Pending', value: profReport.base.pendingTasks, color: '#C46A35' },
+                    { label: 'Pending', value: profReport.base.pendingTasks, color: '#C46A34' },
                     { label: 'Delayed', value: profReport.base.delayedTasks, color: '#A32A22' },
                   ].filter(x => x.value > 0)} />
                 </div>
@@ -1250,12 +1250,12 @@ export default function WorkReport() {
                 <div className="section-header"><div className="section-title">Work Performance Analysis</div><div className="section-sub">Task completion and work distribution breakdown</div></div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 12 }}>
                   {[
-                    { label: 'Completed', value: profReport.base.completedTasks, color: '#2E6B4F' },
-                    { label: 'Pending', value: profReport.base.pendingTasks, color: '#C46A35' },
+                    { label: 'Completed', value: profReport.base.completedTasks, color: '#1F6E43' },
+                    { label: 'Pending', value: profReport.base.pendingTasks, color: '#C46A34' },
                     { label: 'In Progress', value: profReport.base.totalTasks - profReport.base.completedTasks - profReport.base.pendingTasks - profReport.base.delayedTasks, color: '#005172' },
                     { label: 'Delayed', value: profReport.base.delayedTasks, color: '#A32A22' },
                   ].map(k => (
-                    <div key={k.label} style={{ background: '#f8f9fa', borderRadius: 10, padding: 10, textAlign: 'center' }}>
+                    <div key={k.label} style={{ background: '#faf9f4', borderRadius: 10, padding: 10, textAlign: 'center' }}>
                       <div style={{ fontSize: 20, fontWeight: 800, color: k.color }}>{k.value}</div>
                       <div style={{ fontSize: 12, color: '#888' }}>{k.label}</div>
                     </div>
@@ -1301,7 +1301,7 @@ export default function WorkReport() {
                         <td style={{ padding: '5px 8px', textAlign: 'center' }}>{k.achieved}</td>
                         <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 600 }}>{k.pct}%</td>
                         <td style={{ padding: '5px 8px', textAlign: 'center' }}>
-                          <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 600, background: k.pct >= 80 ? '#E4F2EA' : '#FCE8E8', color: k.pct >= 80 ? '#2E6B4F' : '#A32A22' }}>
+                          <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 10, fontSize: 12, fontWeight: 600, background: k.pct >= 80 ? '#E5F2E9' : '#FCE8E5', color: k.pct >= 80 ? '#1F6E43' : '#A32A22' }}>
                             {k.pct >= 80 ? '✓ On Track' : '⚠ Needs Attention'}
                           </span>
                         </td>
@@ -1310,7 +1310,7 @@ export default function WorkReport() {
                   </tbody>
                 </table>
                 <div style={{ display: 'flex', gap: 12, fontSize: 12, color: '#666' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, background: '#2E6B4F', borderRadius: 2, display: 'inline-block' }}></span> Overperformance (≥80%)</span>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, background: '#1F6E43', borderRadius: 2, display: 'inline-block' }}></span> Overperformance (≥80%)</span>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, background: 'var(--fac-danger)', borderRadius: 2, display: 'inline-block' }}></span> Underperformance (&lt;80%)</span>
                 </div>
               </div>
@@ -1319,7 +1319,7 @@ export default function WorkReport() {
               <div style={{ padding: '0 20px 16px' }}>
                 <div className="section-header"><div className="section-title">AI Insights & Evaluation</div><div className="section-sub">Automated performance analysis and recommendations</div></div>
                 <div style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#2E6B4F', marginBottom: 4 }}>Key Strengths</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#1F6E43', marginBottom: 4 }}>Key Strengths</div>
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: '#444', lineHeight: 1.6 }}>
                     {profReport.insights.strengths.map((s, i) => <li key={i}>{s}</li>)}
                   </ul>
@@ -1336,7 +1336,7 @@ export default function WorkReport() {
                     {profReport.insights.recommendations.map((s, i) => <li key={i}>{s}</li>)}
                   </ul>
                 </div>
-                <div style={{ background: '#f0f4f8', borderRadius: 6, padding: 10, fontSize: 12, lineHeight: 1.6, color: '#444' }}>
+                <div style={{ background: '#f5f3ee', borderRadius: 6, padding: 10, fontSize: 12, lineHeight: 1.6, color: '#444' }}>
                   <strong>Strategic Alignment:</strong> {profReport.insights.strategicNotes}
                 </div>
               </div>
@@ -1346,16 +1346,16 @@ export default function WorkReport() {
                 <div style={{ padding: '0 20px 16px' }}>
                   <div className="section-header"><div className="section-title">Period Comparison</div><div className="section-sub">Current vs previous period performance</div></div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 12 }}>
-                    <div style={{ background: '#f8f9fa', borderRadius: 10, padding: 10, textAlign: 'center' }}>
-                      <div style={{ fontSize: 20, fontWeight: 800, color: profReport.periodComp.trend === 'up' ? '#2E6B4F' : profReport.periodComp.trend === 'down' ? '#A32A22' : '#0A3E56' }}>
+                    <div style={{ background: '#faf9f4', borderRadius: 10, padding: 10, textAlign: 'center' }}>
+                      <div style={{ fontSize: 20, fontWeight: 800, color: profReport.periodComp.trend === 'up' ? '#1F6E43' : profReport.periodComp.trend === 'down' ? '#A32A22' : '#0A3E56' }}>
                         {profReport.periodComp.trend === 'up' ? '▲' : profReport.periodComp.trend === 'down' ? '▼' : '◆'} {Math.abs(profReport.periodComp.changePct)}%
                       </div>
                       <div style={{ fontSize: 12, color: '#888' }}>Performance Change</div>
                     </div>
-                    <div style={{ background: '#f8f9fa', borderRadius: 10, padding: 10, textAlign: 'center' }}>
-                      <div style={{ fontSize: 20, fontWeight: 800, color: '#006B97' }}>{profReport.periodComp.prevScore} → {profReport.base.overallScore}</div>
+                    <div style={{ background: '#faf9f4', borderRadius: 10, padding: 10, textAlign: 'center' }}>
+                      <div style={{ fontSize: 20, fontWeight: 800, color: '#126B93' }}>{profReport.periodComp.prevScore} → {profReport.base.overallScore}</div>
                       <div style={{ fontSize: 12, color: '#888' }}>
-                        Score Trend: <span style={{ fontWeight: 600, color: profReport.periodComp.trend === 'up' ? '#2E6B4F' : profReport.periodComp.trend === 'down' ? '#A32A22' : '#0A3E56' }}>
+                        Score Trend: <span style={{ fontWeight: 600, color: profReport.periodComp.trend === 'up' ? '#1F6E43' : profReport.periodComp.trend === 'down' ? '#A32A22' : '#0A3E56' }}>
                           {profReport.periodComp.trend === 'up' ? 'Improving' : profReport.periodComp.trend === 'down' ? 'Declining' : 'Stable'}
                         </span>
                       </div>
@@ -1378,7 +1378,7 @@ export default function WorkReport() {
                           <td style={{ padding: '5px 8px', color: '#444' }}>{x.label}</td>
                           <td style={{ padding: '5px 8px', textAlign: 'center' }}>{x.prev}{x.unit || ''}</td>
                           <td style={{ padding: '5px 8px', textAlign: 'center' }}>{x.curr}{x.unit || ''}</td>
-                          <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 600, color: x.curr >= x.prev ? '#2E6B4F' : '#A32A22' }}>
+                          <td style={{ padding: '5px 8px', textAlign: 'center', fontWeight: 600, color: x.curr >= x.prev ? '#1F6E43' : '#A32A22' }}>
                             {x.curr - x.prev > 0 ? '+' : ''}{x.curr - x.prev}{x.unit || ''}
                           </td>
                         </tr>
@@ -1391,17 +1391,17 @@ export default function WorkReport() {
               {/* FINAL SCORECARD */}
               <div style={{ padding: '0 20px 20px' }}>
                 <div className="section-header"><div className="section-title">Final Scorecard</div><div className="section-sub">Overall performance rating and classification</div></div>
-                <div style={{ textAlign: 'center', padding: 16, background: '#f8f9fa', borderRadius: 10, marginBottom: 10 }}>
+                <div style={{ textAlign: 'center', padding: 16, background: '#faf9f4', borderRadius: 10, marginBottom: 10 }}>
                   <div style={{ fontSize: 36, fontWeight: 800, color: profReport.ratingColor }}>{profReport.efficiency}/100</div>
                   <div style={{ fontSize: 12, color: '#888' }}>Overall Performance Score</div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                  <div style={{ background: '#f8f9fa', borderRadius: 10, padding: 10, textAlign: 'center' }}>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: '#0A3E56' }}>{profReport.kpiAchievement}%</div>
+                  <div style={{ background: '#faf9f4', borderRadius: 10, padding: 10, textAlign: 'center' }}>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: '#0A3E56' }}>{profReport.kpiAchievement}%</div>
                     <div style={{ fontSize: 12, color: '#888' }}>KPI Achievement</div>
                   </div>
-                  <div style={{ background: '#f8f9fa', borderRadius: 10, padding: 10, textAlign: 'center' }}>
-                    <div style={{ fontSize: 18, fontWeight: 700, color: profReport.ratingColor }}>{profReport.rating}</div>
+                  <div style={{ background: '#faf9f4', borderRadius: 10, padding: 10, textAlign: 'center' }}>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: profReport.ratingColor }}>{profReport.rating}</div>
                     <div style={{ fontSize: 12, color: '#888' }}>Final Rating</div>
                   </div>
                 </div>
@@ -1461,8 +1461,8 @@ function ApprovalCard({ report, currentUser, isHR, onReview, onPrint }:
             {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
-        <button className="btn-sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => onReview(report.id, 'Approved', role, comments, rating)}>Approve</button>
-        <button className="btn-sm" style={{ background: '#C46A35', color: '#fff' }} onClick={() => onReview(report.id, 'Revision', role, comments, rating)}>Revise</button>
+        <button className="btn-sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => onReview(report.id, 'Approved', role, comments, rating)}>Approve</button>
+        <button className="btn-sm" style={{ background: '#C46A34', color: '#fff' }} onClick={() => onReview(report.id, 'Revision', role, comments, rating)}>Revise</button>
         <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => onReview(report.id, 'Rejected', role, comments, rating)}>Reject</button>
       </div>
     </div>

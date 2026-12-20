@@ -1,8 +1,8 @@
+import { recordChanges, shouldRecord } from '@/lib/change-log';
 import { getDb, queryAll, queryById, upsert, remove, saveDb } from '@/lib/db';
 
-// In-memory stores for cross-browser tab sync (transient)
-export const notifications: any[] = [];
-export const auditLogs: any[] = [];
+// Notifications and the activity feed are stored in the database:
+// see src/lib/notification-store.ts.
 
 // Global + per-table data-revision stamps so the ERP frontend knows which
 // server tables changed (Admin Panel edits, another user's session, etc.)
@@ -84,6 +84,13 @@ export async function saveRequest(id: string, data: Record<string, unknown>) {
     }
     const json = JSON.stringify(merged);
     db.run(`INSERT INTO requests (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = ?`, [id, json, json]);
+    // Field-level history (B4b). History and comments are their own trail.
+    if (shouldRecord('requests')) {
+      let before: Record<string, unknown> | null = null;
+      try { before = existing ? JSON.parse(existing) : null; } catch {}
+      const { history: _h, comments: _c, ...fields } = data as Record<string, unknown>;
+      recordChanges(db, 'requests', id, before, fields);
+    }
     saveDb();
     return true;
   } catch { return false; }

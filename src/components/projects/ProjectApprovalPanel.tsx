@@ -21,10 +21,10 @@ interface Props {
 }
 
 const STAGE_TONE: Record<string, string> = {
-  draft: '#6B7280', 'dept-manager': '#D4A017', finance: '#D4A017',
-  strategic: '#7A3B15', final: '#D4A017', approved: '#2563EB', planned: '#006B97',
-  'in-progress': '#005172', closure: '#A85622', completed: '#2E6B4F',
-  returned: '#A85622', rejected: '#C53030', 'on-hold': '#A85622', cancelled: '#6B7280',
+  draft: '#767266', 'dept-manager': '#D59D4F', finance: '#D59D4F',
+  strategic: '#7A3B13', final: '#D59D4F', approved: '#2779A2', planned: '#005172',
+  'in-progress': '#005172', closure: '#A85622', completed: '#1F6E43',
+  returned: '#A85622', rejected: '#C4332A', 'on-hold': '#005172', cancelled: '#767266',
 };
 
 /**
@@ -59,7 +59,7 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, o
 
   const stageId = currentStageId(project);
   const stageLabel = STAGE_LABELS[stageId] || stageId;
-  const tone = STAGE_TONE[stageId] || '#6B7280';
+  const tone = STAGE_TONE[stageId] || '#767266';
   const actions = reviewActions ?? availableActions({ project, actor, config: cfg, threshold });
   const history = Array.isArray(project.workflowHistory) ? project.workflowHistory : [];
 
@@ -110,27 +110,27 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, o
   return (
     <div style={{ marginTop: 12, border: '1px solid var(--card-border)', borderRadius: 10, padding: 12, background: 'var(--row-hover)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 8 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted, #6B7280)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Workflow</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted, #767266)', textTransform: 'uppercase', letterSpacing: 0.4 }}>Workflow</span>
         <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', background: tone, borderRadius: 6, padding: '2px 8px' }}>{stageLabel}</span>
-        {project.status && <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)' }}>Status: {project.status}</span>}
+        {project.status && <span style={{ fontSize: 12, color: 'var(--text-muted, #767266)' }}>Status: {project.status}</span>}
         {stageId === 'completed' && <button type="button" className="btn-sm btn-primary" disabled={busy}
           onClick={() => void downloadFinal()}>Download Final Report</button>}
         {project.currentApprover && (
-          <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)' }}>
+          <span style={{ fontSize: 12, color: 'var(--text-muted, #767266)' }}>
             Awaiting: {PROJECT_ROLE_LABELS[project.currentApprover as keyof typeof PROJECT_ROLE_LABELS] || project.currentApprover}
           </span>
         )}
         {project.delegatedTo && (
-          <span style={{ fontSize: 12, color: '#7A3B15' }}>Delegated to {project.delegatedTo}{project.delegatedUntil ? ` until ${project.delegatedUntil}` : ''}</span>
+          <span style={{ fontSize: 12, color: '#7A3B13' }}>Delegated to {project.delegatedTo}{project.delegatedUntil ? ` until ${project.delegatedUntil}` : ''}</span>
         )}
         {project.assignedApprover && (
-          <span style={{ fontSize: 12, color: '#006B97' }}>Assigned: {project.assignedApprover}</span>
+          <span style={{ fontSize: 12, color: '#126B93' }}>Assigned: {project.assignedApprover}</span>
         )}
         {project.approverDueDate && (
           <span style={{
             fontSize: 12, padding: '2px 8px',
-            background: isApprovalOverdue(project) ? 'rgba(197,48,48,0.12)' : 'rgba(0,81,114,0.08)',
-            color: isApprovalOverdue(project) ? '#C53030' : '#005172',
+            background: isApprovalOverdue(project) ? 'rgba(196,51,42,0.12)' : 'rgba(0,81,114,0.08)',
+            color: isApprovalOverdue(project) ? '#C4332A' : '#005172',
           }}>
             {isApprovalOverdue(project) ? 'Overdue since ' : 'Due '}{new Date(project.approverDueDate).toLocaleDateString()}
           </span>
@@ -141,20 +141,20 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, o
       </div>
 
       {error && (
-        <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 10, padding: '6px 10px', marginBottom: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(196,51,42,0.08)', border: '1px solid rgba(196,51,42,0.25)', borderRadius: 10, padding: '6px 10px', marginBottom: 8 }}>
           {error}
         </div>
       )}
 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: history.length ? 10 : 0 }}>
         {actions.length === 0 && (
-          <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)' }}>No workflow actions available to you at this stage.</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted, #767266)' }}>No workflow actions available to you at this stage.</span>
         )}
         {actions.map(a => (
           <button key={a} type="button" className="btn-sm" disabled={busy}
             onClick={() => onActionClick(a)}
             style={{
-              background: a === 'Reject' || a === 'Cancel' ? '#C53030' : a === 'Approve' || a === 'Approve Closure' ? '#2E6B4F' : '#005172',
+              background: a === 'Reject' || a === 'Cancel' ? '#C4332A' : a === 'Approve' || a === 'Approve Closure' ? '#1F6E43' : '#005172',
               color: '#fff', opacity: busy ? 0.6 : 1,
             }}>
             {busy ? '...' : a}
@@ -172,7 +172,7 @@ export default function ProjectApprovalPanel({ project, config, threshold = 0, o
               <li key={i} style={{ fontSize: 12, color: 'var(--text-main)', padding: '3px 0', borderBottom: '1px dashed var(--card-border)' }}>
                 <strong>{h.action}</strong> by {h.actor}{h.actorRole ? ` (${h.actorRole})` : ''} → {h.stageName || h.stage}
                 {h.reason ? ` — "${h.reason}"` : ''} {h.comment ? `— ${h.comment}` : ''}
-                <span style={{ color: 'var(--text-muted, #6B7280)' }}> · {new Date(h.date).toLocaleString()}</span>
+                <span style={{ color: 'var(--text-muted, #767266)' }}> · {new Date(h.date).toLocaleString()}</span>
               </li>
             ))}
           </ul>
@@ -254,12 +254,12 @@ export function WorkflowStageStrip({ project, config }: { project: Project; conf
         return (
           <span key={s} title={STAGE_LABELS[s] || s} style={{
             width: 8, height: 8, borderRadius: '50%',
-            background: cur ? '#005172' : done ? '#2E6B4F' : 'var(--card-border)',
+            background: cur ? '#005172' : done ? '#1F6E43' : 'var(--card-border)',
             outline: cur ? '2px solid rgba(0,81,114,0.25)' : 'none',
           }} />
         );
       })}
-      <span style={{ fontSize: 12, color: 'var(--text-muted, #6B7280)', marginLeft: 4 }}>{STAGE_LABELS[stageId] || stageId}</span>
+      <span style={{ fontSize: 12, color: 'var(--text-muted, #767266)', marginLeft: 4 }}>{STAGE_LABELS[stageId] || stageId}</span>
     </div>
   );
 }

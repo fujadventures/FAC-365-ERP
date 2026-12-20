@@ -6,6 +6,7 @@
  */
 'use client';
 
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import { useModuleView } from '@/lib/use-module-view';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
@@ -260,7 +261,7 @@ export default function Destination() {
           <div style={{ flex: 1, minWidth: 0 }}>
             
 
-            {view === 'dashboard' && (USE_PROTO_DASHBOARD ? <ProtoDashboard module="destination" /> : <DashboardView />)}
+            {view === 'dashboard' && (isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="destination" /> : <DashboardView />) : <DeptHome id="destination" />)}
             {view === 'destinations' && <DestinationsView />}
             {view === 'rangers' && <RangersView />}
             {view === 'maintenance' && <MaintenanceView />}
@@ -285,7 +286,7 @@ export default function Destination() {
         {toastMsg && (
           <div role="status" style={{
             position: 'fixed', bottom: 18, right: 18, zIndex: 999, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
+            background: '#2e2818', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 420,
           }} onClick={() => setToastMsg('')}>
             {toastMsg}

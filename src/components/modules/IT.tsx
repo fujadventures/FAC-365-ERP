@@ -6,6 +6,7 @@
  * audit_logs) is preserved and reused; no existing functionality is removed.
  */
 'use client';
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
@@ -162,7 +163,7 @@ export default function IT() {
 
   const renderView = () => {
     switch (view) {
-      case 'dashboard': return USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />;
+      case 'dashboard': return isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />) : <DeptHome id="it" />;
       case 'tickets': return <TicketsView />;
       case 'changes': return <ChangesPanel />;
       case 'projects': return <ProjectsView />;
@@ -217,7 +218,7 @@ export default function IT() {
         {toastMsg && (
           <div style={{
             position: 'fixed', bottom: 20, right: 20, zIndex: 1200, padding: '10px 16px',
-            background: '#1e293b', color: '#fff', borderRadius: 10, fontSize: 12,
+            background: '#2e2818', color: '#fff', borderRadius: 10, fontSize: 12,
             boxShadow: '0 4px 16px rgba(0,0,0,0.25)', maxWidth: 360,
             cursor: 'pointer',
           }} onClick={() => setToastMsg('')}>{toastMsg}</div>

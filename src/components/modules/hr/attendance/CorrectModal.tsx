@@ -47,7 +47,7 @@ export function CorrectModal({ detail, onClose, onSaved }: {
   };
 
   return (
-    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(19,38,45,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80 }}>
+    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(40,35,19,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80 }}>
       <div className="card" style={{ width: 380, maxWidth: '92vw', padding: 16 }}>
         <div className="card-title">Correct attendance — {detail.name} ({detail.empId})</div>
         <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 8 }}>{detail.date} · current status: {detail.displayStatus || '—'}</div>

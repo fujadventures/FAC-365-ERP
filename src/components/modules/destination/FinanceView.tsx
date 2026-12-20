@@ -300,7 +300,7 @@ export default function FinanceView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Finance & Charges</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Finance & Charges</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
             Allocation → commitment → actual → invoice → payment. Reconciles with the shared Finance records without duplicate postings.
           </div>
@@ -325,7 +325,7 @@ export default function FinanceView() {
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
         {([['costs', 'Costs & Charges'], ['invoices', 'Invoices'], ['reconcile', 'Reconciliation & WO breakdown']] as [Tab, string][]).map(([id, label]) => (
-          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #006B97)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} className="btn-sm" style={{ background: tab === id ? 'var(--primary, #126B93)' : undefined, color: tab === id ? '#fff' : undefined }} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
 
@@ -357,7 +357,7 @@ export default function FinanceView() {
                         <td style={{ padding: 6, fontSize: 12 }}>{c.category}</td>
                         <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(c.amount))}</td>
                         <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(c.paidAmount))}</td>
-                        <td style={{ padding: 6, fontSize: 12 }}>{c.approvedBy ? <span style={{ color: '#2E6B4F' }}>Approved · {c.approvedDate}</span> : <span style={{ color: '#B45309' }}>Pending</span>}</td>
+                        <td style={{ padding: 6, fontSize: 12 }}>{c.approvedBy ? <span style={{ color: '#1F6E43' }}>Approved · {c.approvedDate}</span> : <span style={{ color: '#A85622' }}>Pending</span>}</td>
                         <td style={{ padding: 6 }}><EvBadge s={c.paymentStatus} /></td>
                         <td style={{ padding: 6, whiteSpace: 'nowrap' }}>
                           {!c.approvedBy && <button className="btn-sm" onClick={() => setDecision({ row: c, kind: 'cost' })}>Approve</button>}{' '}
@@ -449,7 +449,7 @@ export default function FinanceView() {
                       <td style={{ padding: 6, fontSize: 12 }}>{x.wo.destName}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(toNum(x.wo.estimatedCost))}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.actual)}</td>
-                      <td style={{ padding: 6, fontSize: 12, color: x.variance > 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(x.variance)}</td>
+                      <td style={{ padding: 6, fontSize: 12, color: x.variance > 0 ? '#A32A22' : '#1F6E43' }}>{formatMoney(x.variance)}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.invoiced)}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(x.paid)}</td>
                       <td style={{ padding: 6, fontSize: 12 }}>{formatMoney(Math.max(0, x.invoiced - x.paid))}</td>

@@ -92,7 +92,7 @@
     position: absolute;
     inset: 77% 18% 7%;
     border-radius: 50%;
-    background: radial-gradient(ellipse, rgb(16 23 35 / 0.13), transparent 68%);
+    background: radial-gradient(ellipse, rgb(27 22 8 / 0.13), transparent 68%);
     filter: blur(12px);
     scale: calc(0.55 + var(--lg-phone-duo-fold) * 0.45) 1;
   }
@@ -107,7 +107,7 @@
 
   .lg-phone-duo-error {
     padding: 12px;
-    color: var(--lg-foreground, #222);
+    color: var(--lg-foreground, #24221C);
     text-align: center;
   }
 

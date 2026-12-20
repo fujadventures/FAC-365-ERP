@@ -87,7 +87,7 @@ function IncidentsSection(): React.ReactElement {
     return (
       <div className="card" style={{ padding: 20, textAlign: 'center' }}>
         <div style={{ fontSize: 20, marginBottom: 6 }}>🔒</div>
-        <strong style={{ fontSize: 13 }}>Security incidents are restricted</strong>
+        <strong style={{ fontSize: 14 }}>Security incidents are restricted</strong>
         <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6, maxWidth: 440, margin: '6px auto 0' }}>
           Your role ({it.currentUser?.role || 'unknown'}) is not authorised to view security incident data.
           The server refused this request. Authorised roles: Super Admin, Manager and IT/Security department personnel.
@@ -153,7 +153,7 @@ function IncidentsSection(): React.ReactElement {
           <tr key={r.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(r.id)}>
             <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, marginRight: 6 }}>{r.incidentNo}</span>{r.type}</td>
             <td style={tdStyle}>{r.affectedSystems || '—'}</td>
-            <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: r.severity === 'Critical' ? '#A32A22' : r.severity === 'High' ? '#C46A35' : '#475569', fontWeight: 700 }}>{r.severity}</span></td>
+            <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: r.severity === 'Critical' ? '#A32A22' : r.severity === 'High' ? '#C46A34' : '#405866', fontWeight: 700 }}>{r.severity}</span></td>
             <td style={tdStyle}>{r.owner || 'Unassigned'}</td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.detectionTime}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status} /></td>
@@ -184,7 +184,7 @@ function IncidentDetail({ incident, onClose, onUpdate }: {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 620, padding: 16, maxHeight: '86vh', overflow: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-          <strong style={{ fontSize: 13 }}><span className="badge" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, marginRight: 6 }}>{incident.incidentNo}</span>{incident.type} — {incident.severity}</strong>
+          <strong style={{ fontSize: 14 }}><span className="badge" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, marginRight: 6 }}>{incident.incidentNo}</span>{incident.type} — {incident.severity}</strong>
           <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={onClose}>✕</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12, marginBottom: 10 }}>
@@ -317,7 +317,7 @@ function VulnsSection(): React.ReactElement {
             <tr key={v.id} style={{ borderBottom: '1px solid var(--border)' }}>
               <td style={{ ...tdStyle, fontWeight: 600 }}>{v.vulnNo}</td>
               <td style={tdStyle}>{v.assetRef || '—'}{v.mitigation ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{v.mitigation}</div> : null}</td>
-              <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: v.severity === 'Critical' ? '#A32A22' : v.severity === 'High' ? '#C46A35' : '#475569', fontWeight: 700 }}>{v.severity}</span></td>
+              <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: v.severity === 'Critical' ? '#A32A22' : v.severity === 'High' ? '#C46A34' : '#405866', fontWeight: 700 }}>{v.severity}</span></td>
               <td style={tdStyle}>{v.source || '—'}</td>
               <td style={tdStyle}>{v.owner || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: od ? '#A32A22' : undefined }}>{v.dueDate || '—'}{od ? ' ⚠' : ''}</td>
@@ -433,17 +433,17 @@ function AccessSection(): React.ReactElement {
           </tr></thead>
           <tbody>{rows.map(r => (
             <tr key={r.id} style={{ borderBottom: '1px solid var(--border)' }}>
-              <td style={{ ...tdStyle, fontWeight: 600 }}>{r.requestNo}{r.tempAccess === 1 && <div style={{ fontSize: 12, color: '#B45309' }}>temporary → {r.expiryDate || '?'}</div>}</td>
+              <td style={{ ...tdStyle, fontWeight: 600 }}>{r.requestNo}{r.tempAccess === 1 && <div style={{ fontSize: 12, color: '#A85622' }}>temporary → {r.expiryDate || '?'}</div>}</td>
               <td style={tdStyle}>{r.userName}</td>
               <td style={tdStyle}>{r.system} · {r.requestedRole}</td>
               <td style={{ ...tdStyle, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.justification}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>{r.approver || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
-                {r.approvedBy ? <span style={{ color: '#2E6B4F', fontSize: 12 }}>✓ {r.approvedBy}</span>
+                {r.approvedBy ? <span style={{ color: '#1F6E43', fontSize: 12 }}>✓ {r.approvedBy}</span>
                   : r.provisioningStatus === 'Provision Denied' ? <span className="badge badge-red" style={{ fontSize: 12 }}>Denied</span>
                   : it.isItAdmin ? (
                     <span style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
-                      <button className="btn-sm" style={{ fontSize: 12, background: '#2E6B4F', color: '#fff' }} onClick={() => approve(r, 'Approved')}>Approve</button>
+                      <button className="btn-sm" style={{ fontSize: 12, background: '#1F6E43', color: '#fff' }} onClick={() => approve(r, 'Approved')}>Approve</button>
                       <button className="btn-sm" style={{ fontSize: 12, background: 'var(--fac-danger)', color: '#fff' }} onClick={() => approve(r, 'Rejected')}>Reject</button>
                     </span>
                   ) : <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending</span>}
@@ -563,7 +563,7 @@ function BackupsSection(): React.ReactElement {
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{b.lastSuccess || 'never'}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: failed ? '#A32A22' : undefined }}>{b.lastFailed || '—'}{failed ? ' ⚠' : ''}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{b.rpo || '—'} / {b.rto || '—'}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: b.restoreTestResult === 'Passed' ? '#2E6B4F' : b.restoreTestResult ? '#A32A22' : undefined }}>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: b.restoreTestResult === 'Passed' ? '#1F6E43' : b.restoreTestResult ? '#A32A22' : undefined }}>
                 {b.restoreTestDate ? `${b.restoreTestDate} · ${b.restoreTestResult || '?'}` : 'not tested'}
               </td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={b.status || 'Unknown'} /></td>
@@ -600,7 +600,7 @@ function CertsSection(): React.ReactElement {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
-        {expiring.length > 0 ? <span style={{ color: '#B45309' }}>⚠ {expiring.length} certificate(s) expiring within 30 days.</span> : 'No certificates expiring within 30 days.'}
+        {expiring.length > 0 ? <span style={{ color: '#A85622' }}>⚠ {expiring.length} certificate(s) expiring within 30 days.</span> : 'No certificates expiring within 30 days.'}
       </div>
       <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
@@ -653,7 +653,7 @@ function PoliciesSection(): React.ReactElement {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
-        {due.length > 0 ? <span style={{ color: '#B45309' }}>⚠ {due.length} policy review(s) due. </span> : null}
+        {due.length > 0 ? <span style={{ color: '#A85622' }}>⚠ {due.length} policy review(s) due. </span> : null}
         Policy acknowledgement/compliance requires recorded evidence — a checklist alone is not a compliance claim.
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
@@ -683,7 +683,7 @@ function PoliciesSection(): React.ReactElement {
               <td style={{ ...tdStyle, fontWeight: 600 }}>{p.title}{p.summary ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.summary}</div> : null}</td>
               <td style={tdStyle}>{p.category}</td>
               <td style={tdStyle}>{p.owner}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: od ? '#B45309' : undefined }}>{p.reviewDate || '—'}{od ? ' ⚠' : ''}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', color: od ? '#A85622' : undefined }}>{p.reviewDate || '—'}{od ? ' ⚠' : ''}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={p.status} /></td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 {p.ackRequired === 1 ? <span className="badge badge-blue" style={{ fontSize: 12 }}>Required</span> : <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Optional</span>}

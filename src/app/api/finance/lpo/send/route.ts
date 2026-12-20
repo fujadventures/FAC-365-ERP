@@ -6,7 +6,7 @@ import { findSupplierContact, markLpoSent } from '@/lib/lpo-document';
 import { sendEmail, isEmailConfigured } from '@/lib/email';
 import { writeAudit } from '@/lib/audit-store';
 import { dubaiDate } from '@/lib/department-kpis';
-import { notifications } from '@/app/api/sync/store';
+import { addNotification } from '@/lib/notification-store';
 import { checkRateLimit } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
@@ -63,10 +63,10 @@ export async function POST(req: NextRequest) {
   const sent = await sendEmail({
     to: [contact.email],
     subject: `Purchase Order ${lpoNumber} — Fujairah Adventures Centre`,
-    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1a1a1a">
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c1a14">
       <p>Dear ${contact.name},</p>
       <p>Please find attached purchase order <strong>${lpoNumber}</strong> from Fujairah Adventures Centre.</p>
-      <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:13px">
+      <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:14px">
         <tr><td style="color:#666">Supplier</td><td><strong>${contact.name}</strong></td></tr>
         <tr><td style="color:#666">Description</td><td>${String(blob.requestTitle || blob.description || '')}</td></tr>
         <tr><td style="color:#666">Value</td><td><strong>${money(blob.amount || row.amount)}</strong></td></tr>
@@ -98,8 +98,9 @@ export async function POST(req: NextRequest) {
   /* The requester is told their order went out, with the address it went to -
      so nobody has to ask Finance whether the vendor was actually informed. */
   if (requestedBy) {
-    notifications.push({
+    await addNotification({
       id: `NOTIF-${Date.now()}-LPO`,
+      dedupeKey: `lpo-sent-${lpoId}-${contact.email}`,
       user: requestedBy,
       message: `Purchase order ${lpoNumber} was sent to ${contact.name} (${contact.email}) by ${String(auth.user.name || auth.username)}.`,
       read: false,

@@ -184,7 +184,7 @@ export default function DocumentsView() {
                     <td style={tdStyle}>v{d.version}</td>
                     <td style={tdStyle}>{fmtSize(Number(d.fileSize) || 0)}</td>
                     <td style={tdStyle}><EvBadge s={d.approvalStatus || 'Draft'} /></td>
-                    <td style={tdStyle}>{d.expiryDate || '—'}{d.expiryDate && dd !== null && dd <= 30 ? <div style={{ fontSize: 12, color: dd < 0 ? '#A32A22' : '#B45309' }}>{dd < 0 ? `${Math.abs(dd)}d ago` : `${dd}d left`}</div> : null}</td>
+                    <td style={tdStyle}>{d.expiryDate || '—'}{d.expiryDate && dd !== null && dd <= 30 ? <div style={{ fontSize: 12, color: dd < 0 ? '#A32A22' : '#A85622' }}>{dd < 0 ? `${Math.abs(dd)}d ago` : `${dd}d left`}</div> : null}</td>
                     <td style={tdStyle}>
                       <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                         {d.filePath?.startsWith('data:') && <a className="btn-sm" style={{ background: 'var(--ocean-lt)', color: 'var(--ocean-blue)', fontSize: 12, textDecoration: 'none' }} href={d.filePath} download={d.name} target="_blank" rel="noreferrer">Open</a>}

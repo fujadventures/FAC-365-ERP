@@ -139,7 +139,7 @@ export default function InspectionsView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>Inspections & Condition Assessments</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>Inspections & Condition Assessments</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Configurable checklists, condition scale and automatic safety escalation.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>

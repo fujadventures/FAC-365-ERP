@@ -28,7 +28,7 @@ export default function ReportsPanel() {
       empty: 'No employee records yet',
     },
     {
-      key: 'assets', label: 'Assets & Inventory', desc: 'Equipment by status, category and department', icon: 'M3 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1h1a2 2 0 0 1 2 2v5h-5M2 12h8', color: '#2E6B4F',
+      key: 'assets', label: 'Assets & Inventory', desc: 'Equipment by status, category and department', icon: 'M3 7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v1h1a2 2 0 0 1 2 2v5h-5M2 12h8', color: '#1F6E43',
       cols: [{ key: 'name', label: 'Asset' }, { key: 'cat', label: 'Category' }, { key: 'dept', label: 'Department' }, { key: 'status', label: 'Status' }, { key: 'value', label: 'Value (AED)' }, { key: 'location', label: 'Location' }],
       rows: () => (state.assets || []).map((r: any) => ({ name: r.name, cat: r.cat, dept: r.dept, status: r.status, value: r.value, location: r.location })),
       empty: 'No asset records yet',
@@ -51,25 +51,25 @@ export default function ReportsPanel() {
       empty: 'No finance records yet',
     },
     {
-      key: 'requests', label: 'Requests & Approvals', desc: 'Service requests by department and status', icon: 'M4 5h16v3H4zM4 11h16M4 15h10v4H4z', color: '#C9A124',
+      key: 'requests', label: 'Requests & Approvals', desc: 'Service requests by department and status', icon: 'M4 5h16v3H4zM4 11h16M4 15h10v4H4z', color: '#D29A4C',
       cols: [{ key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'dept', label: 'Department' }, { key: 'status', label: 'Status' }, { key: 'date', label: 'Date' }],
       rows: () => (state.requests || []).map((r: any) => ({ id: r.id, title: r.title || r.type, dept: r.submittedDept || r.dept, status: r.status, date: r.date || r.submittedDate })),
       empty: 'No requests yet',
     },
     {
-      key: 'training', label: 'Training & Courses', desc: 'Programs by status and enrolment', icon: 'M12 6v6l4 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', color: '#006B97',
+      key: 'training', label: 'Training & Courses', desc: 'Programs by status and enrolment', icon: 'M12 6v6l4 2M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', color: '#126B93',
       cols: [{ key: 'title', label: 'Course' }, { key: 'provider', label: 'Provider' }, { key: 'dept', label: 'Department' }, { key: 'status', label: 'Status' }, { key: 'enrolled', label: 'Enrolled' }],
       rows: () => (state.courses || []).map((c: any) => ({ title: c.title, provider: c.provider, dept: c.dept, status: c.status, enrolled: c.enrolled })),
       empty: 'No courses yet',
     },
     {
-      key: 'permits', label: 'Permits & Licences', desc: 'Permits by type and expiry', icon: 'M6 3h8l4 4v14H6zM14 3v4h4M8 11h8M8 15h8M8 7h2', color: '#C98A1B',
+      key: 'permits', label: 'Permits & Licences', desc: 'Permits by type and expiry', icon: 'M6 3h8l4 4v14H6zM14 3v4h4M8 11h8M8 15h8M8 7h2', color: '#DA7C44',
       cols: [{ key: 'permitNo', label: 'Permit No' }, { key: 'type', label: 'Type' }, { key: 'company', label: 'Company' }, { key: 'status', label: 'Status' }, { key: 'expiryDate', label: 'Expiry' }],
       rows: () => (state.permits || []).map((r: any) => ({ permitNo: r.permitNo, type: r.type, company: r.company, status: r.status, expiryDate: r.expiryDate })),
       empty: 'No permits yet',
     },
     {
-      key: 'marketing', label: 'Marketing & Campaigns', desc: 'Campaigns, posts and engagement', icon: 'M3 9l6-5 4 3 4-5 1 2-5 6-4-3-6 5zM3 17h18M6 21l3-5M18 21l-3-5', color: '#C46A35',
+      key: 'marketing', label: 'Marketing & Campaigns', desc: 'Campaigns, posts and engagement', icon: 'M3 9l6-5 4 3 4-5 1 2-5 6-4-3-6 5zM3 17h18M6 21l3-5M18 21l-3-5', color: '#C46A34',
       cols: [{ key: 'name', label: 'Campaign' }, { key: 'status', label: 'Status' }, { key: 'budget', label: 'Budget' }, { key: 'spent', label: 'Spent' }, { key: 'startDate', label: 'Start' }],
       rows: () => (state.campaigns || []).map((c: any) => ({ name: c.name, status: c.status, budget: c.budget, spent: c.spent, startDate: c.startDate })),
       empty: 'No campaigns yet',
@@ -106,7 +106,7 @@ export default function ReportsPanel() {
     const w = window.open('', '_blank');
     if (!w) return;
     const rows = rep.rows();
-    w.document.write(`<html><head><title>${rep.label} — Report</title><style>body{font-family:sans-serif;padding:24px}h2{margin:0 0 4px}p{color:#666;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #ddd}th{background:#f3f4f6}</style></head><body>`);
+    w.document.write(`<html><head><title>${rep.label} — Report</title><style>body{font-family:sans-serif;padding:24px}h2{margin:0 0 4px}p{color:#666;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #ddd}th{background:#f5f4f0}</style></head><body>`);
     w.document.write(`<h2>${rep.label}</h2><p>${rep.desc} · generated ${new Date().toLocaleString()}</p>`);
     if (rows.length) {
       w.document.write('<table><thead><tr>' + rep.cols.map(c => `<th>${c.label}</th>`).join('') + '</tr></thead><tbody>');
@@ -138,7 +138,7 @@ export default function ReportsPanel() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                 <svg viewBox="0 0 20 20" fill="none" stroke={rep.color} strokeWidth="1.5" width="22" height="22"><path d={rep.icon} /></svg>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0B2B3B' }}>{rep.label}</div>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#0B2B3B' }}>{rep.label}</div>
                   <div style={{ fontSize: 12, color: 'var(--fac-text-sub)', marginTop: 1 }}>{count} rows · open report</div>
                 </div>
               </div>
@@ -172,7 +172,7 @@ export default function ReportsPanel() {
                     ))}
                   </tbody>
                 </table>
-                {!open.rows().length && <div style={{ padding: 26, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 13 }}>{open.empty}</div>}
+                {!open.rows().length && <div style={{ padding: 26, textAlign: 'center', color: 'var(--fac-text-mute)', fontSize: 14 }}>{open.empty}</div>}
               </div>
             </div>
           </div>

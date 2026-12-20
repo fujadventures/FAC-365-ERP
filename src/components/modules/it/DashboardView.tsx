@@ -34,7 +34,7 @@ function Kpi({ label, value, warn, onClick, hint }: { label: string; value: Reac
   return (
     <DashboardMetric data-warning={warn||undefined} className="kpi-card" style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', border: warn ? '2px solid #A32A22' : undefined }}
       onClick={onClick} title={hint}>
-      <div data-metric-value className="kpi-value" style={{ fontSize: 19, color: warn ? '#A32A22' : undefined }}>{value}</div>
+      <div data-metric-value className="kpi-value" style={{ fontSize: 20, color: warn ? '#A32A22' : undefined }}>{value}</div>
       <div data-metric-label className="kpi-label" style={{ fontSize: 12 }}>{label}</div>
     </DashboardMetric>
   );

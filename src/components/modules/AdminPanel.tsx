@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ChangeHistory } from '@/components/approvals/ChangeHistory';
 import type { CSSProperties } from 'react';
 import { apiJson } from '@/lib/api-client';
 import { useERP } from '@/context/ERPContext';
@@ -10,7 +11,7 @@ import { financeReport, useFinanceReport } from '@/components/reports/FinanceRep
 import { filterByQuery } from '@/lib/search-filter';
 import type { ModuleId } from '@/types';
 
-type Tab = 'overview' | 'modules' | 'users' | 'settings' | 'audit';
+type Tab = 'overview' | 'modules' | 'users' | 'settings' | 'audit' | 'changes';
 
 interface ModuleRow {
   id: string; label: string; labelAr: string; icon: string; color: string;
@@ -25,12 +26,12 @@ const PERM_ACTIONS = ['view', 'create', 'edit', 'delete', 'approve', 'export', '
 
 const inputStyle: CSSProperties = {
   height: 'var(--control-h)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)',
-  padding: '0 10px', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: 13,
+  padding: '0 10px', background: 'var(--input-bg)', color: 'var(--text-main)', fontSize: 14,
   width: '100%', boxSizing: 'border-box',
 };
 const labelStyle: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--text-mid)', marginBottom: 4 };
-const thStyle: CSSProperties = { textAlign: 'left', fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-soft)', padding: '8px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
-const tdStyle: CSSProperties = { padding: '8px 10px', fontSize: 13, borderBottom: '1px solid var(--border)', color: 'var(--text-main)', verticalAlign: 'middle' };
+const thStyle: CSSProperties = { textAlign: 'left', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-soft)', padding: '8px 10px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' };
+const tdStyle: CSSProperties = { padding: '8px 10px', fontSize: 14, borderBottom: '1px solid var(--border)', color: 'var(--text-main)', verticalAlign: 'middle' };
 
 function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boolean; label: string; onChange: () => void }) {
   return (
@@ -42,7 +43,7 @@ function Switch({ on, disabled, label, onChange }: { on: boolean; disabled?: boo
       onClick={onChange}
       style={{
         width: 42, height: 23, borderRadius: 14, border: 'none', cursor: disabled ? 'not-allowed' : 'pointer',
-        background: on ? 'var(--success, #2E6B4F)' : 'var(--border)', position: 'relative', opacity: disabled ? 0.55 : 1,
+        background: on ? 'var(--success, #1F6E43)' : 'var(--border)', position: 'relative', opacity: disabled ? 0.55 : 1,
       }}
     >
       <span style={{ position: 'absolute', top: 2.5, left: on ? 21 : 2.5, width: 18, height: 18, borderRadius: 10, background: '#fff', transition: 'left .15s' }} />
@@ -62,8 +63,8 @@ function OverviewTab() {
       .catch(e => setErr(e.message));
   }, []);
   useEffect(load, [load]);
-  if (err) return <div className="card"><div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div></div>;
-  if (!data) return <div className="card"><div style={{ color: 'var(--text-soft)', fontSize: 13 }}>Loading overview…</div></div>;
+  if (err) return <div className="card"><div style={{ color: 'var(--red)', fontSize: 14 }}>{err}</div></div>;
+  if (!data) return <div className="card"><div style={{ color: 'var(--text-soft)', fontSize: 14 }}>Loading overview…</div></div>;
   const cards = [
     { label: 'Employees', value: data.counts.employees ?? 0 },
     { label: 'Accounts', value: data.counts.accounts ?? 0 },
@@ -98,7 +99,7 @@ function OverviewTab() {
       <div className="card">
         <div className="card-title">Recent Admin Activity</div>
         {data.recentAudit.length === 0 ? (
-          <div style={{ color: 'var(--text-soft)', fontSize: 13 }}>No admin activity recorded yet.</div>
+          <div style={{ color: 'var(--text-soft)', fontSize: 14 }}>No admin activity recorded yet.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
@@ -158,7 +159,7 @@ function ModulesTab() {
         <div className="card-title">Module Registry ({modules.length})</div>
         {msg && <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{msg}</span>}
       </div>
-      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize: 14, marginBottom: 10 }}>{err}</div>}
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780 }}>
           <thead>
@@ -392,8 +393,8 @@ function UsersRolesTab() {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      {err && <div className="card"><div style={{ color: 'var(--red)', fontSize: 13 }}>{err}</div></div>}
-      {msg && <div className="card"><div style={{ color: 'var(--text-mid)', fontSize: 13 }}>{msg}</div></div>}
+      {err && <div className="card"><div style={{ color: 'var(--red)', fontSize: 14 }}>{err}</div></div>}
+      {msg && <div className="card"><div style={{ color: 'var(--text-mid)', fontSize: 14 }}>{msg}</div></div>}
       <PageActionBar>
         <ActionSearch value={query} onChange={setQuery} placeholder="Search users and roles…" />
         <button className="btn-primary btn-sm" onClick={() => { setEditingRole(null); setShowRoleForm(true); }}>New Role</button>
@@ -410,7 +411,7 @@ function UsersRolesTab() {
               <div key={r.id} style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', padding: '10px 12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div>
-                    <b style={{ fontSize: 13, color: 'var(--text-main)' }}>{r.name}</b>
+                    <b style={{ fontSize: 14, color: 'var(--text-main)' }}>{r.name}</b>
                     {r.isSystem && <span className="badge badge-gold" style={{ marginLeft: 6 }}>System</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
@@ -529,7 +530,7 @@ function SettingsTab() {
         <div className="card-title">Global Settings</div>
         {msg && <span style={{ fontSize: 12, color: 'var(--text-mid)' }}>{msg}</span>}
       </div>
-      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize: 14, marginBottom: 10 }}>{err}</div>}
       <PageActionBar>
         <button className="btn-primary btn-sm" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Settings'}</button>
       </PageActionBar>
@@ -596,7 +597,7 @@ function AuditTab() {
       <div className="card-header">
         <div className="card-title">Audit Log ({total} events)</div>
       </div>
-      {err && <div style={{ color: 'var(--red)', fontSize: 13, marginBottom: 10 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--red)', fontSize: 14, marginBottom: 10 }}>{err}</div>}
       <PageActionBar>
         <ActionSearch value={q} onChange={v => { setQ(v); setOffset(0); }} placeholder="Search audit" />
         <input className="form-input pa-filter" placeholder="Module" value={module} onChange={e => { setModule(e.target.value); setOffset(0); }} aria-label="Filter by module" />
@@ -660,6 +661,7 @@ export default function AdminPanel() {
     { id: 'users', label: 'Users & Roles', adminOnly: true },
     { id: 'settings', label: 'Settings', adminOnly: true },
     { id: 'audit', label: 'Audit' },
+    { id: 'changes', label: 'Field changes' },
   ];
   const visible = tabs.filter(t => !t.adminOnly || isAdmin);
   return (
@@ -677,6 +679,13 @@ export default function AdminPanel() {
       {tab === 'users' && isAdmin && <UsersRolesTab />}
       {tab === 'settings' && isAdmin && <SettingsTab />}
       {tab === 'audit' && <AuditTab />}
+      {tab === 'changes' && (
+        <div className="card">
+          <div className="card-header"><div className="card-title">Field changes</div></div>
+          <p style={{ fontSize: 13, margin: '0 0 12px', color: 'var(--text-mid)' }}>Every change to a record made by a signed-in person: the field, the value before and after, who made it and, when someone was covering, for whom.</p>
+          <ChangeHistory showRecord filters />
+        </div>
+      )}
     </div>
   );
 }

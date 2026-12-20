@@ -173,7 +173,7 @@ export default function DashboardView() {
               <Panel title="Attention required" action={`${attentionCount} item${attentionCount === 1 ? '' : 's'}`}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
                   {(s.criticalRisks ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>⚠ {s.criticalRisks} critical open risk(s) — <a onClick={() => ctx.goto('risk')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
-                  {(s.expiringPermits ?? 0) > 0 && <div style={{ color: '#B45309' }}>⏰ {s.expiringPermits} permit(s) expiring within 30 days — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
+                  {(s.expiringPermits ?? 0) > 0 && <div style={{ color: '#A85622' }}>⏰ {s.expiringPermits} permit(s) expiring within 30 days — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.expiredPermits ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>✖ {s.expiredPermits} expired permit(s) — <a onClick={() => ctx.goto('permits')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.openIncidents ?? 0) > 0 && <div style={{ color: 'var(--fac-danger)' }}>⚠ {s.openIncidents} open incident(s) — <a onClick={() => ctx.goto('safety')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}
                   {(s.pendingBookings ?? 0) > 0 && <div>🏛 {s.pendingBookings} venue booking request(s) — <a onClick={() => ctx.goto('venues')} style={{ cursor: 'pointer', textDecoration: 'underline' }}>review</a></div>}

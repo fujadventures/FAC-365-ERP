@@ -155,13 +155,13 @@ export default function PermitsView() {
                 const d = daysUntil(p.expiryDate);
                 const isExpired = p.expiryDate && p.expiryDate < today();
                 return (
-                  <tr key={p.id} style={{ background: isExpired ? 'rgba(184,48,48,0.05)' : undefined }}>
+                  <tr key={p.id} style={{ background: isExpired ? 'rgba(184,49,40,0.05)' : undefined }}>
                     <td style={tdStyle}><strong>{p.permitNo}</strong></td>
                     <td style={tdStyle}><div style={{ fontWeight: 600 }}>{p.permitType}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.applicationRef || '—'}</div></td>
                     <td style={tdStyle}>{p.eventTitle || eventTitle(p.eventId)}</td>
                     <td style={tdStyle}>{p.issuingAuthority || '—'}</td>
                     <td style={tdStyle}>{p.applicationDate || '—'}</td>
-                    <td style={tdStyle}>{p.expiryDate || '—'}{p.expiryDate && <div style={{ fontSize: 12, color: isExpired ? '#A32A22' : d !== null && d <= 30 ? '#B45309' : 'var(--text-sub)' }}>{d === null ? '' : d < 0 ? `${Math.abs(d)}d ago` : `${d}d left`}</div>}</td>
+                    <td style={tdStyle}>{p.expiryDate || '—'}{p.expiryDate && <div style={{ fontSize: 12, color: isExpired ? '#A32A22' : d !== null && d <= 30 ? '#A85622' : 'var(--text-sub)' }}>{d === null ? '' : d < 0 ? `${Math.abs(d)}d ago` : `${d}d left`}</div>}</td>
                     <td style={tdStyle}><EvBadge s={p.submissionStatus} /></td>
                     <td style={tdStyle}><EvBadge s={p.approvalStatus} /></td>
                     <td style={tdStyle}>

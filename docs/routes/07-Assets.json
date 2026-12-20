@@ -1,0 +1,13 @@
+{
+  "07-Assets.html": "/assets",
+  "07-Assets--register.html": "/assets/register",
+  "07-Assets--requests.html": "/assets/requests",
+  "07-Assets--work-orders.html": "/assets/work-orders",
+  "07-Assets--maintenance.html": "/assets/maintenance",
+  "07-Assets--inspections.html": "/assets/inspections",
+  "07-Assets--warranties.html": "/assets/warranties",
+  "07-Assets--stock-count.html": "/assets/stock-count",
+  "07-Assets--disposal.html": "/assets/disposal",
+  "07-Assets--approvals.html": "/assets/approvals",
+  "07-Assets--reports.html": "/assets/reports"
+}

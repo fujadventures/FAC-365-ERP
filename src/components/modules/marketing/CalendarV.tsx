@@ -9,10 +9,10 @@ import { Ctx, selStyle, Empty, StatusChip, Panel, inRange } from './shared';
 import { fmtDate, today, isOverdue, MktRequestRec } from '@/data/marketing-entities';
 
 const EVENT_TYPES: CalEventType[] = [
-  { type: 'Campaign Start', color: '#15803D', icon: '🚀' },
-  { type: 'Campaign End', color: '#B91C1C', icon: '🏁' },
-  { type: 'Social Post', color: '#1D4ED8', icon: '📌' },
-  { type: 'Request Deadline', color: '#B45309', icon: '⏰' },
+  { type: 'Campaign Start', color: '#1E7E4C', icon: '🚀' },
+  { type: 'Campaign End', color: '#B6241E', icon: '🏁' },
+  { type: 'Social Post', color: '#0B6890', icon: '📌' },
+  { type: 'Request Deadline', color: '#A85622', icon: '⏰' },
 ];
 
 export default function CalendarV({ m }: { m: Ctx }) {
@@ -67,7 +67,7 @@ export default function CalendarV({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Content Calendar</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Content Calendar</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Content Calendar · separate from the Events module · timezone {m.settings.timezone}</div>
         </div>
       </div>
@@ -94,7 +94,7 @@ export default function CalendarV({ m }: { m: Ctx }) {
         </select>
       </div>
 
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', padding: 10, marginBottom: 12 }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', padding: 10, marginBottom: 12 }}>
         <CalendarView
           moduleName="Marketing"
           eventTypes={EVENT_TYPES}
@@ -109,7 +109,7 @@ export default function CalendarV({ m }: { m: Ctx }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflow: 'auto' }}>
               {agenda.map((e, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, alignItems: 'center' }}>
-                  <span style={{ color: '#334155', fontWeight: 600 }}>{e.title}</span>
+                  <span style={{ color: '#2B4452', fontWeight: 600 }}>{e.title}</span>
                   <StatusChip status={isOverdue(e.date) ? 'Overdue' : e.type} />
                   <span style={{ color: 'var(--fac-text-mute)', fontSize: 12, whiteSpace: 'nowrap' }}>{fmtDate(e.date)}</span>
                 </div>
@@ -121,7 +121,7 @@ export default function CalendarV({ m }: { m: Ctx }) {
           {overdueAgenda.length ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflow: 'auto' }}>
               {overdueAgenda.slice(0, 12).map((e, i) => (
-                <div key={i} style={{ fontSize: 12, padding: '6px 8px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 6, color: 'var(--fac-danger)', display: 'flex', justifyContent: 'space-between' }}>
+                <div key={i} style={{ fontSize: 12, padding: '6px 8px', background: '#FEF2F0', border: '1px solid #FECBC3', borderRadius: 6, color: 'var(--fac-danger)', display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ fontWeight: 600 }}>{e.title}</span>
                   <span style={{ fontSize: 12 }}>{fmtDate(e.date)}</span>
                 </div>

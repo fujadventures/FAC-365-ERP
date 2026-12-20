@@ -10,7 +10,7 @@
   min-height: var(--fac-ctl-h, 36px);
   padding: 9px 20px;
   border-radius: var(--fac-r-md, 10px);
-  font-size: 13px; font-weight: 600; font-family: inherit;
+  font-size: 14px; font-weight: 600; font-family: inherit;
   cursor: pointer; border: none;
   transition: background .15s ease, border-color .15s ease, color .15s ease,
     box-shadow .15s ease, transform .12s ease;
@@ -58,7 +58,7 @@
 .module-hero {
   border-radius: var(--fac-r-lg, 20px);
   padding: 22px 26px; color: #fff; position: relative; overflow: hidden;
-  background: linear-gradient(150deg, var(--hero, #0A3E56), var(--hero-2, #06526F));
+  background: linear-gradient(150deg, var(--hero, #0A3E56), var(--hero-2, #005172));
   box-shadow: 0 12px 34px rgba(10, 62, 86, .22);
   margin-bottom: 16px;
 }
@@ -69,7 +69,7 @@
   pointer-events: none;
 }
 .module-hero-title { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
-.module-hero-sub { font-size: 13px; opacity: .85; margin-top: 4px; }
+.module-hero-sub { font-size: 14px; opacity: .85; margin-top: 4px; }
 .module-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .module-hero .btn-ghost, .module-hero .btn-outline {
   color: #fff; border-color: rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .12);
@@ -114,20 +114,20 @@
   list-style: none; margin: 0; padding: 0;
 }
 .crumb { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
-.crumb-sep { display: inline-flex; color: var(--fac-text-mute, #5C6B70); }
+.crumb-sep { display: inline-flex; color: var(--fac-text-mute, #6C685D); }
 .crumb-link {
   background: none; border: none; padding: 2px 4px; cursor: pointer;
   color: var(--fac-primary, #005172); font-size: 12px; font-weight: 600;
   font-family: inherit; border-radius: 6px;
 }
 .crumb-link:hover { text-decoration: underline; }
-.crumb-current { color: var(--fac-text-sub, #4D5F64); font-weight: 600; padding: 2px 4px; }
+.crumb-current { color: var(--fac-text-sub, #5F5B50); font-weight: 600; padding: 2px 4px; }
 [dir="rtl"] .crumb-sep svg { transform: scaleX(-1); }
 .back-btn { margin-bottom: 12px; }
 
 /* ── RTL groundwork: shell + primitives use logical properties ── */
-[dir="rtl"] .sidebar { order: 1; }
-[dir="rtl"] #main { order: 0; }
+/* #app is a flex row that follows the document direction: the sidebar is the
+   first child, so it sits on the left in English and on the right in Arabic. */
 [dir="rtl"] .module-hero::before { right: auto; left: -40px; }
 [dir="rtl"] .dept-hero::before { right: auto; left: -40px; }
 [dir="rtl"] .dept-hero::after { left: auto; right: -20px; }

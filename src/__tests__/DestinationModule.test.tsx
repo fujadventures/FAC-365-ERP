@@ -77,9 +77,9 @@ describe('Destination domain helpers', () => {
   it('colour helpers always return a colour', () => {
     expect(statusColor('Approved')).toMatch(/^#/);
     expect(statusColor('Something unknown')).toMatch(/^#/);
-    expect(priorityColor('Critical')).toBe('#B83030');
+    expect(priorityColor('Critical')).toBe('#B83128');
     expect(priorityColor('n/a')).toMatch(/^#/);
-    expect(conditionColor('Critical')).toBe('#B83030');
+    expect(conditionColor('Critical')).toBe('#B83128');
     expect(conditionColor('n/a')).toMatch(/^#/);
   });
 });

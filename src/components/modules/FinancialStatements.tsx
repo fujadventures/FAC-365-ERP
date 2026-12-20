@@ -261,7 +261,7 @@ export default function FinancialStatements() {
         {tab === 'settings' && <button className="btn-outline btn-sm" onClick={() => setCcForm({ name: '', department: '', manager: '' })}>+ Add Cost Center</button>}
       </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 14 }}>{msg}</div>}
 
       <ModuleSubNav label="Statement screens" tabs={tabs} active={tab}
         onSelect={id => switchTab(id as Tab)} />
@@ -291,7 +291,7 @@ export default function FinancialStatements() {
                   </tr>
                 </tfoot>
               </table>
-              <div style={{ padding: '8px 12px', fontSize: 13, color: tb.balanced ? 'var(--good)' : 'var(--bad)' }}>
+              <div style={{ padding: '8px 12px', fontSize: 14, color: tb.balanced ? 'var(--good)' : 'var(--bad)' }}>
                 {tb.balanced ? 'Balanced ✓' : 'OUT OF BALANCE'}
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function FinancialStatements() {
           <StmtTable title="Expenses" rows={pnl.expenses.map(r => ({ accountCode: r.accountCode, accountName: r.accountName, amount: r.amount }))} total={pnl.totalExpenses} />
           <div className="stat-tile" style={{ maxWidth: 320, marginLeft: 'auto' }}>
             <div className="stat-lbl">Net Profit</div>
-            <div className="stat-val" style={{ color: pnl.netProfit >= 0 ? 'var(--good, #1F6E43)' : 'var(--bad, #A03232)' }}>{fc(pnl.netProfit)}</div>
+            <div className="stat-val" style={{ color: pnl.netProfit >= 0 ? 'var(--good, #1F6E43)' : 'var(--bad, #A32A22)' }}>{fc(pnl.netProfit)}</div>
           </div>
         </>
       ) : <div className="empty-state"><div className="empty-title">No profit and loss loaded</div><div className="fin-sub">Use Load Profit & Loss above for the selected period.</div></div>)}
@@ -331,7 +331,7 @@ export default function FinancialStatements() {
             <div className="stat-tile"><div className="stat-lbl">Opening Cash</div><div className="stat-val">{fc(cash.openingCash)}</div></div>
             <div className="stat-tile"><div className="stat-lbl">Net Change</div><div className="stat-val">{fc(cash.netChange)}</div></div>
             <div className="stat-tile"><div className="stat-lbl">Closing Cash</div><div className="stat-val">{fc(cash.closingCash)}</div></div>
-            <div className="stat-tile"><div className="stat-lbl">Ties Out</div><div className="stat-val" style={{ color: cash.balanced ? 'var(--good, #1F6E43)' : 'var(--bad, #A03232)' }}>{cash.balanced ? '✓' : '✗'}</div></div>
+            <div className="stat-tile"><div className="stat-lbl">Ties Out</div><div className="stat-val" style={{ color: cash.balanced ? 'var(--good, #1F6E43)' : 'var(--bad, #A32A22)' }}>{cash.balanced ? '✓' : '✗'}</div></div>
           </div>
           <StmtTable title="Operating Activities" rows={cash.operating.map(l => ({ accountCode: l.accountCode, accountName: l.accountName, amount: l.amount }))} total={cash.netOperating} />
           <StmtTable title="Investing Activities" rows={cash.investing.map(l => ({ accountCode: l.accountCode, accountName: l.accountName, amount: l.amount }))} total={cash.netInvesting} />

@@ -57,12 +57,12 @@ const emptyForm: UploadForm = {
 };
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  Valid: { bg: '#E7F4EC', fg: '#1E7A46' },
-  'Expiring Soon': { bg: '#FDF1DC', fg: '#B45309' },
-  Expired: { bg: '#FDE8E8', fg: '#A32A22' },
-  'No Expiry': { bg: '#EEF1F4', fg: '#4B5563' },
-  Replaced: { bg: '#EEF1F4', fg: '#6B7280' },
-  Active: { bg: '#E7F4EC', fg: '#1E7A46' },
+  Valid: { bg: '#E8F4EB', fg: '#187A48' },
+  'Expiring Soon': { bg: '#F7F3DC', fg: '#A85622' },
+  Expired: { bg: '#FDE8E5', fg: '#A32A22' },
+  'No Expiry': { bg: '#F2F1ED', fg: '#465761' },
+  Replaced: { bg: '#F2F1ED', fg: '#767266' },
+  Active: { bg: '#E8F4EB', fg: '#187A48' },
 };
 
 const statusChip = (status: string) => {
@@ -362,8 +362,8 @@ export default function EmployeeDocumentsCenter({
 
   const printRegister = () => {
     const escape=(value:unknown)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-    const rows = filtered.map(d => `<tr><td>${escape(nameOf(d.empId))}<br><span style="color:#666;font-size:10px">${escape(d.empId)}</span></td><td>${escape(d.name)}</td><td>${escape(d.category)}</td><td>${escape(d.docNumber||'—')}</td><td>${escape(fmtDate(d.issueDate))}</td><td>${escape(docStatus(d.expiryDate))}</td><td>v${escape(d.version)}</td></tr>`).join('');
-    const html = `<html><head><title>Employee Documents</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#111}h1{color:#005172;font-size:18px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#DAD7CB}</style></head><body><h1>FAC 360 ERP — Employee Documents</h1><p style="font-size:11px;color:#666">Generated ${new Date().toLocaleString()} · ${filtered.length} document(s)</p><table><thead><tr><th>Employee</th><th>Document</th><th>Category</th><th>Number</th><th>Issue</th><th>Status</th><th>Version</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    const rows = filtered.map(d => `<tr><td>${escape(nameOf(d.empId))}<br><span style="color:#666;font-size:12px">${escape(d.empId)}</span></td><td>${escape(d.name)}</td><td>${escape(d.category)}</td><td>${escape(d.docNumber||'—')}</td><td>${escape(fmtDate(d.issueDate))}</td><td>${escape(docStatus(d.expiryDate))}</td><td>v${escape(d.version)}</td></tr>`).join('');
+    const html = `<html><head><title>Employee Documents</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#111}h1{color:#005172;font-size:20px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:6px;text-align:left}th{background:#DAD7CB}</style></head><body><h1>FAC 360 ERP — Employee Documents</h1><p style="font-size:12px;color:#666">Generated ${new Date().toLocaleString()} · ${filtered.length} document(s)</p><table><thead><tr><th>Employee</th><th>Document</th><th>Category</th><th>Number</th><th>Issue</th><th>Status</th><th>Version</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
     const win = window.open('', '_blank');
     if (!win) return;
     win.document.write(html);
@@ -396,7 +396,7 @@ export default function EmployeeDocumentsCenter({
           <button className="btn-sm" onClick={() => setReportOpen(true)}>📊 Completeness</button>
           <button className="btn-sm" onClick={printRegister}>🖨 Print</button>
           <button className="btn-sm" onClick={exportFiltered}>⬇ Export CSV</button>
-          <button className="btn-sm" style={{ background: '#13262D', color: '#fff' }} onClick={onOpenRequests}>📄 Document Requests</button>
+          <button className="btn-sm" style={{ background: '#282313', color: '#fff' }} onClick={onOpenRequests}>📄 Document Requests</button>
           {manageOnly && (
             <button className="btn-primary" onClick={() => openUpload(empFilter!=='all'?empFilter:undefined)}>＋ Add Document</button>
           )}
@@ -404,13 +404,13 @@ export default function EmployeeDocumentsCenter({
       </div>
 
       {notice && (
-        <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#E7F4EC', color: '#1E7A46', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ marginBottom: 12, padding: '8px 12px', borderRadius: 10, background: '#E8F4EB', color: '#187A48', fontSize: 12, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <span>✅ {notice}</span>
-          <button onClick={() => setNotice('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1E7A46', fontWeight: 700 }}>×</button>
+          <button onClick={() => setNotice('')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#187A48', fontWeight: 700 }}>×</button>
         </div>
       )}
       {loadError && (
-        <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: '#FDE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>
+        <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 10, background: '#FDE8E5', color: 'var(--fac-danger)', fontSize: 12 }}>
           {loadError}{' '}
           <button className="btn-sm" style={{ marginLeft: 8 }} onClick={reload}>Retry</button>
         </div>
@@ -422,7 +422,7 @@ export default function EmployeeDocumentsCenter({
           <div className="kpi-label">Documents on File</div>
         </div>
         <div className="kpi-card k2" style={{ padding: 14 }}>
-          <div className="kpi-value" style={{ color: '#B45309' }}>{loading ? '—' : stats.expiring}</div>
+          <div className="kpi-value" style={{ color: '#A85622' }}>{loading ? '—' : stats.expiring}</div>
           <div className="kpi-label">Expiring ≤ {EXPIRING_SOON_DAYS} Days</div>
         </div>
         <div className="kpi-card k3" style={{ padding: 14 }}>
@@ -528,7 +528,7 @@ export default function EmployeeDocumentsCenter({
 
       {!loading && filtered.length === 0 && (
         <div style={{ textAlign: 'center', padding: 40, color: 'var(--text-sub)', fontSize: 12 }}>
-          <div style={{ fontSize: 26, marginBottom: 6 }}>🗂️</div>
+          <div style={{ fontSize: 24, marginBottom: 6 }}>🗂️</div>
           {documents.length === 0
             ? 'No employee documents are on file yet.'
             : 'No documents match the current filters.'}
@@ -554,7 +554,7 @@ export default function EmployeeDocumentsCenter({
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640, width: '95%', padding: 0, borderRadius: 14, maxHeight: '90vh', overflow: 'auto' }}>
             <div style={{ background: 'var(--fac-primary)', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{replacing ? 'Replace Document' : 'Add Employee Document'}</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{replacing ? 'Replace Document' : 'Add Employee Document'}</div>
                 <div style={{ fontSize: 12, opacity: 0.8 }}>
                   {replacing ? `New version of "${replacing.name}" — the previous file is kept in history` : 'Stored privately · validated · audit-logged'}
                 </div>
@@ -577,7 +577,7 @@ export default function EmployeeDocumentsCenter({
                     {EMP_DOC_CATEGORIES.map(c => <option key={c} value={c}>{c}{isSensitiveCategory(c) ? ' 🔒' : ''}</option>)}
                   </select>
                   {isSensitiveCategory(form.category) && (
-                    <div style={{ fontSize: 12, color: '#B45309', marginTop: 3 }}>Restricted — visible to HR administrators only.</div>
+                    <div style={{ fontSize: 12, color: '#A85622', marginTop: 3 }}>Restricted — visible to HR administrators only.</div>
                   )}
                 </div>
               </div>
@@ -618,12 +618,12 @@ export default function EmployeeDocumentsCenter({
                 onDrop={e => { e.preventDefault(); setDragActive(false); pickFile(e.dataTransfer.files?.[0]); }}
                 onClick={() => fileInput.current?.click()}
                 style={{
-                  border: `2px dashed ${dragActive ? '#A85622' : '#C9C3AE'}`,
-                  background: dragActive ? '#FBF3EC' : '#FAFAF7',
+                  border: `2px dashed ${dragActive ? '#A85622' : '#C8C4AE'}`,
+                  background: dragActive ? '#FCF2ED' : '#FBFAF5',
                   borderRadius: 10, padding: '18px 14px', textAlign: 'center', cursor: 'pointer',
                 }}
               >
-                <div style={{ fontSize: 22 }}>📎</div>
+                <div style={{ fontSize: 24 }}>📎</div>
                 <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-primary)' }}>
                   {file ? file.name : 'Drag & drop a file here, or click to browse'}
                 </div>
@@ -647,7 +647,7 @@ export default function EmployeeDocumentsCenter({
               )}
 
               {formError && (
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: '#FDE8E8', color: 'var(--fac-danger)', fontSize: 12 }}>{formError}</div>
+                <div style={{ padding: '8px 10px', borderRadius: 6, background: '#FDE8E5', color: 'var(--fac-danger)', fontSize: 12 }}>{formError}</div>
               )}
             </div>
 
@@ -663,9 +663,9 @@ export default function EmployeeDocumentsCenter({
       {reportOpen && (
         <div className="modal-overlay" onClick={() => setReportOpen(false)}>
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 760, width: '95%', padding: 0, borderRadius: 14, maxHeight: '88vh', overflow: 'auto' }}>
-            <div style={{ background: '#13262D', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ background: '#282313', color: '#fff', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>Document Completeness</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>Document Completeness</div>
                 <div style={{ fontSize: 12, opacity: 0.85 }}>Required: {REQUIRED_DOC_CATEGORIES.join(' · ')}</div>
               </div>
               <button onClick={() => setReportOpen(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 16 }}>✕</button>
@@ -690,8 +690,8 @@ export default function EmployeeDocumentsCenter({
                         <td style={{ fontSize: 12, textAlign: 'center' }}>{c.requiredPresent}/{c.requiredTotal}</td>
                         <td style={{ fontSize: 12 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <div style={{ flex: 1, height: 6, background: '#E7E3D8', borderRadius: 999, overflow: 'hidden', minWidth: 60 }}>
-                              <div style={{ width: `${c.pct}%`, height: '100%', background: c.pct === 100 ? '#1E7A46' : c.pct >= 67 ? '#B45309' : '#A32A22' }} />
+                            <div style={{ flex: 1, height: 6, background: '#E6E4D8', borderRadius: 999, overflow: 'hidden', minWidth: 60 }}>
+                              <div style={{ width: `${c.pct}%`, height: '100%', background: c.pct === 100 ? '#187A48' : c.pct >= 67 ? '#A85622' : '#A32A22' }} />
                             </div>
                             <span style={{ fontWeight: 700, fontSize: 12 }}>{c.pct}%</span>
                           </div>

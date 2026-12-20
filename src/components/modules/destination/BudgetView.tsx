@@ -45,8 +45,8 @@ export default function BudgetView() {
   const threshold = (b: DestinationBudget): { label: string; color: string } | null => {
     const u = util(b);
     if (u >= 100) return { label: '100% exceeded', color: '#A32A22' };
-    if (u >= 90) return { label: '90% alert', color: '#C46A35' };
-    if (u >= 75) return { label: '75% watch', color: '#C2A96B' };
+    if (u >= 90) return { label: '90% alert', color: '#C46A34' };
+    if (u >= 75) return { label: '75% watch', color: '#B8AD72' };
     return null;
   };
   const alerts = rows.filter(b => util(b) >= 75);
@@ -127,7 +127,7 @@ export default function BudgetView() {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
         <div>
-          <h2 style={{ margin: 0, fontSize: 18 }}>My Budget</h2>
+          <h2 style={{ margin: 0, fontSize: 20 }}>My Budget</h2>
           <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Allocation, revisions, commitments and utilisation with 75% / 90% / 100% alerts.</div>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -147,7 +147,7 @@ export default function BudgetView() {
       </div>
 
       {!!alerts.length && (
-        <div className="card" style={{ padding: 10, marginBottom: 10, borderLeft: '4px solid #C46A35' }}>
+        <div className="card" style={{ padding: 10, marginBottom: 10, borderLeft: '4px solid #C46A34' }}>
           <strong style={{ fontSize: 12 }}>Budget alerts ({alerts.length})</strong>
           {alerts.map(b => {
             const t = threshold(b)!;
@@ -226,7 +226,7 @@ export default function BudgetView() {
                 <span>{formatMoney(spend)} / {formatMoney(alloc)} · {p}%</span>
               </div>
               <div style={{ height: 8, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
-                <div style={{ width: `${Math.min(100, p)}%`, height: '100%', background: p >= 100 ? '#A32A22' : p >= 90 ? '#C46A35' : p >= 75 ? '#C2A96B' : '#2E6B4F' }} />
+                <div style={{ width: `${Math.min(100, p)}%`, height: '100%', background: p >= 100 ? '#A32A22' : p >= 90 ? '#C46A34' : p >= 75 ? '#B8AD72' : '#1F6E43' }} />
               </div>
             </div>
           );

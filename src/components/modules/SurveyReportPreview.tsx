@@ -13,67 +13,67 @@ const REPORT_CSS = `
   .rp-page{position:relative;width:794px;min-height:1123px;box-sizing:border-box;background:#fff;page-break-after:always;overflow:hidden}
   .rp-body{box-sizing:border-box;padding:30px 46px 74px}
   .rp-head{display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:2px solid var(--navy);margin-bottom:20px}
-  .rp-brandmark{width:44px;height:44px;border-radius:11px;background:linear-gradient(150deg,var(--navy),#0B6B8C);display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;flex:none}
-  .rp-br-l1{font-size:17px;font-weight:800;letter-spacing:1.4px;color:var(--navy);line-height:1.05}
-  .rp-br-l2{font-size:10px;font-weight:600;color:var(--sub);letter-spacing:.5px;margin-top:3px}
-  .rp-head-right{margin-left:auto;text-align:right;font-size:11px;color:var(--sub);font-weight:600;letter-spacing:.4px}
-  .rp-foot{position:absolute;left:46px;right:46px;bottom:26px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;font-size:9.5px;color:var(--sub)}
+  .rp-brandmark{width:44px;height:44px;border-radius:11px;background:linear-gradient(150deg,var(--navy),#1A698F);display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;flex:none}
+  .rp-br-l1{font-size:20px;font-weight:800;letter-spacing:1.4px;color:var(--navy);line-height:1.05}
+  .rp-br-l2{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.5px;margin-top:3px}
+  .rp-head-right{margin-left:auto;text-align:right;font-size:12px;color:var(--sub);font-weight:600;letter-spacing:.4px}
+  .rp-foot{position:absolute;left:46px;right:46px;bottom:26px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--sub)}
   .rp-foot b{color:var(--navy);letter-spacing:.8px}
   .rp-h1{font-size:20px;font-weight:800;color:var(--navy);margin:0 0 2px;letter-spacing:-.2px}
-  .rp-h2{font-size:13px;font-weight:700;color:var(--ink);margin:18px 0 8px}
-  .rp-sub{font-size:11px;color:var(--sub);font-weight:500}
-  .rp-rule{width:56px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold),#E7C267);margin:8px 0 14px}
+  .rp-h2{font-size:14px;font-weight:700;color:var(--ink);margin:18px 0 8px}
+  .rp-sub{font-size:12px;color:var(--sub);font-weight:500}
+  .rp-rule{width:56px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold),#F4BB6D);margin:8px 0 14px}
   .rp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-  .rp-kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:linear-gradient(180deg,#fff,#FAFBFD);position:relative;overflow:hidden}
+  .rp-kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:linear-gradient(180deg,#fff,#FCFBF9);position:relative;overflow:hidden}
   .rp-kpi::after{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--kc,var(--navy))}
-  .rp-kpi .v{font-size:26px;font-weight:800;color:var(--kc,var(--navy));line-height:1.05}
-  .rp-kpi .l{font-size:9.5px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-top:5px}
-  .rp-kpi .s{font-size:9.5px;color:var(--sub);margin-top:3px}
+  .rp-kpi .v{font-size:24px;font-weight:800;color:var(--kc,var(--navy));line-height:1.05}
+  .rp-kpi .l{font-size:12px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.6px;margin-top:5px}
+  .rp-kpi .s{font-size:12px;color:var(--sub);margin-top:3px}
   .rp-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px;background:#fff}
   .rp-card-title{font-size:12px;font-weight:800;color:var(--navy);margin-bottom:10px;display:flex;align-items:center;gap:8px}
   .rp-bar-row{display:flex;align-items:center;gap:10px;margin:6px 0}
-  .rp-bar-lab{width:132px;font-size:10px;font-weight:600;color:var(--ink);flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rp-bar-track{flex:1;height:16px;background:var(--soft,#F1F5F9);border-radius:8px;overflow:hidden}
-  .rp-bar-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--navy),#2C8FAE)}
-  .rp-bar-val{width:64px;text-align:right;font-size:10.5px;font-weight:700;color:var(--ink);flex:none}
+  .rp-bar-lab{width:132px;font-size:12px;font-weight:600;color:var(--ink);flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rp-bar-track{flex:1;height:16px;background:var(--soft,#F6F4EF);border-radius:8px;overflow:hidden}
+  .rp-bar-fill{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--navy),#3C8CB5)}
+  .rp-bar-val{width:64px;text-align:right;font-size:12px;font-weight:700;color:var(--ink);flex:none}
   .rp-pct{color:var(--sub);font-weight:600}
   .rp-vbars{display:flex;align-items:flex-end;gap:6px;height:148px;margin-top:10px;border-bottom:1px solid var(--line)}
-  .rp-vbar{flex:1;background:linear-gradient(180deg,#2C8FAE,var(--navy));border-radius:4px 4px 0 0;min-width:3px;position:relative}
-  .rp-vbar span{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:8.5px;color:var(--sub);white-space:nowrap}
-  .rp-vlab{font-size:8.5px;color:var(--sub);text-align:center;margin-top:20px}
-  .rp-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:9px;font-weight:800;letter-spacing:.3px}
-  .rp-chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:9.5px;font-weight:700;margin:0 6px 6px 0}
+  .rp-vbar{flex:1;background:linear-gradient(180deg,#3C8CB5,var(--navy));border-radius:4px 4px 0 0;min-width:3px;position:relative}
+  .rp-vbar span{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--sub);white-space:nowrap}
+  .rp-vlab{font-size:12px;color:var(--sub);text-align:center;margin-top:20px}
+  .rp-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;letter-spacing:.3px}
+  .rp-chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin:0 6px 6px 0}
   .rp-q{border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin:0 0 12px;page-break-inside:avoid}
   .rp-q-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
-  .rp-q-num{width:24px;height:24px;border-radius:7px;background:var(--navy);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
+  .rp-q-num{width:24px;height:24px;border-radius:7px;background:var(--navy);color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px}
   .rp-q-txt{font-size:12px;font-weight:700;color:var(--ink);line-height:1.35;flex:1}
-  .rp-q-meta{font-size:9.5px;color:var(--sub);margin-top:2px}
-  .rp-comment{font-size:10px;color:var(--ink);background:var(--soft,#F6F8FA);border-left:3px solid var(--line);padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
-  .rp-neg{font-size:10px;color:#7A1D15;background:#FDE8E6;border-left:3px solid #B4432E;padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
-  .rp-pos{font-size:10px;color:#14532D;background:#EAF7EE;border-left:3px solid #2E6B4F;padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
-  .rp-tbl{width:100%;border-collapse:collapse;font-size:9.5px}
+  .rp-q-meta{font-size:12px;color:var(--sub);margin-top:2px}
+  .rp-comment{font-size:12px;color:var(--ink);background:var(--soft,#F9F8F3);border-left:3px solid var(--line);padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
+  .rp-neg{font-size:12px;color:#7A1D17;background:#FDE8E5;border-left:3px solid #B44237;padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
+  .rp-pos{font-size:12px;color:#0E5330;background:#EAF7EE;border-left:3px solid #1F6E43;padding:6px 9px;border-radius:0 6px 6px 0;margin:5px 0}
+  .rp-tbl{width:100%;border-collapse:collapse;font-size:12px}
   .rp-tbl th{background:var(--navy);color:#fff;font-weight:700;text-align:left;padding:6px 8px}
   .rp-tbl td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-  .rp-tbl tr:nth-child(even) td{background:var(--soft,#F8FAFC)}
-  .rp-reco{border:1px solid var(--line);border-left:4px solid var(--rc,#B8860B);border-radius:10px;padding:10px 13px;margin:8px 0;background:#fff}
-  .rp-reco .t{font-size:10.5px;font-weight:800;color:var(--ink)}
-  .rp-reco .d{font-size:10.5px;color:#3A4756;margin-top:3px;line-height:1.5}
-  .rp-sent-pos{color:#2E6B4F}.rp-sent-neu{color:#B45309}.rp-sent-neg{color:#B4432E}
-  .rp-cover{width:794px;height:1123px;position:relative;overflow:hidden;background:linear-gradient(158deg,#012F42 0%,${B.navy} 45%,#0B6E90 100%);color:#fff}
+  .rp-tbl tr:nth-child(even) td{background:var(--soft,#FBFAF5)}
+  .rp-reco{border:1px solid var(--line);border-left:4px solid var(--rc,#BA8433);border-radius:10px;padding:10px 13px;margin:8px 0;background:#fff}
+  .rp-reco .t{font-size:12px;font-weight:800;color:var(--ink)}
+  .rp-reco .d{font-size:12px;color:#364954;margin-top:3px;line-height:1.5}
+  .rp-sent-pos{color:#1F6E43}.rp-sent-neu{color:#A85622}.rp-sent-neg{color:#B44237}
+  .rp-cover{width:794px;height:1123px;position:relative;overflow:hidden;background:linear-gradient(158deg,#032F43 0%,${B.navy} 45%,#1A6C93 100%);color:#fff}
   .rp-cover-dec{position:absolute;border-radius:50%;background:rgba(255,255,255,.055)}
-  .rp-cover-sun{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F3D684,#C99A2E);box-shadow:0 0 90px rgba(230,190,80,.55)}
+  .rp-cover-sun{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FDD095,#CE9647);box-shadow:0 0 90px rgba(240,183,105,.55)}
   .rp-cover-mtn{position:absolute;bottom:-2px;width:0;height:0}
   .rp-cover-inner{position:relative;z-index:2;height:100%;box-sizing:border-box;padding:64px 74px;display:flex;flex-direction:column}
   .rp-cover-logo{width:86px;height:86px;border-radius:22px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:46px;backdrop-filter:blur(2px)}
-  .rp-cover-org{font-size:30px;font-weight:900;letter-spacing:4px;margin-top:26px}
+  .rp-cover-org{font-size:28px;font-weight:900;letter-spacing:4px;margin-top:26px}
   .rp-cover-orgar{font-size:14px;font-weight:500;letter-spacing:1px;color:rgba(255,255,255,.72);margin-top:6px;direction:rtl}
-  .rp-cover-rule{width:96px;height:5px;border-radius:3px;background:linear-gradient(90deg,#F3D684,#C99A2E);margin:22px 0}
-  .rp-cover-title{font-size:13px;letter-spacing:6px;font-weight:700;color:#F3D684;text-transform:uppercase}
-  .rp-cover-survey{font-size:22px;font-weight:800;line-height:1.35;margin-top:12px;max-width:560px}
+  .rp-cover-rule{width:96px;height:5px;border-radius:3px;background:linear-gradient(90deg,#FDD095,#CE9647);margin:22px 0}
+  .rp-cover-title{font-size:14px;letter-spacing:6px;font-weight:700;color:#FDD095;text-transform:uppercase}
+  .rp-cover-survey{font-size:24px;font-weight:800;line-height:1.35;margin-top:12px;max-width:560px}
   .rp-cover-meta{margin-top:34px;border-top:1px solid rgba(255,255,255,.25);padding-top:20px;display:grid;grid-template-columns:auto auto;gap:14px 44px;justify-content:start;font-size:12px}
-  .rp-cover-meta b{color:#F3D684;font-size:10px;letter-spacing:2px;text-transform:uppercase;display:block;margin-bottom:4px}
+  .rp-cover-meta b{color:#FDD095;font-size:12px;letter-spacing:2px;text-transform:uppercase;display:block;margin-bottom:4px}
   .rp-cover-bottom{margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding-top:26px;border-top:1px solid rgba(255,255,255,.2)}
-  .rp-conf{border:1.5px solid #E0A800;background:rgba(224,168,0,.14);color:#FFE08A;border-radius:999px;padding:6px 16px;font-size:11px;font-weight:800;letter-spacing:1px}
+  .rp-conf{border:1.5px solid #DEA658;background:rgba(222,166,88,.14);color:#FEDDB2;border-radius:999px;padding:6px 16px;font-size:12px;font-weight:800;letter-spacing:1px}
   .rp-gauge{height:12px;border-radius:6px;overflow:hidden;display:flex;margin-top:8px}
   .rp-gauge div{height:100%}
 `;
@@ -98,7 +98,7 @@ function PctBar({ data, maxLabelW = 132 }: { data: DistPoint[]; maxLabelW?: numb
   );
 }
 
-function VBars({ data, color = 'linear-gradient(180deg,#2C8FAE,#005172)' }: { data: TimePoint[]; color?: string }) {
+function VBars({ data, color = 'linear-gradient(180deg,#3C8CB5,#005172)' }: { data: TimePoint[]; color?: string }) {
   const max = Math.max(1, ...data.map(p => p.count));
   const step = Math.max(1, Math.ceil(data.length / 12));
   return (
@@ -150,10 +150,10 @@ function CoverPage({ d }: { d: ReportData }) {
         <div className="rp-cover-dec" style={{ width: 460, height: 460, right: -140, top: -120 }} />
         <div className="rp-cover-dec" style={{ width: 300, height: 300, left: -110, bottom: 80, opacity: .8 }} />
         <div className="rp-cover-sun" style={{ width: 130, height: 130, right: 90, top: 120, opacity: .9 }} />
-        <div className="rp-cover-mtn" style={{ left: -40, bottom: -80, borderLeft: '230px solid transparent', borderRight: '300px solid transparent', borderBottom: '240px solid rgb(9,52,72)', opacity: .95 }} />
-        <div className="rp-cover-mtn" style={{ left: 260, bottom: -120, borderLeft: '230px solid transparent', borderRight: '300px solid transparent', borderBottom: '300px solid rgb(6,40,58)', opacity: .9 }} />
-        <div className="rp-cover-mtn" style={{ left: 540, bottom: -60, borderLeft: '190px solid transparent', borderRight: '240px solid transparent', borderBottom: '210px solid rgb(10,58,80)' }} />
-        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 26, background: 'linear-gradient(90deg,#0F6E92,#0A5474,#0F6E92)', opacity: .9, zIndex: 1 }} />
+        <div className="rp-cover-mtn" style={{ left: -40, bottom: -80, borderLeft: '230px solid transparent', borderRight: '300px solid transparent', borderBottom: '240px solid rgb(10,52,72)', opacity: .95 }} />
+        <div className="rp-cover-mtn" style={{ left: 260, bottom: -120, borderLeft: '230px solid transparent', borderRight: '300px solid transparent', borderBottom: '300px solid rgb(5,40,58)', opacity: .9 }} />
+        <div className="rp-cover-mtn" style={{ left: 540, bottom: -60, borderLeft: '190px solid transparent', borderRight: '240px solid transparent', borderBottom: '210px solid rgb(11,58,80)' }} />
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 26, background: 'linear-gradient(90deg,#196D94,#005172,#196D94)', opacity: .9, zIndex: 1 }} />
         <div className="rp-cover-inner">
           <div className="rp-cover-logo">🏔️</div>
           <div className="rp-cover-org">FUJAIRAH ADVENTURE</div>
@@ -162,9 +162,9 @@ function CoverPage({ d }: { d: ReportData }) {
           <div className="rp-cover-title">Survey Analytics &amp; Intelligence Report</div>
           <div className="rp-cover-survey">{d.surveyName}</div>
           <div className="rp-cover-meta">
-            <div><b>Reporting Period</b><span style={{ fontSize: 13, fontWeight: 600 }}>{d.periodLabel}</span></div>
-            <div><b>Generated</b><span style={{ fontSize: 13, fontWeight: 600 }}>{fmtDateTime(d.generatedAt)}</span></div>
-            <div><b>Responses Analysed</b><span style={{ fontSize: 13, fontWeight: 600 }}>{d.kpis.totalResponses.toLocaleString('en-US')}</span></div>
+            <div><b>Reporting Period</b><span style={{ fontSize: 14, fontWeight: 600 }}>{d.periodLabel}</span></div>
+            <div><b>Generated</b><span style={{ fontSize: 14, fontWeight: 600 }}>{fmtDateTime(d.generatedAt)}</span></div>
+            <div><b>Responses Analysed</b><span style={{ fontSize: 14, fontWeight: 600 }}>{d.kpis.totalResponses.toLocaleString('en-US')}</span></div>
             <div><b>Filter Scope</b><span style={{ fontSize: 12, fontWeight: 600, opacity: .92 }}>{d.filtersLabel.length > 70 ? d.filtersLabel.slice(0, 70) + '…' : d.filtersLabel}</span></div>
           </div>
           <div className="rp-cover-bottom">
@@ -187,47 +187,47 @@ function ExecPage({ d }: { d: ReportData }) {
         <div className="rp-sub">{d.surveyName} · {d.periodLabel}</div>
         <div className="rp-rule" />
         <div className="rp-kpis">
-          <Kpi label="Total Responses" value={k.totalResponses.toLocaleString('en-US')} sub={k.responseStatusLabel} color="#7C3AED" />
-          <Kpi label="Completion Rate" value={k.completionRate + '%'} sub="Completed vs total" color="#2E6B4F" />
-          <Kpi label="CSAT" value={k.csat ? k.csat + '%' : '—'} sub={k.avgRatingLabel !== '—' ? `Avg rating ${k.avgRatingLabel}` : 'No rating data'} color="#C46A35" />
+          <Kpi label="Total Responses" value={k.totalResponses.toLocaleString('en-US')} sub={k.responseStatusLabel} color="#2578A0" />
+          <Kpi label="Completion Rate" value={k.completionRate + '%'} sub="Completed vs total" color="#1F6E43" />
+          <Kpi label="CSAT" value={k.csat ? k.csat + '%' : '—'} sub={k.avgRatingLabel !== '—' ? `Avg rating ${k.avgRatingLabel}` : 'No rating data'} color="#C46A34" />
           <Kpi label="Average Rating" value={k.avgRatingLabel} sub="Normalised to 5 stars" color="#005172" />
-          <Kpi label="Net Promoter Score" value={k.npsLabel === '—' ? '—' : String(k.nps)} sub={k.npsLabel === '—' ? 'No NPS question' : k.npsLabel} color={k.nps >= 50 ? '#2E6B4F' : k.nps >= 0 ? '#B45309' : '#B4432E'} />
-          <Kpi label="Avg Completion Time" value={k.avgCompletionMin} sub="Per submitted response" color="#0891B2" />
+          <Kpi label="Net Promoter Score" value={k.npsLabel === '—' ? '—' : String(k.nps)} sub={k.npsLabel === '—' ? 'No NPS question' : k.npsLabel} color={k.nps >= 50 ? '#1F6E43' : k.nps >= 0 ? '#A85622' : '#B44237'} />
+          <Kpi label="Avg Completion Time" value={k.avgCompletionMin} sub="Per submitted response" color="#3D8CB5" />
         </div>
         <div className="rp-card">
           <div className="rp-card-title">Overall Survey Performance</div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 18 }}>
-            <div style={{ fontSize: 46, fontWeight: 900, color: B.navy, lineHeight: 1 }}>{d.overallPerformance.score || '—'}<span style={{ fontSize: 18, opacity: .6 }}>{d.overallPerformance.score ? '%' : ''}</span></div>
+            <div style={{ fontSize: 46, fontWeight: 900, color: B.navy, lineHeight: 1 }}>{d.overallPerformance.score || '—'}<span style={{ fontSize: 20, opacity: .6 }}>{d.overallPerformance.score ? '%' : ''}</span></div>
             <div style={{ paddingBottom: 4 }}>
               <span className="rp-pill" style={{ background: gradeBg(d.overallPerformance.grade) + '1A', color: gradeFg(d.overallPerformance.grade), border: '1px solid ' + gradeBg(d.overallPerformance.grade) }}>{d.overallPerformance.grade}</span>
             </div>
           </div>
           <div className="rp-gauge">
-            <div style={{ width: '50%', background: '#E0603F' }} />
-            <div style={{ width: '20%', background: '#E0A800' }} />
-            <div style={{ width: '30%', background: '#2E6B4F' }} />
+            <div style={{ width: '50%', background: '#E15D50' }} />
+            <div style={{ width: '20%', background: '#DEA658' }} />
+            <div style={{ width: '30%', background: '#1F6E43' }} />
             <div style={{ position: 'absolute', left: 46, top: 0 }} />
           </div>
           <div style={{ position: 'relative', height: 14, marginTop: 6 }}>
             <div style={{ position: 'absolute', left: Math.min(96, Math.max(0, d.overallPerformance.score)) + '%', top: -2, width: 2, height: 18, background: '#111' , marginLeft: -1 }} />
           </div>
-          <div style={{ fontSize: 12, color: '#3A4756', marginTop: 8, lineHeight: 1.6 }}>{d.overallPerformance.statement}</div>
+          <div style={{ fontSize: 12, color: '#364954', marginTop: 8, lineHeight: 1.6 }}>{d.overallPerformance.statement}</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">🔑 Key Findings</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.55 }}>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#31434E', lineHeight: 1.55 }}>
               {d.keyFindings.map((f, i) => <li key={i}>{f}</li>)}
             </ul>
             <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {d.trends.map((t, i) => (
-                <span key={i} className="rp-chip" style={{ borderColor: '#DBE2EA' }}>{t.label}: {t.dir === 'up' ? '▲' : t.dir === 'down' ? '▼' : '►'} {t.dir === 'up' ? 'Improving' : t.dir === 'down' ? 'Declining' : 'Stable'}</span>
+                <span key={i} className="rp-chip" style={{ borderColor: '#D9E3E9' }}>{t.label}: {t.dir === 'up' ? '▲' : t.dir === 'down' ? '▼' : '►'} {t.dir === 'up' ? 'Improving' : t.dir === 'down' ? 'Declining' : 'Stable'}</span>
               ))}
             </div>
           </div>
           <div className="rp-card">
             <div className="rp-card-title">🤖 AI-Generated Summary</div>
-            <div style={{ fontSize: 12, color: '#3A4756', lineHeight: 1.6 }}>{d.aiSummary}</div>
+            <div style={{ fontSize: 12, color: '#364954', lineHeight: 1.6 }}>{d.aiSummary}</div>
           </div>
         </div>
         <Foot />
@@ -246,8 +246,8 @@ function ResponsePage({ d }: { d: ReportData }) {
         <div className="rp-rule" />
         <div className="rp-kpis" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
           <Kpi label="Total Responses" value={d.kpis.totalResponses.toLocaleString('en-US')} sub="After current filters" color="#005172" />
-          <Kpi label="Growth vs First Half" value={d.growth.value} sub={d.growth.period} color={d.growth.dir === 'up' ? '#2E6B4F' : d.growth.dir === 'down' ? '#B4432E' : '#4D5F64'} />
-          <Kpi label="Responses Today's Trend" value={d.trends[0]?.dir === 'up' ? '▲' : d.trends[0]?.dir === 'down' ? '▼' : '►'} sub="Response volume" color="#0891B2" />
+          <Kpi label="Growth vs First Half" value={d.growth.value} sub={d.growth.period} color={d.growth.dir === 'up' ? '#1F6E43' : d.growth.dir === 'down' ? '#B44237' : '#5F5B50'} />
+          <Kpi label="Responses Today's Trend" value={d.trends[0]?.dir === 'up' ? '▲' : d.trends[0]?.dir === 'down' ? '▼' : '►'} sub="Response volume" color="#3D8CB5" />
         </div>
         <div className="rp-card">
           <div className="rp-card-title">📈 Responses Over Time</div>
@@ -295,7 +295,7 @@ function QuestionsPage({ d, start }: { d: ReportData; start: number }) {
                   {q.totalResponses} response{q.totalResponses === 1 ? '' : 's'}
                   {q.average > 0 && <> · Avg <b style={{ color: B.navy }}>{q.averageLabel}</b></>}
                   {q.topAnswer !== '—' && <> · Most selected: <b>“{q.topAnswer}”</b> ({q.topPct}%)</>}
-                  {' '}<span className="rp-pill" style={{ background: q.sentiment === 'High' ? '#2E6B4F1A' : q.sentiment === 'Low' ? '#B4432E1A' : q.sentiment === 'Medium' ? '#B453091A' : '#F1F5F9', color: q.sentiment === 'High' ? '#2E6B4F' : q.sentiment === 'Low' ? '#B4432E' : q.sentiment === 'Medium' ? '#B45309' : '#4D5F64' }}>{q.sentiment}</span>
+                  {' '}<span className="rp-pill" style={{ background: q.sentiment === 'High' ? '#1F6E431A' : q.sentiment === 'Low' ? '#B442371A' : q.sentiment === 'Medium' ? '#0051721A' : '#F6F4EF', color: q.sentiment === 'High' ? '#4B471A' : q.sentiment === 'Low' ? '#C6BC89' : q.sentiment === 'Medium' ? '#3C3625' : '#5F5B50' }}>{q.sentiment}</span>
                 </div>
               </div>
             </div>
@@ -323,8 +323,8 @@ function SatisfactionPage({ d }: { d: ReportData }) {
         <div className="rp-rule" />
         <div className="rp-kpis" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
           <Kpi label="Overall Satisfaction" value={s.overall ? s.overall + '%' : '—'} sub="All scaled questions" color="#005172" />
-          <Kpi label="High-Performing Areas" value={String(s.high.length)} sub="Score ≥ 60%" color="#2E6B4F" />
-          <Kpi label="Attention Areas" value={String(s.low.length)} sub="Score < 60%" color={s.low.length ? '#B4432E' : '#2E6B4F'} />
+          <Kpi label="High-Performing Areas" value={String(s.high.length)} sub="Score ≥ 60%" color="#1F6E43" />
+          <Kpi label="Attention Areas" value={String(s.low.length)} sub="Score < 60%" color={s.low.length ? '#B44237' : '#1F6E43'} />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
@@ -342,7 +342,7 @@ function SatisfactionPage({ d }: { d: ReportData }) {
             {s.high.length ? s.high.map((h, i) => (
               <div className="rp-bar-row" key={i}>
                 <span className="rp-bar-lab" style={{ width: 150 }}>{h.label}</span>
-                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: h.score + '%', background: '#2E6B4F' }} /></span>
+                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: h.score + '%', background: '#1F6E43' }} /></span>
                 <span className="rp-bar-val" style={{ width: 48 }}>{h.score}%</span>
               </div>
             )) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No high performers identified.</div>}
@@ -352,10 +352,10 @@ function SatisfactionPage({ d }: { d: ReportData }) {
             {s.low.length ? s.low.map((l, i) => (
               <div className="rp-bar-row" key={i}>
                 <span className="rp-bar-lab" style={{ width: 150 }}>{l.label}</span>
-                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: l.score + '%', background: '#E0603F' }} /></span>
+                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: l.score + '%', background: '#E15D50' }} /></span>
                 <span className="rp-bar-val" style={{ width: 48 }}>{l.score}%</span>
               </div>
-            )) : <div style={{ fontSize: 12, color: '#2E6B4F', fontWeight: 700 }}>No low-performing areas detected — all scored areas are ≥ 60%.</div>}
+            )) : <div style={{ fontSize: 12, color: '#1F6E43', fontWeight: 700 }}>No low-performing areas detected — all scored areas are ≥ 60%.</div>}
           </div>
         </div>
         <Foot />
@@ -382,17 +382,17 @@ function FeedbackPage({ d }: { d: ReportData }) {
         <div className="rp-sub">{d.surveyName} · Open-text responses analysed from {d.kpis.totalResponses} responses</div>
         <div className="rp-rule" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          {col('Positive Feedback', '#2E6B4F', '#EAF7EE', f.positive, '👍')}
-          {col('Negative Feedback', '#B4432E', '#FDE8E6', f.negative, '👎')}
+          {col('Positive Feedback', '#1F6E43', '#EAF7EE', f.positive, '👍')}
+          {col('Negative Feedback', '#B44237', '#FDE8E5', f.negative, '👎')}
         </div>
-        {col('Neutral Feedback', '#B45309', '#FDF6E9', f.neutral, '😐')}
+        {col('Neutral Feedback', '#A85622', '#FAF7E9', f.neutral, '😐')}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">🏷️ Most Common Topics</div>
             {f.topics.length ? f.topics.map((t, i) => (
               <div className="rp-bar-row" key={i}>
                 <span className="rp-bar-lab" style={{ width: 150 }}>{t.term}</span>
-                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: Math.max(2, (t.count / Math.max(1, f.topics[0].count)) * 100) + '%', background: '#7C3AED' }} /></span>
+                <span className="rp-bar-track"><span className="rp-bar-fill" style={{ width: Math.max(2, (t.count / Math.max(1, f.topics[0].count)) * 100) + '%', background: '#2578A0' }} /></span>
                 <span className="rp-bar-val" style={{ width: 40 }}>{t.count}</span>
               </div>
             )) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)' }}>No recurring topics.</div>}
@@ -426,31 +426,31 @@ function InsightsPage({ d }: { d: ReportData }) {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
             <div className="rp-card-title">🔎 Key Findings</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#31434E', lineHeight: 1.6 }}>
               {i.findings.map((f2, ix) => <li key={ix}>{f2}</li>)}
             </ul>
           </div>
-          <div className="rp-card" style={{ borderColor: '#E8B4AD' }}>
+          <div className="rp-card" style={{ borderColor: '#E5B8A0' }}>
             <div className="rp-card-title" style={{ color: 'var(--fac-danger)' }}>🚨 Customer Issues</div>
-            {i.issues.length ? i.issues.map((s2, ix) => <div className="rp-neg" key={ix}>“{s2}”</div>) : <div style={{ fontSize: 12, color: '#2E6B4F', fontWeight: 700 }}>No significant issues detected in the reporting window.</div>}
+            {i.issues.length ? i.issues.map((s2, ix) => <div className="rp-neg" key={ix}>“{s2}”</div>) : <div style={{ fontSize: 12, color: '#1F6E43', fontWeight: 700 }}>No significant issues detected in the reporting window.</div>}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div className="rp-card">
-            <div className="rp-card-title" style={{ color: '#2E6B4F' }}>📈 Positive Trends</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>{i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>).length ? i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>Pending sufficient data.</li>}</ul>
+            <div className="rp-card-title" style={{ color: '#1F6E43' }}>📈 Positive Trends</div>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#31434E', lineHeight: 1.6 }}>{i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>).length ? i.positiveTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>Pending sufficient data.</li>}</ul>
           </div>
           <div className="rp-card">
-            <div className="rp-card-title" style={{ color: '#B45309' }}>📉 Negative / Watch Trends</div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#374151', lineHeight: 1.6 }}>{i.negativeTrends.length ? i.negativeTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>No adverse trends observed.</li>}</ul>
+            <div className="rp-card-title" style={{ color: '#A85622' }}>📉 Negative / Watch Trends</div>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: '#31434E', lineHeight: 1.6 }}>{i.negativeTrends.length ? i.negativeTrends.map((p, ix) => <li key={ix}>{p}</li>) : <li style={{ color: 'var(--fac-text-mute)' }}>No adverse trends observed.</li>}</ul>
           </div>
         </div>
         <div className="rp-card">
           <div className="rp-card-title">🎯 Recommended Actions</div>
           {i.recommendations.map((r, ix) => (
-            <div className="rp-reco" key={ix} style={{ '--rc': r.grade === 'High' ? '#B4432E' : r.grade === 'Medium' ? '#B8860B' : '#2E6B4F' } as CSSProperties}>
+            <div className="rp-reco" key={ix} style={{ '--rc': r.grade === 'High' ? '#B44237' : r.grade === 'Medium' ? '#BA8433' : '#1F6E43' } as CSSProperties}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span className="rp-pill" style={{ background: (r.grade === 'High' ? '#B4432E' : r.grade === 'Medium' ? '#B8860B' : '#2E6B4F') + '1A', color: r.grade === 'High' ? '#B4432E' : r.grade === 'Medium' ? '#B8860B' : '#2E6B4F' }}>{r.grade} PRIORITY</span>
+                <span className="rp-pill" style={{ background: (r.grade === 'High' ? '#B44237' : r.grade === 'Medium' ? '#BA8433' : '#1F6E43') + '1A', color: r.grade === 'High' ? '#005172' : r.grade === 'Medium' ? '#4B471A' : '#C6BC89' }}>{r.grade} PRIORITY</span>
                 <span className="t">Recommendation {ix + 1}</span>
               </div>
               <div className="d">{r.action}</div>
@@ -490,7 +490,7 @@ function AppendixPage({ rows, pageNo, totalPages, surveyName }: { rows: ReportDa
                 <td>{r.date}</td>
                 <td style={{ fontWeight: 600 }}>{r.customer}</td>
                 <td style={{ maxWidth: 300 }}>{r.answers || '—'}</td>
-                <td style={{ fontWeight: 700, color: r.score >= 70 ? '#2E6B4F' : r.score >= 40 ? '#B45309' : '#B4432E' }}>{r.score}%</td>
+                <td style={{ fontWeight: 700, color: r.score >= 70 ? '#1F6E43' : r.score >= 40 ? '#A85622' : '#B44237' }}>{r.score}%</td>
                 <td style={{ fontWeight: 700 }} className={r.sentiment === 'Positive' ? 'rp-sent-pos' : r.sentiment === 'Negative' ? 'rp-sent-neg' : 'rp-sent-neu'}>{r.sentiment}</td>
                 <td style={{ fontWeight: 600 }}>{r.status}</td>
               </tr>
@@ -514,9 +514,9 @@ function Foot(_: {}) {
 }
 
 function gradeBg(g: string) {
-  if (g === 'Excellent' || g === 'Very Good') return '#2E6B4F';
-  if (g === 'Good' || g === 'Fair') return '#B8860B';
-  return '#B4432E';
+  if (g === 'Excellent' || g === 'Very Good') return '#1F6E43';
+  if (g === 'Good' || g === 'Fair') return '#BA8433';
+  return '#B44237';
 }
 function gradeFg(g: string) {
   return gradeBg(g);

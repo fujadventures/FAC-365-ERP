@@ -16,6 +16,9 @@ import { filterByQuery } from '@/lib/search-filter';
 import { sanitizeRichHtml } from '@/lib/crypto';
 import { ApprovalChainWidget } from '@/components/approval/ApprovalChain';
 import FinanceRequestWorkflow from '@/components/modules/FinanceRequestWorkflow';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
+import { ChangeHistory } from '@/components/approvals/ChangeHistory';
+import { openOutOfOffice } from '@/lib/approval-ui';
 
 const EQUIP_CATS: { icon: string; label: string; items: string[] }[] = [
   { icon: '', label: 'Climbing Equipment', items: ['Helmets', 'Harnesses', 'Ropes (Static / Dynamic)', 'Carabiners', 'Belay Devices', 'Quickdraws', 'Climbing Shoes', 'Chalk Bags'] },
@@ -26,9 +29,9 @@ const EQUIP_CATS: { icon: string; label: string; items: string[] }[] = [
 ];
 
 const STOCK_STATUS: Record<string, { label: string; color: string; bg: string }> = {
-  Available: { label: 'In Stock', color: '#166534', bg: '#dcfce7' },
-  'Low Stock': { label: 'Low Stock', color: '#92400e', bg: '#fef3c7' },
-  'Out of Stock': { label: 'Out of Stock', color: '#A32A22', bg: '#fee2e2' },
+  Available: { label: 'In Stock', color: '#1F6E43', bg: '#ddfce6' },
+  'Low Stock': { label: 'Low Stock', color: '#914103', bg: '#fcf4c7' },
+  'Out of Stock': { label: 'Out of Stock', color: '#A32A22', bg: '#fee3de' },
 };
 
 const now = () => new Date().toISOString().slice(0, 16).replace('T', ' ');
@@ -51,7 +54,7 @@ const STATUS_FLOW = [
 ];
 
 const priorityColor = (p: string) => {
-  const m: Record<string, string> = { Low: '#7A3B15', Medium: '#C2A96B', High: '#C46A35', Urgent: '#A32A22' };
+  const m: Record<string, string> = { Low: '#7A3B13', Medium: '#B8AD72', High: '#C46A34', Urgent: '#A32A22' };
   return m[p] || '#888';
 };
 
@@ -261,14 +264,21 @@ export default function Requests() {
 
   const myRequests = requests.filter(r => r.submittedBy === currentUser?.username);
   const assignedToMe = requests.filter(r => r.assignedOfficer === currentUser?.username && r.submittedBy !== currentUser?.username && !['Completed', 'Closed', 'Rejected'].includes(r.status));
+  // Out of office (B4): the people whose approvals I cover today.
+  const coveringFor = useCoveringFor(currentUser?.username);
+  const actingAs = currentUser ? [currentUser, ...coveringFor] : [];
+  /** Department-manager approval of `targetDept`, for me or someone I cover for. */
+  const canDeptApprove = (targetDept: string) => actingAs.some(u =>
+    (u.role === 'Manager' || u.role === 'Super Admin') && (u.role === 'Super Admin' || DEPT_TO_MODULE[u.dept || ''] === targetDept));
   const pendingApprovals = requests.filter(r => {
     if (!currentUser) return false;
+    // No self-approval: your own request waits for someone else.
+    if (r.submittedBy === currentUser.username && currentUser.role !== 'Super Admin') return false;
     const isDeptApproval = r.status === 'Pending Department Approval';
     const isFinalApproval = r.status === 'Pending Final Approval';
-    const isMgr = currentUser.role === 'Manager' || currentUser.role === 'Super Admin';
-    const isDeptMgr = isMgr && DEPT_TO_MODULE[currentUser.dept] === r.targetDept;
+    const isDeptMgr = actingAs.some(u => (u.role === 'Manager' || u.role === 'Super Admin') && DEPT_TO_MODULE[u.dept] === r.targetDept);
     const submitterUser = USERS.find(u => u.username === r.submittedBy);
-    const isSubmitterMgr = submitterUser ? getManager(submitterUser)?.username === currentUser.username : false;
+    const isSubmitterMgr = submitterUser ? actingAs.some(u => getManager(submitterUser)?.username === u.username) : false;
     const isSuperAdmin = currentUser.role === 'Super Admin';
     const needsDeptHead = r.deptHeadApproval === 'Pending' && (isDeptMgr || isSuperAdmin);
     const needsGM = (r.managerApproval === 'Pending' || r.managerApproval === null) && r.deptHeadApproval === 'Approved' && isSuperAdmin;
@@ -1080,6 +1090,12 @@ export default function Requests() {
               {(t as any).c > 0 && <span className="mn-count">{(t as any).c}</span>}
             </div>
           ))}
+          <div className="mn-item" role="button" tabIndex={0} onClick={openOutOfOffice}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOutOfOffice(); } }}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 2v3M13 2v3M8 12l4 0" /></svg>
+            <span>Out of office</span>
+            {coveringFor.length > 0 && <span className="mn-count" title={`Covering for ${coveringFor.map(u => u.name).join(', ')}`}>{coveringFor.length}</span>}
+          </div>
         </nav>
         <div style={{ flex: 1, minWidth: 0 }}>
 
@@ -1146,13 +1162,13 @@ export default function Requests() {
                     onClick={() => setActiveEquipCat(activeEquipCat === cat.label ? null : cat.label)}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                      border: `2px solid ${activeEquipCat === cat.label ? '#006B97' : 'var(--border)'}`,
-                      background: activeEquipCat === cat.label ? 'rgba(13,148,136,0.1)' : catSelected ? 'rgba(13,148,136,0.06)' : 'transparent',
-                      color: activeEquipCat === cat.label ? '#006B97' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.15s',
+                      border: `2px solid ${activeEquipCat === cat.label ? '#126B93' : 'var(--border)'}`,
+                      background: activeEquipCat === cat.label ? 'rgba(58,137,179,0.1)' : catSelected ? 'rgba(58,137,179,0.06)' : 'transparent',
+                      color: activeEquipCat === cat.label ? '#126B93' : 'var(--text-sub)', cursor: 'pointer', transition: 'all 0.15s',
                     }}>
                     <span>{cat.icon}</span>
                     <span>{cat.label}</span>
-                    {catSelected && <span style={{ background: '#006B97', color: '#fff', fontSize: 12, borderRadius: '50%', width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cat.items.filter(i => selectedEquip[i]).length}</span>}
+                    {catSelected && <span style={{ background: '#126B93', color: '#fff', fontSize: 12, borderRadius: '50%', width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{cat.items.filter(i => selectedEquip[i]).length}</span>}
                   </button>
                 );
               })}
@@ -1161,9 +1177,9 @@ export default function Requests() {
             {/* Expanded categories / items */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {equipFilteredCats.map(cat => (
-                <div key={cat.label} className="card-sm" style={{ padding: 0, overflow: 'hidden', border: activeEquipCat && activeEquipCat !== cat.label ? '1px solid var(--border)' : '1px solid rgba(13,148,136,0.2)' }}>
+                <div key={cat.label} className="card-sm" style={{ padding: 0, overflow: 'hidden', border: activeEquipCat && activeEquipCat !== cat.label ? '1px solid var(--border)' : '1px solid rgba(58,137,179,0.2)' }}>
                   {/* Category header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', cursor: 'pointer', background: expandedCats.has(cat.label) ? 'rgba(13,148,136,0.04)' : 'transparent' }}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', cursor: 'pointer', background: expandedCats.has(cat.label) ? 'rgba(58,137,179,0.04)' : 'transparent' }}
                     onClick={() => toggleCat(cat.label)}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ fontSize: 14 }}>{cat.icon}</span>
@@ -1189,12 +1205,12 @@ export default function Requests() {
                           <div key={item} style={{
                             display: 'flex', alignItems: 'flex-start', gap: 6, padding: '6px 8px',
                             borderRadius: 10, cursor: 'pointer', fontSize: 12,
-                            background: sel ? 'rgba(13,148,136,0.06)' : 'var(--input-bg)',
-                            border: sel ? '1px solid rgba(13,148,136,0.3)' : '1px solid transparent',
+                            background: sel ? 'rgba(58,137,179,0.06)' : 'var(--input-bg)',
+                            border: sel ? '1px solid rgba(58,137,179,0.3)' : '1px solid transparent',
                             transition: 'all 0.12s',
                           }} onClick={() => toggleItem(item)}>
                             <input type="checkbox" checked={!!sel} onChange={() => toggleItem(item)}
-                              style={{ accentColor: '#006B97', marginTop: 2, flexShrink: 0 }} />
+                              style={{ accentColor: '#126B93', marginTop: 2, flexShrink: 0 }} />
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-main)' }}>{item}</div>
                               <span style={{ fontSize: 12, padding: '1px 6px', borderRadius: 10, fontWeight: 600, color: st.color, background: st.bg, display: 'inline-block', marginTop: 1 }}>
@@ -1236,11 +1252,11 @@ export default function Requests() {
                         <input className="form-input" type="number" placeholder="Qty" min={1} value={item.qty} onChange={e => { const n = [...finDocFormItems]; n[i] = { ...n[i], qty: Math.max(1, Number(e.target.value)) }; setFinDocFormItems(n); }} style={{ flex: 0.5, fontSize: 12, padding: '4px 8px', width: 50 }} />
                         <input className="form-input" type="number" placeholder="Unit Price" min={0} step={0.01} value={item.unitPrice || ''} onChange={e => { const n = [...finDocFormItems]; n[i] = { ...n[i], unitPrice: Number(e.target.value) || 0 }; setFinDocFormItems(n); }} style={{ flex: 0.8, fontSize: 12, padding: '4px 8px' }} />
                         <span style={{ fontSize: 12, fontWeight: 600, minWidth: 50, textAlign: 'right' }}>AED {(item.qty * item.unitPrice).toFixed(2)}</span>
-                        {finDocFormItems.length > 1 && <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)', padding: '2px 6px' }} onClick={() => setFinDocFormItems(finDocFormItems.filter((_, idx) => idx !== i))}>✕</Button>}
+                        {finDocFormItems.length > 1 && <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', padding: '2px 6px' }} onClick={() => setFinDocFormItems(finDocFormItems.filter((_, idx) => idx !== i))}>✕</Button>}
                       </div>
                     ))}
                     <Button size="sm" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => setFinDocFormItems([...finDocFormItems, { description: '', qty: 1, unitPrice: 0 }])}>+ Add Item</Button>
-                    <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 13 }}>Total: AED {finDocFormItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
+                    <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 14 }}>Total: AED {finDocFormItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
                   </div>
                 </>
               )}
@@ -1371,7 +1387,7 @@ export default function Requests() {
                 <div style={{ flex: 1, minWidth: 160 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3, flexWrap: 'wrap' }}>
                     <span className="td-mono" style={{ fontSize: 12 }}>{req.id}</span>
-                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text-main)' }}>{req.title}</span>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-main)' }}>{req.title}</span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, fontWeight: 700, color: priorityColor(req.priority), padding: '1px 6px', borderRadius: 6, background: `${priorityColor(req.priority)}18` }}>
                       {req.priority}
                     </span>
@@ -1392,7 +1408,7 @@ export default function Requests() {
                   <div style={{ marginTop: 4 }}>{statusBadge(req.status)}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
-                  <Button size="sm" style={{ background: '#f0f0f0', color: 'var(--text-main)' }} onClick={() => openViewReq(req)}>👁 View</Button>
+                  <Button size="sm" style={{ background: '#f2f0ec', color: 'var(--text-main)' }} onClick={() => openViewReq(req)}>👁 View</Button>
                   {req.category === 'Letter Approval' && (req.status === 'Pending Department Approval' || req.status === 'Pending Final Approval') && (
                     <Button size="sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={() => {
                       const letterId = req.notes?.replace('LINKED_LETTER:', '');
@@ -1401,8 +1417,7 @@ export default function Requests() {
                   )}
                   {req.status === 'Pending Department Approval' && (
                     (() => {
-                      const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
-                        (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === req.targetDept);
+                      const isDeptMgr = canDeptApprove(req.targetDept) && (req.submittedBy !== currentUser?.username || currentUser?.role === 'Super Admin');
                       if (!isDeptMgr) return null;
                       const deptUsers = USERS.filter(u =>
                         DEPT_TO_MODULE[u.dept] === req.targetDept && u.role !== 'Super Admin'
@@ -1410,7 +1425,7 @@ export default function Requests() {
                       return (
                         <>
                           {req.deptHeadApproval !== 'Approved' && (
-                            <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleDeptHeadApprove(req); setViewReq(null); }}>Dept Head Approve</Button>
+                            <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleDeptHeadApprove(req); setViewReq(null); }}>Dept Head Approve</Button>
                           )}
                           <span style={{ fontSize: 12, color: 'var(--text-sub)', whiteSpace: 'nowrap' }}>Assign To *</span>
                           <select className="form-input" style={{ padding: '4px 6px', fontSize: 12, width: 130 }}
@@ -1418,22 +1433,22 @@ export default function Requests() {
                             <option value="">Select officer…</option>
                             {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
                           </select>
-                          <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleDeptApprove(req); setViewReq(null); }} disabled={!assignOfficer}>Approve & Assign</Button>
-                          <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'dept'); }}>Reject</Button>
+                          <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleDeptApprove(req); setViewReq(null); }} disabled={!assignOfficer}>Approve & Assign</Button>
+                          <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'dept'); }}>Reject</Button>
                         </>
                       );
                     })()
                   )}
                   {req.deptHeadApproval === 'Approved' && (req.managerApproval === null || req.managerApproval === 'Pending') && currentUser?.role === 'Super Admin' && (
                     <>
-                      <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleGMApprove(req); setViewReq(null); }}>GM Approve</Button>
-                      <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)' }} onClick={() => { handleGMReject(req); setViewReq(null); }}>GM Reject</Button>
+                      <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleGMApprove(req); setViewReq(null); }}>GM Approve</Button>
+                      <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)' }} onClick={() => { handleGMReject(req); setViewReq(null); }}>GM Reject</Button>
                     </>
                   )}
                   {req.status === 'Assigned' && req.assignedOfficer === currentUser?.username && (
                     <>
-                      <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleOfficerAccept(req); setViewReq(null); }}>Accept</Button>
-                      <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'officer'); }}>Reject</Button>
+                      <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleOfficerAccept(req); setViewReq(null); }}>Accept</Button>
+                      <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'officer'); }}>Reject</Button>
                     </>
                   )}
                   {req.status === 'In Progress' && req.assignedOfficer === currentUser?.username && (
@@ -1445,10 +1460,10 @@ export default function Requests() {
                           <option key={u.username} value={u.username}>{u.name}</option>
                         )}
                       </select>
-                      <Button size="sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</Button>
-                      <Button size="sm" style={{ background: '#E0EFF5', color: '#7A3B15' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</Button>
-                      <Button size="sm" style={{ background: '#E0EFF5', color: 'var(--fac-primary)' }} onClick={() => { handleMarkUnderReview(req); setViewReq(null); }}>Review</Button>
-                      <Button size="sm" style={{ background: '#E0EFF5', color: '#C2A96B' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</Button>
+                      <Button size="sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</Button>
+                      <Button size="sm" style={{ background: '#E1EEF7', color: '#7A3B13' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</Button>
+                      <Button size="sm" style={{ background: '#E1EEF7', color: 'var(--fac-primary)' }} onClick={() => { handleMarkUnderReview(req); setViewReq(null); }}>Review</Button>
+                      <Button size="sm" style={{ background: '#E1EEF7', color: '#B8AD72' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</Button>
                     </>
                   )}
                   {req.status === 'Under Review' && req.assignedOfficer === currentUser?.username && (
@@ -1460,40 +1475,40 @@ export default function Requests() {
                           <option key={u.username} value={u.username}>{u.name}</option>
                         )}
                       </select>
-                      <Button size="sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</Button>
-                      <Button size="sm" style={{ background: '#E0EFF5', color: '#7A3B15' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</Button>
-                      <Button size="sm" style={{ background: '#E0EFF5', color: '#C2A96B' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</Button>
+                      <Button size="sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => { handleSubmitForApproval(req); setViewReq(null); }} disabled={!finalApprover}>Submit for Approval</Button>
+                      <Button size="sm" style={{ background: '#E1EEF7', color: '#7A3B13' }} onClick={() => { handlePutOnHold(req); setViewReq(null); }}>Hold</Button>
+                      <Button size="sm" style={{ background: '#E1EEF7', color: '#B8AD72' }} onClick={() => { handlePendingAddApproval(req); setViewReq(null); }}>Add Approval</Button>
                     </>
                   )}
                   {req.status === 'On Hold' && req.assignedOfficer === currentUser?.username && (
-                    <Button size="sm" style={{ background: '#E0EFF5', color: 'var(--fac-primary)' }} onClick={() => { handleResume(req); setViewReq(null); }}>Resume</Button>
+                    <Button size="sm" style={{ background: '#E1EEF7', color: 'var(--fac-primary)' }} onClick={() => { handleResume(req); setViewReq(null); }}>Resume</Button>
                   )}
                   {req.status === 'Pending Additional Approval' && (currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager') && (
                     <>
-                      <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleApproveAdditional(req); setViewReq(null); }}>Approve</Button>
-                      <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'additional'); }}>Reject</Button>
+                      <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleApproveAdditional(req); setViewReq(null); }}>Approve</Button>
+                      <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'additional'); }}>Reject</Button>
                     </>
                   )}
-                  {req.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === req.submittedBy); return u ? getManager(u)?.username === currentUser?.username : false; })() && (
+                  {req.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === req.submittedBy); return u ? actingAs.some(a => getManager(u)?.username === a.username) : false; })() && (
                     <>
-                      <Button size="sm" style={{ background: '#dcfce7', color: '#2E6B4F' }} onClick={() => { handleApproveFinal(req); setViewReq(null); }}>Approve</Button>
-                      <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'final'); }}>Reject</Button>
+                      <Button size="sm" style={{ background: '#ddfce6', color: '#1F6E43' }} onClick={() => { handleApproveFinal(req); setViewReq(null); }}>Approve</Button>
+                      <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)' }} onClick={() => { openRejectModal(req, 'final'); }}>Reject</Button>
                     </>
                   )}
                   {req.status === 'Completed' && req.submittedBy === currentUser?.username && (
                     <>
                       <Button size="sm" onClick={() => { handleCloseReq(req); setViewReq(null); }}>Close</Button>
-                      <Button size="sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
+                      <Button size="sm" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
                     </>
                   )}
                   {req.status === 'Closed' && req.submittedBy === currentUser?.username && (
-                    <Button size="sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
+                    <Button size="sm" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
                   )}
                   {req.status === 'Rejected' && req.submittedBy === currentUser?.username && (
-                    <Button size="sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
+                    <Button size="sm" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(req); setViewReq(null); }}>Reopen</Button>
                   )}
                   {req.status === 'Reopened' && req.submittedBy === currentUser?.username && (
-                    <Button size="sm" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleEditRequest(req); }}>Edit</Button>
+                    <Button size="sm" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleEditRequest(req); }}>Edit</Button>
                   )}
                 </div>
               </div>
@@ -1551,14 +1566,14 @@ export default function Requests() {
                   <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Attachments</span>
                   {viewReq.attachments.map((att, i) => (
                     <div key={i} style={{ fontSize: 12, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      📎 <a href={att.data} target="_blank" rel="noopener noreferrer" style={{ color: '#006B97', textDecoration: 'underline', cursor: 'pointer' }}>{att.name}</a>
+                      📎 <a href={att.data} target="_blank" rel="noopener noreferrer" style={{ color: '#126B93', textDecoration: 'underline', cursor: 'pointer' }}>{att.name}</a>
                       <a href={att.data} download={att.name} style={{ color: 'var(--muted)', fontSize: 12, cursor: 'pointer' }}>⬇ Download</a>
                     </div>
                   ))}
                 </div>
               ) : viewReq.attachmentData ? (
                 <div style={{ marginBottom: 12, fontSize: 12, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  📎 <a href={viewReq.attachmentData} target="_blank" rel="noopener noreferrer" style={{ color: '#006B97', textDecoration: 'underline', cursor: 'pointer' }}>{viewReq.attachmentName}</a>
+                  📎 <a href={viewReq.attachmentData} target="_blank" rel="noopener noreferrer" style={{ color: '#126B93', textDecoration: 'underline', cursor: 'pointer' }}>{viewReq.attachmentName}</a>
                   <a href={viewReq.attachmentData} download={viewReq.attachmentName} style={{ color: 'var(--muted)', fontSize: 12, cursor: 'pointer' }}>⬇ Download</a>
                 </div>
               ) : viewReq.attachmentName ? (
@@ -1571,7 +1586,7 @@ export default function Requests() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>{finDocLabel} Workflow</span>
                     {lpoInfo(viewReq).lpoStatus && lpoInfo(viewReq).lpoStatus !== 'None' && (
-                      <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#dcfce7' : '#fef3c7', color: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#166534' : '#92400e', fontWeight: 600 }}>{(lpoInfo(viewReq) as any).lpoStatus}</span>
+                      <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#ddfce6' : '#fcf4c7', color: lpoInfo(viewReq).lpoStatus === 'Submitted' ? '#1F6E43' : '#914103', fontWeight: 600 }}>{(lpoInfo(viewReq) as any).lpoStatus}</span>
                     )}
                   </div>
 
@@ -1605,7 +1620,7 @@ export default function Requests() {
                   {(!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoSignedDoc && (
                     <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Signed LPO:</span>
-                      <a href={lpoInfo(viewReq).lpoSignedDoc} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: '#006B97', textDecoration: 'underline' }}>📄 {lpoInfo(viewReq).lpoSignedDocName || 'Signed LPO'}</a>
+                      <a href={lpoInfo(viewReq).lpoSignedDoc} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: '#126B93', textDecoration: 'underline' }}>📄 {lpoInfo(viewReq).lpoSignedDocName || 'Signed LPO'}</a>
                       <a href={lpoInfo(viewReq).lpoSignedDoc} download={lpoInfo(viewReq).lpoSignedDocName || 'signed_lpo.pdf'} style={{ fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>⬇ Download</a>
                     </div>
                   )}
@@ -1640,14 +1655,14 @@ export default function Requests() {
                     <div style={{ marginTop: 8, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" style={{ fontSize: 12, flex: 1, minWidth: 120 }}
                         onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setLpoFile({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} />
-                      <Button size="sm" disabled={!lpoFile} onClick={() => handleUploadSignedLpo(viewReq)} style={{ background: '#006B97', color: '#fff' }}>📤 Upload Signed {finDocLabel}</Button>
+                      <Button size="sm" disabled={!lpoFile} onClick={() => handleUploadSignedLpo(viewReq)} style={{ background: '#126B93', color: '#fff' }}>📤 Upload Signed {finDocLabel}</Button>
                     </div>
                   )}
 
                   {/* 3. Submit LPO (Finance, after upload, before invoice workflow) */}
                   {isFinance && (!lpoInfo(viewReq).invStatus || lpoInfo(viewReq).invStatus === 'None') && lpoInfo(viewReq).lpoStatus === 'Uploaded' && (
                     <div style={{ marginTop: 8 }}>
-                      <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => handleSubmitLpo(viewReq)}>📨 Submit {finDocLabel}</Button>
+                      <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => handleSubmitLpo(viewReq)}>📨 Submit {finDocLabel}</Button>
                     </div>
                   )}
 
@@ -1656,8 +1671,8 @@ export default function Requests() {
                     <div style={{ marginTop: 8 }}>
                       {!lpoInfo(viewReq).lpoDownloadedBy ? (
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                          <a href={lpoInfo(viewReq).lpoSignedDoc} download={lpoInfo(viewReq).lpoSignedDocName || 'document.pdf'} style={{ fontSize: 12, color: '#006B97', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download {finDocLabel} Document</a>
-                          <Button size="sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => handleDownloadLpo(viewReq)}> Confirm Download</Button>
+                          <a href={lpoInfo(viewReq).lpoSignedDoc} download={lpoInfo(viewReq).lpoSignedDocName || 'document.pdf'} style={{ fontSize: 12, color: '#126B93', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download {finDocLabel} Document</a>
+                          <Button size="sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => handleDownloadLpo(viewReq)}> Confirm Download</Button>
                         </div>
                       ) : (
                         <span style={{ fontSize: 12, color: 'var(--muted)' }}>LPO downloaded on {lpoInfo(viewReq).lpoDownloadedDate}</span>
@@ -1673,7 +1688,7 @@ export default function Requests() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase' }}>Supplier Invoice</span>
                     {lpoInfo(viewReq).invStatus && lpoInfo(viewReq).invStatus !== 'None' && (
-                      <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).invStatus === 'Approved' ? '#dcfce7' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#fee2e2' : '#fef3c7', color: lpoInfo(viewReq).invStatus === 'Approved' ? '#166534' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#A32A22' : '#92400e', fontWeight: 600 }}>{lpoInfo(viewReq).invStatus}</span>
+                      <span style={{ fontSize: 12, padding: '2px 8px', borderRadius: 10, background: lpoInfo(viewReq).invStatus === 'Approved' ? '#ddfce6' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#fee3de' : '#fcf4c7', color: lpoInfo(viewReq).invStatus === 'Approved' ? '#1F6E43' : lpoInfo(viewReq).invStatus === 'Rejected' ? '#A32A22' : '#914103', fontWeight: 600 }}>{lpoInfo(viewReq).invStatus}</span>
                     )}
                   </div>
 
@@ -1686,7 +1701,7 @@ export default function Requests() {
                       <div><strong>Amount:</strong> AED {(lpoInfo(viewReq).invAmount || 0).toFixed(2)}</div>
                       {lpoInfo(viewReq).invDoc && (
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, color: '#006B97', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => setPreviewDoc({ src: lpoInfo(viewReq).invDoc, name: lpoInfo(viewReq).invDocName || 'Invoice' })}>📄 {lpoInfo(viewReq).invDocName || 'Invoice Document'}</span>
+                          <span style={{ fontSize: 12, color: '#126B93', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => setPreviewDoc({ src: lpoInfo(viewReq).invDoc, name: lpoInfo(viewReq).invDocName || 'Invoice' })}>📄 {lpoInfo(viewReq).invDocName || 'Invoice Document'}</span>
                           <Button size="sm" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => setPreviewDoc({ src: lpoInfo(viewReq).invDoc, name: lpoInfo(viewReq).invDocName || 'Invoice' })}>🔍 Preview</Button>
                           <a href={lpoInfo(viewReq).invDoc} download={lpoInfo(viewReq).invDocName || 'invoice.pdf'} style={{ fontSize: 12, color: 'var(--muted)', cursor: 'pointer' }}>⬇ Download</a>
                         </div>
@@ -1709,7 +1724,7 @@ export default function Requests() {
 
                   {/* Rejection reason */}
                   {lpoInfo(viewReq).invStatus === 'Rejected' && lpoInfo(viewReq).invRejectReason && (
-                    <div style={{ marginTop: 4, fontSize: 12, color: 'var(--fac-danger)', background: '#fee2e2', padding: '4px 8px', borderRadius: 6 }}>
+                    <div style={{ marginTop: 4, fontSize: 12, color: 'var(--fac-danger)', background: '#fee3de', padding: '4px 8px', borderRadius: 6 }}>
                       Rejected: {lpoInfo(viewReq).invRejectReason} {lpoInfo(viewReq).invRejectedBy && `by ${lpoInfo(viewReq).invRejectedBy}`}
                     </div>
                   )}
@@ -1718,7 +1733,7 @@ export default function Requests() {
                   {currentUser && currentUser.username === viewReq.submittedBy && (!lpoInfo(viewReq).invNumber || lpoInfo(viewReq).invStatus === 'Rejected') && (
                     <div style={{ marginTop: 8 }}>
                       {!showInvoiceForm ? (
-                        <Button size="sm" style={{ background: '#7A3B15', color: '#fff' }} onClick={() => setShowInvoiceForm(true)}>📄 Upload Supplier Invoice</Button>
+                        <Button size="sm" style={{ background: '#7A3B13', color: '#fff' }} onClick={() => setShowInvoiceForm(true)}>📄 Upload Supplier Invoice</Button>
                       ) : (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
                           <div style={{ fontSize: 12, color: 'var(--text-sub)', display: 'flex', gap: 4, alignItems: 'center' }}><span>Invoice #:</span><strong>{autoInvNumber()}</strong></div>
@@ -1726,7 +1741,7 @@ export default function Requests() {
                           <input className="form-input" type="number" placeholder="Invoice Amount *" value={invAmount || ''} onChange={e => setInvAmount(Number(e.target.value))} style={{ padding: '4px 8px', fontSize: 12 }} />
                           <input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e => { const f = e.target.files?.[0]; if (f) { const reader = new FileReader(); reader.onload = () => setInvDoc({ name: f.name, data: reader.result as string }); reader.readAsDataURL(f); } }} style={{ fontSize: 12 }} />
                           <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
-                            <Button size="sm" style={{ background: '#006B97', color: '#fff' }} onClick={() => handleUploadInvoice(viewReq)} disabled={!invAmount || !invDoc}>💾 Save Invoice</Button>
+                            <Button size="sm" style={{ background: '#126B93', color: '#fff' }} onClick={() => handleUploadInvoice(viewReq)} disabled={!invAmount || !invDoc}>💾 Save Invoice</Button>
                             <Button size="sm" onClick={() => setShowInvoiceForm(false)}>Cancel</Button>
                           </div>
                         </div>
@@ -1737,7 +1752,7 @@ export default function Requests() {
                   {/* 2. Submit Invoice (Requester, after invoice uploaded) */}
                   {currentUser && currentUser.username === viewReq.submittedBy && lpoInfo(viewReq).invNumber && lpoInfo(viewReq).invStatus === 'Not Submitted' && (
                     <div style={{ marginTop: 8 }}>
-                      <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => handleSubmitInvoice(viewReq)}>📨 Submit Invoice to Finance</Button>
+                      <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => handleSubmitInvoice(viewReq)}>📨 Submit Invoice to Finance</Button>
                     </div>
                   )}
 
@@ -1751,7 +1766,7 @@ export default function Requests() {
                     <div style={{ marginTop: 8, fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <textarea className="form-input" rows={2} placeholder="Review comment (required for rejection)…" value={invReviewComment} onChange={e => setInvReviewComment(e.target.value)} style={{ fontSize: 12, padding: '4px 8px' }} />
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <Button size="sm" style={{ background: '#2E6B4F', color: '#fff' }} onClick={() => handleApproveInvoice(viewReq)}> Approve Invoice</Button>
+                        <Button size="sm" style={{ background: '#1F6E43', color: '#fff' }} onClick={() => handleApproveInvoice(viewReq)}> Approve Invoice</Button>
                         <Button size="sm" style={{ background: 'var(--fac-danger)', color: '#fff' }} onClick={() => handleRejectInvoice(viewReq)} disabled={!invReviewComment.trim()}>❌ Reject Invoice</Button>
                         <Button size="sm" onClick={() => setShowInvReview(false)}>Cancel</Button>
                       </div>
@@ -1759,8 +1774,8 @@ export default function Requests() {
                   )}
                   {/* Payment Transfer (Finance, visible after invoice is Approved) */}
                   {isFinance && lpoInfo(viewReq).invStatus === 'Approved' && (
-                    <div style={{ marginTop: 10, padding: '8px 10px', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bbf7d0' }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#166534', marginBottom: 6 }}> Next: Mark Payment as Transferred</div>
+                    <div style={{ marginTop: 10, padding: '8px 10px', background: '#f0fdf4', borderRadius: 6, border: '1px solid #bcf7cf' }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#1F6E43', marginBottom: 6 }}> Next: Mark Payment as Transferred</div>
                       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
                         <input className="form-input" placeholder="Enter Payment Reference *" value={paymentRef} onChange={e => setPaymentRef(e.target.value)} style={{ flex: 1, padding: '6px 8px', fontSize: 12 }} />
                         <Button size="sm" style={{ background: 'var(--fac-primary)', color: '#fff', whiteSpace: 'nowrap' }} onClick={() => handleMarkPaymentTransferred(viewReq)} disabled={!paymentRef.trim()}>💰 Transfer Payment</Button>
@@ -1777,7 +1792,7 @@ export default function Requests() {
                   <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto' }}>
                     {viewReq.history.map((h, i) => (
                       <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 8px', background: 'var(--input-bg)', borderRadius: 6, fontSize: 12 }}>
-                        <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#006B97', marginTop: 4, flexShrink: 0 }} />
+                        <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#126B93', marginTop: 4, flexShrink: 0 }} />
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{h.action}{h.details ? <span style={{ fontWeight: 400, color: 'var(--text-sub)' }}> — {h.details}</span> : ''}</div>
                           <div style={{ color: 'var(--muted)', fontSize: 12 }}>{h.userName} · {h.date}</div>
@@ -1787,6 +1802,12 @@ export default function Requests() {
                   </div>
                 </div>
               )}
+
+              {/* Field-level changes (B4b): opened on demand */}
+              <details style={{ marginBottom: 14 }}>
+                <summary style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', cursor: 'pointer' }}>Changes to this request</summary>
+                <div style={{ marginTop: 8 }}><ChangeHistory entity="requests" recordId={viewReq.id} /></div>
+              </details>
 
               {/* Comments */}
               <div style={{ marginBottom: 12 }}>
@@ -1814,7 +1835,7 @@ export default function Requests() {
                   onChange={e => setActionNote(e.target.value)} style={{ flex: 1 }} />
                 <input type="file" id="actionFileInput" style={{ display: 'none' }}
                   onChange={e => { const f = e.target.files?.[0]; setActionFile(f?.name || ''); e.target.value = ''; }} />
-                <Button size="sm" style={{ background: '#E0EFF5', color: 'var(--fac-primary)' }} onClick={() => document.getElementById('actionFileInput')?.click()}>
+                <Button size="sm" style={{ background: '#E1EEF7', color: 'var(--fac-primary)' }} onClick={() => document.getElementById('actionFileInput')?.click()}>
                   📎 {actionFile ? 'Change File' : 'Attach File'}
                 </Button>
                 {actionFile && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{actionFile}</span>}
@@ -1829,7 +1850,7 @@ export default function Requests() {
                   </div>
                   <input type="range" min={0} max={100} value={viewReq.progress || 0}
                     onChange={e => handleUpdateProgress(viewReq, Number(e.target.value))}
-                    style={{ width: '100%', accentColor: '#006B97' }} />
+                    style={{ width: '100%', accentColor: '#126B93' }} />
                 </div>
               )}
 
@@ -1841,7 +1862,7 @@ export default function Requests() {
                     <option value="">Select department…</option>
                     {Object.keys(DEPT_MAP).filter(id => id !== viewReq.targetDept).map(id => <option key={id} value={id}>{DEPT_MAP[id]}</option>)}
                   </select>
-                  <Button size="sm" style={{ background: '#E0EFF5', color: 'var(--fac-primary)' }} onClick={() => { handleTransferDept(viewReq); setViewReq(null); }} disabled={!transferDept}>Transfer</Button>
+                  <Button size="sm" style={{ background: '#E1EEF7', color: 'var(--fac-primary)' }} onClick={() => { handleTransferDept(viewReq); setViewReq(null); }} disabled={!transferDept}>Transfer</Button>
                 </div>
               )}
 
@@ -1851,8 +1872,9 @@ export default function Requests() {
                 let ll: any = null;
                 if (letterId) { try { const all = JSON.parse(localStorage.getItem('adv_letters') || '[]'); ll = all.find((a: any) => a.id === letterId); } catch {} }
                 if (!ll || (ll.isConfidential && !canViewConfidential(currentUser?.role))) return <div style={{ marginBottom: 14, padding: 12, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, fontSize: 12, color: 'var(--muted)' }}>📄 Letter preview not available (ID: {letterId})</div>;
-                const dp = { enRef: { top: 155, left: 30, width: 200 }, enDate: { top: 180, left: 30, width: 140 }, arRef: { top: 155, right: 30, width: 200 }, arDate: { top: 180, right: 30, width: 200 }, body: { top: 260, left: 30, right: 30, width: 500, height: 300 } };
-                const fp: Record<string, any> = (() => { try { const s = JSON.parse(localStorage.getItem('adv_field_pos') || 'null'); if (s) { for (const k of Object.keys(dp)) { if (!(k in s)) s[k] = dp[k as keyof typeof dp]; } return s; } return dp; } catch { return dp; } })();
+                /* Same defaults and same saved layout as the letter editor (adv_field_pos). */
+                const dp = { enRef: { top: 188, left: 140, width: 200 }, enDate: { top: 233, left: 140, width: 140 }, arRef: { top: 188, right: 170, width: 200 }, arDate: { top: 233, right: 170, width: 200 }, body: { top: 260, left: 30, right: 30 } };
+                const fp: Record<string, any> = (() => { try { const s = JSON.parse(localStorage.getItem('adv_field_pos') || 'null')?.pos; return s ? { ...dp, ...s } : dp; } catch { return dp; } })();
                 const isArabic = !!ll.arRef || !!ll.arDate;
                 const scale = 0.65;
                 const s = (v: number) => Math.round(v * scale);
@@ -1913,7 +1935,7 @@ export default function Requests() {
                     `}
                     <div class="field field-body" dir="${isArabic ? 'rtl' : 'ltr'}" style="top:${px2mm(fp.body.top)}mm;left:${px2mm(fp.body.left)}mm;${fp.body.width ? `width:${px2mm(fp.body.width)}mm` : `right:${px2mm(fp.body.right || 30)}mm`};text-align:${isArabic ? 'right' : 'left'};font-family:${isArabic ? "'Noto Naskh Arabic','Traditional Arabic','Times New Roman',serif" : "'Times New Roman',serif'"};overflow:hidden">
                     ${ll.body || ll.description || ''}
-                    ${ll.signatures?.length ? `<div style="margin-top:4mm">${ll.signatures.filter((s: any) => s.dataUrl).map((s: any) => `<div style="display:inline-block;text-align:center;margin:5px 10px"><img src="${s.dataUrl}" style="height:40px;display:block;margin:0 auto"/><div style="font-size:9px;color:#888">${s.userName}<br/>${s.userRole}</div></div>`).join('')}</div>` : ''}
+                    ${ll.signatures?.length ? `<div style="margin-top:4mm">${ll.signatures.filter((s: any) => s.dataUrl).map((s: any) => `<div style="display:inline-block;text-align:center;margin:5px 10px"><img src="${s.dataUrl}" style="height:40px;display:block;margin:0 auto"/><div style="font-size:12px;color:#888">${s.userName}<br/>${s.userRole}</div></div>`).join('')}</div>` : ''}
                     </div>
                     </div></body></html>`;
                     const blob = new Blob([html], { type: 'text/html' });
@@ -1930,7 +1952,7 @@ export default function Requests() {
                     <span>📄 Official Letter — {ll.letterNo || 'Untitled'}</span>
                     <div style={{ display: 'flex', gap: 6 }}>
                       <Button size="sm" style={{ background: 'var(--fac-primary)', color: '#fff' }} onClick={openFullLetter}>🖨 Print Preview</Button>
-                      <Button size="sm" style={{ background: '#374151', color: '#fff' }} onClick={downloadLetter}>📥 Download</Button>
+                      <Button size="sm" style={{ background: '#31434E', color: '#fff' }} onClick={downloadLetter}>📥 Download</Button>
                     </div>
                   </div>
                   <div style={{ padding: '16px 24px', fontFamily: "'Times New Roman',serif", fontSize: 12, lineHeight: 1.6, color: '#222', overflow: 'auto' }}>
@@ -1962,9 +1984,9 @@ export default function Requests() {
                     )}
                     {canReviewOfficialLetter(ll, currentUser) && (
                       <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <Button variant="primary" style={{ background: '#2E6B4F', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) approveLinkedLetter(viewReq); }}>✓ Approve</Button>
+                        <Button variant="primary" style={{ background: '#1F6E43', padding: '8px 24px' }} onClick={() => { if (confirm('Approve this letter?')) approveLinkedLetter(viewReq); }}>✓ Approve</Button>
                         <Button variant="danger" style={{ padding: '8px 24px' }} onClick={() => { const r = window.prompt('Reason for rejection (required):'); if (r) rejectLinkedLetter(viewReq, r); }}>✕ Reject</Button>
-                        <Button variant="primary" style={{ background: '#7A3B15', padding: '8px 24px' }} onClick={() => { const c = window.prompt('Comments for changes (required):'); if (c) requestLetterChanges(viewReq, c); }}>↩ Request Changes</Button>
+                        <Button variant="primary" style={{ background: '#7A3B13', padding: '8px 24px' }} onClick={() => { const c = window.prompt('Comments for changes (required):'); if (c) requestLetterChanges(viewReq, c); }}>↩ Request Changes</Button>
                       </div>
                     )}
                     {ll.status === 'Pending Manager Approval' && !canReviewOfficialLetter(ll, currentUser) && (
@@ -1982,8 +2004,7 @@ export default function Requests() {
               <div className="form-actions">
                 {viewReq.category !== 'Letter Approval' && viewReq.status === 'Pending Department Approval' && (
                   (() => {
-                    const isDeptMgr = (currentUser?.role === 'Manager' || currentUser?.role === 'Super Admin') &&
-                      (currentUser?.role === 'Super Admin' || DEPT_TO_MODULE[currentUser?.dept || ''] === viewReq.targetDept);
+                    const isDeptMgr = canDeptApprove(viewReq.targetDept) && (viewReq.submittedBy !== currentUser?.username || currentUser?.role === 'Super Admin');
                     if (!isDeptMgr) return null;
                     const deptUsers = USERS.filter(u =>
                       DEPT_TO_MODULE[u.dept] === viewReq.targetDept && u.role !== 'Super Admin'
@@ -1991,14 +2012,14 @@ export default function Requests() {
                     return (
                       <>
                         {viewReq.deptHeadApproval !== 'Approved' && (
-                          <Button variant="primary" style={{ background: '#006B97' }} onClick={() => { handleDeptHeadApprove(viewReq); setViewReq(null); }}> Dept Head Approve</Button>
+                          <Button variant="primary" style={{ background: '#126B93' }} onClick={() => { handleDeptHeadApprove(viewReq); setViewReq(null); }}> Dept Head Approve</Button>
                         )}
                         <span style={{ fontSize: 12, color: 'var(--text-sub)', fontWeight: 600 }}>Assign To *</span>
                         <select className="form-input" value={assignOfficer} onChange={e => setAssignOfficer(e.target.value)} style={{ flex: 1, padding: '8px', fontSize: 12 }}>
                           <option value="">Select officer…</option>
                           {deptUsers.map(u => <option key={u.username} value={u.username}>{u.name}</option>)}
                         </select>
-                        <Button variant="primary" style={{ background: '#2E6B4F' }} onClick={() => { handleDeptApprove(viewReq); setViewReq(null); }} disabled={!assignOfficer}> Approve & Assign</Button>
+                        <Button variant="primary" style={{ background: '#1F6E43' }} onClick={() => { handleDeptApprove(viewReq); setViewReq(null); }} disabled={!assignOfficer}> Approve & Assign</Button>
                         <Button variant="danger" onClick={() => { openRejectModal(viewReq, 'dept'); }}>❌ Reject</Button>
                       </>
                     );
@@ -2006,13 +2027,13 @@ export default function Requests() {
                 )}
                 {viewReq.deptHeadApproval === 'Approved' && (viewReq.managerApproval === null || viewReq.managerApproval === 'Pending') && currentUser?.role === 'Super Admin' && (
                   <>
-                    <Button variant="primary" style={{ background: '#006B97' }} onClick={() => { handleGMApprove(viewReq); setViewReq(null); }}> GM Approve</Button>
+                    <Button variant="primary" style={{ background: '#126B93' }} onClick={() => { handleGMApprove(viewReq); setViewReq(null); }}> GM Approve</Button>
                     <Button variant="danger" onClick={() => { handleGMReject(viewReq); setViewReq(null); }}>❌ GM Reject</Button>
                   </>
                 )}
                 {viewReq.status === 'Assigned' && viewReq.assignedOfficer === currentUser?.username && (
                   <>
-                    <Button variant="primary" style={{ background: '#2E6B4F' }} onClick={() => { handleOfficerAccept(viewReq); setViewReq(null); }}> Accept</Button>
+                    <Button variant="primary" style={{ background: '#1F6E43' }} onClick={() => { handleOfficerAccept(viewReq); setViewReq(null); }}> Accept</Button>
                     <Button variant="danger" onClick={() => { openRejectModal(viewReq, 'officer'); }}>❌ Reject</Button>
                   </>
                 )}
@@ -2026,10 +2047,10 @@ export default function Requests() {
                         )}
                       </select>
                     </div>
-                    <Button variant="primary" style={{ background: '#006B97' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</Button>
-                    <Button variant="primary" style={{ background: '#7A3B15' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</Button>
+                    <Button variant="primary" style={{ background: '#126B93' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</Button>
+                    <Button variant="primary" style={{ background: '#7A3B13' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</Button>
                     <Button variant="primary" style={{ background: 'var(--fac-primary)' }} onClick={() => { handleMarkUnderReview(viewReq); setViewReq(null); }}>🔍 Review</Button>
-                    <Button variant="primary" style={{ background: '#C2A96B' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</Button>
+                    <Button variant="primary" style={{ background: '#B8AD72' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</Button>
                   </>
                 )}
                 {viewReq.status === 'Under Review' && viewReq.assignedOfficer === currentUser?.username && (
@@ -2042,23 +2063,23 @@ export default function Requests() {
                         )}
                       </select>
                     </div>
-                    <Button variant="primary" style={{ background: '#006B97' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</Button>
-                    <Button variant="primary" style={{ background: '#7A3B15' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</Button>
-                    <Button variant="primary" style={{ background: '#C2A96B' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</Button>
+                    <Button variant="primary" style={{ background: '#126B93' }} onClick={() => { handleSubmitForApproval(viewReq); setViewReq(null); }} disabled={!finalApprover}>📨 Submit for Approval</Button>
+                    <Button variant="primary" style={{ background: '#7A3B13' }} onClick={() => { handlePutOnHold(viewReq); setViewReq(null); }}>⏸ Hold</Button>
+                    <Button variant="primary" style={{ background: '#B8AD72' }} onClick={() => { handlePendingAddApproval(viewReq); setViewReq(null); }}>➕ Add Approval</Button>
                   </>
                 )}
                 {viewReq.status === 'On Hold' && viewReq.assignedOfficer === currentUser?.username && (
-                  <Button variant="primary" style={{ background: '#006B97' }} onClick={() => { handleResume(viewReq); setViewReq(null); }}>▶ Resume</Button>
+                  <Button variant="primary" style={{ background: '#126B93' }} onClick={() => { handleResume(viewReq); setViewReq(null); }}>▶ Resume</Button>
                 )}
                 {viewReq.status === 'Pending Additional Approval' && (currentUser?.role === 'Super Admin' || currentUser?.role === 'Manager') && (
                   <>
-                    <Button variant="primary" style={{ background: '#2E6B4F' }} onClick={() => { handleApproveAdditional(viewReq); setViewReq(null); }}> Approve</Button>
+                    <Button variant="primary" style={{ background: '#1F6E43' }} onClick={() => { handleApproveAdditional(viewReq); setViewReq(null); }}> Approve</Button>
                     <Button variant="danger" onClick={() => { openRejectModal(viewReq, 'additional'); }}>❌ Reject</Button>
                   </>
                 )}
-                {viewReq.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === viewReq.submittedBy); return u ? getManager(u)?.username === currentUser?.username : false; })() && (
+                {viewReq.status === 'Pending Final Approval' && (() => { const u = USERS.find(x => x.username === viewReq.submittedBy); return u ? actingAs.some(a => getManager(u)?.username === a.username) : false; })() && (
                   <>
-                    <Button variant="primary" style={{ background: '#2E6B4F' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}> Approve</Button>
+                    <Button variant="primary" style={{ background: '#1F6E43' }} onClick={() => { handleApproveFinal(viewReq); setViewReq(null); }}> Approve</Button>
                     <Button variant="danger" onClick={() => { openRejectModal(viewReq, 'final'); }}>❌ Reject</Button>
                   </>
                 )}
@@ -2071,22 +2092,22 @@ export default function Requests() {
                 )}
                 {viewReq.status === 'Completed' && viewReq.submittedBy === currentUser?.username && (
                   <>
-                    <Button variant="primary" style={{ background: '#C2A96B' }} onClick={() => { handleCloseReq(viewReq); setViewReq(null); }}>🔒 Close Request</Button>
-                    <Button variant="primary" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
+                    <Button variant="primary" style={{ background: '#B8AD72' }} onClick={() => { handleCloseReq(viewReq); setViewReq(null); }}>🔒 Close Request</Button>
+                    <Button variant="primary" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
                   </>
                 )}
                 {viewReq.status === 'Closed' && viewReq.submittedBy === currentUser?.username && (
-                  <Button variant="primary" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
+                  <Button variant="primary" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
                 )}
                 {viewReq.status === 'Rejected' && viewReq.submittedBy === currentUser?.username && (
-                  <Button variant="primary" style={{ background: '#fef3c7', color: '#7A3B15' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
+                  <Button variant="primary" style={{ background: '#fcf4c7', color: '#7A3B13' }} onClick={() => { handleReopen(viewReq); setViewReq(null); }}>🔄 Reopen</Button>
                 )}
                 {viewReq.status === 'Reopened' && viewReq.submittedBy === currentUser?.username && !editMode && (
-                  <Button variant="primary" style={{ background: '#006B97' }} onClick={() => handleEditRequest(viewReq)}>✏️ Edit</Button>
+                  <Button variant="primary" style={{ background: '#126B93' }} onClick={() => handleEditRequest(viewReq)}>✏️ Edit</Button>
                 )}
                 {editMode && (
                   <>
-                    <Button variant="primary" style={{ background: '#2E6B4F' }} onClick={() => { handleSaveEdit(viewReq); setViewReq(null); }}>💾 Save</Button>
+                    <Button variant="primary" style={{ background: '#1F6E43' }} onClick={() => { handleSaveEdit(viewReq); setViewReq(null); }}>💾 Save</Button>
                     <Button variant="secondary" onClick={() => setEditMode(false)}>Cancel</Button>
                   </>
                 )}
@@ -2097,7 +2118,7 @@ export default function Requests() {
                       <option value="">Change status…</option>
                       {STATUS_FLOW.filter(s => s !== viewReq.status).map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
-                    <Button size="sm" style={{ background: '#E0EFF5', color: 'var(--fac-primary)' }} onClick={() => handleStatusOverride(viewReq)} disabled={!statusUpdate}>Apply</Button>
+                    <Button size="sm" style={{ background: '#E1EEF7', color: 'var(--fac-primary)' }} onClick={() => handleStatusOverride(viewReq)} disabled={!statusUpdate}>Apply</Button>
                   </div>
                 )}
                 <Button variant="secondary" onClick={() => { setEditMode(false); setViewReq(null); }}>Close</Button>
@@ -2118,14 +2139,14 @@ export default function Requests() {
           {/* Summary Cards */}
           <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', marginBottom: 14 }}>
             {[
-              { label: 'Total LPOs', value: (finSummary as any).totalLpos ?? finLpos.fromReqs.length + finLpos.fromLegacy.length, icon: '📋', color: '#006B97' },
+              { label: 'Total LPOs', value: (finSummary as any).totalLpos ?? finLpos.fromReqs.length + finLpos.fromLegacy.length, icon: '📋', color: '#126B93' },
               { label: 'Total LPO Value', value: `AED ${((finSummary as any).totalLpoValue || 0).toFixed(2)}`, icon: '💰', color: '#005172' },
-              { label: 'Approved Invoices', value: (finSummary as any).totalApprovedInvoices || 0, icon: '✅', color: '#2E6B4F' },
+              { label: 'Approved Invoices', value: (finSummary as any).totalApprovedInvoices || 0, icon: '✅', color: '#1F6E43' },
               { label: 'Rejected Invoices', value: (finSummary as any).totalRejectedInvoices || 0, icon: '❌', color: '#A32A22' },
-              { label: 'Pending Approvals', value: (finSummary as any).pendingInvoiceApprovals || 0, icon: '⏳', color: '#C2A96B' },
-              { label: 'Total Invoice Value', value: `AED ${((finSummary as any).totalInvoiceValue || 0).toFixed(2)}`, icon: '📄', color: '#7A3B15' },
+              { label: 'Pending Approvals', value: (finSummary as any).pendingInvoiceApprovals || 0, icon: '⏳', color: '#B8AD72' },
+              { label: 'Total Invoice Value', value: `AED ${((finSummary as any).totalInvoiceValue || 0).toFixed(2)}`, icon: '📄', color: '#7A3B13' },
               { label: 'Pending Payments', value: (finSummary as any).pendingPayments || 0, icon: '⏳', color: '#A32A22' },
-              { label: 'Amount Paid', value: `AED ${((finSummary as any).totalAmountPaid || 0).toFixed(2)}`, icon: '✅', color: '#2E6B4F' },
+              { label: 'Amount Paid', value: `AED ${((finSummary as any).totalAmountPaid || 0).toFixed(2)}`, icon: '✅', color: '#1F6E43' },
               { label: 'Outstanding', value: `AED ${((finSummary as any).outstandingPaymentAmount || 0).toFixed(2)}`, icon: '🔴', color: '#A32A22' },
               { label: 'Completed Payments', value: (finSummary as any).completedPayments || 0, icon: '🏁', color: '#0A3E56' },
             ].map((stat, idx) => (
@@ -2157,7 +2178,7 @@ export default function Requests() {
                     return (
                       <tr key={r.id} style={{ cursor: 'pointer' }} onClick={() => { setTab('mine'); setViewReq(r); }}>
                         <td style={{ padding: '6px 8px', fontWeight: 600 }}>{info.lpoNumber || '—'}</td>
-                        <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 12, padding: '2px 6px', borderRadius: 10, fontWeight: 600, background: docType === 'LPO' ? '#e0f2fe' : docType === 'Purchase' ? '#fef3c7' : docType === 'Payment' ? '#dcfce7' : docType === 'Budget' ? '#f3e8ff' : docType === 'Invoice' ? '#fee2e2' : '#f0f0f0', color: docType === 'LPO' ? '#0369a1' : docType === 'Purchase' ? '#92400e' : docType === 'Payment' ? '#166534' : docType === 'Budget' ? '#7c3aed' : docType === 'Invoice' ? '#A32A22' : '#666' }}>{docType}</span></td>
+                        <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 12, padding: '2px 6px', borderRadius: 10, fontWeight: 600, background: docType === 'LPO' ? '#e0f2fe' : docType === 'Purchase' ? '#fcf4c7' : docType === 'Payment' ? '#ddfce6' : docType === 'Budget' ? '#fee8dd' : docType === 'Invoice' ? '#fee3de' : '#f2f0ec', color: docType === 'LPO' ? '#126b93' : docType === 'Purchase' ? '#914103' : docType === 'Payment' ? '#1F6E43' : docType === 'Budget' ? '#005172' : docType === 'Invoice' ? '#A32A22' : '#666' }}>{docType}</span></td>
                         <td style={{ padding: '6px 8px', fontSize: 12, color: 'var(--muted)' }}>{r.id}</td>
                         <td style={{ padding: '6px 8px', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</td>
                         <td style={{ padding: '6px 8px' }}>{info.lpoSupplier || '—'}</td>
@@ -2169,7 +2190,7 @@ export default function Requests() {
                           {info.invNumber ? <span><div style={{ fontWeight: 600 }}>{info.invNumber}</div><div style={{ fontSize: 12, color: 'var(--muted)' }}>AED {(info.invAmount || 0).toFixed(2)}</div></span> : '—'}
                         </td>
                         <td style={{ padding: '6px 8px' }}>
-                          <span style={{ color: payStatus === 'Paid' ? '#166534' : payStatus === 'Pending' ? '#C2A96B' : 'var(--muted)', fontWeight: payStatus === 'Paid' ? 600 : 400 }}>{payStatus}</span>
+                          <span style={{ color: payStatus === 'Paid' ? '#1F6E43' : payStatus === 'Pending' ? '#B8AD72' : 'var(--muted)', fontWeight: payStatus === 'Paid' ? 600 : 400 }}>{payStatus}</span>
                         </td>
                         <td style={{ padding: '6px 8px' }}>{statusBadge(r.status)}</td>
                       </tr>
@@ -2178,7 +2199,7 @@ export default function Requests() {
                   {finLpos.fromLegacy.map((l: any) => (
                     <tr key={l.id} style={{ color: 'var(--text-sub)', fontStyle: 'italic' }}>
                       <td style={{ padding: '6px 8px' }}>{l.id}</td>
-                      <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 12, padding: '2px 6px', borderRadius: 10, background: '#e0f2fe', color: '#0369a1', fontWeight: 600 }}>{l.category || 'LPO'}</span></td>
+                      <td style={{ padding: '6px 8px' }}><span style={{ fontSize: 12, padding: '2px 6px', borderRadius: 10, background: '#e0f2fe', color: '#126b93', fontWeight: 600 }}>{l.category || 'LPO'}</span></td>
                       <td style={{ padding: '6px 8px', fontSize: 12 }}>—</td>
                       <td style={{ padding: '6px 8px', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.description}</td>
                       <td style={{ padding: '6px 8px' }}>{l.supplier}</td>
@@ -2269,11 +2290,11 @@ export default function Requests() {
 
       {tab === 'calendar' && (
         <CalendarView moduleName="Requests" lsKey="req_calendar" eventTypes={[
-          { type: 'Submission', color: '#006B97', icon: '' },
+          { type: 'Submission', color: '#126B93', icon: '' },
           { type: 'Approval', color: '#A85622', icon: '' },
-          { type: 'Deadline', color: '#C53030', icon: '⏰' },
+          { type: 'Deadline', color: '#C4332A', icon: '⏰' },
           { type: 'Meeting', color: '#005172', icon: '' },
-          { type: 'Review', color: '#7A3B15', icon: '' },
+          { type: 'Review', color: '#7A3B13', icon: '' },
         ]} />
       )}
 
@@ -2318,7 +2339,7 @@ export default function Requests() {
               <div className="form-title">📄 {previewDoc.name}</div>
               <button className="form-close" onClick={() => setPreviewDoc(null)}>✕</button>
             </div>
-            <div style={{ flex: 1, overflow: 'auto', padding: 12, display: 'flex', justifyContent: 'center', background: '#f5f5f5' }}>
+            <div style={{ flex: 1, overflow: 'auto', padding: 12, display: 'flex', justifyContent: 'center', background: '#f7f5f1' }}>
               {previewDoc.src.startsWith('data:image/') ? (
                 <img src={previewDoc.src} alt={previewDoc.name} style={{ maxWidth: '100%', maxHeight: '80vh', objectFit: 'contain', borderRadius: 6 }} />
               ) : (
@@ -2326,7 +2347,7 @@ export default function Requests() {
               )}
             </div>
             <div style={{ padding: '8px 12px', display: 'flex', gap: 6, justifyContent: 'flex-end', borderTop: '1px solid var(--border)' }}>
-              <a href={previewDoc.src} download={previewDoc.name} style={{ fontSize: 12, color: '#006B97', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download</a>
+              <a href={previewDoc.src} download={previewDoc.name} style={{ fontSize: 12, color: '#126B93', textDecoration: 'underline', cursor: 'pointer' }}>⬇ Download</a>
               <Button size="sm" onClick={() => setPreviewDoc(null)}>Close</Button>
             </div>
           </div>
@@ -2359,11 +2380,11 @@ export default function Requests() {
                     <input className="form-input" type="number" placeholder="Qty" min={1} value={item.qty} onChange={e => { const n = [...lpoItems]; n[i] = { ...n[i], qty: Math.max(1, Number(e.target.value)) }; setLpoItems(n); }} style={{ flex: 0.5, fontSize: 12, padding: '4px 8px', width: 50 }} />
                     <input className="form-input" type="number" placeholder="Unit Price" min={0} step={0.01} value={item.unitPrice || ''} onChange={e => { const n = [...lpoItems]; n[i] = { ...n[i], unitPrice: Number(e.target.value) || 0 }; setLpoItems(n); }} style={{ flex: 0.8, fontSize: 12, padding: '4px 8px' }} />
                     <span style={{ fontSize: 12, fontWeight: 600, minWidth: 50, textAlign: 'right' }}>AED {(item.qty * item.unitPrice).toFixed(2)}</span>
-                    {lpoItems.length > 1 && <Button size="sm" style={{ background: '#fee2e2', color: 'var(--fac-danger)', padding: '2px 6px' }} onClick={() => setLpoItems(lpoItems.filter((_, idx) => idx !== i))}>✕</Button>}
+                    {lpoItems.length > 1 && <Button size="sm" style={{ background: '#fee3de', color: 'var(--fac-danger)', padding: '2px 6px' }} onClick={() => setLpoItems(lpoItems.filter((_, idx) => idx !== i))}>✕</Button>}
                   </div>
                 ))}
                 <Button size="sm" style={{ fontSize: 12, padding: '2px 8px' }} onClick={() => setLpoItems([...lpoItems, { description: '', qty: 1, unitPrice: 0 }])}>+ Add Item</Button>
-                <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 13 }}>Total: AED {lpoItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
+                <div style={{ marginTop: 6, fontWeight: 700, textAlign: 'right', fontSize: 14 }}>Total: AED {lpoItems.reduce((s, i) => s + (i.qty * i.unitPrice), 0).toFixed(2)}</div>
               </div>
 
               <div className="form-group">

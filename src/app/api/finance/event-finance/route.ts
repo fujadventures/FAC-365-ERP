@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { pickApprover } from '@/lib/approval-engine';
 import { randomUUID } from 'node:crypto';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { inDepartment } from '@/lib/access-policy';
@@ -368,15 +369,19 @@ export async function POST(req: NextRequest) {
   /* Finance *department* accounts perform the money actions. An organisation
      administrator is deliberately not one of them: technical administration is
      not authority to commit, disburse, verify or close public money. */
-  const financeActor = inDepartment(user, 'Finance', 'Accounting');
-  const allowed = coordinatorAction ? coordinatesEvent(actor, event)
-    : action === 'submitBill' || action === 'requestLpo' ? ((isFinanceStaff(user) && financeActor) || coordinatesEvent(actor, event))
-    : action === 'allocate' ? isBudgetOfficer(actor)
-    : action === 'verify' ? isFinanceManager(actor)
-    : action === 'approve' || action === 'releaseAllocation' || action === 'returnAllocation' ? isMainManager(actor)
-    : action === 'rejectAdvance' ? isFinanceManager(actor) || isMainManager(actor)
-    : action === 'closeEvent' ? isFinanceManager(actor)
-    : financeActor;
+  const allowedFor = (a: typeof actor) => coordinatorAction ? coordinatesEvent(a, event)
+    : action === 'submitBill' || action === 'requestLpo' ? ((isFinanceStaff(a) && inDepartment(a, 'Finance', 'Accounting')) || coordinatesEvent(a, event))
+    : action === 'allocate' ? isBudgetOfficer(a)
+    : action === 'verify' ? isFinanceManager(a)
+    : action === 'approve' || action === 'releaseAllocation' || action === 'returnAllocation' ? isMainManager(a)
+    : action === 'rejectAdvance' ? isFinanceManager(a) || isMainManager(a)
+    : action === 'closeEvent' ? isFinanceManager(a)
+    : inDepartment(a, 'Finance', 'Accounting');
+  /* Out of office (B4b) covers the approval steps only: verify, approve,
+     release, return, reject. Money handling (requests, bills, cash, closing)
+     stays with the people who hold the role. */
+  const delegable = ['verify', 'approve', 'releaseAllocation', 'returnAllocation', 'rejectAdvance'].includes(action);
+  const allowed = allowedFor(actor) || (delegable && !!(await pickApprover(actor, allowedFor)));
   if (!allowed) return fail('You cannot perform this event finance action.', 403);
 
   const operationId = clean(body.operationId);

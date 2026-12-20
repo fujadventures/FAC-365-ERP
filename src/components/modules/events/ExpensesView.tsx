@@ -177,7 +177,7 @@ export default function ExpensesView() {
               {rows.map(e => {
                 const over = e.paymentStatus !== 'Paid' && e.createdDate && e.createdDate.slice(0, 10) < today();
                 return (
-                  <tr key={e.id} style={{ background: over ? 'rgba(184,48,48,0.04)' : undefined }}>
+                  <tr key={e.id} style={{ background: over ? 'rgba(184,49,40,0.04)' : undefined }}>
                     <td style={tdStyle}><strong>{e.expenseNo}</strong><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.createdDate?.slice(0, 10)}</div></td>
                     <td style={tdStyle}><div style={{ fontWeight: 600 }}>{e.description}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{e.category} · {e.vendorName || '—'}</div></td>
                     <td style={tdStyle}>{e.eventTitle || eventTitle(e.eventId)}</td>

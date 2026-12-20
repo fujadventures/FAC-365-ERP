@@ -10,12 +10,12 @@ const money = (value: number) => 'AED ' + Math.round(value).toLocaleString('en-G
 const STATUSES = ['Draft', 'Pending manager approval', 'Approved', 'Ordered', 'Received', 'Rejected'] as const;
 
 const TONE: Record<string, { bg: string; fg: string }> = {
-  Draft: { bg: '#EFEDE6', fg: '#5E5555' },
-  'Pending manager approval': { bg: 'rgba(167,86,35,.13)', fg: '#8a4518' },
-  Approved: { bg: 'rgba(74,74,51,.12)', fg: '#3c3c28' },
-  Ordered: { bg: 'rgba(0,77,114,.10)', fg: '#004D72' },
-  Received: { bg: 'rgba(0,77,114,.10)', fg: '#004D72' },
-  Rejected: { bg: 'rgba(142,42,31,.11)', fg: '#8E2A1F' },
+  Draft: { bg: '#EEEDE6', fg: '#5A5750' },
+  'Pending manager approval': { bg: 'rgba(168,86,34,.13)', fg: '#8a4519' },
+  Approved: { bg: 'rgba(75,71,26,.12)', fg: '#3c3625' },
+  Ordered: { bg: 'rgba(0,81,114,.10)', fg: '#005172' },
+  Received: { bg: 'rgba(0,81,114,.10)', fg: '#005172' },
+  Rejected: { bg: 'rgba(142,42,34,.11)', fg: '#8E2A22' },
 };
 
 export type PurchaseRow = {
@@ -118,12 +118,12 @@ export default function PurchaseRequests({ rows, year, canCreate, onCreate, onOp
             return (
               <button key={chip.label} type="button" role="tab" aria-selected={active} onClick={() => setStatus(chip.key)}
                 style={{
-                  border: 0, background: 'none', cursor: 'pointer', padding: '6px 0 10px', fontSize: 13,
+                  border: 0, background: 'none', cursor: 'pointer', padding: '6px 0 10px', fontSize: 14,
                   fontWeight: active ? 700 : 500, color: active ? 'var(--fip-ocean)' : 'var(--fip-mute)',
                   borderBottom: active ? '2px solid var(--fip-ocean)' : '2px solid transparent',
                 }}>
                 {chip.label}
-                <span style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#EFEDE6', color: '#4d4747', fontSize: 12, fontWeight: 600 }}>{chip.count}</span>
+                <span style={{ marginLeft: 6, padding: '1px 7px', borderRadius: 999, background: '#EEEDE6', color: '#4a4944', fontSize: 12, fontWeight: 600 }}>{chip.count}</span>
               </button>
             );
           })}
@@ -134,11 +134,11 @@ export default function PurchaseRequests({ rows, year, canCreate, onCreate, onOp
             <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search…" aria-label="Search purchase requests" />
           </label>
           <select className="fip-field" value={status} onChange={e => setStatus(e.target.value)} aria-label="Status"
-            style={{ height: 36, borderRadius: 10, border: '1px solid var(--fip-line)', padding: '0 10px', fontSize: 13 }}>
+            style={{ height: 36, borderRadius: 10, border: '1px solid var(--fip-line)', padding: '0 10px', fontSize: 14 }}>
             <option value="">All statuses</option>
             {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select className="fip-field" aria-label="Owner" disabled style={{ height: 36, borderRadius: 10, border: '1px solid var(--fip-line)', padding: '0 10px', fontSize: 13 }}>
+          <select className="fip-field" aria-label="Owner" disabled style={{ height: 36, borderRadius: 10, border: '1px solid var(--fip-line)', padding: '0 10px', fontSize: 14 }}>
             <option>Owner</option>
           </select>
           <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>

@@ -232,9 +232,9 @@ export default function CalendarView({ rows, employees, leaves, policy, cursor, 
               const denom = s.presentEmployeeDays + s.lateEmployeeDays + s.absentEmployeeDays + s.leaveEmployeeDays + s.pendingEmployeeDays;
               return (
                 <button key={i} className="card-sm" onClick={() => { onCursorChange(`${year}-${String(i + 1).padStart(2, '0')}-01`); setMode('month'); }}
-                  style={{ padding: 8, textAlign: 'left', borderTop: `3px solid ${s.absentEmployeeDays > 0 ? '#A32A22' : s.lateEmployeeDays > 0 ? '#A85622' : denom > 0 ? '#2E6B4F' : 'var(--border)'}`, cursor: 'pointer' }}>
+                  style={{ padding: 8, textAlign: 'left', borderTop: `3px solid ${s.absentEmployeeDays > 0 ? '#A32A22' : s.lateEmployeeDays > 0 ? '#A85622' : denom > 0 ? '#1F6E43' : 'var(--border)'}`, cursor: 'pointer' }}>
                   <div style={{ fontSize: 12, fontWeight: 700 }}>{MONTH_SHORT[i]}</div>
-                  <div style={{ fontSize: 12, color: '#2E6B4F' }}>P {s.presentEmployeeDays}</div>
+                  <div style={{ fontSize: 12, color: '#1F6E43' }}>P {s.presentEmployeeDays}</div>
                   <div style={{ fontSize: 12, color: 'var(--fac-accent)' }}>L {s.lateEmployeeDays}</div>
                   <div style={{ fontSize: 12, color: 'var(--fac-danger)' }}>A {s.absentEmployeeDays}</div>
                   <div style={{ fontSize: 12, color: '#0A3E56' }}>Lv {s.leaveEmployeeDays}</div>
@@ -324,17 +324,17 @@ function MonthGrid({ buckets, cursor, today, onPick }: {
     const day = Number(b.date.slice(8));
     const sel = b.date === cursor;
     const tone = !s || (s.presentEmployeeDays + s.lateEmployeeDays + s.absentEmployeeDays + s.leaveEmployeeDays + s.pendingEmployeeDays) === 0
-      ? (b.holiday ? '#4BBFC0' : b.weekend ? 'var(--border)' : 'var(--border)')
+      ? (b.holiday ? '#67B5E0' : b.weekend ? 'var(--border)' : 'var(--border)')
       : s.absentEmployeeDays > 0 ? '#A32A22'
         : s.lateEmployeeDays > 0 ? '#A85622'
-          : s.presentEmployeeDays > 0 ? '#2E6B4F'
+          : s.presentEmployeeDays > 0 ? '#1F6E43'
             : '#0A3E56';
     cells.push(
       <div key={b.date} onClick={() => onPick(b.date)}
         style={{
           border: `1px solid ${sel ? '#005172' : 'var(--border)'}`, borderRadius: 10, padding: '6px 8px', minHeight: 66,
           cursor: 'pointer', background: sel ? 'rgba(0,81,114,0.08)' : undefined,
-          outline: b.date === today ? '2px solid #13262D' : undefined,
+          outline: b.date === today ? '2px solid #282313' : undefined,
         }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700 }}>{day}</span>
@@ -349,7 +349,7 @@ function MonthGrid({ buckets, cursor, today, onPick }: {
               {s.pendingEmployeeDays > 0 && <span style={{ color: 'var(--fac-accent)' }}> · {s.pendingEmployeeDays}:pending</span>}
               {s.missingCheckouts > 0 && <span style={{ color: 'var(--fac-accent)' }}> · ⚠missing</span>}
             </>
-          ) : b.holiday ? <span style={{ color: '#1A6B8A' }}>Public Holiday</span> : b.weekend ? 'Weekly off' : (b.date <= today ? 'No records' : '—')}
+          ) : b.holiday ? <span style={{ color: '#236A8D' }}>Public Holiday</span> : b.weekend ? 'Weekly off' : (b.date <= today ? 'No records' : '—')}
         </div>
         {b.details.slice(0, 3).map(d => (
           <div key={d.empId} style={{ marginTop: 2 }}>
@@ -379,7 +379,7 @@ function DayList({ buckets, onPick, onPeek, canCorrect, today }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {buckets.map(b => (
-        <div key={b.date} className="card-sm" onClick={() => onPick(b.date)} style={{ padding: 10, cursor: 'pointer', outline: b.date === today ? '2px solid #13262D' : undefined }}>
+        <div key={b.date} className="card-sm" onClick={() => onPick(b.date)} style={{ padding: 10, cursor: 'pointer', outline: b.date === today ? '2px solid #282313' : undefined }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
             <div>
               <span style={{ fontWeight: 700, fontSize: 12 }}>{b.date}</span>

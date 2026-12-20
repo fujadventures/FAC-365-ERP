@@ -1,4 +1,6 @@
 'use client';
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
+import { PageSummary, type SummaryItem, sum, n0, isPast, aedShort } from '@/components/ui/PageSummary';
 import ProjectsDashboard, { type ProjectsAction } from '@/components/modules/projects/ProjectsDashboard';
 
 import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
@@ -93,16 +95,16 @@ const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
 const statusColor = (s: string) => {
   const map: Record<string, string> = {
-    Draft: '#6B7280', 'Pending Approval': '#D4A017', Approved: '#2563EB',
-    Planning: '#006B97', 'In Progress': '#005172',
-    'On Hold': '#A85622', Delayed: '#C53030', Completed: '#2E6B4F', Cancelled: '#6B7280',
-    'Not Started': '#6B7280', Assigned: '#005172', 'Under Review': '#7A3B15',
-    Rejected: '#C53030',
+    Draft: '#767266', 'Pending Approval': '#D59D4F', Approved: '#2779A2',
+    Planning: '#126B93', 'In Progress': '#005172',
+    'On Hold': '#A85622', Delayed: '#C4332A', Completed: '#1F6E43', Cancelled: '#767266',
+    'Not Started': '#767266', Assigned: '#005172', 'Under Review': '#7A3B13',
+    Rejected: '#C4332A',
   };
-  return map[s] || '#6B7280';
+  return map[s] || '#767266';
 };
 const priorityColor = (p: string) =>
-  p === 'Critical' ? '#C53030' : p === 'High' ? '#A85622' : p === 'Medium' ? '#7A3B15' : '#005172';
+  p === 'Critical' ? '#C4332A' : p === 'High' ? '#A85622' : p === 'Medium' ? '#7A3B13' : '#005172';
 const teamArr = (t: unknown): string[] =>
   Array.isArray(t) ? (t as unknown[]).map(String) : (typeof t === 'string' && t ? t.split(',').map(s => s.trim()).filter(Boolean) : []);
 
@@ -770,6 +772,7 @@ export default function Projects() {
   if (!currentUser) return null;
 
   /* Dashboard: design-mockups/prototype/06-Projects.html, filled with the records this user can see. */
+  if ((view as string) === 'dashboard' && !isLegacyView()) return <DeptHome id="projects" />;
   if ((view as string) === 'dashboard') {
     const pendingActions: ProjectsAction[] = projPending.slice(0, 4).map(item => {
       const overdueTask = item.id.startsWith('task-overdue-');
@@ -878,8 +881,8 @@ export default function Projects() {
                       <div key={t.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                           <div>
-                            <strong style={{ fontSize: 13, cursor: 'pointer' }} onClick={() => setSelTask(selTask === t.id ? null : t.id)}>{t.task || t.title}</strong>
-                            <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'var(--text-sub)', fontSize: 12 }}>
+                            <strong style={{ fontSize: 14, cursor: 'pointer' }} onClick={() => setSelTask(selTask === t.id ? null : t.id)}>{t.task || t.title}</strong>
+                            <div style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C4332A' : 'var(--text-sub)', fontSize: 12 }}>
                               Due: {t.dueDate} {t.dueDate < today() && t.status !== 'Completed' ? ' Overdue' : ''}
                             </div>
                           </div>
@@ -887,9 +890,9 @@ export default function Projects() {
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                           <div style={{ flex: 1, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                            <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
                           </div>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: prog >= 100 ? '#2E6B4F' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: prog >= 100 ? '#1F6E43' : '#005172', minWidth: 30, textAlign: 'right' }}>{prog}%</span>
                         </div>
                         <div style={{ display: 'flex', gap: 4 }}>
                           <Button size="sm" onClick={() => { setSelTask(t.id); }}
@@ -913,7 +916,7 @@ export default function Projects() {
                     <div key={p.id} onClick={() => setShowDetail(showDetail === p.id ? null : p.id)}
                       style={{ cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid var(--border)', fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <div><strong style={{ fontSize: 13 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 12 }}> {p.startDate} → {p.endDate}</div></div>
+                        <div><strong style={{ fontSize: 14 }}>{p.name}</strong><div style={{ color: 'var(--text-sub)', fontSize: 12 }}> {p.startDate} → {p.endDate}</div></div>
                         <div style={{ textAlign: 'right' }}>
                           <span className={`status-tag ${p.status === 'Completed' ? 'completed' : p.status === 'Delayed' ? 'overdue' : p.status === 'In Progress' || p.status === 'Approved' || p.status === 'Planning' ? 'progress' : 'draft'}`} style={{ background: statusColor(p.status), color: '#fff', fontSize: 12 }}>{p.status}</span>
                           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-primary)', marginTop: 2 }}>{p.completion}%</div>
@@ -951,7 +954,7 @@ export default function Projects() {
                         <span style={{ color: statusColor(p.status), fontWeight: 700, fontSize: 12 }}>{p.status} · {p.completion}%</span>
                       </div>
                       <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6, transition: 'width 0.3s' }} />
+                        <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#1F6E43' : '#005172', borderRadius: 6, transition: 'width 0.3s' }} />
                       </div>
                     </div>
                   ))}
@@ -973,12 +976,12 @@ export default function Projects() {
                       <div key={name} style={{ marginBottom: 8, fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
                           <span style={{ fontWeight: 600 }}>{name}</span>
-                          <span style={{ color: isOverallocated ? '#C53030' : overdue > 0 ? '#C53030' : 'var(--text-sub)' }}>
+                          <span style={{ color: isOverallocated ? '#C4332A' : overdue > 0 ? '#C4332A' : 'var(--text-sub)' }}>
                             {done}/{total} tasks{isOverallocated ? ' · OVERALLOCATED' : ''} {overdue > 0 && !isOverallocated ? `· ${overdue} overdue` : ''} · {totalEstHrs}h
                           </span>
                         </div>
                         <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${pct}%`, background: isOverallocated ? '#C53030' : overdue > 0 ? '#C53030' : '#005172', borderRadius: 2 }} />
+                          <div style={{ height: '100%', width: `${pct}%`, background: isOverallocated ? '#C4332A' : overdue > 0 ? '#C4332A' : '#005172', borderRadius: 2 }} />
                         </div>
                       </div>
                     );
@@ -993,6 +996,19 @@ export default function Projects() {
       {/* ======== PROJECTS VIEW ======== */}
       {view === 'projects' && (
         <div>
+          {!workspaceId && <PageSummary label="Project register summary" items={(() => {
+            const live = visibleProjects.filter(p => !/complete|closed|cancel/i.test(String(p.status)));
+            const late = live.filter(p => isPast(p.endDate));
+            const bud = sum(live, p => n0(p.budget)), spent = sum(live, p => n0(p.spent) || n0(p.actualBudget));
+            const myTasksLate = visibleTasks.filter(t => !/done|complete/i.test(String(t.status)) && isPast((t as { dueDate?: string }).dueDate));
+            return [
+              { label: 'Active projects', value: live.length, caption: `${visibleProjects.length} in this view` },
+              { label: 'Past the end date', value: late.length, caption: 'Still open after the planned end', tone: late.length ? 'crit' : 'ok' },
+              { label: 'Average progress', value: live.length ? `${Math.round(sum(live, p => n0(p.progress)) / live.length)}%` : '—', caption: 'Across active projects' },
+              { label: 'Budget used', value: bud ? `${Math.round(spent / bud * 100)}%` : '—', caption: `${aedShort(spent)} of ${aedShort(bud)}`, tone: bud && spent > bud ? 'crit' : undefined },
+              { label: 'Overdue tasks', value: myTasksLate.length, caption: 'Open tasks past the due date', tone: myTasksLate.length ? 'warn' : 'ok' },
+            ] as SummaryItem[];
+          })()} />}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 14 }}>
             {!workspaceId && <DataTable title="Project Register" rows={visibleProjects} searchPlaceholder="Search projects…" toolbarExtra={<>
               <select className="form-select" aria-label="Project status" style={{ width: 'auto' }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
@@ -1019,7 +1035,7 @@ export default function Projects() {
                     <div>
                       <span className="badge" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12, marginRight: 4 }}>{p.id}</span>
                       <span className="badge" style={{ background: priorityColor(p.priority), color: '#fff', fontSize: 12 }}>{p.priority}</span>
-                      {(p as any).category && <span className="badge" style={{ background: '#6B7280', color: '#fff', fontSize: 12, marginLeft: 3 }}>{(p as any).category}</span>}
+                      {(p as any).category && <span className="badge" style={{ background: '#767266', color: '#fff', fontSize: 12, marginLeft: 3 }}>{(p as any).category}</span>}
                     </div>
                     {statusBadge(p.status)}
                   </div>
@@ -1037,7 +1053,7 @@ export default function Projects() {
                       <span>Progress</span><span style={{ fontWeight: 700 }}>{p.completion}%</span>
                     </div>
                     <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 6, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6 }} />
+                      <div style={{ height: '100%', width: `${p.completion}%`, background: p.completion >= 100 ? '#1F6E43' : '#005172', borderRadius: 6 }} />
                     </div>
                   </div>
                   <div>
@@ -1045,7 +1061,7 @@ export default function Projects() {
                       <span>Budget: AED {num(p.spent)} / {num(p.budget)}</span>
                     </div>
                     <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${budgetPct}%`, background: budgetPct > 90 ? '#C53030' : '#A85622', borderRadius: 2 }} />
+                      <div style={{ height: '100%', width: `${budgetPct}%`, background: budgetPct > 90 ? '#C4332A' : '#A85622', borderRadius: 2 }} />
                     </div>
                   </div>
                   {(showDetail === p.id || workspaceId === p.id) && (
@@ -1075,10 +1091,10 @@ export default function Projects() {
                       {milestones.filter(m => m.projectId === p.id).slice(0, 3).map(m => (
                         <div key={m.id} style={{ marginBottom: 4, fontSize: 12 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>{m.name}</span><span style={{ fontWeight: 700, color: m.progress >= 100 ? '#2E6B4F' : '#005172' }}>{m.progress}%</span>
+                            <span>{m.name}</span><span style={{ fontWeight: 700, color: m.progress >= 100 ? '#1F6E43' : '#005172' }}>{m.progress}%</span>
                           </div>
                           <div style={{ height: 3, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
                           </div>
                         </div>
                       ))}
@@ -1113,8 +1129,8 @@ export default function Projects() {
                 <>
                   <div style={{ display: 'flex', gap: 16, marginBottom: 14, fontSize: 12 }}>
                     <span>Total: <strong>{filtered.length}</strong></span>
-                    <span>Completed: <strong style={{ color: '#2E6B4F' }}>{doneCount}</strong></span>
-                    <span>Avg Progress: <strong style={{ color: avgProg >= 80 ? '#2E6B4F' : avgProg >= 40 ? '#005172' : '#C46A35' }}>{avgProg}%</strong></span>
+                    <span>Completed: <strong style={{ color: '#1F6E43' }}>{doneCount}</strong></span>
+                    <span>Avg Progress: <strong style={{ color: avgProg >= 80 ? '#1F6E43' : avgProg >= 40 ? '#005172' : '#C46A34' }}>{avgProg}%</strong></span>
                     <span>Overdue: <strong style={{ color: 'var(--fac-danger)' }}>{filtered.filter(m => m.status !== 'Completed' && m.dueDate < today()).length}</strong></span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1126,13 +1142,13 @@ export default function Projects() {
                       return (
                         <div key={m.id} style={{
                           padding: '12px 14px', borderRadius: 10, fontSize: 12,
-                          background: m.status === 'Completed' ? 'rgba(26,107,74,0.06)' : isOverdue ? 'rgba(197,48,48,0.05)' : 'var(--input-bg)',
-                          border: `1px solid ${m.status === 'Completed' ? '#2E6B4F30' : isOverdue ? '#C5303030' : 'transparent'}`,
+                          background: m.status === 'Completed' ? 'rgba(31,110,67,0.06)' : isOverdue ? 'rgba(196,51,42,0.05)' : 'var(--input-bg)',
+                          border: `1px solid ${m.status === 'Completed' ? '#1F6E4330' : isOverdue ? '#C4332A30' : 'transparent'}`,
                         }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                             <div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span style={{ fontWeight: 700, fontSize: 13 }}>{m.name}</span>
+                                <span style={{ fontWeight: 700, fontSize: 14 }}>{m.name}</span>
                                 <span className="badge" style={{ background: priorityColor(m.priority), color: '#fff', fontSize: 12 }}>{m.priority}</span>
                                 {isOverdue && <span style={{ color: 'var(--fac-danger)', fontWeight: 700, fontSize: 12 }}> OVERDUE</span>}
                               </div>
@@ -1141,25 +1157,25 @@ export default function Projects() {
                                 <span> Due: {m.dueDate}</span>
                                 {proj && <span> {proj.name}</span>}
                                 <span> {m.createdBy}</span>
-                                {m.completedDate && m.status === 'Completed' && <span style={{ color: '#2E6B4F' }}> Completed: {m.completedDate}</span>}
+                                {m.completedDate && m.status === 'Completed' && <span style={{ color: '#1F6E43' }}> Completed: {m.completedDate}</span>}
                               </div>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                               <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontWeight: 700, fontSize: 16, color: m.progress >= 100 ? '#2E6B4F' : '#005172' }}>{m.progress}%</div>
+                                <div style={{ fontWeight: 700, fontSize: 16, color: m.progress >= 100 ? '#1F6E43' : '#005172' }}>{m.progress}%</div>
                                 {statusBadge(m.status)}
                               </div>
                             </div>
                           </div>
                           {/* Progress bar */}
                           <div style={{ height: 6, background: 'var(--card)', borderRadius: 6, overflow: 'hidden', marginBottom: 6 }}>
-                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 6, transition: 'width 0.5s' }} />
+                            <div style={{ height: '100%', width: `${m.progress}%`, background: m.progress >= 100 ? '#1F6E43' : '#005172', borderRadius: 6, transition: 'width 0.5s' }} />
                           </div>
                           {/* Linked tasks */}
                           {linkedTasks.length > 0 && (
                             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', fontSize: 12 }}>
                               {linkedTasks.map(t => (
-                                <span key={t.id} className="badge" style={{ background: t.status === 'Completed' ? '#2E6B4F' : t.status === 'In Progress' ? '#005172' : '#6B7280', color: '#fff', fontSize: 12 }}>{t.task || t.title}</span>
+                                <span key={t.id} className="badge" style={{ background: t.status === 'Completed' ? '#1F6E43' : t.status === 'In Progress' ? '#005172' : '#767266', color: '#fff', fontSize: 12 }}>{t.task || t.title}</span>
                               ))}
                             </div>
                           )}
@@ -1230,7 +1246,7 @@ export default function Projects() {
                     const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
                     const isOverdue = t.dueDate < today() && t.status !== 'Completed';
                     return (
-                      <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', background: isOverdue ? 'rgba(197,48,48,0.05)' : 'transparent' }}
+                      <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', background: isOverdue ? 'rgba(196,51,42,0.05)' : 'transparent' }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
                         <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 12 }}>{t.id}</td>
                         <td style={{ padding: '8px 10px', fontSize: 12 }}>{t.task || t.title}</td>
@@ -1240,12 +1256,12 @@ export default function Projects() {
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
                             <div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                              <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
                             </div>
                             <span style={{ fontSize: 12, fontWeight: 600 }}>{prog}%</span>
                           </div>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: isOverdue ? '#C53030' : 'inherit', fontWeight: isOverdue ? 700 : 400 }}>{t.dueDate}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: isOverdue ? '#C4332A' : 'inherit', fontWeight: isOverdue ? 700 : 400 }}>{t.dueDate}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           <Button size="sm" icon="edit" title="Edit task" aria-label="Edit task" onClick={e => { e.stopPropagation(); openEditTask(t); }} style={{ marginRight: 4 }} />
                           <Button size="sm" icon="trash" variant="danger" title="Delete task" aria-label="Delete task" onClick={e => { e.stopPropagation(); void removeTask(t.id); }} />
@@ -1260,13 +1276,13 @@ export default function Projects() {
             /* Kanban Board */
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
               {[
-                { title: 'To Do', statuses: ['Not Started', 'Assigned'], color: '#6B7280' },
+                { title: 'To Do', statuses: ['Not Started', 'Assigned'], color: '#767266' },
                 { title: 'In Progress', statuses: ['In Progress'], color: '#005172' },
-                { title: 'Review', statuses: ['Under Review', 'Delayed'], color: '#C46A35' },
-                { title: 'Done', statuses: ['Completed'], color: '#2E6B4F' },
+                { title: 'Review', statuses: ['Under Review', 'Delayed'], color: '#C46A34' },
+                { title: 'Done', statuses: ['Completed'], color: '#1F6E43' },
               ].map(col => (
                 <div key={col.title} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 10, minHeight: 300 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: col.color }}>{col.title}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: col.color }}>{col.title}</div>
                   {visibleTasks.filter(t => col.statuses.includes(t.status)).map(t => {
                     const ext = extTasks.find(e => e.taskId === t.id);
                     const prog = ext?.progress || 0;
@@ -1301,7 +1317,7 @@ export default function Projects() {
 
           {taskView === 'tree' && (
             <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 12, color: 'var(--text-main)' }}>Work Breakdown Structure</div>
+              <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: 'var(--text-main)' }}>Work Breakdown Structure</div>
               {(() => {
                 const roots = visibleTasks.filter(t => !t.parentTaskId);
                 const childrenOf = (pid: string) => visibleTasks.filter(t => t.parentTaskId === pid);
@@ -1318,7 +1334,7 @@ export default function Projects() {
                         {kids.length > 0 && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>({kids.length} subtasks)</span>}
                         <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
                         <div style={{ width: 50, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                          <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
                         </div>
                         <span style={{ fontSize: 12, fontWeight: 600, minWidth: 30, textAlign: 'right' }}>{prog}%</span>
                         {statusBadge(t.status)}
@@ -1378,7 +1394,7 @@ export default function Projects() {
                       <div key={t.id} draggable
                         onDragStart={e => { e.dataTransfer.setData('text/plain', t.id); e.currentTarget.style.opacity = '0.4'; }}
                         onDragEnd={e => { e.currentTarget.style.opacity = '1'; }}
-                        style={{ background: isOverdue ? 'rgba(197,48,48,0.05)' : 'var(--input-bg)', borderRadius: 10, padding: 8, marginBottom: 6, borderLeft: `3px solid ${priorityColor(t.priority)}`, cursor: 'grab', transition: 'opacity 0.15s' }}
+                        style={{ background: isOverdue ? 'rgba(196,51,42,0.05)' : 'var(--input-bg)', borderRadius: 10, padding: 8, marginBottom: 6, borderLeft: `3px solid ${priorityColor(t.priority)}`, cursor: 'grab', transition: 'opacity 0.15s' }}
                         onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                           <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{t.task || t.title}</div>
@@ -1393,7 +1409,7 @@ export default function Projects() {
                         )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
                           <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
-                          <span style={{ fontSize: 12, color: isOverdue ? '#C53030' : 'var(--text-sub)' }}>{t.dueDate}</span>
+                          <span style={{ fontSize: 12, color: isOverdue ? '#C4332A' : 'var(--text-sub)' }}>{t.dueDate}</span>
                         </div>
                         {/* Quick status change */}
                         <div style={{ marginTop: 4 }}>
@@ -1545,7 +1561,7 @@ export default function Projects() {
           ]}
           eventTypes={[
             { type: 'Milestone', color: '#005172', icon: '' },
-            { type: 'Deadline', color: '#C53030', icon: '' },
+            { type: 'Deadline', color: '#C4332A', icon: '' },
             { type: 'Review', color: '#0A3E56', icon: '' },
             { type: 'Meeting', color: '#A85622', icon: '' },
           ]}
@@ -1657,7 +1673,7 @@ export default function Projects() {
             </div>
             <form className="form-body" onSubmit={handleProjectSubmit}>
               {Object.keys(formErrors).length > 0 && (
-                <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(197,48,48,0.08)', border: '1px solid rgba(197,48,48,0.25)', borderRadius: 10, padding: '8px 10px' }}>
+                <div style={{ fontSize: 12, color: 'var(--fac-danger)', background: 'rgba(196,51,42,0.08)', border: '1px solid rgba(196,51,42,0.25)', borderRadius: 10, padding: '8px 10px' }}>
                   Please fix: {Object.values(formErrors).join(', ')}
                 </div>
               )}
@@ -1863,7 +1879,7 @@ export default function Projects() {
                 <textarea className="form-input" rows={3} value={pf.kpiTargets} onChange={e => setPf(f => ({ ...f, kpiTargets: e.target.value }))} placeholder="Visitor satisfaction | 90 | %" />
               </div>
 
-              <div style={{ borderTop: '1px solid var(--border, var(--fac-line))', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#856A4A' }}>Closure &amp; Benefits (complete at project close)</div>
+              <div style={{ borderTop: '1px solid var(--border, var(--fac-line))', margin: '10px 0 6px', paddingTop: 8, fontSize: 12, fontWeight: 700, color: '#8B6652' }}>Closure &amp; Benefits (complete at project close)</div>
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label">Actual Final Cost</label>
@@ -2067,13 +2083,13 @@ export default function Projects() {
             <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 500, background: 'var(--card)', borderRadius: 14, border: '1px solid var(--card-border)', boxShadow: '0 24px 64px rgba(0,0,0,.4)', padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <div><strong style={{ fontSize: 16 }}>{t.task || t.title}</strong> <span className="badge" style={{ background: 'var(--fac-primary)', color: '#fff', fontSize: 12 }}>{t.id}</span></div>
-                <button onClick={() => setSelTask(null)} title="Close" aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: 'var(--text-sub)' }}>×</button>
+                <button onClick={() => setSelTask(null)} title="Close" aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 20, color: 'var(--text-sub)' }}>×</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12, marginBottom: 16 }}>
                 <div><strong>Assignee:</strong> {t.assignee}</div>
                 <div><strong>Status:</strong> {statusBadge(t.status)}</div>
                 <div><strong>Priority:</strong> <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff' }}>{t.priority}</span></div>
-                <div><strong>Due:</strong> <span style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C53030' : 'inherit' }}>{t.dueDate}</span></div>
+                <div><strong>Due:</strong> <span style={{ color: t.dueDate < today() && t.status !== 'Completed' ? '#C4332A' : 'inherit' }}>{t.dueDate}</span></div>
                 <div><strong>Est. Hours:</strong> {t.estimatedHrs}h</div>
                 <div><strong>Actual Hours:</strong> {t.actualHrs || 0}h</div>
               </div>

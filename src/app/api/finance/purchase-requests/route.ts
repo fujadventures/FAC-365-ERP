@@ -6,6 +6,8 @@ import { dubaiDate } from '@/lib/department-kpis';
 import { eventBudgetHold } from '@/lib/event-finance';
 import { budgetCodec, purchaseCodec } from '@/lib/finance-datasets';
 import { rows } from '@/lib/finance-store';
+import { getSettings, meetsApproverRole, pickApprover } from '@/lib/approval-engine';
+import { isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 import { canApprovePurchase, canProcessPurchase, financePurchaseInvoicePrefix, purchaseTransitions, selectFinanceBudget } from '@/lib/finance-purchase-posting';
 import type { BudgetHistoryEntry, FinanceBudget, PurchaseRequest } from '@/types';
 
@@ -41,16 +43,43 @@ export async function POST(req: NextRequest) {
   if (!body?.id || !body.status) return NextResponse.json({ error: 'Request and status are required.' }, { status: 400 });
 
   const { id, status } = body;
-  if ((status === 'Approved' || status === 'Rejected') && !canApprovePurchase(auth.user) ||
-      (status === 'Ordered' || status === 'Received') && !canProcessPurchase(auth.user)) {
-    return NextResponse.json({ error: 'Your role cannot perform this purchase action.' }, { status: 403 });
-  }
 
+  // Role check, honouring out of office (B4b): a delegate may use the absent
+  // approver's authority. Checked before the record is read (see below).
+  const needsApprover = status === 'Approved' || status === 'Rejected';
+  const needsProcessor = status === 'Ordered' || status === 'Received';
+  const me = { ...auth.user, username: auth.username };
+  const pick = needsApprover || needsProcessor
+    ? await pickApprover(me, p => needsApprover ? canApprovePurchase(p) : canProcessPurchase(p))
+    : { profile: me, onBehalfOf: null };
+  if (!pick) return NextResponse.json({ error: 'Your role cannot perform this purchase action.' }, { status: 403 });
+
+  // Read the amount limits before the record: no await may sit between reading
+  // the purchase and writing it, or concurrent retries would race.
+  const amountLimits = status === 'Approved' ? (await getSettings()).amountLimits : [];
   const db = await getDb();
   const stored = rows<Record<string, unknown>>(db, 'purchase_requests')
     .find(row => row.id === id && !row.isDeleted && purchaseCodec.owns?.(row));
   if (!stored) return NextResponse.json({ error: 'Purchase request is not yet saved on the server. Refresh and try again.' }, { status: 404 });
   const request = purchaseCodec.fromRow(stored);
+  // A delegate may not decide the purchase of the person they cover for.
+  if (pick.onBehalfOf && normalizeAccess(request.requestedBy) && [pick.onBehalfOf, pick.profile.name].map(normalizeAccess).includes(normalizeAccess(request.requestedBy))) {
+    return NextResponse.json({ error: 'This purchase was raised by the person you are covering for. Another manager must decide it.' }, { status: 403 });
+  }
+  // No self-approval (Dec 2026): the person who raised the purchase cannot approve or reject it.
+  if ((status === 'Approved' || status === 'Rejected') && !isSystemAdministrator(auth.user) &&
+    [auth.username, auth.user.name].map(normalizeAccess).includes(normalizeAccess(request.requestedBy))) {
+    return NextResponse.json({ error: 'You cannot approve your own purchase request. It needs another manager.' }, { status: 403 });
+  }
+  // Amount limits set in Administration → Reminder rules (none until FAC sets them).
+  if (status === 'Approved') {
+    const limit = amountLimits
+      .filter(l => /^(procurement|purchas)/i.test(l.module) && Number(request.totalCost) > l.amount)
+      .sort((a, b) => b.amount - a.amount)[0];
+    if (limit && !meetsApproverRole(pick.profile, limit.approverRole)) {
+      return NextResponse.json({ error: `Purchases above AED ${limit.amount.toLocaleString('en')} need approval by ${limit.approverRole}.` }, { status: 403 });
+    }
+  }
   if (status === 'Pending Manager Approval' && !canApprovePurchase(auth.user) &&
     request.requestedBy !== auth.user.name && request.requestedBy !== auth.username) {
     return NextResponse.json({ error: 'Only the requester or a manager can submit this purchase.' }, { status: 403 });

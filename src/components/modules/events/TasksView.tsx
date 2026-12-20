@@ -180,7 +180,7 @@ export default function TasksView() {
                 {rows.map(t => {
                   const late = t.dueDate && t.dueDate < today() && !['Completed', 'Cancelled'].includes(t.status);
                   return (
-                    <tr key={t.id} style={{ background: late ? 'rgba(184,48,48,0.05)' : undefined }}>
+                    <tr key={t.id} style={{ background: late ? 'rgba(184,49,40,0.05)' : undefined }}>
                       <td style={tdStyle}><div style={{ fontWeight: 600 }}>{t.title}</div><div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.team || '—'}</div></td>
                       <td style={tdStyle}>{eventTitle(t.eventId)}</td>
                       <td style={tdStyle}>{t.assignee || '—'}</td>

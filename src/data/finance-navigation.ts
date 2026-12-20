@@ -44,6 +44,7 @@ export const FINANCE_VIEW_ROUTES: Record<string, FinanceView> = {
   'finance-ledger': 'accounting',
   'finance-fixed-assets': 'fixedassets',
   'finance-reports': 'statements',
+  'finance-settings': 'settings',
 };
 
 export interface FinanceViewGroup {

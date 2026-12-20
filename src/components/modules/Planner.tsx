@@ -10,7 +10,7 @@ import { LayoutDashboard, ClipboardList, CalendarDays, Users, TrendingUp, Plus, 
 import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
 
 
-const BRAND = { burnt: '#A85622', olive: '#13262D', teal: '#005172', beige: '#DAD7CB', navy: '#1E293B', slate: '#334155', crimson: '#A32A22', amber: '#C46A35', green: '#2E6B4F', indigo: '#0A3E56' };
+const BRAND = { burnt: '#A85622', olive: '#282313', teal: '#005172', beige: '#DAD7CB', navy: '#4B471A', slate: '#2B4452', crimson: '#A32A22', amber: '#C46A34', green: '#1F6E43', indigo: '#C6BC89' };
 const DEPTS = ['Strategy', 'Management', 'IT', 'Marketing', 'Projects', 'Finance', 'HR', 'Training', 'Rangers', 'Permits', 'Assets', 'Destination'];
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -33,7 +33,7 @@ function FormModal({ title, onClose, onSave, children }: { title: string; onClos
   return <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }} onClick={onClose}>
     <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)', border: '1px solid var(--card-border)' }} onClick={e => e.stopPropagation()}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.teal }}>{title}</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.teal }}>{title}</div>
       </div>
       {children}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
@@ -76,7 +76,7 @@ export default function PlannerView() {
   const upcoming = tasks.filter(t => t.status !== 'Completed' && t.dueDate && t.dueDate >= todayStr);
   const prodPct = tasks.length ? Math.round(completed.length / tasks.length * 100) : 0;
   const todayMeetings = meetings.filter(m => m.date === todayStr);
-  const catData = [{ l: 'Work', v: tasks.filter(t => t.category === 'Work').length, c: '#005172' }, { l: 'Meeting', v: tasks.filter(t => t.category === 'Meeting').length, c: '#C46A35' }, { l: 'Personal', v: tasks.filter(t => t.category === 'Personal').length, c: '#2E6B4F' }, { l: 'Project', v: tasks.filter(t => t.category === 'Project').length, c: '#0A3E56' }, { l: 'Follow-up', v: tasks.filter(t => t.category === 'Follow-up').length, c: '#A85622' }];
+  const catData = [{ l: 'Work', v: tasks.filter(t => t.category === 'Work').length, c: '#005172' }, { l: 'Meeting', v: tasks.filter(t => t.category === 'Meeting').length, c: '#C46A34' }, { l: 'Personal', v: tasks.filter(t => t.category === 'Personal').length, c: '#1F6E43' }, { l: 'Project', v: tasks.filter(t => t.category === 'Project').length, c: '#0A3E56' }, { l: 'Follow-up', v: tasks.filter(t => t.category === 'Follow-up').length, c: '#A85622' }];
   const catMax = Math.max(...catData.map(c => c.v), 1);
 
   const saveTask = () => {
@@ -171,7 +171,7 @@ export default function PlannerView() {
             <div style={{fontSize:12,fontWeight:700,marginBottom:8}}>Today's tasks ({todayTasks.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {todayTasks.map(t => {
-                const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280';
+                const pColor = t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B13' : '#767266';
                 return <div key={t.id} style={{background:'rgba(255,255,255,0.78)', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10, borderLeft: `3px solid ${pColor}`, borderRadius:14}}>
                   <input type="checkbox" checked={t.status === 'Completed'} onChange={() => setTasks(prev => prev.map(x => x.id === t.id ? { ...x, status: x.status === 'Completed' ? 'Not Started' : 'Completed' } : x))} style={{ cursor: 'pointer' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -228,7 +228,7 @@ export default function PlannerView() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
         {['To Do', 'In Progress', 'Waiting', 'Review', 'Completed'].map(col => {
           const colTasks = filteredTasks.filter(t => t.status === col);
-          const colColor = col === 'To Do' ? '#6B7280' : col === 'In Progress' ? BRAND.teal : col === 'Waiting' ? BRAND.amber : col === 'Review' ? BRAND.indigo : BRAND.green;
+          const colColor = col === 'To Do' ? '#767266' : col === 'In Progress' ? BRAND.teal : col === 'Waiting' ? BRAND.amber : col === 'Review' ? BRAND.indigo : BRAND.green;
           return <div key={col} style={{ background: 'var(--card-bg)', borderRadius: 10, padding: 8, minHeight: 200 }}
             onDragOver={e => e.preventDefault()} onDrop={e => handleDrop(e, col)}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingBottom: 6, borderBottom: `2px solid ${colColor}` }}>
@@ -238,7 +238,7 @@ export default function PlannerView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               {colTasks.map(t => (
                 <div key={t.id} draggable onDragStart={e => handleDragStart(e, t.id)}
-                  style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B15' : '#6B7280'}`, cursor: 'grab', fontSize: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+                  style={{ padding: '8px 9px', background: '#fff', borderRadius: 6, borderLeft: `3px solid ${t.priority === 'Urgent' ? BRAND.crimson : t.priority === 'High' ? BRAND.amber : t.priority === 'Medium' ? '#7A3B13' : '#767266'}`, cursor: 'grab', fontSize: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
                   <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.title}</div>
                   <div style={{ color: 'var(--text-sub)', fontSize: 12 }}>{t.category} · {t.priority}</div>
                   <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
@@ -264,7 +264,7 @@ export default function PlannerView() {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button className="btn-sm" style={{ border: '1px solid var(--border)', fontSize: 12, background: 'transparent' }} onClick={() => { const d = new Date(calDate); d.setMonth(d.getMonth() - 1); goCal(d); }}>◀</button>
-          <span style={{ fontSize: 13, fontWeight: 700, color: BRAND.navy, minWidth: 130, textAlign: 'center' }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: BRAND.navy, minWidth: 130, textAlign: 'center' }}>
             {calView === 'month' ? calDate.toLocaleString('default', { month: 'long', year: 'numeric' }) :
              calView === 'week' ? `Week of ${calDays[0]?.toLocaleDateString()}` : calDate.toLocaleDateString()}
           </span>
@@ -303,7 +303,7 @@ export default function PlannerView() {
           {meetings.sort((a, b) => a.date.localeCompare(b.date)).map(m => (
             <div key={m.id} className="card" style={{ padding: '12px 14px', borderLeft: `3px solid ${BRAND.burnt}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: BRAND.navy }}>{m.title}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: BRAND.navy }}>{m.title}</div>
                 <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>📅 {m.date} {m.time ? '· 🕐 ' + m.time : ''} {m.location ? '· 📍 ' + m.location : ''}</div>
                 {m.participants.length > 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 1 }}>👥 {m.participants.join(', ')}</div>}
               </div>
@@ -366,9 +366,9 @@ export default function PlannerView() {
           const cnt = tasks.filter(t => t.priority === p).length;
           const total = tasks.length || 1;
           return <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-            <span style={{ fontSize: 12, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }}>{p}</span>
+            <span style={{ fontSize: 12, width: 60, fontWeight: 600, color: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B13' : '#767266' }}>{p}</span>
             <div style={{ flex: 1, height: 8, borderRadius: 6, background: 'var(--border)', overflow: 'hidden' }}>
-              <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 6, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B15' : '#6B7280' }} />
+              <div style={{ width: (cnt / total * 100) + '%', height: '100%', borderRadius: 6, background: p === 'Urgent' ? BRAND.crimson : p === 'High' ? BRAND.amber : p === 'Medium' ? '#7A3B13' : '#767266' }} />
             </div>
             <span style={{ fontSize: 12, fontWeight: 700 }}>{cnt} ({Math.round(cnt / total * 100)}%)</span>
           </div>;
@@ -472,15 +472,15 @@ export default function PlannerView() {
     {detailTask && <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.35)' }} onClick={() => setDetailTask(null)}>
       <div style={{ background: '#DAD7CB', borderRadius: 14, padding: 24, width: '90%', maxWidth: 450, maxHeight: '90vh', overflow: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.15)' }} onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: BRAND.teal }}>{detailTask.title}</div>
-          <button onClick={() => setDetailTask(null)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: 'var(--text-sub)' }}>×</button>
+          <div style={{ fontSize: 16, fontWeight: 800, color: BRAND.teal }}>{detailTask.title}</div>
+          <button onClick={() => setDetailTask(null)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--text-sub)' }}>×</button>
         </div>
         <div style={{ fontSize: 12, lineHeight: 1.6 }}>
           {detailTask.desc && <div style={{ marginBottom: 6 }}><span style={{ fontWeight: 600 }}>Description:</span> {detailTask.desc}</div>}
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
             <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: BRAND.teal + '12', color: BRAND.teal, fontWeight: 600 }}>{detailTask.category}</span>
             <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.priority === 'Urgent' ? BRAND.crimson + '15' : BRAND.amber + '15', color: detailTask.priority === 'Urgent' ? BRAND.crimson : BRAND.amber, fontWeight: 600 }}>{detailTask.priority}</span>
-            <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.status === 'Completed' ? BRAND.green + '15' : '#6B728015', color: detailTask.status === 'Completed' ? BRAND.green : '#6B7280', fontWeight: 600 }}>{detailTask.status}</span>
+            <span style={{ padding: '2px 8px', borderRadius: 6, fontSize: 12, background: detailTask.status === 'Completed' ? BRAND.green + '15' : '#76726615', color: detailTask.status === 'Completed' ? BRAND.green : '#767266', fontWeight: 600 }}>{detailTask.status}</span>
           </div>
           <div style={{ color: 'var(--text-sub)' }}>📅 {detailTask.startDate} {detailTask.dueDate ? '→ ' + detailTask.dueDate : ''}</div>
           {detailTask.startTime && <div style={{ color: 'var(--text-sub)' }}>🕐 {detailTask.startTime}{detailTask.endTime ? ' - ' + detailTask.endTime : ''}</div>}

@@ -149,7 +149,7 @@ export function AssetTabs({ tabs, value, onChange }: { tabs: Tab[]; value: strin
   );
 }
 
-export function AssetSearch({ value, onChange, label, placeholder = 'Search.' }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
+export function AssetSearch({ value, onChange, label, placeholder = 'Search…' }: { value: string; onChange: (value: string) => void; label: string; placeholder?: string }) {
   return (
     <label className="ts">
       <Search size={15} aria-hidden="true" />

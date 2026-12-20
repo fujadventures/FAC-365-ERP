@@ -748,54 +748,54 @@ export interface EventNotification {
 /* ─── color helpers ─── */
 export const eventStatusColor = (s: string): string => {
   const m: Record<string, string> = {
-    'Draft': '#94A3B8',
-    'Proposal in Preparation': '#94A3B8',
-    'Submitted for Approval': '#F59E0B',
-    'Planning': '#3B82F6',
-    'Registration Open': '#10B981',
-    'Ready for Execution': '#6366F1',
-    'In Progress': '#EA580C',
-    'Completed': '#1A6B4A',
-    'Post-Event Review': '#8B5CF6',
-    'Closed': '#475569',
-    'Postponed': '#B45309',
-    'Cancelled': '#B83030',
+    'Draft': '#8DA6B5',
+    'Proposal in Preparation': '#8DA6B5',
+    'Submitted for Approval': '#FC965B',
+    'Planning': '#4190BA',
+    'Registration Open': '#59B37D',
+    'Ready for Execution': '#3585AE',
+    'In Progress': '#D27033',
+    'Completed': '#1F6E43',
+    'Post-Event Review': '#3C8BB4',
+    'Closed': '#405866',
+    'Postponed': '#A85622',
+    'Cancelled': '#B83128',
   };
-  return m[s] || '#475569';
+  return m[s] || '#405866';
 };
 
 export const riskSeverityColor = (s: string): string => {
   const m: Record<string, string> = {
-    'Low': '#1A6B4A',
+    'Low': '#1F6E43',
     'Medium': '#005172',
-    'High': '#EA580C',
-    'Critical': '#B83030',
+    'High': '#D27033',
+    'Critical': '#B83128',
   };
-  return m[s] || '#475569';
+  return m[s] || '#405866';
 };
 
 export const approvalStatusColor = (s: string): string => {
   const m: Record<string, string> = {
-    'Not Submitted': '#94A3B8',
-    'Pending Review': '#F59E0B',
-    'Returned for Revision': '#EA580C',
-    'Approved': '#1A6B4A',
-    'Rejected': '#B83030',
-    'Cancelled': '#64748B',
+    'Not Submitted': '#8DA6B5',
+    'Pending Review': '#FC965B',
+    'Returned for Revision': '#D27033',
+    'Approved': '#1F6E43',
+    'Rejected': '#B83128',
+    'Cancelled': '#5C7787',
   };
-  return m[s] || '#475569';
+  return m[s] || '#405866';
 };
 
 export const sponsorTierColor = (t: string): string => {
   const m: Record<string, string> = {
-    'Platinum': '#9CA3AF',
-    'Gold': '#D97706',
-    'Silver': '#6B7280',
-    'Bronze': '#92400E',
-    'Supporting': '#2563EB',
+    'Platinum': '#A7A296',
+    'Gold': '#D97639',
+    'Silver': '#767266',
+    'Bronze': '#914103',
+    'Supporting': '#2779A2',
     'Custom': '#4B471A',
   };
-  return m[t] || '#475569';
+  return m[t] || '#405866';
 };
 
 export const formatMoney = (n: number): string =>

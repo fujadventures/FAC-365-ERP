@@ -1,9 +1,9 @@
 import type { Employee } from '@/types';
 
-const COLORS = ['#005172','#1A6B4A','#EA580C','#6366F1','#A85622','#6E6A28','#DC2626','#4B471A'];
+const COLORS = ['#005172','#1F6E43','#D27033','#3585AE','#A85622','#6E6934','#CF3F34','#4B471A'];
 
 export const EMPLOYEES: Employee[] = [
-  { id: 'E001', name: 'Amar Zain Al-Din', dept: 'Management', role: 'Director of Fujairah Adventures Center', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'omar.zain@adventures.fujairah.ae', phone: '0500000000', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[0], access: {} },
+  { id: 'E001', name: 'Amr Zain Al-Din', dept: 'Management', role: 'Director of Fujairah Adventures Centre', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'omar.zain@adventures.fujairah.ae', phone: '0500000000', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[0], access: {} },
   { id: 'E002', name: 'Mozoun Mohammed Al-Kaabi', dept: 'Administration', role: 'Performance Office', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'mozoun.ak@adventures.fujairah.ae', phone: '552425533', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[1], access: {} },
   { id: 'E003', name: 'Shorouq Al Zeyoudi', dept: 'Strategy', role: 'Senior Administrative Specialist / Strategic Planning & Performance Unit Head', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'Shorouq@adventures.fujairah.ae', phone: '561389900', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[2], access: {} },
   { id: 'E004', name: 'Bainah Humaid Khameis Al Yammahi', dept: 'Strategy', role: 'Quality and Institutional Excellence', nationality: 'UAE', visa: 'Citizen', status: 'Active', email: 'bainah@adventures.fujairah.ae', phone: '0500000001', join: '2023-01-01', tasks: 0, perf: 0, color: COLORS[3], access: {} },

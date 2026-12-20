@@ -235,7 +235,7 @@ export default function ReportsView(): React.ReactElement {
               {g.items.map(i2 => (
                 <div key={i2.id} onClick={() => setActive(i2.id)}
                   style={{ fontSize: 12, padding: '4px 8px', borderRadius: 6, cursor: 'pointer',
-                    background: active === i2.id ? 'var(--active-bg, #EFF6FF)' : 'transparent',
+                    background: active === i2.id ? 'var(--active-bg, #EDF7FE)' : 'transparent',
                     fontWeight: active === i2.id ? 700 : 400 }}>
                   {i2.label}
                 </div>
@@ -245,7 +245,7 @@ export default function ReportsView(): React.ReactElement {
         </div>
         <div className="card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-            <strong style={{ fontSize: 13 }}>{current.label}</strong>
+            <strong style={{ fontSize: 14 }}>{current.label}</strong>
             <button className="btn-sm" onClick={() => it.exportCsv(`it-report-${active}`, table.rows as unknown[][], r => Object.fromEntries(table.cols.map((c, i) => [c, String((r as string[])[i] ?? '')])))}>⇩ Export CSV</button>
           </div>
           {table.rows.length === 0
@@ -258,7 +258,7 @@ export default function ReportsView(): React.ReactElement {
                 <tbody>{(table.rows as (string | number | null)[][]).map((r, i) => (
                   <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
                     {r.map((cell, j) => (
-                      <td key={j} style={{ ...tdStyle, fontWeight: j === 0 ? 600 : 400, color: String(cell).includes('⚠') ? '#A32A22' : String(cell) === 'restricted' ? '#B45309' : undefined }}>
+                      <td key={j} style={{ ...tdStyle, fontWeight: j === 0 ? 600 : 400, color: String(cell).includes('⚠') ? '#A32A22' : String(cell) === 'restricted' ? '#A85622' : undefined }}>
                         {cell === '' ? '—' : cell}
                       </td>
                     ))}

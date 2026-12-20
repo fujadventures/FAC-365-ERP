@@ -39,10 +39,37 @@ const mainMatch = /<main[^>]*>([\s\S]*?)<\/main>/i.exec(body);
 if (!mainMatch) throw new Error('no <main> found');
 let main = mainMatch[1];
 
+// Also keep the page's drawer backdrop (outside <main>) so row-click detail works.
+// A drawer contains nested <div>s, so match balanced tags instead of the first </div>.
+function extractDivs(html, predicate) {
+  const out = [];
+  const openRe = /<div\b[^>]*>/gi;
+  let m;
+  while ((m = openRe.exec(html))) {
+    if (!predicate(m[0])) continue;
+    let depth = 0;
+    const tagRe = /<\/?div\b[^>]*>/gi;
+    tagRe.lastIndex = m.index;
+    let t;
+    while ((t = tagRe.exec(html))) {
+      if (t[0][1] === '/') depth--; else depth++;
+      if (depth === 0) { out.push(html.slice(m.index, t.index + t[0].length)); break; }
+    }
+  }
+  return out;
+}
+const drawerHtml = extractDivs(body, tag => /class="[^"]*\bov\b[^"]*\bdr\b[^"]*"/.test(tag)).join('');
+// Also keep form overlays (.ov that contain a .mdl form) so the New button can open them.
+const formHtml = extractDivs(body, tag => /class="[^"]*\bov\b[^"]*"/.test(tag))
+  .filter(h => /class="[^"]*\bmdl\b[^"]*"/.test(h)).join('');
+
 // The prototype's <main> opens with its own top bar; the app renders its own.
 main = main.replace(/<header class="top">[\s\S]*?<\/header>/i, '');
 // The prototype's router shim and pbar/toast are page chrome, not content.
 main = main.replace(/<div id="pbar"[\s\S]*$/i, '');
+
+if (drawerHtml) main = main + '\n' + drawerHtml;
+if (formHtml) main = main + '\n' + formHtml;
 
 const outDir = path.join(process.cwd(), 'src/components/proto/generated');
 fs.mkdirSync(outDir, { recursive: true });

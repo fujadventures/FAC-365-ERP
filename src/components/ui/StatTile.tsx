@@ -6,7 +6,7 @@ import { DashboardMetric } from "@/components/ui/DashboardPrimitives";
 
 export interface StatTileProps {
   icon: React.ReactNode;
-  /** Tinted icon-box background, e.g. "#E4F2EA". Defaults to primary tint. */
+  /** Tinted icon-box background, e.g. "#E5F2E9". Defaults to primary tint. */
   iconBg?: string;
   /** Icon glyph color. Defaults to primary. */
   iconColor?: string;
@@ -28,7 +28,7 @@ export interface StatTileProps {
  */
 export function StatTile({
   icon,
-  iconBg = 'var(--fac-primary-tint, #E0EFF5)',
+  iconBg = 'var(--fac-primary-tint, #E1EEF7)',
   iconColor = 'var(--fac-primary, #005172)',
   value,
   label,

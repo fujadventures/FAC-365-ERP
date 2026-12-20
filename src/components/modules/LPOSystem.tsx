@@ -350,7 +350,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
         <div style={{ overflow: 'auto', maxHeight: 'calc(100vh - 340px)' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
-              <tr style={{ background: '#1e293b', color: '#fff' }}>
+              <tr style={{ background: '#2e2818', color: '#fff' }}>
                 <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>LPO No</th>
                 <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Request</th>
                 <th style={{ padding: '12px 12px', fontWeight: 600, fontSize: 12, whiteSpace: 'nowrap', letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'left' }}>Supplier</th>
@@ -366,21 +366,21 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={11} style={{ textAlign: 'center', padding: 40, color: 'var(--fac-text-mute)', fontSize: 13 }}>No LPOs found.</td></tr>
+                <tr><td colSpan={11} style={{ textAlign: 'center', padding: 40, color: 'var(--fac-text-mute)', fontSize: 14 }}>No LPOs found.</td></tr>
               )}
               {filtered.map((rec, i) => (
                 <tr key={rec.id}
-                  style={{ background: i % 2 === 0 ? '#fff' : '#f8fafc', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', transition: 'background 0.1s' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#f0f7ff'}
-                  onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#f8fafc'}
+                  style={{ background: i % 2 === 0 ? '#fff' : '#fbfaf5', borderBottom: '1px solid #f6f4ef', cursor: 'pointer', transition: 'background 0.1s' }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#eef8fe'}
+                  onMouseLeave={e => e.currentTarget.style.background = i % 2 === 0 ? '#fff' : '#fbfaf5'}
                   onClick={() => setSelectedId(selectedId === rec.id ? null : rec.id)}>
                   <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--fac-primary)', fontSize: 12, fontFamily: 'monospace' }}>{rec.lpoNumber}</td>
                   <td style={{ padding: '10px 12px', fontWeight: 500, color: 'var(--fac-text)' }}>{rec.requestTitle}</td>
                   <td style={{ padding: '10px 12px' }}>
-                    <span style={{ background: '#FEF3C7', color: '#92400E', padding: '2px 8px', borderRadius: 6, fontWeight: 600, fontSize: 12 }}>{rec.supplier}</span>
+                    <span style={{ background: '#FCF4C7', color: '#914103', padding: '2px 8px', borderRadius: 6, fontWeight: 600, fontSize: 12 }}>{rec.supplier}</span>
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 500 }}>{fc(rec.amount)}</td>
-                  <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', color: rec.vat ? undefined : '#9CA3AF' }}>{rec.vat ? fc(rec.vat) : '—'}</td>
+                  <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', color: rec.vat ? undefined : '#A7A296' }}>{rec.vat ? fc(rec.vat) : '—'}</td>
                   <td style={{ padding: '10px 12px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: 'var(--fac-text)' }}>{fc(rec.totalAmount)}</td>
                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>{statusBadge(rec.status)}</td>
                   <td style={{ padding: '10px 12px', color: 'var(--fac-text-sub)', fontSize: 12 }}>{rec.createdByName}</td>
@@ -439,8 +439,8 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', marginBottom: 8 }}>LPO Document</div>
                 {selected.attachmentData ? (
                   <div>
-                    <div style={{ background: '#D1FAE5', border: '1px solid #A7F3D0', borderRadius: 6, padding: '10px 14px', marginBottom: 8 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#065F46', marginBottom: 4 }}>Document Ready</div>
+                    <div style={{ background: '#D5F9E0', border: '1px solid #B0F2C6', borderRadius: 6, padding: '10px 14px', marginBottom: 8 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#005172', marginBottom: 4 }}>Document Ready</div>
                       <div style={{ fontSize: 12 }}>
                         <a href={selected.attachmentData} download={selected.attachmentName} style={{ color: 'var(--primary)', fontWeight: 600, textDecoration: 'underline' }}>{selected.attachmentName}</a>
                         <span style={{ color: 'var(--text-sub)', marginLeft: 8, fontSize: 12 }}>uploaded by {selected.uploadedBy} on {selected.uploadedDate}</span>
@@ -455,7 +455,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                         )}
                       </div>
                     ) : (
-                      <div style={{ marginTop: 8, padding: 12, fontSize: 12, color: 'var(--text-sub)', background: '#FEF3C7', borderRadius: 6 }}>
+                      <div style={{ marginTop: 8, padding: 12, fontSize: 12, color: 'var(--text-sub)', background: '#FCF4C7', borderRadius: 6 }}>
                         Preview not available for this file type. <a href={selected.attachmentData} download={selected.attachmentName} style={{ color: 'var(--primary)', fontWeight: 600 }}>Download file</a> to view.
                       </div>
                     )}
@@ -539,7 +539,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
                     <option key={wf.id} value={wf.id}>{wf.id} — {wf.title} ({wf.vendorName || wf.supplierCompany || 'No supplier'}) — {fc(wf.estimatedAmount)}</option>
                   ))}
                 </select>
-                {workflowReqs.length === 0 && <div style={{ fontSize: 12, color: '#D97706', marginTop: 4 }}>No approved requests pending LPO generation.</div>}
+                {workflowReqs.length === 0 && <div style={{ fontSize: 12, color: '#D97639', marginTop: 4 }}>No approved requests pending LPO generation.</div>}
               </div>
               <div className="form-row">
                 <div className="form-group">
@@ -583,7 +583,7 @@ export default function LPOSystem({ embedded }: { embedded?: boolean }) {
               <button className="form-close" onClick={() => setShowDeleteConfirm(null)}>✕</button>
             </div>
             <div className="form-body">
-              <p style={{ fontSize: 13, marginBottom: 16 }}>Are you sure you want to delete this LPO? This action cannot be undone.</p>
+              <p style={{ fontSize: 14, marginBottom: 16 }}>Are you sure you want to delete this LPO? This action cannot be undone.</p>
               <div className="form-actions">
                 <Button variant="secondary" onClick={() => setShowDeleteConfirm(null)}>Cancel</Button>
                 <Button variant="danger" onClick={() => handleDelete(showDeleteConfirm)}>Delete</Button>

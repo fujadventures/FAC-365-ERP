@@ -9,7 +9,14 @@ import '../styles/erp-consistency.css';
 import '../styles/global-consistency.css';
 import '../styles/fac360.css';
 import '../styles/fac360-dark.css';
+import '../styles/home360.css';
 import '../styles/dashboard-cards.css';
+import '../styles/website-glass.css';
+import '../styles/fac-system.css';
+import '../styles/fac-shell.css';
+import '@/styles/fac-login.css';
+import '../styles/fac-ref-buttons.css';
+import '../styles/inner360.css';
 import { ERPProvider } from '@/context/ERPContext';
 
 export const metadata: Metadata = {

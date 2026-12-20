@@ -3,6 +3,7 @@ import {hasOrganizationAccess,canApproveDepartmentWorkflow} from '@/lib/access-p
 import {NextRequest,NextResponse} from 'next/server';
 import {authenticate,authenticateCsrf} from '@/lib/auth';
 import {canReadFinance,isFinanceStaff} from '@/lib/finance-access';
+import {pickApprover} from '@/lib/approval-engine';
 import {readWorkflow,writeWorkflow,type WorkflowKind,type WorkflowRecord} from '@/lib/finance-workflow-storage';
 import {bumpDataStamp} from '@/app/api/sync/store';
 import {getDb,upsert,saveDb} from '@/lib/db';
@@ -53,8 +54,13 @@ export async function POST(req:NextRequest){
     data.id = issueDocumentNumber(db, kind === 'requests' ? 'FR' : 'PR', data.date, 'workflow:' + kind + ':' + auth.username + ':' + data._clientToken);
     existing = undefined;
   }
-  const finance=isFinanceStaff(auth.user),manager=hasOrganizationAccess(auth.user)||(auth.user.role==='Manager'&&auth.user.dept==='Finance')||(kind==='procurement'&&canApproveDepartmentWorkflow(auth.user,existing||data));
+  const isManager=(u:typeof auth.user)=>hasOrganizationAccess(u)||(u.role==='Manager'&&u.dept==='Finance')||(kind==='procurement'&&canApproveDepartmentWorkflow(u,existing||data));
   const owner=existing?ownerOf(existing,kind):ownerOf(data,kind);
+  // Out of office (B4b): manager approval may use the authority of the manager
+  // being covered for, never on that manager's own request. Finance review and
+  // payment are not delegated.
+  const managerPick=isManager(auth.user)?{onBehalfOf:null}:existing&&owner!==auth.username?await pickApprover({...auth.user,username:auth.username},isManager,[owner]):null;
+  const finance=isFinanceStaff(auth.user),manager=!!managerPick;
   if(!finance&&!manager&&owner!==auth.username)return NextResponse.json({error:'You cannot change another employee’s request.'},{status:403});
   const from=String(existing?.status||''),to=String(data.status||'');
   const transition=kind==='requests'?requestTransitions:procurementTransitions;

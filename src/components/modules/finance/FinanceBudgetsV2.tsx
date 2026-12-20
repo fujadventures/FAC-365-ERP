@@ -28,7 +28,7 @@ interface FinanceBudgetRow {
   comments?: { userName: string; date: string; text: string }[];
 }
 
-const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US');
+const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US').replace(/,/g, ',\u200B');
 const stageOf = (r: FinanceBudgetRow) => {
   if (Number(r.remainingAmount) < 0) return 'Over budget';
   if (r.status === 'Rejected') return 'Draft';

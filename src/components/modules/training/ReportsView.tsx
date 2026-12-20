@@ -8,10 +8,10 @@ const classify = Sh.nationalityGroup;
 
 const GROUP_COLORS: Record<Group, string> = {
   Emirati: '#005172',
-  GCC: '#006B97',
+  GCC: '#126B93',
   Arab: '#A85622',
-  Other: '#6B7280',
-  'Not recorded': '#C53030',
+  Other: '#767266',
+  'Not recorded': '#C4332A',
 };
 
 export default function ReportsView({ datasets }: { datasets: Sh.TrainingDatasets }) {
@@ -104,7 +104,7 @@ export default function ReportsView({ datasets }: { datasets: Sh.TrainingDataset
 
   return (
     <div>
-      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Reports & Analytics</h2></Sh.Toolbar>
+      <Sh.Toolbar><h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Reports & Analytics</h2></Sh.Toolbar>
 
       <Sh.Toolbar>
         <select className="form-select" value={courseFilter} onChange={e => setCourseFilter(e.target.value)} style={{ width: 220 }}>
@@ -129,7 +129,7 @@ export default function ReportsView({ datasets }: { datasets: Sh.TrainingDataset
           { label: 'GCC nationals', value: totals.GCC, color: GROUP_COLORS.GCC },
           { label: 'Other Arab nationals', value: totals.Arab, color: GROUP_COLORS.Arab },
           { label: 'Other nationalities', value: totals.Other + totals['Not recorded'], color: GROUP_COLORS.Other },
-          { label: 'Countries represented', value: totals.countries, color: '#13262D' },
+          { label: 'Countries represented', value: totals.countries, color: '#282313' },
         ].map(kpi => (
           <div key={kpi.label} className="stat-tile" style={{ borderTop: `3px solid ${kpi.color}` }}>
             <div className="stat-val" style={{ color: kpi.color }}>{kpi.value}</div>

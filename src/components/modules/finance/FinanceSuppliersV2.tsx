@@ -29,7 +29,7 @@ const STAGE_TONE: Record<string, Tone> = {
 };
 const STAGES = ['Active', 'Onboarding', 'Bank change check', 'Documents due', 'Blocked'];
 const stageOf = (s: Supplier) => STAGES.includes(s.status) ? s.status : 'Active';
-const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US');
+const money = (n: number) => n ? 'AED ' + Math.round(n).toLocaleString('en-US') : '—';
 const year = new Date().getFullYear();
 
 export default function FinanceSuppliersV2() {
@@ -86,6 +86,7 @@ export default function FinanceSuppliersV2() {
   };
 
   const config = useMemo<PageConfig<Supplier>>(() => ({
+    onRefresh: load,
     title: 'Suppliers',
     purpose: 'Finance · every supplier with licence, TRN, bank details and e-invoicing ID. A bank change holds payments until it is checked by phone and approved',
     crumb: 'Suppliers',
@@ -119,7 +120,7 @@ export default function FinanceSuppliersV2() {
       return [
         { label: 'Active suppliers', value: String(active.length), note: 'From the supplier register', tone: 'ok', icon: 'truck', tab: 'Active' },
         { label: 'Bank changes to check', value: String(bankCheck.length), note: bankCheck.length ? 'Payments held' : 'None waiting', tone: bankCheck.length ? 'cr' : 'ok', icon: 'lock' },
-        { label: 'Documents due · 30 days', value: '—', note: 'Not stored per supplier yet', tone: 'at', icon: 'file' },
+        { label: 'Documents due · 30\u200Bdays', value: '—', note: 'Not stored per supplier yet', tone: 'at', icon: 'file' },
         { label: 'On e-invoicing (Peppol)', value: '—', note: 'Not stored per supplier yet', tone: 'at', icon: 'send' },
         { label: 'Blocked', value: String(blocked.length), note: blocked.length ? 'Blocked suppliers' : 'None blocked', tone: blocked.length ? 'cr' : 'ok', icon: 'alert', tab: 'Blocked' },
         { label: 'Possible duplicates', value: String(duplicates), note: 'Same TRN', tone: duplicates ? 'at' : 'ok', icon: 'search' },
@@ -208,7 +209,7 @@ export default function FinanceSuppliersV2() {
         })();
       },
     },
-  }), [canAct, currentUser, duplicates, rows, saving, spend]);
+  }), [canAct, currentUser, duplicates, rows, saving, spend, load]);
 
   return (
     <ProtoV2 label="Finance suppliers">

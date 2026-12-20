@@ -1,5 +1,6 @@
 'use client';
 import React, { useState } from 'react';
+import { PageSummary, type SummaryItem, count, sum, n0, inMonth, inYear, isPast, withinDays, aedShort } from '@/components/ui/PageSummary';
 import * as Sh from '../training/shared';
 
 export default function CoursesView({ datasets }: { datasets: Sh.TrainingDatasets; setTab: (v: Sh.View) => void }) {
@@ -27,9 +28,16 @@ export default function CoursesView({ datasets }: { datasets: Sh.TrainingDataset
   return (
     <div>
       <Sh.Toolbar>
-        <h2 style={{ margin: 0, fontSize: 18, flex: 1 }}>Courses & Programs</h2>
+        <h2 style={{ margin: 0, fontSize: 20, flex: 1 }}>Courses & Programs</h2>
         <button className="btn btn-primary" onClick={openAdd}>+ New Course</button>
       </Sh.Toolbar>
+      <PageSummary label="Courses summary" items={(() => { const c = datasets.courses.rows.filter((r: any) => !r.softDeleted); const open = c.filter((x: any) => /open|active|published/i.test(String(x.status))); return [
+  { label: 'Courses', value: c.length, caption: `${open.length} open or running` },
+  { label: 'Seats taken', value: `${sum(c, (x: any) => n0(x.enrolledCount))} / ${sum(c, (x: any) => n0(x.capacity))}`, caption: 'Enrolled against capacity' },
+  { label: 'Registration closing', value: count(c, (x: any) => withinDays(x.registrationDeadline, 14)), caption: 'Deadline in the next 14 days', tone: count(c, (x: any) => withinDays(x.registrationDeadline, 14)) ? 'warn' : undefined },
+  { label: 'Course revenue', value: aedShort(sum(c, (x: any) => n0(x.revenue))), caption: 'Recorded on the courses' },
+  { label: 'Average completion', value: c.length ? `${Math.round(sum(c, (x: any) => n0(x.completionRate)) / c.length)}%` : '—', caption: 'Across all courses' },
+] as SummaryItem[]; })()} />
       <Sh.DataTable
         rows={courses.rows.filter(c => !c.softDeleted)}
         ariaLabel="Training courses"

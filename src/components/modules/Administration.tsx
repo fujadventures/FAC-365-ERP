@@ -1,5 +1,6 @@
 'use client';
 
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import ContextNavigation from '@/components/ui/ContextNavigation';
 import { ADMINISTRATION_VIEWS as VIEWS, type AdministrationView as View } from '@/data/administration-navigation';
 import { ADMINISTRATION_VIEWS as VIEW_MAP_OBJ } from '@/data/administration-navigation';
@@ -102,11 +103,11 @@ const LS = { LETTERS: 'admin_letters', MEETINGS: 'admin_meetings', DOCS: 'admin_
    the owner says they can go. The rebuilt page renders above each one. */
 const LEGACY_VIEWS = false;
 
-const priorityColor = (p: string) => ({ Low: '#6B7280', Medium: '#7A3B15', High: '#C46A35', Urgent: '#A32A22' }[p] || '#888');
+const priorityColor = (p: string) => ({ Low: '#767266', Medium: '#7A3B13', High: '#C46A34', Urgent: '#A32A22' }[p] || '#888');
 const statusColor = (s: string) => ({
-  Draft: '#6B7280', 'Pending Manager Approval': '#005172', Approved: '#2E6B4F',
-  Sent: '#006B97', Archived: '#7A3B15', Rejected: '#A32A22',
-  'Returned for Correction': '#C46A35', Resubmitted: '#006B97',
+  Draft: '#767266', 'Pending Manager Approval': '#005172', Approved: '#1F6E43',
+  Sent: '#126B93', Archived: '#7A3B13', Rejected: '#A32A22',
+  'Returned for Correction': '#C46A34', Resubmitted: '#126B93',
 }[s] || '#888');
 
 /* ── Bilingual register badge helpers (same visual language as the letters register) ── */
@@ -493,7 +494,8 @@ export default function Administration() {
           
           {/* DASHBOARD — the approved design (15-Administration.html), filled
               with real letters, users, audit rows, deadlines and budget. */}
-          {view === 'dashboard' && (
+          {view === 'dashboard' && !isLegacyView() && <DeptHome id="administration" />}
+          {view === 'dashboard' && isLegacyView() && (
             <AdminDashboardV2
               letters={letters}
               meetings={meetings}
@@ -543,12 +545,13 @@ export default function Administration() {
                 isManager={isManager}
                 isAdmin={isAdmin}
                 onNew={() => {
-                  try { localStorage.setItem('adv_tab', 'fac'); } catch {}
+                  /* New goes straight to the letter creating page (Compose), as the old ERP did. */
+                  try { localStorage.setItem('adv_tab', 'compose'); } catch {}
                   setFacEditor('');
                 }}
                 onEdit={(id) => {
-                  setFocusRequestId(id);
-                  try { localStorage.setItem('adv_tab', 'fac'); } catch {}
+                  /* Open the letter on the letterhead so the text can be written at once. */
+                  try { localStorage.setItem('adv_tab', 'compose'); } catch {}
                   setFacEditor(id);
                 }}
               />
@@ -557,7 +560,7 @@ export default function Administration() {
                 <Button variant="secondary" size="sm" onClick={() => setFacEditor(null)} style={{ marginBottom: 12 }}>
                   ← Back to official letters
                 </Button>
-                <OfficialLetters key={`fac-${facEditor}`} mode="fac" embedded />
+                <OfficialLetters key={`fac-${facEditor}`} mode="fac" embedded openLetterId={facEditor || undefined} newLetter={facEditor === '' ? 'fac' : undefined} />
               </div>
             )
           )}
@@ -583,7 +586,7 @@ export default function Administration() {
                     printContent('Outgoing Letters', `
                       <table><thead><tr><th>Letter No</th><th>Subject</th><th>Recipient</th><th>Date</th><th>Priority</th><th>Status</th></tr></thead>
                       <tbody>${out.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.recipient}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-${l.status === 'Sent' ? 'green' : l.status === 'Rejected' ? 'red' : l.status === 'Pending Manager Approval' ? 'gold' : 'gray'}">${l.status}</span></td></tr>`).join('')}</tbody></table>
-                      <div class="section"><h3>Summary</h3><p style="font-size:13px">Total outgoing: ${out.length} · Sent: ${out.filter(l => l.status === 'Sent').length} · Pending: ${out.filter(l => l.status === 'Pending Manager Approval').length} · Draft: ${out.filter(l => l.status === 'Draft').length}</p></div>
+                      <div class="section"><h3>Summary</h3><p style="font-size:14px">Total outgoing: ${out.length} · Sent: ${out.filter(l => l.status === 'Sent').length} · Pending: ${out.filter(l => l.status === 'Pending Manager Approval').length} · Draft: ${out.filter(l => l.status === 'Draft').length}</p></div>
                     `);
                   }}>Print</Button>
                   <Button variant="primary" onClick={() => setView('official')}>+ New Letter</Button>
@@ -653,7 +656,7 @@ export default function Administration() {
                   printContent('Pending Approvals', `
                     <table><thead><tr><th>Letter No</th><th>Subject</th><th>From</th><th>Date</th><th>Priority</th><th>Status</th></tr></thead>
                     <tbody>${pendingApprovals.map(l => `<tr><td>${l.letterNo}</td><td>${l.subject}</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td><td>${l.date}</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td><td><span class="badge badge-gold">${l.status}</span></td></tr>`).join('')}</tbody></table>
-                    <div class="section"><h3>Summary</h3><p style="font-size:13px">Total pending: ${pendingApprovals.length}</p></div>
+                    <div class="section"><h3>Summary</h3><p style="font-size:14px">Total pending: ${pendingApprovals.length}</p></div>
                   `);
                 }}> Print All</Button>
               </div>
@@ -699,7 +702,7 @@ export default function Administration() {
                               <tr><td style="font-weight:600">Priority</td><td><span class="badge badge-${l.priority === 'Urgent' ? 'red' : l.priority === 'High' ? 'gold' : 'blue'}">${l.priority}</span></td></tr>
                               <tr><td style="font-weight:600">From</td><td>${l.direction === 'Outgoing' ? l.createdByName : l.senderName}</td></tr>
                               <tr><td style="font-weight:600">To</td><td>${l.recipient}</td></tr></table></div>
-                              ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
+                              ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:14px;white-space:pre-line">${l.description}</p></div>` : ''}
                               ${l.attachments.length ? `<div class="section"><h3>Attachments</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
                             `)}>Print</Button>
                         </div>
@@ -743,7 +746,7 @@ export default function Administration() {
                 <Button variant={meetingSubView === 'calendar' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('calendar')} style={{ fontSize: 12 }}>📅 Calendar</Button>
                 <Button variant={meetingSubView === 'history' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('history')} style={{ fontSize: 12 }}> History</Button>
                 <Button variant={meetingSubView === 'actions' ? 'primary' : 'secondary'} size="sm" onClick={() => setMeetingSubView('actions')} style={{ fontSize: 12 }}> Action Items</Button>
-                <Button size="sm" style={{ fontSize: 12, borderColor: '#2E6B4F', color: '#2E6B4F' }} onClick={() => {
+                <Button size="sm" style={{ fontSize: 12, borderColor: '#1F6E43', color: '#1F6E43' }} onClick={() => {
                   const completed = meetings.filter(m => ['Completed','Minutes Pending','Submitted','Closed'].includes(m.status));
                   const upcoming = meetings.filter(m => ['Scheduled','Confirmed','In Progress'].includes(m.status));
                   const cancelled = meetings.filter(m => m.status === 'Cancelled');
@@ -814,7 +817,7 @@ export default function Administration() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
                 {docs.map(d => (
                   <div key={d.id} className="card-sm" style={{ cursor: 'pointer' }}>
-                    <div style={{ fontSize: 32, marginBottom: 6 }}>
+                    <div style={{ fontSize: 28, marginBottom: 6 }}>
                       {d.type === 'PDF' ? '' : d.type === 'DOCX' ? '' : d.type === 'XLSX' ? '' : ''}
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-main)', marginBottom: 2 }}>{d.name}</div>
@@ -839,7 +842,7 @@ export default function Administration() {
                           <tr><td style="font-weight:600">Uploaded By</td><td>${d.uploadedBy}</td></tr>
                           <tr><td style="font-weight:600">Upload Date</td><td>${d.uploadDate}</td></tr>
                           <tr><td style="font-weight:600">Tags</td><td>${d.tags.join(', ')}</td></tr></table></div>
-                          ${d.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${d.description}</p></div>` : ''}
+                          ${d.description ? `<div class="section"><h3>Description</h3><p style="font-size:14px;white-space:pre-line">${d.description}</p></div>` : ''}
                         `)}>🖨</Button>
                     </div>
                   </div>
@@ -866,10 +869,10 @@ export default function Administration() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
               {[
                 { icon: '', title: 'Correspondence Log', desc: 'Complete log of all outgoing and incoming letters with status and dates.', color: '#005172' },
-                { icon: '', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#C46A35' },
-                { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#2E6B4F' },
-                { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#7A3B15' },
-                { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#13262D' },
+                { icon: '', title: 'Approval Summary Report', desc: 'Summary of all approvals, rejections, and pending actions.', color: '#C46A34' },
+                { icon: '', title: 'Meetings Overview', desc: 'All scheduled, completed, and cancelled meetings with attendance.', color: '#1F6E43' },
+                { icon: '', title: 'Document Inventory', desc: 'Full document inventory with categories, tags, and status.', color: '#7A3B13' },
+                { icon: '', title: 'Department Performance', desc: 'Administration department KPIs and task completion rates.', color: '#282313' },
                 { icon: '', title: 'Export All Reports', desc: 'Download all Administration reports in one Excel workbook.', color: '#A85622' },
               ].map(r => (
                 <button type="button" key={r.title} className="card-sm" disabled={exportingReport}
@@ -901,9 +904,9 @@ export default function Administration() {
               description: `${m.time} · ${m.location} · ${m.organizer}`,
             }))} eventTypes={[
               { type: 'Meeting', color: '#005172', icon: '' },
-              { type: 'Approval', color: '#C46A35', icon: '' },
-              { type: 'Letter', color: '#2E6B4F', icon: '' },
-              { type: 'Document', color: '#7A3B15', icon: '' },
+              { type: 'Approval', color: '#C46A34', icon: '' },
+              { type: 'Letter', color: '#1F6E43', icon: '' },
+              { type: 'Document', color: '#7A3B13', icon: '' },
               { type: 'Task', color: '#A85622', icon: '' },
             ]} />
           )}
@@ -1105,7 +1108,7 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
       ${l.approvedBy ? `<tr><td style="font-weight:600">${isAr ? 'اعتمد من' : 'Approved By'}</td><td>${l.approvedBy} ${isAr ? 'بتاريخ' : 'on'} ${l.approvalDate}</td></tr>` : ''}
       ${l.sentDate ? `<tr><td style="font-weight:600">${isAr ? 'تاريخ الإرسال' : 'Sent Date'}</td><td>${l.sentDate}</td></tr>` : ''}
       </table></div>
-      ${l.description ? `<div class="section"><h3>${isAr ? 'الوصف' : 'Description'}</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
+      ${l.description ? `<div class="section"><h3>${isAr ? 'الوصف' : 'Description'}</h3><p style="font-size:14px;white-space:pre-line">${l.description}</p></div>` : ''}
       ${l.attachments.length ? `<div class="section"><h3>${isAr ? `المرفقات (${l.attachments.length})` : `Attachments (${l.attachments.length})`}</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
       ${l.comments.length ? `<div class="section"><h3>${isAr ? `التعليقات (${l.comments.length})` : `Comments (${l.comments.length})`}</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
     `);
@@ -1226,13 +1229,13 @@ function IncomingRegister({ items, isManager, onApprove, onReject, onReturn, onM
                             <button type="button" className="corr-ic" title={isAr ? 'طباعة' : 'Print'} onClick={e => { e.stopPropagation(); printLetter(l); }}>🖨</button>
                             <button type="button" className="corr-ic" title={isAr ? 'تعديل' : 'Edit'} onClick={e => { e.stopPropagation(); onEdit(l.id); }}>✎</button>
                             {isManager && l.status === 'Pending Manager Approval' && (
-                              <button type="button" className="corr-ic" style={{ color: '#2E6B4F' }} title={isAr ? 'اعتماد' : 'Approve'} onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓</button>
+                              <button type="button" className="corr-ic" style={{ color: '#1F6E43' }} title={isAr ? 'اعتماد' : 'Approve'} onClick={e => { e.stopPropagation(); onApprove(l.id); }}>✓</button>
                             )}
                             {isManager && l.status === 'Pending Manager Approval' && (
                               <button type="button" className="corr-ic corr-danger" title={isAr ? 'رفض' : 'Reject'} onClick={e => { e.stopPropagation(); onReject(l.id); }}>✕</button>
                             )}
                             {isManager && l.status === 'Pending Manager Approval' && (
-                              <button type="button" className="corr-ic" style={{ color: '#C46A35' }} title={isAr ? 'إعادة للتصحيح' : 'Return'} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩</button>
+                              <button type="button" className="corr-ic" style={{ color: '#C46A34' }} title={isAr ? 'إعادة للتصحيح' : 'Return'} onClick={e => { e.stopPropagation(); onReturn(l.id); }}>↩</button>
                             )}
                             {l.status === 'Approved' && !l.sentDate && (
                               <button type="button" className="corr-ic" style={{ color: 'var(--fac-primary)' }} title={isAr ? 'تعيين مرسل' : 'Mark sent'} onClick={e => { e.stopPropagation(); onMarkSent(l.id); }}>➤</button>
@@ -1360,7 +1363,7 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
 }) {
   const [detailLetter, setDetailLetter] = useState<AdminLetter | null>(null);
   if (letters.length === 0) return <div className="placeholder"><div className="ph-title">No letters found</div></div>;
-  const th: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', fontWeight: 600, fontSize: 11 };
+  const th: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', fontWeight: 600, fontSize: 12 };
   const tc: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', verticalAlign: 'top' };
   return (
     <>
@@ -1410,7 +1413,7 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
                       ${l.approvedBy ? `<tr><td style="font-weight:600">Approved By</td><td>${l.approvedBy} on ${l.approvalDate}</td></tr>` : ''}
                       ${l.sentDate ? `<tr><td style="font-weight:600">Sent Date</td><td>${l.sentDate}</td></tr>` : ''}
                       </table></div>
-                      ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:13px;white-space:pre-line">${l.description}</p></div>` : ''}
+                      ${l.description ? `<div class="section"><h3>Description</h3><p style="font-size:14px;white-space:pre-line">${l.description}</p></div>` : ''}
                       ${l.attachments.length ? `<div class="section"><h3>Attachments (${l.attachments.length})</h3><p style="font-size:12px">${l.attachments.map(a => ' ' + a.name).join('<br>')}</p></div>` : ''}
                       ${l.comments.length ? `<div class="section"><h3>Comments (${l.comments.length})</h3>${l.comments.map(c => `<p style="font-size:12px;margin-bottom:4px"><strong>${c.userName}</strong>: ${c.text} <span style="color:#888">${c.date}</span></p>`).join('')}</div>` : ''}
                     `)} title="طباعة">🖨</Button>
@@ -1436,18 +1439,18 @@ function LetterList({ letters, isManager, onApprove, onReject, onReturn, onMarkS
       <Modal open={!!detailLetter} onClose={() => setDetailLetter(null)} title={`تفاصيل الخطاب — ${detailLetter?.letterNo ?? ''}`} size="lg" ariaLabel="Letter details">
         {detailLetter && (<>
           <div dir="rtl">
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 13 }}>{detailLetter.letterNo}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 13 }}>{detailLetter.date}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 13 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم المرجع</span><span style={{ fontSize: 13 }}>{detailLetter.referenceNo || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم الخطاب</span><span style={{ fontSize: 14 }}>{detailLetter.letterNo}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>التاريخ</span><span style={{ fontSize: 14 }}>{detailLetter.date}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>النوع</span><span style={{ fontSize: 14 }}>{detailLetter.type} · {detailLetter.direction}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>رقم المرجع</span><span style={{ fontSize: 14 }}>{detailLetter.referenceNo || '—'}</span></div>
                 <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الأولوية</span><span>{statusBadge(detailLetter.priority)}</span></div>
                 <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الحالة</span><span>{statusBadge(detailLetter.status)}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>من</span><span style={{ fontSize: 13 }}>{detailLetter.direction === 'Outgoing' ? detailLetter.createdByName : (detailLetter.senderName || '—')}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الجهة</span><span style={{ fontSize: 13 }}>{detailLetter.senderDept || '—'}</span></div>
-                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>إلى</span><span style={{ fontSize: 13 }}>{detailLetter.recipient}</span></div>
-                {detailLetter.assignTo && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>مسند إلى</span><span style={{ fontSize: 13 }}>{detailLetter.assignTo}</span></div>}
-                {detailLetter.approvedBy && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>اعتمد من</span><span style={{ fontSize: 13 }}>{detailLetter.approvedBy} في {detailLetter.approvalDate}</span></div>}
-                {detailLetter.sentDate && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>تاريخ الإرسال</span><span style={{ fontSize: 13 }}>{detailLetter.sentDate}</span></div>}
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>من</span><span style={{ fontSize: 14 }}>{detailLetter.direction === 'Outgoing' ? detailLetter.createdByName : (detailLetter.senderName || '—')}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>الجهة</span><span style={{ fontSize: 14 }}>{detailLetter.senderDept || '—'}</span></div>
+                <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>إلى</span><span style={{ fontSize: 14 }}>{detailLetter.recipient}</span></div>
+                {detailLetter.assignTo && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>مسند إلى</span><span style={{ fontSize: 14 }}>{detailLetter.assignTo}</span></div>}
+                {detailLetter.approvedBy && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>اعتمد من</span><span style={{ fontSize: 14 }}>{detailLetter.approvedBy} في {detailLetter.approvalDate}</span></div>}
+                {detailLetter.sentDate && <div><span style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-sub)', display: 'block' }}>تاريخ الإرسال</span><span style={{ fontSize: 14 }}>{detailLetter.sentDate}</span></div>}
 
               <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12, paddingBottom: 8, borderBottom: '2px solid var(--fac-primary)', color: 'var(--fac-primary)' }}>{detailLetter.subject}</div>
 
@@ -1539,7 +1542,7 @@ function LetterForm({ editLetter, onSave, onClose }: { editLetter?: AdminLetter 
           <FileUpload files={filesC} setFiles={(fn) => setFilesC(typeof fn === 'function' ? fn(filesC) : fn)} color="#A85622"/>
           <div className="form-actions">
             <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button type="button" size="sm" style={{ borderColor: '#6B7280' }} onClick={(e) => handleSubmit(e, true)}> Save as Draft</Button>
+            <Button type="button" size="sm" style={{ borderColor: '#767266' }} onClick={(e) => handleSubmit(e, true)}> Save as Draft</Button>
             <Button type="submit" variant="primary">Submit for Approval</Button>
           </div>
         </form>
@@ -1792,7 +1795,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
 
   const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   const dayLabels = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const getStatusColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#006B97', 'In Progress': '#C46A35', Completed: '#2E6B4F', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#A32A22' }[s] || '#888');
+  const getStatusColor = (s: string) => ({ Scheduled: '#005172', Confirmed: '#126B93', 'In Progress': '#C46A34', Completed: '#1F6E43', 'Minutes Pending': '#D59D4F', Submitted: '#A85622', Closed: '#767266', Cancelled: '#A32A22' }[s] || '#888');
 
   const meetingDates = useMemo(() => {
     const map = new Map<string, AdminMeeting[]>();
@@ -1839,7 +1842,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
           <Button size="sm" onClick={() => printContent('Meetings Calendar', `
             <table><thead><tr><th>Title</th><th>Date</th><th>Time</th><th>Location</th><th>Organizer</th><th>Participants</th><th>Status</th></tr></thead>
             <tbody>${visible.map(m => `<tr><td>${m.title}</td><td>${m.date}</td><td>${m.time}</td><td>${m.location}</td><td>${m.organizer}</td><td>${m.participants.length}</td><td><span class="badge badge-${m.status === 'Completed' ? 'green' : m.status === 'Cancelled' ? 'red' : m.status === 'In Progress' ? 'gold' : 'blue'}">${m.status}</span></td></tr>`).join('')}</tbody></table>
-            <div class="section"><h3>Summary</h3><p style="font-size:13px">Total: ${visible.length} · Upcoming: ${visible.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${visible.filter(m => m.status === 'Completed').length} · Cancelled: ${visible.filter(m => m.status === 'Cancelled').length}</p></div>
+            <div class="section"><h3>Summary</h3><p style="font-size:14px">Total: ${visible.length} · Upcoming: ${visible.filter(m => m.status === 'Scheduled' || m.status === 'In Progress').length} · Completed: ${visible.filter(m => m.status === 'Completed').length} · Cancelled: ${visible.filter(m => m.status === 'Cancelled').length}</p></div>
           `)}>Print</Button>
           <Button variant="primary" onClick={onAdd}>+ Schedule</Button>
         </div>
@@ -1868,7 +1871,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                 <div key={day} onClick={() => setSelectedDate(isSel ? null : dateStr)} style={{
                   textAlign:'center', padding:'6px 0', cursor:'pointer', borderRadius:10,
                   fontSize: 12, fontWeight: isToday ? 800 : 500,
-                  background: isSel ? '#005172' : isToday ? '#F0EED8' : 'transparent',
+                  background: isSel ? '#005172' : isToday ? '#F1EDD8' : 'transparent',
                   color: isSel ? '#fff' : 'var(--text-main)',
                   transition: 'all .1s', position: 'relative',
                 }}>
@@ -1923,8 +1926,8 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                         <tr><td style="font-weight:600">Attendance</td><td>${m.attendance.length} / ${m.participants.length}</td></tr>
                         <tr><td style="font-weight:600">Reminder</td><td>${m.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
                         <tr><td style="font-weight:600">Recurrence</td><td>${m.recurrence || 'None'}</td></tr></table></div>
-                        ${m.agenda ? `<div class="section"><h3>Agenda</h3><p style="font-size:13px;white-space:pre-line">${m.agenda}</p></div>` : ''}
-                        ${m.attendance.length ? `<div class="section"><h3>Attendance</h3><p style="font-size:13px">${m.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ')}</p></div>` : ''}
+                        ${m.agenda ? `<div class="section"><h3>Agenda</h3><p style="font-size:14px;white-space:pre-line">${m.agenda}</p></div>` : ''}
+                        ${m.attendance.length ? `<div class="section"><h3>Attendance</h3><p style="font-size:14px">${m.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ')}</p></div>` : ''}
                       `); }}>🖨</Button>
                   </div>
                 </div>
@@ -1948,20 +1951,20 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
             <div className="form-body">
               <table style={{ width:'100%', borderCollapse:'collapse' }}>
                 <tbody>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)', width:130 }}>Title</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.title}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Date</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.date}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.time || '—'}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Type</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType || 'Internal'}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Location</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.meetingType === 'Online' ? (detailMeeting.onlineLink || '—') : (detailMeeting.location || '—')}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Priority</td><td style={{ padding:'6px 10px', fontSize:13 }}><span className="badge" style={{ background: priorityColor(detailMeeting.priority || 'Medium'), color: '#fff', fontSize: 12 }}>{detailMeeting.priority || 'Medium'}</span></td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Organizer</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.organizer || '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)', width:130 }}>Title</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.title}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Date</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.date}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Time</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.time || '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Type</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.meetingType || 'Internal'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Location</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.meetingType === 'Online' ? (detailMeeting.onlineLink || '—') : (detailMeeting.location || '—')}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Priority</td><td style={{ padding:'6px 10px', fontSize:14 }}><span className="badge" style={{ background: priorityColor(detailMeeting.priority || 'Medium'), color: '#fff', fontSize: 12 }}>{detailMeeting.priority || 'Medium'}</span></td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Organizer</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.organizer || '—'}</td></tr>
                   <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Status</td><td style={{ padding:'6px 10px' }}>{statusBadge(detailMeeting.status)}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Participants</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.participants.length ? detailMeeting.participants.join(', ') : '—'}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Attendance</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.attendance.length ? detailMeeting.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ') : '—'} ({detailMeeting.attendance.length}/{detailMeeting.participants.length})</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Department</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.department || 'Administration'}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Reminder</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
-                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Recurrence</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.recurrence || 'None'}</td></tr>
-                  {detailMeeting.refNo && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>MoM Ref</td><td style={{ padding:'6px 10px', fontSize:13 }}>{detailMeeting.refNo}{detailMeeting.chairperson ? <> · Chair: {detailMeeting.chairperson}</> : null}{detailMeeting.endTime ? <> · Ends {detailMeeting.endTime}</> : null}{detailMeeting.confidential ? <> · <span className="badge badge-red" style={{ fontSize: 12 }}>Confidential</span></> : null}</td></tr>}
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Participants</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.participants.length ? detailMeeting.participants.join(', ') : '—'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Attendance</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.attendance.length ? detailMeeting.attendance.map(a => typeof a === 'string' ? a : `${a.name} (${a.status})`).join(', ') : '—'} ({detailMeeting.attendance.length}/{detailMeeting.participants.length})</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Department</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.department || 'Administration'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Reminder</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.reminderSent ? 'Sent' : 'Not sent'}</td></tr>
+                  <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Recurrence</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.recurrence || 'None'}</td></tr>
+                  {detailMeeting.refNo && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>MoM Ref</td><td style={{ padding:'6px 10px', fontSize:14 }}>{detailMeeting.refNo}{detailMeeting.chairperson ? <> · Chair: {detailMeeting.chairperson}</> : null}{detailMeeting.endTime ? <> · Ends {detailMeeting.endTime}</> : null}{detailMeeting.confidential ? <> · <span className="badge badge-red" style={{ fontSize: 12 }}>Confidential</span></> : null}</td></tr>}
                   {detailMeeting.mom && <tr><td style={{ fontWeight:600, padding:'6px 10px', fontSize:12, color:'var(--text-sub)' }}>Minutes Status</td><td style={{ padding:'6px 10px' }}><span className={`badge ${detailMeeting.mom.status === 'Approved' || detailMeeting.mom.status === 'Finalized' ? 'badge-green' : detailMeeting.mom.status === 'Submitted for Approval' ? 'badge-gold' : 'badge-gray'}`} style={{ fontSize: 12 }}>{detailMeeting.mom.status}</span></td></tr>}
                 </tbody>
               </table>
@@ -1978,7 +1981,7 @@ function MiniMeetings({ meetings, isAdmin, statusFlow, onStatusChange, onSaveMoM
                 </div>
               )}
               {['Completed','Minutes Pending','Submitted','Closed'].includes(detailMeeting.status) && (detailMeeting.minutes || detailMeeting.attachments.length > 0) && (
-                <div style={{ marginTop: 12, padding: 10, background: '#F8FAFB', borderRadius: 10, border: '1px solid var(--border)' }}>
+                <div style={{ marginTop: 12, padding: 10, background: '#FBFAF5', borderRadius: 10, border: '1px solid var(--border)' }}>
                   <div style={{ fontWeight:700, fontSize:12, marginBottom:6, color: 'var(--fac-primary)' }}> Meeting Minutes</div>
                   {detailMeeting.attachments.length > 0 && (
                     <div style={{ marginBottom: detailMeeting.minutes ? 8 : 0 }}>
@@ -2077,11 +2080,11 @@ function MeetingHistory({ meetings, onSaveMoM, allActionItems, privileged }: {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filtered.map(m => (
-            <div key={m.id} className="card-sm" style={{ cursor: 'pointer', borderLeft: `3px solid ${({ Scheduled: '#005172', Confirmed: '#006B97', 'In Progress': '#C46A35', Completed: '#2E6B4F', 'Minutes Pending': '#D4A017', Submitted: '#7C3AED', Closed: '#6B7280', Cancelled: '#A32A22' }[m.status] || '#888')}` }}
+            <div key={m.id} className="card-sm" style={{ cursor: 'pointer', borderLeft: `3px solid ${({ Scheduled: '#005172', Confirmed: '#126B93', 'In Progress': '#C46A34', Completed: '#1F6E43', 'Minutes Pending': '#D59D4F', Submitted: '#A85622', Closed: '#767266', Cancelled: '#A32A22' }[m.status] || '#888')}` }}
               onClick={() => setViewDetail(m)}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{m.title}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{m.title}</div>
                   <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{m.date} · {m.time.slice(0,5)} · {m.organizer || '—'} · {m.department || 'Administration'}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -2313,12 +2316,12 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
             const isOverdue = overdueOf(a);
             return (
               <div key={a.id} className="card-sm" style={{
-                borderLeft: `3px solid {isOverdue && a.status !== 'Completed' ? '#A32A22' : ({ Low: '#6B7280', Medium: '#D4A017', High: '#C46A35', Urgent: '#A32A22', Critical: '#A32A22' }[a.priority] || '#888')}`,
+                borderLeft: `3px solid {isOverdue && a.status !== 'Completed' ? '#A32A22' : ({ Low: '#767266', Medium: '#D59D4F', High: '#C46A34', Urgent: '#005172', Critical: '#A85622' }[a.priority] || '#888')}`,
                 opacity: a.status === 'Completed' || a.status === 'Cancelled' ? 0.6 : 1,
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>{a.description}</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 2 }}>{a.description}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>
                       {a.id} · Assigned to: {a.assignee}
                       {a.startDate && <> · Start: {a.startDate}</>} · Due: {a.dueDate}
@@ -2328,12 +2331,12 @@ function ActionItemsView({ actionItems, setActionItems, meetings, isAdmin, onNot
                     {a.progress != null && (
                       <div style={{ marginTop: 4, maxWidth: 220 }}>
                         <div style={{ height: 4, background: 'var(--border)', borderRadius: 2 }}>
-                          <div style={{ height: 4, width: `{a.progress}%`, background: a.progress >= 100 ? '#2E6B4F' : '#005172', borderRadius: 2 }} />
+                          <div style={{ height: 4, width: `{a.progress}%`, background: a.progress >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
                         </div>
                       </div>
                     )}
                     {(a.remarks || a.notes) && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{a.remarks || a.notes}</div>}
-                    {a.completedAt && <div style={{ fontSize: 12, color: '#2E6B4F', marginTop: 2 }}>✓ Completed on {a.completedAt}</div>}
+                    {a.completedAt && <div style={{ fontSize: 12, color: '#1F6E43', marginTop: 2 }}>✓ Completed on {a.completedAt}</div>}
                   </div>
                   <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 8 }}>
                     <span className="badge" style={{ background: priorityColor(a.priority), color: '#fff', fontSize: 12 }}>{a.priority}</span>

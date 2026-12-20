@@ -172,7 +172,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Approvals</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Approvals</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Approvals · campaigns, posts, requests, expenses & budgets · {myStance}</div>
         </div>
         <button className="btn-outline btn-sm" onClick={() => { exportCsv('marketing-pending-approvals', CSV_COLS, (tab === 'queue' ? filtered : m.approvalsLog) as unknown as Record<string, unknown>[]); m.toast('Approvals exported'); }}>Export CSV</button>
@@ -180,20 +180,20 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
 
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
-        <Kpi label="Pending Approvals" value={queue.length} color="#B45309" />
-        <Kpi label="Approvable by Me" value={m.canApprove ? myPending : 0} color="#1D4ED8" sub={m.canApprove ? 'Others’ submissions' : 'No approving role'} />
-        <Kpi label="Approved This Month" value={approvedThisMonth} color="#15803D" />
-        <Kpi label="Rejected This Month" value={rejectedThisMonth} color="#B91C1C" />
-        <Kpi label="Overdue (submitted >1d)" value={overdue} color="#B91C1C" />
+        <Kpi label="Pending Approvals" value={queue.length} color="#A85622" />
+        <Kpi label="Approvable by Me" value={m.canApprove ? myPending : 0} color="#0B6890" sub={m.canApprove ? 'Others’ submissions' : 'No approving role'} />
+        <Kpi label="Approved This Month" value={approvedThisMonth} color="#1E7E4C" />
+        <Kpi label="Rejected This Month" value={rejectedThisMonth} color="#B6241E" />
+        <Kpi label="Overdue (submitted >1d)" value={overdue} color="#B6241E" />
         <Kpi label="Avg Approval Time" value={avgDays !== null ? `${avgDays} days` : '—'} sub={avgDays === null ? 'Insufficient data — shown once ≥5 decisions carry dates' : undefined} />
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EDF1F7', marginBottom: 12 }}>
+      <div style={{ display: 'flex', gap: 2, borderBottom: '2px solid #EBF2F6', marginBottom: 12 }}>
         {(['queue', 'history'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)} style={{
             padding: '7px 14px', fontSize: 12, fontWeight: 600, border: 'none', background: 'none', cursor: 'pointer',
-            color: tab === t ? '#005172' : '#4D5F64', borderBottom: tab === t ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
+            color: tab === t ? '#005172' : '#5F5B50', borderBottom: tab === t ? '2px solid #005172' : '2px solid transparent', marginBottom: -2,
           }}>{t === 'queue' ? `Approval Queue (${queue.length})` : 'Decision History'}</button>
         ))}
       </div>
@@ -212,7 +212,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
             </select>
           </div>
 
-          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 420px)', marginBottom: 14 }}>
+          <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 420px)', marginBottom: 14 }}>
             {filtered.length ? (
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr>{['Reference', 'Type', 'Title', 'Requester', 'Submitted', 'Amount', 'Stage', 'Status', 'Actions'].map(h => (
@@ -220,11 +220,11 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
                 ))}</tr></thead>
                 <tbody>
                   {filtered.map(q => (
-                    <tr key={q.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={q.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{q.id}</span></td>
                       <td style={td()}>{q.refType}</td>
                       <td style={td()}>
-                        <span onClick={() => setDetail(q)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{q.title}</span>
+                        <span onClick={() => setDetail(q)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{q.title}</span>
                       </td>
                       <td style={td()}>{q.requester}{q.self ? <span style={{ color: 'var(--fac-text-mute)' }}> (you)</span> : null}</td>
                       <td style={td()}>{q.submitted ? fmtDate(q.submitted.slice(0, 10)) : '—'}</td>
@@ -251,7 +251,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
         </>
       ) : (
         /* ─── Decision history ─── */
-        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', marginBottom: 14 }}>
+        <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', marginBottom: 14 }}>
           {m.approvalsLog.length ? (
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
               <thead><tr>{['Date', 'Reference', 'Type', 'Title', 'Requester', 'Amount', 'Decision', 'Actor', 'Reason'].map(h => (
@@ -259,7 +259,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
               ))}</tr></thead>
               <tbody>
                 {[...m.approvalsLog].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map((a: MktApprovalRec) => (
-                  <tr key={a.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={a.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={td()}>{a.date}</td>
                     <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{a.refId}</span></td>
                     <td style={td()}>{a.refType}</td>
@@ -305,7 +305,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
         )
       }>
         {detail && (
-          <div style={{ fontSize: 12, color: '#334155' }}>
+          <div style={{ fontSize: 12, color: '#2B4452' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
               <tbody>
                 {[
@@ -316,7 +316,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
                   ['Amount', detail.amount ? fmtMoney(detail.amount, m.settings.currency) : '—'],
                   ['Stage', detail.stage],
                 ].map(([k, v]) => (
-                  <tr key={k} style={{ borderBottom: '1px solid #F1F5F9' }}><td style={{ ...td(), width: 110 }}><b>{k}</b></td><td style={td()}>{v}</td></tr>
+                  <tr key={k} style={{ borderBottom: '1px solid #F6F4EF' }}><td style={{ ...td(), width: 110 }}><b>{k}</b></td><td style={td()}>{v}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -334,7 +334,7 @@ export default function ApprovalsView({ m }: { m: Ctx }) {
               ) : <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 4 }}>No previous decisions</div>;
             })()}
             {(detail.refType === 'Expense' || detail.refType === 'Budget') && detail.amount > 0 && (
-              <div style={{ marginTop: 10, background: '#EEF5F8', border: '1px solid #CDE1EA', borderRadius: 10, padding: 10 }}>
+              <div style={{ marginTop: 10, background: '#EEF5F9', border: '1px solid #CEE0EB', borderRadius: 10, padding: 10 }}>
                 <MiniBar rows={[{ label: `${detail.refType} amount`, value: Math.round(detail.amount) }]} format={v => fmtMoney(v, m.settings.currency)} color="#005172" />
               </div>
             )}

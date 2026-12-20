@@ -155,14 +155,14 @@ describe('sand sidebar everyone section and user card', () => {
     expect(everyone.getByRole('button', { name: 'My requests' })).toBeInTheDocument();
     expect(everyone.getByRole('button', { name: 'Tools & Services' })).toBeInTheDocument();
     expect(everyone.queryByRole('button', { name: 'Requests & Workflow' })).not.toBeInTheDocument();
-    expect(everyone.getByRole('button', { name: 'Calendar' })).toBeInTheDocument();
+    expect(everyone.getByRole('button', { name: 'My tasks' })).toBeInTheDocument();
     expect(Boolean(everyone.queryByRole('button', { name: 'Letters' }))).toBe(allowed.includes('official-letters'));
   });
 
   it('everyone tiles open their module', () => {
     mockApi();
     const ctx = renderAs(hrStaff, '/hr');
-    fireEvent.click(within(screen.getByRole('region', { name: 'Everyone' })).getByRole('button', { name: 'Calendar' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Everyone' })).getByRole('button', { name: 'My tasks' }));
     expect(ctx.setActiveModule).toHaveBeenCalledWith('planner');
   });
 

@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { protoV2Css } from './generated/css';
+import { rhythmCss } from '../proto/rhythm';
+import { interactionCss } from '../proto/interaction';
+import { refButtonsCss } from '../proto/refButtons';
 
 /*
  * Renders the rebuilt ERP pages inside a shadow root that carries the approved
@@ -32,8 +35,8 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
 
     const style = document.createElement('style');
     style.textContent =
-      ':host{display:block;background:#fff;color:#252525;' +
-      'font-family:"FuturaCyrillic","Segoe UI",system-ui,sans-serif;' +
+      ':host{display:block;background:#fff;color:#27251F;' +
+      'font-family:"Almarai","Segoe UI",system-ui,sans-serif;' +
       'font-size:14px;line-height:normal;letter-spacing:normal;font-weight:400;-webkit-font-smoothing:antialiased}' +
       /* The app shell insets the page twice: body padding (16px each side), the
          app main's padding (22/24), and 4px on #content. The design file has
@@ -56,10 +59,25 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
          of hiding the drawer title behind that bar. `--f360-top` is measured
          from the host element below. */
       '\n.ov{top:var(--f360-top,0px)}' +
+      /* Dashboard design language (approved Dec 2026): solid white panels, 20px radius,
+         no glass, pill segmented controls, calm alerts. */
+      '\n.pn,.k6,.kc,.card{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid #E6E2D6!important;border-radius:20px!important;box-shadow:0 1px 2px rgba(60,54,37,.05)!important}' +
+      '\n.k6:hover,.kc:hover,.card:hover{box-shadow:0 10px 24px rgba(60,54,37,.08)!important}' +
+      '\n.seg{border-radius:999px!important;background:#F1EFE9!important;box-shadow:none!important}.seg .btn{border-radius:999px!important}' +
+      '\n.alert{border-radius:16px!important;background:#F8E4E1!important;border-color:#EBC4BE!important}' +
+      '\nh1{font-weight:800!important;color:#3C3625!important}' +
       /* The form window must fit in the space under the app's top bar, so it
          keeps its full card (padding, rounded corners) like the design. */
       '\n.ov:not(.dr){left:var(--f360-left,0px)}' +
-      '\n.ov:not(.dr) .mdl{max-height:calc(100vh - var(--f360-top,0px) - 40px)}';
+      '\n.ov:not(.dr) .mdl{max-height:calc(100vh - var(--f360-top,0px) - 40px)}' +
+      rhythmCss +
+      interactionCss +
+      refButtonsCss +
+      /* Real period / year selects inside the design's .sel boxes (16 Dec 2026). */
+      '\n.sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 4px;min-width:96px;cursor:pointer;outline:none}' +
+      '\n.sel select:disabled{cursor:not-allowed;opacity:.6}' +
+      '\n.sel>span:focus-within{border-color:#005172;box-shadow:0 0 0 3px rgba(0,81,114,.15)}' +
+      '\n.hf .upd{flex-basis:100%;font-size:11.5px;color:#7a776c;text-align:end;margin-top:-2px}';
 
     // The app already draws the sidebar, so the page body is the <main> only.
     const shell = document.createElement('div');

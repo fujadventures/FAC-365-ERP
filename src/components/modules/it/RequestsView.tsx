@@ -63,12 +63,12 @@ export default function RequestsView(): React.ReactElement {
     <div>
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 10, marginBottom: 12 }}>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18 }}>{stats.newReq}</div><div className="kpi-label">New</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18 }}>{stats.pendingApproval}</div><div className="kpi-label">Pending Approval</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18 }}>{stats.fulfilment}</div><div className="kpi-label">Awaiting Fulfilment</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18 }}>{stats.inProgress}</div><div className="kpi-label">In Progress</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18 }}>{stats.done}</div><div className="kpi-label">Completed</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 18, color: stats.overdue ? '#A32A22' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.newReq}</div><div className="kpi-label">New</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.pendingApproval}</div><div className="kpi-label">Pending Approval</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.fulfilment}</div><div className="kpi-label">Awaiting Fulfilment</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.inProgress}</div><div className="kpi-label">In Progress</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.done}</div><div className="kpi-label">Completed</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20, color: stats.overdue ? '#A32A22' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
       </div>
 
       <div style={{ display: 'flex', gap: 4, marginBottom: 12 }}>
@@ -116,15 +116,15 @@ export default function RequestsView(): React.ReactElement {
             </tr></thead>
             <tbody>{scoped.map(r => (
               <tr key={r.id} style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => setSelId(r.id)}>
-                <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#13262D', color: '#fff', fontSize: 12, marginRight: 6 }}>{r.requestNo}</span>{r.type}</td>
+                <td style={{ ...tdStyle, fontWeight: 600 }}><span className="badge" style={{ background: '#282313', color: '#fff', fontSize: 12, marginRight: 6 }}>{r.requestNo}</span>{r.type}</td>
                 <td style={tdStyle}>{r.dept}</td>
                 <td style={tdStyle}>{r.requester}</td>
                 <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: r.requiredDate && new Date(r.requiredDate).getTime() < Date.now() && !['Fulfilled', 'Closed'].includes(r.status) ? '#A32A22' : undefined }}>
                   {r.requiredDate || '—'}
                 </td>
                 <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
-                  {r.managerApproval ? <span style={{ color: '#2E6B4F' }}>Mgr ✓</span> : <span style={{ color: 'var(--text-sub)' }}>Mgr —</span>}
-                  {' '}{r.itApproval ? <span style={{ color: '#2E6B4F' }}>IT ✓</span> : <span style={{ color: 'var(--text-sub)' }}>IT —</span>}
+                  {r.managerApproval ? <span style={{ color: '#1F6E43' }}>Mgr ✓</span> : <span style={{ color: 'var(--text-sub)' }}>Mgr —</span>}
+                  {' '}{r.itApproval ? <span style={{ color: '#1F6E43' }}>IT ✓</span> : <span style={{ color: 'var(--text-sub)' }}>IT —</span>}
                 </td>
                 <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status} /></td>
                 <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.fulfilmentRef || <span style={{ color: 'var(--text-sub)' }}>—</span>}</td>
@@ -187,7 +187,7 @@ export default function RequestsView(): React.ReactElement {
 
 function ApprovalChip({ label, value }: { label: string; value: { by: string; date: string } | null }) {
   return (
-    <div style={{ padding: '6px 10px', borderRadius: 10, fontSize: 12, border: `1px solid ${value ? '#BBF7D0' : 'var(--border)'}`, background: value ? '#F0FDF4' : 'var(--input-bg)' }}>
+    <div style={{ padding: '6px 10px', borderRadius: 10, fontSize: 12, border: `1px solid ${value ? '#BCF7CF' : 'var(--border)'}`, background: value ? '#F0FDF4' : 'var(--input-bg)' }}>
       <strong>{label}:</strong> {value ? `approved by ${value.by} · ${value.date}` : 'not granted'}
     </div>
   );
@@ -249,7 +249,7 @@ function RequestForm({ catalogueItem, onClose, onSubmit }: {
               <datalist id="it-request-assets">{assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name} {asset.assetTag || ''}</option>)}</datalist></div>
           </div>
           <div className="form-group"><label className="form-label">Attachments</label>
-            <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#13262D" /></div>
+            <FileUpload files={f.files} setFiles={fn => setF(s => ({ ...s, files: typeof fn === 'function' ? fn(s.files) : fn }))} color="#282313" /></div>
           <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 4 }}>
             Workflow: Submitted → Under Review → Pending Approval → Approved/Rejected → Assigned → In Progress → Fulfilled → Closed. Approved fulfilment generates exactly one tracked ticket.
           </div>

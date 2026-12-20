@@ -1,4 +1,5 @@
 'use client';
+import { PageSummary, type SummaryItem, count, sum, n0, isPast, inMonth, aedShort } from '@/components/ui/PageSummary';
 import {INVOICE_VAT_CODES,EMIRATES} from '@/lib/vat-codes';
 
 /**
@@ -173,7 +174,22 @@ export default function ReceivablesCenter() {
         {tab === 'receipts' && <button className="btn-outline" onClick={() => setAllocForm({ receiptId: receipts[0]?.id || '', invoiceId: invoices[0]?.id || '', amount: 0, allocationId:crypto.randomUUID() })}>Allocate</button>}
       </PageActionBar>
 
-      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 13 }}>{msg}</div>}
+      {msg && <div style={{ padding: '8px 12px', marginBottom: 12, background: 'var(--row-hover)', borderRadius: 10, fontSize: 14 }}>{msg}</div>}
+
+      <PageSummary label="Receivables summary" items={(() => {
+        const closed = (st: string) => /paid|cancel|void|written|draft/i.test(st);
+        const open = invoices.filter(i => !closed(i.status));
+        const overdue = open.filter(i => isPast(i.dueDate));
+        const monthReceipts = receipts.filter(r => inMonth(r.date));
+        const unallocated = receipts.filter(r => n0(r.amount) - n0(r.allocatedAmount) > 0.005);
+        return [
+          { label: 'Open invoices', value: aedShort(sum(open, i => n0(i.totalAmount))), caption: `${open.length} sent, not yet paid · ${count(invoices, i => /draft/i.test(i.status))} drafts`, onClick: () => setTab('invoices') },
+          { label: 'Overdue', value: aedShort(sum(overdue, i => n0(i.totalAmount))), caption: `${overdue.length} past the due date`, tone: overdue.length ? 'crit' : 'ok', onClick: () => { setTab('dunning'); loadDunning(); } },
+          { label: 'Received this month', value: aedShort(sum(monthReceipts, r => n0(r.amount))), caption: `${monthReceipts.length} receipts`, onClick: () => setTab('receipts') },
+          { label: 'Not yet allocated', value: aedShort(sum(unallocated, r => n0(r.amount) - n0(r.allocatedAmount))), caption: `${unallocated.length} receipts to match to invoices`, tone: unallocated.length ? 'warn' : undefined, onClick: () => setTab('receipts') },
+          { label: 'Customers', value: customers.length, caption: `${count(customers, c => /active/i.test(c.status))} active`, onClick: () => setTab('customers') },
+        ] as SummaryItem[];
+      })()} />
 
       <ModuleSubNav label="Receivables screens" tabs={tabs} active={tab}
         onSelect={id => { setTab(id as Tab); if (id === 'dunning') loadDunning(); }} />

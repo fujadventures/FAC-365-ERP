@@ -9,7 +9,7 @@ interface ProgressProps {
 
 export function ProgressBar({ label, value, color, height = 6 }: ProgressProps) {
   const pct = Math.min(value, 100);
-  const bg = color || (value >= 90 ? '#C53030' : value >= 70 ? '#13262D' : '#A85622');
+  const bg = color || (value >= 90 ? '#C4332A' : value >= 70 ? '#282313' : '#A85622');
   return (
     <div className="prog-row">
       <div className="prog-header">

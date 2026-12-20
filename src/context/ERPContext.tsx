@@ -679,6 +679,21 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [pullTableFromServer, stateRef.current.loggedIn]);
 
+  // "Refresh" buttons ask for a real re-pull of every shared table (16 Dec 2026).
+  // They dispatch `fac:refresh`; when done, `fac:refreshed` carries the time.
+  useEffect(() => {
+    if (!stateRef.current.loggedIn) return;
+    const onRefresh = async () => {
+      for (const k of Object.keys(DATA_BRIDGE)) {
+        await pullTableFromServer(k, DATA_BRIDGE[k].table);
+      }
+      window.dispatchEvent(new CustomEvent('fac:refreshed', { detail: Date.now() }));
+    };
+    const handler = () => { void onRefresh(); };
+    window.addEventListener('fac:refresh', handler);
+    return () => window.removeEventListener('fac:refresh', handler);
+  }, [pullTableFromServer, stateRef.current.loggedIn]);
+
   // Push local edits up so Admin Panel sees ERP-side changes. Signatures are
   // content-based (see rowsSignature) and are also recorded on every pull/
   // seed-push, so server-sourced data is never echoed back up.
@@ -1114,8 +1129,10 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data && data.length) {
-          setState(s => ({ ...s, notifications: data }));
-          saveLocalNotifs(data);
+          // Newest first, the same order new notifications are added in this session.
+          const sorted = [...data].sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
+          setState(s => ({ ...s, notifications: sorted }));
+          saveLocalNotifs(sorted);
         } else {
           const n = localStorage.getItem(NOTIF_KEY);
           if (n) {
@@ -1145,6 +1162,8 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const markNotifRead = useCallback((id: string) => {
+    // Read state is kept on the server too, so it follows the user to other devices.
+    apiFetch(`${API}/notifs`, { method: 'PATCH', body: JSON.stringify({ ids: [id] }) }).catch(() => {});
     setState(s => {
       const updated = s.notifications.map(x => x.id === id ? { ...x, read: true } : x);
       saveLocalNotifs(updated);
@@ -1153,6 +1172,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const markAllNotifRead = useCallback((user: string) => {
+    apiFetch(`${API}/notifs`, { method: 'PATCH', body: JSON.stringify({ all: true }) }).catch(() => {});
     setState(s => {
       const updated = s.notifications.map(x => x.user === user ? { ...x, read: true } : x);
       saveLocalNotifs(updated);

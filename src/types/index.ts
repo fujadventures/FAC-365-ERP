@@ -604,6 +604,7 @@ export type ModuleId =
   | 'admin-panel'
   | 'outgoing'
   | 'my-work-reports'
+  | 'my-job'
   | 'crm'
   | 'payroll'
   | 'vat'

@@ -7,8 +7,8 @@ import {
 } from '@/lib/attendance';
 import { exportPdf, exportXlsx, EmptyState, GroupedBars, KpiCard, reportName, useAttIndex, ViewHeader } from './widgets';
 
-const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 10, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
-const cell = { padding: '6px 10px', fontSize: 11, fontVariantNumeric: 'tabular-nums' as const };
+const col = { padding: '6px 10px', textAlign: 'left' as const, fontSize: 12, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' as const };
+const cell = { padding: '6px 10px', fontSize: 12, fontVariantNumeric: 'tabular-nums' as const };
 
 /** Weekly report: Mon–Sun window with per-day totals, trend and per-employee summary. */
 export default function WeeklyView({ rows, employees, leaves, policy, weekOf, onWeekOfChange, deptNames, canCorrect }: {
@@ -141,7 +141,7 @@ export default function WeeklyView({ rows, employees, leaves, policy, weekOf, on
           <GroupedBars
             labels={byDay.map(d => d.dow)}
             series={[
-              { name: 'Present', color: '#2E6B4F', values: byDay.map(d => d.s.presentEmployeeDays) },
+              { name: 'Present', color: '#1F6E43', values: byDay.map(d => d.s.presentEmployeeDays) },
               { name: 'Late', color: '#A85622', values: byDay.map(d => d.s.lateEmployeeDays) },
               { name: 'Absent', color: '#A32A22', values: byDay.map(d => d.s.absentEmployeeDays) },
             ]}

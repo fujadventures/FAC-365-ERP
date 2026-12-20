@@ -360,7 +360,7 @@ function slaBad(row: AdminRow): boolean {
   return row.h >= lim;
 }
 function avatarColor(name: string): string {
-  const AVC = ['#004D72', '#A75623', '#4A4A33', '#5E5555', '#00618f', '#7a3c14'];
+  const AVC = ['#005172', '#A85622', '#4B471A', '#5A5750', '#c6bc89', '#7a3c14'];
   let s = 0;
   for (let i = 0; i < name.length; i++) s += name.charCodeAt(i);
   return AVC[s % AVC.length];

@@ -91,7 +91,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
     <div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Vendors</h2>
+          <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--fac-text)', margin: 0 }}>Vendors</h2>
           <div style={{ fontSize: 12, color: 'var(--fac-text-mute)', marginTop: 2 }}>Home / Marketing / Vendors · marketing supplier directory · spending derived from expenses</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -102,13 +102,13 @@ export default function VendorsView({ m }: { m: Ctx }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10, marginBottom: 12 }}>
         <Kpi label="Total Vendors" value={m.vendors.length} />
-        <Kpi label="Active Contracts" value={m.vendors.filter(v => v.contractStatus === 'Active').length} color="#15803D" />
-        <Kpi label="Expiring ≤30 days" value={expiring.length} color="#B45309" />
-        <Kpi label="Contract Expired" value={expiredContracts.length} color="#B91C1C" />
+        <Kpi label="Active Contracts" value={m.vendors.filter(v => v.contractStatus === 'Active').length} color="#1E7E4C" />
+        <Kpi label="Expiring ≤30 days" value={expiring.length} color="#A85622" />
+        <Kpi label="Contract Expired" value={expiredContracts.length} color="#B6241E" />
       </div>
 
       {expiring.length > 0 && (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#92400E', marginBottom: 12 }}>
+        <div style={{ background: '#FEFBEB', border: '1px solid #FEE1BB', borderRadius: 10, padding: '8px 12px', fontSize: 12, color: '#914103', marginBottom: 12 }}>
           ⚠ Contract expiry within 30 days: {expiring.map(v => `${v.name} (${fmtDate(v.contractExpiry)})`).join(' · ')}
         </div>
       )}
@@ -121,7 +121,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
       </div>
 
       {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E7EBF0', boxShadow: '0 1px 2px rgba(16,42,67,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', marginBottom: 14 }}>
+      <div style={{ background: '#fff', borderRadius: 10, border: '1px solid #E6ECEF', boxShadow: '0 1px 2px rgba(2,44,64,0.04)', overflow: 'auto', maxHeight: 'calc(100vh - 380px)', marginBottom: 14 }}>
         {listing.length ? (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead><tr>{['Vendor ID', 'Name', 'Category', 'Contact Person', 'Email', 'Phone', 'Contract', 'Total Spending', 'Actions'].map(h => (
@@ -131,10 +131,10 @@ export default function VendorsView({ m }: { m: Ctx }) {
               {listing.map(v => {
                 const s = vendorStats.get(v.name);
                 return (
-                  <tr key={v.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                  <tr key={v.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                     <td style={td()}><span style={{ fontFamily: 'monospace', color: 'var(--fac-text-sub)' }}>{v.id}</span></td>
                     <td style={td()}>
-                      <span onClick={() => setDetailId(v.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#CBD5E1' }}>{v.name}</span>
+                      <span onClick={() => setDetailId(v.id)} style={{ fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: '#C8D6DF' }}>{v.name}</span>
                     </td>
                     <td style={td()}>{v.category}</td>
                     <td style={td()}>{v.contactPerson || '—'}</td>
@@ -202,7 +202,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
             <button className="btn-danger btn-sm" onClick={() => setConfirmDel(detail)}>Delete</button>
           </>
         }>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12, color: '#334155', marginBottom: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12, color: '#2B4452', marginBottom: 12 }}>
             <div>Category: <b>{detail.category}</b></div>
             <div>Contract: <b>{detail.contractStatus}</b>{detail.contractExpiry ? ` → expires ${fmtDate(detail.contractExpiry)}` : ''}</div>
             <div>Contact: <b>{detail.contactPerson || '—'}</b></div>
@@ -224,7 +224,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, marginTop: 6 }}>
                   <thead><tr><th style={thP()}>ID</th><th style={thP()}>Date</th><th style={thP()}>Category</th><th style={thP(true)}>Total</th><th style={thP()}>Status</th></tr></thead>
                   <tbody>{detailExpenses.slice(0, 8).map(e => (
-                    <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                    <tr key={e.id} style={{ borderBottom: '1px solid #F6F4EF' }}>
                       <td style={td()}>{e.id}</td><td style={td()}>{fmtDate(e.date)}</td><td style={td()}>{e.category}</td>
                       <td style={td(true)}>{fmtMoney(e.total, m.settings.currency)}</td><td style={td()}>{e.status}</td>
                     </tr>
@@ -250,7 +250,7 @@ export default function VendorsView({ m }: { m: Ctx }) {
           }}>Delete Permanently</button>
         </>
       }>
-        <p style={{ fontSize: 12, color: '#334155' }}>Delete vendor <b>{confirmDel?.name}</b>? Historic expenses keep their vendor name; only the directory record is removed.</p>
+        <p style={{ fontSize: 12, color: '#2B4452' }}>Delete vendor <b>{confirmDel?.name}</b>? Historic expenses keep their vendor name; only the directory record is removed.</p>
       </Modal>
 
       {guard.modal}

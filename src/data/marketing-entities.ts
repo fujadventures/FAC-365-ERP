@@ -333,12 +333,12 @@ export function exportCsv(filename: string, cols: { key: string; label: string }
 /* Status color map for custom statuses the shared Badge doesn't cover */
 export const statusColor = (s: string): string => {
   const map: Record<string, string> = {
-    'Pending Approval': '#B45309', 'Sent to Finance': '#1D4ED8', 'Publishing': '#4338CA',
-    'Scheduled': '#1D4ED8', 'Approved': '#15803D', 'Active': '#15803D', 'Published': '#15803D',
-    'Paid': '#15803D', 'Completed': '#2563EB', 'Pending': '#B45309', 'Draft': '#64748B',
-    'Cancelled': '#64748B', 'Rejected': '#B91C1C', 'Failed': '#B91C1C', 'Partially Paid': '#B45309',
+    'Pending Approval': '#A85622', 'Sent to Finance': '#0B6890', 'Publishing': '#0D5E82',
+    'Scheduled': '#0B6890', 'Approved': '#1E7E4C', 'Active': '#005172', 'Published': '#A85622',
+    'Paid': '#1E7E4C', 'Completed': '#2779A2', 'Pending': '#A85622', 'Draft': '#5C7787',
+    'Cancelled': '#5C7787', 'Rejected': '#B6241E', 'Failed': '#005172', 'Partially Paid': '#A85622',
   };
-  return map[s] || '#64748B';
+  return map[s] || '#5C7787';
 };
 
 export const LOGGED_VALID = (role?: string | null) =>

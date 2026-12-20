@@ -131,7 +131,7 @@ function AllocationSplit({ totals }: { totals: EventFinanceTotals }) {
   const cell = (label: string, bucket: EventBucket) => <div style={{ flex: '1 1 240px', border: '1px solid var(--border)',
     borderRadius: 10, padding: '8px 10px' }}>
     <div style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</div>
-    <strong style={{ fontSize: 13 }}>{format(bucket.available)} available</strong>
+    <strong style={{ fontSize: 14 }}>{format(bucket.available)} available</strong>
     <div style={{ fontSize: 12, color: 'var(--muted)' }}>
       of {format(bucket.allocated)} · used {format(bucket.consumed)}
       {bucket.available < 0 && <span className="text-danger" style={{ fontWeight: 600 }}> · over limit</span>}

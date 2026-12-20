@@ -1,4 +1,5 @@
 'use client';
+import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import React, { useState, useEffect, useMemo } from 'react';
 import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
@@ -80,7 +81,7 @@ export default function Training() {
   const renderView = () => {
     const props = { datasets, setTab } as any;
     switch (tab) {
-      case 'dashboard': return USE_PROTO_DASHBOARD ? <ProtoDashboard module="training" /> : <DashboardView {...props} />;
+      case 'dashboard': return isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="training" /> : <DashboardView {...props} />) : <DeptHome id="training" />;
       case 'courses': return <CoursesView {...props} />;
       case 'batches': return <BatchesView {...props} />;
       case 'enrollments': return <EnrollmentsView {...props} />;

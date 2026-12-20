@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
+import { openOutOfOffice } from '@/lib/approval-ui';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
@@ -227,7 +228,7 @@ export default function AdminApprovalsV2({
             else decideDocument(r.record, 'Approved', 'Approved and published (approve all)');
           }
         } },
-      { label: 'Out of office', icon: 'users', disabledReason: 'Comes with company-wide delegation (Organization)' },
+      { label: 'Out of office', icon: 'users', run: () => openOutOfOffice() },
     ],
     comments: r => [],
     listTitle: 'Waiting for a decision',

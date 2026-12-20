@@ -97,19 +97,19 @@ export default function ResponsibilitiesView(): React.ReactElement {
         <ITCard title="Compliance evidence snapshot" padded>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Open tickets</div>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>{openTickets}</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{openTickets}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>SLA breaches</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: breachedTickets ? '#A32A22' : 'var(--text-main)' }}>{breachedTickets}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: breachedTickets ? '#A32A22' : 'var(--text-main)' }}>{breachedTickets}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending requests</div>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>{pendingRequests}</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{pendingRequests}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Expiring licences (30d)</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: expiringLicences ? '#A32A22' : 'var(--text-main)' }}>{expiringLicences}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: expiringLicences ? '#A32A22' : 'var(--text-main)' }}>{expiringLicences}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Recent backup failures</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: failedBackups ? '#A32A22' : 'var(--text-main)' }}>{failedBackups}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: failedBackups ? '#A32A22' : 'var(--text-main)' }}>{failedBackups}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Open security incidents</div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: openIncidents ? '#A32A22' : 'var(--text-main)' }}>{openIncidents}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: openIncidents ? '#A32A22' : 'var(--text-main)' }}>{openIncidents}</div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>Pending access items</div>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>{pendingAccess + pendingReviews}</div>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>{pendingAccess + pendingReviews}</div>
           </div>
         </ITCard>
 

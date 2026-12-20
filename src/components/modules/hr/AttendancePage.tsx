@@ -73,7 +73,7 @@ export default function AttendancePage({
     }).join('');
     printContent('Attendance', `
       <div class="section"><h3>Attendance · ${today}</h3>
-      <p style="font-size:13px">Present: ${kpi.present} · Late: ${kpi.late} · Absent: ${kpi.absent} · On leave: ${kpi.onLeave} · Coverage: ${kpi.coverage}%</p></div>
+      <p style="font-size:14px">Present: ${kpi.present} · Late: ${kpi.late} · Absent: ${kpi.absent} · On leave: ${kpi.onLeave} · Coverage: ${kpi.coverage}%</p></div>
       <table><thead><tr><th>Employee</th><th>Department</th><th>Status</th><th>In</th><th>Out</th><th>Hours</th></tr></thead><tbody>${rows || '<tr><td colspan="6">No attendance records for today.</td></tr>'}</tbody></table>
     `);
   };

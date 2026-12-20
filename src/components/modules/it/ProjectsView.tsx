@@ -18,7 +18,7 @@ const PRIORITIES = ['Low', 'Medium', 'High', 'Critical'];
 const RISKS = ['Low', 'Medium', 'High', 'Critical'];
 
 const riskColor = (r: string) =>
-  r === 'Critical' ? '#A32A22' : r === 'High' ? '#C46A35' : r === 'Medium' ? '#005172' : '#475569';
+  r === 'Critical' ? '#A32A22' : r === 'High' ? '#C46A34' : r === 'Medium' ? '#005172' : '#405866';
 
 export default function ProjectsView(): React.ReactElement {
   const ctx = useERP();
@@ -70,13 +70,13 @@ export default function ProjectsView(): React.ReactElement {
     <div>
       {/* KPIs */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10, marginBottom: 14 }}>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.total}</div><div className="kpi-label">IT Projects</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.active}</div><div className="kpi-label">Active</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19, color: stats.atRisk ? '#C46A35' : undefined }}>{stats.atRisk}</div><div className="kpi-label">At Risk</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19, color: stats.overdue ? '#A32A22' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
-        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 19 }}>{stats.approvedPending}</div><div className="kpi-label">Pending Approvals</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.total}</div><div className="kpi-label">IT Projects</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.active}</div><div className="kpi-label">Active</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20, color: stats.atRisk ? '#C46A34' : undefined }}>{stats.atRisk}</div><div className="kpi-label">At Risk</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20, color: stats.overdue ? '#A32A22' : undefined }}>{stats.overdue}</div><div className="kpi-label">Overdue</div></div>
+        <div className="kpi-card" style={{ textAlign: 'center' }}><div className="kpi-value" style={{ fontSize: 20 }}>{stats.approvedPending}</div><div className="kpi-label">Pending Approvals</div></div>
         <div className="kpi-card" style={{ textAlign: 'center' }}>
-          <div className="kpi-value" style={{ fontSize: 19 }}>
+          <div className="kpi-value" style={{ fontSize: 20 }}>
             {(() => {
               const { approved, actual } = itProjects.reduce((s, p) => {
                 const f = projectFinancials(p); return { approved: s.approved + f.approved, actual: s.actual + f.actual };
@@ -142,7 +142,7 @@ export default function ProjectsView(): React.ReactElement {
               </td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 <div style={{ width: 70, height: 8, background: 'var(--input-bg)', borderRadius: 6, margin: '0 auto' }}>
-                  <div style={{ width: `${p.progress || 0}%`, height: '100%', background: (p.progress || 0) === 100 ? '#2E6B4F' : '#2563EB', borderRadius: 6 }} />
+                  <div style={{ width: `${p.progress || 0}%`, height: '100%', background: (p.progress || 0) === 100 ? '#1F6E43' : '#2779A2', borderRadius: 6 }} />
                 </div>
                 <span style={{ fontSize: 12 }}>{p.progress || 0}%</span>
               </td>
@@ -162,7 +162,7 @@ export default function ProjectsView(): React.ReactElement {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 700, padding: 16, maxHeight: '85vh', overflow: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
               <strong style={{ fontSize: 14 }}>{sel.code || sel.id} — {sel.name}</strong>
-              <button style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 15 }} onClick={() => setSelId(null)}>✕</button>
+              <button style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16 }} onClick={() => setSelId(null)}>✕</button>
             </div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><B s={sel.status} /><B s={sel.priority} /></div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12, marginBottom: 12 }}>
@@ -192,7 +192,7 @@ export default function ProjectsView(): React.ReactElement {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 8, fontSize: 12 }}>
                 <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Approved</div><strong>{formatMoney(projectFinancials(sel).approved)}</strong></div>
                 <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Actual</div><strong>{formatMoney(projectFinancials(sel).actual)}</strong></div>
-                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Remaining</div><strong style={{ color: projectFinancials(sel).remaining < 0 ? '#A32A22' : '#2E6B4F' }}>{formatMoney(projectFinancials(sel).remaining)}</strong></div>
+                <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Remaining</div><strong style={{ color: projectFinancials(sel).remaining < 0 ? '#A32A22' : '#1F6E43' }}>{formatMoney(projectFinancials(sel).remaining)}</strong></div>
                 <div><div style={{ color: 'var(--text-sub)', fontSize: 12 }}>Variance</div><strong>{projectFinancials(sel).variancePct}%</strong></div>
               </div>
               {it.isItAdmin && (
@@ -278,7 +278,7 @@ function ProjectCreateForm({ onClose, onCreate, currentUser }: {
     status: 'Planning' as string, desc: '',
   });
   const valid = f.name.trim() && f.objectives.trim() && f.startDate && f.endDate && f.endDate >= f.startDate;
-  const color = '#13262D';
+  const color = '#282313';
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 540 }} onClick={e => e.stopPropagation()}>

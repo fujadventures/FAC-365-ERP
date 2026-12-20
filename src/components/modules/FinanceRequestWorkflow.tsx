@@ -1,5 +1,6 @@
 'use client';
 import {apiJson} from '@/lib/api-client';
+import { useCoveringFor } from '@/hooks/useCoveringFor';
 import {useFinanceWorkflow} from '@/lib/use-finance-workflow';
 
 import { financeReport, useFinanceReport, ReportDownloads } from '@/components/reports/FinanceReportDownloads';
@@ -174,8 +175,11 @@ const INITIAL_REQ: Omit<FinWfRequest, 'id' | 'date' | 'lastUpdated' | 'history'>
 export default function FinanceRequestWorkflow() {
   const { currentUser, addNotification, addAuditLog } = useERP();
   const isFinance = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
+  // Out of office (B4b): covering for a Finance manager shows the manager steps.
+  const coveringFor = useCoveringFor(currentUser?.username);
   const isManager = currentUser?.username === MANAGER_USERNAME || currentUser?.role === 'Super Admin'
-    || (currentUser?.role === 'Manager' && currentUser?.dept === 'Finance');
+    || (currentUser?.role === 'Manager' && currentUser?.dept === 'Finance')
+    || coveringFor.some(u => u.username === MANAGER_USERNAME || (u.role === 'Manager' && u.dept === 'Finance'));
   const isRequester = (r: FinWfRequest) => r.submittedBy === currentUser?.username;
 
   const {rows:reqs,setRows:setReqs,error:storageError,refresh:refreshWorkflow}=useFinanceWorkflow<FinWfRequest>('requests','fin_wf_reqs_v2');

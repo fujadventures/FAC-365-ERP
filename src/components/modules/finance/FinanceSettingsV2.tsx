@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { downloadReportTable } from '@/lib/report-export';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import Icon from '@/components/proto-v2/icons';
 import { apiJson } from '@/lib/api-client';
@@ -35,14 +36,25 @@ export default function FinanceSettingsV2() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let alive = true;
-    apiJson<Record<string, string>>('/api/finance/settings')
-      .then(saved => { if (alive) setValues({ ...EMPTY, ...(saved || {}) }); })
-      .catch(e => { if (alive) setError((e as Error).message); })
-      .finally(() => { if (alive) setLoaded(true); });
-    return () => { alive = false; };
+  const load = useCallback(async () => {
+    try { const saved = await apiJson<Record<string, string>>('/api/finance/settings'); setValues({ ...EMPTY, ...(saved || {}) }); setError(''); }
+    catch (e) { setError((e as Error).message); }
+    finally { setLoaded(true); }
   }, []);
+  useEffect(() => { void load(); }, [load]);
+  const [busy, setBusy] = useState(false);
+  const LABELS: [keyof Settings, string][] = [
+    ['managerLimit', 'Manager limit (AED)'], ['financeLimit', 'Finance limit (AED)'], ['gmAbove', 'GM above (AED)'],
+    ['trn', 'Tax registration number'], ['vatRate', 'VAT rate'], ['returnPeriod', 'VAT return period'], ['lockBefore', 'Period locked before'], ['allowOverride', 'Override allowed'],
+  ];
+  const exportSettings = (format: 'xlsx' | 'pdf') => downloadReportTable({
+    title: 'Finance settings',
+    subtitle: 'Approval limits, tax defaults and the period lock as saved',
+    headers: ['Setting', 'Value'],
+    rows: LABELS.map(([k, label]) => [label, values[k] || 'Not set']),
+    notes: ['Limits are shown as saved. They follow the Centre\'s delegation-of-authority policy once approved.'],
+    orientation: 'portrait',
+  }, format, 'Finance');
 
   const field = (name: keyof Settings, label: string, kind: 'text' | 'money' | 'date' | 'select' = 'text', options?: string[], required = true) => (
     <div className="ff">
@@ -87,13 +99,10 @@ export default function FinanceSettingsV2() {
           </div>
         </div>
         <div className="hf">
-          <label className="sel"><small>Reporting period</small><span><Icon name="cal" />This month<Icon name="down" size={15} /></span></label>
-          <label className="sel"><small>Fiscal year</small><span><Icon name="layers" />{new Date().getFullYear()}<Icon name="down" size={15} /></span></label>
-          <button type="button" className="btn btn-secondary"><Icon name="grid" />Customize</button>
-          <button type="button" className="btn btn-secondary" onClick={() => window.dispatchEvent(new Event('finance-records-changed'))}><Icon name="refresh" />Refresh</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={async () => { setBusy(true); try { await load(); } finally { setBusy(false); } }}><Icon name="refresh" />{busy ? 'Refreshing…' : 'Refresh'}</button>
           <div className="btn-group">
-            <button type="button" className="btn btn-excel"><Icon name="file" size={18} />Excel</button>
-            <button type="button" className="btn btn-pdf" onClick={() => window.print()}><Icon name="file" size={18} />PDF</button>
+            <button type="button" className="btn btn-excel" onClick={() => void exportSettings('xlsx')}><Icon name="file" size={18} />Excel</button>
+            <button type="button" className="btn btn-pdf" onClick={() => void exportSettings('pdf')}><Icon name="file" size={18} />PDF</button>
           </div>
         </div>
       </section>
@@ -149,8 +158,8 @@ export default function FinanceSettingsV2() {
             <button type="button" className="btn btn-secondary" onClick={() => setValues(EMPTY)}>Cancel</button>
             <button type="button" className="btn btn-primary" onClick={() => { void save(); }} disabled={!loaded}>Save changes</button>
           </div>
-          {message ? <p className="fnote" style={{ fontSize: 12, color: '#4A4A33' }}>{message}</p> : null}
-          {error ? <p className="fnote" style={{ fontSize: 12, color: '#8E2A1F' }}>{error}</p> : null}
+          {message ? <p className="fnote" style={{ fontSize: 12, color: '#4B471A' }}>{message}</p> : null}
+          {error ? <p className="fnote" style={{ fontSize: 12, color: '#8E2A22' }}>{error}</p> : null}
         </article>
       </section>
     </ProtoV2>

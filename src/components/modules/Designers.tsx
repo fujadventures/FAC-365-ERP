@@ -54,8 +54,8 @@ interface DesignerTeam {
 
 const DESIGN_TYPES = ['Social Media Post', 'Banner', 'Flyer', 'Brochure', 'Certificate', 'Website Graphic', 'Advertisement', 'Event Branding', 'Rollup Banner', 'Other'];
 const STATUSES = ['Pending', 'Assigned', 'In Progress', 'Under Review', 'Approved', 'Rejected', 'Completed'];
-const STATUS_C = (s: string) => ({ Pending: '#4D5F64', Assigned: '#005172', 'In Progress': '#A85622', 'Under Review': '#7A3B15', Approved: '#2E6B4F', Rejected: '#C53030', Completed: '#006B97' }[s] || '#4D5F64');
-const PRIORITY_C = (p: string) => ({ Low: '#2E6B4F', Medium: '#A85622', High: '#C46A35', Urgent: '#C53030' }[p] || '#4D5F64');
+const STATUS_C = (s: string) => ({ Pending: '#5F5B50', Assigned: '#005172', 'In Progress': '#A85622', 'Under Review': '#7A3B13', Approved: '#1F6E43', Rejected: '#C4332A', Completed: '#126B93' }[s] || '#4B471A');
+const PRIORITY_C = (p: string) => ({ Low: '#1F6E43', Medium: '#A85622', High: '#C46A34', Urgent: '#C4332A' }[p] || '#5F5B50');
 
 function StatCard({ label, value, color, onClick }: { label: string; value: string | number; color: string; onClick?: () => void }) {
   return (
@@ -281,7 +281,7 @@ export default function Designers() {
                             {STATUSES.map(s => <option key={s}>{s}</option>)}
                           </select>
                         </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: r.requiredDate && r.requiredDate < today() && r.status !== 'Completed' ? '#C53030' : 'inherit' }}>{r.requiredDate || '—'}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: r.requiredDate && r.requiredDate < today() && r.status !== 'Completed' ? '#C4332A' : 'inherit' }}>{r.requiredDate || '—'}</td>
                         <td style={{ padding: '8px 10px', textAlign: 'center' }}>
                           {r.files && r.files.length > 0 ? (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: 'var(--fac-primary)', cursor: 'pointer' }}
@@ -330,7 +330,7 @@ export default function Designers() {
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.role}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.speciality}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                            <span className="badge" style={{ background: (t.status === 'Active' ? '#2E6B4F' : '#4D5F64') + '18', color: t.status === 'Active' ? '#2E6B4F' : '#4D5F64', border: `1px solid ${t.status === 'Active' ? '#2E6B4F' : '#4D5F64'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
+                            <span className="badge" style={{ background: (t.status === 'Active' ? '#1F6E43' : '#5F5B50') + '18', color: t.status === 'Active' ? '#005172' : '#A85622', border: `1px solid ${t.status === 'Active' ? '#4B471A' : '#C6BC89'}30`, fontWeight: 600, fontSize: 12 }}>{t.status}</span>
                           </td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{t.tasksCompleted}</td>
                           <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12 }}>{'★'.repeat(Math.round(t.rating))} ({t.rating})</td>
@@ -354,7 +354,7 @@ export default function Designers() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
                   {completedReqs.map(r => (
-                    <div key={r.id} className="card" style={{ borderLeft: '3px solid #2E6B4F' }}>
+                    <div key={r.id} className="card" style={{ borderLeft: '3px solid #1F6E43' }}>
                       <div className="card-title" style={{ marginBottom: 2 }}>{r.title}</div>
                       <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 4 }}>{r.designType} · {r.department} · v{r.version}</div>
                       <div style={{ fontSize: 12, color: 'var(--muted)' }}>Completed: {r.completedDate}</div>
@@ -373,7 +373,7 @@ export default function Designers() {
                 { type: 'Design Due', color: '#A85622', icon: '' },
                 { type: 'Review', color: '#0A3E56', icon: '' },
                 { type: 'Meeting', color: '#005172', icon: '' },
-                { type: 'Deadline', color: '#C53030', icon: '' },
+                { type: 'Deadline', color: '#C4332A', icon: '' },
               ]}
             />
           )}

@@ -3,7 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { issueDocumentNumber, backfillDocumentNumbers } from '@/lib/document-number';
 import { operationalNumbers, operationalSeries, operationalDocumentDate } from '@/lib/operational-numbering';
+import { ensureMyTasksSchema } from '@/lib/my-task-store';
 import { DATA_DIR, DB_PATH } from '@/lib/data-paths';
+import { recordChanges, shouldRecord } from '@/lib/change-log';
 
 const DB_DIR = DATA_DIR;
 
@@ -108,6 +110,7 @@ export function getDb(): Promise<SqlJsDatabase> {
             try { ensurePayrollSchema(_state.db); } catch (e) { console.error('[db] payroll schema migration failed', e); }
             try { ensureCRMSchema(_state.db); } catch (e) { console.error('[db] CRM schema migration failed', e); }
             try { ensureWorkReportsSchema(_state.db); } catch (e) { console.error('[db] work-reports schema migration failed', e); }
+            try { ensureMyTasksSchema(_state.db); } catch (e) { console.error('[db] my-tasks schema migration failed', e); }
             try { ensureARBankFASchema(_state.db); } catch (e) { console.error('[db] AR/Bank/FA schema migration failed', e); }
             try { ensureFinancePhase2Schema(_state.db); } catch (e) { console.error('[db] finance phase-2 schema migration failed', e); }
             try { ensureAssetWorkflowSchema(_state.db); } catch (e) { console.error('[db] asset workflow schema migration failed', e); }
@@ -127,6 +130,7 @@ export function getDb(): Promise<SqlJsDatabase> {
             runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
             ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
             ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
+            ensureMyTasksSchema(_state.db);
             ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
             ensureITSchema(_state.db);
             ensureITSchema(_state.db);
@@ -140,6 +144,7 @@ export function getDb(): Promise<SqlJsDatabase> {
           runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
           ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
           ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
+          ensureMyTasksSchema(_state.db);
           ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
             ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db); ensureEventsSchema(_state.db);
             ensureDestinationSchema(_state.db);
@@ -904,6 +909,30 @@ function runMigrations(db: SqlJsDatabase) {
     trend TEXT, achievementPct REAL, monthlyValues TEXT, months TEXT, year INTEGER
   );`);
 
+  /* KPI catalogue (additive): one record per official indicator, with the
+     pillar it serves, its owning unit and the readings it is measured by. */
+  const strategyKpiColumns: [string, string][] = [
+    ['code', 'TEXT'], ['pillar', 'TEXT'], ['unitName', 'TEXT'], ['direction', 'TEXT'],
+    ['source', 'TEXT'], ['jdRef', 'TEXT'], ['description', 'TEXT'], ['status', 'TEXT'],
+    ['lastReading', 'TEXT'], ['updatedAt', 'TEXT'],
+  ];
+  for (const [column, type] of strategyKpiColumns) addColumnIfMissing(db, 'strategy_kpis', column, type);
+  db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_skpi_code ON strategy_kpis(code);`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_kpi_readings (
+    id TEXT PRIMARY KEY, kpiId TEXT, period TEXT, value REAL, evidence TEXT, note TEXT,
+    enteredBy TEXT, enteredAt TEXT, status TEXT, reviewedBy TEXT, reviewedAt TEXT, reviewNote TEXT
+  );`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_skpir_kpi ON strategy_kpi_readings(kpiId);`);
+
+  /* Personal KPI scorecard: one row per employee, job-card KPI and quarter. */
+  db.run(`CREATE TABLE IF NOT EXISTS employee_kpi_scores (
+    id TEXT PRIMARY KEY, empId TEXT, jobCode TEXT, kpiIndex INTEGER, kpiText TEXT, period TEXT,
+    target REAL, direction TEXT, actual REAL, note TEXT, status TEXT,
+    enteredBy TEXT, enteredAt TEXT, reviewedBy TEXT, reviewedAt TEXT, reviewNote TEXT
+  );`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_eks_emp ON employee_kpi_scores(empId, period);`);
+
   db.run(`CREATE TABLE IF NOT EXISTS strategy_notifications (
     id TEXT PRIMARY KEY, type TEXT, message TEXT, date TEXT, read INTEGER DEFAULT 0,
     goalId TEXT, kpiId TEXT
@@ -963,6 +992,73 @@ function runMigrations(db: SqlJsDatabase) {
     id TEXT PRIMARY KEY, name TEXT, location TEXT, difficulty TEXT,
     length REAL, duration TEXT, elevation REAL, desc TEXT, status TEXT,
     lastMaintained TEXT, notes TEXT
+  );`);
+
+  // Services (Permits Unit) registers. Until 19 Dec 2026 these lived only in
+  // each browser's localStorage, so nobody else saw them.
+  db.run(`CREATE TABLE IF NOT EXISTS service_event_permits (
+    id TEXT PRIMARY KEY, eventName TEXT, eventDate TEXT, location TEXT, organizer TEXT,
+    participants INTEGER, emergencyContact TEXT, attachments TEXT, status TEXT,
+    submittedDate TEXT, issuedDate TEXT, notes TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_guides (
+    id TEXT PRIMARY KEY, name TEXT, emiratesId TEXT, nationality TEXT, mobile TEXT,
+    specialization TEXT, experience REAL, attachments TEXT, status TEXT,
+    registeredDate TEXT, expiryDate TEXT, notes TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_tourism_companies (
+    id TEXT PRIMARY KEY, name TEXT, licenseNo TEXT, contact TEXT, email TEXT, status TEXT,
+    registeredDate TEXT, permits INTEGER, guides INTEGER
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_gov_requests (
+    id TEXT PRIMARY KEY, entity TEXT, contactPerson TEXT, email TEXT, requestType TEXT,
+    description TEXT, status TEXT, submittedDate TEXT, completedDate TEXT,
+    assignedTo TEXT, response TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_complaints (
+    id TEXT PRIMARY KEY, name TEXT, mobile TEXT, email TEXT, category TEXT,
+    description TEXT, location TEXT, attachment TEXT, status TEXT, assignedDept TEXT,
+    investigation TEXT, response TEXT, submittedDate TEXT, closedDate TEXT
+  );`);
+
+  // Exploration Unit registers (same history as the Services ones above).
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
+    id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
+    goals TEXT, targetArea TEXT, status TEXT, progress REAL, startDate TEXT, endDate TEXT,
+    budget REAL, actualCost REAL, notes TEXT, findings TEXT, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_sites (
+    id TEXT PRIMARY KEY, missionId TEXT, name TEXT, type TEXT, gpsLat REAL, gpsLng REAL,
+    difficulty TEXT, distance REAL, elevation REAL, terrain TEXT, safetyRisk TEXT,
+    description TEXT, flora TEXT, fauna TEXT, culturalSignificance TEXT, protection TEXT,
+    status TEXT, submittedAt TEXT, approvedAt TEXT, waterAccess INTEGER,
+    emergencyAccess TEXT, seasonality TEXT, restrictions TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_petroglyphs (
+    id TEXT PRIMARY KEY, siteId TEXT, name TEXT, image TEXT, description TEXT,
+    eraEstimate TEXT, significance TEXT, condition TEXT, dimensions TEXT, material TEXT,
+    discoveredAt TEXT, researcher TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_reports (
+    id TEXT PRIMARY KEY, missionId TEXT, author TEXT, date TEXT, content TEXT,
+    gpsLat REAL, gpsLng REAL, hazards TEXT, weather TEXT, visibility TEXT,
+    photos TEXT, notes TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_media (
+    id TEXT PRIMARY KEY, siteId TEXT, type TEXT, dataUrl TEXT, caption TEXT, tags TEXT,
+    uploadedAt TEXT, photographer TEXT, resolution TEXT, size REAL, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_team (
+    id TEXT PRIMARY KEY, name TEXT, role TEXT, expertise TEXT, phone TEXT, active INTEGER,
+    missions INTEGER, certs TEXT, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_warnings (
+    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, reason TEXT, issuedBy TEXT,
+    file TEXT, fileName TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_fines (
+    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, amount REAL, reason TEXT,
+    issuedBy TEXT, file TEXT, fileName TEXT
   );`);
 
   // Administration
@@ -1205,10 +1301,15 @@ export function upsert(db: SqlJsDatabase, table: string, data: Record<string, un
     }) as (string | number | null | Uint8Array)[];
     const placeholders = keys.map(() => '?').join(',');
     const updates = keys.map(k => `"${k}"=excluded."${k}"`).join(',');
+    // Field-level history (B4b): read the record as it was, only when the write
+    // happens inside a signed-in request and the table is a business table.
+    const recording = shouldRecord(table);
+    const before = recording ? queryById(db, table, String(data.id)) : null;
 
     db.run(`INSERT INTO "${table}" (${keys.map(k => `"${k}"`).join(',')}) VALUES (${placeholders})
       ON CONFLICT(id) DO UPDATE SET ${updates}`, values);
     if (numbering) db.run('RELEASE operational_number');
+    if (recording) recordChanges(db, table, String(data.id), before, Object.fromEntries(keys.map(k => [k, data[k]])));
     return true;
   } catch {
     if (numbering) db.run('ROLLBACK TO operational_number; RELEASE operational_number');
@@ -1218,7 +1319,9 @@ export function upsert(db: SqlJsDatabase, table: string, data: Record<string, un
 
 export function remove(db: SqlJsDatabase, table: string, id: string): boolean {
   try {
+    const before = shouldRecord(table) ? queryById(db, table, id) : null;
     db.run(`DELETE FROM "${table}" WHERE id = ?`, [id]);
+    if (before) recordChanges(db, table, id, before, null);
     return true;
   } catch { return false;
   }
@@ -1489,6 +1592,7 @@ function ensureHRSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'leave_requests', 'from', 'TEXT');  // quoted — SQL keyword
   addColumnIfMissing(db, 'leave_requests', 'to', 'TEXT');    // quoted — SQL keyword
   addColumnIfMissing(db, 'employees', 'probationEnd', 'TEXT');
+  addColumnIfMissing(db, 'employees', 'jobCode', 'TEXT'); // CFA-HR-JD card of the role
   addColumnIfMissing(db, 'leave_requests', 'description', 'TEXT');
   addColumnIfMissing(db, 'leave_requests', 'managerApproval', 'TEXT'); // JSON { by, date }
   addColumnIfMissing(db, 'leave_requests', 'hrReview', 'TEXT');        // JSON { by, date }

@@ -348,10 +348,10 @@ export function EvBadge({ s, color }: { s: string; color?: string }) {
 }
 
 export const thStyle: React.CSSProperties = {
-  padding: '8px 10px', fontWeight: 600, fontSize: 11, textAlign: 'left',
+  padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left',
   color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap',
 };
-export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 11 };
+export const tdStyle: React.CSSProperties = { padding: '8px 10px', fontSize: 12 };
 
 export const sum = (rows: { [k: string]: unknown }[], key: string): number =>
   rows.reduce((s, r) => s + (Number(r[key]) || 0), 0);
@@ -369,7 +369,7 @@ export function Modal({ title, onClose, children, footer, width = 620 }: {
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: width, width: '94vw', maxHeight: '90vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
+          <div style={{ fontSize: 16, fontWeight: 700 }}>{title}</div>
           <button className="btn-sm" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {children}
@@ -448,7 +448,7 @@ export function RecordForm({ title, fields, initial, onSubmit, onClose, submitLa
 export function Kpi({ label, value, warn, onClick, hint }: { label: string; value: React.ReactNode; warn?: boolean; onClick?: () => void; hint?: string }) {
   return (
     <DashboardMetric data-warning={warn||undefined} className="kpi-card" style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', border: warn ? '2px solid #A32A22' : undefined }} onClick={onClick} title={hint}>
-      <div data-metric-value className="kpi-value" style={{ fontSize: 18, color: warn ? '#A32A22' : undefined }}>{value}</div>
+      <div data-metric-value className="kpi-value" style={{ fontSize: 20, color: warn ? '#A32A22' : undefined }}>{value}</div>
       <div data-metric-label className="kpi-label" style={{ fontSize: 12 }}>{label}</div>
     </DashboardMetric>
   );

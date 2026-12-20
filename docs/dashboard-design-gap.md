@@ -1,0 +1,63 @@
+# Dashboard check: design HTML vs the real ERP
+
+Checked on 20 Dec 2026.
+
+**What was compared:** each department dashboard in the design folder (`Desktop\erp design\NN-Dept\NN-Dept.html`) against the same dashboard in the ERP. The ERP side was read from the current build, run on the database copy and opened as Super Admin.
+
+Every dashboard already shares the same frame as the design:
+- header with period, Refresh, Excel and PDF
+- KPI tiles
+- alert bar
+- "Needs your decision"
+- quick actions
+- "Upcoming deadlines" calendar
+
+The tables below list only the **sections and KPI tiles that the design has and the ERP does not**.
+
+The **Data** column says whether the ERP already holds the records the section needs:
+- **Yes:** the records exist, so only the panel needs to be built.
+- **Partly:** some of the records exist.
+- **No:** a new register is needed before the panel can show real figures.
+
+## Missing on every dashboard
+
+| Section | Where in the design | Data |
+|---|---|---|
+| **Budget snapshot** (the department's own budget: approved, spent, left) | All 13 department dashboards | Yes (finance budgets per department) |
+| **Team on duty today** | HR, Events, Destinations, Exploration | Partly (attendance check-ins, rangers) |
+
+## Per department
+
+| Department | Missing sections | Missing KPI tiles | Data |
+|---|---|---|---|
+| **Organization** (manager) | Budget snapshot. The rest is there: Spend vs budget is the purchase-order chart, Department scorecard is "Departments at a glance" | none | Yes |
+| **My workspace** | My tasks list, Time this month, Where my requests are (request tracker), Budget snapshot | Open tasks, Leave days left, Letters to read | Yes |
+| **Finance** | Cash flow, Receivables aging, Month-end close checklist | Receivables due, Close on (month-end date) | Partly. Banking and receivables exist. Month-end close has no register |
+| **HR** | Attendance by **day** (ERP shows by month), Workforce, Leave taken this year (ERP has "by type"), Team on duty today | Visas expiring | Yes (employees and documents hold expiry dates) |
+| **Projects** | Project timeline (Gantt strip), Tasks planned vs done, Next milestones | Milestones, Budget used, Time elapsed | Yes (projects, tasks and milestones exist) |
+| **Assets** | Utilisation trend, Safety gear readiness | Utilisation | Partly. Assignments exist; safety gear is only 1 item |
+| **IT** | Tickets opened vs resolved (renamed in the ERP), SLA met gauge, Open tickets by **category** (ERP shows by priority), Security panel | **Service status row:** ERP system, Email & Teams, Network & Wi-Fi, Backups, Ticketing portal, Biometric sync | No for the status row: there is no service-status register |
+| **Marketing** | Conversion analytics, Channel performance, Campaign activity | Total reach, Leads, Return on spend | Partly. Leads are in CRM; reach and channels have no register |
+| **Events** | Registrations, "Today: event prep" checklist, Permits, Attendee satisfaction | (the design uses event cards instead of tiles) | Partly. Attendees and feedback exist in the event workspace |
+| **Destinations** | Visitors, Incidents & safety (the ERP has incidents by severity), **Sites map** | Visitors this month | No for visitors and the map. There is no visitor count register |
+| **Exploration** | Next expeditions, Risk matrix, Equipment ready, Guides available, Route surveys, **Routes map** | Equipment ready, Guides | Partly. Missions and sites are now in the database; there is no kit register |
+| **Strategy** | Balanced scorecard, Pillar maturity, Performance trend | Behind schedule | Yes (goals, KPIs and readings exist, but are empty until Strategy enters them) |
+| **Training** | Skills coverage, Training hours | none | Partly (competencies and sessions exist) |
+| **Administration** | Needs attention, Module usage, Daily active users | Access requests, Locked accounts | Yes (users and the audit log exist) |
+| **Services** | The design folder has **no Services dashboard file**. The ERP dashboard was built without a design | none | none |
+
+## Summary
+
+| Group | Departments |
+|---|---|
+| Close to the design (1 or 2 panels missing) | Organization, Assets |
+| Several panels missing, but the data exists | My workspace, HR, Projects, Strategy, Administration, Training |
+| Panels need a new register first | IT (service status), Destinations (visitors, map), Exploration (kit, map), Marketing (reach, channels), Finance (month-end close) |
+| No design | Services. A dashboard design is needed |
+
+## Suggested order
+
+1. Add **Budget snapshot** to all 13 dashboards. It is one shared panel, and its data exists.
+2. Fill the sections whose data exists: My workspace, Projects, HR, Administration, Strategy, Training.
+3. Decide on the sections that need a new register: IT service status, visitor counts, kit list, month-end close, marketing reach. For each one, build the register or drop the section from the design.
+4. Make a Services dashboard design.
