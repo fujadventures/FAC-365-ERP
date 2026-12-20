@@ -105,23 +105,19 @@ describe('sand sidebar department area', () => {
   it('organization users see the department grid on Home', () => {
     mockApi();
     renderAs(mockSuperAdminUser, '/');
-    const toggle = rail().getByRole('button', { name: /All departments/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(within(toggle).getByText('Admin')).toBeInTheDocument();
+    expect(rail().getByText('All departments')).toBeInTheDocument();
+    expect(rail().getByText('All departments').parentElement).toHaveTextContent('Admin');
     expect(rail().getByRole('button', { name: 'Finance & Accounts workspace' })).toBeInTheDocument();
     expect(rail().getByRole('button', { name: 'IT & System Admin workspace' })).toBeInTheDocument();
   });
 
-  it('inside a department the grid folds so the page list keeps its room', () => {
+  it('inside a department the grid stays open with the current one marked', () => {
     mockApi();
     renderAs(mockSuperAdminUser, '/hr');
-    const toggle = rail().getByRole('button', { name: /All departments/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(rail().queryByRole('button', { name: 'Finance & Accounts workspace' })).not.toBeInTheDocument();
-    expect(within(toggle).getByText('HR')).toBeInTheDocument();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(rail().queryByRole('button', { name: /All departments/ })).not.toBeInTheDocument();
     expect(rail().getByRole('button', { name: 'Finance & Accounts workspace' })).toBeInTheDocument();
+    expect(rail().getByRole('button', { name: 'Human Resources workspace' })).toHaveAttribute('aria-current', 'page');
+    expect(rail().getByRole('button', { name: 'Finance & Accounts workspace' })).not.toHaveAttribute('aria-current');
   });
 
   it('unmapped department still shows a card', () => {

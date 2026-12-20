@@ -197,29 +197,13 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <p>{config.purpose}</p>
           </div>
         </div>
-        <div className="hf">
-          <label className="sel"><small>Reporting period</small>
-            <span><Icon name="cal" />
-              <select aria-label="Reporting period" value={period} disabled={!dateOf} title={dateOf ? undefined : 'This list has no dates to filter on'} onChange={e => setPeriod(e.target.value as PeriodId)}>
-                {PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}
-              </select>
-              <Icon name="down" size={15} /></span>
-          </label>
-          <label className="sel"><small>Fiscal year</small>
-            <span><Icon name="layers" />
-              <select aria-label="Fiscal year" value={year} disabled={!dateOf} onChange={e => setYear(e.target.value)}>
-                <option value="all">All years</option>
-                {years.map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <Icon name="down" size={15} /></span>
-          </label>
+        <div className="hf hact">
           <button className="btn btn-secondary" aria-expanded={customize} onClick={() => setCustomize(v => !v)}><Icon name="grid" />Customise</button>
           <button className="btn btn-secondary" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()} title={`Updated ${hhmm(updatedAt)}`}><Icon name="refresh" />{refreshing ? 'Refreshing…' : 'Refresh'}</button>
           <div className="btn-group">
             <button className="btn btn-excel" onClick={() => void exportReport('xlsx')}><Icon name="file" size={18} />Excel</button>
             <button className="btn btn-pdf" onClick={() => void exportReport('pdf')}><Icon name="file" size={18} />PDF</button>
           </div>
-          <small className="upd" aria-live="polite">Updated {hhmm(updatedAt)}{period !== 'all' || year !== 'all' ? ` · ${scoped.length} of ${rows.length} records in period` : ''}</small>
         </div>
       </section>
 
@@ -236,14 +220,34 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
       ) : null}
 
-      <div className="crumb2">
-        <Icon name="home" size={14} />
-        <a href={config.home?.href ?? '/finance'}>{config.home?.label ?? 'Finance'}</a>
-        <Icon name="right" size={13} />
-        <b>{config.crumb}</b>
+      <div className="hbar2">
+        <div className="crumb2">
+          <Icon name="home" size={14} />
+          <a href={config.home?.href ?? '/finance'}>{config.home?.label ?? 'Finance'}</a>
+          <Icon name="right" size={13} />
+          <b>{config.crumb}</b>
+        </div>
+        <div className="hfil">
+          <label className="sel"><small>Reporting period</small>
+            <span><Icon name="cal" />
+              <select aria-label="Reporting period" value={period} disabled={!dateOf} title={dateOf ? undefined : 'This list has no dates to filter on'} onChange={e => setPeriod(e.target.value as PeriodId)}>
+                {PERIODS.map(p => <option key={p.id} value={p.id}>{p.en}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <label className="sel"><small>Fiscal year</small>
+            <span><Icon name="layers" />
+              <select aria-label="Fiscal year" value={year} disabled={!dateOf} onChange={e => setYear(e.target.value)}>
+                <option value="all">All years</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <Icon name="down" size={15} /></span>
+          </label>
+          <small className="upd" aria-live="polite">Updated {hhmm(updatedAt)}{period !== 'all' || year !== 'all' ? ` · ${scoped.length} of ${rows.length} records in period` : ''}</small>
+        </div>
       </div>
 
-      <section className="row k6row" style={{ '--n': kpis.length } as CSSProperties} aria-label="Key indicators">
+      <section className="row k6row" style={{ '--n': kpis.length, '--kc': kpis.length <= 6 ? kpis.length : Math.ceil(kpis.length / 2) } as CSSProperties} aria-label="Key indicators">
         {kpis.map(kpi => {
           const tone = kpi.tone || 'ok';
           return (
@@ -262,7 +266,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               </div>
               <div className="k6l">{kpi.label}</div>
               <div className="k6v">{kpi.value}</div>
-              <div className="yoy">{kpi.note}</div>
+              <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
             </div>
           );
         })}

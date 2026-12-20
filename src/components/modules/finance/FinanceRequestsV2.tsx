@@ -322,9 +322,9 @@ export default function FinanceRequestsV2() {
               <div><h3>Who approves</h3><p>Reference only · not yet confirmed</p></div>
             </header>
             <dl className="dlg rdl">
-              <dt>Up to AED 5,\u200B000</dt><dd>Department manager</dd>
-              <dt>AED 5,\u200B000 – 50,\u200B000</dt><dd>Manager, then Finance</dd>
-              <dt>Above AED 50,\u200B000</dt><dd>Manager, Finance, then GM</dd>
+              <dt>Up to AED 5,000</dt><dd>Department manager</dd>
+              <dt>AED 5,000 – 50,000</dt><dd>Manager, then Finance</dd>
+              <dt>Above AED 50,000</dt><dd>Manager, Finance, then GM</dd>
               <dt>Assets above AED 3,000</dt><dd>Always GM</dd>
               <dt>Over budget</dt><dd>Budget transfer first</dd>
             </dl>

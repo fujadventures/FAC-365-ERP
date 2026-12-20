@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { rhythmCss } from './rhythm';
 import { interactionCss } from './interaction';
 import { refButtonsCss } from './refButtons';
+import { compactCss } from './compact';
 
 /**
  * Renders a prototype page's original markup inside a shadow root, so the
@@ -52,6 +53,7 @@ export default function ProtoView({ css, html, label }: { css: string; html: str
       '.pn.act .btn{background:#fff!important;color:#22201A!important;border-color:#fff!important}' +
       'h1{font-weight:800!important;color:#3C3625!important}' +
       refButtonsCss +
+      compactCss +
       '</style>' +
       '<div class="app"><main>' + html + '</main></div>';
     /* no count-up: numbers appear as they are (research §E) */

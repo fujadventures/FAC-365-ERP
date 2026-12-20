@@ -26,4 +26,4 @@ html body #app #content .table-wrap table:has(tbody td:last-child > div > .btn) 
 
 /* Prototype-built pages (Administration, HR, Finance views) were widened for an older shell and ran
    44px past the top bar on the right. Keep them inside the content column so both edges line up. */
-html body #app #content .f360-proto-host:not(#__i1){margin-left:-22px!important;margin-right:-28px!important;max-width:none!important}
+html body #app #content .f360-proto-host:not(#__i1){margin-left:-22px!important;margin-right:-4px!important;max-width:none!important}

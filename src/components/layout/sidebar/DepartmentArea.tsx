@@ -1,6 +1,9 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Home, Building2, ChevronDown, LayoutGrid } from 'lucide-react';
+import type { ReactNode } from 'react';
+import {
+  Home, Building2, LayoutGrid, Wallet, Users, Package, Landmark, Target, Megaphone, CalendarDays,
+  Monitor, MapPin, Compass, GraduationCap, FolderKanban, BadgeCheck, type LucideIcon,
+} from 'lucide-react';
 
 export interface DepartmentDoor {
   id: string;
@@ -29,7 +32,16 @@ const SHORT: Record<string, string> = {
 };
 const shortLabel = (d: DepartmentDoor) => SHORT[d.id] || d.label;
 
+/* One recognisable icon per department, so the grid reads at a glance. */
+export const DEPT_ICONS: Record<string, LucideIcon> = {
+  finance: Wallet, hr: Users, assets: Package, administration: Landmark, strategy: Target,
+  marketing: Megaphone, events: CalendarDays, it: Monitor, destination: MapPin, exploration: Compass,
+  training: GraduationCap, projects: FolderKanban, services: BadgeCheck,
+};
+
 function DoorIcon({ door }: { door: DepartmentDoor }) {
+  const Icon = DEPT_ICONS[door.id];
+  if (Icon) return <span className="sand-door-icon" aria-hidden="true"><Icon size={18} /></span>;
   return door.icon
     ? <span className="sand-door-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: door.icon }} />
     : <span className="sand-door-icon" aria-hidden="true"><Building2 size={18} /></span>;
@@ -82,9 +94,9 @@ export function DepartmentArea({ departments, selected, org, tag, ownDept, compa
   );
 }
 
-/** Organisation users get every department. Inside a department the grid folds
-    into one row, so the department's own page list keeps the room; the row
-    opens the grid again. On Home the grid is open. */
+/** Organisation users get every department. The grid never folds: it stays
+    open on Home and inside a department, with the current one highlighted,
+    so any department is one click away. */
 function OrgGrid({ departments, selected, tag, onChoose, homeButton }: {
   departments: DepartmentDoor[];
   selected: string;
@@ -92,33 +104,23 @@ function OrgGrid({ departments, selected, tag, onChoose, homeButton }: {
   onChoose: (id: string) => void;
   homeButton: (cls: string, withText: boolean) => ReactNode;
 }) {
-  const current = departments.find(d => d.id === selected);
-  const [open, setOpen] = useState(!current);
-  /* Opening another department folds the grid; going Home opens it. */
-  useEffect(() => { setOpen(!current); }, [current]);
-
   return (
     <div className="department-rail sand-depts" role="navigation" aria-label="Department rail">
-      <button type="button" className={'sand-depts-toggle' + (open ? ' open' : '')} aria-expanded={open}
-        aria-controls="sand-dept-grid" aria-label={'All departments' + (!open && current ? ', current: ' + shortLabel(current) : '')} onClick={() => setOpen(v => !v)}>
+      <div className="sand-depts-toggle open sand-depts-head">
         <LayoutGrid size={16} aria-hidden="true" />
-        <span className="sand-depts-title" title="All departments">{!open && current ? 'Departments' : 'All departments'}</span>
-        {!open && current && <span className="sand-depts-current">{shortLabel(current)}</span>}
+        <span className="sand-depts-title">All departments</span>
         <span className="sand-tag">{tag}</span>
-        <ChevronDown size={16} aria-hidden="true" className="sand-depts-chev" />
-      </button>
-      {open && (
-        <div className="sand-dept-grid" id="sand-dept-grid">
-          {homeButton('sand-dept-tile', true)}
-          {departments.map(d => (
-            <button key={d.id} type="button" className={'sand-dept-tile' + (selected === d.id ? ' active' : '')}
-              aria-label={d.label + ' workspace'} title={d.label} onClick={() => onChoose(d.id)}>
-              <DoorIcon door={d} />
-              <span>{shortLabel(d)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      </div>
+      <div className="sand-dept-grid" id="sand-dept-grid">
+        {homeButton('sand-dept-tile', true)}
+        {departments.map(d => (
+          <button key={d.id} type="button" className={'sand-dept-tile' + (selected === d.id ? ' active' : '')}
+            aria-label={d.label + ' workspace'} aria-current={selected === d.id ? 'page' : undefined} title={d.label} onClick={() => onChoose(d.id)}>
+            <DoorIcon door={d} />
+            <span>{shortLabel(d)}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

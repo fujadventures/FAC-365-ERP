@@ -6,6 +6,7 @@ import { protoV2Css } from './generated/css';
 import { rhythmCss } from '../proto/rhythm';
 import { interactionCss } from '../proto/interaction';
 import { refButtonsCss } from '../proto/refButtons';
+import { compactCss } from '../proto/compact';
 
 /*
  * Renders the rebuilt ERP pages inside a shadow root that carries the approved
@@ -46,7 +47,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
          `:host(.f360-proto-host)` is used because a document-level rule wins
          over a bare `:host` rule. The 16px on the left is blank page padding,
          so a transparent background lets the sidebar keep its edge. */
-      ':host(.f360-proto-host){margin-left:-38px;margin-right:-44px;background:transparent}' +
+      ':host(.f360-proto-host){margin-left:-38px;margin-right:-4px;background:transparent}' +
       ':host *{box-sizing:border-box}' +
       scoped +
       /* The app's sidebar ends 16px further right than the design's, so the page
@@ -77,6 +78,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
       '\n.sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 4px;min-width:96px;cursor:pointer;outline:none}' +
       '\n.sel select:disabled{cursor:not-allowed;opacity:.6}' +
       '\n.sel>span:focus-within{border-color:#005172;box-shadow:0 0 0 3px rgba(0,81,114,.15)}' +
+      compactCss +
       '\n.hf .upd{flex-basis:100%;font-size:11.5px;color:#7a776c;text-align:end;margin-top:-2px}';
 
     // The app already draws the sidebar, so the page body is the <main> only.
@@ -107,7 +109,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
     <div
       ref={host}
       className="f360-proto-host"
-      style={{ marginLeft: -22, marginRight: -44, background: 'transparent' }}
+      style={{ marginLeft: -22, marginRight: -4, background: 'transparent' }}
       role="region"
       aria-label={label}
     >

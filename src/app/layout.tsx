@@ -17,6 +17,7 @@ import '../styles/fac-shell.css';
 import '@/styles/fac-login.css';
 import '../styles/fac-ref-buttons.css';
 import '../styles/inner360.css';
+import '../styles/inner-compact.css';
 import { ERPProvider } from '@/context/ERPContext';
 
 export const metadata: Metadata = {

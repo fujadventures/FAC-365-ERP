@@ -27,7 +27,10 @@ import { Home, Search, LayoutGrid, Briefcase, Send, Mail, CalendarDays, PanelsTo
 import { apiFetch } from '@/lib/api-client';
 import { SidebarTiles } from './sidebar/SidebarTiles';
 import { useSidebarCounts } from './sidebar/useSidebarCounts';
-import { DepartmentArea } from './sidebar/DepartmentArea';
+import { DepartmentArea, DEPT_ICONS } from './sidebar/DepartmentArea';
+import { departmentForModule } from '@/data/department-strategy';
+
+const OFFICIAL_KPI_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/></svg>';
 import { EveryoneTiles, type EveryoneItem } from './sidebar/EveryoneTiles';
 import { UserCard } from './sidebar/UserCard';
 
@@ -468,6 +471,11 @@ export function Sidebar() {
   const panelLinks=unique(currentDepartment
     ? [...(currentDepartment.id==='strategy'?[]:[{...currentDepartment,label:departmentDashboardLabel,children:[]}]),...departmentLinksInPanel]
     : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...departments.map(d=>({...d,children:[]}))]);
+  /* Each department's official KPIs (from the approved role cards) are a page
+     of its menu; the Director's are under Home for organisation users. */
+  const officialKpiLink=(moduleId:string,href:string):SidebarLink=>({id:moduleId+'-official-kpis',label:'Official KPIs',href,icon:OFFICIAL_KPI_ICON,children:[]});
+  if(currentDepartment&&departmentForModule(currentDepartment.id))panelLinks.push(officialKpiLink(currentDepartment.id,modulePath(currentDepartment.id as ModuleId)+'/official-kpis'));
+  else if(selected==='home'&&currentUser&&hasOrganizationAccess(currentUser))panelLinks.push(officialKpiLink('dashboard','/official-kpis'));
   /** Strategy is read as sections (analysis → execution → measurement → review), like SMS Advanced. */
   const strategyPanelSections = currentDepartment?.id === 'strategy' && !menuQuery.trim()
     ? [
@@ -509,6 +517,7 @@ export function Sidebar() {
   const orgTag = /admin/i.test(currentUser?.role || '') ? (lang === 'ar' ? 'مسؤول النظام' : 'Admin') : (lang === 'ar' ? 'مدير' : 'Manager');
   const doors = departments.map(d => ({ id: d.id, label: d.label, icon: d.icon }));
   const heroIcon = departments.find(d => d.id === selected)?.icon || '';
+  const HeroDeptIcon = DEPT_ICONS[selected];
   const chooseDoor = (id: string) => choose(id, departments.find(d => d.id === id));
   const chooseHome = () => choose('home', home ? toLink(home) : undefined);
   const collapseButton = <button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>;
@@ -550,7 +559,7 @@ export function Sidebar() {
           </header>
           <section className="pearl-hero" aria-label="Current workspace">
             <div className="pearl-hero-top">
-              <span className="pearl-hero-icon" aria-hidden="true">{heroIcon?<span dangerouslySetInnerHTML={{__html:heroIcon}}/>:selected==='home'?<Home size={20}/>:<PanelsTopLeft size={20}/>}</span>
+              <span className="pearl-hero-icon" aria-hidden="true">{HeroDeptIcon?<HeroDeptIcon size={20}/>:heroIcon?<span dangerouslySetInnerHTML={{__html:heroIcon}}/>:selected==='home'?<Home size={20}/>:<PanelsTopLeft size={20}/>}</span>
               <span className="pearl-hero-text"><small>{org?'Viewing':'Workspace'}</small><strong>{heading}</strong></span>
             </div>
           <SidebarTiles canApprove={canApprove} canMyTasks={visible('projects-mytasks')} approvals={counts.approvals} unread={unread} onOpen={id=>{setActiveModule(id);setMobileOpen(false);}} onAlerts={()=>window.dispatchEvent(new Event('erp:open-notifications'))}/>

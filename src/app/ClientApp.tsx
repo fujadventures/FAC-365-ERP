@@ -11,7 +11,7 @@ import {hasOrganizationAccess} from '@/lib/access-policy';
 
 
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 import '@/styles/inner-page-kpis.css';
 
@@ -55,7 +55,8 @@ import EventManagement from '@/components/modules/EventManagement';
 import Training from '@/components/modules/Training';
 
 import Assets from '@/components/modules/Assets';
-import DepartmentStrategyStrip from '@/components/modules/strategy/DepartmentStrategyStrip';
+import OfficialKpisPage, { officialKpisModule } from '@/components/modules/strategy/OfficialKpisPage';
+import { subscribeToNavigation } from '@/lib/erp-routes';
 
 import { AssignedProjectApprovals } from '@/components/projects/ProjectWorkflowViews';
 
@@ -687,7 +688,7 @@ export default function ClientApp() {
 
             <Header />
 
-            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><DepartmentStrategyStrip /><ModuleContent module={activeModule} /><NativeTableExports scope={String(activeModule)} /></div>
+            <div id="content" data-erp-kpi-scope={compactKpis ? 'inner' : undefined}><ERPTableColumnResize /><OfficialKpisRoute><ModuleContent module={activeModule} /></OfficialKpisRoute><NativeTableExports scope={String(activeModule)} /></div>
 
           </div>
 
@@ -711,3 +712,11 @@ export default function ClientApp() {
 
 }
 
+const currentPath = () => (typeof window === 'undefined' ? '/' : window.location.pathname);
+
+/** /<department>/official-kpis shows that department's official KPIs instead of its dashboard. */
+function OfficialKpisRoute({ children }: { children: ReactNode }) {
+  const pathname = useSyncExternalStore(subscribeToNavigation, currentPath, () => '/');
+  const moduleId = officialKpisModule(pathname);
+  return moduleId ? <OfficialKpisPage moduleId={moduleId} /> : <>{children}</>;
+}

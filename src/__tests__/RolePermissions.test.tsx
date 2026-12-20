@@ -665,7 +665,6 @@ describe('Sidebar — Navigation Clicks', () => {
     fireEvent.click(screen.getByRole('button',{name:'Finance & Accounts workspace'}));
     expect(screen.getByRole('link',{name:'Banking'})).toHaveAttribute('href','/finance/banking');
     expect(screen.getByRole('link',{name:'Purchase Requests'})).toHaveAttribute('href','/finance/purchase-requests');
-    fireEvent.click(screen.getByRole('button',{name:/All departments/})); /* the grid folds inside a department */
     fireEvent.click(screen.getByRole('button',{name:'Home workspace'}));
     expect(screen.getByRole('link',{name:'Finance & Accounts'})).toHaveAttribute('href','/finance');
   });

@@ -25,3 +25,21 @@
 #content .dept-strip-kpi b { font-size: 12px; font-weight: 600; color: #252525; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #content .dept-strip-kpi small { font-size: 12px; color: #6B6464; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1200px) { #content .dept-strip-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Official KPIs page (OfficialKpisPage.tsx) */
+#content .okpi { display: flex; flex-direction: column; gap: 12px; color: #252525; }
+#content .okpi-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#content .okpi-icon {
+  width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; color: #004D72;
+  background: linear-gradient(145deg, #fff, #eef2f2); border: 1px solid #E9E6DD;
+}
+#content .okpi-head h1 { font-size: 26px !important; margin: 0 !important; font-weight: 700; border: 0; background: none; padding: 0; text-transform: none; }
+#content .okpi-head p { margin: 4px 0 0; color: #6B6464; font-size: 13.5px; }
+#content .okpi-link { margin-left: auto; color: #004D72; font-weight: 600; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+#content .okpi-link:hover { text-decoration: underline; }
+#content .okpi-note { color: #6B6464; font-size: 13px; margin: 0; }
+#content .okpi-role { margin: 0; }
+#content .okpi-role header b { font-size: 14px; }
+#content .okpi-row { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+#content .okpi-row .dept-strip-kpi { padding: 9px 11px; }
+#content .okpi-row .dept-strip-kpi b { white-space: normal; text-align: right; font-size: 13px; line-height: 1.55; }

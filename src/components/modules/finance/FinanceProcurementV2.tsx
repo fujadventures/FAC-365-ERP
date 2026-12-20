@@ -178,9 +178,9 @@ export default function FinanceProcurementV2() {
               <div><h3>Quotations rule</h3><p>Checked before an LPO can be approved</p></div>
             </header>
             <dl className="dlg rdl">
-              <dt>Under AED 5,\u200B000</dt><dd>1 quotation</dd>
-              <dt>AED 5,\u200B000 – 10,\u200B000</dt><dd>2 quotations</dd>
-              <dt>Above AED 10,\u200B000</dt><dd>3 quotations, or a written reason</dd>
+              <dt>Under AED 5,000</dt><dd>1 quotation</dd>
+              <dt>AED 5,000 – 10,000</dt><dd>2 quotations</dd>
+              <dt>Above AED 10,000</dt><dd>3 quotations, or a written reason</dd>
               <dt>Single supplier</dt><dd>GM signs the reason</dd>
             </dl>
           </article>
