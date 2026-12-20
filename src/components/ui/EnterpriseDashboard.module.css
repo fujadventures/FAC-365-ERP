@@ -303,3 +303,7 @@
 .quickLead.quickLead:hover{background:#8E4619}
 .insight{background:#fff;border:1px solid #E6E2D6;border-radius:16px}
 @media(max-width:900px){.actGrid{grid-template-columns:minmax(0,1fr)}}
+/* The module heading paints every action button glass (workspace-layout.css), which beat the rule above and left the
+   lead button half-styled: glass fill under the primary sheen and glow, so it read as a selected tab. Keep it filled. */
+:global(#content .fac-module-heading--display .module-head-actions) .headTools button:global(.btn-primary),
+:global(#content .fac-module-heading--display .module-head-actions) .headTools button:global(.btn-primary):hover:not(:disabled){background:linear-gradient(180deg,#C0662E,#A85622)!important;color:#fff!important;border:1px solid #A85622!important}
