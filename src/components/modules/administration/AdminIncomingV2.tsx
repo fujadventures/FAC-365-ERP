@@ -218,6 +218,10 @@ export default function AdminIncomingV2({
     onComment: (l, text) => setLetters(prev => prev.map(x => (x.id === l.id ? { ...x, comments: [...(x.comments ?? []), { id: Math.random().toString(36).slice(2, 8).toUpperCase(), user: currentUser?.username || '', userName: currentUser?.name || '', text, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }] } : x))),
     listTitle: 'Letters received',
     listSub: 'Click a row to open it',
+    canDelete: l => (stage(l) !== 'Registered'
+      ? 'Letters being handled stay on file. Close the letter instead.'
+      : (isAdmin || isManager) ? true : 'Only Administration can delete a registered letter'),
+    onDelete: l => update(l, { archivedAt: stamp() }, 'Deleted', 'Registered by mistake; kept in the archive'),
     createLabel: 'Register letter',
     onCreate: () => {},
     form: {

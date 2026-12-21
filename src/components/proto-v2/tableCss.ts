@@ -1,0 +1,52 @@
+/*
+ * Table standard (Dec 2026): filter chips above every table, row buttons
+ * (view, edit, download, delete), row selection with a bulk bar, sortable
+ * headers and real pages. Same visual language as the design's .chip / .rbtn.
+ */
+export const tableCss = `
+.tb{flex-wrap:wrap;row-gap:8px}
+.fchip{position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#ECE9E1);border-radius:9px;padding:0 8px 0 10px;height:32px;font-size:12px;font-weight:500;background:#fff;color:#3C3625;cursor:pointer}
+.fchip select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 2px;max-width:150px;cursor:pointer;outline:none}
+.fchip.on{border-color:#005172;background:#EAF2F5;color:#004461}
+.fchip:focus-within{border-color:#005172;box-shadow:0 0 0 3px rgba(0,81,114,.15)}
+.btn .cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#005172;color:#fff;font-size:12px;font-weight:700;margin-inline-start:4px}
+.fpanel{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 14px;padding:14px;margin:0 0 12px;border:1px solid #ECE9E1;border-radius:14px;background:#FBFAF7}
+.fpanel label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5D5C56;font-weight:600}
+.fpanel select,.fpanel input{height:34px;border:1px solid #E2DED3;border-radius:9px;padding:0 10px;font:inherit;font-size:13px;color:#27251F;background:#fff}
+.fpanel .fpa{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:6px;border-top:1px solid #ECE9E1}
+.fpanel .vw{display:inline-flex;align-items:center;gap:2px;border:1px solid #E2DED3;border-radius:999px;background:#fff;font-size:12px}
+.fpanel .vw button{all:unset;cursor:pointer;padding:5px 10px;border-radius:999px}
+.fpanel .vw button:focus-visible{outline:2px solid #005172}
+.fpanel .vw .vx{padding:5px 8px;color:#8E2A22}
+.bulk{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;margin:0 0 10px;border-radius:12px;background:#EAF2F5;border:1px solid #C9DCE4;font-size:13px;color:#004461}
+.bulk b{font-weight:700;margin-inline-end:6px}
+.t th.cb,.t td.cb,.tp .t td.cb:first-child{width:36px;min-width:0;padding-inline:10px 0}
+/* Text columns keep a readable width; the table scrolls sideways instead of squeezing them. */
+.t td.ref+td{width:24%;min-width:170px}
+.t td.ref{font-size:13px}
+.tp .t th,.tp .t td{padding-inline:8px}
+.tp .t td.ra.acts{padding-inline:4px 8px}
+.t td.ra.acts>.rbtn,.t td.ra.acts>button{margin-left:0}
+.acts .rbtn{width:28px;height:28px}
+.t input[type=checkbox]{width:16px;height:16px;accent-color:#005172;cursor:pointer;vertical-align:middle}
+.t th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
+.t th.sortable:hover{color:#27251F}
+.t th.sortable .si{display:inline-block;margin-inline-start:4px;opacity:.35;font-size:11px}
+.t th.sortable[aria-sort=ascending] .si,.t th.sortable[aria-sort=descending] .si{opacity:1;color:#005172}
+.t tr.sel td{background:#F2F7F9}
+.t td.ra.acts{white-space:nowrap;width:1%}
+.t td.ra.acts>.rbtn,.t td.ra.acts>button{display:inline-flex;vertical-align:middle;margin-left:2px}
+.t td.ref{white-space:nowrap}
+.acts .rbtn{width:30px;height:30px;color:#5D5C56}
+.acts .rbtn:hover{background:#F1EFE9;color:#27251F}
+.acts .rbtn.del:hover{background:#F8E4E1;color:#8E2A22}
+.acts .rbtn[aria-disabled=true]{opacity:.35;cursor:not-allowed}
+.acts .rbtn:focus-visible{outline:2px solid #005172;outline-offset:1px}
+.pg2 .pgs{display:flex;align-items:center;gap:8px}
+.pg2 select{height:30px;border:1px solid #E2DED3;border-radius:8px;padding:0 6px;font:inherit;font-size:12.5px;background:#fff}
+.undo{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:10px 12px 10px 16px;border-radius:12px;background:#27251F;color:#fff;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.undo button{all:unset;cursor:pointer;font-weight:700;color:#F4C9A8;padding:4px 8px;border-radius:6px}
+.undo button:focus-visible{outline:2px solid #F4C9A8}
+.cfm{max-width:440px}
+.cfm .mb p{font-size:14px;line-height:1.5;color:#3C3625;margin:0}
+`;

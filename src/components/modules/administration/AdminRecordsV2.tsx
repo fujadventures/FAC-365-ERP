@@ -140,6 +140,11 @@ export default function AdminRecordsV2({
     onComment: (c, text) => setClasses(prev => prev.map(x => (x.id === c.id ? { ...x, comments: [...((x as { comments?: unknown[] }).comments ?? []), { id: Math.random().toString(36).slice(2, 8).toUpperCase(), user: currentUser?.username || '', userName: currentUser?.name || '', text, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }] } as AdminRecordClass : x))),
     listTitle: 'File plan',
     listSub: 'Click a row to open it',
+    canDelete: c => (c.status === 'On legal hold'
+      ? 'A class on legal hold cannot be deleted'
+      : (c.itemsDue ?? 0) > 0 ? 'This class still has records in it'
+      : isManager ? true : 'Only a manager can delete a record class'),
+    onDelete: c => setClasses(prev => prev.filter(x => x.id !== c.id)),
     createLabel: 'New record class',
     onCreate: () => {},
     form: {

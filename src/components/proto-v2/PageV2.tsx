@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
 import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
-import type { Column, PageConfig, Tone } from './types';
+import type { Column, FilterDef, PageConfig, Tone } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -15,6 +15,8 @@ import type { Column, PageConfig, Tone } from './types';
  * The page must be rendered inside `ProtoV2`, which supplies the prototype
  * stylesheet in a shadow root.
  */
+
+type SavedView = { name: string; tab: string; query: string; fvals: Record<string, string>; sort: { key: string; dir: 1 | -1 } | null };
 
 const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US');
 
@@ -134,25 +136,132 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const tabCount = (label: string) =>
     label === 'All' ? scoped.length : scoped.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
+  /* Table standard (Dec 2026): filters, saved views, sort, pages, selection, row delete with Undo. */
+  /* Filters: the page's own list, or the design's chip names matched to columns of the same name ("Year" uses the record date). */
+  const filterDefs = useMemo<FilterDef<T>[]>(() => config.filters ?? (config.chips ?? []).flatMap(label => {
+    if (/^year$/i.test(label) && dateOf) return [{ key: '__year', label, value: (r: T) => String(dateOf(r) ?? '').slice(0, 4) }];
+    const col = config.columns.find(c => c.label.toLowerCase() === label.toLowerCase());
+    return col ? [{ key: col.key, label, value: (r: T) => cellText(col, r) }] : [];
+  }), [config.filters, config.chips, config.columns, dateOf]);
+  const [fvals, setFvals] = useState<Record<string, string>>({});
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [panel, setPanel] = useState(false);
+  const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [confirmDel, setConfirmDel] = useState<T[] | null>(null);
+  const [undo, setUndo] = useState<{ rows: T[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const undoRef = useRef(undo);
+  undoRef.current = undo;
+  const configRef = useRef(config);
+  configRef.current = config;
+  const filterOptions = useMemo(() => Object.fromEntries(filterDefs.map(f => [f.key,
+    f.options ?? [...new Set(rows.map(r => f.value(r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b))])) as Record<string, string[]>, [filterDefs, rows]);
+  const activeFilters = Object.values(fvals).filter(Boolean).length + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
+  const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab('All'); setSort(null); };
+
+  const viewKey = `pv2-views:${config.title}`;
+  const [views, setViews] = useState<SavedView[]>(() => { try { return JSON.parse(localStorage.getItem(viewKey) || '[]'); } catch { return []; } });
+  const [viewName, setViewName] = useState('');
+  const storeViews = (next: SavedView[]) => { setViews(next); try { localStorage.setItem(viewKey, JSON.stringify(next)); } catch { /* preference only */ } };
+  const saveView = () => {
+    const name = viewName.trim();
+    if (!name) return;
+    storeViews([...views.filter(v => v.name !== name), { name, tab, query, fvals, sort }]);
+    setViewName('');
+    say(`View "${name}" saved`);
+  };
+  const applyView = (v: SavedView) => { setTab(v.tab); setQuery(v.query); setFvals(v.fvals); setSort(v.sort); say(`View "${v.name}" applied`); };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return scoped.filter(row => {
+    const list = scoped.filter(row => {
+      if (hiddenIds.includes(config.idOf(row))) return false;
       const active = tabs.find(t => t.label === tab);
       if (tab !== 'All' && active?.match && !active.match(row)) return false;
+      for (const f of filterDefs) {
+        const want = fvals[f.key];
+        if (want && f.value(row) !== want) return false;
+      }
+      if ((dateFrom || dateTo) && dateOf) {
+        const d = String(dateOf(row) ?? '').slice(0, 10);
+        if (!d || (dateFrom && d < dateFrom) || (dateTo && d > dateTo)) return false;
+      }
       if (!q) return true;
       const text = config.searchText
         ? config.searchText(row)
         : columns.map(c => cellText(c, row)).join(' ');
       return text.toLowerCase().includes(q);
     });
-  }, [scoped, tab, query, tabs, config, columns]);
+    const col = sort ? columns.find(c => c.key === sort.key) : undefined;
+    if (!sort || !col) return list;
+    const keyOf = (r: T): number | string => {
+      const raw = (r as unknown as Record<string, unknown>)[col.key];
+      if ((col.kind === 'money' || col.kind === 'num') && raw !== '' && raw != null && Number.isFinite(Number(raw))) return Number(raw);
+      if (col.kind === 'date' && raw) return String(raw);
+      return cellText(col, r).toLowerCase();
+    };
+    return [...list].sort((a, b) => { const x = keyOf(a), y = keyOf(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
+  }, [scoped, tab, query, tabs, config, columns, hiddenIds, filterDefs, fvals, dateFrom, dateTo, dateOf, sort]);
+
+  useEffect(() => { setPage(0); }, [tab, query, fvals, dateFrom, dateTo, pageSize, period, year]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filtered.slice(safePage * pageSize, safePage * pageSize + pageSize);
+  const selectedRows = useMemo(() => rows.filter(r => selected.includes(config.idOf(r)) && !hiddenIds.includes(config.idOf(r))), [rows, selected, hiddenIds, config]);
+  const pageIds = pageRows.map(r => config.idOf(r));
+  const allOnPage = pageIds.length > 0 && pageIds.every(id => selected.includes(id));
+  const toggleRow = (id: string) => setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+  const togglePage = () => setSelected(s => allOnPage ? s.filter(id => !pageIds.includes(id)) : [...new Set([...s, ...pageIds])]);
+  const toggleSort = (key: string) => setSort(cur => !cur || cur.key !== key ? { key, dir: 1 } : cur.dir === 1 ? { key, dir: -1 } : null);
+
+  const refOf = (row: T) => config.detailRef?.(row) ?? config.idOf(row);
+  const delState = (row: T): boolean | string => (!config.onDelete ? false : config.canDelete ? config.canDelete(row) : true);
+  const canEditRow = (row: T) => !!config.onEdit && (config.canEdit ? config.canEdit(row) : true);
+  const commitDelete = (list: T[]) => {
+    for (const r of list) {
+      Promise.resolve(configRef.current.onDelete?.(r)).catch(() => {
+        const id = configRef.current.idOf(r);
+        setHiddenIds(h => h.filter(i => i !== id));
+        say(`${configRef.current.detailRef?.(r) ?? id} could not be deleted`);
+      });
+    }
+  };
+  useEffect(() => () => {
+    const u = undoRef.current;
+    if (u) { clearTimeout(u.timer); commitDelete(u.rows); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const startDelete = (list: T[]) => {
+    if (undo) { clearTimeout(undo.timer); commitDelete(undo.rows); }
+    const ids = list.map(r => config.idOf(r));
+    setHiddenIds(h => [...h, ...ids]);
+    setSelected(s => s.filter(i => !ids.includes(i)));
+    const timer = setTimeout(() => { commitDelete(list); setUndo(null); }, 8000);
+    setUndo({ rows: list, timer });
+    setConfirmDel(null);
+    setOpenId(null);
+  };
+  const undoDelete = () => {
+    if (!undo) return;
+    clearTimeout(undo.timer);
+    const ids = undo.rows.map(r => config.idOf(r));
+    setHiddenIds(h => h.filter(i => !ids.includes(i)));
+    setUndo(null);
+    say('Restored');
+  };
+  const openRow = (row: T) => { setOpenId(config.idOf(row)); setDrawerTab('d'); };
 
   const open = openId ? rows.find(r => config.idOf(r) === openId) ?? null : null;
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
 
   /* Excel and PDF carry exactly what is on screen: the period, year, tab and search applied, every matching row (not one page). */
-  const exportReport = async (format: 'xlsx' | 'pdf') => {
+  const exportReport = async (format: 'xlsx' | 'pdf', list: T[] = filtered, viewLabel = tab) => {
+    const filtered = list;
     const periodLabel = PERIODS.find(p => p.id === period)?.en ?? 'All time';
     const moneyCols = columns.map(c => c.kind === 'money');
     const totals = moneyCols.some(Boolean)
@@ -170,13 +279,33 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         meta: [
           { label: 'Reporting period', value: periodLabel },
           { label: 'Fiscal year', value: year === 'all' ? 'All years' : year },
-          { label: 'View', value: tab },
+          { label: 'View', value: viewLabel },
+          ...filterDefs.filter(f => fvals[f.key]).map(f => ({ label: f.label, value: fvals[f.key] })),
           ...(query.trim() ? [{ label: 'Search', value: query.trim() }] : []),
           { label: 'Records', value: String(filtered.length) },
         ],
         summary: kpis.slice(0, 4).map(k => ({ label: k.label, value: k.value })),
       }, format, config.reportSection ?? config.home?.label ?? 'Finance');
       say(format === 'pdf' ? 'PDF report downloaded' : 'Excel file downloaded');
+    } catch {
+      say('The file could not be created. Please try again.');
+    }
+  };
+
+  /* One record as a PDF: every column plus the extra details. */
+  const downloadRow = async (row: T) => {
+    try {
+      if (config.downloadRow) { await config.downloadRow(row); return; }
+      const fields: [string, string][] = [...allColumns.map(c => [c.label, cellText(c, row)] as [string, string]), ...(config.more?.(row) ?? [])];
+      await downloadReportTable({
+        title: `${config.title} · ${refOf(row)}`,
+        subtitle: config.detailTitle?.(row),
+        headers: ['Field', 'Value'],
+        rows: fields.map(([a, b]) => [a, b]),
+        aligns: ['left', 'left'],
+        meta: [{ label: 'Record', value: refOf(row) }, { label: 'Status', value: stageText(row) }],
+      }, 'pdf', config.reportSection ?? config.home?.label ?? 'Finance');
+      say('PDF downloaded');
     } catch {
       say('The file could not be created. Please try again.');
     }
@@ -324,8 +453,23 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               onChange={e => setQuery(e.target.value)}
             />
           </label>
-          {/* Filter chips and the Filters/Export buttons were removed (Dec 2026): they only showed a message, and Export did the same as Excel in the page head. */}
+          {filterDefs.filter(f => (filterOptions[f.key] ?? []).length > 0).slice(0, 3).map(f => (
+            <label key={f.key} className={`fchip${fvals[f.key] ? ' on' : ''}`}>
+              <select aria-label={f.label} value={fvals[f.key] ?? ''} onChange={e => setFvals(v => ({ ...v, [f.key]: e.target.value }))}>
+                <option value="">{f.label}</option>
+                {(filterOptions[f.key] ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+              <Icon name="down" size={14} />
+            </label>
+          ))}
           <span className="sp" />
+          <button className="btn btn-secondary btn-xs" aria-expanded={panel} onClick={() => setPanel(v => !v)}>
+            <Icon name="filter" size={15} />Filters{activeFilters ? <span className="cnt">{activeFilters}</span> : null}
+          </button>
+          <button className="btn btn-secondary btn-xs" disabled={!selectedRows.length} title={selectedRows.length ? `Excel file of the ${selectedRows.length} selected rows` : 'Tick rows to export only those rows. Excel and PDF at the top export the whole list.'}
+            onClick={() => void exportReport('xlsx', selectedRows, `${selectedRows.length} selected rows`)}>
+            <Icon name="download" size={15} />Export{selectedRows.length ? <span className="cnt">{selectedRows.length}</span> : null}
+          </button>
           {(config.extraButtons ?? []).filter(b => !(config.onCreate && b.label.trim().toLowerCase() === (config.createLabel || 'New').trim().toLowerCase())).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
@@ -342,6 +486,67 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           ) : null}
         </div>
 
+        {panel ? (
+          <div className="fpanel" role="group" aria-label="Filters">
+            {filterDefs.filter(f => (filterOptions[f.key] ?? []).length > 0).map(f => (
+              <label key={f.key}>{f.label}
+                <select value={fvals[f.key] ?? ''} onChange={e => setFvals(v => ({ ...v, [f.key]: e.target.value }))}>
+                  <option value="">All</option>
+                  {(filterOptions[f.key] ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </label>
+            ))}
+            {dateOf ? (
+              <>
+                <label>From date<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} /></label>
+                <label>To date<input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} /></label>
+              </>
+            ) : null}
+            <div className="fpa">
+              <button className="btn btn-secondary btn-xs" onClick={resetFilters}><Icon name="undo" size={15} />Reset all</button>
+              <span className="sp" />
+              {views.map(v => (
+                <span key={v.name} className="vw">
+                  <button onClick={() => applyView(v)} title="Apply this saved view">{v.name}</button>
+                  <button className="vx" aria-label={`Delete saved view ${v.name}`} onClick={() => storeViews(views.filter(x => x.name !== v.name))}><Icon name="x" size={12} /></button>
+                </span>
+              ))}
+              <label style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <input placeholder="Name this view" aria-label="Name for the saved view" value={viewName} onChange={e => setViewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveView(); }} style={{ width: 160 }} />
+              </label>
+              <button className="btn btn-secondary btn-xs" disabled={!viewName.trim()} onClick={saveView}><Icon name="star" size={15} />Save view</button>
+            </div>
+          </div>
+        ) : null}
+
+        {selectedRows.length ? (
+          <div className="bulk" role="region" aria-label="Selected rows">
+            <b>{selectedRows.length} selected</b>
+            <button className="btn btn-secondary btn-xs" onClick={() => void exportReport('xlsx', selectedRows, `${selectedRows.length} selected rows`)}><Icon name="download" size={15} />Excel</button>
+            <button className="btn btn-secondary btn-xs" onClick={() => void exportReport('pdf', selectedRows, `${selectedRows.length} selected rows`)}><Icon name="file" size={15} />PDF</button>
+            {(config.bulkActions ?? []).map(a => {
+              const ok = selectedRows.filter(r => a.applies?.(r) ?? true);
+              return (
+                <button key={a.label} className={`btn btn-xs ${a.tone === 'primary' ? 'btn-primary' : 'btn-secondary'}`} disabled={!ok.length}
+                  title={ok.length < selectedRows.length ? `Runs on ${ok.length} of the ${selectedRows.length} selected` : undefined}
+                  onClick={() => { void a.run(ok); setSelected([]); say(`${a.label}: ${ok.length} done`); }}>
+                  {a.icon ? <Icon name={a.icon} size={15} /> : null}{a.label}
+                </button>
+              );
+            })}
+            {config.onDelete ? (() => {
+              const ok = selectedRows.filter(r => delState(r) === true);
+              return (
+                <button className="btn btn-secondary btn-xs dng" disabled={!ok.length}
+                  title={ok.length < selectedRows.length ? `${selectedRows.length - ok.length} of the selected cannot be deleted` : undefined}
+                  onClick={() => setConfirmDel(ok)}><Icon name="trash" size={15} />Delete{ok.length ? ` (${ok.length})` : ''}</button>
+              );
+            })() : null}
+            <span className="sp" />
+            <button className="btn btn-secondary btn-xs" onClick={() => setSelected([])}>Clear selection</button>
+          </div>
+        ) : null}
+
         {error ? <p className="rnote cr"><Icon name="alert" /><span>{error}</span></p> : null}
 
         {loading ? (
@@ -352,24 +557,42 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <table className="t">
               <thead>
                 <tr>
-                  {columns.map(col => (
-                    <th key={col.key} className={col.kind === 'money' || col.kind === 'num' ? 'r' : undefined}>{col.label}</th>
-                  ))}
-                  <th className="ra"><span className="sr">Open</span></th>
+                  <th className="cb"><input type="checkbox" aria-label="Select every row on this page" checked={allOnPage} onChange={togglePage} /></th>
+                  {columns.map(col => {
+                    const dir = sort?.key === col.key ? sort.dir : 0;
+                    return (
+                      <th key={col.key}
+                        className={`sortable${col.kind === 'money' || col.kind === 'num' ? ' r' : ''}`}
+                        aria-sort={dir === 1 ? 'ascending' : dir === -1 ? 'descending' : 'none'}
+                        tabIndex={0}
+                        title="Sort"
+                        onClick={() => toggleSort(col.key)}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSort(col.key); } }}>
+                        {col.label}<span className="si" aria-hidden="true">{dir === -1 ? '▼' : '▲'}</span>
+                      </th>
+                    );
+                  })}
+                  <th className="ra"><span className="sr">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(row => {
+                {pageRows.map(row => {
                   const status = config.statusOf(row);
+                  const id = config.idOf(row);
+                  const del = delState(row);
                   return (
                     <tr
-                      key={config.idOf(row)}
-                      data-i={config.idOf(row)}
+                      key={id}
+                      data-i={id}
                       data-st={status}
+                      className={selected.includes(id) ? 'sel' : undefined}
                       tabIndex={0}
-                      onClick={() => { setOpenId(config.idOf(row)); setDrawerTab('d'); }}
-                      onKeyDown={e => { if (e.key === 'Enter') { setOpenId(config.idOf(row)); setDrawerTab('d'); } }}
+                      onClick={() => openRow(row)}
+                      onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) openRow(row); }}
                     >
+                      <td className="cb" onClick={e => e.stopPropagation()}>
+                        <input type="checkbox" aria-label={`Select ${refOf(row)}`} checked={selected.includes(id)} onChange={() => toggleRow(id)} />
+                      </td>
                       {columns.map(col => {
                         if (col.kind === 'status') {
                           const tone = col.tone?.(row) ?? config.statusTone?.[status] ?? 'nu';
@@ -389,7 +612,17 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                         }
                         return <td key={col.key}>{cellText(col, row)}</td>;
                       })}
-                      <td className="ra"><button className="rbtn" aria-label="Open record"><Icon name="right" size={15} /></button></td>
+                      <td className="ra acts" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                        <button className="rbtn" title="View" aria-label={`View ${refOf(row)}`} onClick={() => openRow(row)}><Icon name="eye" size={16} /></button>
+                        {canEditRow(row) ? <button className="rbtn" title="Edit" aria-label={`Edit ${refOf(row)}`} onClick={() => config.onEdit?.(row)}><Icon name="edit" size={16} /></button> : null}
+                        <button className="rbtn" title="Download PDF" aria-label={`Download ${refOf(row)} as PDF`} onClick={() => void downloadRow(row)}><Icon name="download" size={16} /></button>
+                        {del !== false ? (
+                          <button className="rbtn del" title={typeof del === 'string' ? del : 'Delete'} aria-label={`Delete ${refOf(row)}`}
+                            aria-disabled={typeof del === 'string'} onClick={() => (typeof del === 'string' ? say(del) : setConfirmDel([row]))}>
+                            <Icon name="trash" size={16} />
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   );
                 })}
@@ -408,11 +641,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         )}
 
         <div className="pg2">
-          <span data-count>Showing {filtered.length} of {rows.length}</span>
-          <div>
-            <button className="btn btn-secondary btn-xs" aria-label="Previous page" disabled><Icon name="left" size={15} /></button>
-            <b>1</b>
-            <button className="btn btn-secondary btn-xs" aria-label="Next page" disabled><Icon name="right" size={15} /></button>
+          <span data-count>{filtered.length ? `Showing ${safePage * pageSize + 1}–${Math.min(filtered.length, (safePage + 1) * pageSize)} of ${filtered.length}` : 'Showing 0'}{filtered.length !== rows.length - hiddenIds.length ? ` · ${rows.length - hiddenIds.length} in total` : ''}</span>
+          <div className="pgs">
+            <label>Rows <select aria-label="Rows per page" value={pageSize} onChange={e => setPageSize(Number(e.target.value))}>
+              {[25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+            <button className="btn btn-secondary btn-xs" aria-label="Previous page" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}><Icon name="left" size={15} /></button>
+            <b aria-live="polite">{safePage + 1} / {pageCount}</b>
+            <button className="btn btn-secondary btn-xs" aria-label="Next page" disabled={safePage >= pageCount - 1} onClick={() => setPage(safePage + 1)}><Icon name="right" size={15} /></button>
           </div>
         </div>
       </article>
@@ -511,9 +747,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               ) : null}
             </div>
 
-            {config.actions?.filter(a => a.show?.(open) ?? true).length || config.onEdit ? (
+            {open ? (
               <footer>
-                {config.onEdit ? <button className="btn btn-secondary" onClick={() => { config.onEdit?.(open); setOpenId(null); }}>Edit</button> : null}
+                {canEditRow(open) ? <button className="btn btn-secondary" onClick={() => { config.onEdit?.(open); setOpenId(null); }}><Icon name="edit" size={15} />Edit</button> : null}
+                <button className="btn btn-secondary" onClick={() => void downloadRow(open)}><Icon name="download" size={15} />PDF</button>
+                {delState(open) === true ? <button className="btn btn-secondary dng" onClick={() => setConfirmDel([open])}><Icon name="trash" size={15} />Delete</button> : null}
                 <span className="sp" />
                 {(config.actions ?? []).filter(a => a.show?.(open) ?? true).map(action => (
                   <button
@@ -607,10 +845,33 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
-              <button type="button" className="btn btn-secondary" onClick={() => { setFormOpen(false); say('Saved as draft'); }}>Save as draft</button>
+              {config.form.onDraft ? <button type="button" className="btn btn-secondary" onClick={() => { config.form?.onDraft?.(values); setValues({}); setFormOpen(false); say('Saved as draft'); }}>Save as draft</button> : null}
               <button type="submit" className="btn btn-primary"><Icon name="send" />{config.form.submit}</button>
             </footer>
           </form>
+        </div>
+      ) : null}
+
+      {confirmDel ? (
+        <div className="ov" onClick={e => { if (e.target === e.currentTarget) setConfirmDel(null); }}>
+          <div className="mdl cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfmh">
+            <header>
+              <h2 id="cfmh">Delete {confirmDel.length === 1 ? refOf(confirmDel[0]) : `${confirmDel.length} records`}?</h2>
+              <button type="button" className="xb" aria-label="Close" onClick={() => setConfirmDel(null)}><Icon name="x" size={18} /></button>
+            </header>
+            <div className="mb"><p>{confirmDel.length === 1 ? 'This record' : 'These records'} will be removed from the list. You can undo for 8 seconds.</p></div>
+            <footer>
+              <button type="button" className="btn btn-secondary" autoFocus onClick={() => setConfirmDel(null)}>Cancel</button>
+              <button type="button" className="btn btn-primary dng" onClick={() => startDelete(confirmDel)}><Icon name="trash" size={15} />Delete</button>
+            </footer>
+          </div>
+        </div>
+      ) : null}
+
+      {undo ? (
+        <div className="undo" role="status" aria-live="polite">
+          <span>{undo.rows.length === 1 ? `${refOf(undo.rows[0])} deleted` : `${undo.rows.length} records deleted`}</span>
+          <button onClick={undoDelete}>Undo</button>
         </div>
       ) : null}
 

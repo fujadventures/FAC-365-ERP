@@ -134,6 +134,10 @@ export default function AdminDocumentsV2({
     onComment: (d, text) => setDocuments(prev => prev.map(x => (x.id === d.id ? { ...x, comments: [...((x as { comments?: unknown[] }).comments ?? []), { id: Math.random().toString(36).slice(2, 8).toUpperCase(), user: currentUser?.username || '', userName: currentUser?.name || '', text, date: new Date().toISOString().slice(0, 16).replace('T', ' ') }] } as AdminDocument : x))),
     listTitle: 'Documents',
     listSub: 'Click a row to open it',
+    canDelete: d => (stageOf(d) !== 'Draft'
+      ? 'Documents in review or published are archived, not deleted'
+      : (isAdmin || isManager || [currentUser?.name, currentUser?.username].includes(d.owner || d.uploadedBy)) ? true : 'Only the owner can delete this draft'),
+    onDelete: d => setDocuments(prev => prev.filter(x => x.id !== d.id)),
     createLabel: 'Upload document',
     onCreate: () => {},
     form: {

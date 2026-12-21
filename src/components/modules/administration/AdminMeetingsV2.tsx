@@ -104,21 +104,29 @@ export default function AdminMeetingsV2({
       const minutesReview = list.filter(m => m.status === 'Submitted');
       const open = actionItems.filter(a => !['Completed', 'Cancelled'].includes(a.status));
       const late = open.filter(a => a.dueDate && Date.parse(a.dueDate) < Date.now());
+      /* Rooms are the places meetings have used; a room is busy today when a meeting today is in it. */
+      const rooms = [...new Set(list.map(m => (m.location || '').trim()).filter(Boolean))];
+      const busy = [...new Set(todayMeetings.map(m => (m.location || '').trim()).filter(Boolean))];
+      /* Minutes count as on time when they were submitted within 2 days of the meeting. */
+      const writtenAt = (m: AdminMeeting) => (m.history ?? []).find(h => /minute/i.test(h.action))?.date;
+      const written = list.filter(m => ['Submitted', 'Closed'].includes(m.status) && m.date);
+      const onTime = written.filter(m => { const at = writtenAt(m); return !!at && Date.parse(at) - Date.parse(m.date) <= 2 * 86_400_000; });
       return [
         { label: 'This week', value: String(thisWeek.length), note: `${todayMeetings.length} today`, tone: 'ok', icon: 'cal' },
         { label: 'Minutes to approve', value: String(minutesReview.length), note: 'Waiting review', tone: 'at', icon: 'checks' },
         { label: 'Open actions', value: String(open.length), note: 'From the minutes', tone: 'at', icon: 'list' },
         { label: 'Late actions', value: String(late.length), note: 'Past their date', tone: late.length ? 'cr' : 'ok', icon: 'alert' },
-        { label: 'Rooms free today', value: String(todayMeetings.length), note: 'Available', tone: 'ok', icon: 'cal' },
-        { label: 'Minutes on time', value: String(minutesToWrite.length), note: 'On time', tone: 'ok', icon: 'clock' },
+        { label: 'Rooms free today', value: rooms.length ? `${rooms.length - busy.length} of ${rooms.length}` : '—', note: rooms.length ? (busy.length ? `Busy: ${busy.slice(0, 2).join(', ')}` : 'Every room is free') : 'No rooms on record yet', tone: rooms.length && busy.length >= rooms.length ? 'at' : 'ok', icon: 'cal' },
+        { label: 'Minutes on time', value: written.length ? `${Math.round((onTime.length / written.length) * 100)}%` : '—', note: written.length ? 'Written within 2 days' : `${minutesToWrite.length} still to write`, tone: written.length && onTime.length < written.length ? 'at' : 'ok', icon: 'clock' },
       ];
     },
-    tabs: ['Planned', 'Agenda sent', 'Minutes review', 'Closed'].map(label => ({
+    /* "Minutes to write" and "Cancelled" were missing, so 22 meetings were in no tab. */
+    tabs: ['Planned', 'Agenda sent', 'Minutes to write', 'Minutes review', 'Closed', 'Cancelled'].map(label => ({
       label, match: (m: AdminMeeting) => stageOf(m) === label,
     })),
     chips: ['Room', 'Organiser'],
     extraButtons: [
-      { label: 'Room bookings', icon: 'cal', run: () => {} },
+      { label: 'Room bookings', icon: 'cal', run: () => { window.location.assign('/administration/calendar'); } },
     ],
     panels: () => {
       const open = actionItems.filter(a => !['Completed', 'Cancelled'].includes(a.status))
@@ -185,6 +193,10 @@ export default function AdminMeetingsV2({
     comments: m => [],
     listTitle: 'Meetings',
     listSub: 'Click a row to open it',
+    canDelete: m => (m.status !== 'Scheduled'
+      ? 'Held meetings keep their minutes and actions on file'
+      : (isAdmin || isManager || [currentUser?.name, currentUser?.username].includes(m.organizer)) ? true : 'Only the organiser can delete this meeting'),
+    onDelete: m => setMeetings(prev => prev.filter(x => x.id !== m.id)),
     createLabel: 'New meeting',
     onCreate: () => {},
     form: {

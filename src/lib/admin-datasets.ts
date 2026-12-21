@@ -88,7 +88,9 @@ export function toAdvancedLetter(letter: AdminLetter | AdvancedLetter): Advanced
     signatures: Array.isArray(advanced.signatures) ? advanced.signatures : [],
     qrData: advanced.qrData ?? '',
     auditTrail: Array.isArray(advanced.auditTrail) ? advanced.auditTrail : [],
-    tags: Array.isArray(advanced.tags) ? advanced.tags : (outgoing ? ['FAC', 'OUTGOING'] : ['FAC']),
+    /* A letter with no tags is not an FAC letterhead letter. Defaulting to 'FAC' put every
+       outgoing and incoming letter on the FAC Official Letters page (48 instead of 3). */
+    tags: Array.isArray(advanced.tags) ? advanced.tags : (outgoing ? ['OUTGOING'] : ['INCOMING']),
     cc: Array.isArray(advanced.cc) ? advanced.cc : [],
     bcc: Array.isArray(advanced.bcc) ? advanced.bcc : [],
     attachments: Array.isArray(letter.attachments) ? letter.attachments : [],

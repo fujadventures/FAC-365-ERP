@@ -3,7 +3,7 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react';
 import { openOutOfOffice } from '@/lib/approval-ui';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
-import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
+import PageV2 from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import type { AdminDocument, AdvancedLetter } from '@/types';
 import { hoursWaiting, type AdminOutgoingUser } from './AdminOutgoingPage';
@@ -156,12 +156,7 @@ export default function AdminApprovalsV2({
       { text: 'Out of office: while an approver is away, the items waiting on them go to their delegate.', tone: 'in' },
       { text: 'Approve all skips items with a warning in the Check column.', tone: 'at' },
     ],
-    panels: list => {
-      const byWaiting = ['Waiting', 'Approved', 'Rejected'].map(label => ({
-        label, value: list.filter(r => statusOf(r) === label).length,
-      }));
-      return <BarsPanel title="Waiting for a decision" sub="Records on this page" icon="checks" items={byWaiting} />;
-    },
+    /* No chart panel: the design has none, and it repeated the tab counts under the same title. */
     flow: ['Submitted', 'Waiting', 'Approved'],
     actions: [
       {

@@ -41,6 +41,23 @@ export interface RowAction<T> {
   run: (row: T) => void;
 }
 
+/** A filter chip above the table. Options default to the values found in the rows. */
+export interface FilterDef<T> {
+  key: string;
+  label: string;
+  value: (row: T) => string;
+  options?: string[];
+}
+
+export interface BulkAction<T> {
+  label: string;
+  icon?: IconName;
+  tone?: 'primary' | 'secondary' | 'danger';
+  /** Rows this action may run on; the others are skipped. */
+  applies?: (row: T) => boolean;
+  run: (rows: T[]) => unknown;
+}
+
 export interface FormField {
   name: string;
   label: string;
@@ -77,7 +94,7 @@ export interface PageConfig<T> {
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string }[];
-  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void };
+  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void; onDraft?: (values: Record<string, string>) => void };
   createLabel?: string;
   onCreate?: () => void;
   listTitle?: string;
@@ -112,6 +129,18 @@ export interface PageConfig<T> {
   onRefresh?: () => unknown;
   /** Department name printed on Excel and PDF reports. Defaults to `home.label`. */
   reportSection?: string;
+  /** Filter chips above the table (the first three show in the toolbar, all of them in the Filters panel). */
+  filters?: FilterDef<T>[];
+  /** Row Edit button. Omit to use `onEdit` for every row. */
+  canEdit?: (row: T) => boolean;
+  /** Deletes the record. The row disappears at once and the delete runs after the Undo window. */
+  onDelete?: (row: T) => unknown;
+  /** true: may delete. A string: the delete button is shown disabled with this reason. false: no delete button. */
+  canDelete?: (row: T) => boolean | string;
+  /** Row Download button. Defaults to a one-record PDF with the row's fields. */
+  downloadRow?: (row: T) => unknown;
+  /** Actions for the selected rows, shown in the bulk bar. */
+  bulkActions?: BulkAction<T>[];
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
 }

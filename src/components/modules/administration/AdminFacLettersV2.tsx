@@ -168,6 +168,13 @@ export default function AdminFacLettersV2({
     extraButtons: [
       { label: 'Templates', icon: 'file', run: onNew },
     ],
+    canEdit: l => ['draft', 'returned', 'review'].includes(stageOf(l)) || isAdmin,
+    canDelete: l => {
+      if (!['draft', 'returned'].includes(stageOf(l))) return 'Letters in approval, signed or sent are official records and stay on file';
+      return isAdmin || [currentUser?.username, currentUser?.name].includes(l.createdBy) || l.createdByName === currentUser?.name
+        ? true : 'Only the writer or Administration can delete this draft';
+    },
+    onDelete: l => update(l, { archivedAt: stamp() }, 'Deleted', 'Removed from the list; kept in the archive'),
     createLabel: 'New official letter',
     onCreate: () => {},
     form: {

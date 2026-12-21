@@ -866,6 +866,7 @@ export default function Administration() {
             <AdminCalendarV2
               meetings={meetings}
               letters={letters}
+              documents={docs}
               onNewMeeting={() => { setEditingId(null); setShowForm('meeting'); }}
               onOpenMeeting={() => setView('meetings')}
             />
