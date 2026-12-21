@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAll, createOrUpdate, deleteById, bumpDataStamp } from '@/app/api/sync/store';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limiter';
+import { logError } from '@/lib/logger';
 import { getDb, queryById, remove, saveDb, upsert } from '@/lib/db';
 import {canReadFinance,isFinanceStaff} from '@/lib/finance-access';
 import { eventBudgetHold } from '@/lib/event-finance';
@@ -12,6 +13,7 @@ import { budgetPlanWrite, isBudgetPlanRow } from '@/lib/budget-plan';
 import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import {
   stripSecretColumns, tableAccessDenial, BRIDGE_TABLES,
+  SERVER_ONLY_AUDIT_TABLES, APPEND_ONLY_AUDIT_TABLES,
 } from '@/lib/table-access';
 import { payrollProjection, adoptedPayrollIds } from '@/lib/hr-payroll-store';
 import { saveHrRecord, withHrVersions } from '@/lib/hr-record-store';
@@ -103,6 +105,26 @@ export async function POST(req: NextRequest) {
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
     const list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
+    /* Audit evidence: the main audit trail is written by server code only, and
+       a module audit row may be added but never overwritten. The author is the
+       signed-in account, whatever the browser sent. */
+    if (SERVER_ONLY_AUDIT_TABLES.includes(table)) {
+      return NextResponse.json({ error: 'The audit trail is recorded by the server.' }, { status: 403 });
+    }
+    const auditActorColumn = APPEND_ONLY_AUDIT_TABLES[table];
+    if (auditActorColumn) {
+      const db = await getDb();
+      const ids = new Set<string>();
+      for (const row of list) {
+        if (!row?.id) return NextResponse.json({ error: 'Missing audit record ID.' }, { status: 400 });
+        const id = String(row.id);
+        if (ids.has(id) || queryById(db, table, id)) {
+          return NextResponse.json({ error: 'Audit records are append-only.' }, { status: 409 });
+        }
+        ids.add(id);
+        row[auditActorColumn] = auth.user.name || auth.username;
+      }
+    }
     if (table === 'events' || table === 'event_requests' || table === 'event_approvals' || table === 'event_audit_log') {
       const db = await getDb();
       for (const row of list) {
@@ -140,7 +162,7 @@ export async function POST(req: NextRequest) {
         db.run('ROLLBACK');
         return NextResponse.json({ error: 'The event record could not be saved.' }, { status: 500 });
       }
-      if (saved) { saveDb(); bumpDataStamp(table); }
+      if (saved) { saveDb(db); bumpDataStamp(table); }
       return NextResponse.json({ success: saved > 0, saved });
     }
     if (['it_requests', 'it_change_requests', 'tickets'].includes(table)) {
@@ -166,7 +188,7 @@ export async function POST(req: NextRequest) {
         if (table === 'it_change_requests') Object.assign(record, { approvals: '', approvedBy: '', approvedDate: '', review: '' });
         if (upsert(db, table, record)) saved++;
       }
-      if (saved) { saveDb(); bumpDataStamp(table); }
+      if (saved) { saveDb(db); bumpDataStamp(table); }
       return NextResponse.json({ success: saved > 0, saved });
     }
     if (table === 'purchase_requests' || table === 'finance_budgets') {
@@ -231,7 +253,7 @@ export async function POST(req: NextRequest) {
         if(table==='purchase_requests'&&!current&&!isFinanceStaff(auth.user)&&(row.dept!==auth.user.dept||![auth.username,auth.user.name].includes(String(row.requester||''))))continue;
         if (upsert(db, table, row)) saved += 1;
       }
-      if (saved) { saveDb(); bumpDataStamp(table); }
+      if (saved) { saveDb(db); bumpDataStamp(table); }
       return NextResponse.json({ success: saved > 0, saved });
     }
     if(table==='lpos'){
@@ -265,7 +287,7 @@ export async function POST(req: NextRequest) {
         }
         if(upsert(db,table,patch))saved+=1;
       }
-      if(saved){saveDb();bumpDataStamp(table);}
+      if(saved){saveDb(db);bumpDataStamp(table);}
       return NextResponse.json({success:saved>0,saved});
     }
     let saved = 0;
@@ -299,7 +321,7 @@ export async function POST(req: NextRequest) {
         try {
           db.run('BEGIN');
           savedRows.push(saveHrRecord(db, table, row, existing, rowScope.isHrAdmin));
-          db.run('COMMIT'); saveDb(); saved += 1;
+          db.run('COMMIT'); saveDb(db); saved += 1;
         } catch (error) {
           db.run('ROLLBACK');
           rejected.push({id:row.id,reason:error instanceof Error?error.message:'HR save failed.'}); continue;
@@ -336,7 +358,7 @@ export async function POST(req: NextRequest) {
         }
         if (upsert(db, table, patch)) saved += 1;
       }
-      if (saved) saveDb();
+      if (saved) saveDb(db);
     } else if (table === 'project_tasks') {
       const db = await getDb();
       for (const row of list) {
@@ -356,7 +378,7 @@ export async function POST(req: NextRequest) {
         }
         if (upsert(db, table, patch)) saved += 1;
       }
-      if (saved) saveDb();
+      if (saved) saveDb(db);
     } else {
       for (const row of list) {
         if (row && await createOrUpdate(table, row)) saved += 1;
@@ -364,8 +386,10 @@ export async function POST(req: NextRequest) {
     }
     if (saved) bumpDataStamp(table);
     return NextResponse.json({ success: saved > 0, saved });
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+  } catch (err) {
+    if (err instanceof SyntaxError) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    logError('api.data.post', err);
+    return NextResponse.json({ error: 'The record could not be saved.' }, { status: 500 });
   }
 }
 
@@ -414,7 +438,7 @@ export async function DELETE(req: NextRequest) {
       [id]
     ).length) return NextResponse.json({ error: 'This record has an open purchase commitment.' }, { status: 409 });
     const success = remove(db, table, id);
-    if (success) { saveDb(); bumpDataStamp(table); }
+    if (success) { saveDb(db); bumpDataStamp(table); }
     return NextResponse.json({ success });
   }
   // The stage a record was sitting in is part of the audit trail, so read it

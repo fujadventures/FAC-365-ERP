@@ -79,8 +79,10 @@ const RESTRICTED: Record<string, Rule> = {
   candidates: { read: HR, write: HR, delete: HR },
 
   // Audit evidence: readable by management, deletable only by a super admin.
-  // Writes stay open so any module can append its audit entry.
-  audit_logs: { read: MANAGERS, write: ALL, delete: SUPER },
+  // audit_logs is written only by server code; the bridge refuses it outright.
+  // The module audit tables stay open to append, and /api/data makes those
+  // appends insert-only and stamps the author from the session.
+  audit_logs: { read: MANAGERS, write: SUPER, delete: SUPER },
   it_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
   event_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
   destination_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
@@ -95,11 +97,25 @@ export const SECRET_COLUMNS = [
   'mfasecret',
   'mfa_secret',
   'totpsecret',
-  'resetToken',
+  'resettoken',
   'apikey',
   'api_key',
   'secret',
 ];
+
+/** Audit trail written only by server code; the bridge never accepts it. */
+export const SERVER_ONLY_AUDIT_TABLES = ['audit_logs'];
+
+/**
+ * Module audit tables a screen appends to through the bridge, with the column
+ * that names who acted. Rows are insert-only and the author is the session.
+ */
+export const APPEND_ONLY_AUDIT_TABLES: Record<string, string> = {
+  it_audit_log: 'user',
+  event_audit_log: 'user',
+  destination_audit_log: 'user',
+  training_audit_log: 'actor',
+};
 
 export function isSecretColumn(column: string): boolean {
   return SECRET_COLUMNS.includes(column.toLowerCase());
