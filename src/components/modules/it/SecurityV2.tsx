@@ -405,8 +405,8 @@ export default function SecurityV2() {
         submit: 'Save',
         flowNote: 'Open → In progress → Done → Checked',
         hint: (v: Record<string, string>) => (v.area === 'Backup'
-          ? <>For a backup, the title is the system (for example ERP database) and the due date is the next restore test.</>
-          : v.area === 'Access review' ? <>For an access review, the title is the system or the roles to review.</> : null),
+          ? <p className="fnote"><Icon name="info" size={15} />For a backup, the title is the system (for example ERP database) and the due date is the next restore test.</p>
+          : v.area === 'Access review' ? <p className="fnote"><Icon name="info" size={15} />For an access review, the title is the system or the roles to review.</p> : null),
         onSubmit: (v: Record<string, string>) => create(v),
       },
     } : {}),

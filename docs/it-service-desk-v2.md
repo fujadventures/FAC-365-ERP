@@ -103,3 +103,58 @@ The old screens stay reachable from **All registers** on Security and Services
 
 `canAccessAssets` moved to `lib/access-policy.ts` (`lib/asset-api.ts` re-exports it).
 - The All registers and Catalogue popups render on document.body (createPortal), so the sidebar no longer covers them. Old screens use vector icons instead of glyphs.
+
+# Phase 3: Changes (CAB), IT projects, My budget, Reports, Settings
+
+The last five IT pages now use the template. Routes are unchanged.
+
+| Route | File | Design | Rows come from |
+|---|---|---|---|
+| `/it/changes` | `it/ChangesV2.tsx` | `08-IT--changes.html` | `it_change_requests` |
+| `/it/projects` | `it/ProjectsV2.tsx` | `08-IT--projects.html` | IT rows of the shared `projects` register, via `GET /api/it?action=projects` |
+| `/it/budget` | `finance/DeptBudgetV2.tsx` | `08-IT--my-budget.html` | the IT department's `finance_budgets` rows for this fiscal year |
+| `/it/reports` | `it/ReportsV2.tsx` | `08-IT--reports.html` | the IT report centre's reports (`REPORT_GROUPS` in `it/ReportsView.tsx`) |
+| `/it/settings` | `it/SettingsV2.tsx` | `08-IT--settings.html` | `it_sla_policies` + `it_settings` |
+
+The old screens stay reachable: **Full change register** (Changes), **Budget plan** (My budget),
+**Run now** (Reports opens the old report view for one report), **All IT settings** (Settings).
+
+## Rules the server enforces
+
+- **Blackout dates** (`it_settings` key `changeBlackouts`): CAB cannot schedule a normal or standard change
+  inside one. Only an emergency change may run there. Add or remove dates with **Blackout dates** (IT staff).
+- **IT projects** go through the IT workflow (`kind: 'project'`): create (`Create IT project`, code `ITP-001`…),
+  `Update progress` (0–100 + note), `Set risk`, and `Set status`. Status is refused for a project that is in the
+  Projects approval flow (`workflowStage` set): its status belongs to the Projects department.
+  The server writes the audit line for every project action.
+- **Licence renewal reminders:** opening IT as IT staff calls `PATCH /api/it {kind:'reminders'}`. It adds one
+  notification per licence, 30 days before the renewal date and once more after it has passed.
+  `it_notifications.dedupeKey` is unique, so a second tab or person cannot add a duplicate.
+
+## Where each number comes from
+
+- **Changes:** Waiting CAB = Pending Approval. Success rate = done ÷ (done + rolled back) this year.
+  "Rolled back" is a Failed change, or a closed one whose review starts "Rolled back:".
+- **IT projects:** Next milestone = the nearest due date of an active IT project (no milestone table yet).
+  "IT staff on projects" = IT staff who lead or sit on an active project ÷ all IT staff.
+- **My budget:** approved, spent and committed come from Finance. A plan Finance has not approved shows as
+  "Planned" and counts for nothing. **Transfers** have no backend yet, so **Request budget transfer** is disabled
+  and says why. `DeptBudgetV2` takes a `department` prop and can serve Exploration and Services later.
+- **Reports:** "Last run" comes from `it_audit_log` (`IT report run`). Reports run on demand; there is no scheduler,
+  so "Scheduled reports" shows "—" and **New report** is disabled with a reason. Alerts today = today's IT notifications.
+  The on-call rota is a list of dates and names in `it_settings` (`onCallRota`), no phone numbers.
+  "IT Budget vs Actual" now reads the real `finance_budgets` rows (before: a browser-only copy).
+  "IT Audit Log" is a new report.
+- **Settings:** the three response hours write `it_sla_policies.responseHours` (Critical, High, Medium = "Normal"),
+  which sets new ticket deadlines on the server. Default assignee is the `autoAssign` setting.
+  **Auto-close** and **Email the requester** are not built, so they are shown disabled with the reason.
+
+## Added columns (additive)
+
+`projects`: lastNote. Test fixtures gained `it_settings`, `projects`, `it_licences` and a `type` column on changes.
+
+## Known limits
+
+- Finance's own "New budget" form on `/finance/budgets` does not save anything yet (its submit is empty). A
+  department budget therefore comes from the department's **Budget plan** after Finance approves it.
+- Resolve times and the Low SLA are edited under **All IT settings**, not on the main form.

@@ -12,7 +12,6 @@ import ProtoDashboard from '@/components/proto/ProtoDashboard';
 import { USE_PROTO_DASHBOARD } from '@/components/proto/registry';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { useModuleView } from '@/lib/use-module-view';
-import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
 import {
@@ -28,11 +27,12 @@ import type {
   ITBackupRecord, ITCertificate, ITSecurityPolicy, ITRequest, ITEvent,
 } from './it/shared';
 import DashboardView from './it/DashboardView';
-import { ChangesPanel } from './it/TicketsView';
+import ChangesV2 from './it/ChangesV2';
+import DeptBudgetV2 from './finance/DeptBudgetV2';
+import ProjectsV2 from './it/ProjectsV2';
 import TicketsV2 from './it/TicketsV2';
 import { isItStaff, canReadItSecurity } from '@/lib/it-workflow';
 import { navigateTo } from '@/lib/erp-routes';
-import ProjectsView from './it/ProjectsView';
 import ServicesV2 from './it/ServicesV2';
 import RequestsV2 from './it/RequestsV2';
 import ProblemsV2 from './it/ProblemsV2';
@@ -41,8 +41,8 @@ import AssetsV2 from './it/AssetsV2';
 import SecurityV2 from './it/SecurityV2';
 import ITCalendarView from './it/ITCalendarView';
 import NotificationsView from './it/NotificationsView';
-import ReportsView from './it/ReportsView';
-import SettingsView from './it/SettingsView';
+import ReportsV2 from './it/ReportsV2';
+import SettingsV2 from './it/SettingsV2';
 import MyWorkView from './it/MyWorkView';
 import ResponsibilitiesView from './it/ResponsibilitiesView';
 
@@ -118,6 +118,19 @@ export default function IT() {
     apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table: 'it_notifications', data: row }) }).catch(() => { /* ignore */ });
   }, [notifs]);
 
+  /* Licence renewal reminders are made on the server, once per licence and renewal date. */
+  useEffect(() => {
+    if (!isItAdmin) return;
+    apiFetch('/api/it', { method: 'PATCH', body: JSON.stringify({ kind: 'reminders' }) })
+      .then(r => (r.ok ? r.json() : null))
+      .then((d: { notifications?: ITNotification[] } | null) => {
+        const made = d?.notifications || [];
+        if (made.length) notifs.setRows(prev => [...made.filter(n => !prev.some(p => p.id === n.id)), ...prev]);
+      })
+      .catch(() => { /* reminders retry on the next visit */ });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isItAdmin]);
+
   /* Technicians (IT employees + existing assignees). */
   const technicians = useMemo(() => {
     const names = new Set<string>();
@@ -168,8 +181,8 @@ export default function IT() {
     switch (view) {
       case 'dashboard': return isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />) : <DeptHome id="it" />;
       case 'tickets': return <TicketsV2 />;
-      case 'changes': return <ChangesPanel />;
-      case 'projects': return <ProjectsView />;
+      case 'changes': return <ChangesV2 />;
+      case 'projects': return <ProjectsV2 />;
       case 'digital': return <ServicesV2 />;
       case 'assets': return <AssetsV2 />;
       case 'security': return <SecurityV2 />;
@@ -178,9 +191,9 @@ export default function IT() {
       case 'knowledge': return <KnowledgeV2 />;
       case 'calendar': return <ITCalendarView />;
       case 'notifications': return <NotificationsView />;
-      case 'budget': return <div style={{ padding: 16 }}><EnterpriseBudgetModule department="IT" /></div>;
-      case 'reports': return <ReportsView />;
-      case 'settings': return <SettingsView />;
+      case 'budget': return <DeptBudgetV2 department="IT" aliases={['ICT', 'IT & System Admin', 'Information Technology']} home={{ label: 'IT', href: '/it' }} />;
+      case 'reports': return <ReportsV2 />;
+      case 'settings': return <SettingsV2 />;
       case 'mywork': return <MyWorkView />;
       case 'responsibilities': return <ResponsibilitiesView />;
       default: return USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />;

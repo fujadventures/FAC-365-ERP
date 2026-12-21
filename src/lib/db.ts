@@ -1858,6 +1858,8 @@ export function ensureITSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'it_problems', 'kbRef', 'TEXT');
   addColumnIfMissing(db, 'it_kb_articles', 'viewLog', 'TEXT');
   addColumnIfMissing(db, 'it_kb_articles', 'voters', 'TEXT');
+  /* IT Projects page (Phase 3): the last progress note IT recorded. */
+  addColumnIfMissing(db, 'projects', 'lastNote', 'TEXT');
   /* IT Services & Status page (Phase 2): dependencies, users, uptime from the monitoring report, status note. */
   for (const col of ['dependsOn', 'usersCount', 'targetUptime', 'uptime30', 'statusNote', 'statusAt']) addColumnIfMissing(db, 'it_applications', col, 'TEXT');
   /* IT Security & Compliance page (Phase 2): one title, severity and due date on every security item. */

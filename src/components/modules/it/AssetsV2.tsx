@@ -411,8 +411,8 @@ export default function AssetsV2() {
         submit: 'Save device',
         flowNote: 'Ordered → In stock → Assigned → In use → Retired',
         hint: (v: Record<string, string>) => {
-          if (v.type === 'Licence') return <>A licence goes to the IT licence register. Serial is the licence key or contract, Warranty until is the renewal date.</>;
-          if (v.type && !canAssets) return <>Devices are added to the Assets register by the Assets team. You can add licences here.</>;
+          if (v.type === 'Licence') return <p className="fnote"><Icon name="info" size={15} />A licence goes to the IT licence register. Serial is the licence key or contract, Warranty until is the renewal date.</p>;
+          if (v.type && !canAssets) return <p className="fnote"><Icon name="info" size={15} />Devices are added to the Assets register by the Assets team. You can add licences here.</p>;
           return null;
         },
         onSubmit: (v: Record<string, string>) => {

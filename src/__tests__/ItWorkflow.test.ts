@@ -1,7 +1,7 @@
 import initSqlJs from 'sql.js';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { queryById } from '@/lib/db';
-import { applyItWorkflow } from '@/lib/it-workflow-store';
+import { applyItWorkflow, licenceRenewalReminders } from '@/lib/it-workflow-store';
 import { tableAccessDenial } from '@/lib/table-access';
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>>;
@@ -19,8 +19,12 @@ beforeEach(() => {
     CREATE TABLE tickets (id TEXT PRIMARY KEY, title TEXT, status TEXT, assignee TEXT, rootCause TEXT, resolutionNotes TEXT, resolvedDate TEXT, updatedDate TEXT);
     CREATE TABLE it_sla_events (id TEXT PRIMARY KEY, ticketId TEXT, event TEXT, date TEXT, details TEXT);
     CREATE TABLE it_audit_log (id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT);
-    CREATE TABLE it_notifications (id TEXT PRIMARY KEY, title TEXT, message TEXT, recordRef TEXT, recordType TEXT, category TEXT, priority TEXT, read INTEGER, channel TEXT, createdDate TEXT, createdBy TEXT);
-    CREATE TABLE it_change_requests (id TEXT PRIMARY KEY, status TEXT, createdBy TEXT, plannedStart TEXT, plannedEnd TEXT, systems TEXT, approvedBy TEXT, approvedDate TEXT, updatedDate TEXT, review TEXT);
+    CREATE TABLE it_licences (id TEXT PRIMARY KEY, name TEXT, renewalDate TEXT, isDeleted INTEGER);
+    CREATE TABLE erp_settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE it_notifications (id TEXT PRIMARY KEY, dedupeKey TEXT UNIQUE, title TEXT, message TEXT, recordRef TEXT, recordType TEXT, category TEXT, priority TEXT, read INTEGER, channel TEXT, createdDate TEXT, createdBy TEXT);
+    CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT, code TEXT, status TEXT, workflowStage TEXT, priority TEXT, budget REAL, approvedBudget REAL, estimatedBudget REAL, spent REAL, actualBudget REAL, completion INTEGER, progress INTEGER, pm TEXT, dept TEXT, category TEXT, client TEXT, riskLevel TEXT, startDate TEXT, endDate TEXT, team TEXT, desc TEXT, objectives TEXT, deliverables TEXT, color TEXT, phase TEXT, createdBy TEXT, createdDate TEXT, lastNote TEXT, isDeleted INTEGER);
+    CREATE TABLE it_settings (id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT);
+    CREATE TABLE it_change_requests (id TEXT PRIMARY KEY, status TEXT, type TEXT, createdBy TEXT, plannedStart TEXT, plannedEnd TEXT, systems TEXT, approvedBy TEXT, approvedDate TEXT, updatedDate TEXT, review TEXT);
     CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, dept TEXT, cat TEXT, manufacturer TEXT, model TEXT, serialNo TEXT, warrantyEnd TEXT, nextMaint TEXT, patchStatus TEXT, patchedDate TEXT, lastSeen TEXT, assignedTo TEXT);
     CREATE TABLE asset_history (id TEXT PRIMARY KEY, assetId TEXT, assetName TEXT, action TEXT, user TEXT, date TEXT, details TEXT);
     INSERT INTO it_requests (id, requestNo, status, type, requester, createdBy, dept) VALUES ('r1','REQ-01','Submitted','Laptop','Requester','requester','IT');
@@ -69,6 +73,47 @@ describe('IT workflow', () => {
     expect(() => applyItWorkflow(db, tech, action('Validation', 'Completed'))).toThrow(/result/i);
     applyItWorkflow(db, tech, action('Validation', 'Completed', { review: 'Verified' }));
     expect(queryById(db, 'it_change_requests', 'c1')).toMatchObject({ status: 'Completed', review: 'Verified' });
+  });
+
+  it('blocks scheduling inside a blackout unless the change is an emergency', () => {
+    db.run(`INSERT INTO it_settings (id, key, value) VALUES ('s1', 'changeBlackouts', '[{"id":"b1","from":"2026-12-19","to":"2026-12-21","reason":"Winter Camp"}]')`);
+    db.run(`INSERT INTO it_change_requests (id, status, type, createdBy, systems) VALUES ('c3','Pending Approval','Normal Change','tech','Backups'), ('c4','Pending Approval','Emergency Change','tech','CCTV')`);
+    const approve = (id: string, start: string, end: string) => applyItWorkflow(db, manager, { kind: 'change', id, expected: 'Pending Approval', action: 'Scheduled', window: { start, end } });
+    expect(() => approve('c3', '2026-12-20T20:00', '2026-12-20T22:00')).toThrow(/blackout/i);
+    expect(() => approve('c3', '2026-12-21T23:00', '2026-12-22T01:00')).toThrow(/blackout/i);
+    approve('c3', '2026-12-22T20:00', '2026-12-22T22:00');
+    approve('c4', '2026-12-20T20:00', '2026-12-20T21:00');
+    expect(queryById(db, 'it_change_requests', 'c4')?.status).toBe('Scheduled');
+  });
+
+  it('adds one licence renewal reminder per licence and renewal date', () => {
+    db.run(`INSERT INTO it_licences (id, name, renewalDate) VALUES ('l1','Adobe','2027-01-10'), ('l2','Zoom','2026-12-01'), ('l3','Office','2027-06-01')`);
+    const now = new Date('2026-12-21T08:00:00Z');
+    const first = licenceRenewalReminders(db, now);
+    expect(first.map(n => n.recordRef).sort()).toEqual(['l1', 'l2']);
+    expect(first.find(n => n.recordRef === 'l2')).toMatchObject({ priority: 'High' });
+    expect(licenceRenewalReminders(db, now)).toHaveLength(0);
+    expect(licenceRenewalReminders(db, new Date('2026-12-22T08:00:00Z'))).toHaveLength(0);
+  });
+
+  it('lets IT run its own projects but leaves governed ones to Projects', () => {
+    const made = applyItWorkflow(db, tech, { kind: 'project', action: 'Create IT project', fields: { name: 'Wi-Fi upgrade', pm: 'Technician', endDate: '2027-02-28', budget: '185000', progress: '10' } });
+    const id = String(made.record.id);
+    expect(made.record).toMatchObject({ code: 'ITP-001', dept: 'IT', status: 'Planning', progress: 10, budget: 185000, approvedBudget: 0 });
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', id, expected: 'Planning', action: 'Set status', fields: { status: 'Planning' } })).toThrow(/already/);
+    expect(() => applyItWorkflow(db, manager, { kind: 'project', action: 'Create IT project', fields: { name: 'Again', code: 'ITP-001' } })).toThrow(/code/i);
+    expect(() => applyItWorkflow(db, { username: 'fin', role: 'Employee', dept: 'Finance' }, { kind: 'project', id, action: 'Update progress', fields: { progress: 50 } })).toThrow(/IT access/i);
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', id, action: 'Update progress', fields: { progress: 140 } })).toThrow(/0 to 100/);
+    applyItWorkflow(db, tech, { kind: 'project', id, action: 'Update progress', fields: { progress: 55, note: 'Two sites done' } });
+    applyItWorkflow(db, tech, { kind: 'project', id, expected: 'Planning', action: 'Set status', fields: { status: 'In Progress' } });
+    expect(queryById(db, 'projects', id)).toMatchObject({ progress: 55, status: 'In Progress', lastNote: 'Two sites done' });
+    db.run(`INSERT INTO projects (id, name, code, status, workflowStage, dept) VALUES ('p9','Big','PRJ-9','Draft','draft','IT'), ('p8','Other','PRJ-8','Planning',NULL,'Finance')`);
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', id: 'p9', expected: 'Draft', action: 'Set status', fields: { status: 'In Progress' } })).toThrow(/Projects approval/i);
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', id: 'p9', action: 'Set risk', fields: { riskLevel: 'High' } })).toThrow(/Projects approval/i);
+    db.run(`INSERT INTO erp_settings (key, value) VALUES ('projectApprovalThreshold', '200000')`);
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', action: 'Create IT project', fields: { name: 'Data centre move', budget: '900000' } })).toThrow(/approval limit/);
+    expect(applyItWorkflow(db, tech, { kind: 'project', action: 'Create IT project', fields: { name: 'Printer swap', budget: '20000' } }).record).toMatchObject({ code: 'ITP-002' });
+    expect(() => applyItWorkflow(db, tech, { kind: 'project', id: 'p8', action: 'Update progress', fields: { progress: 5 } })).toThrow(/not found/i);
   });
 
   it('limits asset edits to technical fields on IT records and rejects stale writes', () => {

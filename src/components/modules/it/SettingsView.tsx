@@ -173,7 +173,7 @@ function CatalogSettings(): React.ReactElement {
             <td style={{ ...tdStyle, textAlign: 'center' }}>
               {it.isItAdmin ? (
                 <button className="btn-sm" style={{ fontSize: 12 }} onClick={() => it.datasets.catalogue.mutateField(i2.id, { active: i2.active ? 0 : 1 })}>
-                  {i2.active ? 'Active ✓' : 'Inactive'}
+                  {i2.active ? 'Active' : 'Inactive'}
                 </button>
               ) : (i2.active ? 'Active' : 'Inactive')}
             </td>

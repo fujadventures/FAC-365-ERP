@@ -8,8 +8,10 @@ import React, { useMemo, useState } from 'react';
 import { useIt, formatMoney, daysUntil, tdStyle, thStyle } from './shared';
 import type { ITLicence } from './shared';
 import { useItProjectsSnapshot, useItAssetSnapshot } from './DashboardView';
+import { apiFetch } from '@/lib/api-client';
+import { canonicalBudgetDept } from '@/lib/budget-plan';
 
-type ReportId =
+export type ReportId =
   | 'ticketSummary' | 'ticketPriority' | 'ticketCategory' | 'technicianWorkload'
   | 'slaCompliance' | 'reopened'
   | 'projectStatus' | 'projectBudget'
@@ -18,15 +20,49 @@ type ReportId =
   | 'securitySummary' | 'vulnSummary'
   | 'accessNotes' | 'backupSummary'
   | 'requestStatus' | 'requestFulfilment'
-  | 'budgetVsActual';
+  | 'budgetVsActual' | 'auditLog';
 
-export default function ReportsView(): React.ReactElement {
+/** Every IT report, grouped as the report centre lists them. `tab` is the IT Reports page tab. */
+export const REPORT_GROUPS: { title: string; tab: 'Service' | 'Assets' | 'Security' | 'Audit'; items: { id: ReportId; label: string; restricted?: boolean }[] }[] = [
+  { title: 'Service Desk', tab: 'Service', items: [
+    { id: 'ticketSummary', label: 'Ticket Summary' },
+    { id: 'ticketPriority', label: 'Tickets by Priority' },
+    { id: 'ticketCategory', label: 'Tickets by Category' },
+    { id: 'technicianWorkload', label: 'Technician Workload' },
+    { id: 'slaCompliance', label: 'SLA Compliance' },
+    { id: 'reopened', label: 'Reopened Tickets' },
+    { id: 'requestStatus', label: 'IT Request Status' },
+    { id: 'requestFulfilment', label: 'Request Fulfilment Time' },
+  ]},
+  { title: 'Projects', tab: 'Assets', items: [
+    { id: 'projectStatus', label: 'Project Status' },
+    { id: 'projectBudget', label: 'Project Budget vs Actual' },
+  ]},
+  { title: 'Digital & Assets', tab: 'Assets', items: [
+    { id: 'appInventory', label: 'Application Inventory' },
+    { id: 'assetLifecycle', label: 'Asset Lifecycle' },
+    { id: 'warrantyExpiry', label: 'Warranty Expiry' },
+    { id: 'licenceInventory', label: 'Licence Inventory' },
+    { id: 'licenceExpiry', label: 'Licence Expiry' },
+  ]},
+  { title: 'Security', tab: 'Security', items: [
+    { id: 'securitySummary', label: 'Security Incident Summary', restricted: true },
+    { id: 'vulnSummary', label: 'Vulnerability Remediation' },
+    { id: 'backupSummary', label: 'Backup Job Summary' },
+  ]},
+  { title: 'Audit & Finance', tab: 'Audit', items: [
+    { id: 'auditLog', label: 'IT Audit Log' },
+    { id: 'budgetVsActual', label: 'IT Budget vs Actual' },
+  ]},
+];
+
+export default function ReportsView({ initial, embedded = false }: { initial?: ReportId; embedded?: boolean } = {}): React.ReactElement {
   const it = useIt();
   const tickets = it.datasets.tickets.rows;
   const licences = it.datasets.licences.rows as ITLicence[];
   const projects = useItProjectsSnapshot();
   const assets = useItAssetSnapshot();
-  const [active, setActive] = useState<ReportId>('ticketSummary');
+  const [active, setActive] = useState<ReportId>(initial || 'ticketSummary');
 
   const avgResolution = ((): string => {
     const resolved = tickets.filter(t => (t.resolvedDate || t.closedDate) && t.createdDate);
@@ -35,6 +71,22 @@ export default function ReportsView(): React.ReactElement {
       s + (new Date(t.resolvedDate || t.closedDate || '').getTime() - new Date(t.createdDate).getTime()) / 3600000, 0);
     return `${Math.round((hs / resolved.length) * 10) / 10}h`;
   })();
+
+  /* The audit log and the IT budget are read only when their report is open. */
+  const [auditRows, setAuditRows] = useState<{ action?: string; entity?: string; entityId?: string; user?: string; date?: string; details?: string }[]>([]);
+  const [budgetRows, setBudgetRows] = useState<{ status?: string; allocated?: number; spent?: number; data?: string }[] | null>(null);
+  React.useEffect(() => {
+    if (active === 'auditLog') {
+      apiFetch('/api/data?table=it_audit_log').then(r => (r.ok ? r.json() : [])).then((d: unknown) => {
+        if (Array.isArray(d)) setAuditRows((d as typeof auditRows).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 300));
+      }).catch(() => setAuditRows([]));
+    }
+    if (active === 'budgetVsActual') {
+      apiFetch('/api/data?table=finance_budgets').then(r => (r.ok ? r.json() : [])).then((d: unknown) => {
+        setBudgetRows(Array.isArray(d) ? (d as (Record<string, unknown>)[]).filter(b => !b.isDeleted && canonicalBudgetDept(b.dept ?? b.department).toLowerCase() === 'it') as typeof budgetRows : []);
+      }).catch(() => setBudgetRows([]));
+    }
+  }, [active]);
 
   /* Security incident figures come from the role-gated endpoint. */
   const [incidents, setIncidents] = useState<{ status: string; severity: string }[]>([]);
@@ -46,37 +98,7 @@ export default function ReportsView(): React.ReactElement {
       .catch(() => { /* restricted */ });
   }, [it.isSecurityRole]);
 
-  const groups: { title: string; items: { id: ReportId; label: string }[] }[] = [
-    { title: 'Service Desk', items: [
-      { id: 'ticketSummary', label: 'Ticket Summary' },
-      { id: 'ticketPriority', label: 'Tickets by Priority' },
-      { id: 'ticketCategory', label: 'Tickets by Category' },
-      { id: 'technicianWorkload', label: 'Technician Workload' },
-      { id: 'slaCompliance', label: 'SLA Compliance' },
-      { id: 'reopened', label: 'Reopened Tickets' },
-    ]},
-    { title: 'Projects', items: [
-      { id: 'projectStatus', label: 'Project Status' },
-      { id: 'projectBudget', label: 'Project Budget vs Actual' },
-    ]},
-    { title: 'Digital & Assets', items: [
-      { id: 'appInventory', label: 'Application Inventory' },
-      { id: 'assetLifecycle', label: 'Asset Lifecycle' },
-      { id: 'warrantyExpiry', label: 'Warranty Expiry' },
-      { id: 'licenceInventory', label: 'Licence Inventory' },
-      { id: 'licenceExpiry', label: 'Licence Expiry' },
-    ]},
-    { title: 'Security', items: [
-      { id: 'securitySummary', label: 'Security Incident Summary' },
-      { id: 'vulnSummary', label: 'Vulnerability Remediation' },
-      { id: 'backupSummary', label: 'Backup Job Summary' },
-    ]},
-    { title: 'Requests & Finance', items: [
-      { id: 'requestStatus', label: 'IT Request Status' },
-      { id: 'requestFulfilment', label: 'Request Fulfilment Time' },
-      { id: 'budgetVsActual', label: 'IT Budget vs Actual' },
-    ]},
-  ];
+  const groups = REPORT_GROUPS;
   const allItems = groups.flatMap(g => g.items);
   const current = allItems.find(x => x.id === active)!;
 
@@ -140,7 +162,7 @@ export default function ReportsView(): React.ReactElement {
       case 'projectBudget': return {
         cols: ['Project', 'Approved', 'Actual', 'Variance %'],
         rows: projects.rows.map(p => [p.name, formatMoney(p.budget), formatMoney(p.spent),
-          p.budget > 0 ? `${Math.round((p.spent / p.budget) * 100)}%${p.spent > p.budget ? ' ⚠' : ''}` : '—']),
+          p.budget > 0 ? `${Math.round((p.spent / p.budget) * 100)}%${p.spent > p.budget ? ' · over budget' : ''}` : '—']),
       };
       case 'appInventory': return {
         cols: ['Application', 'Type', 'Criticality', 'Service status'],
@@ -202,33 +224,31 @@ export default function ReportsView(): React.ReactElement {
         ]) };
       }
       case 'budgetVsActual': {
-        let approved = 0, approvedOnly = 0;
-        try {
-          const arr = JSON.parse(localStorage.getItem('fin_budgets_v2') || '[]') as { department?: string; amount?: number; approved?: boolean }[];
-          (Array.isArray(arr) ? arr : []).filter(b => b.department === 'IT').forEach(b => {
-            approved += Number(b.amount || 0);
-            if (b.approved) approvedOnly += Number(b.amount || 0);
-          });
-        } catch { /* none */ }
+        const live = (budgetRows || []).filter(b => b.status === 'Active');
+        const planned = (budgetRows || []).filter(b => b.status !== 'Active' && b.status !== 'Rejected');
         const projectApproved = projects.rows.reduce((s, r) => s + r.budget, 0);
         const projectActual = projects.rows.reduce((s, r) => s + r.spent, 0);
         return { cols: ['Source', 'Allocated / Approved', 'Actual / Spent'], rows: [
-          ['Department budget register', formatMoney(approved), 'see Finance module'],
-          ['— of which approved', formatMoney(approvedOnly), formatMoney(projectActual)],
+          ['IT budgets approved by Finance', formatMoney(live.reduce((s, b) => s + Number(b.allocated || 0), 0)), formatMoney(live.reduce((s, b) => s + Number(b.spent || 0), 0))],
+          ['IT budget plans waiting for Finance', formatMoney(planned.reduce((s, b) => s + Number(b.allocated || 0), 0)), '—'],
           ['IT project budgets (shared register)', formatMoney(projectApproved), formatMoney(projectActual)],
         ] };
       }
+      case 'auditLog': return {
+        cols: ['When', 'Who', 'Action', 'Record', 'Details'],
+        rows: auditRows.map(a => [String(a.date || '').slice(0, 16).replace('T', ' '), a.user || '—', a.action || '—', a.entityId || '—', a.details || '']),
+      };
       default: return { cols: [], rows: [] };
     }
-  }, [active, tickets, licences, projects, assets, incidents, it]);
+  }, [active, tickets, licences, projects, assets, incidents, it, auditRows, budgetRows]);
 
   return (
     <div>
-      <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
+      {embedded ? null : <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
         Reports aggregate live from the underlying records; drill-down opens the relevant workspace. Unavailable figures are labelled rather than shown as zero.
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '230px 1fr', gap: 14, alignItems: 'start' }}>
-        <div className="card" style={{ padding: 10 }}>
+      </div>}
+      <div style={{ display: 'grid', gridTemplateColumns: embedded ? '1fr' : '230px 1fr', gap: 14, alignItems: 'start' }}>
+        {embedded ? null : <div className="card" style={{ padding: 10 }}>
           {groups.map(g => (
             <div key={g.title} style={{ marginBottom: 10 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 4 }}>{g.title}</div>
@@ -242,11 +262,11 @@ export default function ReportsView(): React.ReactElement {
               ))}
             </div>
           ))}
-        </div>
+        </div>}
         <div className="card" style={{ padding: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
             <strong style={{ fontSize: 14 }}>{current.label}</strong>
-            <button className="btn-sm" onClick={() => it.exportCsv(`it-report-${active}`, table.rows as unknown[][], r => Object.fromEntries(table.cols.map((c, i) => [c, String((r as string[])[i] ?? '')])))}>⇩ Export CSV</button>
+            <button className="btn-sm" onClick={() => it.exportCsv(`it-report-${active}`, table.rows as unknown[][], r => Object.fromEntries(table.cols.map((c, i) => [c, String((r as string[])[i] ?? '')])))}>Export CSV</button>
           </div>
           {table.rows.length === 0
             ? <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-sub)', fontSize: 12 }}>No data recorded yet.</div>
@@ -258,7 +278,7 @@ export default function ReportsView(): React.ReactElement {
                 <tbody>{(table.rows as (string | number | null)[][]).map((r, i) => (
                   <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
                     {r.map((cell, j) => (
-                      <td key={j} style={{ ...tdStyle, fontWeight: j === 0 ? 600 : 400, color: String(cell).includes('⚠') ? '#A32A22' : String(cell) === 'restricted' ? '#A85622' : undefined }}>
+                      <td key={j} style={{ ...tdStyle, fontWeight: j === 0 ? 600 : 400, color: String(cell).includes('over budget') ? '#A32A22' : String(cell) === 'restricted' ? '#A85622' : undefined }}>
                         {cell === '' ? '—' : cell}
                       </td>
                     ))}

@@ -4,7 +4,7 @@ import { getDb, queryAll, queryById, upsert } from '@/lib/db';
 import { normalizeAccess } from './access-policy';
 import type { AccessActor } from './access-policy';
 import { PAUSED_STATUSES, shiftStamp } from './it-service-desk';
-import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, IT_PATCH_STATES, TICKET_TRANSITIONS, isItAsset, isItStaff, requestActions } from './it-workflow';
+import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, IT_PATCH_STATES, IT_PROJECT_STATUSES, TICKET_TRANSITIONS, isItAsset, isItProject, isItStaff, requestActions } from './it-workflow';
 
 type Db = Awaited<ReturnType<typeof getDb>>;
 type Row = Record<string, unknown>;
@@ -16,14 +16,101 @@ function write(db: Db, table: string, row: Row) {
   if (!upsert(db, table, row)) throw new Error('Could not save ' + table);
 }
 
+export interface ItBlackout { id: string; from: string; to: string; reason: string }
+
+/** Blackout dates for changes, stored as JSON in it_settings (key changeBlackouts). */
+export function itBlackouts(db: Db): ItBlackout[] {
+  try {
+    const row = queryAll(db, 'it_settings').find(r => r.key === 'changeBlackouts');
+    const list = JSON.parse(String(row?.value || '[]')) as ItBlackout[];
+    return Array.isArray(list) ? list.filter(b => /^\d{4}-\d{2}-\d{2}$/.test(String(b.from)) && /^\d{4}-\d{2}-\d{2}$/.test(String(b.to))) : [];
+  } catch { return []; }
+}
+
+/**
+ * Licence renewal reminders: one notification per licence per renewal date,
+ * 30 days ahead and again once it has lapsed. it_notifications.dedupeKey is
+ * unique, so two IT staff opening the page at once cannot add a second one.
+ */
+export function licenceRenewalReminders(db: Db, now = new Date()): Row[] {
+  const day = now.toISOString().slice(0, 10);
+  const soon = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10);
+  const existing = new Set(queryAll(db, 'it_notifications').map(n => String(n.dedupeKey || '')));
+  const made: Row[] = [];
+  for (const l of queryAll(db, 'it_licences').filter(r => !r.isDeleted)) {
+    const renew = String(l.renewalDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(renew) || renew > soon) continue;
+    const lapsed = renew < day;
+    const dedupeKey = 'Licence Renewal|' + String(l.id) + '|' + renew + (lapsed ? '|lapsed' : '');
+    if (existing.has(dedupeKey)) continue;
+    const row: Row = {
+      id: 'ITN-' + randomUUID().slice(0, 12), dedupeKey, category: 'Licence Renewal',
+      title: String(l.name || 'Licence') + (lapsed ? ' · renewal date passed' : ' · renews ' + renew),
+      message: lapsed ? 'The renewal date ' + renew + ' has passed. Renew it or record the new date.' : 'Renewal is due on ' + renew + '. Start the renewal now.',
+      recordRef: String(l.id), recordType: 'licences', priority: lapsed ? 'High' : 'Normal', read: 0, channel: 'in-app',
+      createdDate: now.toISOString().slice(0, 16).replace('T', ' '), createdBy: 'system',
+    };
+    write(db, 'it_notifications', row);
+    existing.add(dedupeKey);
+    made.push(row);
+  }
+  return made;
+}
+
+/** An IT project in the shared projects register (dept IT). Big projects still go through the Projects approval flow there. */
+function createItProject(db: Db, actor: AccessActor, body: Row) {
+  if (!isItStaff(actor)) throw new ItWorkflowError('IT access required.', 403);
+  const f = (body.fields as Row | undefined) || {};
+  const name = String(f.name || '').trim().slice(0, 160);
+  if (!name) throw new ItWorkflowError('Give the project a name.', 400);
+  const endDate = String(f.endDate || '');
+  if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) throw new ItWorkflowError('Enter a valid due date.', 400);
+  const budget = f.budget === '' || f.budget == null ? 0 : Number(f.budget);
+  if (!Number.isFinite(budget) || budget < 0) throw new ItWorkflowError('Budget must be a positive amount.', 400);
+  /* Above the Projects approval limit a project needs the Projects approval flow, so it is raised there. */
+  const limitRow = db.exec("SELECT value FROM erp_settings WHERE key = 'projectApprovalThreshold'");
+  const limit = Number(limitRow.length ? limitRow[0].values[0]?.[0] : 0) || 0;
+  if (limit > 0 && budget > limit) throw new ItWorkflowError('This budget is over the AED ' + limit.toLocaleString('en-AE') + ' project approval limit. Raise it in Projects so it goes through approval.');
+  const progress = f.progress === '' || f.progress == null ? 0 : Number(f.progress);
+  if (!Number.isInteger(progress) || progress < 0 || progress > 100) throw new ItWorkflowError('Progress is a whole number from 0 to 100.', 400);
+  const all = queryAll(db, 'projects');
+  let code = String(f.code || '').trim().slice(0, 30);
+  if (!code) {
+    const max = all.map(r => /^ITP-(\d+)$/.exec(String(r.code || ''))).reduce((m, x) => Math.max(m, x ? Number(x[1]) : 0), 0);
+    code = 'ITP-' + String(max + 1).padStart(3, '0');
+  }
+  if (all.some(r => String(r.code || '').toLowerCase() === code.toLowerCase())) throw new ItWorkflowError('Another project already uses the code ' + code + '.', 400);
+  const at = new Date().toISOString();
+  const by = actor.name || actor.username || '';
+  const row: Row = {
+    id: 'PRJ-' + randomUUID().slice(0, 8).toUpperCase(), name, code, status: 'Planning', priority: 'Medium',
+    budget, estimatedBudget: budget, approvedBudget: 0, spent: 0, actualBudget: 0, completion: progress, progress,
+    pm: String(f.pm || by).slice(0, 120), dept: 'IT', category: 'IT', client: 'Internal', riskLevel: 'Medium',
+    startDate: at.slice(0, 10), endDate, team: '[]', desc: String(f.desc || '').slice(0, 2000), objectives: '', deliverables: '',
+    color: '', phase: 'Planning', createdBy: actor.username || '', createdDate: at.slice(0, 10),
+  };
+  db.run('BEGIN');
+  try {
+    write(db, 'projects', row);
+    write(db, 'it_audit_log', { id: randomUUID(), action: 'IT project created', entity: 'projects', entityId: row.id, user: by, date: at, details: code + ' · ' + name });
+    db.run('COMMIT');
+  } catch (error) {
+    db.run('ROLLBACK');
+    throw error;
+  }
+  return { record: queryById(db, 'projects', String(row.id)) || row, linked: undefined, request: undefined, notification: undefined, tables: ['projects', 'it_audit_log'] };
+}
+
 export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
   const kind = String(body.kind);
   const id = typeof body.id === 'string' ? body.id : '';
-  const table = ({ request: 'it_requests', ticket: 'tickets', change: 'it_change_requests', asset: 'assets' } as Record<string, string>)[kind];
-  if (!id || !['request', 'ticket', 'change', 'asset'].includes(kind)) throw new ItWorkflowError('Invalid IT workflow action.', 400);
+  const table = ({ request: 'it_requests', ticket: 'tickets', change: 'it_change_requests', asset: 'assets', project: 'projects' } as Record<string, string>)[kind];
+  if (!['request', 'ticket', 'change', 'asset', 'project'].includes(kind)) throw new ItWorkflowError('Invalid IT workflow action.', 400);
+  if (kind === 'project' && body.action === 'Create IT project') return createItProject(db, actor, body);
+  if (!id) throw new ItWorkflowError('Invalid IT workflow action.', 400);
   const row = queryById(db, table, id);
-  if (!row || (kind === 'asset' && (!isItAsset(row) || !!row.isDeleted))) throw new ItWorkflowError('Record not found.', 404);
-  if (kind !== 'asset' && body.expected !== row.status) throw new ItWorkflowError('The status changed. Reopen the record and try again.');
+  if (!row || (kind === 'asset' && (!isItAsset(row) || !!row.isDeleted)) || (kind === 'project' && (!isItProject(row) || !!row.isDeleted))) throw new ItWorkflowError('Record not found.', 404);
+  if (kind !== 'asset' && kind !== 'project' && body.expected !== row.status) throw new ItWorkflowError('The status changed. Reopen the record and try again.');
 
   const at = new Date().toISOString();
   /* SLA times are kept as UTC wall-clock text ("YYYY-MM-DD HH:mm"), the same as the browser's nowStr(). */
@@ -194,6 +281,11 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
           start < Date.parse(String(other.plannedEnd)) && end > Date.parse(String(other.plannedStart)) &&
           String(other.systems || '').split(',').some(s => systems.includes(normalizeAccess(s))));
         if (conflict) throw new ItWorkflowError('This window overlaps ' + String(conflict.changeNo || conflict.id) + '.');
+        /* Blackout dates (it_settings key changeBlackouts): only an emergency change may run inside one. */
+        if (normalizeAccess(row.type) !== normalizeAccess('Emergency Change')) {
+          const blocked = itBlackouts(db).find(b => start < Date.parse(b.to + 'T23:59') && end > Date.parse(b.from + 'T00:00'));
+          if (blocked) throw new ItWorkflowError('This window falls in the blackout "' + blocked.reason + '" (' + blocked.from + ' to ' + blocked.to + '). Move it, or make it an emergency change.');
+        }
         Object.assign(patch, { approvedBy: by, approvedDate: day, plannedStart, plannedEnd });
       }
       if (action === 'Completed' || action === 'Failed') {
@@ -224,11 +316,35 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
       tables.add('asset_history');
     }
 
+    if (kind === 'project') {
+      if (!isItStaff(actor)) throw new ItWorkflowError('IT access required.', 403);
+      delete patch.updatedDate;
+      const fields = (body.fields as Row | undefined) || {};
+      const note = typeof fields.note === 'string' ? fields.note.trim().slice(0, 500) : '';
+      if (action === 'Update progress') {
+        const progress = Number(fields.progress);
+        if (!Number.isInteger(progress) || progress < 0 || progress > 100) throw new ItWorkflowError('Progress is a whole number from 0 to 100.', 400);
+        Object.assign(patch, { progress, completion: progress });
+      } else if (action === 'Set status') {
+        if (row.workflowStage) throw new ItWorkflowError('This project follows the Projects approval flow. Change its status in Projects.', 403);
+        if (body.expected !== row.status) throw new ItWorkflowError('The status changed. Reopen the record and try again.');
+        if (!(IT_PROJECT_STATUSES as readonly string[]).includes(String(fields.status))) throw new ItWorkflowError('Choose a status from the list.', 400);
+        if (fields.status === row.status) throw new ItWorkflowError('The project is already ' + String(row.status) + '.', 400);
+        patch.status = fields.status;
+        if (fields.status === 'Completed') Object.assign(patch, { progress: 100, completion: 100 });
+      } else if (action === 'Set risk') {
+        if (row.workflowStage) throw new ItWorkflowError('This project follows the Projects approval flow. Change its risk in Projects.', 403);
+        if (!['Low', 'Medium', 'High', 'Critical'].includes(String(fields.riskLevel))) throw new ItWorkflowError('Choose a risk level from the list.', 400);
+        patch.riskLevel = fields.riskLevel;
+      } else throw new ItWorkflowError('This project action is unavailable.', 400);
+      if (note) patch.lastNote = note;
+    }
+
     write(db, table, patch);
     const detail = patch.status ? String(row.status) + ' → ' + String(patch.status) : action;
-    const ref = String(row.requestNo || row.changeNo || id);
-    write(db, 'it_audit_log', { id: randomUUID(), action, entity: table, entityId: id, user: by, date: at, details: detail });
-    if (kind !== 'asset' && (patch.status && patch.status !== row.status || kind === 'request')) {
+    const ref = String(row.requestNo || row.changeNo || row.code || id);
+    write(db, 'it_audit_log', { id: randomUUID(), action, entity: table, entityId: id, user: by, date: at, details: kind === 'project' && patch.lastNote ? detail + ' · ' + String(patch.lastNote) : detail });
+    if (kind !== 'asset' && kind !== 'project' && (patch.status && patch.status !== row.status || kind === 'request')) {
       notification = {
         id: randomUUID(), title: ref + ' · ' + String(patch.status || action), message: detail, recordRef: id,
         recordType: { request: 'requests', ticket: 'tickets', change: 'changes' }[kind],

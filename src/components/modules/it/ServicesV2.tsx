@@ -245,7 +245,7 @@ export default function ServicesV2() {
           ],
         }],
         submit: 'Save',
-        hint: () => <>Depends on: list servers or other services, separated by commas (for example SRV-04, payment gateway).</>,
+        hint: () => <p className="fnote"><Icon name="info" size={15} />Depends on: list servers or other services, separated by commas (for example SRV-04, payment gateway).</p>,
         onSubmit: (v: Record<string, string>) => {
           const t = num(v.target);
           if (Number.isNaN(t) || t <= 0 || t > 100) { it.toast('Target uptime must be a number up to 100.'); return; }

@@ -4,7 +4,7 @@ import type { AuthResult } from '@/lib/auth';
 import { getDb, queryAll, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
 import { isItAsset, isItProject, isItStaff } from '@/lib/it-workflow';
-import { applyItWorkflow, ItWorkflowError } from '@/lib/it-workflow-store';
+import { applyItWorkflow, ItWorkflowError, licenceRenewalReminders } from '@/lib/it-workflow-store';
 
 /**
  * IT Management service routes.
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
   if (action === 'projects') {
     if (!isItStaff(auth.user)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
-    const fields = ['id', 'name', 'status', 'progress', 'approvedBudget', 'budget', 'actualBudget', 'spent', 'endDate', 'riskLevel'];
+    const fields = ['id', 'name', 'code', 'status', 'workflowStage', 'progress', 'completion', 'approvedBudget', 'budget', 'actualBudget', 'spent', 'startDate', 'endDate', 'riskLevel', 'pm', 'team', 'priority', 'phase', 'desc', 'lastNote', 'createdDate'];
     const projects = queryAll(db, 'projects').filter(row => isItProject(row) && !row.isDeleted);
     return NextResponse.json(projects.map(row => Object.fromEntries(fields.map(key => [key, row[key]]))));
   }
@@ -178,6 +178,11 @@ export async function PATCH(req: NextRequest) {
     /* A requester may rate their own resolved ticket; every other action is IT staff only. */
     const rating = body.kind === 'ticket' && body.action === 'Rate ticket';
     if (!rating && !isItStaff(actor)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
+    if (body.kind === 'reminders') {
+      const made = licenceRenewalReminders(await getDb());
+      if (made.length) { saveDb(); bumpDataStamp('it_notifications'); }
+      return NextResponse.json({ notifications: made });
+    }
     const { tables, ...result } = applyItWorkflow(await getDb(), actor, body);
     saveDb();
     bumpDataStamp(...tables);

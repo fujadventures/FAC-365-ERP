@@ -354,7 +354,7 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
                           {approvalSteps.slice(0, -1).map((s, i) => (
                             <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                               <div style={{ width: 18, height: 18, borderRadius: '50%', background: i <= approvedSteps ? sc('Approved') : '#E8E7E3', display: 'flex', alignItems: 'center', justifyContent: 'center', color: i <= approvedSteps ? '#fff' : '#A7A296', fontSize: 12, fontWeight: 700 }}>
-                                {i <= approvedSteps ? '✓' : String(i + 1)}
+                                {String(i + 1)}
                               </div>
                               {i < approvalSteps.length - 2 && <div style={{ width: 10, height: 2, background: i < approvedSteps ? sc('Approved') : '#E8E7E3' }} />}
                             </div>
@@ -488,8 +488,8 @@ export default function EnterpriseBudgetModule({ noHeader, department, listTable
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--fac-text)', marginBottom: 4 }}>Approval History</div>
               {b.approvalLog.map((log, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                  <div style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D5F9E0' : log.action === 'Rejected' ? '#FEE3DE' : '#FCF4CE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
-                    {log.action === 'Approved' ? '✓' : log.action === 'Rejected' ? 'âœ•' : '←©'}
+                  <div title={log.action} aria-label={log.action} style={{ width: 20, height: 20, borderRadius: '50%', background: log.action === 'Approved' ? '#D5F9E0' : log.action === 'Rejected' ? '#FEE3DE' : '#FCF4CE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>
+                    {log.action === 'Approved' ? 'A' : log.action === 'Rejected' ? 'R' : 'S'}
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fac-text)' }}>{log.step} — {log.action} by {log.approver}</div>

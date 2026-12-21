@@ -20,6 +20,8 @@ export const canReadItSecurity = (actor?: AccessActor | null) => isItStaff(actor
 const isItDepartment = (dept: unknown) => ['it', 'ict', 'it & system admin', 'information technology'].includes(normalizeAccess(dept));
 export const isItAsset = (row: { dept?: unknown; cat?: unknown }) => isItDepartment(row.dept) || normalizeAccess(row.cat) === 'it equipment';
 export const isItProject = (row: { dept?: unknown; category?: unknown }) => isItDepartment(row.dept) || normalizeAccess(row.category) === 'it';
+/** Statuses IT may set on its own projects (outside the Projects approval flow). */
+export const IT_PROJECT_STATUSES = ['Planning', 'In Progress', 'On Hold', 'Testing', 'Completed', 'Cancelled'] as const;
 export const IT_ASSET_FIELDS = ['manufacturer', 'model', 'serialNo', 'warrantyEnd', 'nextMaint', 'patchStatus', 'patchedDate', 'lastSeen'] as const;
 /** IT-recorded patch states (there is no network scanner; IT records what it checked). */
 export const IT_PATCH_STATES = ['Up to date', 'Updates waiting', 'Old firmware'] as const;
