@@ -580,10 +580,11 @@ describe('Data Layer - Seed Data & Constants', () => {
     });
   });
 
-  it('EMPLOYEES have valid nationality and visa values', () => {
+  it('EMPLOYEES seed data keeps personal details out of source control', () => {
     EMPLOYEES.forEach(emp => {
-      expect(emp.nationality).toBeTruthy();
-      expect(emp.visa).toBeTruthy();
+      expect(emp.phone).toBe('');
+      expect(emp.nationality).toBe('');
+      expect(emp.visa).toBe('');
     });
   });
 
