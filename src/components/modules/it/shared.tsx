@@ -44,7 +44,7 @@ import type {
 export type View =
   | 'dashboard' | 'tickets' | 'projects' | 'digital' | 'assets' | 'security'
   | 'requests' | 'calendar' | 'notifications' | 'budget' | 'reports' | 'settings'
-  | 'mywork' | 'responsibilities' | 'changes';
+  | 'mywork' | 'responsibilities' | 'changes' | 'problems' | 'knowledge';
 
 /* Sidebar child id (it-*) → internal view. Mirrors NAV_ITEMS children of 'it'. */
 export const VIEW_MAP: Record<string, View> = {
@@ -55,6 +55,7 @@ export const VIEW_MAP: Record<string, View> = {
   'it-calendar': 'calendar', 'it-notifications': 'notifications',
   'it-budget': 'budget', 'it-reports': 'reports', 'it-settings': 'settings',
   'it-mywork': 'mywork', 'it-responsibilities': 'responsibilities',
+  'it-problems': 'problems', 'it-knowledge': 'knowledge',
 };
 
 /* ─── Icons (18px stroke, module sub-sidebar) ─── */
@@ -77,6 +78,8 @@ export const VIEWS: { id: View; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: ICONS.dashboard },
   { id: 'tickets', label: 'Tickets', icon: ICONS.tickets },
   { id: 'changes', label: 'Changes', icon: ICONS.projects },
+  { id: 'problems', label: 'Problems', icon: ICONS.tickets },
+  { id: 'knowledge', label: 'Knowledge Base', icon: ICONS.reports },
   { id: 'projects', label: 'Projects', icon: ICONS.projects },
   { id: 'digital', label: 'Digital', icon: ICONS.digital },
   { id: 'assets', label: 'Assets', icon: ICONS.assets },
@@ -96,6 +99,8 @@ export const VIEWS: { id: View; label: string; icon: string }[] = [
 export const IT_SIDEBAR_VIEWS: { id: View; label: string; icon: string; staffOnly?: boolean }[] = [
   { id: 'tickets', label: 'Service Desk', icon: ICONS.tickets },
   { id: 'requests', label: 'IT requests', icon: ICONS.requests },
+  { id: 'problems', label: 'Problems', icon: ICONS.tickets },
+  { id: 'knowledge', label: 'Knowledge', icon: ICONS.reports },
   { id: 'mywork', label: 'My work', icon: ICONS.dashboard },
   { id: 'assets', label: 'Systems & assets', icon: ICONS.assets },
   { id: 'digital', label: 'Digital services', icon: ICONS.digital },
@@ -112,7 +117,7 @@ export const IT_SIDEBAR_VIEWS: { id: View; label: string; icon: string; staffOnl
 
 export const IT_WORKSPACE_GROUPS: { id: View; label: string; views: View[] }[] = [
   { id: 'dashboard', label: 'Dashboard', views: ['dashboard', 'notifications'] },
-  { id: 'tickets', label: 'Service Desk', views: ['tickets', 'requests', 'mywork'] },
+  { id: 'tickets', label: 'Service Desk', views: ['tickets', 'requests', 'problems', 'knowledge', 'mywork'] },
   { id: 'assets', label: 'Systems & Assets', views: ['assets', 'digital'] },
   { id: 'security', label: 'Security', views: ['security'] },
   { id: 'projects', label: 'Projects & Changes', views: ['projects', 'changes', 'calendar'] },

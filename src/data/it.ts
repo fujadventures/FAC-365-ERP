@@ -44,6 +44,15 @@ export interface ITTicket {
   createdBy?: string;
   updatedBy?: string;
   updatedDate?: string;
+  /** Requester rating 1–5, recorded when the ticket is resolved or closed. */
+  rating?: number;
+  ratingComment?: string;
+  ratedAt?: string;
+  /** 1 when the ticket was declared a major incident. */
+  majorIncident?: number;
+  /** SLA clock stopped at (waiting on user / vendor / change). */
+  pausedAt?: string;
+  pausedMinutes?: number;
 }
 
 export interface ITTicketComment {
@@ -71,12 +80,25 @@ export interface ITProblem {
   impactedServices: string; owner: string; workaround: string;
   permanentFix: string; knownError: number; prevention: string; status: string;
   relatedTickets: string[]; createdDate: string; resolutionDate: string;
+  system?: string;
+  /** What is known so far, written when the problem is opened. */
+  summary?: string; rootCauseDate?: string;
+  /** Knowledge article that carries the workaround. */
+  kbRef?: string;
 }
 
 export interface ITKbArticle {
   id: string; articleNo: string; title: string; category: string;
   type: string; body: string; tags: string; status: string;
   version: number; reviewDate: string; author: string; updatedDate: string;
+  /** Who the article is for: Everyone or IT staff. */
+  audience?: string; views?: number; helpful?: number; notHelpful?: number;
+  sourceTicket?: string; createdDate?: string;
+  /** Dates the article was opened, newest last (kept to the last 500). */
+  viewLog?: string[];
+  /** Usernames that already voted Helpful / Not helpful (one vote each). */
+  voters?: string[];
+  files?: { name: string; size: number; type: string; data?: string }[];
 }
 
 export interface ITServiceItem {
@@ -176,6 +198,10 @@ export interface ITRequest {
   files: Attachment[]; fulfilmentRef: string; fulfilmentType: string;
   dueDate: string; notes: string; createdBy: string;
   createdDate: string; updatedDate: string;
+  /** Employee the request is for, when it is not the requester (new starter, leaver). */
+  forEmployee?: string;
+  /** JSON list of { step, done, by, at } for starter, leaver and mover requests. */
+  checklist?: string;
 }
 
 export interface ITEvent {

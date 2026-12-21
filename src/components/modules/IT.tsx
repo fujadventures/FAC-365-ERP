@@ -28,14 +28,17 @@ import type {
   ITBackupRecord, ITCertificate, ITSecurityPolicy, ITRequest, ITEvent,
 } from './it/shared';
 import DashboardView from './it/DashboardView';
-import TicketsView, { ChangesPanel } from './it/TicketsView';
+import { ChangesPanel } from './it/TicketsView';
+import TicketsV2 from './it/TicketsV2';
 import { isItStaff, canReadItSecurity } from '@/lib/it-workflow';
 import { navigateTo } from '@/lib/erp-routes';
 import ProjectsView from './it/ProjectsView';
 import DigitalView from './it/DigitalView';
 import AssetsView from './it/AssetsView';
 import SecurityView from './it/SecurityView';
-import RequestsView from './it/RequestsView';
+import RequestsV2 from './it/RequestsV2';
+import ProblemsV2 from './it/ProblemsV2';
+import KnowledgeV2 from './it/KnowledgeV2';
 import ITCalendarView from './it/ITCalendarView';
 import NotificationsView from './it/NotificationsView';
 import ReportsView from './it/ReportsView';
@@ -164,13 +167,15 @@ export default function IT() {
   const renderView = () => {
     switch (view) {
       case 'dashboard': return isLegacyView() ? (USE_PROTO_DASHBOARD ? <ProtoDashboard module="it" /> : <DashboardView />) : <DeptHome id="it" />;
-      case 'tickets': return <TicketsView />;
+      case 'tickets': return <TicketsV2 />;
       case 'changes': return <ChangesPanel />;
       case 'projects': return <ProjectsView />;
       case 'digital': return <DigitalView />;
       case 'assets': return <AssetsView />;
       case 'security': return <SecurityView />;
-      case 'requests': return <RequestsView />;
+      case 'requests': return <RequestsV2 />;
+      case 'problems': return <ProblemsV2 />;
+      case 'knowledge': return <KnowledgeV2 />;
       case 'calendar': return <ITCalendarView />;
       case 'notifications': return <NotificationsView />;
       case 'budget': return <div style={{ padding: 16 }}><EnterpriseBudgetModule department="IT" /></div>;

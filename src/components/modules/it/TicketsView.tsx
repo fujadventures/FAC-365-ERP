@@ -247,7 +247,7 @@ export function PaginationBar({ total, page, pageSize, onPage }: { total: number
 
 /* ═══════════════ Ticket detail workspace ═══════════════
    Tabs: Overview / Conversation / Work Logs / SLA / Related / Resolution / Approvals */
-function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => void }) {
+export function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => void }) {
   const it = useIt();
   const [tab, setTab] = useState<'overview' | 'conversation' | 'worklogs' | 'sla' | 'related' | 'resolution' | 'approvals'>('overview');
   const [comment, setComment] = useState('');
@@ -281,7 +281,7 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               <B s={ticket.priority} />
               {paused && <B s="SLA Paused" color="badge-gold" />}
             </div>
-            <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: 16 }}>✕</button>
+            <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#fff', fontSize: 12, fontWeight: 700 }}>Close</button>
           </div>
         </div>
 
@@ -303,24 +303,23 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
               {(ticket.location || ticket.assetRef || ticket.projectRef) && <span style={{ color: 'var(--text-sub)' }}>Links:</span>}
               {(ticket.location || ticket.assetRef || ticket.projectRef) && <span>{ticket.location || '—'}{ticket.assetRef && <> · <a href={'/it/assets?record=' + encodeURIComponent(ticket.assetRef)}>Asset {ticket.assetRef}</a></>}{ticket.projectRef ? ` · Project: ${ticket.projectRef}` : ''}</span>}
               <span style={{ color: 'var(--text-sub)' }}>Description:</span><span style={{ padding: 8, background: 'var(--input-bg)', borderRadius: 10 }}>{ticket.desc}</span>
-              {ticket.files && ticket.files.length > 0 && <><span style={{ color: 'var(--text-sub)' }}>Attachments:</span><span>{ticket.files.map((f, i) => <div key={i} style={{ fontSize: 12 }}>📎 {f.name} ({(f.size / 1024).toFixed(0)} KB)</div>)}</span></>}
+              {ticket.files && ticket.files.length > 0 && <><span style={{ color: 'var(--text-sub)' }}>Attachments:</span><span>{ticket.files.map((f, i) => <div key={i} style={{ fontSize: 12 }}>{f.name} ({(f.size / 1024).toFixed(0)} KB)</div>)}</span></>}
 
               <span style={{ color: 'var(--text-sub)' }}>Assign / Priority:</span>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {it.isItAdmin && <>
                   <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 130 }} value={ticket.assignee}
-                    onChange={e => { it.datasets.tickets.mutateField(ticket.id, { assignee: e.target.value, status: ticket.status === 'New' ? 'Assigned' : ticket.status }, 'assigned'); }}>
+                    onChange={e => { void updateTicketRemote(ticket.id, { assignee: e.target.value, ...(ticket.status === 'New' && e.target.value ? { status: 'Assigned' } : {}) }); }}>
                     <option value="">— Unassigned —</option>
                     {it.technicians.map(a => <option key={a}>{a}</option>)}
                   </select>
                   <select className="form-select" style={{ fontSize: 12, padding: '2px 4px', width: 100 }} value={ticket.priority}
-                    onChange={e => { it.datasets.tickets.mutateField(ticket.id, { priority: e.target.value }, 'priority changed'); }}>
+                    onChange={e => { void updateTicketRemote(ticket.id, { priority: e.target.value }); }}>
                     {IT_PRIORITIES.map(p => <option key={p}>{p}</option>)}
                   </select>
-                  {canEscalate && <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12 }} onClick={() => {
-                    it.datasets.tickets.mutateField(ticket.id, { priority: 'Critical' }, 'escalated');
-                    it.notify('Ticket Updates', `Ticket escalated: ${ticket.id}`, ticket.title, ticket.id, 'tickets');
-                  }}>⚠ Escalate</button>}
+                  {canEscalate && <button className="btn-sm" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12 }} onClick={async () => {
+                    if (await updateTicketRemote(ticket.id, { priority: 'Critical' })) it.notify('Ticket Updates', `Ticket escalated: ${ticket.id}`, ticket.title, ticket.id, 'tickets');
+                  }}>Escalate</button>}
                 </>}
               </div>
 
@@ -387,7 +386,7 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
                   it.datasets.workLogs.pushRow(w);
                   it.audit('work log added', 'it_work_logs', ticket.id, `${hours}h`);
                   setWorkDesc('');
-                }}>+ Log Work</button>
+                }}>Log work</button>
               </div>}
             </div>
           )}
@@ -460,7 +459,7 @@ function TicketDetail({ ticket, onClose }: { ticket: ITTicket; onClose: () => vo
                 Resolving a ticket requires both fields. Members of the requester side can reopen a resolved ticket.
               </div>
               {it.isItAdmin && (ticket.rootCause || '') && (ticket.resolutionNotes || '') && ticket.status !== 'Resolved' && ticket.status !== 'Closed' && (
-                <button className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => changeStatusFromDetail(ticket, 'Resolved')}>✓ Mark Resolved</button>
+                <button className="btn-primary" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => changeStatusFromDetail(ticket, 'Resolved')}>Mark resolved</button>
               )}
             </div>
           )}
@@ -723,8 +722,8 @@ export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: bool
         <div style={{ flex: 1 }} />
         <input className="form-input" style={{ width: 180, fontSize: 12, padding: '4px 8px' }} placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
         {kbTab === 'articles'
-          ? <button className="btn-primary" onClick={() => setShowArticle(true)}>+ New Article</button>
-          : it.isItAdmin && <button className="btn-primary" onClick={() => setShowItem(true)}>+ Catalogue Item</button>}
+          ? <button className="btn-primary" onClick={() => setShowArticle(true)}>New article</button>
+          : it.isItAdmin && <button className="btn-primary" onClick={() => setShowItem(true)}>New catalogue item</button>}
       </div>
 
       {kbTab === 'articles' && (
@@ -738,14 +737,14 @@ export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: bool
               <div style={{ fontWeight: 700, fontSize: 14 }}>{a.title}</div>
               <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 6 }}>{a.type} · {a.category}{a.reviewDate ? ` · Review due ${a.reviewDate}` : ''}</div>
               <div style={{ fontSize: 12, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</div>
-              {a.tags && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>🏷 {a.tags}</div>}
+              {a.tags && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6 }}>Tags: {a.tags}</div>}
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
                 <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>By {a.author} · {a.updatedDate}</span>
                 {it.isItAdmin && a.status === 'Draft' && (
                   <button className="btn-sm" style={{ fontSize: 12, background: '#1F6E43', color: '#fff' }} onClick={() => {
                     it.datasets.kb.setRows(prev => prev.map(x => x.id === a.id ? { ...x, status: 'Approved' } : x));
                     it.datasets.kb.pushRow({ ...a, status: 'Approved' } as ITKbArticle);
-                  }}>✓ Approve</button>
+                  }}>Approve</button>
                 )}
               </div>
             </div>
@@ -774,7 +773,7 @@ export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: bool
       {showArticle && (
         <div className="modal-overlay" onClick={() => setShowArticle(false)}>
           <div className="form-window" style={{ width: 520 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">New Knowledge Article</div><button className="form-close" onClick={() => setShowArticle(false)}>✕</button></div>
+            <div className="form-head"><div className="form-title">New Knowledge Article</div><button className="form-close" onClick={() => setShowArticle(false)}>Close</button></div>
             <div className="form-body">
               <div className="form-group"><label className="form-label">Title *</label><input className="form-input" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></div>
               <div className="form-row">
@@ -795,7 +794,7 @@ export function KnowledgePanel({ catalogueOnly = false }: { catalogueOnly?: bool
       {showItem && (
         <div className="modal-overlay" onClick={() => setShowItem(false)}>
           <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">New Catalogue Item</div><button className="form-close" onClick={() => setShowItem(false)}>✕</button></div>
+            <div className="form-head"><div className="form-title">New Catalogue Item</div><button className="form-close" onClick={() => setShowItem(false)}>Close</button></div>
             <div className="form-body">
               <div className="form-group"><label className="form-label">Name *</label><input className="form-input" id="ci-name" /></div>
               <div className="form-group"><label className="form-label">Description</label><input className="form-input" id="ci-desc" /></div>

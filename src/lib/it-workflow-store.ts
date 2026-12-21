@@ -3,7 +3,8 @@ import { slaDueDate } from '@/data/it';
 import { getDb, queryAll, queryById, upsert } from '@/lib/db';
 import { normalizeAccess } from './access-policy';
 import type { AccessActor } from './access-policy';
-import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, TICKET_TRANSITIONS, isItAsset, requestActions } from './it-workflow';
+import { PAUSED_STATUSES, shiftStamp } from './it-service-desk';
+import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, TICKET_TRANSITIONS, isItAsset, isItStaff, requestActions } from './it-workflow';
 
 type Db = Awaited<ReturnType<typeof getDb>>;
 type Row = Record<string, unknown>;
@@ -25,6 +26,8 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
   if (kind !== 'asset' && body.expected !== row.status) throw new ItWorkflowError('The status changed. Reopen the record and try again.');
 
   const at = new Date().toISOString();
+  /* SLA times are kept as UTC wall-clock text ("YYYY-MM-DD HH:mm"), the same as the browser's nowStr(). */
+  const slaStart = at.slice(0, 16).replace('T', ' ');
   const by = actor.name || actor.username || '';
   const day = at.slice(0, 10);
   const action = String(body.action || '');
@@ -36,7 +39,16 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
 
   db.run('BEGIN');
   try {
-    if (kind === 'request') {
+    if (kind === 'request' && action === 'Update checklist') {
+      /* Starter, leaver and mover steps are ticked off by IT while the request is being done. */
+      if (!isItStaff(actor)) throw new ItWorkflowError('IT access required.', 403);
+      if (!['Approved', 'Assigned', 'In Progress'].includes(String(row.status))) throw new ItWorkflowError('The checklist opens once the request is approved.');
+      const list = (body.fields as Row | undefined)?.checklist;
+      if (!Array.isArray(list) || list.length > 20 || !list.every(item => item && typeof item === 'object' && typeof (item as Row).step === 'string')) {
+        throw new ItWorkflowError('Invalid checklist.', 400);
+      }
+      patch.checklist = JSON.stringify(list.map(item => ({ step: String((item as Row).step).slice(0, 120), done: !!(item as Row).done, by: (item as Row).done ? by : '', at: (item as Row).done ? day : '' })));
+    } else if (kind === 'request') {
       if (!requestActions(actor, row).includes(action)) throw new ItWorkflowError('This request action is unavailable.', 403);
       switch (action) {
         case 'Start review': patch.status = 'Under Review'; break;
@@ -56,7 +68,7 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
           const assignee = typeof body.assignee === 'string' ? body.assignee.trim() : '';
           if (!assignee) throw new ItWorkflowError('Choose a technician first.', 400);
           const policy = queryAll(db, 'it_sla_policies').find(item => item.active && item.priority === 'Medium');
-          const due = policy ? slaDueDate(at, Number(policy.resolutionHours), !!policy.businessHoursOnly) : '';
+          const due = policy ? slaDueDate(slaStart, Number(policy.resolutionHours), !!policy.businessHoursOnly) : '';
           const ticketId = 'TKT-' + randomUUID().slice(0, 12).toUpperCase();
           linked = {
             id: ticketId, title: String(row.type) + ' — ' + String(row.requestNo),
@@ -64,7 +76,7 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
             status: 'Assigned', priority: 'Medium', category: row.type, assignee,
             requester: row.requester, dept: row.dept, requesterDept: row.dept,
             assetRef: row.relatedAsset, dueDate: due, resolutionDue: due,
-            responseDue: policy ? slaDueDate(at, Number(policy.responseHours), !!policy.businessHoursOnly) : '',
+            responseDue: policy ? slaDueDate(slaStart, Number(policy.responseHours), !!policy.businessHoursOnly) : '',
             slaStatus: due ? 'On Track' : null, createdBy: row.createdBy, createdDate: day, updatedDate: at,
           };
           write(db, 'tickets', linked);
@@ -84,15 +96,56 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
       }
     }
 
-    if (kind === 'ticket') {
+    if (kind === 'ticket' && action === 'Rate ticket') {
+      /* Only the person who asked for help rates it, once, after it is resolved. */
+      const me = [actor.name, actor.username].filter(Boolean).map(v => String(v).toLowerCase());
+      const mine = [row.requester, row.createdBy].some(v => v && me.includes(String(v).toLowerCase()));
+      if (!mine) throw new ItWorkflowError('Only the requester can rate this ticket.', 403);
+      if (!['Resolved', 'Closed'].includes(String(row.status))) throw new ItWorkflowError('Rate a ticket once it is resolved.');
+      if (row.rating) throw new ItWorkflowError('This ticket has already been rated.');
+      const fields = body.fields as Row | undefined;
+      const rating = Number(fields?.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new ItWorkflowError('Rating must be 1 to 5.', 400);
+      patch.rating = rating;
+      patch.ratingComment = typeof fields?.ratingComment === 'string' ? fields.ratingComment.slice(0, 1000) : '';
+      patch.ratedAt = at;
+    } else if (kind === 'ticket') {
       if (action !== 'Update ticket') throw new ItWorkflowError('Invalid ticket action.', 400);
       const fields = body.fields as Row | undefined;
       if (typeof fields?.firstResponded === 'string' && !row.firstResponded) patch.firstResponded = at;
-      for (const key of ['assignee', 'status', 'rootCause', 'resolutionNotes', 'resolutionCode', 'notes']) {
+      for (const key of ['assignee', 'status', 'rootCause', 'resolutionNotes', 'resolutionCode', 'notes', 'problemRef']) {
         if (typeof fields?.[key] === 'string') patch[key] = fields[key];
       }
+      if (patch.problemRef && !queryById(db, 'it_problems', String(patch.problemRef))) throw new ItWorkflowError('The problem record could not be found.', 400);
+      /* Priority and major incident (Dec 2026). A new priority restarts the
+         resolution clock from now on that priority's SLA policy. */
+      if (typeof fields?.priority === 'string' && fields.priority !== row.priority) {
+        if (!['Low', 'Medium', 'High', 'Critical'].includes(fields.priority)) throw new ItWorkflowError('Unknown priority.', 400);
+        patch.priority = fields.priority;
+        const policy = queryAll(db, 'it_sla_policies').find(item => item.active && item.priority === fields.priority);
+        if (policy) {
+          const due = slaDueDate(slaStart, Number(policy.resolutionHours), !!policy.businessHoursOnly);
+          patch.resolutionDue = due;
+          patch.dueDate = due;
+          if (!row.firstResponded) patch.responseDue = slaDueDate(slaStart, Number(policy.responseHours), !!policy.businessHoursOnly);
+        }
+      }
+      if (fields?.majorIncident !== undefined) patch.majorIncident = fields.majorIncident ? 1 : 0;
       const next = String(patch.status || row.status);
       const prior = String(row.status);
+      /* SLA pause: waiting on the user, a vendor or a change stops the clock; the
+         due times move later by the time spent waiting when work starts again. */
+      if (next !== prior && PAUSED_STATUSES.includes(next) && !PAUSED_STATUSES.includes(prior)) {
+        patch.pausedAt = at;
+      }
+      if (next !== prior && PAUSED_STATUSES.includes(prior) && !PAUSED_STATUSES.includes(next) && row.pausedAt) {
+        const waited = Math.max(0, Date.parse(at) - Date.parse(String(row.pausedAt)));
+        if (Number.isFinite(waited) && waited > 0) {
+          for (const key of ['dueDate', 'resolutionDue']) if (row[key]) patch[key] = shiftStamp(String(row[key]), waited);
+          patch.pausedMinutes = Number(row.pausedMinutes || 0) + Math.round(waited / 60000);
+        }
+        patch.pausedAt = null;
+      }
       if (next !== prior && !TICKET_TRANSITIONS[prior]?.includes(next)) throw new ItWorkflowError('This ticket status change is unavailable.');
       if (['Assigned', 'In Progress'].includes(next) && !String(patch.assignee ?? row.assignee ?? '').trim()) throw new ItWorkflowError('Assign a technician first.');
       if (next !== prior && next === 'Resolved') {

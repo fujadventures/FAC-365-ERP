@@ -58,6 +58,7 @@ function GeneralSettings(): React.ReactElement {
   const [ticketPrefix, setTicketPrefix] = useItSetting('ticketPrefix', 'TKT');
   const [problemPrefix, setProblemPrefix] = useItSetting('problemPrefix', 'PRB');
   const [changePrefix, setChangePrefix] = useItSetting('changePrefix', 'CHG');
+  const [autoAssign, setAutoAssign] = useItSetting('autoAssign', 'on');
   const [saved, setSaved] = useState<string>('');
 
   const saveAll = () => {
@@ -86,10 +87,15 @@ function GeneralSettings(): React.ReactElement {
         <input className="form-input" value={problemPrefix} onChange={e => setProblemPrefix(e.target.value)} style={{ fontSize: 12 }} />
         <label style={{ fontSize: 12 }}>Change reference prefix</label>
         <input className="form-input" value={changePrefix} onChange={e => setChangePrefix(e.target.value)} style={{ fontSize: 12 }} />
+        <label style={{ fontSize: 12 }} htmlFor="it-auto-assign">New tickets</label>
+        <select id="it-auto-assign" className="form-select" value={autoAssign} onChange={e => setAutoAssign(e.target.value)} style={{ fontSize: 12 }}>
+          <option value="on">Assign to the technician with the fewest open tickets</option>
+          <option value="off">Leave unassigned for the help desk to pick</option>
+        </select>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
         <button className="btn-primary" onClick={saveAll} disabled={!it.isItAdmin} title={it.isItAdmin ? '' : 'Administrator only'}>Save Settings</button>
-        {saved && <span style={{ fontSize: 12, color: '#1F6E43' }}>✓ {saved}</span>}
+        {saved && <span style={{ fontSize: 12, color: '#1F6E43' }}>{saved}</span>}
         {!it.isItAdmin && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>View — editing requires the IT administrator role.</span>}
       </div>
       {deptLoaded && <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6 }}>Setting keys live in the it_settings table; business hours drive SLA deadline calculations.</div>}

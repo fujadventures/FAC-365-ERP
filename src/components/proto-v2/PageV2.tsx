@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
 import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
-import type { Column, FilterDef, PageConfig, Tone } from './types';
+import type { Column, FilterDef, PageConfig, RowAction, Tone } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -153,6 +153,23 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [selected, setSelected] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [confirmDel, setConfirmDel] = useState<T[] | null>(null);
+  /* An action that asks a few questions first (RowAction.ask). */
+  const [asking, setAsking] = useState<{ action: RowAction<T>; row: T } | null>(null);
+  const [askVals, setAskVals] = useState<Record<string, string>>({});
+  const [askBad, setAskBad] = useState<Record<string, boolean>>({});
+  const runAction = (action: RowAction<T>, row: T) => {
+    if (action.ask) { setAskVals(action.ask.initial?.(row) ?? {}); setAskBad({}); setAsking({ action, row }); return; }
+    action.run(row);
+  };
+  const submitAsk = () => {
+    if (!asking?.action.ask) return;
+    const bad: Record<string, boolean> = {};
+    for (const f of asking.action.ask.fields) if (f.required && !String(askVals[f.name] ?? '').trim()) bad[f.name] = true;
+    setAskBad(bad);
+    if (Object.keys(bad).length) return;
+    asking.action.run(asking.row, askVals);
+    setAsking(null);
+  };
   const [undo, setUndo] = useState<{ rows: T[]; timer: ReturnType<typeof setTimeout> } | null>(null);
   const undoRef = useRef(undo);
   undoRef.current = undo;
@@ -256,6 +273,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const openRow = (row: T) => { setOpenId(config.idOf(row)); setDrawerTab('d'); };
 
   const open = openId ? rows.find(r => config.idOf(r) === openId) ?? null : null;
+  /* Tell the page once each time a record is opened (for example to count article views). */
+  const onOpenRef = useRef(config.onOpen);
+  onOpenRef.current = config.onOpen;
+  useEffect(() => {
+    if (!openId) return;
+    const row = rows.find(r => config.idOf(r) === openId);
+    if (row) onOpenRef.current?.(row);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
 
@@ -554,7 +580,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         ) : (
           <>
           <div className="tw">
-            <table className="t">
+            <table className={config.titleFirst ? 't tf' : 't'}>
               <thead>
                 <tr>
                   <th className="cb"><input type="checkbox" aria-label="Select every row on this page" checked={allOnPage} onChange={togglePage} /></th>
@@ -757,7 +783,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   <button
                     key={action.label}
                     className={`btn ${action.tone === 'danger' ? 'btn-secondary dng' : action.tone === 'primary' ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => { action.run(open); setOpenId(null); }}
+                    onClick={() => { runAction(action, open); setOpenId(null); }}
                   >
                     {action.label}
                   </button>
@@ -841,12 +867,53 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   </div>
                 </fieldset>
               ))}
+              {config.form.hint ? config.form.hint(values) : null}
               {config.form.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {config.form.flowNote}</p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
               {config.form.onDraft ? <button type="button" className="btn btn-secondary" onClick={() => { config.form?.onDraft?.(values); setValues({}); setFormOpen(false); say('Saved as draft'); }}>Save as draft</button> : null}
               <button type="submit" className="btn btn-primary"><Icon name="send" />{config.form.submit}</button>
+            </footer>
+          </form>
+        </div>
+      ) : null}
+
+      {asking?.action.ask ? (
+        <div className="ov" onClick={e => { if (e.target === e.currentTarget) setAsking(null); }}>
+          <form className="mdl cfm" role="dialog" aria-modal="true" aria-labelledby="askh" noValidate onSubmit={e => { e.preventDefault(); submitAsk(); }}>
+            <header>
+              <h2 id="askh">{asking.action.ask.title}</h2>
+              <button type="button" className="xb" aria-label="Close" onClick={() => setAsking(null)}><Icon name="x" size={18} /></button>
+            </header>
+            <div className="mb">
+              {asking.action.ask.note ? <p className="fnote"><Icon name="info" size={15} />{asking.action.ask.note}</p> : null}
+              <div className="fg">
+                {asking.action.ask.fields.map(field => {
+                  const id = `a-${field.name}`;
+                  const bad = askBad[field.name];
+                  return (
+                    <div key={field.name} className={`ff wide${bad ? ' bad' : ''}`}>
+                      <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
+                      {field.kind === 'select' ? (
+                        <select id={id} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))}>
+                          <option value="">Select…</option>
+                          {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      ) : field.kind === 'textarea' ? (
+                        <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
+                      ) : (
+                        <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
+                      )}
+                      <small className="err" hidden={!bad}>This field is required</small>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <footer>
+              <button type="button" className="btn btn-secondary" onClick={() => setAsking(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary">{asking.action.ask.submit}</button>
             </footer>
           </form>
         </div>

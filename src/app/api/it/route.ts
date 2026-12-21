@@ -160,10 +160,12 @@ export async function PATCH(req: NextRequest) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
   const actor = { ...auth.user, username: auth.username };
-  if (!isItStaff(actor)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
   try {
     const body = await req.json();
     if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Invalid action.' }, { status: 400 });
+    /* A requester may rate their own resolved ticket; every other action is IT staff only. */
+    const rating = body.kind === 'ticket' && body.action === 'Rate ticket';
+    if (!rating && !isItStaff(actor)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
     const { tables, ...result } = applyItWorkflow(await getDb(), actor, body);
     saveDb();
     bumpDataStamp(...tables);

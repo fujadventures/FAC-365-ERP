@@ -38,7 +38,10 @@ export interface RowAction<T> {
   label: string;
   tone?: 'primary' | 'secondary' | 'danger';
   show?: (row: T) => boolean;
-  run: (row: T) => void;
+  /** With `ask`, the answers from the small form are passed as `values`. */
+  run: (row: T, values?: Record<string, string>) => void;
+  /** Ask for a few fields first (for example resolution notes or a rating). */
+  ask?: { title: string; fields: FormField[]; submit: string; note?: string; initial?: (row: T) => Record<string, string> };
 }
 
 /** A filter chip above the table. Options default to the values found in the rows. */
@@ -73,6 +76,8 @@ export interface FormSection {
 }
 
 export interface PageConfig<T> {
+  /** The first column is the title and the ref comes after it (IT pages): the title column gets the room. */
+  titleFirst?: boolean;
   title: string;
   purpose: string;
   crumb: string;
@@ -94,7 +99,9 @@ export interface PageConfig<T> {
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string }[];
-  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void; onDraft?: (values: Record<string, string>) => void };
+  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void; onDraft?: (values: Record<string, string>) => void;
+    /** Live help under the fields, worked out from what has been typed (suggestions, computed values). */
+    hint?: (values: Record<string, string>) => ReactNode };
   createLabel?: string;
   onCreate?: () => void;
   listTitle?: string;
@@ -141,6 +148,8 @@ export interface PageConfig<T> {
   downloadRow?: (row: T) => unknown;
   /** Actions for the selected rows, shown in the bulk bar. */
   bulkActions?: BulkAction<T>[];
+  /** Runs once when a record is opened in the drawer. */
+  onOpen?: (row: T) => void;
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
 }

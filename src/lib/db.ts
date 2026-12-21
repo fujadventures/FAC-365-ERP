@@ -1838,6 +1838,30 @@ export function ensureITSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'tickets', 'updatedDate', 'TEXT');
   addColumnIfMissing(db, 'tickets', 'updatedBy', 'TEXT');
   addColumnIfMissing(db, 'tickets', 'createdDateFallback', 'TEXT');
+  // service desk v2 (Dec 2026): requester rating, major incident, SLA pause
+  addColumnIfMissing(db, 'tickets', 'rating', 'INTEGER');
+  addColumnIfMissing(db, 'tickets', 'ratingComment', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'ratedAt', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'majorIncident', 'INTEGER');
+  addColumnIfMissing(db, 'tickets', 'pausedAt', 'TEXT');
+  addColumnIfMissing(db, 'tickets', 'pausedMinutes', 'INTEGER');
+  // knowledge base v2: who it is for, usage and feedback, source ticket
+  addColumnIfMissing(db, 'it_kb_articles', 'audience', 'TEXT');
+  addColumnIfMissing(db, 'it_kb_articles', 'views', 'INTEGER');
+  addColumnIfMissing(db, 'it_kb_articles', 'helpful', 'INTEGER');
+  addColumnIfMissing(db, 'it_kb_articles', 'notHelpful', 'INTEGER');
+  addColumnIfMissing(db, 'it_kb_articles', 'sourceTicket', 'TEXT');
+  addColumnIfMissing(db, 'it_kb_articles', 'createdDate', 'TEXT');
+  addColumnIfMissing(db, 'it_problems', 'system', 'TEXT');
+  addColumnIfMissing(db, 'it_problems', 'summary', 'TEXT');
+  addColumnIfMissing(db, 'it_problems', 'rootCauseDate', 'TEXT');
+  addColumnIfMissing(db, 'it_problems', 'kbRef', 'TEXT');
+  addColumnIfMissing(db, 'it_kb_articles', 'viewLog', 'TEXT');
+  addColumnIfMissing(db, 'it_kb_articles', 'voters', 'TEXT');
+  addColumnIfMissing(db, 'it_kb_articles', 'files', 'TEXT');
+  // requests v2: who the request is for (new starter, leaver) and their checklist
+  addColumnIfMissing(db, 'it_requests', 'forEmployee', 'TEXT');
+  addColumnIfMissing(db, 'it_requests', 'checklist', 'TEXT');
   // integrations (existing table): integration-management detail (never expose apiKey)
   addColumnIfMissing(db, 'integrations', 'owner', 'TEXT');
   addColumnIfMissing(db, 'integrations', 'authMethod', 'TEXT');

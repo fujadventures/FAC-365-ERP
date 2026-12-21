@@ -23,6 +23,11 @@ export const tableCss = `
 .t th.cb,.t td.cb,.tp .t td.cb:first-child{width:36px;min-width:0;padding-inline:10px 0}
 /* Text columns keep a readable width; the table scrolls sideways instead of squeezing them. */
 .t td.ref+td{width:24%;min-width:170px}
+/* Pages that lead with the title and put the ref second (IT: Issue, Ticket): the title gets the room. */
+.t.tf td.ref+td{width:auto;min-width:0}
+.t.tf td.cb+td{width:28%;min-width:180px}
+/* A page with one panel: the panel takes the full row, no empty half (design: IT Problems). */
+.rgrid>.pn:only-child{grid-column:1/-1}
 .t td.ref{font-size:13px}
 .tp .t th,.tp .t td{padding-inline:8px}
 .tp .t td.ra.acts{padding-inline:4px 8px}
