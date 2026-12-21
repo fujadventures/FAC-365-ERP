@@ -197,6 +197,9 @@ export async function POST(req: NextRequest) {
         ...brief, team: asText(input.team, 2000).split(',').map(name => name.trim()).filter(Boolean),
         budget, estimatedBudget: budget, currency: 'AED', fundingSource: asText(input.fundingSource, 200),
         costType: asText(input.costType, 50), budgetBreakdown: asText(input.budgetBreakdown),
+        /* Projects V2 request form (Dec 2026): saved only when sent, so older callers keep their values. */
+        ...Object.fromEntries((['category', 'sponsor', 'priority', 'strategicRef'] as const)
+          .filter(key => typeof input[key] === 'string').map(key => [key, asText(input[key], 200)])),
         ...(!existing ? { code: projectNumber, workflowStage: 'draft', status: 'Draft', completion: 0, spent: 0 } : {}),
       };
       save(db, () => {
@@ -301,6 +304,9 @@ export async function POST(req: NextRequest) {
         });
         if ((action === 'start' || progress > 0) && blocked) return error('Complete the predecessor tasks first.', 409);
         if (progress === 100 && record.blocker) return error('Clear the blocker before submitting this task.', 409);
+        if (progress === 100 && queryAll(db, 'project_task_checklist').some(c => c.taskId === id && c.result === 'Not OK')) {
+          return error('A checklist line is marked Not OK. Fix it before marking the task done.', 409);
+        }
         if (action === 'start' || progress > 0) record.startedAt ||= now;
         record.progress = progress;
         record.dailyUpdates.push({ date: now, text: text || (action === 'start' ? 'Task started' : 'Progress updated to ' + progress + '%') });
@@ -352,8 +358,22 @@ export async function POST(req: NextRequest) {
         if (array<{ taskId: string; type: string }>(task.dependencies).some(dep => dep.type === 'FS' && !['Done', 'Completed'].includes(String(queryById(db, 'project_tasks', dep.taskId)?.status)))) return error('Complete the predecessor tasks first.', 409);
         const hours = Number(input.hours);
         if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return error('Enter up to 24 hours for one entry.');
+        /* Optional progress facts with the hours (Projects V2): hours still needed, % complete, expected finish. */
+        const remaining = input.remainingHours === undefined || input.remainingHours === '' ? null : Number(input.remainingHours);
+        if (remaining !== null && (!Number.isFinite(remaining) || remaining < 0 || remaining > 10000)) return error('Enter the hours still needed (0 or more).');
+        const pct = input.progress === undefined || input.progress === '' ? null : Number(input.progress);
+        if (pct !== null && (!Number.isInteger(pct) || pct < 0 || pct > 99)) return error('Enter % complete from 0 to 99. Use Mark done at 100%.');
+        const finish = asText(input.expectedFinish, 10);
+        if (finish && !validDate(finish)) return error('Enter a valid expected finish date.');
         record.timeEntries.push({ id: randomUUID(), user: by, note: text || 'Time entry', hours, date: now });
         taskPatch.actualHrs = Math.round((Number(task.actualHrs || 0) + hours) * 100) / 100;
+        if (remaining !== null) record.remainingHours = remaining;
+        if (finish) record.expectedFinish = finish;
+        if (pct !== null && pct > record.progress) {
+          record.progress = pct;
+          record.startedAt ||= now;
+          Object.assign(taskPatch, { progress: pct, status: 'In Progress' });
+        }
       } else if (action === 'approve' || action === 'return') {
         if (!canReviewTask(actor, project)) return error('Project reviewer access is required.', 403);
         if (task.status !== 'Under Review' || record.progress !== 100) return error('The task is not waiting for completion review.', 409);

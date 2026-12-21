@@ -88,7 +88,10 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   error?: string;
 }) {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('All');
+  const [tab, setTab] = useState(config.initialTab && config.tabs?.some(t => t.label === config.initialTab) ? config.initialTab : 'All');
+  const viewList = config.views ?? [];
+  const [view, setView] = useState(config.initialView && viewList.some(v => v.label === config.initialView) ? config.initialView : (viewList[0]?.label ?? 'Table'));
+  const activeView = viewList.find(v => v.label === view);
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
   const [formOpen, setFormOpen] = useState(false);
@@ -449,6 +452,17 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <h3>{config.listTitle || config.title}</h3>
             <p>{config.listSub || 'Click a row to open it'}</p>
           </div>
+          {viewList.length > 1 ? (
+            <div className="pa">
+              <span className="seg2" role="group" aria-label="View">
+                {viewList.map(v => (
+                  <span key={v.label} role="button" tabIndex={0} aria-pressed={v.label === view} className={v.label === view ? 'on' : ''}
+                    onClick={() => setView(v.label)}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setView(v.label); } }}>{v.label}</span>
+                ))}
+              </span>
+            </div>
+          ) : null}
         </header>
 
         {tabs.length ? (
@@ -577,6 +591,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
         {loading ? (
           <div className="empty"><b>Loading records…</b></div>
+        ) : activeView?.render ? (
+          <div className="vwb" data-view={activeView.label}>{activeView.render(filtered, openRow)}</div>
         ) : (
           <>
           <div className="tw">
@@ -666,7 +682,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           </>
         )}
 
-        <div className="pg2">
+        <div className="pg2" hidden={!!activeView?.render}>
           <span data-count>{filtered.length ? `Showing ${safePage * pageSize + 1}–${Math.min(filtered.length, (safePage + 1) * pageSize)} of ${filtered.length}` : 'Showing 0'}{filtered.length !== rows.length - hiddenIds.length ? ` · ${rows.length - hiddenIds.length} in total` : ''}</span>
           <div className="pgs">
             <label>Rows <select aria-label="Rows per page" value={pageSize} onChange={e => setPageSize(Number(e.target.value))}>
@@ -694,7 +710,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             {config.flow?.length ? (
               <ol className="wfs">
                 {config.flow.map((stage, i) => {
-                  const at = config.flow?.indexOf(stageText(open)) ?? -1;
+                  const at = config.flow?.indexOf(config.flowAt?.(open) ?? stageText(open)) ?? -1;
                   const cls = at < 0 ? '' : i < at ? 'done' : i === at ? 'cur' : '';
                   return <li key={stage} className={cls}><i>{cls === 'done' ? '✓' : i + 1}</i>{stage}</li>;
                 })}
@@ -729,6 +745,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                     </>
                   ) : null}
                 </dl>
+                {config.drawerExtra?.(open)}
               </section>
 
               <section hidden={drawerTab !== 'f'}>

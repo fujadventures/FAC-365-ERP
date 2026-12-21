@@ -585,6 +585,43 @@ export function ensureProjectSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'project_change_requests', 'decidedBy', 'TEXT');
   addColumnIfMissing(db, 'project_change_requests', 'decidedAt', 'TEXT');
   addColumnIfMissing(db, 'project_change_requests', 'decisionReason', 'TEXT');
+  ensureProjectPhase1Schema(db);
+}
+
+/**
+ * Projects V2 Phase 1 (Dec 2026): request intake, the risk and issue register
+ * and task checklists. Additive only.
+ */
+export function ensureProjectPhase1Schema(db: SqlJsDatabase) {
+  const ddl = [
+    `CREATE TABLE IF NOT EXISTS project_requests (
+      id TEXT PRIMARY KEY, ref TEXT, title TEXT, dept TEXT, requestedBy TEXT, problem TEXT, benefit TEXT,
+      estimate REAL, months INTEGER, team TEXT, businessCase TEXT,
+      fit INTEGER, value INTEGER, risk INTEGER, urgency INTEGER,
+      status TEXT, projectId TEXT, relatedIds TEXT, lockedBudget REAL,
+      parkedReason TEXT, rejectedReason TEXT, submittedAt TEXT, createdBy TEXT, createdAt TEXT, version INTEGER DEFAULT 1
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_requests_project ON project_requests(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_risks (
+      id TEXT PRIMARY KEY, ref TEXT, projectId TEXT, type TEXT, title TEXT, likelihood TEXT, impact TEXT, score INTEGER,
+      owner TEXT, plan TEXT, reviewDate TEXT, status TEXT, escalated INTEGER DEFAULT 0,
+      costImpact REAL, delayDays INTEGER, resolutionDate TEXT, linkedTaskIds TEXT, decisions TEXT,
+      residualLikelihood TEXT, residualImpact TEXT, responses TEXT, sourceRiskId TEXT, sourceRule TEXT,
+      raisedBy TEXT, createdAt TEXT, version INTEGER DEFAULT 1
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_risks_project ON project_risks(projectId);`,
+    `CREATE TABLE IF NOT EXISTS project_task_checklist (
+      id TEXT PRIMARY KEY, taskId TEXT, item TEXT, result TEXT, weight INTEGER DEFAULT 1, sort INTEGER, templateId TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_project_task_checklist_task ON project_task_checklist(taskId);`,
+    `CREATE TABLE IF NOT EXISTS project_checklist_templates (
+      id TEXT PRIMARY KEY, name TEXT, items TEXT, createdBy TEXT, createdAt TEXT
+    );`,
+  ];
+  for (const sql of ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] project phase 1 DDL failed:', e); }
+  }
+  addColumnIfMissing(db, 'projects', 'requestId', 'TEXT');
 }
 
 function runMigrations(db: SqlJsDatabase) {

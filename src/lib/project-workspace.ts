@@ -15,6 +15,9 @@ export interface ProjectTaskUpdate {
   attachments: string[];
   completionApproved: boolean; returnedForRework: boolean; reworkNote: string;
   timeEntries: { id: string; date: string; hours: number; note: string; user: string }[];
+  /** Hours still needed and the expected finish, given with the latest time entry (Projects V2). */
+  remainingHours?: number;
+  expectedFinish?: string;
 }
 
 export interface SharedProjectDocument {

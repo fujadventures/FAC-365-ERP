@@ -16,6 +16,7 @@ import type { ProjectWorkspaceData, SharedProjectDocument, ProjectCalendarRecord
 import { hasOrganizationAccess, inDepartment, normalizeAccess } from '@/lib/access-policy';
 import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { PROJECT_VIEWS } from '@/data/project-navigation';
+import { projectsV2View } from '@/components/modules/projects/v2/router';
 import { useModuleView } from '@/lib/use-module-view';
 import PageActionBar from '@/components/ui/PageActionBar';
 import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
@@ -40,7 +41,7 @@ import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } 
 
 
 /* ─── Extended local types ─── */
-type ProjectView = 'dashboard' | 'projects' | 'tasks' | 'board' | 'reports' | 'calendar' | 'gantt'
+type ProjectView = 'dashboard' | 'projects' | 'requests' | 'risks' | 'tasks' | 'board' | 'reports' | 'calendar' | 'gantt'
   | 'planning' | 'myprojects' | 'mytasks' | 'approvals' | 'audit' | 'workflow' | 'documents' | 'budget';
 type TaskView = 'list' | 'board' | 'tree';
 type Role = 'employee' | 'coordinator' | 'manager' | 'strategic' | 'admin';
@@ -805,6 +806,17 @@ export default function Projects() {
         onOpenProject={id => navigateTo('/projects/projects?project=' + encodeURIComponent(id))}
         onRefresh={() => { void loadWorkspace(); void ctx.refreshProjectTasks(); }}
       />
+    );
+  }
+
+  /* Projects V2 (Dec 2026): pages rebuilt in the approved design. */
+  const v2Page = projectsV2View(view as string, query);
+  if (v2Page) {
+    return (
+      <div>
+        <ModuleHeader moduleId="projects" title={PROJECT_VIEWS.find(v => v.id === view)?.label} />
+        {v2Page}
+      </div>
     );
   }
 

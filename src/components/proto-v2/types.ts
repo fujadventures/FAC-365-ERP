@@ -96,6 +96,8 @@ export interface PageConfig<T> {
   statusTone?: Record<string, Tone>;
   /** Approval stages shown in the drawer. */
   flow?: string[];
+  /** The step of `flow` the record is at, when it differs from its status word (for example a project that is "On track" in "Execution"). */
+  flowAt?: (row: T) => string;
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string }[];
@@ -152,4 +154,15 @@ export interface PageConfig<T> {
   onOpen?: (row: T) => void;
   /** Extra key/value pairs in the drawer, under the columns. */
   more?: (row: T) => [string, string][];
+  /**
+   * The design's view switch in the list card (`.seg2`: Table, Board, Calendar …).
+   * A view without `render` is the table. Other views get the rows after tabs,
+   * filters and search, and `open` opens a record in the drawer.
+   */
+  views?: { label: string; render?: (rows: T[], open: (row: T) => void) => ReactNode }[];
+  /** Tab and view chosen when the page opens (for example from `?tab=Mine`). */
+  initialTab?: string;
+  initialView?: string;
+  /** Extra sections in the drawer's Details tab, under "More details" (checklists, scores). */
+  drawerExtra?: (row: T) => ReactNode;
 }

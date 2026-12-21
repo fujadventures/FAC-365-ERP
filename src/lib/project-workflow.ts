@@ -775,7 +775,12 @@ export function projectReviewerActions(project: Partial<Project>, actor: Actor, 
   const departmentReview = stage.approverRole === 'dept-manager' && normalizeAccess(actor.dept) === normalizeAccess(project.dept);
   if (crossDepartment && !departmentReview && !['finance-reviewer', 'strategic-reviewer'].includes(stage.approverRole)) return [];
   const identities = [actor.username, actor.name].map(normalizeAccess).filter(Boolean);
-  const assigned = normalizeAccess(project.delegatedTo || project.assignedApprover);
+  /* A per-project delegation ends on its "until" date (Asia/Dubai); after that the stage role decides again. */
+  const until = String(project.delegatedUntil || '').slice(0, 10);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const delegateActive = !!project.delegatedTo && !(/^\d{4}-\d{2}-\d{2}$/.test(until) && until < today);
+  const reassigned = project.assignedApprover && normalizeAccess(project.assignedApprover) !== normalizeAccess(project.delegatedTo) ? project.assignedApprover : '';
+  const assigned = normalizeAccess(delegateActive ? project.delegatedTo : reassigned);
   if (assigned && !identities.includes(assigned)) return [];
   if (project.submittedBy && identities.includes(normalizeAccess(project.submittedBy))) return [];
   if (stage.approverRole === 'dept-manager' && identities.includes(normalizeAccess(project.pm))) return [];

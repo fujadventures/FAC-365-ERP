@@ -1,6 +1,8 @@
 export const PROJECT_VIEWS = [
   { id: 'dashboard', label: 'Dashboard' },
-  { id: 'projects', label: 'Projects' },
+  { id: 'projects', label: 'Projects & Portfolio' },
+  { id: 'requests', label: 'Project Requests' },
+  { id: 'risks', label: 'Risks & Issues' },
   { id: 'myprojects', label: 'My Projects' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'mytasks', label: 'My Tasks' },

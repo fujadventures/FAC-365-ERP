@@ -9,6 +9,7 @@ import { getSettings } from '@/lib/settings-store';
 import { departmentApiDenial, normalizeAccess } from '@/lib/access-policy';
 import { dubaiDate } from '@/lib/department-kpis';
 import { writeAudit } from '@/lib/audit-store';
+import { pickApprover } from '@/lib/approval-engine';
 import {
   applyAction, normalizeConfig, projectRolesForUser, projectReviewerActions, currentStageId, statusForStage,
   type WorkflowAction,
@@ -103,8 +104,24 @@ export async function POST(req: NextRequest) {
 
   const project = row as unknown as Project;
   const scopedReviewer = Boolean(departmentApiDenial(auth.user, '/api/projects/workflow-config'));
-  const actions = projectReviewerActions(project, actor, config, scopedReviewer);
+  let actions = projectReviewerActions(project, actor, config, scopedReviewer);
   const decision = ['Approve', 'Reject', 'Return', 'Request Clarification'].includes(action);
+  /* Out of office: someone covering an approver (dated delegation in Approvals) may decide
+     with that approver's authority, never on a project the approver raised or manages.
+     The review and the activity line say who acted on whose behalf. */
+  if (decision && !actions.includes(action)) {
+    const reviewerActor = (p: { username: string; name?: string; role?: string; dept?: string }) => ({
+      name: p.name || p.username, username: p.username, role: p.role || '', dept: p.dept || '', roles: projectRolesForUser(p),
+    });
+    const pick = await pickApprover({ ...auth.user, username: auth.username },
+      p => projectReviewerActions(project, reviewerActor(p), config, Boolean(departmentApiDenial(p, '/api/projects/workflow-config'))).includes(action),
+      [project.submittedBy, project.pm]);
+    if (pick?.onBehalfOf) {
+      const covered = reviewerActor(pick.profile);
+      actions = projectReviewerActions(project, covered, config, Boolean(departmentApiDenial(pick.profile, '/api/projects/workflow-config')));
+      Object.assign(actor, { roles: covered.roles, role: covered.role, dept: covered.dept, name: `${actor.name} on behalf of ${covered.name}` });
+    }
+  }
   const owner = !!project.pm && [actor.name, actor.username].map(normalizeAccess).includes(normalizeAccess(project.pm));
   const ownerAction = owner && ['Submit', 'Resubmit', 'Start Planning', 'Start Execution', 'Submit Closure'].includes(action);
   if ((decision || scopedReviewer && !ownerAction) && !actions.includes(action)) {
