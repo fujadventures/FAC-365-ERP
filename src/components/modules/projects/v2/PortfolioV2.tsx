@@ -258,7 +258,7 @@ export default function PortfolioV2({ initialTab }: { initialTab?: string }) {
   }), [projects, tasks, evm, workspace, user, staff, notice, initialTab, today]);
 
   return (
-    <ProtoV2 label="Projects & Portfolio">
+    <ProtoV2 label="Projects & Portfolio" theme="projects">
       <PageV2 config={config} rows={projects} />
     </ProtoV2>
   );

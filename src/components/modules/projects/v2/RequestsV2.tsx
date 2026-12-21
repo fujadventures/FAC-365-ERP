@@ -213,7 +213,7 @@ export default function RequestsV2() {
   }), [rows, fund, line, left, staff, user, notice, today]);
 
   return (
-    <ProtoV2 label="Project Requests">
+    <ProtoV2 label="Project Requests" theme="projects">
       <PageV2 config={config} rows={rows} loading={loading} />
     </ProtoV2>
   );

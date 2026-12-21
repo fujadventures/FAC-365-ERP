@@ -9,6 +9,7 @@ import { refButtonsCss } from '../proto/refButtons';
 import { compactCss } from '../proto/compact';
 import { tableCss } from './tableCss';
 import { projectsCss } from './projectsCss';
+import { applyProjectsTheme, PROJECTS_FONT_FACES, PROJECTS_FONT_STACK } from './projectsTheme';
 
 /*
  * Renders the rebuilt ERP pages inside a shadow root that carries the approved
@@ -21,7 +22,7 @@ import { projectsCss } from './projectsCss';
  * React still owns the markup and the events (createPortal), so the page keeps
  * real data and real actions.
  */
-export default function ProtoV2({ children, label }: { children: ReactNode; label: string }) {
+export default function ProtoV2({ children, label, theme }: { children: ReactNode; label: string; theme?: 'projects' }) {
   const host = useRef<HTMLDivElement>(null);
   const [mount, setMount] = useState<HTMLElement | null>(null);
 
@@ -84,6 +85,18 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
       tableCss + projectsCss +
       '\n.hf .upd{flex-basis:100%;font-size:12px;color:#7a776c;text-align:end;margin-top:-2px}';
 
+    /* Projects pages follow the newer 06-Projects design colours and font (owner, 21 Dec 2026). */
+    if (theme === 'projects') {
+      style.textContent = applyProjectsTheme(style.textContent || '') +
+        `\n:host{font-family:${PROJECTS_FONT_STACK}}\nbody,main,.app{font-family:${PROJECTS_FONT_STACK}}`;
+      if (!document.getElementById('f360-projects-fonts')) {
+        const faces = document.createElement('style');
+        faces.id = 'f360-projects-fonts';
+        faces.textContent = PROJECTS_FONT_FACES;
+        document.head.appendChild(faces);
+      }
+    }
+
     // The app already draws the sidebar, so the page body is the <main> only.
     const shell = document.createElement('div');
     shell.className = 'app';
@@ -92,7 +105,7 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
     root.replaceChildren(style, shell);
 
     setMount(main);
-  }, []);
+  }, [theme]);
 
   // Keep the overlay top aligned with this page region when the window changes.
   useEffect(() => {
