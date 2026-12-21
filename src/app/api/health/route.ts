@@ -19,7 +19,9 @@ export async function GET() {
   try {
     const { getDb } = await import('@/lib/db');
     const db = await getDb();
-    db.exec('SELECT 1');
+    // A real table, not SELECT 1: proves the core schema is present and
+    // queryable, so a database that did not open properly is reported.
+    db.exec('SELECT COUNT(*) FROM employees');
     dbOk = true;
   } catch (err) {
     dbError = err instanceof Error ? err.message : 'unknown database error';
