@@ -1,0 +1,7987 @@
+[
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--approvals-inbox.html",
+  "title": "Approvals Inbox",
+  "purpose": "Organization · every decision waiting on you, from every department. You open it here and decide in the module that owns it",
+  "route": "/approvals-inbox",
+  "kpis": [
+   "Waiting for me",
+   "Escalated to me",
+   "Delegated to me",
+   "Value waiting",
+   "Average decision time",
+   "Decided this month"
+  ],
+  "tabs": [
+   "Waiting for me",
+   "Delegated to me",
+   "Escalated",
+   "Waiting for others",
+   "Approved"
+  ],
+  "filters": [
+   "Department",
+   "Type",
+   "Amount"
+  ],
+  "columns": [
+   "Item",
+   "Ref",
+   "Department",
+   "From",
+   "Type",
+   "Amount",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Decisions"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--budget-management.html",
+  "title": "Budget Control",
+  "purpose": "Organization · every department budget: available = budget − committed − spent. A purchase is checked against it before approval",
+  "route": "/budget-management",
+  "kpis": [
+   "Budget 2026",
+   "Spent",
+   "Committed",
+   "Available",
+   "Over budget",
+   "Transfers waiting"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Watch",
+   "Over budget"
+  ],
+  "filters": [
+   "Department"
+  ],
+  "columns": [
+   "Department",
+   "Budget",
+   "Committed",
+   "Spent",
+   "Available",
+   "Used",
+   "Year-end forecast",
+   "Status"
+  ],
+  "panels": [
+   "Departments"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Budget transfer"
+  ]
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--catalogue.html",
+  "title": "Service Catalogue",
+  "purpose": "Organization · one list of every service departments give each other, with who can ask, who approves and how fast",
+  "route": "/services-catalogue",
+  "kpis": [
+   "Services",
+   "Asked · 30 days",
+   "Service level met",
+   "Worst",
+   "Rating",
+   "No approval needed"
+  ],
+  "tabs": [
+   "All",
+   "Live",
+   "Under review",
+   "Draft"
+  ],
+  "filters": [
+   "Department"
+  ],
+  "columns": [
+   "Service",
+   "Department",
+   "Who can ask",
+   "Approval",
+   "Service level",
+   "Met",
+   "Asked · 30 days",
+   "Status"
+  ],
+  "panels": [
+   "Services"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add service"
+  ]
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--delegations.html",
+  "title": "Out of Office & Delegation",
+  "purpose": "Organization · who decides for whom while someone is away, with limits and dates. Approved leave sets it up automatically",
+  "route": "/delegations",
+  "kpis": [
+   "Active now",
+   "Planned",
+   "Waiting acceptance",
+   "Approvers away with no delegate",
+   "Items handled by delegates · 2026",
+   "Over-limit sent up"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Planned",
+   "Waiting acceptance",
+   "Ended"
+  ],
+  "filters": [
+   "Department"
+  ],
+  "columns": [
+   "Person",
+   "Role",
+   "From",
+   "To",
+   "Delegate",
+   "Covers",
+   "Kind",
+   "Status"
+  ],
+  "panels": [
+   "Delegations"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Set out of office"
+  ]
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--department-status.html",
+  "title": "Department Status",
+  "purpose": "Organization · the health of every department on one screen: money, KPIs, waiting approvals, late requests and risks",
+  "route": "/department-status",
+  "kpis": [
+   "Departments",
+   "On track",
+   "Watch",
+   "At risk",
+   "KPIs on target",
+   "Late requests"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Watch",
+   "At risk"
+  ],
+  "filters": [
+   "Head"
+  ],
+  "columns": [
+   "Department",
+   "Head",
+   "Budget used",
+   "KPIs on target",
+   "Approvals waiting",
+   "Requests late",
+   "Open risks",
+   "Status"
+  ],
+  "panels": [
+   "Departments"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--reports.html",
+  "title": "Reports",
+  "purpose": "Organization · reports for the General Manager, made from live data",
+  "route": "/reports",
+  "kpis": [
+   "Budget used",
+   "KPIs on target",
+   "Average decision time",
+   "Requests on time",
+   "Escalations · 30 days",
+   "Scheduled reports"
+  ],
+  "tabs": [
+   "All",
+   "Summary",
+   "Money",
+   "Approvals",
+   "Service",
+   "People"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Status"
+  ],
+  "panels": [
+   "Average days to decide, by department",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization--requests.html",
+  "title": "Requests",
+  "purpose": "Organization · requests between departments, each from a catalogue service with its own approval and due date",
+  "route": "/requests",
+  "kpis": [
+   "Open",
+   "Late",
+   "Done on time · 30 days",
+   "Waiting for requester",
+   "Average rating",
+   "Busiest"
+  ],
+  "tabs": [
+   "All",
+   "Mine",
+   "Waiting approval",
+   "In progress",
+   "Late",
+   "Done"
+  ],
+  "filters": [
+   "From",
+   "To",
+   "Service"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Service",
+   "From",
+   "To",
+   "Assigned",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "01-Organization",
+  "file": "01-Organization.html",
+  "title": "Organization overview",
+  "purpose": "All departments at a glance · December 2026",
+  "route": "/",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Department",
+   "Head",
+   "Open work",
+   "Budget used",
+   "Trend",
+   "Status"
+  ],
+  "panels": [
+   "Quick actions",
+   "Spend vs budget",
+   "Budget by department",
+   "Needs your decision",
+   "Department scorecard",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--calendar.html",
+  "title": "My Calendar",
+  "purpose": "My Workspace · meetings, training, site visits, leave and team absences in one calendar, with clashes shown",
+  "route": "/calendar",
+  "kpis": [
+   "Today",
+   "This week",
+   "Clashes",
+   "Team away this week",
+   "Training booked",
+   "Free hours this week"
+  ],
+  "tabs": [
+   "All",
+   "Today",
+   "Upcoming",
+   "Clash"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Item",
+   "Kind",
+   "When",
+   "Where",
+   "With",
+   "Status"
+  ],
+  "panels": [
+   "Calendar items"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add to calendar"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--journeys.html",
+  "title": "My Journeys",
+  "purpose": "My Workspace · step-by-step guides for big moments: joining, becoming a manager, coming back from leave. Each step opens the real form",
+  "route": "/journeys",
+  "kpis": [
+   "My journeys",
+   "In progress",
+   "Steps due this week",
+   "Overdue steps",
+   "Done",
+   "Journey templates"
+  ],
+  "tabs": [
+   "All",
+   "In progress",
+   "Not started",
+   "Overdue step",
+   "Done"
+  ],
+  "filters": [
+   "For"
+  ],
+  "columns": [
+   "Journey",
+   "For",
+   "Steps done",
+   "Next step",
+   "Due",
+   "Helper",
+   "Status"
+  ],
+  "panels": [
+   "Journeys"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Start a journey"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--my-hr.html",
+  "title": "My HR & Pay",
+  "purpose": "My Workspace · my leave balance, payslips, letters and my own details in one place (same page as HR › My HR)",
+  "route": "/hr/self-service",
+  "kpis": [
+   "Annual leave left",
+   "Sick leave used",
+   "Leave pending",
+   "Last net pay",
+   "Documents ready",
+   "Details to update"
+  ],
+  "tabs": [
+   "All",
+   "Leave",
+   "Payslip",
+   "Document",
+   "My details",
+   "Pending"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Item",
+   "Kind",
+   "Period",
+   "Amount or days",
+   "Updated",
+   "Status"
+  ],
+  "panels": [
+   "Leave balance 2026",
+   "My HR items"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Apply for leave"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--my-requests.html",
+  "title": "My Requests",
+  "purpose": "My Workspace · every request I sent, where it is right now and when it is due",
+  "route": "/requests",
+  "kpis": [
+   "Open",
+   "Waiting for me",
+   "Late",
+   "Done · 30 days",
+   "Average time",
+   "Not rated yet"
+  ],
+  "tabs": [
+   "All",
+   "Waiting for me",
+   "With my manager",
+   "With department",
+   "Done"
+  ],
+  "filters": [
+   "To",
+   "Service"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Service",
+   "To",
+   "Sent",
+   "Now with",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--planner.html",
+  "title": "My Tasks",
+  "purpose": "My Workspace · everything waiting for me from every department in one list, earliest due first, plus my own to-dos",
+  "route": "/planner",
+  "kpis": [
+   "Open",
+   "Due today",
+   "Overdue",
+   "Approvals waiting",
+   "Done this week",
+   "My own to-dos"
+  ],
+  "tabs": [
+   "All",
+   "Overdue",
+   "Due today",
+   "To do",
+   "In progress",
+   "Waiting",
+   "Done"
+  ],
+  "filters": [
+   "From",
+   "Priority"
+  ],
+  "columns": [
+   "Task",
+   "From",
+   "Ref",
+   "Due",
+   "Priority",
+   "Status"
+  ],
+  "panels": [
+   "Today · Sunday 14 Dec",
+   "Tasks"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add my own task"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--updates.html",
+  "title": "Announcements & Alerts",
+  "purpose": "My Workspace · company announcements, alerts from every module and safety notices. Some must be confirmed as read",
+  "route": "/notifications",
+  "kpis": [
+   "Unread",
+   "Must confirm",
+   "Safety notices",
+   "Announcements · 30 days",
+   "Alerts by email",
+   "Muted"
+  ],
+  "tabs": [
+   "All",
+   "Unread",
+   "Must confirm",
+   "Announcement",
+   "Alert",
+   "Safety"
+  ],
+  "filters": [
+   "From"
+  ],
+  "columns": [
+   "Message",
+   "Kind",
+   "From",
+   "When",
+   "Needs action",
+   "Status"
+  ],
+  "panels": [
+   "Updates"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace--work-reports.html",
+  "title": "My Work Reports",
+  "purpose": "My Workspace · weekly and monthly reports, filled in from the tasks I finished so I only add notes",
+  "route": "/my-work-reports",
+  "kpis": [
+   "This week",
+   "On time · 2026",
+   "Returned",
+   "Hours this month",
+   "Tasks done this month",
+   "Filled automatically"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Submitted",
+   "Manager review",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Period"
+  ],
+  "columns": [
+   "Report",
+   "Period",
+   "Tasks done",
+   "Hours",
+   "Filled from tasks",
+   "Reviewer",
+   "Status"
+  ],
+  "panels": [
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New work report"
+  ]
+ },
+ {
+  "dept": "02-My-workspace",
+  "file": "02-My-workspace.html",
+  "title": "Good morning, Saif",
+  "purpose": "Your tasks, requests and deadlines · Thursday 10 December",
+  "route": "/my-work",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "My tasks",
+   "December 2026",
+   "Time this month",
+   "Where my requests are",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--approvals.html",
+  "title": "My Approvals",
+  "purpose": "Finance · everything waiting for your decision: requests, LPOs, invoices, payment runs, budgets and journals",
+  "route": "/finance/approvals",
+  "kpis": [
+   "Waiting on me",
+   "Covering",
+   "With a warning",
+   "Over 3 days",
+   "Value waiting",
+   "Approved this week"
+  ],
+  "tabs": [
+   "All",
+   "Waiting",
+   "Covering",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Type",
+   "Department",
+   "Amount"
+  ],
+  "columns": [
+   "Ref",
+   "What",
+   "Type",
+   "Amount",
+   "From",
+   "Check",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting for a decision"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--banking.html",
+  "title": "Banking & Cash",
+  "purpose": "Finance · bank balances, 13-week cash forecast, statement matching and petty cash boxes",
+  "route": "/finance/banking",
+  "kpis": [
+   "Cash in bank",
+   "Lines to match",
+   "Matched automatically",
+   "Petty cash",
+   "Lowest week ahead",
+   "Count overdue"
+  ],
+  "tabs": [
+   "All",
+   "Suggested match",
+   "Not matched",
+   "Matched automatically",
+   "Matched"
+  ],
+  "filters": [
+   "Account",
+   "Date"
+  ],
+  "columns": [
+   "Line",
+   "Description",
+   "Account",
+   "Date",
+   "In",
+   "Out",
+   "Matched to",
+   "Status"
+  ],
+  "panels": [
+   "Cash forecast · next 13 weeks",
+   "Accounts",
+   "Bank and cash lines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Import bank statement"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--budgets.html",
+  "title": "Budgets",
+  "purpose": "Finance · every department and project budget: planned, spent, committed and left",
+  "route": "/finance/budget",
+  "kpis": [
+   "Budget 2026",
+   "Spent",
+   "Committed",
+   "Over budget",
+   "Near the limit",
+   "2027 budgets in"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Over budget",
+   "Submitted",
+   "Draft"
+  ],
+  "filters": [
+   "Kind",
+   "Owner"
+  ],
+  "columns": [
+   "Ref",
+   "Budget",
+   "Kind",
+   "Owner",
+   "Amount",
+   "Used",
+   "Left",
+   "Status"
+  ],
+  "panels": [
+   "Used so far · 2026",
+   "Budgets"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New budget"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--event-finance.html",
+  "title": "Event Finance",
+  "purpose": "Finance · each event from budget review to final close: release, one LPO, settlement",
+  "route": "/finance/events",
+  "kpis": [
+   "Events this quarter",
+   "Budget released",
+   "Settlements late",
+   "Receipts missing",
+   "Event income",
+   "Average margin"
+  ],
+  "tabs": [
+   "All",
+   "Budget review",
+   "Budget release",
+   "Spending",
+   "Settlement",
+   "Closed"
+  ],
+  "filters": [
+   "Department",
+   "Date"
+  ],
+  "columns": [
+   "Event",
+   "Name",
+   "Date",
+   "Budget",
+   "Spent",
+   "Income",
+   "Waiting on",
+   "Status"
+  ],
+  "panels": [
+   "Events"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--fixed-assets.html",
+  "title": "Fixed Assets",
+  "purpose": "Finance · asset register, depreciation, yearly count with QR tags, and disposal",
+  "route": "/finance/fixed-assets",
+  "kpis": [
+   "Assets",
+   "Book value",
+   "Counted this year",
+   "Missing",
+   "To dispose",
+   "Depreciation Dec"
+  ],
+  "tabs": [
+   "All",
+   "In use",
+   "Due for count",
+   "Missing",
+   "Disposal"
+  ],
+  "filters": [
+   "Category",
+   "Location"
+  ],
+  "columns": [
+   "Asset",
+   "Name",
+   "Category",
+   "Location",
+   "Cost",
+   "Book value",
+   "Last count",
+   "Status"
+  ],
+  "panels": [
+   "Book value by category",
+   "Asset register"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add asset"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--ledger.html",
+  "title": "General Ledger",
+  "purpose": "Finance · journals, chart of accounts and month-end close. Manual journals need a second person",
+  "route": "/finance/accounting",
+  "kpis": [
+   "To check",
+   "December close",
+   "Posted this month",
+   "Unbalanced",
+   "Accounts",
+   "Period locked"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Second check",
+   "Posted",
+   "Reversed"
+  ],
+  "filters": [
+   "Source",
+   "By"
+  ],
+  "columns": [
+   "Journal",
+   "Description",
+   "Date",
+   "Source",
+   "Amount",
+   "By",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "December month-end close",
+   "Journals"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New journal"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--payables.html",
+  "title": "Payables",
+  "purpose": "Finance · scan supplier invoices, match them to the LPO, and pay many suppliers in one weekly run",
+  "route": "/finance/payables",
+  "kpis": [
+   "Due this week",
+   "Overdue",
+   "Match problems",
+   "Waiting on me",
+   "Scanned today",
+   "Next payment run"
+  ],
+  "tabs": [
+   "All",
+   "To check",
+   "To approve",
+   "Ready to pay",
+   "In payment run",
+   "Paid"
+  ],
+  "filters": [
+   "Supplier",
+   "Match",
+   "Due"
+  ],
+  "columns": [
+   "Supplier",
+   "Invoice",
+   "LPO",
+   "Due",
+   "Amount",
+   "VAT",
+   "Match",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "What we owe · aging",
+   "3-way match · this month",
+   "Supplier invoices"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Scan invoice"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--procurement.html",
+  "title": "Procurement & LPO",
+  "purpose": "Finance · quotations, LPO, goods received and invoice, checked against each other",
+  "route": "/finance/procurement",
+  "kpis": [
+   "Open LPOs",
+   "Late deliveries",
+   "Match problems",
+   "Waiting for quotes",
+   "Saved by quotes",
+   "Order to delivery"
+  ],
+  "tabs": [
+   "All",
+   "Quotations",
+   "LPO approval",
+   "Sent to supplier",
+   "Received (GRN)",
+   "On hold"
+  ],
+  "filters": [
+   "Supplier",
+   "Department",
+   "Delivery"
+  ],
+  "columns": [
+   "LPO",
+   "Order",
+   "Supplier",
+   "Department",
+   "Amount",
+   "Delivery",
+   "3-way match",
+   "Status"
+  ],
+  "panels": [
+   "Quotations rule",
+   "Spend by supplier · 2026",
+   "Orders"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New LPO"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--receivables.html",
+  "title": "Receivables",
+  "purpose": "Finance · customer invoices, receipts, statements and automatic reminders for late payers",
+  "route": "/finance/receivables",
+  "kpis": [
+   "Customers owe us",
+   "Overdue",
+   "Days to get paid",
+   "Received this month",
+   "Reminders sent",
+   "E-invoices sent"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Sent",
+   "Part paid",
+   "Overdue",
+   "Paid"
+  ],
+  "filters": [
+   "Customer",
+   "Due"
+  ],
+  "columns": [
+   "Invoice",
+   "Customer",
+   "For",
+   "Amount",
+   "Balance",
+   "Due",
+   "Reminders",
+   "Status"
+  ],
+  "panels": [
+   "Who owes us · aging",
+   "Automatic reminders",
+   "Customer invoices"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New invoice"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--reports.html",
+  "title": "Reports & Statements",
+  "purpose": "Finance · statements, management reports and schedules, ready to download or send",
+  "route": "/finance/reports",
+  "kpis": [
+   "Revenue 2026",
+   "Profit 2026",
+   "Cash",
+   "Scheduled reports",
+   "Last close",
+   "Audit 2026"
+  ],
+  "tabs": [
+   "All",
+   "Ready",
+   "Scheduled",
+   "Needs close"
+  ],
+  "filters": [
+   "Type",
+   "Period"
+  ],
+  "columns": [
+   "Report",
+   "Type",
+   "Period",
+   "Prepared",
+   "Sent to",
+   "Status"
+  ],
+  "panels": [
+   "Revenue by department · 2026",
+   "Profit and loss · Nov 2026",
+   "Report library"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--requests.html",
+  "title": "Requests",
+  "purpose": "Finance · ask for a purchase, payment, petty cash, expense claim or asset. The budget is checked before it is sent",
+  "route": "/finance/requests",
+  "kpis": [
+   "Open requests",
+   "Over budget",
+   "Waiting on me",
+   "Average approval",
+   "Petty cash this month",
+   "Expense claims"
+  ],
+  "tabs": [
+   "All",
+   "Manager",
+   "Finance review",
+   "GM approval",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Type",
+   "Department",
+   "Budget"
+  ],
+  "columns": [
+   "Ref",
+   "Request",
+   "Type",
+   "Amount",
+   "Budget check",
+   "Waiting on",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Requests by type · this month",
+   "Who approves",
+   "All requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--settings.html",
+  "title": "Settings",
+  "purpose": "Finance",
+  "route": "/finance/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Approval limits",
+   "Tax",
+   "Period lock"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--suppliers.html",
+  "title": "Suppliers",
+  "purpose": "Finance · every supplier with licence, TRN, bank details and e-invoicing ID. A bank change holds payments until it is checked by phone and approved",
+  "route": "/finance/suppliers",
+  "kpis": [
+   "Active suppliers",
+   "Bank changes to check",
+   "Documents due · 30 days",
+   "On e-invoicing (Peppol)",
+   "Blocked",
+   "Possible duplicates"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Onboarding",
+   "Bank change check",
+   "Documents due",
+   "Blocked"
+  ],
+  "filters": [
+   "Category"
+  ],
+  "columns": [
+   "Supplier",
+   "TRN",
+   "Category",
+   "Documents",
+   "Bank details",
+   "E-invoice ID",
+   "Spend 2026",
+   "Status"
+  ],
+  "panels": [
+   "Suppliers"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add supplier"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance--vat.html",
+  "title": "VAT & Tax",
+  "purpose": "Finance · VAT returns, UAE Corporate Tax and e-invoicing, every number traced to its invoices",
+  "route": "/finance/vat",
+  "kpis": [
+   "VAT due 28 Jan",
+   "Invoices with a problem",
+   "Recoverable VAT",
+   "Corporate Tax 2026",
+   "E-invoicing ready",
+   "Late filings"
+  ],
+  "tabs": [
+   "All",
+   "Preparing",
+   "Review",
+   "Filed",
+   "Paid"
+  ],
+  "filters": [
+   "Period"
+  ],
+  "columns": [
+   "Filing",
+   "Return",
+   "Period",
+   "Due",
+   "Amount",
+   "Waiting on",
+   "Status"
+  ],
+  "panels": [
+   "Before you file Q4",
+   "VAT payable by quarter",
+   "Returns and filings"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Prepare VAT return"
+  ]
+ },
+ {
+  "dept": "03-Finance",
+  "file": "03-Finance.html",
+  "title": "Finance & Accounts",
+  "purpose": "Cash, receivables, payables and live budget",
+  "route": "/finance",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Date",
+   "Type",
+   "Reference",
+   "Party",
+   "Amount (AED)",
+   "Status"
+  ],
+  "panels": [
+   "Quick actions",
+   "Cash flow",
+   "Receivables aging",
+   "Month-end close",
+   "Recent finance activity",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--approvals.html",
+  "title": "HR Approvals",
+  "purpose": "Everything waiting on you: leave, overtime, letters, hiring, salary and exits",
+  "route": "/hr/approvals",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Reference",
+   "Type",
+   "Employee",
+   "What",
+   "Check",
+   "Waiting",
+   "Status",
+   "Department",
+   "Leave Type",
+   "From",
+   "To",
+   "Days"
+  ],
+  "panels": [
+   "Waiting on me",
+   "Leave Approvals",
+   "Service Request Approvals",
+   "Document Request Approvals"
+  ],
+  "top": [
+   "Out of office"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--attendance.html",
+  "title": "Attendance",
+  "purpose": "Attendance center and the guide shift roster",
+  "route": "/hr/attendance",
+  "kpis": [
+   "Total Active Employees",
+   "Expected Employees Today",
+   "Present",
+   "Late",
+   "Absent",
+   "On Leave",
+   "Half Day",
+   "Pending Check-out",
+   "Total Working Hours",
+   "Approved Overtime",
+   "Present Employee-Days",
+   "Late Employee-Days",
+   "Absent Employee-Days",
+   "Approved Leave Days",
+   "Working Hours",
+   "Pending Check-outs",
+   "Half-Day Records",
+   "Overtime Hours",
+   "Attendance %",
+   "Active Employees",
+   "Annual Attendance %"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "ID",
+   "Department",
+   "Designation",
+   "Check-in",
+   "Check-out",
+   "Worked",
+   "Overtime",
+   "Break",
+   "Status",
+   "Date",
+   "Shift"
+  ],
+  "panels": [
+   "Daily Attendance",
+   "Guides needed vs on shift · next 7 days",
+   "Shift Gaps",
+   "Weekly Attendance",
+   "Monthly Attendance",
+   "Yearly Attendance",
+   "Department-wise annual attendance",
+   "Attendance Calendar"
+  ],
+  "top": [
+   "Ramadan hours",
+   "+ Plan shifts"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--budget.html",
+  "title": "Enterprise Budget",
+  "purpose": "Human Resources budget requests and approvals",
+  "route": "/hr/budget",
+  "kpis": [
+   "Total Budgets",
+   "Grand Total",
+   "Approved",
+   "Pending Approval"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Budget ID",
+   "Title",
+   "Year",
+   "Period",
+   "Type",
+   "Items",
+   "Total (AED)",
+   "Status",
+   "Currency",
+   "Cost Center",
+   "Employee",
+   "Manager"
+  ],
+  "panels": [
+   "Budget Register"
+  ],
+  "top": [
+   "+ New Budget"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--documents.html",
+  "title": "Documents & Compliance",
+  "purpose": "Visa, Emirates ID, passport, labour card and job certificates, with alerts before anything expires",
+  "route": "/hr/documents",
+  "kpis": [
+   "Documents on File",
+   "Employees With Files",
+   "Valid",
+   "Expiring Soon",
+   "Expired",
+   "No Expiry"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "Document",
+   "Number",
+   "Expires",
+   "Time Left",
+   "Fee",
+   "Status",
+   "Effect if expired",
+   "Category",
+   "Issue",
+   "Version",
+   "Employee ID"
+  ],
+  "panels": [
+   "Renewals due",
+   "Employee Document Folders",
+   "Employee Documents"
+  ],
+  "top": [
+   "Renewal plan",
+   "Upload Document"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--employees.html",
+  "title": "Employee Management",
+  "purpose": "Employee profile folders, the full register and the org chart",
+  "route": "/hr/employees",
+  "kpis": [
+   "Employees",
+   "Active",
+   "On Probation",
+   "Papers Expiring",
+   "UAE Nationals"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "ID",
+   "Department",
+   "Designation",
+   "Manager",
+   "Joined",
+   "Papers",
+   "Status"
+  ],
+  "panels": [
+   "Employee folders",
+   "Employee Register",
+   "Who reports to whom",
+   "UAE nationals in skilled jobs"
+  ],
+  "top": [
+   "Print directory",
+   "+ Add Employee"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--leave.html",
+  "title": "Leave Management",
+  "purpose": "Leave requests, balances and the team calendar",
+  "route": "/hr/leave",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "Leave Type",
+   "From",
+   "To",
+   "Days",
+   "Balance After",
+   "Clash Check",
+   "Status",
+   "Department",
+   "Reference",
+   "Reason",
+   "Manager Approval"
+  ],
+  "panels": [
+   "Leave Requests",
+   "Leave Balances",
+   "HR Calendar",
+   "Leave rules used by the system"
+  ],
+  "top": [
+   "+ New Leave"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--my-hr.html",
+  "title": "My HR",
+  "purpose": "Your leave, payslips, letters and requests in one place",
+  "route": "/hr/me",
+  "kpis": [
+   "Annual Leave Left",
+   "Sick Leave Left",
+   "Next Payday",
+   "Open Requests",
+   "Emirates ID"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Reference",
+   "Type",
+   "Detail",
+   "Submitted",
+   "Status",
+   "Month",
+   "Basic",
+   "Allowances",
+   "Overtime",
+   "Deductions",
+   "Net Pay"
+  ],
+  "panels": [
+   "My Requests",
+   "My Payslips",
+   "My leave balance · 2026"
+  ],
+  "top": [
+   "Salary certificate",
+   "+ Request leave"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--onboarding.html",
+  "title": "Onboarding & Exit",
+  "purpose": "Every new starter and every leaver gets a checklist that IT, Assets and Finance tick",
+  "route": "/hr/onboarding",
+  "kpis": [
+   "Joiners (90 Days)",
+   "Onboarding Open",
+   "Onboarding Requests"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "Department",
+   "Job Title",
+   "Joining Date",
+   "Probation Ends",
+   "Employee Status",
+   "Onboarding",
+   "Documents",
+   "Submitted",
+   "Status",
+   "Completed",
+   "Reference"
+  ],
+  "panels": [
+   "New Joiners",
+   "Onboarding Requests",
+   "Exits",
+   "Exit checklist · Khalid Faris"
+  ],
+  "top": [
+   "+ Start exit",
+   "+ Start onboarding"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--payroll.html",
+  "title": "Payroll & WPS",
+  "purpose": "Monthly pay, checks before the run, the WPS file and end-of-service",
+  "route": "/hr/payroll",
+  "kpis": [
+   "December Total",
+   "Problems",
+   "Changes to Check",
+   "Gratuity Owed",
+   "Total Payroll",
+   "Employees",
+   "Total Bonus",
+   "Paid"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "Department",
+   "Basic",
+   "Allowances",
+   "Overtime",
+   "Bonus",
+   "Deductions",
+   "Net Pay",
+   "Status",
+   "Payment Date",
+   "Run No",
+   "Period Start"
+  ],
+  "panels": [
+   "December 2026 · checklist before you approve",
+   "Monthly Payroll",
+   "Payroll Runs",
+   "Salary Structures",
+   "Payroll Employees",
+   "December pension contributions",
+   "End-of-service settlements"
+  ],
+  "top": [
+   "Download SIF file",
+   "+ Run December payroll"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--performance.html",
+  "title": "Performance",
+  "purpose": "Goals, check-ins and the yearly review, checked before they are final",
+  "route": "/hr/performance",
+  "kpis": [
+   "Excellent",
+   "Good",
+   "Average",
+   "Needs Improv."
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Employee",
+   "Department",
+   "Review Period",
+   "Score %",
+   "Rating",
+   "Achieved",
+   "Targets",
+   "Reviewed By",
+   "Review Date",
+   "Feedback",
+   "Notes"
+  ],
+  "panels": [
+   "Ratings so far vs the guide",
+   "Performance Reviews"
+  ],
+  "top": [
+   "Review cycle 2026"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--recruitment.html",
+  "title": "Recruitment",
+  "purpose": "Job openings, candidates and offers",
+  "route": "/hr/recruitment",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Job Title",
+   "Department",
+   "Employment Type",
+   "Openings",
+   "Status",
+   "Posted Date",
+   "Candidates",
+   "Experience",
+   "Salary Range",
+   "Description",
+   "Required Skills",
+   "Candidate"
+  ],
+  "panels": [
+   "Open places filled",
+   "Job Openings",
+   "Candidates"
+  ],
+  "top": [
+   "Offer letter templates",
+   "+ New Job"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--relations.html",
+  "title": "Employee Relations",
+  "purpose": "Confidential grievances and HR announcements",
+  "route": "/hr/relations",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Reference",
+   "Subject",
+   "Category",
+   "Employee",
+   "Status",
+   "Priority",
+   "Updated",
+   "Prepared By",
+   "Team",
+   "Answered",
+   "Score",
+   "Biggest issue"
+  ],
+  "panels": [
+   "Employee Grievances",
+   "Read rate · live announcements",
+   "HR Announcements",
+   "December pulse · score out of 10",
+   "Teams to follow up"
+  ],
+  "top": [
+   "Raise a concern",
+   "+ Announcement"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--requests.html",
+  "title": "Requests & Letters",
+  "purpose": "Service and document requests. Most letters are made and signed automatically.",
+  "route": "/hr/requests",
+  "kpis": [
+   "Total",
+   "Pending",
+   "Approved",
+   "Rejected",
+   "Completed"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Reference",
+   "Employee",
+   "Department",
+   "Request Type",
+   "Submitted",
+   "Status",
+   "Details",
+   "Completed",
+   "Manager Approval",
+   "HR Approval",
+   "Request No",
+   "Type"
+  ],
+  "panels": [
+   "Service Requests",
+   "Document Requests",
+   "New HR Request"
+  ],
+  "top": [
+   "+ New Request"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--settings.html",
+  "title": "HR Module Settings",
+  "purpose": "Departments, request types, numbering and leave policy",
+  "route": "/hr/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Department",
+   "Active Employees",
+   "Open Jobs"
+  ],
+  "panels": [
+   "Departments",
+   "Service Request Types",
+   "Reference Formats",
+   "Default Leave Policy"
+  ],
+  "top": [],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR--workforce.html",
+  "title": "Workforce & Pay Planning",
+  "purpose": "Approved positions and vacancies, the yearly salary review and successors for key roles",
+  "route": "/hr/workforce",
+  "kpis": [
+   "Approved positions",
+   "Vacant",
+   "Salary review pool",
+   "Key roles with a ready successor"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Position",
+   "Code",
+   "Department",
+   "Grade",
+   "Holder",
+   "Budgeted",
+   "Status",
+   "Employee",
+   "Rating",
+   "Basic now",
+   "Proposed",
+   "Position in range"
+  ],
+  "panels": [
+   "Positions",
+   "Suggested raise by rating (merit guide)",
+   "Proposals waiting",
+   "Key roles"
+  ],
+  "top": [
+   "2027 plan",
+   "+ New position"
+  ],
+  "form": []
+ },
+ {
+  "dept": "04-HR",
+  "file": "04-HR.html",
+  "title": "Human Resources",
+  "purpose": "People, attendance, leave and hiring",
+  "route": "/hr",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Attendance by day",
+   "Headcount",
+   "Workforce",
+   "Leave taken this year",
+   "Leave requests",
+   "Upcoming deadlines",
+   "Budget snapshot",
+   "Team on duty today"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--approvals.html",
+  "title": "Approvals",
+  "purpose": "Projects · project approvals, stage gates, change requests, payments and timesheets waiting for a decision",
+  "route": "/projects/approvals",
+  "kpis": [
+   "Waiting for me",
+   "With others",
+   "Approved this month",
+   "Returned",
+   "Average time",
+   "Value waiting"
+  ],
+  "tabs": [
+   "Waiting for me",
+   "With others",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Type",
+   "Project",
+   "Amount"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Project",
+   "Amount",
+   "Requested by",
+   "Status"
+  ],
+  "panels": [
+   "Waiting"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--budget.html",
+  "title": "Budget & Cost",
+  "purpose": "Projects · budget, LPOs, payments and retention per cost line, with earned value so overspend shows early",
+  "route": "/projects/budget",
+  "kpis": [
+   "Approved budget",
+   "Committed",
+   "Paid",
+   "Retention held",
+   "Over budget lines",
+   "Forecast overspend"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Near limit",
+   "Over budget",
+   "Closed"
+  ],
+  "filters": [
+   "Project",
+   "Category"
+  ],
+  "columns": [
+   "Cost line",
+   "Project",
+   "Budget",
+   "Committed (LPO)",
+   "Paid",
+   "Used",
+   "Status"
+  ],
+  "panels": [
+   "Budget vs forecast at finish",
+   "Earned value · Snoopy Island jetty",
+   "Cost lines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add cost line"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--changes.html",
+  "title": "Change Requests",
+  "purpose": "Projects · any change to scope, time or money against the approved baseline. Approved changes make a new baseline version",
+  "route": "/projects/workflow",
+  "kpis": [
+   "In review",
+   "Approved cost added · 2026",
+   "Time added · 2026",
+   "Rejected",
+   "Average decision time",
+   "Baseline versions"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "In review",
+   "Approved",
+   "Rejected"
+  ],
+  "filters": [
+   "Project",
+   "Type"
+  ],
+  "columns": [
+   "Change",
+   "Ref",
+   "Project",
+   "Type",
+   "Cost impact",
+   "Time impact",
+   "Raised by",
+   "Status"
+  ],
+  "panels": [
+   "Change requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Raise change request"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--portfolio.html",
+  "title": "Projects & Portfolio",
+  "purpose": "Projects · every project with phase, progress, money and health in one list. \"Mine\" shows the ones I manage or work on",
+  "route": "/projects/projects",
+  "kpis": [
+   "Active projects",
+   "Portfolio budget",
+   "Cost health (CPI)",
+   "Time health (SPI)",
+   "Delayed",
+   "Milestones this month"
+  ],
+  "tabs": [
+   "All",
+   "Mine",
+   "In approval",
+   "Planning",
+   "On track",
+   "At risk",
+   "Delayed",
+   "Closed"
+  ],
+  "filters": [
+   "Manager",
+   "Phase",
+   "Strategic goal"
+  ],
+  "columns": [
+   "Project",
+   "Manager",
+   "Progress",
+   "Budget",
+   "CPI",
+   "SPI",
+   "Finish",
+   "Status"
+  ],
+  "panels": [
+   "Cost and time health",
+   "Budget by strategic goal",
+   "Projects"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New project request"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--reports.html",
+  "title": "Reports",
+  "purpose": "Projects · portfolio reports, closeout reports with lessons learned, and the full activity trail",
+  "route": "/projects/reports",
+  "kpis": [
+   "Projects closed · 2026",
+   "On budget at close",
+   "On time at close",
+   "Lessons learned",
+   "Scheduled reports",
+   "Audit events · Dec"
+  ],
+  "tabs": [
+   "All",
+   "Portfolio",
+   "Money",
+   "Schedule",
+   "Closeout",
+   "Audit"
+  ],
+  "filters": [
+   "Owner",
+   "Schedule"
+  ],
+  "columns": [
+   "Report",
+   "About",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Format",
+   "Status"
+  ],
+  "panels": [
+   "Tasks done per month",
+   "Latest activity",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--requests.html",
+  "title": "Project Requests",
+  "purpose": "Projects · new project ideas with a business case. Each is scored the same way, then the best go for approval",
+  "route": "/projects/requests",
+  "kpis": [
+   "Open requests",
+   "Asked for",
+   "Average score",
+   "Waiting approval",
+   "Approved this year",
+   "Parked"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Scoring",
+   "In approval",
+   "Approved",
+   "Parked",
+   "Rejected"
+  ],
+  "filters": [
+   "Department",
+   "Requested by"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Requested by",
+   "Department",
+   "Estimate",
+   "Score",
+   "Rank",
+   "Submitted",
+   "Status"
+  ],
+  "panels": [
+   "How a request is scored",
+   "Asked for vs money left",
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--resources.html",
+  "title": "Resources & Timesheets",
+  "purpose": "Projects · who works on what, how full each person is, and weekly timesheets that feed project cost",
+  "route": "/projects/planning",
+  "kpis": [
+   "Team",
+   "Over booked",
+   "Free capacity",
+   "Hours this week",
+   "Timesheets to approve",
+   "Labour cost · Dec"
+  ],
+  "tabs": [
+   "All",
+   "Over booked",
+   "Available",
+   "Submitted"
+  ],
+  "filters": [
+   "Role",
+   "Project"
+  ],
+  "columns": [
+   "Person",
+   "Role",
+   "Projects",
+   "Booked",
+   "Hours this week",
+   "Timesheet",
+   "Next free",
+   "Status"
+  ],
+  "panels": [
+   "Booked next 8 weeks",
+   "Hours by project · this week",
+   "People"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Book a person"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--risks.html",
+  "title": "Risks & Issues",
+  "purpose": "Projects · risks that may happen and issues that already did, each with a score, owner and plan",
+  "route": "/projects/risks",
+  "kpis": [
+   "Open risks",
+   "Open issues",
+   "High score (15+)",
+   "Reviews overdue",
+   "Closed this month",
+   "Decisions logged"
+  ],
+  "tabs": [
+   "All",
+   "Risk",
+   "Issue",
+   "Escalated",
+   "Closed"
+  ],
+  "filters": [
+   "Project",
+   "Owner"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Project",
+   "Score",
+   "Owner",
+   "Review",
+   "Status"
+  ],
+  "panels": [
+   "Highest scores",
+   "Open items by project",
+   "Risks and issues"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add risk or issue"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--schedule.html",
+  "title": "Schedule & Milestones",
+  "purpose": "Projects · Gantt, calendar and milestones. The baseline is the approved plan; the forecast moves when work slips",
+  "route": "/projects/gantt",
+  "kpis": [
+   "Milestones next 90 days",
+   "Late",
+   "Average slip",
+   "Hit on time · 2026",
+   "Baselines changed",
+   "Review meetings"
+  ],
+  "tabs": [
+   "All",
+   "Upcoming",
+   "Due soon",
+   "Late",
+   "Done"
+  ],
+  "filters": [
+   "Project",
+   "Owner"
+  ],
+  "columns": [
+   "Milestone",
+   "Project",
+   "Owner",
+   "Baseline",
+   "Forecast",
+   "Slip (days)",
+   "Critical",
+   "Status"
+  ],
+  "panels": [
+   "Plan used so far",
+   "Next 30 days",
+   "Milestones"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add milestone"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--settings.html",
+  "title": "Settings",
+  "purpose": "Projects",
+  "route": "/projects/workflow",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Approval stages",
+   "Health rules"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--site.html",
+  "title": "Site & Quality",
+  "purpose": "Projects · what happens on site: daily logs, snags, questions to the designer and inspections, with photos from the phone",
+  "route": "/projects/site",
+  "kpis": [
+   "Open snags",
+   "Questions overdue",
+   "Days logged · Dec",
+   "Inspections passed",
+   "Safety issues open",
+   "Average fix time"
+  ],
+  "tabs": [
+   "All",
+   "Daily log",
+   "Snag",
+   "Question to designer",
+   "Inspection",
+   "Overdue"
+  ],
+  "filters": [
+   "Project",
+   "Raised by",
+   "Location"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Project",
+   "Raised by",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Today on site · Snoopy Island jetty",
+   "Open snags by project",
+   "Site records"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add site record"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--tasks.html",
+  "title": "Tasks",
+  "purpose": "Projects · all tasks with who, when and what they wait for. \"My tasks\" and Board are views of the same list",
+  "route": "/projects/tasks",
+  "kpis": [
+   "Open tasks",
+   "Due this week",
+   "Overdue",
+   "Blocked",
+   "Hours logged this week",
+   "Done this month"
+  ],
+  "tabs": [
+   "All",
+   "My tasks",
+   "To do",
+   "In progress",
+   "In review",
+   "Blocked",
+   "Done"
+  ],
+  "filters": [
+   "Project",
+   "Assignee",
+   "Due"
+  ],
+  "columns": [
+   "Task",
+   "Project",
+   "Assignee",
+   "Due",
+   "Progress",
+   "Status"
+  ],
+  "panels": [
+   "Tasks"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New task"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects--workspace.html",
+  "title": "Project Workspace",
+  "purpose": "Projects · Snoopy Island jetty (PRJ-0412) · everything about one project on one page: plan, money, team, files",
+  "route": "/projects/workspace",
+  "kpis": [
+   "Progress",
+   "Planned value (PV)",
+   "Earned value (EV)",
+   "Actual cost (AC)",
+   "Forecast at finish",
+   "Finish date"
+  ],
+  "tabs": [
+   "All",
+   "M1 Design",
+   "M2 Permits",
+   "M3 Structure",
+   "M4 Services",
+   "M5 Handover"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Deliverable",
+   "Milestone",
+   "Owner",
+   "Due",
+   "Progress",
+   "Status"
+  ],
+  "panels": [
+   "Milestones",
+   "Critical path",
+   "Team and files",
+   "Deliverables"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add deliverable"
+  ]
+ },
+ {
+  "dept": "06-Projects",
+  "file": "06-Projects.html",
+  "title": "Project portfolio",
+  "purpose": "Timeline, delivery and budget for 18 active projects",
+  "route": "/projects",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Project timeline",
+   "Tasks planned vs done",
+   "Next milestones",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--approvals.html",
+  "title": "My Approvals",
+  "purpose": "Assets · everything in Assets waiting for your decision — life-safety first",
+  "route": "/assets/approvals",
+  "kpis": [
+   "Waiting on me",
+   "Life-safety",
+   "Repairs over AED 5,000",
+   "Transfers between sites",
+   "Decided this week",
+   "Returned for more info"
+  ],
+  "tabs": [
+   "All",
+   "Waiting",
+   "Approved",
+   "Returned",
+   "Rejected"
+  ],
+  "filters": [
+   "Type",
+   "From"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Type",
+   "From",
+   "Value",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting for my decision"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--disposal.html",
+  "title": "Disposal",
+  "purpose": "Assets · retire assets that are worn out, lost or no longer needed — approved by the Assets manager with photo proof",
+  "route": "/assets/disposal",
+  "kpis": [
+   "Waiting my approval",
+   "Disposed this year",
+   "Recovered by sale",
+   "Suggested to replace",
+   "Photo proof",
+   "Days to close"
+  ],
+  "tabs": [
+   "All",
+   "Requested",
+   "Approved",
+   "Disposed",
+   "Rejected"
+  ],
+  "filters": [
+   "Reason",
+   "Method"
+  ],
+  "columns": [
+   "Asset",
+   "Tag",
+   "Reason",
+   "Method",
+   "Health",
+   "Requested by",
+   "Sale value",
+   "Status"
+  ],
+  "panels": [
+   "Disposal requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request disposal"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--inspections.html",
+  "title": "Inspections",
+  "purpose": "Assets · checklist on the phone, a photo for every item; a fail quarantines the asset and opens a work order",
+  "route": "/assets/inspections",
+  "kpis": [
+   "Due this week",
+   "Passed first time",
+   "Failed this month",
+   "Overdue",
+   "Photo proof",
+   "Average time"
+  ],
+  "tabs": [
+   "All",
+   "Scheduled",
+   "Overdue",
+   "Failed",
+   "Passed"
+  ],
+  "filters": [
+   "Checklist",
+   "Inspector"
+  ],
+  "columns": [
+   "Asset",
+   "Inspection",
+   "Checklist",
+   "Inspector",
+   "Date",
+   "Result",
+   "Next",
+   "Status"
+  ],
+  "panels": [
+   "Checklist templates",
+   "Pass rate by checklist · last 90 days",
+   "Inspections"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Start inspection"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--maintenance.html",
+  "title": "Maintenance Plans",
+  "purpose": "Assets · planned care by date, engine hours, km or number of uses — work orders are made automatically",
+  "route": "/assets/maintenance",
+  "kpis": [
+   "Done on time",
+   "Due in 7 days",
+   "Overdue",
+   "Plans running",
+   "Made automatically",
+   "Planned vs repair"
+  ],
+  "tabs": [
+   "All",
+   "Due soon",
+   "Overdue",
+   "On track",
+   "Paused"
+  ],
+  "filters": [
+   "Applies to",
+   "Assigned to"
+  ],
+  "columns": [
+   "Plan",
+   "Ref",
+   "Applies to",
+   "Trigger",
+   "Last done",
+   "Next due",
+   "Assigned to",
+   "Status"
+  ],
+  "panels": [
+   "Due in the next 14 days",
+   "Plans by trigger",
+   "Maintenance plans"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New plan"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--register.html",
+  "title": "All Assets",
+  "purpose": "Assets · every asset with health, use and service — life-safety gear and fleet included",
+  "route": "/assets/assets",
+  "kpis": [
+   "Purchase value",
+   "Average health",
+   "Safety gear ready",
+   "Fleet available",
+   "Not scanned in 90 days",
+   "Replace soon"
+  ],
+  "tabs": [
+   "All",
+   "In service",
+   "Issued",
+   "Under repair",
+   "Quarantined",
+   "In storage"
+  ],
+  "filters": [
+   "Category",
+   "Location",
+   "Custodian"
+  ],
+  "columns": [
+   "Asset",
+   "Tag",
+   "Category",
+   "Location",
+   "Custodian",
+   "Health",
+   "Use or meter",
+   "Next service",
+   "Status"
+  ],
+  "panels": [
+   "Life-safety gear · use limits",
+   "Boats and vehicles · next service",
+   "Asset register"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Register asset"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--reports.html",
+  "title": "Reports & Insights",
+  "purpose": "Assets · how reliable, available and costly the assets are — and what to repair or replace",
+  "route": "/assets/reports",
+  "kpis": [
+   "Time between failures",
+   "Time to fix",
+   "Available",
+   "Utilisation",
+   "Care cost per asset",
+   "Replace, not repair"
+  ],
+  "tabs": [
+   "All",
+   "Ready",
+   "Scheduled"
+  ],
+  "filters": [
+   "Schedule",
+   "Format"
+  ],
+  "columns": [
+   "Report",
+   "Shows",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Format",
+   "Status"
+  ],
+  "panels": [
+   "Care cost by category · 2026",
+   "Repair or replace",
+   "Utilisation by type",
+   "Standard reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--requests.html",
+  "title": "Requests & Check-out",
+  "purpose": "Assets · borrow, issue and return equipment — trip kits, clash check and QR handover",
+  "route": "/assets/requests",
+  "kpis": [
+   "Waiting approval",
+   "Out now",
+   "Overdue returns",
+   "Booking clashes",
+   "Returned damaged",
+   "Returned on time"
+  ],
+  "tabs": [
+   "All",
+   "Submitted",
+   "Approved",
+   "Issued",
+   "Overdue",
+   "Returned"
+  ],
+  "filters": [
+   "Requested by",
+   "Trip or event"
+  ],
+  "columns": [
+   "Request",
+   "Reference",
+   "Requested by",
+   "Trip or event",
+   "Needed",
+   "Return by",
+   "Clash check",
+   "Status"
+  ],
+  "panels": [
+   "Trip kits",
+   "Overdue returns",
+   "Equipment requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request equipment"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--stock-count.html",
+  "title": "Stock Count & Tags",
+  "purpose": "Assets · scan every asset once a year; find what is missing or in the wrong place, and keep QR tags in good shape",
+  "route": "/assets/stock-count",
+  "kpis": [
+   "Counted",
+   "Missing",
+   "Wrong place",
+   "No tag",
+   "Tag damaged",
+   "Sites finished"
+  ],
+  "tabs": [
+   "All",
+   "Missing",
+   "Wrong place",
+   "No tag",
+   "Found"
+  ],
+  "filters": [
+   "Should be at",
+   "Counted by"
+  ],
+  "columns": [
+   "Asset",
+   "Tag",
+   "Should be at",
+   "Found at",
+   "Last seen",
+   "Counted by",
+   "Value",
+   "Status"
+  ],
+  "panels": [
+   "Count progress by site",
+   "Counters today",
+   "Not found, wrong place or untagged"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Start count"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--warranties.html",
+  "title": "Warranties & Contracts",
+  "purpose": "Assets · warranties, service contracts and the providers behind them — never pay for a repair that is covered",
+  "route": "/assets/warranties",
+  "kpis": [
+   "Under warranty",
+   "Ending in 60 days",
+   "Saved by claims",
+   "Open claims",
+   "Missed claims",
+   "Contracts renewing"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Ending soon",
+   "Expired"
+  ],
+  "filters": [
+   "Type",
+   "Provider"
+  ],
+  "columns": [
+   "Asset or group",
+   "Provider",
+   "Ref",
+   "Type",
+   "Coverage",
+   "Ends",
+   "Claims",
+   "Status"
+  ],
+  "panels": [
+   "Open claims",
+   "Service providers · SLA score",
+   "Warranties and contracts"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add warranty or contract"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets--work-orders.html",
+  "title": "Faults & Work Orders",
+  "purpose": "Assets · anyone reports a fault by scanning the QR; the team turns it into a work order and tracks downtime",
+  "route": "/assets/work-orders",
+  "kpis": [
+   "New fault reports",
+   "Open work orders",
+   "Time to fix",
+   "Downtime this month",
+   "Waiting for parts",
+   "Repeat faults"
+  ],
+  "tabs": [
+   "All",
+   "Fault reported",
+   "Open",
+   "Waiting for parts",
+   "In progress",
+   "Done"
+  ],
+  "filters": [
+   "Priority",
+   "Assigned to",
+   "Asset"
+  ],
+  "columns": [
+   "Job",
+   "Work order",
+   "Asset",
+   "Priority",
+   "Assigned to",
+   "Downtime",
+   "Warranty",
+   "Status"
+  ],
+  "panels": [
+   "Repeat faults · last 30 days",
+   "Downtime by category · November",
+   "Faults and work orders"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Raise work order"
+  ]
+ },
+ {
+  "dept": "07-Assets",
+  "file": "07-Assets.html",
+  "title": "Assets management",
+  "purpose": "Asset lifecycle, maintenance and warranties",
+  "route": "",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Date",
+   "Activity",
+   "Tag",
+   "Asset",
+   "Location",
+   "Status"
+  ],
+  "panels": [
+   "Quick actions",
+   "Inventory by category",
+   "Utilisation trend",
+   "Maintenance schedule",
+   "Asset status",
+   "Recent asset activity",
+   "Upcoming deadlines",
+   "Safety gear readiness"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--assets.html",
+  "title": "Devices & Licences",
+  "purpose": "IT · devices found on the network, who has them, patches, warranty, and software licences used vs bought",
+  "route": "/it/assets",
+  "kpis": [
+   "Devices",
+   "Patched",
+   "Warranty ended",
+   "Missing devices",
+   "Licences used",
+   "Licence renewals · 90 days"
+  ],
+  "tabs": [
+   "All",
+   "Laptop",
+   "Server",
+   "Network",
+   "Licence",
+   "Not patched",
+   "Missing"
+  ],
+  "filters": [
+   "Type",
+   "Site"
+  ],
+  "columns": [
+   "Item",
+   "Tag",
+   "Type",
+   "User / site",
+   "Patched",
+   "Warranty / renewal",
+   "Seen",
+   "Status"
+  ],
+  "panels": [
+   "Licences used vs bought",
+   "Devices by age",
+   "Devices and licences"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add device"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--changes.html",
+  "title": "Changes & Releases",
+  "purpose": "IT · planned changes with risk, rollback plan and what they affect. Changes are blocked during busy dates (events, payroll, month end)",
+  "route": "/it/changes",
+  "kpis": [
+   "Scheduled · 30 days",
+   "Waiting CAB",
+   "Success rate · 2026",
+   "Rolled back",
+   "Emergency changes",
+   "Blackout dates"
+  ],
+  "tabs": [
+   "All",
+   "Waiting CAB",
+   "Scheduled",
+   "Done",
+   "Failed"
+  ],
+  "filters": [
+   "System",
+   "Risk",
+   "Owner"
+  ],
+  "columns": [
+   "Change",
+   "Ref",
+   "System",
+   "Risk",
+   "Window",
+   "Owner",
+   "Status"
+  ],
+  "panels": [
+   "Change calendar · next 30 days",
+   "Changes"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New change"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--knowledge.html",
+  "title": "Knowledge Base",
+  "purpose": "IT · short how-to articles. The help desk links them to tickets and staff see them before they log a ticket",
+  "route": "/it/knowledge",
+  "kpis": [
+   "Published articles",
+   "Views · 30 days",
+   "Solved without a ticket",
+   "Helpful rating",
+   "Out of date",
+   "Made from tickets"
+  ],
+  "tabs": [
+   "All",
+   "Published",
+   "In review",
+   "Out of date"
+  ],
+  "filters": [
+   "Category",
+   "For"
+  ],
+  "columns": [
+   "Article",
+   "Ref",
+   "Category",
+   "For",
+   "Views · 30 days",
+   "Helpful",
+   "Updated",
+   "Status"
+  ],
+  "panels": [
+   "Articles"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New article"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--my-budget.html",
+  "title": "My Budget",
+  "purpose": "IT · approved budget, commitments and spend for 2026",
+  "route": "/it/budget",
+  "kpis": [
+   "Approved",
+   "Committed",
+   "Spent",
+   "Available",
+   "Transfers pending",
+   "Lines over budget"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Near limit",
+   "Over budget"
+  ],
+  "filters": [
+   "Status",
+   "Owner"
+  ],
+  "columns": [
+   "Budget line",
+   "Category",
+   "Approved",
+   "Committed",
+   "Spent",
+   "Used",
+   "Status"
+  ],
+  "panels": [
+   "My Budget"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request budget transfer"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--problems.html",
+  "title": "Problems",
+  "purpose": "IT · the cause behind repeated tickets. A known error has a workaround the help desk can use until the fix",
+  "route": "/it/problems",
+  "kpis": [
+   "Open problems",
+   "Known errors",
+   "Solved · 2026",
+   "Repeat tickets · 30 days",
+   "Average to root cause",
+   "Fixes planned"
+  ],
+  "tabs": [
+   "All",
+   "Investigating",
+   "Known error",
+   "Fix planned",
+   "Solved"
+  ],
+  "filters": [
+   "System",
+   "Owner"
+  ],
+  "columns": [
+   "Problem",
+   "Ref",
+   "System",
+   "Linked tickets",
+   "Owner",
+   "Root cause",
+   "Status"
+  ],
+  "panels": [
+   "Tickets per cause · 90 days",
+   "Problems"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New problem"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--projects.html",
+  "title": "IT Projects",
+  "purpose": "IT · technology projects. Big ones are also tracked in the Projects department",
+  "route": "/it/projects",
+  "kpis": [
+   "Active",
+   "At risk",
+   "Budget",
+   "Done · 2026",
+   "Next milestone",
+   "IT staff on projects"
+  ],
+  "tabs": [
+   "All",
+   "Planning",
+   "In progress",
+   "At risk",
+   "Done"
+  ],
+  "filters": [
+   "Lead"
+  ],
+  "columns": [
+   "Project",
+   "Code",
+   "Lead",
+   "Progress",
+   "Due",
+   "Budget",
+   "Status"
+  ],
+  "panels": [
+   "IT projects"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New IT project"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--reports.html",
+  "title": "Reports",
+  "purpose": "IT · service reports, on-call rota and alerts sent to the IT team",
+  "route": "/it/reports",
+  "kpis": [
+   "Tickets resolved · Nov",
+   "SLA met · Nov",
+   "Average fix time",
+   "On call now",
+   "Alerts today",
+   "Scheduled reports"
+  ],
+  "tabs": [
+   "All",
+   "Service",
+   "Assets",
+   "Security",
+   "Audit"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Status"
+  ],
+  "panels": [
+   "Tickets opened vs resolved",
+   "On-call rota",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--requests.html",
+  "title": "Requests & Catalogue",
+  "purpose": "IT · ask for something from the catalogue: access, software, hardware, new starters and leavers. Each item has its own approvals and checklist",
+  "route": "/it/requests",
+  "kpis": [
+   "Open requests",
+   "Waiting approval",
+   "Done on time",
+   "Leavers this month",
+   "Catalogue items",
+   "Average time"
+  ],
+  "tabs": [
+   "All",
+   "Waiting for me",
+   "Waiting approval",
+   "Being done",
+   "Done",
+   "Rejected"
+  ],
+  "filters": [
+   "Item",
+   "For"
+  ],
+  "columns": [
+   "Request",
+   "For",
+   "Item",
+   "Approval",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Most asked from the catalogue",
+   "New starter and leaver",
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--security.html",
+  "title": "Security & Compliance",
+  "purpose": "IT · access reviews, vulnerabilities, backups with restore tests, security incidents and policies, mapped to the UAE Information Assurance Standard",
+  "route": "/it/security",
+  "kpis": [
+   "MFA on",
+   "Access review",
+   "Backups OK · 30 days",
+   "High vulnerabilities",
+   "Phishing test click rate",
+   "Leaver accounts open"
+  ],
+  "tabs": [
+   "All",
+   "Access review",
+   "Vulnerability",
+   "Backup",
+   "Incident",
+   "Policy",
+   "Overdue"
+  ],
+  "filters": [
+   "Area",
+   "Severity",
+   "Owner"
+  ],
+  "columns": [
+   "Item",
+   "Ref",
+   "Area",
+   "Severity",
+   "Owner",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Compliance checks",
+   "Backups · last 5 nights",
+   "Security items"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Log security item"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--services.html",
+  "title": "Services & Status",
+  "purpose": "IT · the services people use, their uptime, what each depends on, SSL expiry and integrations. A status page shows the same to staff",
+  "route": "/it/digital",
+  "kpis": [
+   "Services",
+   "Average uptime",
+   "Incidents · 30 days",
+   "SSL expiring · 60 days",
+   "Integration errors today",
+   "Monitored items"
+  ],
+  "tabs": [
+   "All",
+   "Working",
+   "Slow",
+   "Down",
+   "Maintenance"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Service",
+   "Owner",
+   "Uptime · 30 days",
+   "Users",
+   "Depends on",
+   "Last incident",
+   "Status"
+  ],
+  "panels": [
+   "Uptime · 30 days",
+   "If SRV-04 stops, these stop too",
+   "Services"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add service"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--settings.html",
+  "title": "Settings",
+  "purpose": "IT",
+  "route": "/it/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "SLA",
+   "Routing"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT--tickets.html",
+  "title": "Tickets",
+  "purpose": "IT · every fault with an SLA timer, the asset it affects, a suggested help article and the problem it may belong to",
+  "route": "/it/tickets",
+  "kpis": [
+   "Open tickets",
+   "SLA met · 30 days",
+   "SLA breached now",
+   "First response",
+   "Solved first time",
+   "Requester rating"
+  ],
+  "tabs": [
+   "All",
+   "Mine",
+   "New",
+   "In progress",
+   "Waiting",
+   "Resolved"
+  ],
+  "filters": [
+   "Category",
+   "Priority",
+   "Assignee"
+  ],
+  "columns": [
+   "Issue",
+   "Ticket",
+   "Category",
+   "Priority",
+   "Assignee",
+   "SLA left",
+   "Status"
+  ],
+  "panels": [
+   "Tickets"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New ticket"
+  ]
+ },
+ {
+  "dept": "08-IT",
+  "file": "08-IT.html",
+  "title": "IT operations",
+  "purpose": "Service health, tickets and security",
+  "route": "/it",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Ticket",
+   "Subject",
+   "Priority",
+   "SLA left"
+  ],
+  "panels": [
+   "Tickets opened vs resolved",
+   "SLA met",
+   "Open tickets by category",
+   "Security",
+   "Open tickets",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--approvals.html",
+  "title": "Approvals",
+  "purpose": "Marketing · campaigns, posts, media, spend and event proposals waiting for a decision",
+  "route": "/marketing/approvals",
+  "kpis": [
+   "Waiting for me",
+   "With Finance",
+   "Approved this month",
+   "Returned",
+   "Average time",
+   "Value waiting"
+  ],
+  "tabs": [
+   "Waiting for me",
+   "With Finance",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Type",
+   "Amount"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Requested by",
+   "Amount",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--audiences.html",
+  "title": "Audiences & Consent",
+  "purpose": "Marketing · saved groups of guests and contacts that campaigns send to, and who has agreed to hear from us",
+  "route": "/marketing/audiences",
+  "kpis": [
+   "Contacts",
+   "Can email",
+   "Unsubscribed · 30 days",
+   "Live audiences",
+   "Without proof of consent",
+   "Arabic speakers"
+  ],
+  "tabs": [
+   "All",
+   "Live",
+   "Draft",
+   "Needs review"
+  ],
+  "filters": [
+   "Owner",
+   "Language"
+  ],
+  "columns": [
+   "Audience",
+   "Built from",
+   "People",
+   "Can email",
+   "Language",
+   "Last used",
+   "Owner",
+   "Status"
+  ],
+  "panels": [
+   "Audiences"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New audience"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--campaigns.html",
+  "title": "Campaigns",
+  "purpose": "Marketing · every campaign with its goal, money, leads and real bookings, and which channel brought them",
+  "route": "/marketing/campaigns",
+  "kpis": [
+   "Live campaigns",
+   "Bookings from campaigns",
+   "Cost per booking",
+   "Return on spend",
+   "Leads",
+   "Budget used"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "In approval",
+   "Live",
+   "Completed",
+   "Bookings",
+   "Awareness"
+  ],
+  "filters": [
+   "Goal",
+   "Owner",
+   "Channel"
+  ],
+  "columns": [
+   "Campaign",
+   "Code",
+   "Goal",
+   "Owner",
+   "Dates",
+   "Budget used",
+   "Leads",
+   "Bookings",
+   "Status"
+  ],
+  "panels": [
+   "Bookings by channel · 30 days",
+   "Goal reached",
+   "Campaigns"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New campaign"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--content.html",
+  "title": "Content & Social",
+  "purpose": "Marketing · every post, email and web item on one calendar, from idea to published, in English and Arabic",
+  "route": "/marketing/social",
+  "kpis": [
+   "Scheduled · 7 days",
+   "Needs approval",
+   "Reach · 30 days",
+   "Engagement",
+   "Followers",
+   "Arabic and English"
+  ],
+  "tabs": [
+   "All",
+   "Idea",
+   "Drafting",
+   "Needs approval",
+   "Scheduled",
+   "Published"
+  ],
+  "filters": [
+   "Channel",
+   "Campaign",
+   "Owner"
+  ],
+  "columns": [
+   "Post",
+   "Channel",
+   "Campaign",
+   "Publish",
+   "Languages",
+   "Owner",
+   "Reach",
+   "Status"
+  ],
+  "panels": [
+   "This week",
+   "Posts"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New post"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--inbox.html",
+  "title": "Inbox & Reviews",
+  "purpose": "Marketing · messages, comments and reviews from every channel in one place. Complaints go to the team that can fix them",
+  "route": "/marketing/inbox",
+  "kpis": [
+   "New messages",
+   "First reply time",
+   "Google rating",
+   "TripAdvisor rating",
+   "Negative reviews answered",
+   "Feeling · 30 days"
+  ],
+  "tabs": [
+   "All",
+   "New",
+   "Negative",
+   "Question",
+   "Positive",
+   "Replied"
+  ],
+  "filters": [
+   "Source",
+   "Assigned"
+  ],
+  "columns": [
+   "Message",
+   "Source",
+   "From",
+   "Rating",
+   "Feeling",
+   "Waiting",
+   "Assigned",
+   "Status"
+  ],
+  "panels": [
+   "What reviews talk about · 30 days",
+   "Reviews answered",
+   "Messages"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Log message"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--leads.html",
+  "title": "Leads & Groups",
+  "purpose": "Marketing · group, school, corporate and hotel partner enquiries from first contact to booking",
+  "route": "/marketing/leads",
+  "kpis": [
+   "Open leads",
+   "Quotes waiting",
+   "Won · 2026",
+   "Hot leads",
+   "Average group",
+   "Reply within a day"
+  ],
+  "tabs": [
+   "All",
+   "Hot",
+   "New",
+   "Contacted",
+   "Quote sent",
+   "Won",
+   "Lost",
+   "School",
+   "Corporate"
+  ],
+  "filters": [
+   "Type",
+   "Owner",
+   "Score"
+  ],
+  "columns": [
+   "Lead",
+   "Type",
+   "Score",
+   "Interest",
+   "People",
+   "Value",
+   "Owner",
+   "Next step",
+   "Status"
+  ],
+  "panels": [
+   "Leads"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New lead"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--media.html",
+  "title": "Media & Brand",
+  "purpose": "Marketing · approved photos, videos and the brand kit, with who owns them and when the right to use them ends",
+  "route": "/marketing/gallery",
+  "kpis": [
+   "Approved assets",
+   "Waiting approval",
+   "Rights ending · 60 days",
+   "Expired but used",
+   "Guest photos with permission",
+   "Downloads · 30 days"
+  ],
+  "tabs": [
+   "All",
+   "Photo",
+   "Video",
+   "Brand",
+   "Rights expiring",
+   "Expired"
+  ],
+  "filters": [
+   "Place",
+   "Type"
+  ],
+  "columns": [
+   "Asset",
+   "Type",
+   "Place",
+   "By",
+   "Rights",
+   "Rights end",
+   "Used in",
+   "Status"
+  ],
+  "panels": [
+   "Media"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Upload media"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--partners.html",
+  "title": "Partners & Influencers",
+  "purpose": "Marketing · agencies, media, printers and influencers, with what each job brought in",
+  "route": "/marketing/vendors",
+  "kpis": [
+   "Partners",
+   "Contracts ending · 30 days",
+   "Influencer bookings · 2026",
+   "Cost per influencer booking",
+   "Average rating",
+   "Under review"
+  ],
+  "tabs": [
+   "All",
+   "Agency",
+   "Influencer",
+   "Media",
+   "Printer",
+   "Contract ending"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Partner",
+   "Kind",
+   "Service",
+   "Followers",
+   "Last job",
+   "Results",
+   "Rating",
+   "Status"
+  ],
+  "panels": [
+   "Partners"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add partner"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--reports.html",
+  "title": "Reports",
+  "purpose": "Marketing · results reports and the monthly visitor survey",
+  "route": "/marketing/reports",
+  "kpis": [
+   "Bookings from marketing · 2026",
+   "Return on spend",
+   "Would recommend (NPS)",
+   "Google rating",
+   "Followers",
+   "Scheduled reports"
+  ],
+  "tabs": [
+   "All",
+   "Campaigns",
+   "Guests",
+   "Money",
+   "Audit"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Status"
+  ],
+  "panels": [
+   "Bookings from marketing per month",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--requests.html",
+  "title": "Marketing Requests",
+  "purpose": "Marketing · design, photo, video and press work for other departments, with versions and feedback in one thread",
+  "route": "/marketing/requests",
+  "kpis": [
+   "Open requests",
+   "Due this week",
+   "Waiting for feedback",
+   "Done on time",
+   "Versions per job",
+   "Team load"
+  ],
+  "tabs": [
+   "All",
+   "Submitted",
+   "In progress",
+   "Waiting for feedback",
+   "Done"
+  ],
+  "filters": [
+   "From",
+   "Type",
+   "Designer"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "From",
+   "Type",
+   "Needed by",
+   "Designer",
+   "Version",
+   "Status"
+  ],
+  "panels": [
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New marketing request"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--settings.html",
+  "title": "Settings",
+  "purpose": "Marketing",
+  "route": "/marketing/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Brand",
+   "Approvals"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing--spend.html",
+  "title": "Spend & Budget",
+  "purpose": "Marketing · budget lines and every media buy and production cost, linked to its campaign",
+  "route": "/marketing/expenses",
+  "kpis": [
+   "Budget 2026",
+   "Spent",
+   "Committed",
+   "Reserved",
+   "Free to use",
+   "Lines near limit"
+  ],
+  "tabs": [
+   "All",
+   "Reserved",
+   "Submitted",
+   "Approved",
+   "LPO issued",
+   "Paid"
+  ],
+  "filters": [
+   "Campaign",
+   "Budget line"
+  ],
+  "columns": [
+   "Item",
+   "Ref",
+   "Campaign",
+   "Budget line",
+   "Supplier",
+   "Amount",
+   "Status"
+  ],
+  "panels": [
+   "Budget lines",
+   "Spend"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Record expense"
+  ]
+ },
+ {
+  "dept": "09-Marketing",
+  "file": "09-Marketing.html",
+  "title": "Marketing dashboard",
+  "purpose": "Campaign performance, leads and return on spend",
+  "route": "/marketing",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Channel",
+   "Reach",
+   "Leads",
+   "Conv."
+  ],
+  "panels": [
+   "Quick actions",
+   "Conversion analytics",
+   "Channel performance",
+   "Campaign activity",
+   "Budget by campaign",
+   "Content pipeline",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--all-events.html",
+  "title": "All Events",
+  "purpose": "Events · every event from proposal to post-event report, with registrations, budget and approval in one list",
+  "route": "/events/all",
+  "kpis": [
+   "Upcoming events",
+   "Registrations",
+   "Waiting approval",
+   "Budget used",
+   "Permits missing",
+   "Satisfaction"
+  ],
+  "tabs": [
+   "All",
+   "Proposal",
+   "In approval",
+   "Approved",
+   "Live",
+   "Completed",
+   "Cancelled"
+  ],
+  "filters": [
+   "Type",
+   "Venue",
+   "Lead"
+  ],
+  "columns": [
+   "Event",
+   "Code",
+   "Type",
+   "Venue",
+   "Date",
+   "Registered",
+   "Budget used",
+   "Lead",
+   "Status"
+  ],
+  "panels": [
+   "Next 45 days",
+   "Events by type · 2026",
+   "Events"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New event"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--approvals.html",
+  "title": "My Approvals",
+  "purpose": "Events · everything waiting for your decision, in the order the chain runs: Marketing Manager, Finance Manager, Main Manager",
+  "route": "/events/approvals",
+  "kpis": [
+   "Waiting on me",
+   "Blocking a task",
+   "Value waiting",
+   "Events to approve",
+   "Decided this week",
+   "Returned"
+  ],
+  "tabs": [
+   "All",
+   "Waiting",
+   "Approved",
+   "Returned",
+   "Rejected"
+  ],
+  "filters": [
+   "Type",
+   "Event"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Type",
+   "Event",
+   "From",
+   "Amount",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting for my decision"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--budget.html",
+  "title": "Budget & Sponsors",
+  "purpose": "Events · budget against committed and actual spend for every event, plus sponsor and ticket income",
+  "route": "/events/budget",
+  "kpis": [
+   "Total budget",
+   "Spent so far",
+   "Forecast over",
+   "Sponsor income",
+   "Ticket income",
+   "Cost per person"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Watch",
+   "Over budget",
+   "Closed"
+  ],
+  "filters": [
+   "Event"
+  ],
+  "columns": [
+   "Event",
+   "Budget",
+   "Committed",
+   "Spent",
+   "Sponsors",
+   "Tickets",
+   "Used",
+   "Forecast",
+   "Status"
+  ],
+  "panels": [
+   "Sponsor deliverables",
+   "Budget vs spend · top events",
+   "Budget by event"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request budget"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--registrations.html",
+  "title": "Registrations & Check-in",
+  "purpose": "Events · tickets, waitlist, waivers and QR check-in for every event",
+  "route": "/events/registrations",
+  "kpis": [
+   "Registered",
+   "Waitlist",
+   "Checked in today",
+   "No-show rate",
+   "Unpaid",
+   "Waivers missing"
+  ],
+  "tabs": [
+   "All",
+   "Registered",
+   "Waitlist",
+   "Checked in",
+   "No-show",
+   "Cancelled"
+  ],
+  "filters": [
+   "Event",
+   "Ticket"
+  ],
+  "columns": [
+   "Attendee",
+   "Ticket no.",
+   "Event",
+   "Ticket",
+   "People",
+   "Paid",
+   "Registered",
+   "Status"
+  ],
+  "panels": [
+   "Capacity by event",
+   "Registrations per week · Winter Camp",
+   "Ticket types · Snoopy Fun Day",
+   "Time slots · Snoopy Fun Day",
+   "Attendees"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add registration"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--reports.html",
+  "title": "Reports & Feedback",
+  "purpose": "Events · post-event reports, feedback and results across all events",
+  "route": "/events/reports",
+  "kpis": [
+   "Satisfaction",
+   "Would come again",
+   "Feedback reply rate",
+   "Events this year",
+   "Cost per person",
+   "Reports on time"
+  ],
+  "tabs": [
+   "All",
+   "Ready",
+   "Collecting",
+   "Scheduled"
+  ],
+  "filters": [
+   "Event",
+   "Format"
+  ],
+  "columns": [
+   "Report",
+   "Event",
+   "Owner",
+   "Last run",
+   "Replies",
+   "Format",
+   "Status"
+  ],
+  "panels": [
+   "Satisfaction by event · 2026",
+   "What people asked for",
+   "People by event type · 2026",
+   "Reports and surveys"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New survey"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--requests.html",
+  "title": "Event Requests",
+  "purpose": "Events · ideas and proposals from any department; approved ones become events with one click",
+  "route": "/events/requests",
+  "kpis": [
+   "New proposals",
+   "Under review",
+   "Approved this year",
+   "Average decision",
+   "Estimated cost waiting",
+   "From other departments"
+  ],
+  "tabs": [
+   "All",
+   "Submitted",
+   "Under review",
+   "Approved",
+   "Returned",
+   "Rejected"
+  ],
+  "filters": [
+   "Department",
+   "From"
+  ],
+  "columns": [
+   "Proposal",
+   "Reference",
+   "From",
+   "Department",
+   "Proposed date",
+   "People",
+   "Estimated cost",
+   "Status"
+  ],
+  "panels": [
+   "Event proposals"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New proposal"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--safety.html",
+  "title": "Safety, Permits & Risk",
+  "purpose": "Events · permits and licences with authority lead times, risk register and safety plans in one place",
+  "route": "/events/safety",
+  "kpis": [
+   "Permits approved",
+   "Late to apply",
+   "Open risks",
+   "Incidents · 2026",
+   "Safety briefings done",
+   "Waiting authority"
+  ],
+  "tabs": [
+   "All",
+   "Not started",
+   "Waiting authority",
+   "Approved",
+   "Open risk",
+   "Controlled"
+  ],
+  "filters": [
+   "Type",
+   "Event"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Event",
+   "Authority or owner",
+   "Risk score",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Authority lead times",
+   "Risks by level",
+   "Permits and risks"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add permit or risk"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--settings.html",
+  "title": "Settings",
+  "purpose": "Events",
+  "route": "/events/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Workflow",
+   "Registration"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--vendors.html",
+  "title": "Vendors & Purchasing",
+  "purpose": "Events · quotes, one LPO per purchase, invoice and payment — and how each vendor performed",
+  "route": "/events/vendors",
+  "kpis": [
+   "Open purchases",
+   "Waiting approval",
+   "3-quote rule met",
+   "Invoices to settle",
+   "Saved by quotes",
+   "Vendors rated"
+  ],
+  "tabs": [
+   "All",
+   "Quotes requested",
+   "Waiting approval",
+   "LPO issued",
+   "Invoiced",
+   "Settled"
+  ],
+  "filters": [
+   "Event",
+   "Vendor"
+  ],
+  "columns": [
+   "Item",
+   "Reference",
+   "Event",
+   "Vendor",
+   "Quotes",
+   "Amount",
+   "Stage",
+   "Status"
+  ],
+  "panels": [
+   "Top vendors · rating after events",
+   "Exhibitor booths · Heritage Night",
+   "Spend by service · 2026",
+   "Purchases"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New purchase request"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--venues.html",
+  "title": "Venues & Bookings",
+  "purpose": "Events · places we hold events, their capacity and bookings — double bookings are blocked",
+  "route": "/events/venues",
+  "kpis": [
+   "Venues",
+   "Booked next 30 days",
+   "Waiting owner reply",
+   "Clashes stopped",
+   "Venue cost next 60 days",
+   "Most used"
+  ],
+  "tabs": [
+   "All",
+   "Available",
+   "Booked",
+   "Requested",
+   "Closed"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Venue",
+   "Owner",
+   "Capacity",
+   "Facilities",
+   "Next booking",
+   "Booked days · 90",
+   "Status"
+  ],
+  "panels": [
+   "Venues"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Book a venue"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events--workspace.html",
+  "title": "Event Workspace",
+  "purpose": "Winter Camp 2026 · Al Bidiyah camp · 19–21 Dec 2026 · lead Aisha Al Dhanhani — plan, run sheet, tasks and documents for one event",
+  "route": "/events/workspace",
+  "kpis": [
+   "Days to go",
+   "Registered",
+   "Tasks done",
+   "Budget used",
+   "Permits",
+   "Open risks"
+  ],
+  "tabs": [
+   "All",
+   "To do",
+   "In progress",
+   "Blocked",
+   "Done"
+  ],
+  "filters": [
+   "Area",
+   "Owner"
+  ],
+  "columns": [
+   "Task",
+   "Area",
+   "Owner",
+   "Due",
+   "When on the day",
+   "Depends on",
+   "Status"
+  ],
+  "panels": [
+   "Milestones",
+   "Documents",
+   "Programme · day 1",
+   "Function sheet",
+   "Team on duty",
+   "Run sheet and tasks"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add task"
+  ]
+ },
+ {
+  "dept": "10-Events",
+  "file": "10-Events.html",
+  "title": "Events",
+  "purpose": "Upcoming events, registrations, permits and budget",
+  "route": "/events",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Registrations",
+   "Budget by event",
+   "Today · Winter Camp prep",
+   "Permits",
+   "Attendee satisfaction",
+   "Upcoming deadlines",
+   "Budget snapshot",
+   "Team on duty today"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--approvals.html",
+  "title": "My Approvals",
+  "purpose": "Destinations · fines to confirm, work, overtime, appeals and site reopening waiting for your decision",
+  "route": "/destination/approvals",
+  "kpis": [
+   "Waiting on me",
+   "Fines to confirm",
+   "Value waiting",
+   "Appeals",
+   "Decided this week",
+   "Returned"
+  ],
+  "tabs": [
+   "All",
+   "Waiting",
+   "Approved",
+   "Returned",
+   "Rejected"
+  ],
+  "filters": [
+   "Type",
+   "Site"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Type",
+   "Site",
+   "From",
+   "Amount",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting for my decision"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--budget.html",
+  "title": "Budget & Costs",
+  "purpose": "Destinations · budget lines for the sites against committed and actual spend",
+  "route": "/destination/budget",
+  "kpis": [
+   "Budget 2026",
+   "Spent",
+   "Committed",
+   "Over or near limit",
+   "Cost per visitor",
+   "Fines collected"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Near limit",
+   "Over budget"
+  ],
+  "filters": [
+   "Site"
+  ],
+  "columns": [
+   "Budget line",
+   "Site",
+   "Approved",
+   "Committed",
+   "Spent",
+   "Used",
+   "Forecast",
+   "Status"
+  ],
+  "panels": [
+   "Budget lines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request budget change"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--facilities.html",
+  "title": "Facilities & Stock",
+  "purpose": "Destinations · toilets, shades, fountains and signs on each site, plus the supplies rangers use",
+  "route": "/destination/facilities",
+  "kpis": [
+   "Facilities working",
+   "Out of order",
+   "Low or out of stock",
+   "Orders on the way",
+   "Water used per visitor",
+   "Visitor complaints · facilities"
+  ],
+  "tabs": [
+   "All",
+   "Working",
+   "Needs repair",
+   "Out of order",
+   "Low stock",
+   "Out of stock"
+  ],
+  "filters": [
+   "Kind",
+   "Site"
+  ],
+  "columns": [
+   "Item",
+   "Kind",
+   "Site",
+   "Quantity",
+   "Condition or level",
+   "Next check or reorder",
+   "Status"
+  ],
+  "panels": [
+   "Facilities and supplies"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add item"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--fines.html",
+  "title": "Fines",
+  "purpose": "Destinations · fines issued on site with photo evidence, supervisor confirmation, payment and appeals (sample amounts)",
+  "route": "/destination/fines",
+  "kpis": [
+   "Issued this month",
+   "Waiting confirmation",
+   "Paid",
+   "Appeals open",
+   "Repeat offenders",
+   "Evidence attached"
+  ],
+  "tabs": [
+   "All",
+   "Issued",
+   "Confirmed",
+   "Paid",
+   "Appealed",
+   "Cancelled"
+  ],
+  "filters": [
+   "Site",
+   "Issued by"
+  ],
+  "columns": [
+   "Offence",
+   "Fine no.",
+   "Site",
+   "Issued by",
+   "Offender",
+   "Amount",
+   "Date",
+   "Status"
+  ],
+  "panels": [
+   "Fines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Issue fine"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--incidents.html",
+  "title": "Incidents",
+  "purpose": "Destinations · anything that goes wrong on site, from report to response to investigation",
+  "route": "/destination/incidents",
+  "kpis": [
+   "Open now",
+   "Average response",
+   "This month",
+   "Medical",
+   "Hot spot",
+   "Closed in 7 days"
+  ],
+  "tabs": [
+   "All",
+   "Reported",
+   "Responding",
+   "Investigating",
+   "Closed"
+  ],
+  "filters": [
+   "Site",
+   "Type",
+   "Severity"
+  ],
+  "columns": [
+   "Incident",
+   "Reference",
+   "Site",
+   "Type",
+   "Severity",
+   "Reported by",
+   "Response",
+   "Status"
+  ],
+  "panels": [
+   "Incidents by type · this month",
+   "Repeat places",
+   "Alert rules",
+   "Incidents"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Report incident"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--inspections.html",
+  "title": "Site Inspections",
+  "purpose": "Destinations · checklist on the phone with photos; failed items open a work order and can close a site",
+  "route": "/destination/inspections",
+  "kpis": [
+   "Due this week",
+   "Average score",
+   "Failed",
+   "Overdue",
+   "Actions open",
+   "Photo proof"
+  ],
+  "tabs": [
+   "All",
+   "Scheduled",
+   "Overdue",
+   "Actions needed",
+   "Failed",
+   "Passed"
+  ],
+  "filters": [
+   "Site",
+   "Checklist"
+  ],
+  "columns": [
+   "Site",
+   "Inspection",
+   "Checklist",
+   "Inspector",
+   "Date",
+   "Score",
+   "Findings",
+   "Status"
+  ],
+  "panels": [
+   "Inspections"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Start inspection"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--maintenance.html",
+  "title": "Maintenance & Works",
+  "purpose": "Destinations · repairs, planned care and site improvements, with the contractors doing them",
+  "route": "/destination/maintenance",
+  "kpis": [
+   "Open jobs",
+   "Overdue",
+   "Site closed by work",
+   "Spend this year",
+   "Contracts ending",
+   "Contractor on time"
+  ],
+  "tabs": [
+   "All",
+   "Requested",
+   "Approved",
+   "In progress",
+   "Waiting materials",
+   "Completed"
+  ],
+  "filters": [
+   "Site",
+   "Type",
+   "Contractor"
+  ],
+  "columns": [
+   "Job",
+   "Reference",
+   "Site",
+   "Type",
+   "Contractor",
+   "Due",
+   "Cost",
+   "Status"
+  ],
+  "panels": [
+   "Contractors",
+   "Next 30 days",
+   "Work"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request work"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--rangers.html",
+  "title": "Rangers & Patrols",
+  "purpose": "Destinations · who is on duty where, patrol checkpoints scanned, and a safety check-in every 30 minutes",
+  "route": "/destination/rangers",
+  "kpis": [
+   "On duty now",
+   "Checkpoints scanned",
+   "Missed check-in",
+   "Patrol cover",
+   "First aid expired",
+   "Overtime this month"
+  ],
+  "tabs": [
+   "All",
+   "On patrol",
+   "On duty",
+   "Missed check-in",
+   "Off duty",
+   "On leave"
+  ],
+  "filters": [
+   "Site",
+   "Shift"
+  ],
+  "columns": [
+   "Ranger",
+   "Site",
+   "Shift",
+   "Checked in",
+   "Checkpoints",
+   "Last seen",
+   "Radio",
+   "Status"
+  ],
+  "panels": [
+   "Today on patrol",
+   "Checkpoint cover by site · 7 days",
+   "Observations on patrol · today",
+   "Patrol plan suggestion",
+   "Rangers today"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Plan shift"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--reports.html",
+  "title": "Reports & Visitors",
+  "purpose": "Destinations · visitors, safety, patrols and site condition over time",
+  "route": "/destination/reports",
+  "kpis": [
+   "Visitors this year",
+   "Busiest day",
+   "Incidents per 10K visitors",
+   "Response time",
+   "Days closed",
+   "Visitor rating"
+  ],
+  "tabs": [
+   "All",
+   "Ready",
+   "Scheduled"
+  ],
+  "filters": [
+   "Schedule",
+   "Format"
+  ],
+  "columns": [
+   "Report",
+   "Shows",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Format",
+   "Status"
+  ],
+  "panels": [
+   "Visitors by month · 2026",
+   "Days closed by reason",
+   "What visitors say",
+   "Standard reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--settings.html",
+  "title": "Settings",
+  "purpose": "Destinations",
+  "route": "/destination/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Sites",
+   "Fines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations--sites.html",
+  "title": "Sites & Access",
+  "purpose": "Destinations · every site with live visitors against safe capacity, warnings, closures and documents",
+  "route": "/destination/sites",
+  "kpis": [
+   "Visitors on site now",
+   "Visitors today",
+   "Near capacity",
+   "Sites closed",
+   "Active warnings",
+   "Visitor rating"
+  ],
+  "tabs": [
+   "All",
+   "Open",
+   "Limited access",
+   "Closed"
+  ],
+  "filters": [
+   "Type"
+  ],
+  "columns": [
+   "Site",
+   "Type",
+   "Visitors now",
+   "Today",
+   "Rangers on site",
+   "Warning",
+   "Last inspection",
+   "Status"
+  ],
+  "panels": [
+   "Live visitors against safe capacity",
+   "Visitors by site · last 30 days",
+   "Timed entry · Wadi Wurayah today",
+   "Every limit at Snoopy Island",
+   "Sites"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add warning or closure"
+  ]
+ },
+ {
+  "dept": "11-Destinations",
+  "file": "11-Destinations.html",
+  "title": "Destinations & operations",
+  "purpose": "Sites, rangers, inspections, incidents and fines",
+  "route": "/destination",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Site",
+   "Rangers",
+   "Visitors today",
+   "Last inspection",
+   "Incidents",
+   "Status"
+  ],
+  "panels": [
+   "Visitors",
+   "Incidents & safety",
+   "Sites",
+   "Rangers on duty",
+   "Sites map",
+   "Team on duty today",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--analytics.html",
+  "title": "Analytics",
+  "purpose": "Exploration · mission, safety, route and heritage reports, and the yearly safety review",
+  "route": "/exploration/analytics",
+  "kpis": [
+   "Missions · 2026",
+   "Days in the field",
+   "Incident rate",
+   "Km mapped",
+   "Finds recorded",
+   "Actions closed on time"
+  ],
+  "tabs": [
+   "All",
+   "Missions",
+   "Safety",
+   "Heritage"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Status"
+  ],
+  "panels": [
+   "Missions per month",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--approvals.html",
+  "title": "Approvals",
+  "purpose": "Exploration · mission plans, kit, re-routes and spending waiting for a decision",
+  "route": "/exploration/approvals",
+  "kpis": [
+   "Waiting for me",
+   "With Finance",
+   "Approved this month",
+   "Returned",
+   "Average time",
+   "Value waiting"
+  ],
+  "tabs": [
+   "Waiting for me",
+   "With Finance",
+   "Approved",
+   "Returned"
+  ],
+  "filters": [
+   "Type"
+  ],
+  "columns": [
+   "Item",
+   "Type",
+   "Requested by",
+   "Amount",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--checkins.html",
+  "title": "Check-ins & Tracking",
+  "purpose": "Exploration · where every team in the field is, when they last said they are OK, and what happens if they go quiet",
+  "route": "/exploration/tracking",
+  "kpis": [
+   "Teams in the field",
+   "Overdue now",
+   "Due in 30 min",
+   "Devices charged",
+   "Check-ins on time · 2026",
+   "SOS · 2026"
+  ],
+  "tabs": [
+   "All",
+   "On time",
+   "Due soon",
+   "Overdue",
+   "Back safe"
+  ],
+  "filters": [
+   "Mission",
+   "Device"
+  ],
+  "columns": [
+   "Team",
+   "Mission",
+   "Device",
+   "Last check-in",
+   "Next due",
+   "Last position",
+   "People",
+   "Status"
+  ],
+  "panels": [
+   "Teams"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Log check-in"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--conditions.html",
+  "title": "Route Conditions",
+  "purpose": "Exploration · today's weather, heat and flood risk on every route, and warnings shared with Destinations",
+  "route": "/exploration/warnings",
+  "kpis": [
+   "Routes open",
+   "Caution",
+   "Closed",
+   "Active warnings",
+   "Checked today",
+   "Max today"
+  ],
+  "tabs": [
+   "All",
+   "Open",
+   "Caution",
+   "Closed"
+  ],
+  "filters": [
+   "Route"
+  ],
+  "columns": [
+   "Route",
+   "Weather",
+   "Heat",
+   "Flood risk",
+   "Warning",
+   "Checked",
+   "Status"
+  ],
+  "panels": [
+   "Routes"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Issue warning"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--field.html",
+  "title": "Field Reports & Media",
+  "purpose": "Exploration · debrief after every mission, with findings, photos, drone footage and lessons learned",
+  "route": "/exploration/reports",
+  "kpis": [
+   "Reports waiting review",
+   "Debrief within 7 days",
+   "Photos and video · 2026",
+   "Sent to Marketing",
+   "Lessons learned · 2026",
+   "Findings · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Submitted",
+   "Reviewed",
+   "Returned"
+  ],
+  "filters": [
+   "Mission",
+   "Author"
+  ],
+  "columns": [
+   "Report",
+   "Mission",
+   "Author",
+   "Returned",
+   "Findings",
+   "Photos",
+   "Lessons",
+   "Status"
+  ],
+  "panels": [
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Write field report"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--heritage.html",
+  "title": "Heritage Finds",
+  "purpose": "Exploration · rock art and other finds with their condition, what threatens them and what is being done. Exact locations stay private",
+  "route": "/exploration/petroglyphs",
+  "kpis": [
+   "Finds recorded",
+   "Need protection",
+   "Checked this year",
+   "Got worse since last check",
+   "Reported to authority",
+   "New this year"
+  ],
+  "tabs": [
+   "All",
+   "Petroglyph",
+   "Structure",
+   "Needs protection",
+   "Reported to authority",
+   "High"
+  ],
+  "filters": [
+   "Place",
+   "Condition"
+  ],
+  "columns": [
+   "Find",
+   "Ref",
+   "Type",
+   "Place",
+   "Condition",
+   "Main threat",
+   "Priority",
+   "Status"
+  ],
+  "panels": [
+   "Finds"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Record find"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--incidents.html",
+  "title": "Incidents & Fines",
+  "purpose": "Exploration · injuries, near misses, overdue teams and fines on routes, with the cause and the fix that stops it happening again",
+  "route": "/exploration/incidents",
+  "kpis": [
+   "Open incidents",
+   "Near misses · 2026",
+   "Injuries · 2026",
+   "Actions overdue",
+   "Days since injury",
+   "Fines on routes · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Injury",
+   "Near miss",
+   "Overdue team",
+   "Fine",
+   "Actions open",
+   "Closed"
+  ],
+  "filters": [
+   "Kind",
+   "Severity"
+  ],
+  "columns": [
+   "What happened",
+   "Ref",
+   "Kind",
+   "Mission or route",
+   "Date",
+   "Severity",
+   "Status"
+  ],
+  "panels": [
+   "Incidents"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Report incident"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--kit.html",
+  "title": "Kit & Devices",
+  "purpose": "Exploration · safety kit and devices, who has them and when they must be checked",
+  "route": "/exploration/kit",
+  "kpis": [
+   "Items",
+   "Out now",
+   "Check due",
+   "Devices charged",
+   "Missing after mission",
+   "Retired · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Ready",
+   "Out on mission",
+   "Check due",
+   "Retired"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Item",
+   "Tag",
+   "Kind",
+   "With",
+   "Last check",
+   "Next check",
+   "Status"
+  ],
+  "panels": [
+   "Kit"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add item"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--missions.html",
+  "title": "Missions",
+  "purpose": "Exploration · every expedition with its route, team, hazards, emergency plan and a go / no-go check on the day",
+  "route": "/exploration/missions",
+  "kpis": [
+   "In the field now",
+   "Next 30 days",
+   "Waiting approval",
+   "Debriefs open",
+   "Missions · 2026",
+   "Overdue check-ins · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Planning",
+   "In approval",
+   "Approved",
+   "In the field",
+   "Debrief",
+   "High"
+  ],
+  "filters": [
+   "Route",
+   "Leader",
+   "Risk"
+  ],
+  "columns": [
+   "Mission",
+   "Code",
+   "Route",
+   "Leader",
+   "Dates",
+   "Team",
+   "Risk",
+   "Go / no-go",
+   "Status"
+  ],
+  "panels": [
+   "Today on Jebel Qitab",
+   "Missions"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Plan expedition"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--my-budget.html",
+  "title": "My Budget",
+  "purpose": "Exploration · approved budget, commitments and spend for 2026",
+  "route": "/exploration/my-budget",
+  "kpis": [
+   "Approved",
+   "Committed",
+   "Spent",
+   "Available",
+   "Transfers pending",
+   "Lines over budget"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Near limit",
+   "Over budget"
+  ],
+  "filters": [
+   "Status",
+   "Owner"
+  ],
+  "columns": [
+   "Budget line",
+   "Category",
+   "Approved",
+   "Committed",
+   "Spent",
+   "Used",
+   "Status"
+  ],
+  "panels": [
+   "My Budget"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request budget transfer"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--sites.html",
+  "title": "Sites & Trails",
+  "purpose": "Exploration · mapped trails, caves, peaks and wadis with their hazards and when they must be surveyed again",
+  "route": "/exploration/sites",
+  "kpis": [
+   "Sites and trails",
+   "Re-survey due",
+   "Handed to Destinations",
+   "Closed",
+   "Km mapped · 2026",
+   "New this year"
+  ],
+  "tabs": [
+   "All",
+   "Surveyed",
+   "Re-survey due",
+   "New",
+   "Closed"
+  ],
+  "filters": [
+   "Type",
+   "Grade"
+  ],
+  "columns": [
+   "Site or trail",
+   "Type",
+   "Length",
+   "Grade",
+   "Last survey",
+   "Re-survey due",
+   "Hazards",
+   "Status"
+  ],
+  "panels": [
+   "Sites"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add site"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration--team.html",
+  "title": "Team & Guides",
+  "purpose": "Exploration · who is cleared for which missions, with first aid and rope certificates and field hours",
+  "route": "/exploration/team",
+  "kpis": [
+   "Team",
+   "Cleared for field",
+   "Certificates ending · 60 days",
+   "Not cleared",
+   "Leaders per 8 people",
+   "Training booked"
+  ],
+  "tabs": [
+   "All",
+   "Leader",
+   "Guide",
+   "Medic",
+   "Certificate expiring",
+   "Not cleared"
+  ],
+  "filters": [
+   "Role"
+  ],
+  "columns": [
+   "Member",
+   "Role",
+   "First aid",
+   "Rope / cave",
+   "Missions · 2026",
+   "Hours in field",
+   "Status"
+  ],
+  "panels": [
+   "Team"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add member"
+  ]
+ },
+ {
+  "dept": "12-Exploration",
+  "file": "12-Exploration.html",
+  "title": "Exploration office",
+  "purpose": "Expeditions, route surveys, safety and equipment",
+  "route": "/exploration",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Route",
+   "Terrain",
+   "Surveyed",
+   "Length",
+   "Finding"
+  ],
+  "panels": [
+   "Next expeditions",
+   "Risk matrix",
+   "Participants",
+   "Equipment ready",
+   "Routes surveyed",
+   "Guides available",
+   "Route surveys",
+   "Routes map",
+   "Team on duty today",
+   "Upcoming deadlines"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--excellence.html",
+  "title": "Excellence (GEM)",
+  "purpose": "Strategy · self-assessment against the UAE Government Excellence Model, with evidence and improvement actions",
+  "route": "/strategy/excellence",
+  "kpis": [
+   "Overall self score",
+   "Evidence files",
+   "Gaps found",
+   "Gaps with an action",
+   "Next assessment",
+   "Criteria ready"
+  ],
+  "tabs": [
+   "All",
+   "Vision realisation",
+   "Distinctive value",
+   "Enablers",
+   "Ready for review"
+  ],
+  "filters": [
+   "Pillar",
+   "Lead"
+  ],
+  "columns": [
+   "Criterion",
+   "Pillar",
+   "Lead",
+   "Self score",
+   "Last year",
+   "Evidence",
+   "Gaps",
+   "Status"
+  ],
+  "panels": [
+   "Criteria"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add evidence"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--goals.html",
+  "title": "Goals & Alignment",
+  "purpose": "Strategy · strategic, department and people goals in one tree, so every goal shows what it serves and what serves it",
+  "route": "/strategy/goals",
+  "kpis": [
+   "Strategic goals",
+   "Department goals",
+   "People goals linked",
+   "On track",
+   "At risk or behind",
+   "Goals with no link"
+  ],
+  "tabs": [
+   "All",
+   "Strategic",
+   "Department",
+   "Individual",
+   "At risk",
+   "Behind"
+  ],
+  "filters": [
+   "Pillar",
+   "Owner",
+   "Department"
+  ],
+  "columns": [
+   "Goal",
+   "Code",
+   "Level",
+   "Pillar",
+   "Owner",
+   "KPIs",
+   "Progress",
+   "Status"
+  ],
+  "panels": [
+   "Pillars · progress to 2030",
+   "Goals"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New goal"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--initiatives.html",
+  "title": "Initiatives",
+  "purpose": "Strategy · the big pieces of work that deliver the goals, with money, progress and the benefit they really bring",
+  "route": "/strategy/initiatives",
+  "kpis": [
+   "Initiatives",
+   "At risk",
+   "Budget",
+   "Benefits on track",
+   "Completed · 2026",
+   "Linked to a project"
+  ],
+  "tabs": [
+   "All",
+   "Proposed",
+   "In progress",
+   "At risk",
+   "Completed"
+  ],
+  "filters": [
+   "Goal",
+   "Lead"
+  ],
+  "columns": [
+   "Initiative",
+   "Code",
+   "Goal",
+   "Lead",
+   "Budget used",
+   "Done",
+   "Benefit so far",
+   "Status"
+  ],
+  "panels": [
+   "Initiatives"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New initiative"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--kpis.html",
+  "title": "KPIs & Scorecard",
+  "purpose": "Strategy · the scorecard: every KPI with target, actual, where the number comes from and where it will end the year",
+  "route": "/strategy/kpis-strategic",
+  "kpis": [
+   "KPIs",
+   "On target",
+   "Off target",
+   "No reading this period",
+   "Filled automatically",
+   "Forecast to miss year-end"
+  ],
+  "tabs": [
+   "All",
+   "On target",
+   "Slightly off",
+   "Off target",
+   "No reading",
+   "Outcome",
+   "Output"
+  ],
+  "filters": [
+   "Goal",
+   "Owner",
+   "Frequency"
+  ],
+  "columns": [
+   "KPI",
+   "Goal",
+   "Kind",
+   "Owner",
+   "Target",
+   "Actual",
+   "Year-end forecast",
+   "Trend",
+   "Status"
+  ],
+  "panels": [
+   "KPIs"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New KPI"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--processes.html",
+  "title": "Processes & Services",
+  "purpose": "Strategy · how work is done and the services visitors get, with owners, service times and yearly review",
+  "route": "/strategy/processes",
+  "kpis": [
+   "Processes",
+   "Services",
+   "Review due",
+   "Services on time",
+   "Documented",
+   "Improved this year"
+  ],
+  "tabs": [
+   "All",
+   "Service",
+   "Process",
+   "Review due",
+   "Draft"
+  ],
+  "filters": [
+   "Department",
+   "Owner"
+  ],
+  "columns": [
+   "Process or service",
+   "Kind",
+   "Owner",
+   "Department",
+   "Steps",
+   "Service time",
+   "Last review",
+   "Status"
+  ],
+  "panels": [
+   "Processes"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add process"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--readings.html",
+  "title": "Updates & Readings",
+  "purpose": "Strategy · what each owner must report this period, with automatic reminders and evidence",
+  "route": "/strategy/kpis-enter-readings",
+  "kpis": [
+   "Due this period",
+   "Late",
+   "Submitted on time",
+   "Waiting my approval",
+   "Automatic",
+   "With evidence"
+  ],
+  "tabs": [
+   "All",
+   "Due",
+   "Late",
+   "Submitted",
+   "Approved",
+   "Mine"
+  ],
+  "filters": [
+   "Kind",
+   "Owner",
+   "Period"
+  ],
+  "columns": [
+   "What",
+   "Kind",
+   "Owner",
+   "Period",
+   "Due",
+   "Reminders",
+   "Evidence",
+   "Status"
+  ],
+  "panels": [
+   "Updates"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Enter reading"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--reports.html",
+  "title": "Reports",
+  "purpose": "Strategy · scorecard, board pack and benefit reports, built from live data",
+  "route": "/strategy/reports",
+  "kpis": [
+   "Strategy progress",
+   "KPIs on target",
+   "Initiatives on track",
+   "Benefits delivered",
+   "Excellence score",
+   "Target changes · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Performance",
+   "Board",
+   "Excellence",
+   "Audit"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Status"
+  ],
+  "panels": [
+   "KPIs on target by quarter",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--reviews.html",
+  "title": "Strategy Reviews",
+  "purpose": "Strategy · quarterly and board reviews with a pack made from live data, decisions and follow-up actions",
+  "route": "/strategy/reviews",
+  "kpis": [
+   "Next review",
+   "Decisions · 2026",
+   "Actions open",
+   "Actions done on time",
+   "Packs made automatically",
+   "Board meetings · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Planned",
+   "Pack ready",
+   "Held",
+   "Minutes approved"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Meeting",
+   "Kind",
+   "Date",
+   "Chair",
+   "Decisions",
+   "Actions open",
+   "Status"
+  ],
+  "panels": [
+   "Reviews"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Plan review"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy--risks.html",
+  "title": "Risks & Actions",
+  "purpose": "Strategy · risks to the goals and the actions taken when a KPI is off target",
+  "route": "/strategy/risks",
+  "kpis": [
+   "Open risks",
+   "Escalated",
+   "Actions open",
+   "Actions overdue",
+   "Off-target KPIs with an action",
+   "Reviewed this quarter"
+  ],
+  "tabs": [
+   "All",
+   "Risk",
+   "Corrective action",
+   "Escalated",
+   "Treating",
+   "Closed"
+  ],
+  "filters": [
+   "Goal",
+   "Owner"
+  ],
+  "columns": [
+   "Risk or action",
+   "Ref",
+   "Kind",
+   "Goal",
+   "Score",
+   "Owner",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Risks and actions"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add risk"
+  ]
+ },
+ {
+  "dept": "13-Strategy",
+  "file": "13-Strategy.html",
+  "title": "Strategy & performance",
+  "purpose": "Strategic plan 2026–2030 · goals, KPIs and initiatives",
+  "route": "/strategy",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "KPI",
+   "Target",
+   "Actual",
+   "Status"
+  ],
+  "panels": [
+   "Balanced scorecard",
+   "Pillar maturity",
+   "Initiative status",
+   "Performance trend",
+   "KPIs off target",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--assessments.html",
+  "title": "Assessments & Logbook",
+  "purpose": "Training · written tests, practical checklists and logbook hours. Practical hours count only after the trainer signs them",
+  "route": "/training/assessments",
+  "kpis": [
+   "Pass rate · 2026",
+   "Waiting sign-off",
+   "Resits booked",
+   "Average score",
+   "Logbook hours · Dec",
+   "Failed"
+  ],
+  "tabs": [
+   "All",
+   "Written",
+   "Practical",
+   "Logbook",
+   "Waiting sign-off",
+   "Resit"
+  ],
+  "filters": [
+   "Course",
+   "Assessor"
+  ],
+  "columns": [
+   "Trainee",
+   "Course",
+   "Type",
+   "Score",
+   "Assessor",
+   "Status"
+  ],
+  "panels": [
+   "Logbook progress",
+   "Pass rate by course",
+   "Results"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Record result"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--certificates.html",
+  "title": "Certificates",
+  "purpose": "Training · every certificate with expiry. Renewal enrolment starts 60 days before expiry; a QR code lets anyone check it is real",
+  "route": "/training/certificates",
+  "kpis": [
+   "Valid certificates",
+   "Expiring in 60 days",
+   "Expired",
+   "Issued this month",
+   "Outside certificates",
+   "Checked by QR · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Valid",
+   "Expiring soon",
+   "Expired"
+  ],
+  "filters": [
+   "Certificate",
+   "Department"
+  ],
+  "columns": [
+   "Holder",
+   "Certificate",
+   "Number",
+   "Issued",
+   "Expires",
+   "Renewal",
+   "Status"
+  ],
+  "panels": [
+   "Certificates"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Issue certificate"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--compliance.html",
+  "title": "Compliance & Skills",
+  "purpose": "Training · which skills each role needs, who is missing them, and the training plan that closes the gap",
+  "route": "/training/competencies",
+  "kpis": [
+   "Mandatory done",
+   "Roles fully covered",
+   "People with a gap",
+   "Critical gaps",
+   "New joiners · 30 days",
+   "Plan 2027"
+  ],
+  "tabs": [
+   "All",
+   "Covered",
+   "Gap",
+   "Critical gap"
+  ],
+  "filters": [
+   "Department"
+  ],
+  "columns": [
+   "Role",
+   "Required",
+   "Staff in role",
+   "Covered",
+   "Gaps",
+   "Next action",
+   "Status"
+  ],
+  "panels": [
+   "Covered by role",
+   "Training needs 2027",
+   "Roles"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add role rule"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--courses.html",
+  "title": "Courses",
+  "purpose": "Training · the course catalogue with what each course needs first, how long its certificate lasts, its fee and its materials",
+  "route": "/training/courses",
+  "kpis": [
+   "Published courses",
+   "Mandatory courses",
+   "Sessions run · 2026",
+   "Average rating",
+   "Material out of date",
+   "In approval"
+  ],
+  "tabs": [
+   "All",
+   "Certification",
+   "Mandatory",
+   "Practical",
+   "Internal",
+   "Needs update"
+  ],
+  "filters": [
+   "Type",
+   "Trainer"
+  ],
+  "columns": [
+   "Course",
+   "Code",
+   "Type",
+   "Length",
+   "Certificate valid",
+   "Fee",
+   "Runs · 2026",
+   "Rating",
+   "Status"
+  ],
+  "panels": [
+   "Courses"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New course"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--enrollments.html",
+  "title": "Enrolments",
+  "purpose": "Training · nominations, self requests, mandatory courses assigned by role, and outside trainees who pay",
+  "route": "/training/enrollments",
+  "kpis": [
+   "Enrolled · next 30 days",
+   "Waiting for manager",
+   "Waitlisted",
+   "Auto-assigned",
+   "Blocked by \"needs first\"",
+   "Unpaid outside fees"
+  ],
+  "tabs": [
+   "All",
+   "Waiting for me",
+   "Requested",
+   "Enrolled",
+   "Waitlisted",
+   "Rejected"
+  ],
+  "filters": [
+   "Course",
+   "Department",
+   "Why"
+  ],
+  "columns": [
+   "Trainee",
+   "Course",
+   "Why",
+   "Department / company",
+   "Requested",
+   "Status"
+  ],
+  "panels": [
+   "Enrolments"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Nominate employee"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--fees.html",
+  "title": "Fees & Budget",
+  "purpose": "Training · fees from outside trainees, trainer and equipment costs, and the training budget for the year",
+  "route": "/training/budget",
+  "kpis": [
+   "Budget 2026",
+   "Fee income · 2026",
+   "Unpaid fees",
+   "Overdue",
+   "Cost per trainee hour",
+   "Net cost after fees"
+  ],
+  "tabs": [
+   "All",
+   "Outside fee",
+   "Trainer cost",
+   "Equipment",
+   "Overdue"
+  ],
+  "filters": [
+   "Kind"
+  ],
+  "columns": [
+   "Item",
+   "Ref",
+   "Kind",
+   "Trainee / supplier",
+   "Amount",
+   "Paid",
+   "Due",
+   "Status"
+  ],
+  "panels": [
+   "Budget by line · 2026",
+   "Budget used",
+   "Fees and costs"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Create invoice"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--reports.html",
+  "title": "Reports & Evaluation",
+  "purpose": "Training · reports plus four checks on every course: did they like it, did they learn, do they use it, did results change",
+  "route": "/training/reports",
+  "kpis": [
+   "Liked it",
+   "Learned it",
+   "Uses it at work",
+   "Results",
+   "Feedback replies",
+   "Scheduled reports"
+  ],
+  "tabs": [
+   "All",
+   "Hours",
+   "Compliance",
+   "Evaluation",
+   "Money"
+  ],
+  "filters": [
+   "Owner"
+  ],
+  "columns": [
+   "Report",
+   "Owner",
+   "Last run",
+   "Schedule",
+   "Format",
+   "Status"
+  ],
+  "panels": [
+   "Rating by course",
+   "What trainees said · this month",
+   "Reports"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New report"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--sessions.html",
+  "title": "Sessions & Attendance",
+  "purpose": "Training · every class on a calendar with seats, waitlist and attendance. Check-in by QR; outdoor sessions get a weather check",
+  "route": "/training/batches",
+  "kpis": [
+   "Sessions next 30 days",
+   "Seats filled",
+   "On waitlist",
+   "Attendance · 2026",
+   "No-shows this month",
+   "Cancelled · weather"
+  ],
+  "tabs": [
+   "All",
+   "Open",
+   "Full",
+   "Running",
+   "Completed",
+   "Cancelled"
+  ],
+  "filters": [
+   "Course",
+   "Trainer",
+   "Place"
+  ],
+  "columns": [
+   "Session",
+   "Course",
+   "Trainer",
+   "Date",
+   "Seats",
+   "Attendance",
+   "Status"
+  ],
+  "panels": [
+   "Next 30 days",
+   "Seats taken",
+   "Sessions"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Schedule session"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--settings.html",
+  "title": "Settings",
+  "purpose": "Training",
+  "route": "/training/settings",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Certificates",
+   "Enrolment"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--trainees.html",
+  "title": "Trainees",
+  "purpose": "Training · every trainee, staff and outside, with their full learning record, hours and certificates",
+  "route": "/training/students",
+  "kpis": [
+   "Trainees",
+   "Training hours · 2026",
+   "Missing mandatory",
+   "Expiring in 60 days",
+   "Outside companies",
+   "Repeat outside trainees"
+  ],
+  "tabs": [
+   "All",
+   "Staff",
+   "Outside",
+   "Expiring soon",
+   "Missing mandatory"
+  ],
+  "filters": [
+   "Department",
+   "Company"
+  ],
+  "columns": [
+   "Trainee",
+   "Kind",
+   "Department / company",
+   "Courses done",
+   "Hours · 2026",
+   "Valid certificates",
+   "Next expiry",
+   "Status"
+  ],
+  "panels": [
+   "Trainees"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add outside trainee"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training--trainers.html",
+  "title": "Trainers",
+  "purpose": "Training · staff and outside trainers with what they teach, their own qualification expiry, free days and rating",
+  "route": "/training/trainers",
+  "kpis": [
+   "Trainers",
+   "Days booked · Q1",
+   "Qualification expiring",
+   "Average rating",
+   "Outside trainer cost · 2026",
+   "Double bookings"
+  ],
+  "tabs": [
+   "All",
+   "Staff",
+   "Outside",
+   "Qualification expiring"
+  ],
+  "filters": [
+   "Teaches"
+  ],
+  "columns": [
+   "Trainer",
+   "Kind",
+   "Teaches",
+   "Own qualification",
+   "Rating",
+   "Day rate",
+   "Status"
+  ],
+  "panels": [
+   "Trainers"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add trainer"
+  ]
+ },
+ {
+  "dept": "14-Training",
+  "file": "14-Training.html",
+  "title": "Training & development",
+  "purpose": "Courses, completion, skills and certificates",
+  "route": "/training",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [
+   "Course",
+   "Trainer",
+   "When",
+   "Where",
+   "Seats",
+   "Status"
+  ],
+  "panels": [
+   "Skills coverage",
+   "Training hours",
+   "Certificates expiring",
+   "Sessions this week",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--approvals.html",
+  "title": "Pending Approvals",
+  "purpose": "Administration · everything waiting for your decision, from every department",
+  "route": "/administration/approvals",
+  "kpis": [
+   "Waiting on me",
+   "Covering",
+   "With a warning",
+   "Escalated",
+   "Value waiting",
+   "Decided this week"
+  ],
+  "tabs": [
+   "All",
+   "Waiting",
+   "Covering",
+   "Approved",
+   "Rejected"
+  ],
+  "filters": [
+   "Type",
+   "Department",
+   "Amount"
+  ],
+  "columns": [
+   "Ref",
+   "Request",
+   "Type",
+   "From",
+   "Amount",
+   "Check",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Waiting for a decision"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--calendar.html",
+  "title": "Admin Calendar",
+  "purpose": "Administration · meetings, reply deadlines and decision dates together, so nothing is missed",
+  "route": "/administration/calendar",
+  "kpis": [
+   "Today",
+   "This week",
+   "Replies due",
+   "Decisions due",
+   "Expiring",
+   "In Outlook"
+  ],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "December 2026"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New meeting"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--documents.html",
+  "title": "Documents",
+  "purpose": "Administration · company documents with an owner, a version history and a review before publishing",
+  "route": "/administration/documents",
+  "kpis": [
+   "Documents",
+   "In review",
+   "Expiring in 30 days",
+   "Updated this month",
+   "Restricted",
+   "Reviews overdue"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Review",
+   "Published",
+   "Expiring",
+   "Archived"
+  ],
+  "filters": [
+   "Folder",
+   "Owner"
+  ],
+  "columns": [
+   "Doc no.",
+   "Document",
+   "Folder",
+   "Version",
+   "Owner",
+   "Valid until",
+   "Who can see",
+   "Status"
+  ],
+  "panels": [
+   "Documents"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Upload document"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--fac-official.html",
+  "title": "FAC Official Letters",
+  "purpose": "Administration · letters on FAC letterhead for staff and partners, signed and checked by QR",
+  "route": "/administration/fac-official",
+  "kpis": [
+   "Waiting on me",
+   "Over the limit",
+   "Issued this month",
+   "Made automatically",
+   "Average time",
+   "QR checks by banks"
+  ],
+  "tabs": [
+   "All",
+   "Requested",
+   "HR check",
+   "Signature",
+   "Issued"
+  ],
+  "filters": [
+   "Type",
+   "For"
+  ],
+  "columns": [
+   "Ref",
+   "Letter",
+   "For",
+   "Addressed to",
+   "Waiting on",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Official letters"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New official letter"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--incoming.html",
+  "title": "Incoming Letters",
+  "purpose": "Administration · register every letter we receive, send it to the right person and reply on time",
+  "route": "/administration/incoming-letters",
+  "kpis": [
+   "Waiting on me",
+   "Reply late",
+   "Received this month",
+   "Replied on time",
+   "Not assigned",
+   "Linked to a reply"
+  ],
+  "tabs": [
+   "All",
+   "Registered",
+   "Assigned",
+   "In progress",
+   "Replied",
+   "Closed"
+  ],
+  "filters": [
+   "From",
+   "Department",
+   "Priority"
+  ],
+  "columns": [
+   "Letter no.",
+   "Subject",
+   "From",
+   "Assigned to",
+   "Reply due",
+   "Priority",
+   "Status"
+  ],
+  "panels": [
+   "Received by sender · 2026",
+   "Letters received"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Register letter"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--meetings.html",
+  "title": "Meetings",
+  "purpose": "Administration · plan meetings, share the agenda, record minutes and follow every action to the end",
+  "route": "/administration/meetings",
+  "kpis": [
+   "This week",
+   "Minutes to approve",
+   "Open actions",
+   "Late actions",
+   "Rooms free today",
+   "Minutes on time"
+  ],
+  "tabs": [
+   "All",
+   "Planned",
+   "Agenda sent",
+   "Minutes review",
+   "Closed"
+  ],
+  "filters": [
+   "Room",
+   "Organiser"
+  ],
+  "columns": [
+   "Ref",
+   "Meeting",
+   "When",
+   "Room",
+   "Organiser",
+   "People",
+   "Open actions",
+   "Status"
+  ],
+  "panels": [
+   "Open action items",
+   "Meetings"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New meeting"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--my-budget.html",
+  "title": "My Budget",
+  "purpose": "Administration · the 2026 budget: spent, committed and left, and every spending request",
+  "route": "/administration/my-budget",
+  "kpis": [
+   "Budget 2026",
+   "Spent",
+   "Committed",
+   "Left",
+   "Near the limit",
+   "Waiting on me"
+  ],
+  "tabs": [
+   "All",
+   "Requested",
+   "Approved",
+   "Ordered",
+   "Paid",
+   "Rejected"
+  ],
+  "filters": [
+   "Budget line"
+  ],
+  "columns": [
+   "Ref",
+   "Request",
+   "Budget line",
+   "Amount",
+   "Supplier",
+   "Waiting on",
+   "Waiting",
+   "Status"
+  ],
+  "panels": [
+   "Budget lines · used so far",
+   "Spending requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New request"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--outgoing.html",
+  "title": "Outgoing Letters",
+  "purpose": "Administration · write, approve, sign and send every official letter, and see who it is waiting on",
+  "route": "/administration/outgoing-letters",
+  "kpis": [
+   "Waiting on me",
+   "Over the limit",
+   "Sent this month",
+   "Average approval",
+   "Returned",
+   "QR verified"
+  ],
+  "tabs": [
+   "All",
+   "Draft",
+   "Review",
+   "Signature",
+   "Dispatch",
+   "Sent"
+  ],
+  "filters": [
+   "To",
+   "Priority",
+   "Written by"
+  ],
+  "columns": [
+   "Letter no.",
+   "Subject",
+   "To",
+   "Waiting on",
+   "Waiting",
+   "Priority",
+   "Status"
+  ],
+  "panels": [
+   "Letters"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New letter"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--records.html",
+  "title": "Records & Retention",
+  "purpose": "Administration · how long each kind of record is kept, what happens after, and nothing is deleted without review or while on legal hold",
+  "route": "/administration/records",
+  "kpis": [
+   "Record classes",
+   "Items due for review",
+   "On legal hold",
+   "Destroyed · 2026",
+   "Records without a class",
+   "Scanned paper archive"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Disposal review",
+   "On legal hold"
+  ],
+  "filters": [
+   "Owner",
+   "Then"
+  ],
+  "columns": [
+   "Record class",
+   "Code",
+   "Examples",
+   "Keep for",
+   "Then",
+   "Items due",
+   "Owner",
+   "Status"
+  ],
+  "panels": [
+   "File plan"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New record class"
+  ]
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration--search.html",
+  "title": "Search & Reports",
+  "purpose": "Administration · find any letter, meeting or document in seconds, and run the standard reports",
+  "route": "/administration/search",
+  "kpis": [
+   "Letters out 2026",
+   "Letters in 2026",
+   "Meetings 2026",
+   "Documents",
+   "Saved searches",
+   "Reports scheduled"
+  ],
+  "tabs": [
+   "All",
+   "Open",
+   "Done"
+  ],
+  "filters": [
+   "Type",
+   "Organisation",
+   "Year"
+  ],
+  "columns": [
+   "Ref",
+   "Title",
+   "Type",
+   "Date",
+   "Person",
+   "Organisation",
+   "Status"
+  ],
+  "panels": [
+   "Standard reports",
+   "Letters by month · 2026",
+   "Results for \"licence\" and \"customs\""
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "15-Administration",
+  "file": "15-Administration.html",
+  "title": "Administration",
+  "purpose": "Letters, users, access and system health",
+  "route": "/administration",
+  "kpis": [],
+  "tabs": [],
+  "filters": [],
+  "columns": [],
+  "panels": [
+   "Quick actions",
+   "Needs attention",
+   "Letters handled",
+   "Module usage",
+   "Daily active users",
+   "Recent system activity",
+   "Upcoming deadlines",
+   "Budget snapshot"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--complaints.html",
+  "title": "Complaints & Feedback",
+  "purpose": "Services · complaints, suggestions and compliments from every channel, with a reply deadline and the fix",
+  "route": "/services/complaints",
+  "kpis": [
+   "Happiness meter",
+   "Open complaints",
+   "Late replies",
+   "Replied in 3 days",
+   "Suggestions done",
+   "Compliments"
+  ],
+  "tabs": [
+   "All",
+   "Complaint",
+   "Suggestion",
+   "Compliment",
+   "Late",
+   "Closed"
+  ],
+  "filters": [
+   "Site",
+   "Channel"
+  ],
+  "columns": [
+   "Feedback",
+   "Ref",
+   "Kind",
+   "From",
+   "Site",
+   "Channel",
+   "Reply due",
+   "Status"
+  ],
+  "panels": [
+   "Feedback"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Log feedback"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--fees.html",
+  "title": "Fees & Payments",
+  "purpose": "Services · permit fees and fines, paid online in one go; every invoice is a customer invoice in Finance",
+  "route": "/services/fees",
+  "kpis": [
+   "Collected · 2026",
+   "Outstanding",
+   "Overdue",
+   "Paid online",
+   "Average days to pay",
+   "Refunds"
+  ],
+  "tabs": [
+   "All",
+   "Sent",
+   "Overdue",
+   "Paid",
+   "Refunded"
+  ],
+  "filters": [
+   "Payer"
+  ],
+  "columns": [
+   "Invoice",
+   "Invoice no.",
+   "Payer",
+   "For",
+   "Amount",
+   "Due",
+   "Paid by",
+   "Status"
+  ],
+  "panels": [
+   "Invoices"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--government.html",
+  "title": "Government Requests",
+  "purpose": "Services · requests from government bodies, with owner, due date and the reply letter sent through Administration",
+  "route": "/services/government",
+  "kpis": [
+   "Open",
+   "Late",
+   "Due this week",
+   "Answered on time · 2026",
+   "Average days",
+   "Authorities"
+  ],
+  "tabs": [
+   "All",
+   "Received",
+   "In progress",
+   "Waiting sign-off",
+   "Late",
+   "Answered"
+  ],
+  "filters": [
+   "Authority",
+   "Owner"
+  ],
+  "columns": [
+   "Request",
+   "Ref",
+   "Authority",
+   "Received",
+   "Due",
+   "Owner",
+   "Reply letter",
+   "Status"
+  ],
+  "panels": [
+   "Requests"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Log request"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--guides.html",
+  "title": "Guide Licences",
+  "purpose": "Services · licensed guides with languages, first aid, training hours and renewal; a licence pauses by itself if first aid expires",
+  "route": "/services/guides",
+  "kpis": [
+   "Licensed guides",
+   "Renewal due · 60 days",
+   "Suspended",
+   "Languages",
+   "Training hours (avg)",
+   "Applications"
+  ],
+  "tabs": [
+   "All",
+   "Licensed",
+   "Renewal due",
+   "Suspended",
+   "Applied"
+  ],
+  "filters": [
+   "Company"
+  ],
+  "columns": [
+   "Guide",
+   "Licence no.",
+   "Company",
+   "Languages",
+   "First aid",
+   "Licence expires",
+   "Status"
+  ],
+  "panels": [
+   "Guides"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Register guide"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--inspections.html",
+  "title": "Inspections & Violations",
+  "purpose": "Services · site checks of permit holders with a checklist, photos as evidence, warnings, fines and suspensions",
+  "route": "/services/inspections",
+  "kpis": [
+   "This month",
+   "Passed first time",
+   "Follow-ups due",
+   "Fines · 2026",
+   "Suspension reviews",
+   "Checked from a risk list"
+  ],
+  "tabs": [
+   "All",
+   "Scheduled",
+   "Passed",
+   "Failed",
+   "Follow-up due",
+   "Closed"
+  ],
+  "filters": [
+   "Site",
+   "Inspector"
+  ],
+  "columns": [
+   "Inspection",
+   "Ref",
+   "Holder",
+   "Site",
+   "Date",
+   "Inspector",
+   "Result",
+   "Status"
+  ],
+  "panels": [
+   "Inspections"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Plan inspection"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--my-budget.html",
+  "title": "My Budget",
+  "purpose": "Services · approved budget, commitments and spend for 2026",
+  "route": "/services/my-budget",
+  "kpis": [
+   "Approved",
+   "Committed",
+   "Spent",
+   "Available",
+   "Transfers pending",
+   "Lines over budget"
+  ],
+  "tabs": [
+   "All",
+   "On track",
+   "Near limit",
+   "Over budget"
+  ],
+  "filters": [
+   "Status",
+   "Owner"
+  ],
+  "columns": [
+   "Budget line",
+   "Category",
+   "Approved",
+   "Committed",
+   "Spent",
+   "Used",
+   "Status"
+  ],
+  "panels": [
+   "My Budget"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Request budget transfer"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--operators.html",
+  "title": "Tourism Operators",
+  "purpose": "Services · companies working on FAC sites, with their permits, guides, documents, compliance score and money owed",
+  "route": "/services/tourism",
+  "kpis": [
+   "Operators",
+   "Active",
+   "Documents due · 30 days",
+   "Blocked",
+   "Average compliance",
+   "Using the portal"
+  ],
+  "tabs": [
+   "All",
+   "Active",
+   "Documents due",
+   "Under review",
+   "Blocked"
+  ],
+  "filters": [
+   "Permits"
+  ],
+  "columns": [
+   "Company",
+   "Trade licence",
+   "Permits",
+   "Guides",
+   "Compliance",
+   "Documents",
+   "Last inspection",
+   "Status"
+  ],
+  "panels": [
+   "Operators"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "Add operator"
+  ]
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--performance.html",
+  "title": "Service Performance",
+  "purpose": "Services · how fast and how well each service is given, against its published standard and the happiness meter",
+  "route": "/services/performance",
+  "kpis": [
+   "Services on standard",
+   "Happiness meter",
+   "Online applications",
+   "Average issue time",
+   "Mystery shopper",
+   "Applications · 2026"
+  ],
+  "tabs": [
+   "All",
+   "Meets standard",
+   "Below standard",
+   "Failing"
+  ],
+  "filters": [],
+  "columns": [
+   "Service",
+   "Target time",
+   "Actual time",
+   "On time",
+   "Happiness",
+   "Online share",
+   "Status"
+  ],
+  "panels": [
+   "Happiness meter by channel",
+   "Services"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": []
+ },
+ {
+  "dept": "16-Services",
+  "file": "16-Services--permits.html",
+  "title": "Permits & Licences",
+  "purpose": "Services · every permit and licence from application to certificate, including events by others on FAC sites and renewals",
+  "route": "/services/permits",
+  "kpis": [
+   "Active permits",
+   "Waiting review",
+   "Waiting payment",
+   "Renewals due · 60 days",
+   "Expired, still working?",
+   "Issued on time"
+  ],
+  "tabs": [
+   "All",
+   "Applied",
+   "Under review",
+   "Waiting payment",
+   "Issued",
+   "Renewal due",
+   "Expired",
+   "Event on site"
+  ],
+  "filters": [
+   "Type",
+   "Site",
+   "Holder"
+  ],
+  "columns": [
+   "Permit",
+   "Permit no.",
+   "Holder",
+   "Type",
+   "Sites",
+   "Expires",
+   "Fee",
+   "Status"
+  ],
+  "panels": [
+   "Permits"
+  ],
+  "top": [
+   "Customize",
+   "Refresh",
+   "Excel",
+   "PDF"
+  ],
+  "form": [
+   "New permit"
+  ]
+ }
+]
