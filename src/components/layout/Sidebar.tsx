@@ -564,7 +564,7 @@ export function Sidebar() {
       {mobileOpen && <button type="button" className="sidebar-overlay" aria-label="Close modules" onClick={() => setMobileOpen(false)} />}
       <aside className={'sidebar department-shell sand-shell'+(expanded?'':' collapsed')+(mobileOpen?' mobile-open':'')} id="sidebar" aria-label="ERP workspace navigation">
         {!expanded && <div className="sand-rail">
-          <div className="rail-mark rail-logo" title="Fujairah Adventures Centre"><img src="/brand/fac-logo-mark.png" alt="Fujairah Adventures Centre" className="logo-day"/><img src="/brand/fac-logo-mark-light.png" alt="" aria-hidden="true" className="logo-night"/></div>
+          <div className="rail-mark rail-logo" title="Fujairah Adventures Centre"><img src="/brand/fac-logo-arabic.png" alt="Fujairah Adventures Centre" className="logo-day"/><img src="/brand/fac-logo-arabic-light.png" alt="" aria-hidden="true" className="logo-night"/></div>
           <DepartmentArea compact departments={doors} selected={selected} org={org} tag={orgTag} ownDept={currentUser?.dept || ''} onChoose={chooseDoor} onHome={chooseHome}/>
           {!!toolGroups.length && <div className="rail-divider"/>}
           {!!toolGroups.length && toolsButton(false)}
@@ -575,7 +575,7 @@ export function Sidebar() {
         {expanded && <div className="sand-panel">
           <section className="g-band" aria-label="Workspace">
             <header className="sand-brand g-brand">
-              <span className="g-logo"><img src="/brand/fac-logo-horizontal.png" alt="Fujairah Adventures"/></span>
+              <span className="g-logo"><img src="/brand/fac-logo.png" alt="Fujairah Adventures"/></span>
               {collapseButton}
               <button type="button" className="sidebar-mobile-close rail-close" aria-label="Close sidebar" onClick={()=>setMobileOpen(false)}>×</button>
             </header>

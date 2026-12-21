@@ -40,7 +40,7 @@ function loadLogo(): Promise<string | null> {
   if (logoCache) return logoCache;
   logoCache = (async () => {
     try {
-      const res = await fetch('/brand/fac-logo-mark-light.png');
+      const res = await fetch('/brand/fac-logo-light.png');
       if (!res.ok) return null;
       return 'data:image/png;base64,' + toBase64(await res.arrayBuffer());
     } catch { return null; }
@@ -211,7 +211,7 @@ export async function exportToPdf(options: {
     doc.setFillColor(COLORS.ocean[0], COLORS.ocean[1], COLORS.ocean[2]);
     doc.rect(0, 0, pageWidth, height, 'F');
     let textX = margin;
-    if (logo && !compact) { try { doc.addImage(logo, 'PNG', margin, 9, 110, 34); textX = margin + 124; } catch { /* logo optional */ } }
+    if (logo && !compact) { try { doc.addImage(logo, 'PNG', margin, 7, 87, 38); textX = margin + 100; } catch { /* logo optional */ } }
     font('bold');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(compact ? 11 : 13);

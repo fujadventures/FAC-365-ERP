@@ -211,7 +211,7 @@ function LoginOverlay() {
     <div className="fac-login" dir={ar ? 'rtl' : 'ltr'} lang={ar ? 'ar' : 'en'} data-no-translate>
       <main className="fac-login-side">
         <div className="fac-login-top">
-          <img src="/brand/fac-logo-mark.png" alt={ar ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre'} className="fac-login-mark" />
+          <img src="/brand/fac-logo.png" alt={ar ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre'} className="fac-login-mark" />
           <button type="button" className="fac-login-lang" onClick={toggleLang} aria-label={T.langLabel}>{T.lang}</button>
         </div>
 
@@ -280,7 +280,7 @@ function LoginOverlay() {
           </g>
         </svg>
         <div className="fac-login-hero-in">
-          <img src="/brand/fac-logo-mark-light.png" alt="" className="fac-login-hero-mark" />
+          <img src="/brand/fac-logo-light.png" alt="" className="fac-login-hero-mark" />
           <p className="fac-login-hero-a">{T.lineA}</p>
           <p className="fac-login-hero-b">{T.lineB}</p>
         </div>

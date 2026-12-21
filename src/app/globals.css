@@ -354,7 +354,7 @@ body.dark #content::-webkit-scrollbar-track{background:transparent}
 
 /* - SECTION - */
 .section-label{font-size:12px;font-weight:800;color:var(--text-muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:10px;border-top:2px solid var(--border);padding-top:16px;position:relative}
-.section-label::before{content:'';width:20px;height:20px;background:url('/fac-logo.png') no-repeat center/contain;flex-shrink:0;opacity:.7}
+.section-label::before{content:'';width:20px;height:20px;background:url('/brand/fac-logo-arabic.png') no-repeat center/contain;flex-shrink:0;opacity:.7}
 .section-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent)}
 
 /* - CHARTS - */

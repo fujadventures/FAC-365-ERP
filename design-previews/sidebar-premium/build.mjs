@@ -9,8 +9,8 @@ const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/
 const root = path.resolve(dir, '../..');
 const url = f => pathToFileURL(path.join(root, f)).href;
 const FONTS = [300, 400, 700, 800].map(w => `@font-face{font-family:Almarai;font-weight:${w};src:url(${url(`public/fonts/almarai-latin-${w}-normal.woff2`)})}`).join('');
-const LOGO = url('public/brand/fac-logo-mark.png');
-const LOGO_L = fs.existsSync(path.join(root, 'public/brand/fac-logo-mark-light.png')) ? url('public/brand/fac-logo-mark-light.png') : LOGO;
+const LOGO = url('public/brand/fac-logo-arabic.png');
+const LOGO_L = fs.existsSync(path.join(root, 'public/brand/fac-logo-arabic-light.png')) ? url('public/brand/fac-logo-arabic-light.png') : LOGO;
 
 /* Lucide-style 24px line icons, one family, 1.75 stroke. */
 const P = {

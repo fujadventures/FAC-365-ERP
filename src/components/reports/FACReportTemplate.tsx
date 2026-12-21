@@ -24,7 +24,7 @@
  *     pageNumber={1}
  *     pageCount={1}
  *     generatedTimestamp="15 Jul 2026, 10:42"
- *     logoSrc="/assets/fac-logo.png"
+ *     logoSrc="/brand/fac-logo.png"
  *   />
  *
  * NOTES:
