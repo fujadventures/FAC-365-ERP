@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb, saveDb } from '@/lib/db';
 import { authenticateCsrf } from '@/lib/auth';
-import { LEGACY_PASSWORD_HASHES } from '@/lib/legacy-users';
+import { legacyPasswordHash } from '@/lib/legacy-users';
 
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req, ['Super Admin']);
@@ -43,9 +43,9 @@ export async function POST(req: NextRequest) {
     const { USERS } = await import('@/data/users');
     for (const u of USERS) {
       // Never seed plaintext passwords. Reuse the server-only bcrypt hashes
-      // so the demo accounts can still sign in after a fresh seed.
+      // (kept outside the repository) so the demo accounts can still sign in.
       db.run(`INSERT OR REPLACE INTO users (id, username, name, email, role, avatar, dept, password) VALUES (?,?,?,?,?,?,?,?)`,
-        [u.id, u.username, u.name, u.email, u.role, u.avatar, u.dept || '', LEGACY_PASSWORD_HASHES[u.username] || '']);
+        [u.id, u.username, u.name, u.email, u.role, u.avatar, u.dept || '', legacyPasswordHash(u.username)]);
     }
 
     // Permits

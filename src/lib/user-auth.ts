@@ -1,7 +1,7 @@
 import { getUserByUsername, getUsers, setUserPassword } from '@/lib/user-store';
 import { hashPassword, verifyPassword } from '@/lib/crypto';
 import { USERS } from '@/data/users';
-import { LEGACY_PASSWORD_HASHES, adminPasswordOverride } from '@/lib/legacy-users';
+import { legacyPasswordHash, adminPasswordOverride } from '@/lib/legacy-users';
 import type { SystemUser } from '@/types';
 
 /**
@@ -70,7 +70,7 @@ export async function resolveUser(username: string): Promise<ResolvedUser | null
     status: legacy.status || 'Active',
     mfaEnabled: !!legacy.mfaEnabled,
     mfaSecret: legacy.mfaSecret || '',
-    password: override || LEGACY_PASSWORD_HASHES[legacy.username] || '',
+    password: override || legacyPasswordHash(legacy.username),
     source: 'static',
   };
 }

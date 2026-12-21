@@ -114,3 +114,8 @@ design-match/
 /erp-design.html
 /fac-360-erp-complete.html
 /finance-design.html
+
+# private runtime data that must never be committed again
+# (built-in password hashes live in data/legacy-password-hashes.json)
+/public/fac-360-erp-complete.html
+/scripts/director_meetings_output.ts

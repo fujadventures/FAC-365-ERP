@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateToken, generateRefreshToken, setAuthCookies, getRefreshTokenFromRequest, verifyToken, ACCESS_TOKEN_MS } from '@/lib/auth';
+import { generateToken, generateRefreshToken, setAuthCookies, getRefreshTokenFromRequest, verifyRefreshToken, revokeToken, ACCESS_TOKEN_MS } from '@/lib/auth';
 import { generateCsrfToken } from '@/lib/csrf';
 import { isUserActive, resolveUser } from '@/lib/user-auth';
 import { checkRateLimit } from '@/lib/rate-limiter';
@@ -18,7 +18,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Refresh token required' }, { status: 401 });
     }
 
-    const username = verifyToken(refreshToken);
+    // Must be a refresh token (not an access token) that was not revoked at
+    // logout or by a password change.
+    const username = await verifyRefreshToken(refreshToken);
     if (!username) {
       return NextResponse.json({ error: 'Invalid or expired refresh token' }, { status: 401 });
     }
@@ -28,6 +30,9 @@ export async function POST(req: NextRequest) {
     if (!user || !isUserActive(user)) {
       return NextResponse.json({ error: 'User not found or inactive' }, { status: 401 });
     }
+
+    // Rotate: the presented refresh token is single-use from here on.
+    await revokeToken(refreshToken);
 
     const accessToken = generateToken(username);
     const newRefreshToken = generateRefreshToken(username);

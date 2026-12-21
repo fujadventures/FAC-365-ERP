@@ -1,41 +1,58 @@
 import 'server-only';
+import fs from 'fs';
+import path from 'path';
+import { DATA_DIR } from '@/lib/data-paths';
 
 /**
  * Legacy (bootstrap) account credentials.
  *
- * These were previously stored as plaintext inside `src/data/users.ts`, which is
- * imported by client components and therefore shipped every password to the
- * browser bundle. Passwords now live only in this server-only module, and only
- * as bcrypt hashes.
+ * These bcrypt hashes used to live in this source file, so anyone who could
+ * read the repository could copy them and try to crack them offline. They now
+ * live outside source control, in a private file next to the database:
  *
- * Migration note: rotate these accounts after go-live. For an immediate admin
- * password change set `ERP_ADMIN_PASSWORD` in `.env.local`; the login path
- * prefers the environment value over the hash below.
+ *   <ERP_DATA_DIR or ./data>/legacy-password-hashes.json
+ *
+ * The file is a JSON object of `{ "username": "<bcrypt hash>" }`. `/data/` is
+ * git-ignored, so it is never committed. When the file is missing, a built-in
+ * account without its own `erp_users` row cannot sign in, except `admin`
+ * through `ERP_ADMIN_PASSWORD`.
+ *
+ * `node scripts/set-legacy-password.mjs <username>` writes a new hash into the
+ * file, which is how a built-in password is rotated without touching source.
  */
-export const LEGACY_PASSWORD_HASHES: Record<string, string> = {
-  admin: '$2b$12$eLKB42HD6Zju0uUfnCQsI.UgbzJauI0hs.T.BBxki0IDm8CjDm7E6',
-  'omar.zain': '$2b$12$eLKB42HD6Zju0uUfnCQsI.UgbzJauI0hs.T.BBxki0IDm8CjDm7E6',
-  'mozoun.ak': '$2b$12$XUiMLPKN1RZKYhxgxNeM5eMRQfIWEmKuK6TdlJyz3IFodE48tkkLC',
-  shorouq: '$2b$12$S8R3VsWiOQPWof2N4xbmnOajaf3v8xZPfj2XAI2zIudwzHJRcA89a',
-  bainah: '$2b$12$XlNK4sBnp4aA1EgeK5wSJuCzZDMOFiR78oFRKh56LJCdTIeCKldTG',
-  halima: '$2b$12$pgpMotf0G9yScURu4uP7f.XKfh2OgEe.Xg1Zal6139Qs3uqgVe5XK',
-  ramy: '$2b$12$Zqcwt3bxW7NV//1UX8KNTOx7z7AwL8nQxYLWugypiKETXpChZkONi',
-  'h.alkendi': '$2b$12$VWpghPO3ByDO53JYSdQdg.UdjiPok/I4T/5vOjW7uJ9lftip4kaMi',
-  asma: '$2b$12$gU9iBempzGV/AfmY7dCAG.psO63fJUIF6tLH70Kiellwq6HWItrY6',
-  arshed: '$2b$12$OV336BH7i0498yQWcc2.VeUVjhIucOkkBoPwEai8Zcx9WWTT54Zga',
-  'a.alkeilani': '$2b$12$FECXmMVgbxeGIC.S3IFSjuH5CwQIb9xPH6/QmaLnShjAXAa57h3Bq',
-  diaa: '$2b$12$EKDc/oBD3iD7Z/ptjp0pSuBxLOrvgLXqhYYmC84h75BL0kA9Xx4lK',
-  'omar.az': '$2b$12$vMfFHxXFguVo50G7KniIZef0Ber2tulrALq3oI8yZCTGn0Ed8pNtW',
-  'm.abubaker': '$2b$12$8BF/Bsh30eqhx1GvwK7nm.YSaOgq8oR0T4GnYQO/d2gJkY2lpfIVu',
-  'm.bakhsh': '$2b$12$/ktolJmRbVDZDoLuZDfgy.j/1YyX9RLD0lOypQI.sLCKA1VM8zLsO',
-  hitham: '$2b$12$yzLXzpphC9CmAHj3EELHxu134UgQyqnV/1Oj3l.yFFN8xyK2JEUxC',
-  abdelrahman: '$2b$12$7X.FjZLs1RYRLLjpT7AUE.h/7ZuXaR3YyOwrqwShFVanpFPFvwrHG',
-  's.alhefeti': '$2b$12$Jb5dW2wO3e6WJAJ9AmEiAu65otovZu93tFmAE0a0pXnyw2wOZmNcm',
-  'mateen.a': '$2b$12$yq6tiLz.LJDFonWLeNnZae5Ph0ktrGssYzKXjpQrl1PlaTCfO4TJ6',
-  salimaldhanhani: '$2b$12$t21OE3JXDM5PD7mmL9p73.M2HUpYRv37r0c23RExNj8iLEOYGpRpG',
-  aliabdulla: '$2b$12$d86KE6uxdlWIgOzBAS4yqOsTQzk.fmUKNVnYQT7eZeKe2Z.4/KdWu',
-  'm.alsereidi': '$2b$12$pU86KI3Ja993In5.YMuzuuifZDvKskUT0mkWY8ffnFFnEyBSZx5uS',
-};
+export const LEGACY_HASHES_FILE = path.join(DATA_DIR, 'legacy-password-hashes.json');
+
+const BCRYPT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+interface HashCache { mtime: number; hashes: Record<string, string> }
+const _global = globalThis as unknown as { __erpLegacyHashes?: HashCache };
+
+function loadHashes(): Record<string, string> {
+  let mtime = 0;
+  try { mtime = fs.statSync(LEGACY_HASHES_FILE).mtimeMs; } catch { return {}; }
+  const cached = _global.__erpLegacyHashes;
+  if (cached && cached.mtime === mtime) return cached.hashes;
+  const hashes: Record<string, string> = {};
+  try {
+    const raw = JSON.parse(fs.readFileSync(LEGACY_HASHES_FILE, 'utf8')) as unknown;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      for (const [username, hash] of Object.entries(raw as Record<string, unknown>)) {
+        // Only bcrypt hashes are accepted, so a plaintext password can never be
+        // put in this file and used as-is.
+        if (typeof hash === 'string' && BCRYPT.test(hash)) hashes[username] = hash;
+      }
+    }
+  } catch (err) {
+    console.error('[legacy-users] could not read', LEGACY_HASHES_FILE, err instanceof Error ? err.message : err);
+  }
+  _global.__erpLegacyHashes = { mtime, hashes };
+  return hashes;
+}
+
+/** The stored bcrypt hash for a built-in account, or '' when none is configured. */
+export function legacyPasswordHash(username: string): string {
+  return loadHashes()[username] || '';
+}
 
 /**
  * Environment override for the bootstrap administrator password.

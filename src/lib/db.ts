@@ -63,6 +63,43 @@ function resolveSqlJsDist(): string {
   }
 }
 
+/** Raised when erp.db exists but cannot be opened. The server must not carry on without it. */
+export class DatabaseOpenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DatabaseOpenError';
+  }
+}
+
+/**
+ * Open the existing erp.db, or throw. A file that cannot be read, is empty, or
+ * is not a SQLite database is reported loudly instead of being replaced.
+ */
+function openExistingDb(SQL: import('sql.js').SqlJsStatic): SqlJsDatabase {
+  const restoreHint = `Restore ${DB_PATH} from ${DB_PATH}.bak or a nightly backup, then restart the server.`;
+  let buf: Buffer;
+  try {
+    buf = fs.readFileSync(DB_PATH);
+  } catch (err) {
+    throw new DatabaseOpenError(`Could not read ${DB_PATH}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (buf.length === 0) {
+    throw new DatabaseOpenError(`${DB_PATH} is empty (0 bytes). ${restoreHint}`);
+  }
+  let db: SqlJsDatabase | null = null;
+  try {
+    db = new SQL.Database(buf);
+    // sql.js reads the file lazily; querying the schema proves the bytes are a
+    // real SQLite database before anything is built on top of it.
+    db.exec('SELECT COUNT(*) FROM sqlite_master');
+    return db;
+  } catch (err) {
+    try { db?.close(); } catch { /* already unusable */ }
+    throw new DatabaseOpenError(
+      `${DB_PATH} could not be opened as a database (${err instanceof Error ? err.message : String(err)}). ${restoreHint}`);
+  }
+}
+
 export function getDb(): Promise<SqlJsDatabase> {
   if (_state.db) {
     // Next bundles each route separately, so a module-level sql.js instance is
@@ -90,71 +127,72 @@ export function getDb(): Promise<SqlJsDatabase> {
           locateFile: (file: string) => path.join(sqlJsPath, file),
         });
         _state.SQL = SQL;
-        try {
-          if (fs.existsSync(DB_PATH)) {
-            const buf = fs.readFileSync(DB_PATH);
-            _state.db = new SQL.Database(buf);
-            // Legacy core tables (employees, users, projects, assets, leave_requests,
-            // attendance, payroll, ...) are only ever created by runMigrations(),
-            // which historically ran on fresh Databases ONLY — databases created
-            // before those tables existed ended up without them (server-side
-            // persistence silently failing; the app fell back to localStorage).
-            // runMigrations() is pure idempotent DDL (CREATE IF NOT EXISTS +
-            // guarded ALTERs, no DML), so it is safe to run on every open.
-            try { runMigrations(_state.db); } catch (e) { console.error('[db] core migrations failed', e); }
-            try { _state.db.run(`CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, data TEXT)`); } catch {}
-            try { ensureAdminSchema(_state.db); } catch (e) { console.error('[db] admin schema migration failed', e); }
-            try { ensureProjectSchema(_state.db); } catch (e) { console.error('[db] project schema migration failed', e); }
-            try { ensureAccountingSchema(_state.db); } catch (e) { console.error('[db] accounting schema migration failed', e); }
-            try { ensureVATSchema(_state.db); } catch (e) { console.error('[db] VAT schema migration failed', e); }
-            try { ensurePayrollSchema(_state.db); } catch (e) { console.error('[db] payroll schema migration failed', e); }
-            try { ensureCRMSchema(_state.db); } catch (e) { console.error('[db] CRM schema migration failed', e); }
-            try { ensureWorkReportsSchema(_state.db); } catch (e) { console.error('[db] work-reports schema migration failed', e); }
-            try { ensureMyTasksSchema(_state.db); } catch (e) { console.error('[db] my-tasks schema migration failed', e); }
-            try { ensureARBankFASchema(_state.db); } catch (e) { console.error('[db] AR/Bank/FA schema migration failed', e); }
-            try { ensureFinancePhase2Schema(_state.db); } catch (e) { console.error('[db] finance phase-2 schema migration failed', e); }
-            try { ensureAssetWorkflowSchema(_state.db); } catch (e) { console.error('[db] asset workflow schema migration failed', e); }
-            try { ensureMarketingSchema(_state.db); } catch (e) { console.error('[db] marketing schema migration failed', e); }
-            try { ensureHRSchema(_state.db); } catch (e) { console.error('[db] HR schema migration failed', e); }
-            try { ensureITSchema(_state.db); } catch (e) { console.error('[db] IT schema migration failed', e); }
-            try { ensureEventsSchema(_state.db); } catch (e) { console.error("[db] Events schema migration failed", e); }
-            try { addColumnIfMissing(_state.db, 'event_finance_advances', 'facRef', 'TEXT'); } catch {}
-            try { addColumnIfMissing(_state.db, 'event_finance_bills', 'facRef', 'TEXT'); } catch {}
-            try { addColumnIfMissing(_state.db, 'purchase_requests', 'facRef', 'TEXT'); } catch {}
-            try { backfillDocumentNumbers(_state.db); } catch (e) { console.error('[db] document reference backfill failed', e); }
-            try { ensureDestinationSchema(_state.db); } catch (e) { console.error("[db] Destination schema migration failed", e); }
-            try { ensureTrainingSchema(_state.db); } catch (e) { console.error("[db] Training schema migration failed", e); }
-            saveDb();
-          } else {
-            _state.db = new SQL.Database();
-            runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
-            ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
-            ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
-            ensureMyTasksSchema(_state.db);
-            ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
-            ensureITSchema(_state.db);
-            ensureITSchema(_state.db);
-            ensureITSchema(_state.db);
-            ensureEventsSchema(_state.db);
-            ensureDestinationSchema(_state.db);
-            ensureTrainingSchema(_state.db);
+        if (fs.existsSync(DB_PATH)) {
+          // Open the real file or stop. Never fall back to an empty database:
+          // the next save would rename it over erp.db, and the rolling .bak
+          // would follow ten minutes later, wiping both copies.
+          _state.db = openExistingDb(SQL);
+          // Legacy core tables (employees, users, projects, assets, leave_requests,
+          // attendance, payroll, ...) are only ever created by runMigrations(),
+          // which historically ran on fresh Databases ONLY — databases created
+          // before those tables existed ended up without them (server-side
+          // persistence silently failing; the app fell back to localStorage).
+          // runMigrations() is pure idempotent DDL (CREATE IF NOT EXISTS +
+          // guarded ALTERs, no DML), so it is safe to run on every open.
+          try { runMigrations(_state.db); } catch (e) { console.error('[db] core migrations failed', e); }
+          try { _state.db.run(`CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, data TEXT)`); } catch {}
+          try { ensureAdminSchema(_state.db); } catch (e) { console.error('[db] admin schema migration failed', e); }
+          try { ensureProjectSchema(_state.db); } catch (e) { console.error('[db] project schema migration failed', e); }
+          try { ensureAccountingSchema(_state.db); } catch (e) { console.error('[db] accounting schema migration failed', e); }
+          try { ensureVATSchema(_state.db); } catch (e) { console.error('[db] VAT schema migration failed', e); }
+          try { ensurePayrollSchema(_state.db); } catch (e) { console.error('[db] payroll schema migration failed', e); }
+          try { ensureCRMSchema(_state.db); } catch (e) { console.error('[db] CRM schema migration failed', e); }
+          try { ensureWorkReportsSchema(_state.db); } catch (e) { console.error('[db] work-reports schema migration failed', e); }
+          try { ensureMyTasksSchema(_state.db); } catch (e) { console.error('[db] my-tasks schema migration failed', e); }
+          try { ensureARBankFASchema(_state.db); } catch (e) { console.error('[db] AR/Bank/FA schema migration failed', e); }
+          try { ensureFinancePhase2Schema(_state.db); } catch (e) { console.error('[db] finance phase-2 schema migration failed', e); }
+          try { ensureAssetWorkflowSchema(_state.db); } catch (e) { console.error('[db] asset workflow schema migration failed', e); }
+          try { ensureMarketingSchema(_state.db); } catch (e) { console.error('[db] marketing schema migration failed', e); }
+          try { ensureHRSchema(_state.db); } catch (e) { console.error('[db] HR schema migration failed', e); }
+          try { ensureITSchema(_state.db); } catch (e) { console.error('[db] IT schema migration failed', e); }
+          try { ensureEventsSchema(_state.db); } catch (e) { console.error("[db] Events schema migration failed", e); }
+          try { addColumnIfMissing(_state.db, 'event_finance_advances', 'facRef', 'TEXT'); } catch {}
+          try { addColumnIfMissing(_state.db, 'event_finance_bills', 'facRef', 'TEXT'); } catch {}
+          try { addColumnIfMissing(_state.db, 'purchase_requests', 'facRef', 'TEXT'); } catch {}
+          try { backfillDocumentNumbers(_state.db); } catch (e) { console.error('[db] document reference backfill failed', e); }
+          try { ensureDestinationSchema(_state.db); } catch (e) { console.error("[db] Destination schema migration failed", e); }
+          try { ensureTrainingSchema(_state.db); } catch (e) { console.error("[db] Training schema migration failed", e); }
+          // Persist the migrations. A failure here (for example the file is
+          // locked by a backup on Windows) must not discard the loaded data.
+          try { saveDb(); } catch (e) { console.error('[db] could not save after migrations', e); }
+        } else {
+          if (fs.existsSync(`${DB_PATH}.bak`)) {
+            // erp.db is gone but a backup exists: the live file was lost or
+            // moved. Starting a new empty database here would overwrite that
+            // backup on the first save, so refuse and let an operator restore.
+            throw new DatabaseOpenError(
+              `${DB_PATH} is missing but ${DB_PATH}.bak exists. Restore the backup (copy erp.db.bak to erp.db) ` +
+              'or move the .bak file away if you really want a new empty database.');
           }
-        } catch {
           _state.db = new SQL.Database();
           runMigrations(_state.db); ensureAdminSchema(_state.db); ensureProjectSchema(_state.db);
           ensureAccountingSchema(_state.db); ensureVATSchema(_state.db); ensurePayrollSchema(_state.db); ensureCRMSchema(_state.db);
           ensureWorkReportsSchema(_state.db); ensureARBankFASchema(_state.db); ensureFinancePhase2Schema(_state.db);
           ensureMyTasksSchema(_state.db);
           ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db);
-            ensureAssetWorkflowSchema(_state.db); ensureMarketingSchema(_state.db); ensureHRSchema(_state.db); ensureEventsSchema(_state.db);
-            ensureDestinationSchema(_state.db);
-            ensureTrainingSchema(_state.db);
+          ensureITSchema(_state.db);
+          ensureEventsSchema(_state.db);
+          ensureDestinationSchema(_state.db);
+          ensureTrainingSchema(_state.db);
         }
         _state.mtime = dbFileMtime();
         return _state.db;
       } catch (err) {
-        // Allow the next caller to retry initialization.
+        // Allow the next caller to retry initialization, and make sure no
+        // half-opened instance is served or saved in the meantime.
         _state.promise = null;
+        _state.db = null;
+        console.error('[db] database could not be opened:', err instanceof Error ? err.message : err);
         throw err;
       }
     })();

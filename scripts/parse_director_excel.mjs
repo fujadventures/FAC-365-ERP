@@ -102,6 +102,6 @@ meetings.forEach(m => {
 });
 tsContent += `];\n`;
 
-writeFileSync('scripts/director_meetings_output.ts', tsContent, 'utf8');
+writeFileSync('data/director_meetings_output.ts', tsContent, 'utf8');
 console.log(`Generated ${meetings.length} meetings`);
 console.log(tsContent);

@@ -31,7 +31,9 @@ import { recordFailedLogin } from '@/lib/security-monitor';
 import { hashPassword, verifyPassword, sanitizeHtml, sanitizeRichHtml } from '@/lib/crypto';
 import { generateSecret, verifyTOTP, generateBackupCodes } from '@/lib/mfa';
 import { USERS } from '@/data/users';
-import { LEGACY_PASSWORD_HASHES } from '@/lib/legacy-users';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 describe('Security - Token Validation (HMAC)', () => {
   beforeEach(() => { process.env.TOKEN_SECRET = 'test-secret-key-for-testing-only'; });
@@ -103,11 +105,12 @@ describe('Security - Token Validation (HMAC)', () => {
     expect(decoded).toContain('admin');
   });
 
-  it('token has 4 colon-separated parts in decoded payload', () => {
+  it('token payload is username:expiresAt:nonce:type:issuedAt:sig', () => {
     const token = generateToken('admin');
     const decoded = Buffer.from(token, 'base64').toString('utf-8');
     const parts = decoded.split(':');
-    expect(parts.length).toBe(4);
+    expect(parts.length).toBe(6);
+    expect(parts[3]).toBe('access');
   });
 
   it('token username part is the correct username', () => {
@@ -497,18 +500,29 @@ describe('Security - MFA / TOTP', () => {
 });
 
 describe('Security - Password Policy', () => {
-  it('legacy accounts have a bcrypt hash on the server', () => {
-    const known = USERS.filter(u => LEGACY_PASSWORD_HASHES[u.username]);
-    expect(known.length).toBeGreaterThan(0);
-    known.forEach(u => {
-      expect(LEGACY_PASSWORD_HASHES[u.username]).toMatch(/^\$2[aby]\$\d{2}\$/);
-    });
+  it('no password hash is kept in source control', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, '../lib/legacy-users.ts'), 'utf8');
+    expect(source).not.toMatch(/\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}/);
   });
 
-  it('admin has a server-only bcrypt hash', () => {
-    const admin = USERS.find(u => u.username === 'admin');
-    expect(admin).toBeDefined();
-    expect(LEGACY_PASSWORD_HASHES.admin).toMatch(/^\$2[aby]\$\d{2}\$/);
+  it('built-in hashes are read from the private data folder, bcrypt only', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'erp-legacy-'));
+    const hash = await hashPassword('correct horse battery staple');
+    fs.writeFileSync(path.join(dir, 'legacy-password-hashes.json'),
+      JSON.stringify({ admin: hash, plain: 'not-a-hash' }));
+    const previous = process.env.ERP_DATA_DIR;
+    process.env.ERP_DATA_DIR = dir;
+    try {
+      vi.resetModules();
+      const mod = await import('@/lib/legacy-users');
+      expect(mod.legacyPasswordHash('admin')).toBe(hash);
+      expect(mod.legacyPasswordHash('plain')).toBe('');
+      expect(mod.legacyPasswordHash('nobody')).toBe('');
+    } finally {
+      if (previous === undefined) delete process.env.ERP_DATA_DIR; else process.env.ERP_DATA_DIR = previous;
+      vi.resetModules();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('public user profiles never contain a password field', () => {

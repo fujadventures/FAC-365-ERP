@@ -39,7 +39,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Invalid code. Try again.' }, { status: 401 });
     }
 
-    await setUserMfa(auth.username, user.mfaSecret, true);
+    if (!(await setUserMfa(auth.username, user.mfaSecret, true))) {
+      return NextResponse.json({ ok: false, error: 'Failed to enable MFA' }, { status: 500 });
+    }
 
     await writeAudit({
       action: 'mfa.enable', actor: auth.username, module: 'auth.mfa',
