@@ -16,6 +16,7 @@ Your job is to rebuild the **Projects department inner pages** in the approved d
 3. `docs/opencode-projects-brief.md`. It lists the features each page must have and the tables, APIs and calculations that already exist. Reuse them:
    - `project-evm.ts`, `project-cpm.ts`, `project-closeout.ts`, `project-costing.ts`, `project-workflow.ts`
 4. The design files. They are **read-only**; never edit them:
+   - In the repo: `docs/design/06-Projects/06-Projects--<page>.html` (a read-only copy; cloud agents use this one)
    - `C:\Users\Arshed\OneDrive - Fujairah Government\Desktop\erp design\06-Projects\06-Projects--<page>.html`
    - Open each one in a browser, then match it exactly: layout, colours, Almarai font, spacing, buttons.
 5. The finished examples. Copy their pattern, not their data:

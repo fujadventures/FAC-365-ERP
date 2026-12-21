@@ -16,7 +16,7 @@ Read first:
 1. CLAUDE.md (permanent rules) and your memory folder.
 2. docs/agent-prompt-projects-v2.md. It is the full brief: pages, phases, rules, safety, checks, report. Follow it exactly. Where it says "stop and report", do that.
 3. docs/opencode-projects-brief.md (features, existing tables, APIs and calculations), and the page registry section "## 06-Projects".
-4. The design files, read-only: Desktop\erp design\06-Projects\.
+4. The design files, read-only: docs/design/06-Projects/ in the repo (copy of Desktop\erp design\06-Projects\).
 
 Phase 1: Projects & Portfolio, Project Requests, Approvals, Tasks, Risks & Issues.
 
