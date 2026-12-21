@@ -142,6 +142,9 @@ export async function setUserPassword(username: string, hashed: string): Promise
   const db = await getDb();
   try {
     db.run(`UPDATE ${TABLE} SET password = ?, updatedAt = ? WHERE username = ?`, [hashed, new Date().toISOString(), username]);
+    // A built-in account with no erp_users row matches nothing. Report that
+    // instead of claiming success.
+    if (db.getRowsModified() === 0) return false;
     saveDb();
     return true;
   } catch {
@@ -163,6 +166,7 @@ export async function setUserMfa(username: string, secret: string, enabled: bool
   const db = await getDb();
   try {
     db.run(`UPDATE ${TABLE} SET mfaSecret = ?, mfaEnabled = ? WHERE username = ?`, [secret, enabled ? 1 : 0, username]);
+    if (db.getRowsModified() === 0) return false;
     saveDb();
     return true;
   } catch {

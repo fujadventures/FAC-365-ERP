@@ -220,7 +220,7 @@ export function ProfileModal() {
 }
 
 function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecret?: string; username: string; name: string }; onUpdate: (u: Partial<{ mfaEnabled: boolean; mfaSecret: string }>) => void }) {
-  const [step, setStep] = useState<'idle' | 'setup' | 'verify'>('idle');
+  const [step, setStep] = useState<'idle' | 'setup' | 'verify' | 'disable'>('idle');
   const [secret, setSecret] = useState('');
   const [uri, setUri] = useState('');
   const [otp, setOtp] = useState('');
@@ -272,17 +272,19 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
   };
 
   const handleDisable = async () => {
+    if (!otp || otp.length !== 6) { setErr('Enter the 6-digit code from your authenticator app'); return; }
     setLoading(true); setErr(''); setMsg('');
     try {
       const res = await fetch('/api/auth/mfa/disable', {
         method: 'POST',
         headers: { ...apiHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: otp }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) { setErr(data.error || 'Disable failed'); setLoading(false); return; }
       onUpdate({ mfaSecret: '', mfaEnabled: false });
       setMsg('Two-factor authentication disabled.');
-      setStep('idle');
+      setStep('idle'); setOtp('');
     } catch { setErr('Network error. Try again.'); }
     setLoading(false);
   };
@@ -295,7 +297,15 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
             <div style={{ fontSize: 14, fontWeight: 600, color: '#1F6E43' }}> Enabled</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Microsoft Authenticator configured</div>
           </div>
-          <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12, opacity: loading ? 0.6 : 1 }} disabled={loading}>Disable</button>
+          {step === 'disable' ? (
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="text" inputMode="numeric" aria-label="Authenticator code" placeholder="000000" maxLength={6} value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ''))} style={{ width: 110, fontSize: 16, letterSpacing: 4, textAlign: 'center', padding: '6px 10px', border: '1px solid var(--border)', borderRadius: 6, fontFamily: 'monospace' }} />
+              <button className="btn-cancel" onClick={handleDisable} style={{ fontSize: 12, opacity: loading ? 0.6 : 1 }} disabled={loading || otp.length !== 6}>Confirm disable</button>
+              <button className="btn-cancel" onClick={() => { setStep('idle'); setOtp(''); setErr(''); }} style={{ fontSize: 12 }}>Cancel</button>
+            </div>
+          ) : (
+            <button className="btn-cancel" onClick={() => { setStep('disable'); setOtp(''); setErr(''); setMsg(''); }} style={{ fontSize: 12, opacity: loading ? 0.6 : 1 }} disabled={loading}>Disable</button>
+          )}
         </div>
       ) : step === 'idle' ? (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -315,6 +325,8 @@ function MfaSection({ user, onUpdate }: { user: { mfaEnabled?: boolean; mfaSecre
           {msg && <div style={{ fontSize: 12, color: '#1F6E43' }}>{msg}</div>}
         </div>
       ) : null}
+      {step !== 'setup' && err && <div role="alert" style={{ fontSize: 12, color: 'var(--fac-danger)', marginTop: 6 }}>{err}</div>}
+      {step !== 'setup' && msg && <div style={{ fontSize: 12, color: '#1F6E43', marginTop: 6 }}>{msg}</div>}
     </div>
   );
 }
