@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 
 import { moduleFromLocation, modulePath, navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { setApiTokens } from '@/lib/api-client';
+import { clearCachedBusinessData } from '@/lib/session-cache';
 
 const API = '/api/sync';
 const REMOTE_API = 'http://192.168.0.103:4000/api';
@@ -864,8 +865,13 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('erpUser');
     localStorage.removeItem('erpUserData');
     localStorage.removeItem('erpActiveModule');
+    // Cached records (employees, documents, LPOs, budgets, projects, module
+    // stores) go too, so the next person on a shared PC cannot read them.
+    clearCachedBusinessData();
     setState(s => ({
-      ...s, currentUser: null, loggedIn: false, activeModule: 'dashboard', iframeModule: 'dashboard', mfaPendingUser: null,
+      ...s, ...Object.fromEntries(Object.keys(DATA_BRIDGE).map(key => [key, []])),
+      deptBudgets: [], budgetHistory: [], empDocuments: [],
+      currentUser: null, loggedIn: false, activeModule: 'dashboard', iframeModule: 'dashboard', mfaPendingUser: null,
     }));
   }, []);
 
