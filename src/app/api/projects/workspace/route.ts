@@ -369,14 +369,20 @@ export async function POST(req: NextRequest) {
         taskPatch.actualHrs = Math.round((Number(task.actualHrs || 0) + hours) * 100) / 100;
         if (remaining !== null) record.remainingHours = remaining;
         if (finish) record.expectedFinish = finish;
-        if (pct !== null && pct > record.progress) {
+        /* A checklist can also raise the task's %, so compare with the higher of the two.
+           Only a task not yet started moves to In Progress; Delayed and the like stay. */
+        if (pct !== null && pct > Math.max(Number(record.progress) || 0, Number(task.progress) || 0)) {
           record.progress = pct;
           record.startedAt ||= now;
-          Object.assign(taskPatch, { progress: pct, status: 'In Progress' });
+          taskPatch.progress = pct;
+          if (['', 'Not Started', 'Assigned', 'To Do'].includes(String(task.status || ''))) taskPatch.status = 'In Progress';
         }
       } else if (action === 'approve' || action === 'return') {
         if (!canReviewTask(actor, project)) return error('Project reviewer access is required.', 403);
         if (task.status !== 'Under Review' || record.progress !== 100) return error('The task is not waiting for completion review.', 409);
+        if (action === 'approve' && queryAll(db, 'project_task_checklist').some(c => c.taskId === id && c.result === 'Not OK')) {
+          return error('A checklist line is marked Not OK. Return the task for rework instead.', 409);
+        }
         if (action === 'return' && !text) return error('Enter a reason for rework.');
         record.completionApproved = action === 'approve';
         record.returnedForRework = action === 'return';

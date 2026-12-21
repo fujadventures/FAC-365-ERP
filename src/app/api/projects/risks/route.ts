@@ -88,11 +88,18 @@ export async function GET(req: NextRequest) {
     let raised = 0;
     if (staff(actor) && health.length) {
       const rules = healthRules((settings as Record<string, unknown>).projectHealthRules);
-      const open = new Set(queryAll(db, 'project_risks').filter(r => r.sourceRule && r.status !== 'Closed').map(r => `${r.projectId}|${r.sourceRule}`));
       const metrics = health.filter(h => byId.has(String(h.id))).map(h => {
         const p = byId.get(String(h.id)) as Row;
         return { id: String(h.id), cpi: h.cpi == null ? null : Number(h.cpi), spi: h.spi == null ? null : Number(h.spi), endDate: String(p.endDate || ''), status: String(p.status || '') };
       });
+      /* One automatic issue per project and rule. Closing it holds while the breach lasts;
+         once the breach clears, the closed issue is marked cleared, so a new breach raises a new one. */
+      const breaching = new Set(healthBreaches(metrics, rules, today, new Set()).map(b => `${b.projectId}|${b.rule}`));
+      const autos = queryAll(db, 'project_risks').filter(r => r.sourceRule && !String(r.sourceRule).endsWith('|cleared'));
+      for (const r of autos) {
+        if (r.status === 'Closed' && !breaching.has(`${r.projectId}|${r.sourceRule}`)) upsert(db, 'project_risks', { id: r.id, sourceRule: `${r.sourceRule}|cleared` });
+      }
+      const open = new Set(autos.filter(r => r.status !== 'Closed' || breaching.has(`${r.projectId}|${r.sourceRule}`)).map(r => `${r.projectId}|${r.sourceRule}`));
       const refs = queryAll(db, 'project_risks').map(r => String(r.ref || ''));
       for (const b of healthBreaches(metrics, rules, today, open)) {
         const ref = nextRiskRef(refs, 'Issue');

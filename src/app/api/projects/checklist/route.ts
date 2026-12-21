@@ -6,6 +6,7 @@ import { bumpDataStamp } from '@/app/api/sync/store';
 import { hasOrganizationAccess, inDepartment, normalizeAccess, type AccessActor } from '@/lib/access-policy';
 import { parseProjectJson } from '@/lib/project-workspace';
 import { CHECK_RESULTS, checklistProgress, type CheckLine } from '@/lib/task-checklist';
+import { parseList } from '@/lib/project-risks';
 
 /*
  * Task checklists (Projects V2, Phase 1). Lines are OK / Not OK / N/A, can come
@@ -26,8 +27,22 @@ export async function GET(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
   const db = await getDb();
   const templates = queryAll(db, 'project_checklist_templates').map(t => ({ id: t.id, name: t.name, items: parseProjectJson<string[]>(t.items, []) }));
+  const actor = { ...auth.user, username: auth.username };
   const taskId = req.nextUrl.searchParams.get('task');
-  const lines = taskId ? queryAll(db, 'project_task_checklist').filter(c => c.taskId === taskId).sort((a, b) => Number(a.sort) - Number(b.sort)) : [];
+  let lines: Row[] = [];
+  if (taskId) {
+    /* Only the project team reads a task's checklist: Projects staff, the
+       project manager, team members and the task's assignee. */
+    const task = queryById(db, 'project_tasks', taskId);
+    const project = task ? queryById(db, 'projects', String(task.projectId)) : null;
+    if (!task || task.isDeleted || !project || project.isDeleted) return fail('Task not found.', 404);
+    const team = parseList<string>(parseProjectJson<unknown>(project.team, []));
+    const member = staff(actor) || same(actor, project.pm) || same(actor, task.assignee)
+      || normalizeAccess(task.assigneeUsername) === normalizeAccess(auth.username)
+      || team.some(x => same(actor, x));
+    if (!member) return fail('Only the project team can see this checklist.', 403);
+    lines = queryAll(db, 'project_task_checklist').filter(c => c.taskId === taskId).sort((a, b) => Number(a.sort) - Number(b.sort));
+  }
   return NextResponse.json({ templates, lines }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
@@ -64,7 +79,7 @@ export async function POST(req: NextRequest) {
   if (!task || task.isDeleted || !project || project.isDeleted) return fail('Task not found.', 404);
   const canEdit = staff(actor) || same(actor, project.pm) || same(actor, task.assignee) || normalizeAccess(task.assigneeUsername) === normalizeAccess(auth.username);
   if (!canEdit) return fail('Only the assignee or the project manager can change this checklist.', 403);
-  if (['Completed', 'Done'].includes(String(task.status))) return fail('This task is done. Reopen it to change its checklist.', 409);
+  if (['Completed', 'Done', 'Under Review'].includes(String(task.status))) return fail(String(task.status) === 'Under Review' ? 'This task is waiting for review. Return it to change its checklist.' : 'This task is done. Reopen it to change its checklist.', 409);
   const current = queryAll(db, 'project_task_checklist').filter(c => c.taskId === taskId) as unknown as (CheckLine & Row)[];
 
   let changes: Row[] = [];

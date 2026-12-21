@@ -42,7 +42,7 @@ function Checklist({ task, onChanged }: { task: TaskRow; onChanged: () => void }
   const [templates, setTemplates] = useState<{ id: string; name: string }[]>([]);
   const [item, setItem] = useState('');
   const [error, setError] = useState('');
-  const editable = (task.mine || task.canManage) && task.stage !== 'Done';
+  const editable = (task.mine || task.canManage) && !['Done', 'In review'].includes(task.stage);
   const load = useCallback(async () => {
     const r = await apiFetch('/api/projects/checklist?task=' + encodeURIComponent(task.id)).catch(() => null);
     const d = r && r.ok ? await r.json() : null;
@@ -191,7 +191,7 @@ export default function TasksV2({ initialTab, initialView }: { initialTab?: stri
               <div className="kcol" key={col}>
                 <div className="kh"><b>{col}</b><span>{items.length}</span></div>
                 {items.map(t => (
-                  <div className="kc" key={t.id} role="button" tabIndex={0} onClick={() => open(t)} onKeyDown={e => { if (e.key === 'Enter') open(t); }}>
+                  <div className="kc" key={t.id} role="button" tabIndex={0} onClick={() => open(t)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(t); } }}>
                     <small>{t.project}</small><b>{t.title}</b>
                     <small>{t.assignee || 'Unassigned'} · {t.dueDate ? dayText(t.dueDate) : 'No due date'}</small>
                   </div>
@@ -243,7 +243,7 @@ export default function TasksV2({ initialTab, initialView }: { initialTab?: stri
               const late = t.stage !== 'Done' && t.dueDate! < today;
               return [
                 <div key={t.id + 'l'} className="pj-gl" role="button" tabIndex={0} title={t.dependsOn.length ? `Waits on ${t.dependsOn.join(', ')}` : undefined}
-                  onClick={() => open(t)} onKeyDown={e => { if (e.key === 'Enter') open(t); }}>{t.title}{t.dependsOn.length ? ` · waits on ${t.dependsOn[0]}` : ''}</div>,
+                  onClick={() => open(t)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(t); } }}>{t.title}{t.dependsOn.length ? ` · waits on ${t.dependsOn[0]}` : ''}</div>,
                 <div key={t.id + 't'} className="pj-gt"><span className={`pj-gb ${late ? 'cr' : t.stage === 'Done' ? 'ok' : ''}`} style={{ left: `${left}%`, width: `${width}%` }}
                   title={`${dayText(startOf(t))} to ${dayText(t.dueDate)}`} onClick={() => open(t)} /></div>,
               ];
@@ -301,13 +301,15 @@ export default function TasksV2({ initialTab, initialView }: { initialTab?: stri
           { name: 'priority', label: 'Priority', kind: 'select' as const, options: ['Low', 'Medium', 'High', 'Critical'] },
           { name: 'dueDate', label: 'Due date', kind: 'date' as const },
           { name: 'estimatedHrs', label: 'Estimated hours', kind: 'number' as const },
-          { name: 'dependsOn', label: 'Depends on', kind: 'select' as const, options: rows.filter(r => r.stage !== 'Done').map(r => r.title) },
+          { name: 'dependsOn', label: 'Depends on', kind: 'select' as const, options: rows.filter(r => r.stage !== 'Done' && myProjects.some(p => p.id === r.projectId)).map(r => `${r.title} · ${r.project}`) },
           { name: 'description', label: 'Description', kind: 'textarea' as const, wide: true },
         ] }],
         onSubmit: (v: Record<string, string>) => {
           void (async () => {
             const project = myProjects.find(p => p.name === v.project);
             if (!project) { setNotice({ text: 'Pick a project you manage.', tone: 'cr' }); return; }
+            const pred = v.dependsOn ? rows.find(r => `${r.title} · ${r.project}` === v.dependsOn) : undefined;
+            if (pred && pred.projectId !== project.id) { setNotice({ text: 'Depends on must be a task in the same project.', tone: 'cr' }); return; }
             const emp = employees.find(e => e.name === v.assignee);
             const due = v.dueDate ? addWorkingDays(v.dueDate, 0, holidays) : '';
             const id = 'TSK-' + crypto.randomUUID();
@@ -315,7 +317,6 @@ export default function TasksV2({ initialTab, initialView }: { initialTab?: stri
               kind: 'assignment', id, name: v.title, projectId: project.id, assign: !!emp, assigneeId: emp?.id || '', dueDate: due,
               estimatedHrs: Number(v.estimatedHrs || 0), priority: v.priority || '', description: v.description || '', version: 0,
             }, due && due !== v.dueDate ? `Task saved. The due date moved to ${dayText(due)}, the next working day.` : 'Task saved');
-            const pred = rows.find(r => r.title === v.dependsOn && r.projectId === project.id);
             if (made && pred) await post(WS, { kind: 'task', id, action: 'dependencies', dependencies: [pred.id] }, 'Task saved with its dependency');
           })();
         },

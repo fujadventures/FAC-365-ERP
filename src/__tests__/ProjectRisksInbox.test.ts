@@ -86,3 +86,38 @@ describe('task checklist', () => {
     expect(hasFailedLine([l('OK'), l('Not OK')])).toBe(true);
   });
 });
+
+import { DEFAULT_WORKFLOW, projectReviewerActions } from '@/lib/project-workflow';
+
+describe('per-project delegation end', () => {
+  const finance = (username: string) => ({ username, name: username, role: 'Manager', dept: 'Finance', roles: ['finance-reviewer'] as never });
+  const base = { id: 'p', workflowStage: 'finance', status: 'Pending Approval', dept: 'Projects', submittedBy: 'pm1', pm: 'pm1' };
+  it('the gate goes back to the earlier named approver after the until date', () => {
+    const p = { ...base, assignedApprover: 'y', delegatedTo: 'y', delegatedFrom: 'x', delegatedUntil: '2020-01-01' };
+    expect(projectReviewerActions(p as never, finance('x'), DEFAULT_WORKFLOW)).toContain('Approve');
+    expect(projectReviewerActions(p as never, finance('y'), DEFAULT_WORKFLOW)).toEqual([]);
+    expect(projectReviewerActions(p as never, finance('z'), DEFAULT_WORKFLOW)).toEqual([]);
+  });
+  it('with no earlier approver, the stage role decides after the until date', () => {
+    const p = { ...base, assignedApprover: 'y', delegatedTo: 'y', delegatedUntil: '2020-01-01' };
+    expect(projectReviewerActions(p as never, finance('z'), DEFAULT_WORKFLOW)).toContain('Approve');
+  });
+  it('the delegate decides while the delegation lasts', () => {
+    const p = { ...base, assignedApprover: 'y', delegatedTo: 'y', delegatedFrom: 'x', delegatedUntil: '2999-01-01' };
+    expect(projectReviewerActions(p as never, finance('y'), DEFAULT_WORKFLOW)).toContain('Approve');
+    expect(projectReviewerActions(p as never, finance('x'), DEFAULT_WORKFLOW)).toEqual([]);
+  });
+});
+
+describe('inbox decision kinds', () => {
+  it('asks mayAct with the closure and change kinds', () => {
+    const seen: string[] = [];
+    inboxItems({
+      projects: [{ id: 'a', workflowStage: 'closure' }, { id: 'b', workflowStage: 'in-progress' }],
+      changes: [{ id: 'c1', projectId: 'b', status: 'Pending', requestedBy: 'u' }],
+      today: '2026-12-21',
+      mayAct: (p, what) => { seen.push(`${p.id}:${what.kind}`); return { allowed: what.kind === 'closure' }; },
+    });
+    expect(seen).toEqual(['a:closure', 'b:change']);
+  });
+});

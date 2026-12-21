@@ -41,8 +41,25 @@ export async function GET(req: NextRequest) {
   const ids = [auth.username, auth.user.name].map(normalizeAccess).filter(Boolean);
   const involved = (p: Record<string, unknown>) => fullAccess || ids.includes(normalizeAccess(p.pm)) || ids.includes(normalizeAccess(p.submittedBy));
 
-  const mayAct = (p: Partial<Project>) => {
+  type Person = { username: string; name?: string; role?: string; dept?: string };
+  const same = (a: Person, who: unknown) => !!who && [a.username, a.name].map(normalizeAccess).filter(Boolean).includes(normalizeAccess(who));
+  /* Same rules as the route that takes each decision:
+     closure -> /api/projects/review "Approve Closure" (final approver or project admin, no cover);
+     change  -> /api/projects/change-request "decide" (Manager or Super Admin with access, never the raiser). */
+  const closes = (a: Person) => { const r = projectRolesForUser(a); return r.includes('final-approver') || r.includes('project-admin'); };
+  const decidesChange = (a: Person, p: Partial<Project>) => (a.role === 'Super Admin' || a.role === 'Manager')
+    && (hasOrganizationAccess(a) || inDepartment(a, 'Projects', 'Project Management') || (normalizeAccess(a.role) === 'manager' && !!p.dept && inDepartment(a, String(p.dept))));
+  const mayAct = (p: Partial<Project>, what: { kind: 'approval' | 'closure' | 'change'; change?: { requestedBy?: string } & Record<string, unknown> }) => {
+    if (what.kind === 'closure') return { allowed: closes(me) && !departmentApiDenial(me, '/api/projects/workflow-config') };
+    if (what.kind === 'change') {
+      const raisers = [what.change?.requestedBy, what.change?.createdBy, what.change?.submittedBy];
+      if (me.role !== 'Super Admin' && same(me, what.change?.requestedBy)) return { allowed: false };
+      if (decidesChange(me, p)) return { allowed: true };
+      const c = covered.find(x => !raisers.some(r => same(x, r)) && decidesChange(x, p));
+      return c ? { allowed: true, onBehalfOf: c.name || c.username } : { allowed: false };
+    }
     if (projectReviewerActions(p, toActor(me), config, Boolean(departmentApiDenial(me, '/api/projects/workflow-config'))).length) return { allowed: true };
+    if ([p.submittedBy, p.pm].some(x => same(me, x))) return { allowed: false }; // no cover on your own project
     for (const c of covered) {
       const owners = [p.submittedBy, p.pm].map(normalizeAccess);
       if (owners.includes(normalizeAccess(c.username)) || owners.includes(normalizeAccess((c as { name?: string }).name))) continue;
@@ -58,7 +75,7 @@ export async function GET(req: NextRequest) {
   const items = inboxItems({
     projects: all.map(p => p as never), today,
     changes: queryAll(db, 'project_change_requests').map(c => ({ ...c, title: c.title, costImpact: Number(c.proposedBudget || 0) }) as never),
-    mayAct: p => mayAct(p as Partial<Project>),
+    mayAct: (p, what) => mayAct(p as Partial<Project>, what as never),
     approvedRecently: p => approvedRecently(p as unknown as Record<string, unknown>),
   }).filter(i => i.status === 'Waiting for me' || involved(all.find(p => p.id === i.projectId) || {}));
 

@@ -30,19 +30,19 @@ interface ProjectLike {
   currentApprover?: string; approverDueDate?: string; submittedBy?: string; submittedAt?: string;
   estimatedBudget?: number; approvedBudget?: number; budget?: number; returnedReason?: string; workflowHistory?: unknown;
 }
-interface ChangeLike { id: string; projectId: string; status?: string; title?: string; reason?: string; requestedBy?: string; requestedAt?: string; costImpact?: number; amount?: number; ref?: string }
+export interface ChangeLike { id: string; projectId: string; status?: string; title?: string; reason?: string; requestedBy?: string; requestedAt?: string; costImpact?: number; amount?: number; ref?: string }
 
 const APPROVAL = ['dept-manager', 'finance', 'strategic', 'final'];
 const STAGE_NAME: Record<string, string> = { 'dept-manager': 'Department Manager', finance: 'Finance', strategic: 'Strategic', final: 'Final Approval', closure: 'Closure review' };
 
 /**
- * Inbox rows. `mayAct(project)` says whether this user (or someone they stand in
- * for) is the approver at the project's current stage; it comes from the
- * workflow's own reviewer rules so the inbox never disagrees with the review route.
+ * Inbox rows. `mayAct(project, what)` says whether this user (or someone they stand
+ * in for) may decide the item: a project approval stage, a closure gate or a change
+ * request. The caller uses the same rules as the route that takes the decision.
  */
 export function inboxItems(input: {
   projects: ProjectLike[]; changes: ChangeLike[]; today: string;
-  mayAct: (p: ProjectLike) => { allowed: boolean; onBehalfOf?: string };
+  mayAct: (p: ProjectLike, what: { kind: 'approval' | 'closure' | 'change'; change?: ChangeLike }) => { allowed: boolean; onBehalfOf?: string };
   approvedRecently?: (p: ProjectLike) => boolean;
 }): InboxItem[] {
   const items: InboxItem[] = [];
@@ -53,7 +53,7 @@ export function inboxItems(input: {
     const amount = Number(p.estimatedBudget || p.approvedBudget || p.budget || 0);
     const base = { projectId: p.id, project: String(p.name || ref), ref, amount, requestedBy: String(p.submittedBy || ''), chain: ['Submitted', 'Department Manager', 'Finance', 'Strategic', 'Final Approval'] };
     if (APPROVAL.includes(stage) || stage === 'closure') {
-      const who = input.mayAct(p);
+      const who = input.mayAct(p, { kind: stage === 'closure' ? 'closure' : 'approval' });
       items.push({
         ...base, id: `prj:${p.id}`, kind: stage === 'closure' ? 'Stage gate' : 'Project', title: String(p.name || ref),
         status: who.allowed ? 'Waiting for me' : 'With others', stage: STAGE_NAME[stage] || stage,
@@ -71,7 +71,7 @@ export function inboxItems(input: {
     const st = String(c.status || '');
     const status: InboxItem['status'] | null = /pending|submitted|review/i.test(st) ? 'With others' : /approved/i.test(st) ? 'Approved' : /return|reject/i.test(st) ? 'Returned' : null;
     if (!status) continue;
-    const who = p && status === 'With others' ? input.mayAct({ ...p, workflowStage: 'dept-manager' }) : { allowed: false };
+    const who = p && status === 'With others' ? input.mayAct(p, { kind: 'change', change: c }) : { allowed: false };
     items.push({
       id: `chg:${c.id}`, kind: 'Change request', ref: String(c.ref || c.id), title: String(c.title || c.reason || 'Change request'),
       projectId: c.projectId, project: String(p?.name || c.projectId), amount: Number(c.costImpact ?? c.amount ?? 0),

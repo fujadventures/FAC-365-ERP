@@ -97,6 +97,8 @@ export interface Project {
   delegatedTo?: string;
   delegatedBy?: string;
   delegatedUntil?: string;
+  /** Named approver before a per-project delegation; the gate returns to them when it ends. */
+  delegatedFrom?: string;
   escalatedBy?: string;
   escalationLevel?: string | number;
   escalatedAt?: string;

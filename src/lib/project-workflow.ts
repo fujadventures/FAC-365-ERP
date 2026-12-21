@@ -641,6 +641,8 @@ export function applyAction(input: ApplyActionInput): TransitionResult {
         patch: {
           delegatedTo: delegateTo, delegatedBy: actor.name,
           delegatedUntil: until, assignedApprover: delegateTo,
+          /* Remember who held the gate before, so it goes back to them when the delegation ends. */
+          delegatedFrom: p.delegatedTo && normalizeAccess(p.assignedApprover) === normalizeAccess(p.delegatedTo) ? (p.delegatedFrom || '') : (p.assignedApprover || ''),
         },
         step: step({ stage: stageId, stageName, action, actor, reason: reason || `Delegated to ${delegateTo}`, comment, fromStatus, toStatus: fromStatus }),
       };
@@ -779,7 +781,8 @@ export function projectReviewerActions(project: Partial<Project>, actor: Actor, 
   const until = String(project.delegatedUntil || '').slice(0, 10);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const delegateActive = !!project.delegatedTo && !(/^\d{4}-\d{2}-\d{2}$/.test(until) && until < today);
-  const reassigned = project.assignedApprover && normalizeAccess(project.assignedApprover) !== normalizeAccess(project.delegatedTo) ? project.assignedApprover : '';
+  const reassigned = project.assignedApprover && normalizeAccess(project.assignedApprover) !== normalizeAccess(project.delegatedTo)
+    ? project.assignedApprover : (project.delegatedFrom || '');
   const assigned = normalizeAccess(delegateActive ? project.delegatedTo : reassigned);
   if (assigned && !identities.includes(assigned)) return [];
   if (project.submittedBy && identities.includes(normalizeAccess(project.submittedBy))) return [];

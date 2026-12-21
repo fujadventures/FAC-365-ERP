@@ -138,7 +138,7 @@ export default function PortfolioV2({ initialTab }: { initialTab?: string }) {
       { label: 'Cards', render: (rows, open) => rows.length ? (
         <div className="ccg">
           {rows.map(p => (
-            <div className="cc" key={p.id} role="button" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter') open(p); }}>
+            <div className="cc" key={p.id} role="button" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p); } }}>
               <div className="ccb">
                 <div className="kt"><b>{p.name}</b><span className={`pill ${PROJECT_TONE[status(p)] || 'nu'}`}>{status(p)}</span></div>
                 <div className="ccm"><span>{String(p.pm || 'No manager')}</span><span>{progress(p)}% done</span><span>{budgetOf(p) ? aedShort(budgetOf(p)) : 'No budget'}</span><span>Finish {dayText(p.endDate)}</span></div>
@@ -162,7 +162,7 @@ export default function PortfolioV2({ initialTab }: { initialTab?: string }) {
               const width = Math.max(1, ((Date.parse(String(p.endDate)) - Date.parse(String(p.startDate))) / span) * 100);
               const tone = status(p) === 'Delayed' ? 'cr' : status(p) === 'Closed' ? 'ok' : '';
               return [
-                <div key={p.id + 'l'} className="pj-gl" role="button" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter') open(p); }}>{p.name}</div>,
+                <div key={p.id + 'l'} className="pj-gl" role="button" tabIndex={0} onClick={() => open(p)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(p); } }}>{p.name}</div>,
                 <div key={p.id + 't'} className="pj-gt"><span className={`pj-gb ${tone}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${dayText(p.startDate)} to ${dayText(p.endDate)}`} onClick={() => open(p)} /></div>,
               ];
             })}

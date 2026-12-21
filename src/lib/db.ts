@@ -622,6 +622,7 @@ export function ensureProjectPhase1Schema(db: SqlJsDatabase) {
     try { db.run(sql); } catch (e) { console.error('[db] project phase 1 DDL failed:', e); }
   }
   addColumnIfMissing(db, 'projects', 'requestId', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'delegatedFrom', 'TEXT');
 }
 
 function runMigrations(db: SqlJsDatabase) {

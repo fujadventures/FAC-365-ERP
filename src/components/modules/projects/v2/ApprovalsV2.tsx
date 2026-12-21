@@ -52,8 +52,11 @@ export default function ApprovalsV2() {
     } else {
       const g = guards[i.projectId];
       if (!g) { setNotice({ text: 'This item changed. Refresh before deciding.', tone: 'at' }); return; }
+      /* A closure gate is decided with the workflow's closure actions. */
+      const sent = i.kind === 'Stage gate' ? (action === 'Approve' ? 'Approve Closure' : action === 'Return' ? 'Return Closure' : '') : action;
+      if (!sent) { setNotice({ text: 'A closure review is approved or returned.', tone: 'at' }); return; }
       ok = await post('/api/projects/review', {
-        projectId: i.projectId, action, reason: v.reason || '', comment: action === 'Delegate' ? (v.until || '') : (v.comment || ''), delegateTo: v.delegateTo || '',
+        projectId: i.projectId, action: sent, reason: v.reason || '', comment: action === 'Delegate' ? (v.until || '') : (v.comment || ''), delegateTo: v.delegateTo || '',
         expectedStage: g.stage, expectedStatus: g.status, expectedHistoryLength: g.historyLength,
       }, { Approve: 'Approved', Return: 'Returned to the requester', Reject: 'Rejected', Delegate: `Delegated to ${v.delegateTo}` }[action]);
     }
@@ -152,10 +155,10 @@ export default function ApprovalsV2() {
       { label: 'Return', show: i => i.status === 'Waiting for me' && i.kind !== 'Change request',
         ask: { title: 'Return to the requester', submit: 'Return', fields: [{ name: 'reason', label: 'What needs fixing?', kind: 'textarea', required: true }] },
         run: (i, v) => void decide(i, 'Return', v) },
-      { label: 'Reject', tone: 'danger', show: i => i.status === 'Waiting for me',
+      { label: 'Reject', tone: 'danger', show: i => i.status === 'Waiting for me' && i.kind !== 'Stage gate',
         ask: { title: 'Reject', submit: 'Reject', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
         run: (i, v) => void decide(i, 'Reject', v) },
-      { label: 'Delegate', show: i => i.status === 'Waiting for me' && i.kind !== 'Change request',
+      { label: 'Delegate', show: i => i.status === 'Waiting for me' && i.kind === 'Project',
         ask: { title: 'Delegate this approval', submit: 'Delegate', note: 'The person must hold the same approver role. After the until date the role decides again.',
           fields: [
             { name: 'delegateTo', label: 'Delegate to (name or username)', required: true },

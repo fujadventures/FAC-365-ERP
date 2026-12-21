@@ -107,9 +107,11 @@ export async function POST(req: NextRequest) {
   let actions = projectReviewerActions(project, actor, config, scopedReviewer);
   const decision = ['Approve', 'Reject', 'Return', 'Request Clarification'].includes(action);
   /* Out of office: someone covering an approver (dated delegation in Approvals) may decide
-     with that approver's authority, never on a project the approver raised or manages.
+     with that approver's authority, never on a project the approver or the cover raised or manages.
      The review and the activity line say who acted on whose behalf. */
-  if (decision && !actions.includes(action)) {
+  const me = [auth.username, auth.user.name].map(normalizeAccess).filter(Boolean);
+  const ownsProject = [project.submittedBy, project.pm].some(x => !!x && me.includes(normalizeAccess(x)));
+  if (decision && !actions.includes(action) && !ownsProject) {
     const reviewerActor = (p: { username: string; name?: string; role?: string; dept?: string }) => ({
       name: p.name || p.username, username: p.username, role: p.role || '', dept: p.dept || '', roles: projectRolesForUser(p),
     });

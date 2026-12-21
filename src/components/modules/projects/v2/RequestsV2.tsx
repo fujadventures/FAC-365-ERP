@@ -151,7 +151,7 @@ export default function RequestsV2() {
       { label: 'Table' },
       { label: 'Cards', render: (list, open) => list.length ? (
         <div className="ccg">{list.map(r => (
-          <div className="cc" key={r.id} role="button" tabIndex={0} onClick={() => open(r)} onKeyDown={e => { if (e.key === 'Enter') open(r); }}>
+          <div className="cc" key={r.id} role="button" tabIndex={0} onClick={() => open(r)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }}>
             <div className="ccb"><div className="kt"><b>{r.title}</b><span className={`pill ${TONE[r.status] || 'nu'}`}>{r.status}</span></div>
               <div className="ccm"><span>{r.ref}</span><span>{r.requestedBy}</span><span>{Number(r.estimate) ? aedShort(Number(r.estimate)) : 'No estimate'}</span><span>Score {r.status === 'Draft' ? '—' : r.score}</span></div></div>
           </div>
