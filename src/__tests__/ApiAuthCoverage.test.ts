@@ -10,7 +10,6 @@ const API_DIR = path.join(ROOT, 'src', 'app', 'api');
 const PUBLIC_ALLOWLIST = new Set([
   'src/app/api/auth/check-creds/route.ts',
   'src/app/api/auth/login/route.ts',
-  'src/app/api/auth/login-users/route.ts',
   'src/app/api/auth/logout/route.ts',
   'src/app/api/auth/refresh/route.ts',
   'src/app/api/auth/token/route.ts',

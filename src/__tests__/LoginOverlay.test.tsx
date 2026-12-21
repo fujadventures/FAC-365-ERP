@@ -16,14 +16,10 @@ vi.mock('@/data/users', () => ({
 const mockLogin = vi.fn();
 const mockConfirmMfa = vi.fn();
 
-/* The sign-in picker asks /api/auth/login-users for the accounts. */
-const DIRECTORY = [
-  { username: 'admin', name: 'Super Admin' },
-  { username: 'manager1', name: 'Manager One' },
-];
-
-function mockDirectory(users = DIRECTORY) {
-  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ users }) } as never);
+/* The sign-in screen asks the server for nothing until the person signs in:
+   it no longer fetches a list of accounts. */
+function mockDirectory() {
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) } as never);
 }
 
 function createMockContext(overrides: Record<string, unknown> = {}) {
@@ -44,12 +40,12 @@ import ClientApp from '@/app/ClientApp';
 async function renderLogin(overrides: Record<string, unknown> = {}) {
   (useERP as ReturnType<typeof vi.fn>).mockReturnValue(createMockContext(overrides));
   const view = render(<ClientApp />);
-  await waitFor(() => expect(screen.queryByDisplayValue('Loading users…')).not.toBeInTheDocument());
+  await screen.findByRole('heading', { name: 'Sign in' });
   return view;
 }
 
-const pickUser = (username: string) =>
-  fireEvent.change(screen.getByLabelText('User'), { target: { value: username } });
+const typeUser = (username: string) =>
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: username } });
 const typePassword = (value: string) =>
   fireEvent.change(screen.getByPlaceholderText('Enter your password'), { target: { value } });
 
@@ -72,20 +68,19 @@ describe('LoginOverlay - Rendering', () => {
     expect(screen.getByText('Use your Centre account to continue.')).toBeInTheDocument();
   });
 
-  it('offers the account picker with the accounts the server listed', async () => {
+  it('asks for a typed username instead of listing accounts', async () => {
     await renderLogin();
-    const picker = screen.getByLabelText('User');
-    expect(picker).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Super Admin' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Manager One' })).toBeInTheDocument();
+    const box = screen.getByLabelText('Username');
+    expect(box.tagName).toBe('INPUT');
+    expect(box).toHaveAttribute('autoComplete', 'username');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
-  it('does not publish roles or departments to whoever stands at the door', async () => {
+  it('does not ask the server for a list of accounts', async () => {
     await renderLogin();
-    const labels = [...screen.getByLabelText('User').querySelectorAll('option')].map(o => String(o.textContent));
-    /* The old label was "Manager One — Manager (IT)". A person's name may
-       contain the word Manager, so assert the shape rather than the word. */
-    expect(labels).toEqual(['Super Admin', 'Manager One']);
+    const calls = (global.fetch as ReturnType<typeof vi.fn>).mock.calls.map(c => String(c[0]));
+    expect(calls.some(url => url.includes('login-users'))).toBe(false);
+    expect(screen.queryByText('Super Admin')).not.toBeInTheDocument();
   });
 
   it('does not print the shared password on the sign-in card', async () => {
@@ -125,25 +120,26 @@ describe('LoginOverlay - Form Validation', () => {
   beforeEach(() => { vi.clearAllMocks(); mockDirectory(); });
   afterEach(cleanup);
 
-  it('shows an error when no account is selected', async () => {
+  it('shows an error when no username is typed', async () => {
     await renderLogin();
-    pickUser('');
+    typePassword('pass123');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByText('Select a user.')).toBeInTheDocument();
+    expect(await screen.findByText('Enter your username.')).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
   it('shows an error when the password is missing', async () => {
     await renderLogin();
+    typeUser('admin');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Enter your password.')).toBeInTheDocument();
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
-  it('calls login with the picked account and the typed password', async () => {
+  it('calls login with the typed username, trimmed, and the typed password', async () => {
     mockLogin.mockResolvedValue(true);
     await renderLogin();
-    pickUser('manager1');
+    typeUser('  manager1 ');
     typePassword('pass123');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(mockLogin).toHaveBeenCalledWith('manager1', 'pass123'));
@@ -152,6 +148,7 @@ describe('LoginOverlay - Form Validation', () => {
   it('shows an error when login returns false', async () => {
     mockLogin.mockResolvedValue(false);
     await renderLogin();
+    typeUser('admin');
     typePassword('wrong');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('The user or password is not correct.')).toBeInTheDocument();
@@ -160,6 +157,7 @@ describe('LoginOverlay - Form Validation', () => {
   it('clears the error after a failed attempt is corrected', async () => {
     mockLogin.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     await renderLogin();
+    typeUser('admin');
     typePassword('wrong');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByText('The user or password is not correct.');
@@ -172,6 +170,7 @@ describe('LoginOverlay - Form Validation', () => {
     let resolveLogin: (value: boolean) => void = () => {};
     mockLogin.mockReturnValue(new Promise<boolean>(resolve => { resolveLogin = resolve; }));
     await renderLogin();
+    typeUser('admin');
     typePassword('pass123');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(mockLogin).toHaveBeenCalled());
@@ -182,12 +181,12 @@ describe('LoginOverlay - Form Validation', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).not.toBeDisabled());
   });
 
-  it('survives a directory that will not load', async () => {
+  it('works when the network is offline before sign-in', async () => {
     global.fetch = vi.fn().mockRejectedValue(new Error('offline')) as never;
     (useERP as ReturnType<typeof vi.fn>).mockReturnValue(createMockContext());
     render(<ClientApp />);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByLabelText('User')).toBeInTheDocument();
+    expect(screen.getByLabelText('Username')).toBeInTheDocument();
   });
 });
 
@@ -198,6 +197,7 @@ describe('LoginOverlay - MFA Flow', () => {
   async function toMfa() {
     mockLogin.mockResolvedValue('mfa_required');
     await renderLogin();
+    typeUser('admin');
     typePassword('pass123');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await screen.findByRole('heading', { name: /Two-step verification/i });
