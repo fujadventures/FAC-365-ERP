@@ -6,6 +6,7 @@ import { verifyTOTP } from '@/lib/mfa';
 import { recordFailedLogin } from '@/lib/security-monitor';
 import { checkUserPassword, isUserActive, resolveUser } from '@/lib/user-auth';
 import { logError } from '@/lib/logger';
+import { clearPasswordFailures, lockedMessage, lockoutRemaining, recordPasswordFailure, takePasswordAttempt } from '@/lib/login-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,20 +34,21 @@ export async function POST(req: NextRequest) {
 
     // Rate-limit per account first (cannot be spoofed via headers), with the
     // client address as a secondary key for broad credential stuffing.
-    const userKey = `token:user:${String(username).toLowerCase()}`;
     const ipKey = `token:ip:${xff}`;
-    if (!checkRateLimit(userKey, 10, 60000) || !checkRateLimit(ipKey, 30, 60000)) {
-      return NextResponse.json({ error: 'Too many attempts. Try again in 1 minute.' }, { status: 429 });
+    if (lockoutRemaining(username) > 0 || !takePasswordAttempt(username) || !checkRateLimit(ipKey, 30, 60000)) {
+      return NextResponse.json({ error: lockedMessage(username) }, { status: 429 });
     }
 
     const user = await resolveUser(username);
     if (!user) {
+      recordPasswordFailure(username);
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
     if (!isUserActive(user)) {
       return NextResponse.json({ error: 'Account is inactive' }, { status: 403 });
     }
     if (!await checkUserPassword(user, password)) {
+      recordPasswordFailure(username);
       recordFailedLogin(username, xff);
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
@@ -55,11 +57,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, mfaRequired: true }, { status: 200 });
       }
       if (!user.mfaSecret || !await verifyTOTP(user.mfaSecret, String(otp))) {
+        recordPasswordFailure(username);
         recordFailedLogin(username, xff);
         return NextResponse.json({ error: 'Invalid MFA code' }, { status: 401 });
       }
     }
 
+    clearPasswordFailures(username);
     const accessToken = generateToken(username);
     const refreshToken = generateRefreshToken(username);
     const csrfToken = generateCsrfToken(username);

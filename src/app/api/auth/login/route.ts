@@ -7,6 +7,7 @@ import { recordFailedLogin } from '@/lib/security-monitor';
 import { checkUserPassword, isUserActive, publicUser, resolveUser } from '@/lib/user-auth';
 import { recordLogin } from '@/lib/user-store';
 import { logError } from '@/lib/logger';
+import { PASSWORD_ATTEMPTS_PER_MINUTE, clearPasswordFailures, lockedMessage, lockoutRemaining, recordPasswordFailure, takePasswordAttempt } from '@/lib/login-guard';
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,20 +22,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
 
-    // Account-keyed limits cannot be bypassed by spoofing x-forwarded-for.
-    const userKey = `login:user:${String(username).toLowerCase()}`;
+    // Account-keyed limits cannot be bypassed by spoofing x-forwarded-for, and
+    // the budget is shared with /api/auth/token and /api/auth/check-creds.
+    const userKey = `password:user:${String(username).trim().toLowerCase()}`;
     const ipKey = `login:ip:${ip}`;
-    if (!checkRateLimit(userKey, 10, 60000) || !checkRateLimit(ipKey, 30, 60000)) {
-      return NextResponse.json({ error: 'Too many attempts. Try again in 1 minute.' }, { status: 429 });
+    if (lockoutRemaining(username) > 0 || !takePasswordAttempt(username) || !checkRateLimit(ipKey, 30, 60000)) {
+      return NextResponse.json({ error: lockedMessage(username) }, { status: 429 });
     }
 
     const ua = req.headers.get('user-agent') || 'unknown';
     const user = await resolveUser(username);
     if (!user || !isUserActive(user)) {
+      if (!user) recordPasswordFailure(username);
       await recordLogin(username, ip, ua, false, user ? 'inactive-account' : 'unknown-user');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
     if (!await checkUserPassword(user, password)) {
+      recordPasswordFailure(username);
       recordFailedLogin(username, ip);
       await recordLogin(username, ip, ua, false, 'wrong-password');
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
@@ -45,12 +49,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ mfaRequired: true }, { status: 200 });
       }
       if (!user.mfaSecret || !await verifyTOTP(user.mfaSecret, otp)) {
+        recordPasswordFailure(username);
         recordFailedLogin(username, ip);
         await recordLogin(username, ip, ua, false, 'bad-mfa-code', true);
         return NextResponse.json({ error: 'Invalid MFA code' }, { status: 401 });
       }
     }
 
+    clearPasswordFailures(username);
     const accessToken = generateToken(username);
     const refreshToken = generateRefreshToken(username);
     const csrfToken = generateCsrfToken(username);
@@ -58,7 +64,7 @@ export async function POST(req: NextRequest) {
 
     const res = NextResponse.json({
       ok: true,
-      remaining: getRemainingAttempts(userKey),
+      remaining: getRemainingAttempts(userKey, PASSWORD_ATTEMPTS_PER_MINUTE),
       csrfToken,
       sessionExpiresIn: ACCESS_TOKEN_MS,
       user: publicUser(user),

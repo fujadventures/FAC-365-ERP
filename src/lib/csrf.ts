@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
 const METHODS_REQUIRING_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
-const CSRF_TOKEN_MAX_AGE_MS = 8 * 60 * 60 * 1000; // aligned with admin session lifetime
+const CSRF_TOKEN_MAX_AGE_MS = 12 * 60 * 60 * 1000; // same lifetime as an access token (src/lib/auth.ts)
 
 // Memoize the ephemeral fallback so generate/verify within the same process
 // always agree on the secret (per-call randomness broke every token).

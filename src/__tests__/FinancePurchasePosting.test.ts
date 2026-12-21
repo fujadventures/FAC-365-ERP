@@ -50,7 +50,7 @@ describe('Finance purchase transitions', () => {
     db.run('CREATE TABLE supplier_invoice_lines (id TEXT PRIMARY KEY, invoiceId TEXT, description TEXT, quantity REAL, unitPrice REAL, vatRate REAL, accountId TEXT)');
     db.run('CREATE TABLE chart_of_accounts (id TEXT PRIMARY KEY, code TEXT, name TEXT, type TEXT, isActive INTEGER, openingBalance REAL)');
     db.run('CREATE TABLE journal_entries (id TEXT PRIMARY KEY, entryNo TEXT, date TEXT, reference TEXT, description TEXT, lines TEXT, status TEXT, reversalOf TEXT, createdBy TEXT, createdAt TEXT, postedAt TEXT, totalDebit REAL, totalCredit REAL, postedBy TEXT, attachments TEXT)');
-    db.run("INSERT INTO chart_of_accounts VALUES ('AP', '2000', 'Payables', 'Liability', 1, 0), ('VAT', '1310', 'VAT', 'Asset', 1, 0)");
+    db.run("INSERT INTO chart_of_accounts VALUES ('AP', '2000', 'Payables', 'Liability', 1, 0), ('VAT', '1310', 'VAT', 'Asset', 1, 0), ('EXPENSE', '5000', 'Purchases', 'Expense', 1, 0)");
     db.run("INSERT INTO supplier_invoices VALUES ('INV-1', '2026-0001', 'FINANCE-PURCHASE:PR-001', 'Submitted', '2026-11-05', 'AED', 4, '')");
     db.run("INSERT INTO supplier_invoice_lines VALUES ('LINE-1', 'INV-1', 'Expense', 1, 80, 5, 'EXPENSE')");
     for (const fiscalYear of [2025, 2026]) {

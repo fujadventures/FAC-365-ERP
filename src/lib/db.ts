@@ -109,8 +109,16 @@ export function getDb(): Promise<SqlJsDatabase> {
     const mtime = dbFileMtime();
     if (mtime > _state.mtime && _state.SQL) {
       try {
-        _state.db = new _state.SQL.Database(fs.readFileSync(DB_PATH));
+        const fresh = new _state.SQL.Database(fs.readFileSync(DB_PATH));
+        const replaced = _state.db;
+        _state.db = fresh;
         _state.mtime = mtime;
+        /* Close the instance the file replaced. A request still holding it
+           would otherwise write into it and then save the new instance, so
+           its change was lost while it reported success. Closed, any further
+           use throws, and the request fails visibly instead. This also frees
+           the old copy's memory. */
+        try { replaced.close(); } catch { /* already closed */ }
       } catch { /* keep the current instance if the file is mid-write */ }
     }
     return Promise.resolve(_state.db);
@@ -208,9 +216,14 @@ export function getDb(): Promise<SqlJsDatabase> {
  * `.bak`, then rename over the live file (atomic on NTFS/POSIX). Any reader
  * therefore sees either the old complete database or the new complete one.
  */
-export function saveDb() {
+export function saveDb(expected?: SqlJsDatabase) {
   const db = _state.db;
   if (!db) return;
+  // A caller that passes the instance it changed is told when that instance
+  // is no longer the live one, instead of the live one being saved in its place.
+  if (expected && expected !== db) {
+    throw new Error('The database was reloaded from disk while this change was being made. Try again.');
+  }
   ensureDir();
   const buffer = Buffer.from(db.export());
   const tmp = `${DB_PATH}.${process.pid}.tmp`;

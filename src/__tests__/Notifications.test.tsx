@@ -605,10 +605,10 @@ describe('CSRF Protection', () => {
   it('verifyCsrfToken returns false for random string', () => {
     expect(verifyCsrfToken('not-a-csrf-token')).toBe(false);
   });
-  it('CSRF token expires after 8 hours', () => {
+  it('CSRF token expires after 12 hours', () => {
     vi.useFakeTimers();
     const token = generateCsrfToken();
-    vi.advanceTimersByTime(8 * 3600000 + 1);
+    vi.advanceTimersByTime(12 * 3600000 + 1);
     expect(verifyCsrfToken(token)).toBe(false);
     vi.useRealTimers();
   });

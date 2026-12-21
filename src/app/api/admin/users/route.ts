@@ -75,8 +75,8 @@ export async function POST(req: NextRequest) {
     if (isNew && !password) {
       return NextResponse.json({ ok: false, error: 'Password is required for new users' }, { status: 400 });
     }
-    if (password && (password.length < 4 || password.length > 128)) {
-      return NextResponse.json({ ok: false, error: 'Password must be 4-128 characters' }, { status: 400 });
+    if (password && (password.length < 10 || password.length > 128)) {
+      return NextResponse.json({ ok: false, error: 'Password must be 10-128 characters' }, { status: 400 });
     }
     const user = {
       id: existing?.id || `u_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,

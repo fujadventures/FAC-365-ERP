@@ -131,18 +131,18 @@ import { ReportScopeGuard } from '@/components/reports/FinanceReportDownloads';
 
 const LOGIN_TXT = {
   en: {
-    title: 'Sign in', desc: 'Use your Centre account to continue.', user: 'User', pass: 'Password', passPh: 'Enter your password',
-    show: 'Show password', hide: 'Hide password', remember: 'Remember me', submit: 'Sign in', loading: 'Loading users…', none: 'No users available',
-    errUser: 'Select a user.', errPass: 'Enter your password.', errBad: 'The user or password is not correct.',
+    title: 'Sign in', desc: 'Use your Centre account to continue.', user: 'Username', userPh: 'Enter your username', pass: 'Password', passPh: 'Enter your password',
+    show: 'Show password', hide: 'Hide password', remember: 'Remember me', submit: 'Sign in',
+    errUser: 'Enter your username.', errPass: 'Enter your password.', errBad: 'The user or password is not correct.',
     mfaTitle: 'Two-step verification', mfaDesc: 'Enter the 6-digit code from your authenticator app.', mfaLabel: 'Verification code', verify: 'Verify', back: 'Back to sign in',
     errOtp: 'Enter the 6-digit code.', errOtpBad: 'The code is not correct. Try again.',
     only: 'Authorised Centre staff only', lang: 'العربية', langLabel: 'Switch to Arabic',
     lineA: 'One place for the Centre\'s work.', lineB: 'Requests, approvals and records for every office, department and unit.',
   },
   ar: {
-    title: 'سجّل الدخول', desc: 'استخدم حسابك في المركز للمتابعة.', user: 'المستخدم', pass: 'كلمة المرور', passPh: 'أدخل كلمة المرور',
-    show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور', remember: 'تذكّرني', submit: 'سجّل الدخول', loading: 'جارٍ تحميل المستخدمين…', none: 'لا يوجد مستخدمون',
-    errUser: 'اختر المستخدم.', errPass: 'أدخل كلمة المرور.', errBad: 'المستخدم أو كلمة المرور غير صحيحة.',
+    title: 'سجّل الدخول', desc: 'استخدم حسابك في المركز للمتابعة.', user: 'اسم المستخدم', userPh: 'أدخل اسم المستخدم', pass: 'كلمة المرور', passPh: 'أدخل كلمة المرور',
+    show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور', remember: 'تذكّرني', submit: 'سجّل الدخول',
+    errUser: 'أدخل اسم المستخدم.', errPass: 'أدخل كلمة المرور.', errBad: 'المستخدم أو كلمة المرور غير صحيحة.',
     mfaTitle: 'التحقق بخطوتين', mfaDesc: 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.', mfaLabel: 'رمز التحقق', verify: 'تحقّق', back: 'العودة إلى تسجيل الدخول',
     errOtp: 'أدخل الرمز المكوّن من 6 أرقام.', errOtpBad: 'الرمز غير صحيح. حاول مرة أخرى.',
     only: 'للموظفين المصرّح لهم في المركز فقط', lang: 'English', langLabel: 'التبديل إلى الإنجليزية',
@@ -161,35 +161,15 @@ function LoginOverlay() {
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<'' | 'errUser' | 'errPass' | 'errBad' | 'errOtp' | 'errOtpBad'>('');
   const [mfaRequired, setMfaRequired] = useState(false);
-  const [users, setUsers] = useState<{ username: string; name: string; role: string; dept: string }[]>([]);
-  const [usersLoading, setUsersLoading] = useState(true);
-
-  // Public sign-in directory for the dropdown (profile fields only).
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/auth/login-users')
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (cancelled) return;
-        const list = Array.isArray(d?.users) ? d.users : [];
-        setUsers(list);
-        setUsersLoading(false);
-        if (list.length) {
-          setSelUser(prev => prev || (list.find((u: { username: string }) => u.username === 'admin')?.username || list[0].username));
-        }
-      })
-      .catch(() => { if (!cancelled) setUsersLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
-
   const handleLogin = async () => {
-    if (!selUser) { setError('errUser'); return; }
+    const username = selUser.trim();
+    if (!username) { setError('errUser'); return; }
     if (!password) { setError('errPass'); return; }
     if (busy) return;
     setError('');
     setBusy(true);
     let result: unknown;
-    try { result = await login(selUser, password); } finally { setBusy(false); }
+    try { result = await login(username, password); } finally { setBusy(false); }
     if (result === 'mfa_required') { setMfaRequired(true); return; }
     if (!result) { setError('errBad'); return; }
   };
@@ -223,11 +203,11 @@ function LoginOverlay() {
               <form onSubmit={e => { e.preventDefault(); handleLogin(); }} noValidate>
                 <label className="fac-login-field">
                   <span>{T.user}</span>
-                  <select value={selUser} onChange={e => setSelUser(e.target.value)} autoComplete="username" aria-label={T.user} disabled={usersLoading}>
-                    {usersLoading && <option value="">{T.loading}</option>}
-                    {!usersLoading && !users.length && <option value="">{T.none}</option>}
-                    {users.map(u => (<option key={u.username} value={u.username}>{u.name}</option>))}
-                  </select>
+                  {/* A typed username: the sign-in screen no longer lists the Centre's
+                      accounts to anyone who opens it. */}
+                  <input type="text" value={selUser} onChange={e => setSelUser(e.target.value)} placeholder={T.userPh}
+                    autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                    aria-label={T.user} aria-invalid={error === 'errUser' || error === 'errBad'} />
                 </label>
                 <label className="fac-login-field">
                   <span>{T.pass}</span>

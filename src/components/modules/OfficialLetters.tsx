@@ -296,10 +296,17 @@ export default function OfficialLetters({ mode, embedded, heading, reviewOnly, o
     const find = prompt('Find:'); if (!find) return;
     const replace = prompt('Replace with:') || '';
     if (!editorRef.current) return;
-    const html = editorRef.current.innerHTML;
-    const idx = html.indexOf(find);
-    if (idx === -1) { alert('Not found'); return; }
-    editorRef.current.innerHTML = html.split(find).join(replace);
+    // Replace in the visible text only. Editing the raw HTML could also change
+    // tag names and attributes (a style, a link) and break the letter.
+    const walker = document.createTreeWalker(editorRef.current, NodeFilter.SHOW_TEXT);
+    let found = false;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const value = node.nodeValue || '';
+      if (!value.includes(find)) continue;
+      node.nodeValue = value.split(find).join(replace);
+      found = true;
+    }
+    if (!found) alert('Not found');
   };
   const clearFmt = () => { execCmd('removeFormat'); };
   const setLineHeight = (val: string) => {
