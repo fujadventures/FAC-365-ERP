@@ -53,9 +53,21 @@ export async function GET(req: NextRequest) {
 
   if (action === 'assets') {
     if (!isItStaff(auth.user)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
-    const fields = ['id', 'assetTag', 'name', 'cat', 'dept', 'status', 'condition', 'assignedEmp', 'assignedTo', 'manufacturer', 'model', 'serialNo', 'purchaseDate', 'purchaseCost', 'warrantyEnd', 'nextMaint'];
+    const fields = ['id', 'assetTag', 'name', 'cat', 'subcat', 'dept', 'location', 'custodian', 'status', 'condition', 'assignedEmp', 'assignedTo', 'manufacturer', 'model', 'serialNo', 'purchaseDate', 'purchaseYear', 'purchaseCost', 'warrantyEnd', 'nextMaint', 'patchStatus', 'patchedDate', 'lastSeen', 'updatedAt'];
     const assets = queryAll(db, 'assets').filter(row => isItAsset(row) && !row.isDeleted);
     return NextResponse.json(assets.map(row => Object.fromEntries(fields.map(key => [key, row[key]]))));
+  }
+
+  /* Counts only: account rows (passwords, MFA secrets) never leave the server. */
+  if (action === 'security-summary') {
+    const { user } = auth as AuthResult;
+    if (!isItAuthorized(user)) return NextResponse.json({ error: 'Forbidden — security data restricted' }, { status: 403 });
+    const accounts = queryAll(db, 'erp_users').filter(row => String(row.status || 'Active').toLowerCase() === 'active');
+    const gone = new Set(queryAll(db, 'employees')
+      .filter(row => ['resigned', 'terminated', 'left', 'inactive', 'ended'].includes(String(row.status || '').toLowerCase()))
+      .flatMap(row => [String(row.name || '').trim().toLowerCase(), String(row.email || '').trim().toLowerCase()]).filter(Boolean));
+    const leaverOpen = accounts.filter(row => gone.has(String(row.name || '').trim().toLowerCase()) || gone.has(String(row.email || '').trim().toLowerCase())).length;
+    return NextResponse.json({ accounts: accounts.length, mfaOn: accounts.filter(row => Number(row.mfaEnabled) === 1).length, leaverOpen });
   }
 
   if (action === 'security') {

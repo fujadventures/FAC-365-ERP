@@ -34,6 +34,8 @@ export interface ItAssetRow {
   assignedEmp?: string | null; assignedTo?: string | null; manufacturer?: string | null;
   model?: string | null; serialNo?: string | null; purchaseDate?: string | null;
   purchaseCost?: number | null; warrantyEnd?: string | null; nextMaint?: string | null;
+  subcat?: string | null; location?: string | null; custodian?: string | null; purchaseYear?: string | null;
+  patchStatus?: string | null; patchedDate?: string | null; lastSeen?: string | null; updatedAt?: string | null;
 }
 
 export function useItAssets() {
@@ -254,6 +256,7 @@ function LicenceSection(): React.ReactElement {
 const assetFieldLabels = {
   manufacturer: 'Manufacturer', model: 'Model', serialNo: 'Serial number',
   warrantyEnd: 'Warranty expiry', nextMaint: 'Next maintenance',
+  patchStatus: 'Patch state', patchedDate: 'Patched on', lastSeen: 'Last seen',
 };
 
 function EditItAsset({ asset, onClose, onSaved }: {
@@ -280,7 +283,7 @@ function EditItAsset({ asset, onClose, onSaved }: {
           {IT_ASSET_FIELDS.map(key => (
             <div className="form-group" key={key}>
               <label className="form-label" htmlFor={'it-asset-' + key}>{assetFieldLabels[key]}</label>
-              <input id={'it-asset-' + key} className="form-input" maxLength={150} type={key === 'warrantyEnd' || key === 'nextMaint' ? 'date' : 'text'}
+              <input id={'it-asset-' + key} className="form-input" maxLength={150} type={['warrantyEnd', 'nextMaint', 'patchedDate', 'lastSeen'].includes(key) ? 'date' : 'text'}
                 value={fields[key]} onChange={event => setFields(current => ({ ...current, [key]: event.target.value }))} />
             </div>
           ))}

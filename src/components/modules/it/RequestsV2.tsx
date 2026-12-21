@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import Icon from '@/components/proto-v2/icons';
 import PageV2 from '@/components/proto-v2/PageV2';
@@ -308,7 +309,7 @@ export default function RequestsV2() {
       <ProtoV2 label="Requests">
         <PageV2 config={config} rows={rows} />
       </ProtoV2>
-      {showCatalogue ? (
+      {showCatalogue ? createPortal(
         <div className="modal-overlay" onClick={() => setShowCatalogue(false)}>
           <div className="modal" style={{ maxWidth: 900, padding: 16, maxHeight: '84vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -317,7 +318,8 @@ export default function RequestsV2() {
             </div>
             <KnowledgePanel catalogueOnly />
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );

@@ -21,7 +21,7 @@ beforeEach(() => {
     CREATE TABLE it_audit_log (id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT);
     CREATE TABLE it_notifications (id TEXT PRIMARY KEY, title TEXT, message TEXT, recordRef TEXT, recordType TEXT, category TEXT, priority TEXT, read INTEGER, channel TEXT, createdDate TEXT, createdBy TEXT);
     CREATE TABLE it_change_requests (id TEXT PRIMARY KEY, status TEXT, createdBy TEXT, plannedStart TEXT, plannedEnd TEXT, systems TEXT, approvedBy TEXT, approvedDate TEXT, updatedDate TEXT, review TEXT);
-    CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, dept TEXT, cat TEXT, manufacturer TEXT, model TEXT, serialNo TEXT, warrantyEnd TEXT, nextMaint TEXT, assignedTo TEXT);
+    CREATE TABLE assets (id TEXT PRIMARY KEY, name TEXT, dept TEXT, cat TEXT, manufacturer TEXT, model TEXT, serialNo TEXT, warrantyEnd TEXT, nextMaint TEXT, patchStatus TEXT, patchedDate TEXT, lastSeen TEXT, assignedTo TEXT);
     CREATE TABLE asset_history (id TEXT PRIMARY KEY, assetId TEXT, assetName TEXT, action TEXT, user TEXT, date TEXT, details TEXT);
     INSERT INTO it_requests (id, requestNo, status, type, requester, createdBy, dept) VALUES ('r1','REQ-01','Submitted','Laptop','Requester','requester','IT');
     INSERT INTO assets (id, name, dept, serialNo, assignedTo) VALUES ('a1','Laptop','IT','old','Employee'), ('a2','Printer','Finance','other','Finance'), ('a3','Workstation','Finance','before','Finance');
@@ -82,6 +82,14 @@ describe('IT workflow', () => {
     expect(db.exec('SELECT COUNT(*) FROM asset_history')[0].values[0][0]).toBe(2);
     expect(tableAccessDenial(tech, 'assets', 'write')).toBeTruthy();
     expect(tableAccessDenial({ username: 'finance', role: 'Manager', dept: 'Finance' }, 'it_requests', 'read')).toBeTruthy();
+  });
+
+  it('records a device check only with a listed patch state and a real date', () => {
+    const check = (fields: Record<string, string>) => ({ kind: 'asset', id: 'a1', action: 'Update IT details', fields, previous: {} });
+    expect(() => applyItWorkflow(db, tech, check({ patchStatus: 'Mostly fine' }))).toThrow(/patch state/i);
+    expect(() => applyItWorkflow(db, tech, check({ lastSeen: '21/12/2026' }))).toThrow();
+    applyItWorkflow(db, tech, check({ patchStatus: 'Updates waiting', lastSeen: '2026-12-21' }));
+    expect(queryById(db, 'assets', 'a1')).toMatchObject({ patchStatus: 'Updates waiting', lastSeen: '2026-12-21' });
   });
 });
 

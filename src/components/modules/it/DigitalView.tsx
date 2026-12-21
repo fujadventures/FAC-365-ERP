@@ -4,6 +4,7 @@
  * NEVER rendered) and it_applications / it_releases.
  */
 'use client';
+import Icon from '@/components/proto-v2/icons';
 import React, { useState } from 'react';
 import {
   useIt, ITBadge as B, usePaged, IT_APP_TYPES, IT_ENVIRONMENTS, daysUntil,
@@ -12,7 +13,7 @@ import {
 import type { ITApplication, ITIntegration, ITRelease, ITChangeRequest } from './shared';
 
 const CRITICALITY = ['Low', 'Medium', 'High', 'Critical'];
-const APP_STATUSES = ['Live', 'Under Maintenance', 'Degraded', 'Planned', 'Retired'];
+const APP_STATUSES = ['Live', 'Degraded', 'Down', 'Under Maintenance', 'Planned', 'Retired'];
 const DATA_CATEGORIES = ['Public', 'Internal', 'Confidential', 'Restricted'];
 const INTEGRATION_STATUSES = ['Connected', 'Disabled', 'Failing', 'Not Configured'];
 
@@ -116,7 +117,7 @@ function AppsSection(): React.ReactElement {
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560, padding: 16, maxHeight: '84vh', overflow: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
               <strong>{sel.appNo} — {sel.name}</strong>
-              <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelId(null)}>✕</button>
+              <button aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={() => setSelId(null)}><Icon name="x" size={16} /></button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12 }}>
               <span style={{ color: 'var(--text-sub)' }}>Type / Env:</span><span>{sel.appType} · {sel.environment}{sel.hosting ? ` (${sel.hosting})` : ''}</span>
@@ -158,7 +159,7 @@ function AppForm({ onClose, onSubmit }: { onClose: () => void; onSubmit: (f: Rec
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 530 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">Register Application</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head"><div className="form-title">Register Application</div><button aria-label="Close" className="form-close" onClick={onClose}><Icon name="x" size={16} /></button></div>
         <div className="form-body" style={{ maxHeight: '68vh', overflow: 'auto' }}>
           <div className="form-group"><label className="form-label">Application name *</label>
             <input className="form-input" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></div>
@@ -227,7 +228,7 @@ function IntegrationsSection(): React.ReactElement {
             <td style={tdStyle}>{r.owner || '—'}</td>
             <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status || 'Not Configured'} /></td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>
-              {r.apiKey ? <span className="badge" style={{ background: 'var(--fac-line)', color: '#2B4452', fontSize: 12 }} title="Credential is stored server-side and intentionally hidden">🔒 Configured</span>
+              {r.apiKey ? <span className="badge" style={{ background: 'var(--fac-line)', color: '#2B4452', fontSize: 12 }} title="Credential is stored server-side and intentionally hidden">Configured · hidden</span>
                 : <span className="badge badge-gray" style={{ fontSize: 12 }}>No credential</span>}
             </td>
             <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.lastSync || 'never'}</td>
@@ -338,7 +339,7 @@ function ReleasesSection(): React.ReactElement {
                     <td style={tdStyle}>{app?.name || r.appRef}</td>
                     <td style={tdStyle}>v{r.version}</td>
                     <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.deployWindow || '—'}</td>
-                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.changeRef || <span style={{ color: r.env === 'Production' ? '#A32A22' : 'var(--text-sub)' }}>{r.env === 'Production' ? '⚠ required' : '—'}</span>}</td>
+                    <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{r.changeRef || <span style={{ color: r.env === 'Production' ? '#A32A22' : 'var(--text-sub)' }}>{r.env === 'Production' ? 'Required' : '—'}</span>}</td>
                     <td style={{ ...tdStyle, textAlign: 'center' }}><B s={r.status} /></td>
                     <td style={{ ...tdStyle, textAlign: 'center' }}>
                       {it.isItAdmin && r.status !== 'Deployed' && (
@@ -361,7 +362,7 @@ function ReleasesSection(): React.ReactElement {
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
           <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">New Release</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
+            <div className="form-head"><div className="form-title">New Release</div><button aria-label="Close" className="form-close" onClick={() => setShowForm(false)}><Icon name="x" size={16} /></button></div>
             <div className="form-body">
               <div className="form-group"><label className="form-label">Application *</label>
                 <select className="form-select" value={f.appRef} onChange={e => setF({ ...f, appRef: e.target.value })}>
@@ -380,7 +381,7 @@ function ReleasesSection(): React.ReactElement {
                 <select className="form-select" value={f.changeRef} onChange={e => setF({ ...f, changeRef: e.target.value })}>
                   <option value="">None</option>
                   {(it.datasets.changes.rows as ITChangeRequest[]).filter(c => c.approvedBy || ['Submitted', 'Pending Approval', 'Scheduled'].includes(c.status))
-                    .map(c => <option key={c.id} value={c.changeNo}>{c.changeNo} — {c.title}{c.approvedBy ? ' ✓' : ''}</option>)}
+                    .map(c => <option key={c.id} value={c.changeNo}>{c.changeNo} — {c.title}{c.approvedBy ? ' · approved' : ''}</option>)}
                 </select></div>
               <div className="form-group"><label className="form-label">Release notes</label>
                 <textarea className="form-input" rows={2} value={f.notes} onChange={e => setF({ ...f, notes: e.target.value })} /></div>

@@ -124,6 +124,7 @@ export interface ITApplication {
   criticality: string; dataClassification: string; serviceStatus: string;
   contractExpiry: string; supportInfo: string; relatedAssets: string[];
   createdBy: string; createdDate: string; updatedDate: string; notes: string;
+  dependsOn?: string; usersCount?: string; targetUptime?: string; uptime30?: string; statusNote?: string; statusAt?: string;
 }
 
 export interface ITRelease {
@@ -146,13 +147,13 @@ export interface ITSecurityIncident {
   detectionTime: string; status: string; businessImpact: string;
   evidence: string; containment: string; recovery: string; rootCause: string;
   closureSummary: string; timeline: { date: string; text: string; by: string }[];
-  restricted: number; relatedTickets: string[];
+  restricted: number; relatedTickets: string[]; title?: string; dueDate?: string;
   createdBy: string; createdDate: string; updatedDate: string;
 }
 
 export interface ITVulnerability {
   id: string; vulnNo: string; assetRef: string; severity: string; source: string;
-  discoveredDate: string; owner: string; dueDate: string; mitigation: string;
+  discoveredDate: string; owner: string; dueDate: string; mitigation: string; title?: string;
   status: string; evidence: string; createdDate: string; updatedDate: string;
 }
 
@@ -167,14 +168,14 @@ export interface ITAccessRequest {
 export interface ITAccessReview {
   id: string; reviewNo: string; userAccount: string; system: string;
   lastReviewDate: string; nextReviewDate: string; reviewer: string;
-  status: string; findings: string; createdDate: string;
+  status: string; findings: string; createdDate: string; severity?: string; evidence?: string;
 }
 
 export interface ITBackupRecord {
   id: string; system: string; policy: string; lastSuccess: string;
   lastFailed: string; retention: string; rpo: string; rto: string;
   restoreTestDate: string; restoreTestResult: string; owner: string;
-  status: string; notes: string; createdDate: string;
+  status: string; notes: string; createdDate: string; severity?: string;
 }
 
 export interface ITCertificate {
@@ -185,7 +186,7 @@ export interface ITCertificate {
 export interface ITSecurityPolicy {
   id: string; title: string; category: string; owner: string;
   reviewDate: string; status: string; ackRequired: number; summary: string;
-  createdDate: string;
+  createdDate: string; severity?: string;
 }
 
 export interface ITRequest {

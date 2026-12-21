@@ -4,6 +4,8 @@ export const normalizeAccess=(value:unknown)=>String(value||'').trim().toLowerCa
 export const isSystemAdministrator=(user?:AccessActor|null)=>!!user&&['super admin','admin'].includes(normalizeAccess(user.role));
 export const isOrganizationManager=(user?:AccessActor|null)=>!!user&&normalizeAccess(user.role)==='manager'&&normalizeAccess(user.dept)==='management';
 export const hasOrganizationAccess=(user?:AccessActor|null)=>isSystemAdministrator(user)||isOrganizationManager(user);
+/** Assets department access (shared by the asset routes and the IT asset page). */
+export const canAccessAssets=(user?:AccessActor|null)=>hasOrganizationAccess(user)||inDepartment(user,'Assets','Asset Management','Maintenance','Finance','Accounting','Administration');
 export const inDepartment=(user:AccessActor|undefined|null,...departments:string[])=>!!user&&departments.map(normalizeAccess).includes(normalizeAccess(user.dept));
 /** The event chain names the seat that signs, not just any manager. */
 export const isMarketingManager=(user?:AccessActor|null)=>!!user&&normalizeAccess(user.role)==='manager'&&inDepartment(user,'Marketing','Marketing Management');

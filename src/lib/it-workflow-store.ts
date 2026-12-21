@@ -4,7 +4,7 @@ import { getDb, queryAll, queryById, upsert } from '@/lib/db';
 import { normalizeAccess } from './access-policy';
 import type { AccessActor } from './access-policy';
 import { PAUSED_STATUSES, shiftStamp } from './it-service-desk';
-import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, TICKET_TRANSITIONS, isItAsset, isItStaff, requestActions } from './it-workflow';
+import { CHANGE_TRANSITIONS, IT_ASSET_FIELDS, IT_PATCH_STATES, TICKET_TRANSITIONS, isItAsset, isItStaff, requestActions } from './it-workflow';
 
 type Db = Awaited<ReturnType<typeof getDb>>;
 type Row = Record<string, unknown>;
@@ -212,7 +212,8 @@ export function applyItWorkflow(db: Db, actor: AccessActor, body: Row) {
         const value = fields?.[key];
         if (typeof value !== 'string') continue;
         if (String(row[key] ?? '') !== String(previous?.[key] ?? '')) throw new ItWorkflowError('Asset details changed. Reopen the asset before saving.');
-        if (value && ['warrantyEnd', 'nextMaint'].includes(key) &&
+        if (key === 'patchStatus' && value && !(IT_PATCH_STATES as readonly string[]).includes(value)) throw new ItWorkflowError('Choose a patch state from the list.', 400);
+        if (value && ['warrantyEnd', 'nextMaint', 'patchedDate', 'lastSeen'].includes(key) &&
             (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) {
           throw new ItWorkflowError('Enter a valid asset date.', 400);
         }

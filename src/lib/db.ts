@@ -1858,6 +1858,16 @@ export function ensureITSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'it_problems', 'kbRef', 'TEXT');
   addColumnIfMissing(db, 'it_kb_articles', 'viewLog', 'TEXT');
   addColumnIfMissing(db, 'it_kb_articles', 'voters', 'TEXT');
+  /* IT Services & Status page (Phase 2): dependencies, users, uptime from the monitoring report, status note. */
+  for (const col of ['dependsOn', 'usersCount', 'targetUptime', 'uptime30', 'statusNote', 'statusAt']) addColumnIfMissing(db, 'it_applications', col, 'TEXT');
+  /* IT Security & Compliance page (Phase 2): one title, severity and due date on every security item. */
+  addColumnIfMissing(db, 'it_vulnerabilities', 'title', 'TEXT');
+  addColumnIfMissing(db, 'it_security_incidents', 'title', 'TEXT');
+  addColumnIfMissing(db, 'it_security_incidents', 'dueDate', 'TEXT');
+  addColumnIfMissing(db, 'it_access_reviews', 'severity', 'TEXT');
+  addColumnIfMissing(db, 'it_access_reviews', 'evidence', 'TEXT');
+  addColumnIfMissing(db, 'it_backup_records', 'severity', 'TEXT');
+  addColumnIfMissing(db, 'it_security_policies', 'severity', 'TEXT');
   addColumnIfMissing(db, 'it_kb_articles', 'files', 'TEXT');
   // requests v2: who the request is for (new starter, leaver) and their checklist
   addColumnIfMissing(db, 'it_requests', 'forEmployee', 'TEXT');
@@ -2930,6 +2940,8 @@ export function ensureAssetWorkflowSchema(db: SqlJsDatabase) {
     ['serviceEvery', 'TEXT'],
     ['quarantineStatus', 'TEXT'], ['quarantineReason', 'TEXT'], ['quarantinedAt', 'TEXT'],
     ['quarantinedBy', 'TEXT'], ['repairsCost', 'REAL'], ['replaceSuggested', 'INTEGER'],
+    /* IT-recorded device checks (IT service desk Phase 2). */
+    ['patchStatus', 'TEXT'], ['patchedDate', 'TEXT'], ['lastSeen', 'TEXT'],
   ];
   for (const [column, type] of assetColumns) addColumnIfMissing(db, 'assets', column, type);
 

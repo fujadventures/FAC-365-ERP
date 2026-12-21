@@ -7,6 +7,7 @@
  *    via /api/data; write actions require IT admin role.
  */
 'use client';
+import Icon from '@/components/proto-v2/icons';
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import {
@@ -86,7 +87,7 @@ function IncidentsSection(): React.ReactElement {
   if (state === 'forbidden') {
     return (
       <div className="card" style={{ padding: 20, textAlign: 'center' }}>
-        <div style={{ fontSize: 20, marginBottom: 6 }}>🔒</div>
+        <div style={{ marginBottom: 6 }}><Icon name="lock" size={20} /></div>
         <strong style={{ fontSize: 14 }}>Security incidents are restricted</strong>
         <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 6, maxWidth: 440, margin: '6px auto 0' }}>
           Your role ({it.currentUser?.role || 'unknown'}) is not authorised to view security incident data.
@@ -126,7 +127,7 @@ function IncidentsSection(): React.ReactElement {
           </select>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn-sm" onClick={() => { load(); it.toast('Incident list reloaded from the security store.'); }}>⟳ Refresh</button>
+          <button className="btn-sm" onClick={() => { load(); it.toast('Incident list reloaded from the security store.'); }}>Refresh</button>
           {it.isItAdmin && <button className="btn-primary" onClick={() => setShowForm(true)}>+ Report Incident</button>}
         </div>
       </div>
@@ -185,7 +186,7 @@ function IncidentDetail({ incident, onClose, onUpdate }: {
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 620, padding: 16, maxHeight: '86vh', overflow: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
           <strong style={{ fontSize: 14 }}><span className="badge" style={{ background: 'var(--fac-danger)', color: '#fff', fontSize: 12, marginRight: 6 }}>{incident.incidentNo}</span>{incident.type} — {incident.severity}</strong>
-          <button style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={onClose}>✕</button>
+          <button aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={onClose}><Icon name="x" size={16} /></button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 14px', fontSize: 12, marginBottom: 10 }}>
           <span style={{ color: 'var(--text-sub)' }}>Affected systems:</span><span>{incident.affectedSystems || '—'}</span>
@@ -233,7 +234,7 @@ function IncidentDetail({ incident, onClose, onUpdate }: {
               </div>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 8 }}>
-              🔒 Timeline entries and details are restricted. The system never auto-disables accounts or changes firewalls — response actions require configured integrations and explicit approvals.
+              Timeline entries and details are restricted. The system never auto-disables accounts or changes firewalls — response actions require configured integrations and explicit approvals.
             </div>
           </>
         )}
@@ -247,7 +248,7 @@ function IncidentForm({ onClose, onSubmit }: { onClose: () => void; onSubmit: (f
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head" style={{ background: 'var(--fac-danger)' }}><div className="form-title">Report Security Incident</div><button className="form-close" onClick={onClose}>✕</button></div>
+        <div className="form-head" style={{ background: 'var(--fac-danger)' }}><div className="form-title">Report Security Incident</div><button aria-label="Close" className="form-close" onClick={onClose}><Icon name="x" size={16} /></button></div>
         <div className="form-body">
           <div className="form-row">
             <div className="form-group"><label className="form-label">Incident type</label>
@@ -299,7 +300,7 @@ function VulnsSection(): React.ReactElement {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
-        {overdue.length > 0 && <span style={{ color: 'var(--fac-danger)' }}>⚠ {overdue.length} overdue remediation(s). </span>}
+        {overdue.length > 0 && <span style={{ color: 'var(--fac-danger)' }}>{overdue.length} overdue remediation(s). </span>}
         Counts come from recorded assessments and validated data imports only — a "0" means nothing recorded, not that systems were scanned.
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
@@ -320,7 +321,7 @@ function VulnsSection(): React.ReactElement {
               <td style={{ ...tdStyle, textAlign: 'center' }}><span style={{ color: v.severity === 'Critical' ? '#A32A22' : v.severity === 'High' ? '#C46A34' : '#405866', fontWeight: 700 }}>{v.severity}</span></td>
               <td style={tdStyle}>{v.source || '—'}</td>
               <td style={tdStyle}>{v.owner || '—'}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: od ? '#A32A22' : undefined }}>{v.dueDate || '—'}{od ? ' ⚠' : ''}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: od ? '#A32A22' : undefined }}>{v.dueDate || '—'}{od ? ' · overdue' : ''}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 {it.isItAdmin ? (
                   <select className="form-select" style={{ fontSize: 12, padding: '1px 4px', width: 100 }} value={v.status}
@@ -338,7 +339,7 @@ function VulnsSection(): React.ReactElement {
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
           <div className="form-window" style={{ width: 460 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">Record Vulnerability</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
+            <div className="form-head"><div className="form-title">Record Vulnerability</div><button aria-label="Close" className="form-close" onClick={() => setShowForm(false)}><Icon name="x" size={16} /></button></div>
             <div className="form-body">
               <div className="form-group"><label className="form-label">Affected asset / application</label>
                 <input className="form-input" value={f.assetRef} onChange={e => setF({ ...f, assetRef: e.target.value })} /></div>
@@ -439,7 +440,7 @@ function AccessSection(): React.ReactElement {
               <td style={{ ...tdStyle, maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.justification}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>{r.approver || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
-                {r.approvedBy ? <span style={{ color: '#1F6E43', fontSize: 12 }}>✓ {r.approvedBy}</span>
+                {r.approvedBy ? <span style={{ color: '#1F6E43', fontSize: 12 }}>Approved · {r.approvedBy}</span>
                   : r.provisioningStatus === 'Provision Denied' ? <span className="badge badge-red" style={{ fontSize: 12 }}>Denied</span>
                   : it.isItAdmin ? (
                     <span style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>
@@ -501,7 +502,7 @@ function AccessSection(): React.ReactElement {
       {showForm && (
         <div className="modal-overlay" onClick={() => setShowForm(false)}>
           <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-            <div className="form-head"><div className="form-title">New Access Request</div><button className="form-close" onClick={() => setShowForm(false)}>✕</button></div>
+            <div className="form-head"><div className="form-title">New Access Request</div><button aria-label="Close" className="form-close" onClick={() => setShowForm(false)}><Icon name="x" size={16} /></button></div>
             <div className="form-body">
               <div className="form-row">
                 <div className="form-group"><label className="form-label">User *</label>
@@ -561,7 +562,7 @@ function BackupsSection(): React.ReactElement {
               <td style={{ ...tdStyle, fontWeight: 600 }}>{b.system}</td>
               <td style={tdStyle}>{b.policy || '—'}<div style={{ fontSize: 12, color: 'var(--text-sub)' }}>retention {b.retention || '—'}</div></td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{b.lastSuccess || 'never'}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: failed ? '#A32A22' : undefined }}>{b.lastFailed || '—'}{failed ? ' ⚠' : ''}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: failed ? '#A32A22' : undefined }}>{b.lastFailed || '—'}{failed ? ' · failed' : ''}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12 }}>{b.rpo || '—'} / {b.rto || '—'}</td>
               <td style={{ ...tdStyle, textAlign: 'center', fontSize: 12, color: b.restoreTestResult === 'Passed' ? '#1F6E43' : b.restoreTestResult ? '#A32A22' : undefined }}>
                 {b.restoreTestDate ? `${b.restoreTestDate} · ${b.restoreTestResult || '?'}` : 'not tested'}
@@ -600,7 +601,7 @@ function CertsSection(): React.ReactElement {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
-        {expiring.length > 0 ? <span style={{ color: '#A85622' }}>⚠ {expiring.length} certificate(s) expiring within 30 days.</span> : 'No certificates expiring within 30 days.'}
+        {expiring.length > 0 ? <span style={{ color: '#A85622' }}>{expiring.length} certificate(s) expiring within 30 days.</span> : 'No certificates expiring within 30 days.'}
       </div>
       <div className="table-wrap"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
@@ -653,7 +654,7 @@ function PoliciesSection(): React.ReactElement {
   return (
     <div>
       <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 10 }}>
-        {due.length > 0 ? <span style={{ color: '#A85622' }}>⚠ {due.length} policy review(s) due. </span> : null}
+        {due.length > 0 ? <span style={{ color: '#A85622' }}>{due.length} policy review(s) due. </span> : null}
         Policy acknowledgement/compliance requires recorded evidence — a checklist alone is not a compliance claim.
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
@@ -683,7 +684,7 @@ function PoliciesSection(): React.ReactElement {
               <td style={{ ...tdStyle, fontWeight: 600 }}>{p.title}{p.summary ? <div style={{ fontSize: 12, color: 'var(--text-sub)' }}>{p.summary}</div> : null}</td>
               <td style={tdStyle}>{p.category}</td>
               <td style={tdStyle}>{p.owner}</td>
-              <td style={{ ...tdStyle, textAlign: 'center', color: od ? '#A85622' : undefined }}>{p.reviewDate || '—'}{od ? ' ⚠' : ''}</td>
+              <td style={{ ...tdStyle, textAlign: 'center', color: od ? '#A85622' : undefined }}>{p.reviewDate || '—'}{od ? ' · overdue' : ''}</td>
               <td style={{ ...tdStyle, textAlign: 'center' }}><B s={p.status} /></td>
               <td style={{ ...tdStyle, textAlign: 'center' }}>
                 {p.ackRequired === 1 ? <span className="badge badge-blue" style={{ fontSize: 12 }}>Required</span> : <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>Optional</span>}

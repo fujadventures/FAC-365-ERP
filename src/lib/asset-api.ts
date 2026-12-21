@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
-import { hasOrganizationAccess, inDepartment } from '@/lib/access-policy';
+import { canAccessAssets } from '@/lib/access-policy';
 
 /** Assets department access (kept compatible with the existing asset routes). */
-export const canAccessAssets = (user: { role?: string; dept?: string }) =>
-  hasOrganizationAccess(user)
-  || inDepartment(user, 'Assets', 'Asset Management', 'Maintenance', 'Finance', 'Accounting', 'Administration');
+export { canAccessAssets };
 
 export interface AssetAuth {
   user: { name?: string; username?: string; role?: string; dept?: string };
