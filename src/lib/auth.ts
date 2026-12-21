@@ -12,7 +12,7 @@ const REFRESH_TOKEN_MS = 30 * 24 * 60 * 60 * 1000;
    logout request never saw. */
 const REFRESH_COOKIE_PATH = '/api/auth';
 const LEGACY_REFRESH_COOKIE_PATH = '/api/auth/refresh';
-const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/verify', '/api/auth/refresh', '/api/auth/check-creds', '/api/auth/token'];
+const PUBLIC_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/check-creds', '/api/auth/token'];
 const METHODS_REQUIRING_CSRF = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 let _ephemeralSecret: string | null = null;

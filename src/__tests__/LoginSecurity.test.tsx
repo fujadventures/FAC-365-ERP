@@ -218,7 +218,7 @@ describe('Security - CSRF Tokens', () => {
 
   it('rejects expired CSRF token', () => {
     const token = generateCsrfToken();
-    const farFuture = Date.now() + 9 * 60 * 60 * 1000; // beyond the 8-hour max age
+    const farFuture = Date.now() + 13 * 60 * 60 * 1000; // beyond the 12-hour max age
     vi.spyOn(Date, 'now').mockReturnValueOnce(farFuture);
     expect(verifyCsrfToken(token)).toBe(false);
     vi.restoreAllMocks();

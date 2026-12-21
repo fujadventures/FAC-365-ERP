@@ -490,6 +490,10 @@ export function postJournalEntry(
     }))
     .filter(l => l.debit !== 0 || l.credit !== 0);
   if (clean.length < 2) return null;
+  // A line carries a positive amount on one side only; anything else would let
+  // an unbalanced or sign-flipped entry pass the totals check below.
+  if (clean.some(l => !Number.isFinite(l.debit) || !Number.isFinite(l.credit)
+    || l.debit < 0 || l.credit < 0 || (l.debit !== 0 && l.credit !== 0))) return null;
   // Postings must target an active operational ledger. Group accounts and
   // inactive ledgers never receive entries, including the shared postings
   // written by AR, AP, petty cash and banking routes.
@@ -502,7 +506,7 @@ export function postJournalEntry(
       continue;
     }
     const account = accounts.find(item => item.id === line.accountId || item.code === line.accountId);
-    if (account && !isPostableAccount(account, accounts)) return null;
+    if (!account || !isPostableAccount(account, accounts)) return null;
   }
   const totalDebit = round2Money(clean.reduce((s, l) => s + l.debit, 0));
   const totalCredit = round2Money(clean.reduce((s, l) => s + l.credit, 0));
