@@ -3,6 +3,7 @@ import { checkRateLimit } from '@/lib/rate-limiter';
 import { recordFailedLogin } from '@/lib/security-monitor';
 import { checkUserPassword, isUserActive, publicUser, resolveUser } from '@/lib/user-auth';
 import { logError } from '@/lib/logger';
+import { lockedMessage, lockoutRemaining, recordPasswordFailure, takePasswordAttempt } from '@/lib/login-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,14 +28,14 @@ export async function POST(req: NextRequest) {
     if (username.length > 128 || password.length > 128) {
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
-    const userKey = `check-creds:user:${username.toLowerCase()}`;
     const ipKey = `check-creds:ip:${ip}`;
-    if (!checkRateLimit(userKey, 10, 60000) || !checkRateLimit(ipKey, 30, 60000)) {
-      return NextResponse.json({ error: 'Too many attempts. Try again in 1 minute.' }, { status: 429 });
+    if (lockoutRemaining(username) > 0 || !takePasswordAttempt(username) || !checkRateLimit(ipKey, 30, 60000)) {
+      return NextResponse.json({ error: lockedMessage(username) }, { status: 429 });
     }
 
     const user = await resolveUser(username);
     if (!user) {
+      recordPasswordFailure(username);
       recordFailedLogin(username, ip);
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Account is inactive. Contact your administrator.' }, { status: 403 });
     }
     if (!await checkUserPassword(user, password)) {
+      recordPasswordFailure(username);
       recordFailedLogin(username, ip);
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
     }

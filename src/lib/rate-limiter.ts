@@ -1,4 +1,8 @@
-const attempts = new Map<string, { count: number; resetAt: number }>();
+// Kept on globalThis: Next bundles each route separately, and a module-level
+// map would give every route its own counters, so a limit meant to cover
+// several endpoints would not.
+const _global = globalThis as typeof globalThis & { __erpRateLimits?: Map<string, { count: number; resetAt: number }> };
+const attempts = (_global.__erpRateLimits ??= new Map<string, { count: number; resetAt: number }>());
 
 function purgeExpired(now: number) {
   if (attempts.size < 5000) return;
