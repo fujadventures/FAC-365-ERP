@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getUsers, saveUser, setUserPassword, deleteUser } from '@/lib/user-store';
+import { resetSessions } from '@/lib/token-revocation';
 import { USERS } from '@/data/users';
 import { hashPassword } from '@/lib/crypto';
 import { writeAudit } from '@/lib/audit-store';
@@ -96,7 +97,11 @@ export async function POST(req: NextRequest) {
     if (!ok) return NextResponse.json({ ok: false, error: 'Save failed' }, { status: 500 });
     if (password) {
       const hashed = await hashPassword(password);
-      await setUserPassword(username, hashed);
+      if (!(await setUserPassword(username, hashed))) {
+        return NextResponse.json({ ok: false, error: 'Password could not be saved' }, { status: 500 });
+      }
+      // A new password signs the account out of every existing session.
+      await resetSessions(username);
     }
     await writeAudit({
       action: isNew ? 'user.create' : 'user.update', actor: auth.username, module: 'admin.users',

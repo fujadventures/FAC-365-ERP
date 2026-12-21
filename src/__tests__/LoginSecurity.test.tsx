@@ -105,11 +105,12 @@ describe('Security - Token Validation (HMAC)', () => {
     expect(decoded).toContain('admin');
   });
 
-  it('token has 4 colon-separated parts in decoded payload', () => {
+  it('token payload is username:expiresAt:nonce:type:issuedAt:sig', () => {
     const token = generateToken('admin');
     const decoded = Buffer.from(token, 'base64').toString('utf-8');
     const parts = decoded.split(':');
-    expect(parts.length).toBe(4);
+    expect(parts.length).toBe(6);
+    expect(parts[3]).toBe('access');
   });
 
   it('token username part is the correct username', () => {
