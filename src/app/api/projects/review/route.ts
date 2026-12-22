@@ -140,7 +140,8 @@ export async function POST(req: NextRequest) {
       .map(record => parseProjectJson<{ taskIds?: string[]; status?: string }>(record.data, {}));
     const openMilestone = milestones.some(milestone => milestone.taskIds?.length
       ? milestone.taskIds.some(id => !projectTasks.some(task => task.id === id && ['Done', 'Completed'].includes(String(task.status))))
-      : milestone.status !== 'Completed');
+      : milestone.status !== 'Completed')
+      || queryAll(db, 'project_milestones').some(row => row.projectId === projectId && !row.isDeleted && row.status !== 'Done');
     if (openMilestone) return NextResponse.json({ ok: false, error: 'Complete all project milestones before closing.' }, { status: 409 });
     const openCount = projectTasks.filter(task => !['Done', 'Completed'].includes(String(task.status))).length;
     if (openCount > 0) {
@@ -165,6 +166,9 @@ export async function POST(req: NextRequest) {
 
   const patch: Record<string, unknown> = {
     ...(result.patch || {}),
+    // Work starts against the milestone plan as it stands now.
+    ...(action === 'Start Execution' && !row.scheduleSetAt && queryAll(db, 'project_milestones').some(m => m.projectId === projectId && !m.isDeleted)
+      ? { scheduleSetAt: new Date().toISOString() } : {}),
     workflowHistory: JSON.stringify(history),
     updatedBy: actor.name,
   };

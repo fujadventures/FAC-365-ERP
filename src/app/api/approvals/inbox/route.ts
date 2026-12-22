@@ -5,7 +5,11 @@ import { canApprovePurchase, canProcessPurchase } from '@/lib/finance-purchase-p
 import { isFinanceManager, isFinanceOperator, isMainManager, money } from '@/lib/event-finance';
 import { isHrAdmin } from '@/lib/hr-roles';
 import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
-import { hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
+import { currentStageId, normalizeConfig, projectReviewerActions, projectRolesForUser, stageById } from '@/lib/project-workflow';
+import { parseProjectJson } from '@/lib/project-workspace';
+import { getSettings } from '@/lib/settings-store';
+import type { Project } from '@/types';
+import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
 /**
  * The one place a person sees everything waiting on their decision.
@@ -180,11 +184,33 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
     }
   }
 
-  /* Projects: a change request waits on the project reviewer. */
-  if (org || inDepartment(actor, 'Projects', 'Project Management', 'Finance', 'Accounting')) {
+  /* Projects: a project waits on the seat its approval stage names. */
+  const projects = queryAll(db, 'projects').filter(project => !project.isDeleted);
+  const staff = org || inDepartment(actor, 'Projects', 'Project Management');
+  const reviewPage = !staff && inDepartment(actor, 'Finance', 'Accounting') ? '/projects/budget' : '/projects/approvals';
+  if (projects.length) {
+    const config = normalizeConfig(parseProjectJson((await getSettings()).projectWorkflowConfig, undefined));
+    const reviewer = { ...actor, roles: projectRolesForUser(actor) };
+    const scoped = Boolean(departmentApiDenial(actor, '/api/projects/workflow-config'));
+    for (const record of projects) {
+      const project = record as unknown as Project;
+      if (!projectReviewerActions(project, reviewer, config, scoped).includes('Approve')) continue;
+      const item = row('Projects', 'Project approval', record, reviewPage, {
+        title: short(project.name), amount: project.estimatedBudget ?? project.budget, by: short(project.submittedBy || project.pm),
+        status: 'Awaiting ' + (stageById(config, currentStageId(project))?.name || 'review'), at: short(project.submittedAt),
+      });
+      item.preparedByMe = mine(record);
+      items.push(item);
+    }
+  }
+
+  /* A change request waits on the managers who may decide it. */
+  if (org || normalizeAccess(actor.role) === 'manager') {
     for (const change of queryAll(db, 'project_change_requests')) {
       if (!['Pending', 'Submitted', 'Under Review'].includes(String(change.status || ''))) continue;
-      const item = row('Projects', 'Change request', change, '/projects', { title: short(change.title), amount: change.proposedBudget });
+      const project = projects.find(item => item.id === change.projectId);
+      if (!staff && !(project?.dept && inDepartment(actor, String(project.dept)))) continue;
+      const item = row('Projects', 'Change request', change, reviewPage, { title: short(change.title), amount: change.proposedBudget });
       item.preparedByMe = mine(change);
       items.push(item);
     }

@@ -37,6 +37,9 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   projectWorkflowConfig: '',
   // F2: approval SLA in calendar days used to compute approver due dates.
   projectApprovalSlaDays: '5',
+  // Health rules (Projects > Settings).
+  projectAtRiskPct: '10',
+  projectEscalateDays: '3',
   // ---- Attendance policy (HR Attendance module; see src/lib/attendance.ts) ----
   attendWorkStart: '08:00',
   attendWorkEnd: '16:00',
@@ -67,6 +70,8 @@ export const PUBLIC_SETTING_KEYS: (keyof SettingsMap)[] = [
   'projectApprovalThreshold',
   'projectWorkflowConfig',
   'projectApprovalSlaDays',
+  'projectAtRiskPct',
+  'projectEscalateDays',
   // Attendance policy (read by the HR Attendance module for calculations)
   'attendWorkStart', 'attendWorkEnd', 'attendGraceMinutes', 'attendWeekendDays',
   'attendHalfDayMinutes', 'attendStandardMinutes', 'attendPublicHolidays',

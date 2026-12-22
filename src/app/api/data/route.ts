@@ -322,7 +322,7 @@ export async function POST(req: NextRequest) {
         'submittedAt', 'approverDueDate', 'delegatedTo', 'delegatedBy', 'delegatedUntil',
         'reassignmentReason', 'lastReassignedAt', 'escalationLevel', 'escalatedBy', 'escalatedAt',
         'escalationReason', 'returnedReason', 'rejectionReason', 'holdReason', 'cancelledReason',
-        'baselineLocked', 'budgetBaseline', 'pendingBudgetIncrease', 'changeRequestCount',
+        'baselineLocked', 'budgetBaseline', 'pendingBudgetIncrease', 'changeRequestCount', 'scheduleSetAt',
         'closureApprovedBy', 'closureApprovedAt',
       ];
       for (const row of list) {

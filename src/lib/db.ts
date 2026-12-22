@@ -458,10 +458,59 @@ export function ensureProjectSchema(db: SqlJsDatabase) {
       lpoKey TEXT PRIMARY KEY NOT NULL, projectId TEXT NOT NULL, linkedBy TEXT NOT NULL DEFAULT '', linkedAt TEXT NOT NULL DEFAULT ''
     );`,
     `CREATE INDEX IF NOT EXISTS idx_pflpo_project ON project_finance_lpos(projectId);`,
+    // Projects V2 phase 1: scored project requests and the risk/issue register.
+    // Both are additive; existing project tables are untouched.
+    `CREATE TABLE IF NOT EXISTS project_requests (
+      id TEXT PRIMARY KEY, ref TEXT, title TEXT, description TEXT, dept TEXT, requestedBy TEXT,
+      estimate REAL, fitScore INTEGER, valueScore INTEGER, riskScore INTEGER, urgencyScore INTEGER,
+      totalScore INTEGER, rank INTEGER, status TEXT, submittedAt TEXT, decidedAt TEXT, decidedBy TEXT,
+      decisionReason TEXT, projectId TEXT, isDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_preq_status ON project_requests(status);`,
+    `CREATE TABLE IF NOT EXISTS project_risks (
+      id TEXT PRIMARY KEY, ref TEXT, projectId TEXT, type TEXT, title TEXT, description TEXT,
+      likelihood TEXT, impact TEXT, score INTEGER, owner TEXT, plan TEXT, reviewDate TEXT,
+      escalated INTEGER DEFAULT 0, escalatedAt TEXT, escalatedBy TEXT, status TEXT, decisions TEXT,
+      createdBy TEXT, createdDate TEXT, closedDate TEXT, isDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_prisk_project ON project_risks(projectId);`,
+    `CREATE INDEX IF NOT EXISTS idx_prisk_status ON project_risks(status);`,
+    // Projects V2 phase 2: milestones (baseline vs forecast, slip days) and
+    // weekly timesheets (hours flow to project_tasks.actualHrs on approve).
+    // Both are additive; existing project tables are untouched.
+    `CREATE TABLE IF NOT EXISTS project_milestones (
+      id TEXT PRIMARY KEY, ref TEXT, projectId TEXT, name TEXT, phase TEXT,
+      baselineDate TEXT, forecastDate TEXT, actualDate TEXT, owner TEXT,
+      status TEXT, critical INTEGER DEFAULT 0, isDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_pms_project ON project_milestones(projectId);`,
+    `CREATE INDEX IF NOT EXISTS idx_pms_status ON project_milestones(status);`,
+    `CREATE TABLE IF NOT EXISTS project_timesheets (
+      id TEXT PRIMARY KEY, ref TEXT, projectId TEXT, taskId TEXT, person TEXT,
+      weekStart TEXT, hours REAL, description TEXT, status TEXT,
+      approvedBy TEXT, approvedAt TEXT, isDeleted INTEGER DEFAULT 0
+    );`,
+    `CREATE INDEX IF NOT EXISTS pts_project ON project_timesheets(projectId);`,
+    `CREATE INDEX IF NOT EXISTS pts_status ON project_timesheets(status);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] project schema DDL failed:', e); }
   }
+  // Projects V2: form fields the design asks for (additive).
+  addColumnIfMissing(db, 'project_requests', 'benefit', 'TEXT');
+  addColumnIfMissing(db, 'project_requests', 'months', 'REAL');
+  addColumnIfMissing(db, 'project_requests', 'teamNeeded', 'TEXT');
+  addColumnIfMissing(db, 'project_requests', 'createdDate', 'TEXT');
+  addColumnIfMissing(db, 'project_risks', 'resolution', 'TEXT');
+  addColumnIfMissing(db, 'project_milestones', 'dependsOn', 'TEXT');
+  addColumnIfMissing(db, 'project_milestones', 'paymentLink', 'TEXT');
+  addColumnIfMissing(db, 'project_timesheets', 'reason', 'TEXT');
+  addColumnIfMissing(db, 'project_workspace_files', 'recordId', 'TEXT');
+  addColumnIfMissing(db, 'project_costs', 'budget', 'REAL');
+  addColumnIfMissing(db, 'project_costs', 'committed', 'REAL');
+  addColumnIfMissing(db, 'project_costs', 'paidAmount', 'REAL');
+  addColumnIfMissing(db, 'project_costs', 'retentionPct', 'REAL');
+  addColumnIfMissing(db, 'project_costs', 'retentionReleased', 'INTEGER');
   // Extend projects with Odoo budgeting columns.
   addColumnIfMissing(db, 'projects', 'estimatedBudget', 'REAL');
   addColumnIfMissing(db, 'projects', 'approvedBudget', 'REAL');
@@ -537,6 +586,7 @@ export function ensureProjectSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'projects', 'baselineMilestones', 'TEXT');
   addColumnIfMissing(db, 'projects', 'baselineKpis', 'TEXT');
   addColumnIfMissing(db, 'projects', 'baselineSetAt', 'TEXT');
+  addColumnIfMissing(db, 'projects', 'scheduleSetAt', 'TEXT');
   addColumnIfMissing(db, 'projects', 'changeRequestCount', 'INTEGER');
   addColumnIfMissing(db, 'projects', 'kpiTargets', 'TEXT');
   addColumnIfMissing(db, 'projects', 'kpiActuals', 'TEXT');
@@ -558,6 +608,7 @@ export function ensureProjectSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'project_tasks', 'assigneeEmployeeId', 'TEXT');
   addColumnIfMissing(db, 'project_tasks', 'assignmentVersion', 'INTEGER DEFAULT 0');
   addColumnIfMissing(db, 'project_tasks', 'isDeleted', 'INTEGER DEFAULT 0');
+  addColumnIfMissing(db, 'project_tasks', 'deliverableId', 'TEXT');
   // The back-fill needs both columns; a database without project_tasks must still
   // receive the columns and finance-gate tables below.
   const taskColumns = tableColumns(db, 'project_tasks');

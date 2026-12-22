@@ -2,15 +2,27 @@
 import DeptHome, { isLegacyView } from '@/components/ui/DeptHome';
 import { PageSummary, type SummaryItem, sum, n0, isPast, aedShort } from '@/components/ui/PageSummary';
 import ProjectsDashboard, { type ProjectsAction } from '@/components/modules/projects/ProjectsDashboard';
+import PortfolioV2 from '@/components/modules/projects/PortfolioV2';
+import RequestsV2 from '@/components/modules/projects/RequestsV2';
+import ApprovalsV2 from '@/components/modules/projects/ApprovalsV2';
+import TasksV2 from '@/components/modules/projects/TasksV2';
+import RisksV2 from '@/components/modules/projects/RisksV2';
+import MilestonesV2 from '@/components/modules/projects/MilestonesV2';
+import BudgetV2 from '@/components/modules/projects/BudgetV2';
+import SiteV2 from '@/components/modules/projects/SiteV2';
+import ResourcesV2 from '@/components/modules/projects/ResourcesV2';
+import ChangesV2 from '@/components/modules/projects/ChangesV2';
+import ReportsV2 from '@/components/modules/projects/ReportsV2';
+import SettingsV2 from '@/components/modules/projects/SettingsV2';
+import WorkspaceV2 from '@/components/modules/projects/WorkspaceV2';
+import { isProjectsStaff } from '@/components/modules/projects/shared';
 
-import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import { useState, useRef, useEffect, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { useERP } from '@/context/ERPContext';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { DataTable } from '@/components/ui/DataTable';
-import { ProjectFinancePanel, ProjectPersonalTasks, ProjectTaskEditor, downloadProjectDocument, projectWorkspaceUrl } from '@/components/projects/ProjectWorkspacePanels';
-import { ProjectPlanning } from '@/components/projects/ProjectPlanning';
+import { ProjectPersonalTasks, ProjectTaskEditor, downloadProjectDocument, projectWorkspaceUrl } from '@/components/projects/ProjectWorkspacePanels';
 import { projectMilestoneProgress } from '@/lib/project-workspace';
 import type { ProjectWorkspaceData, SharedProjectDocument, ProjectCalendarRecord, ProjectTemplate, ProjectRisk, ProjectCapacity } from '@/lib/project-workspace';
 import { hasOrganizationAccess, inDepartment, normalizeAccess } from '@/lib/access-policy';
@@ -18,30 +30,29 @@ import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { PROJECT_VIEWS } from '@/data/project-navigation';
 import { useModuleView } from '@/lib/use-module-view';
 import PageActionBar from '@/components/ui/PageActionBar';
-import { Button, IconButton, ExportButton } from '@/components/ui/FAC360Buttons';
+import { Button } from '@/components/ui/FAC360Buttons';
 import { Bell, Plus, ClipboardList, CalendarDays, ChartNoAxesColumn, FileCheck2 } from 'lucide-react';
 import DeptEmployees from '@/components/ui/DeptEmployees';
 
 import BudgetSummaryCard from '@/components/ui/BudgetSummaryCard';
 import FileUpload, { Attachment } from '@/components/ui/FileUpload';
-import CalendarView from '@/components/ui/CalendarView';
 import type { CalEvent } from '@/components/ui/CalendarView';
-import ProjectGantt from '@/components/modules/ProjectGantt';
 import ProjectApprovalPanel, { WorkflowStageStrip } from '@/components/projects/ProjectApprovalPanel';
 import ProjectGovernance from '@/components/projects/ProjectGovernance';
 import ProjectWorkflowConfig from '@/components/projects/ProjectWorkflowConfig';
-import { MyProjectsView, PendingApprovalsView, ActivityAuditView } from '@/components/projects/ProjectWorkflowViews';
+import { ActivityAuditView } from '@/components/projects/ProjectWorkflowViews';
 import {
   makeProjectNumber, validateProject, DEFAULT_WORKFLOW, normalizeConfig,
 } from '@/lib/project-workflow';
 import { apiJson } from '@/lib/api-client';
 import type { ProjectWorkflowConfig as WFConfig } from '@/types';
-import { DashboardMetric, DashboardMetricGrid, DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
+import { DashboardSurface, MoreAnalysis } from "@/components/ui/DashboardPrimitives";
 
 
 /* ─── Extended local types ─── */
 type ProjectView = 'dashboard' | 'projects' | 'tasks' | 'board' | 'reports' | 'calendar' | 'gantt'
-  | 'planning' | 'myprojects' | 'mytasks' | 'approvals' | 'audit' | 'workflow' | 'documents' | 'budget';
+  | 'planning' | 'myprojects' | 'mytasks' | 'approvals' | 'audit' | 'workflow' | 'documents' | 'budget'
+  | 'requests' | 'workspace' | 'risks' | 'site' | 'changes' | 'settings';
 type TaskView = 'list' | 'board' | 'tree';
 type Role = 'employee' | 'coordinator' | 'manager' | 'strategic' | 'admin';
 
@@ -808,6 +819,29 @@ export default function Projects() {
     );
   }
 
+  /* The approved design pages (06-Projects--*.html). Each brings its own head and toolbar, so nothing is drawn around them. */
+  const staff = isProjectsStaff(currentUser);
+  switch (view as string) {
+    case 'projects': if (!workspaceId) return <PortfolioV2 own={!staff} />; break;
+    case 'myprojects': return <PortfolioV2 own={!staff} />;
+    case 'requests': return <RequestsV2 />;
+    case 'workspace': return <WorkspaceV2 projectId={workspaceId} />;
+    case 'tasks': case 'board': return <TasksV2 key="all" />;
+    // People outside Projects keep the page that also holds their own projects and documents.
+    case 'mytasks': return staff ? <TasksV2 key="mine" mine /> : <ProjectPersonalTasks />;
+    case 'gantt': return <MilestonesV2 key="gantt" />;
+    case 'calendar': return <MilestonesV2 key="calendar" calendar />;
+    case 'planning': return <ResourcesV2 />;
+    case 'budget': return <BudgetV2 />;
+    case 'site': return <SiteV2 />;
+    case 'changes': return <ChangesV2 />;
+    case 'risks': return <RisksV2 />;
+    case 'approvals': return <ApprovalsV2 />;
+    case 'reports': return <ReportsV2 />;
+    case 'settings': return <SettingsV2 />;
+    case 'workflow': if (!isSuperAdmin) return <SettingsV2 />; break;
+  }
+
   return (
     <div>
       <ModuleHeader moduleId="projects" title={(view as string) === 'dashboard' ? undefined : (PROJECT_VIEWS.find(v => v.id === view)?.label)} />
@@ -834,25 +868,13 @@ export default function Projects() {
       {workspaceError && <p role="alert">{workspaceError}</p>}
       {workspaceNotice && <p role="status">{workspaceNotice}</p>}
       {workspaceProject && <h2>{workspaceProject.name}</h2>}
-      {['projects', 'tasks', 'board', 'calendar', 'gantt', 'documents', 'budget', 'planning', 'audit'].includes(view) && (
-        <nav aria-label="Project workspace" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBlock: 12 }}>
-          {[
-            ['projects', 'Overview & Milestones'], ['tasks', 'Tasks'], ['board', 'Kanban'], ['gantt', 'Gantt'],
-            ['calendar', 'Calendar'], ['planning', 'Risks & Capacity'], ['budget', 'Budget'], ['documents', 'Documents'], ['audit', 'History'],
-          ].map(([id, label]) => <Button key={id} size="sm" variant={view === id ? 'primary' : 'outline-premium'}
-            onClick={() => navigateTo('/projects/' + id + (workspaceId ? '?project=' + encodeURIComponent(workspaceId) : ''))}>{label}</Button>)}
-          {workspaceProject && <Button size="sm" onClick={() => navigateTo('/projects/projects')}>All Projects</Button>}
-        </nav>
-      )}
-      {['myprojects', 'mytasks'].includes(view) && <nav aria-label="My Work" style={{ display: 'flex', gap: 8, marginBlock: 12 }}>
-        <Button size="sm" onClick={() => setView('mytasks')}>My Tasks</Button>
-        <Button size="sm" onClick={() => setView('myprojects')}>My Projects</Button>
-      </nav>}
-      {['approvals', 'workflow'].includes(view) && isSuperAdmin && (
-        <Button size="sm" onClick={() => setView(view === 'approvals' ? 'workflow' : 'approvals')}>
-          {view === 'approvals' ? 'Workflow Settings' : 'Back to Approvals'}
-        </Button>
-      )}
+      <nav aria-label="Project pages" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBlock: 12 }}>
+        {view === 'workflow'
+          ? <Button size="sm" onClick={() => setView('settings')}>Back to Settings</Button>
+          : workspaceId
+            ? <Button size="sm" onClick={() => navigateTo('/projects/workspace?project=' + encodeURIComponent(workspaceId))}>Back to workspace</Button>
+            : <Button size="sm" onClick={() => setView('projects')}>Back to projects</Button>}
+      </nav>
 
        {/* ======== DASHBOARD VIEW ======== */}
       {(view as string) === 'dashboard' && (
@@ -993,8 +1015,8 @@ export default function Projects() {
         </div></DashboardSurface>
       )}
 
-      {/* ======== PROJECTS VIEW ======== */}
-      {view === 'projects' && (
+      {/* ======== PROJECTS VIEW (workspace detail keeps the old page) ======== */}
+      {view === 'projects' && workspaceId && (
         <div>
           {!workspaceId && <PageSummary label="Project register summary" items={(() => {
             const live = visibleProjects.filter(p => !/complete|closed|cancel/i.test(String(p.status)));
@@ -1202,430 +1224,9 @@ export default function Projects() {
         </div>
       )}
 
-      {/* ======== TASKS VIEW ======== */}
-      {view === 'tasks' && (
-        <div>
-          {/* Task controls */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 4, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 10 }}>
-              <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: taskView === 'list' ? 700 : 500,
-                background: taskView === 'list' ? '#005172' : 'transparent', color: taskView === 'list' ? '#fff' : 'var(--text-main)',
-                boxShadow: taskView === 'list' ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setTaskView('list')}> List</button>
-              <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: taskView === 'board' ? 700 : 500,
-                background: taskView === 'board' ? '#005172' : 'transparent', color: taskView === 'board' ? '#fff' : 'var(--text-main)',
-                boxShadow: taskView === 'board' ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setTaskView('board')}> Board</button>
-              <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: taskView === 'tree' ? 700 : 500,
-                background: taskView === 'tree' ? '#005172' : 'transparent', color: taskView === 'tree' ? '#fff' : 'var(--text-main)',
-                boxShadow: taskView === 'tree' ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setTaskView('tree')}> WBS Tree</button>
-            </div>
-            {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
-              <Button variant="primary" onClick={openNewTask}>+ Add Task</Button>
-            )}
-          </div>
-
-          {taskView === 'list' ? (
-            <div className="table-wrap">
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ background: 'var(--table-head)', borderBottom: '2px solid var(--card-border)' }}>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>D</th>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Task</th>
-                    <th style={{ textAlign: 'left', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Assignee</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Status</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Priority</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Progress</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Due</th>
-                    <th style={{ textAlign: 'center', padding: '10px 10px', fontSize: 12, fontWeight: 700, color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleTasks.length === 0 ? (
-                    <tr><td colSpan={8} style={{ textAlign: 'center', padding: 20, color: 'var(--text-sub)' }}>No tasks found.</td></tr>
-                  ) : visibleTasks.map(t => {
-                    const ext = extTasks.find(e => e.taskId === t.id);
-                    const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
-                    const isOverdue = t.dueDate < today() && t.status !== 'Completed';
-                    return (
-                      <tr key={t.id} style={{ borderBottom: '1px solid var(--border)', background: isOverdue ? 'rgba(196,51,42,0.05)' : 'transparent' }}
-                        onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: 12 }}>{t.id}</td>
-                        <td style={{ padding: '8px 10px', fontSize: 12 }}>{t.task || t.title}</td>
-                        <td style={{ padding: '8px 10px', fontSize: 12 }}>{t.assignee}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center' }}>{statusBadge(t.status)}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center' }}><span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span></td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 4, justifyContent: 'center' }}>
-                            <div style={{ width: 40, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                              <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
-                            </div>
-                            <span style={{ fontSize: 12, fontWeight: 600 }}>{prog}%</span>
-                          </div>
-                        </td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center', fontSize: 12, color: isOverdue ? '#C4332A' : 'inherit', fontWeight: isOverdue ? 700 : 400 }}>{t.dueDate}</td>
-                        <td style={{ padding: '8px 10px', textAlign: 'center' }}>
-                          <Button size="sm" icon="edit" title="Edit task" aria-label="Edit task" onClick={e => { e.stopPropagation(); openEditTask(t); }} style={{ marginRight: 4 }} />
-                          <Button size="sm" icon="trash" variant="danger" title="Delete task" aria-label="Delete task" onClick={e => { e.stopPropagation(); void removeTask(t.id); }} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            /* Kanban Board */
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-              {[
-                { title: 'To Do', statuses: ['Not Started', 'Assigned'], color: '#767266' },
-                { title: 'In Progress', statuses: ['In Progress'], color: '#005172' },
-                { title: 'Review', statuses: ['Under Review', 'Delayed'], color: '#C46A34' },
-                { title: 'Done', statuses: ['Completed'], color: '#1F6E43' },
-              ].map(col => (
-                <div key={col.title} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 10, minHeight: 300 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 10, color: col.color }}>{col.title}</div>
-                  {visibleTasks.filter(t => col.statuses.includes(t.status)).map(t => {
-                    const ext = extTasks.find(e => e.taskId === t.id);
-                    const prog = ext?.progress || 0;
-                    return (
-                      <div key={t.id} style={{ background: 'var(--input-bg)', borderRadius: 10, padding: 10, marginBottom: 8, cursor: 'pointer', borderLeft: `3px solid ${priorityColor(t.priority)}` }}
-                        onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{t.task || t.title}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginBottom: 4 }}>{t.assignee} · {t.id}</div>
-                        {prog > 0 && (
-                          <div style={{ height: 4, background: 'var(--card)', borderRadius: 2, overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${prog}%`, background: col.color, borderRadius: 2 }} />
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
-                          <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>{t.dueDate}</span>
-                        </div>
-                        {/* Quick status change */}
-                        <div style={{ marginTop: 6 }}>
-                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 12 }} value={t.status}
-                            onChange={e => void saveTaskAction(t.id, 'status', { status: e.target.value })}>
-                            {TASK_STATUSES.map(s => <option key={s} disabled={['Under Review', 'Completed', 'Rejected'].includes(s)}>{s}</option>)}
-                          </select>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {taskView === 'tree' && (
-            <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, color: 'var(--text-main)' }}>Work Breakdown Structure</div>
-              {(() => {
-                const roots = visibleTasks.filter(t => !t.parentTaskId);
-                const childrenOf = (pid: string) => visibleTasks.filter(t => t.parentTaskId === pid);
-                const renderTask = (t: typeof visibleTasks[0], depth: number): React.ReactNode => {
-                  const kids = childrenOf(t.id);
-                  const ext = extTasks.find(e => e.taskId === t.id);
-                  const prog = ext?.progress || (t.status === 'Completed' ? 100 : t.status === 'In Progress' ? 50 : 0);
-                  return (
-                    <div key={t.id}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', marginBottom: 4, borderRadius: 10, background: depth === 0 ? 'var(--input-bg)' : 'transparent', borderLeft: depth > 0 ? '2px solid var(--border)' : 'none', paddingLeft: depth * 20 + 10, cursor: 'pointer' }}
-                        onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--text-sub)', minWidth: 50 }}>{t.id}</span>
-                        <span style={{ fontSize: 12, fontWeight: depth === 0 ? 700 : 500, flex: 1 }}>{t.task || t.title}</span>
-                        {kids.length > 0 && <span style={{ fontSize: 12, color: 'var(--text-sub)' }}>({kids.length} subtasks)</span>}
-                        <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
-                        <div style={{ width: 50, height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${prog}%`, background: prog >= 100 ? '#1F6E43' : '#005172', borderRadius: 2 }} />
-                        </div>
-                        <span style={{ fontSize: 12, fontWeight: 600, minWidth: 30, textAlign: 'right' }}>{prog}%</span>
-                        {statusBadge(t.status)}
-                      </div>
-                      {kids.map(k => renderTask(k, depth + 1))}
-                    </div>
-                  );
-                };
-                if (roots.length === 0) return <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 20 }}>No tasks found. Create tasks and assign parent tasks to build a WBS.</div>;
-                return roots.map(t => renderTask(t, 0));
-              })()}
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* ======== KANBAN BOARD (standalone) ======== */}
-      {view === 'board' && (
-        <div>
-          {/* Board controls */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-                <option value="">All Statuses</option>
-                {PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
-              </select>
-              <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterMsProject} onChange={e => setFilterMsProject(e.target.value)}>
-                <option value="">All Projects</option>
-                {visibleProjects.map(p => <option key={p.id}>{p.name}</option>)}
-              </select>
-              <input className="form-input" style={{ width: 180, padding: '4px 8px', fontSize: 12 }} placeholder="Search cards..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
-            </div>
-            {(userRole === 'admin' || userRole === 'manager' || userRole === 'coordinator') && (
-              <Button variant="primary" onClick={openNewTask}>+ Add Task</Button>
-            )}
-          </div>
-
-          {/* Board columns */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, overflowX: 'auto' }}>
-            {TASK_STATUSES.map(col => {
-              const colTasks = visibleTasks.filter(t => t.status === col && (!searchTerm || ((t.task || t.title || '')).toLowerCase().includes(searchTerm.toLowerCase()) || (t.assignee || '').toLowerCase().includes(searchTerm.toLowerCase())));
-              return (
-                <div key={col}
-                  onDragOver={e => { e.preventDefault(); e.currentTarget.style.background = 'var(--row-hover)'; }}
-                  onDragLeave={e => { e.currentTarget.style.background = ''; }}
-                  onDrop={e => { e.preventDefault(); e.currentTarget.style.background = ''; const id = e.dataTransfer.getData('text/plain'); if (id && ['Not Started', 'Assigned', 'In Progress', 'Delayed'].includes(col)) void saveTaskAction(id, 'status', { status: col }); }}
-                  style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 8, minHeight: 400, maxHeight: 600, overflowY: 'auto', transition: 'background 0.15s' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, padding: '4px 8px', borderRadius: 6, background: statusColor(col), color: '#fff', textAlign: 'center' }}>
-                    {col} <span style={{ fontWeight: 400 }}>({colTasks.length})</span>
-                  </div>
-                  {colTasks.map(t => {
-                    const ext = extTasks.find(e => e.taskId === t.id);
-                    const prog = ext?.progress || 0;
-                    const isOverdue = t.dueDate < today() && t.status !== 'Completed';
-                    return (
-                      <div key={t.id} draggable
-                        onDragStart={e => { e.dataTransfer.setData('text/plain', t.id); e.currentTarget.style.opacity = '0.4'; }}
-                        onDragEnd={e => { e.currentTarget.style.opacity = '1'; }}
-                        style={{ background: isOverdue ? 'rgba(196,51,42,0.05)' : 'var(--input-bg)', borderRadius: 10, padding: 8, marginBottom: 6, borderLeft: `3px solid ${priorityColor(t.priority)}`, cursor: 'grab', transition: 'opacity 0.15s' }}
-                        onClick={() => setSelTask(selTask === t.id ? null : t.id)}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, flex: 1 }}>{t.task || t.title}</div>
-                          {isOverdue && <span style={{ color: 'var(--fac-danger)', fontSize: 12 }}></span>}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--text-sub)', marginTop: 2 }}>{t.assignee}</div>
-                        {/* Mini progress bar */}
-                        {prog > 0 && (
-                          <div style={{ height: 3, background: 'var(--card)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
-                            <div style={{ height: '100%', width: `${prog}%`, background: statusColor(col), borderRadius: 2 }} />
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                          <span className="badge" style={{ background: priorityColor(t.priority), color: '#fff', fontSize: 12 }}>{t.priority}</span>
-                          <span style={{ fontSize: 12, color: isOverdue ? '#C4332A' : 'var(--text-sub)' }}>{t.dueDate}</span>
-                        </div>
-                        {/* Quick status change */}
-                        <div style={{ marginTop: 4 }}>
-                          <select className="form-select" style={{ width: '100%', padding: '2px 4px', fontSize: 12 }} value={t.status}
-                            onClick={e => e.stopPropagation()}
-                            onChange={e => { e.stopPropagation(); void saveTaskAction(t.id, 'status', { status: e.target.value }); }}>
-                            {TASK_STATUSES.map(s => <option key={s} disabled={['Under Review', 'Completed', 'Rejected'].includes(s)}>{s}</option>)}
-                          </select>
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {colTasks.length === 0 && <div style={{ fontSize: 12, color: 'var(--text-sub)', textAlign: 'center', padding: 16, opacity: 0.5 }}>Drop cards here</div>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ======== REPORTS VIEW ======== */}
-      {view === 'reports' && (
-        <div>
-          <div style={{ display: 'flex', gap: 4, marginBottom: 16, padding: 4, background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 10, flexWrap: 'wrap' }}>
-            {([
-              { id: 'overview' as any, label: 'Overview', icon: '' },
-              { id: 'delayed' as any, label: 'Delayed', icon: '' },
-              { id: 'dept' as any, label: 'Department', icon: '' },
-              { id: 'kpi' as any, label: 'KPI Report', icon: '' },
-            ]).map(r => (
-              <button key={r.id} style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: reportView === r.id ? 700 : 500,
-                background: reportView === r.id ? '#005172' : 'transparent', color: reportView === r.id ? '#fff' : 'var(--text-main)',
-                boxShadow: reportView === r.id ? '0 1px 4px rgba(0,81,114,0.15)' : 'none' }} onClick={() => setReportView(r.id)}>{r.icon} {r.label}</button>
-            ))}
-            <div style={{ flex: 1 }} />
-            <button style={{ padding: '6px 14px', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600,
-              background: 'var(--fac-accent)', color: '#fff', boxShadow: '0 1px 4px rgba(168,86,34,0.2)' }}
-              onClick={() => {
-                const csv = [['Project', 'Status', 'Completion%', 'PM', 'Dept', 'Budget', 'Spent'].join(',')].concat(
-                  projects.map(p => [p.name, p.status, p.completion, p.pm, p.dept, p.budget, p.spent].join(','))
-                ).join('\n');
-                const blob = new Blob([csv], { type: 'text/csv' });
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'projects_report.csv'; a.click();
-              }}> Export CSV</button>
-          </div>
-
-          {reportView === 'overview' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
-                <div className="section-label" style={{ marginBottom: 12 }}> Status Distribution</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {PROJECT_STATUSES.filter(s => projects.filter(p => p.status === s).length > 0).map(s => {
-                    const count = projects.filter(p => p.status === s).length;
-                    const pct = stats.total ? Math.round(count / stats.total * 100) : 0;
-                    return (
-                      <div key={s}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
-                          <span>{s}</span><strong>{count} ({pct}%)</strong>
-                        </div>
-                        <div style={{ height: 6, background: 'var(--input-bg)', borderRadius: 3, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${pct}%`, background: statusColor(s), borderRadius: 3 }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <div style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
-                <div className="section-label" style={{ marginBottom: 12 }}> Department Distribution</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).map(d => {
-                    const count = projects.filter(p => p.dept === d).length;
-                    const pct = stats.total ? Math.round(count / stats.total * 100) : 0;
-                    return (
-                      <div key={d}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
-                          <span>{d}</span><strong>{count}</strong>
-                        </div>
-                        <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${pct}%`, background: 'var(--fac-primary)', borderRadius: 2 }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {reportView === 'delayed' && <DataTable title="Department Project Delays" rows={delayedDepartments} columns={[
-            { key: 'department', label: 'Department' }, { key: 'projects', label: 'Delayed Projects', numeric: true },
-            { key: 'tasks', label: 'Overdue Tasks', numeric: true },
-          ]} exportSection="Projects" emptyMessage="No delayed projects in the current view." />}
-
-          {reportView === 'dept' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-              {DEPTS.filter(d => projects.filter(p => p.dept === d).length > 0).map(d => {
-                const dProjs = projects.filter(p => p.dept === d);
-                const dAvg = dProjs.length ? Math.round(dProjs.reduce((s, p) => s + p.completion, 0) / dProjs.length) : 0;
-                const dDone = dProjs.filter(p => p.status === 'Completed').length;
-                const dActive = dProjs.filter(p => p.status === 'In Progress').length;
-                const dTasks = projectTasks.filter(t => dProjs.some(p => p.id === t.projectId));
-                const dTaskDone = dTasks.filter(t => t.status === 'Completed').length;
-                return (
-                  <div key={d} style={{ background: 'var(--card)', border: '1px solid var(--card-border)', borderRadius: 14, padding: 16 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>{d}</div>
-                    <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Projects</span><strong>{dProjs.length}</strong></div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Active</span><strong>{dActive}</strong></div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Completed</span><strong>{dDone}</strong></div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Avg Progress</span><strong>{dAvg}%</strong></div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tasks Done</span><strong>{dTaskDone}/{dTasks.length}</strong></div>
-                      <div style={{ height: 4, background: 'var(--input-bg)', borderRadius: 2, overflow: 'hidden', marginTop: 4 }}>
-                        <div style={{ height: '100%', width: `${dAvg}%`, background: 'var(--fac-primary)', borderRadius: 2 }} />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {reportView === 'kpi' && <DataTable title="Project Delivery KPIs" rows={visibleProjects.map(project => {
-            const tasks = projectTasks.filter(task => task.projectId === project.id);
-            const finished = tasks.filter(task => ['Done', 'Completed'].includes(task.status));
-            return { id: project.id, name: project.name, department: project.dept, status: project.status, tasks: tasks.length,
-              finished: finished.length, progress: tasks.length ? calcCompletion(project.id, tasks, extTasks) : null,
-              overdue: tasks.filter(task => !finished.includes(task) && task.dueDate && task.dueDate.slice(0, 10) < today()).length };
-          })} columns={[
-            { key: 'name', label: 'Project' }, { key: 'department', label: 'Department' }, { key: 'status', label: 'Status' },
-            { key: 'tasks', label: 'Tasks', numeric: true }, { key: 'finished', label: 'Completed', numeric: true },
-            { key: 'progress', label: 'Progress (%)', numeric: true }, { key: 'overdue', label: 'Overdue', numeric: true },
-          ]} exportSection="Projects" emptyMessage="No projects are available for this report." />}
-        </div>
-      )}
-
-      {/* ======== CALENDAR VIEW ======== */}
-      {view === 'calendar' && (
-        <CalendarView
-          moduleName="Projects"
-          lsKey="proj_calendar"
-          events={calendar.filter(event => !workspaceId || event.projectId === workspaceId)}
-          onEventsChange={changeCalendar}
-          agendaTable
-          extraEvents={[
-            ...visibleTasks.filter(task => task.dueDate).map(task => ({ title: task.task || task.title, date: task.dueDate.slice(0, 10), type: 'Deadline' })),
-            ...milestones.filter(milestone => milestone.dueDate && visibleProjects.some(project => project.id === milestone.projectId))
-              .map(milestone => ({ title: milestone.name, date: milestone.dueDate, type: 'Milestone', description: milestone.status })),
-          ]}
-          eventTypes={[
-            { type: 'Milestone', color: '#005172', icon: '' },
-            { type: 'Deadline', color: '#C4332A', icon: '' },
-            { type: 'Review', color: '#0A3E56', icon: '' },
-            { type: 'Meeting', color: '#A85622', icon: '' },
-          ]}
-        />
-      )}
-
-      {/* ======== GANTT VIEW ======== */}
-      {view === 'gantt' && (
-        <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterDept} onChange={e => setFilterDept(e.target.value)}>
-              <option value="">All Departments</option>
-              {DEPTS.map(d => <option key={d}>{d}</option>)}
-            </select>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="">All Statuses</option>
-              {PROJECT_STATUSES.map(s => <option key={s}>{s}</option>)}
-            </select>
-            <select className="form-select" style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }} value={filterPriority} onChange={e => setFilterPriority(e.target.value)}>
-              <option value="">All Priorities</option>
-              {PRIORITIES.map(p => <option key={p}>{p}</option>)}
-            </select>
-          </div>
-          <ProjectGantt
-            projects={visibleProjects}
-            tasks={visibleTasks}
-            milestones={milestones}
-            filterDept={filterDept}
-            filterStatus={filterStatus}
-            filterPriority={filterPriority}
-          />
-        </div>
-      )}
-
-      {/* ======== MY PROJECTS VIEW ======== */}
-      {view === 'myprojects' && (
-        <MyProjectsView config={workflowConfig} threshold={approvalThreshold} />
-      )}
-
-      {/* ======== MY TASKS VIEW ======== */}
-      {view === 'mytasks' && <ProjectPersonalTasks />}
-
-      {/* ======== PENDING APPROVALS VIEW ======== */}
-      {view === 'approvals' && (
-        <div style={{ display: 'grid', gap: 16 }}>
-          <PendingApprovalsView config={workflowConfig} threshold={approvalThreshold} />
-          <DataTable title="Task Completion Reviews" rows={projectTasks.filter(task => task.status === 'Under Review' && canManageProjectTask(task.projectId))} columns={[
-            { key: 'task', label: 'Task', value: row => row.task || row.title },
-            { key: 'projectId', label: 'Project', value: row => projects.find(project => project.id === row.projectId)?.name || row.projectId },
-            { key: 'assignee', label: 'Assignee' }, { key: 'dueDate', label: 'Due Date' },
-            { key: 'actions', label: 'Actions', render: (_, row) => <Button size="sm" variant="outline-premium" onClick={() => setSelTask(row.id)}>Review</Button> },
-          ]} exportSection="Projects" defaultDense emptyMessage="No tasks are awaiting your completion review." />
-        </div>
-      )}
-
       {/* ======== ACTIVITY & AUDIT VIEW ======== */}
       {view === 'audit' && <ActivityAuditView projectId={workspaceId} />}
 
-      {/* ======== DOCUMENTS VIEW ======== */}
-      {view === 'planning' && <ProjectPlanning projects={projects} tasks={projectTasks} employees={employees} risks={risks} capacity={capacity} projectId={workspaceId}
-        onRisk={record => setRisks(rows => [...rows.filter(row => row.id !== record.id), record])}
-        onCapacity={record => setCapacity(rows => [...rows.filter(row => row.id !== record.id), record])} />}
-
-      {view === 'budget' && <ProjectFinancePanel key={workspaceId} initialProject={workspaceId} />}
       {view === 'documents' && (
         <div>
           <PageActionBar title="Project Documents">

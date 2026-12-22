@@ -238,6 +238,8 @@ export async function POST(req: NextRequest) {
       const date = asText(input.dueDate, 10);
       const hours = Number(input.estimatedHrs || 0);
       if ((date && !validDate(date)) || !Number.isFinite(hours) || hours < 0) return error('Enter a valid due date and nonnegative estimated hours.');
+      const start = asText(input.startDate, 10);
+      if (start && (!validDate(start) || (date && date < start))) return error('The due date must be after the start date.');
       const parentId = asText(input.parentTaskId, 140);
       if (parentId) {
         const parent = queryById(db, 'project_tasks', parentId);
@@ -252,6 +254,8 @@ export async function POST(req: NextRequest) {
         assignee, assigneeUsername, assigneeEmployeeId: input.assign ? assigneeId : '', dueDate: date, endDate: date, estimatedHrs: hours,
         priority: asText(input.priority, 30), parentTaskId: parentId, isSubtask: !!parentId, assignmentVersion: version + 1,
         status: !prior || ['Assigned', 'Not Started'].includes(String(prior.status)) ? assignee ? 'Assigned' : 'Not Started' : prior.status,
+        ...(input.startDate !== undefined ? { startDate: start } : {}),
+        ...(input.deliverableId !== undefined ? { deliverableId: asText(input.deliverableId, 40) } : {}),
         ...(!prior ? { progress: 0, actualHrs: 0, dependencies: [] } : {}),
       };
       save(db, () => {

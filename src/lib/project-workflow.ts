@@ -203,6 +203,15 @@ export function currentStageId(project: Partial<Project>): string {
   return project.workflowStage || 'draft';
 }
 
+/**
+ * The milestone plan is written up to the start of execution. From then on it is
+ * frozen, until an approved scope or schedule change clears `scheduleSetAt`.
+ */
+export function milestonesLocked(project: { workflowStage?: string; baselineLocked?: unknown; scheduleSetAt?: unknown }): boolean {
+  return ['true', '1'].includes(String(project.baselineLocked).toLowerCase()) && !!project.scheduleSetAt
+    && !['approved', 'planned'].includes(String(project.workflowStage || ''));
+}
+
 export function statusForStage(stageId: string): string {
   return STAGE_STATUS[stageId] || 'Draft';
 }

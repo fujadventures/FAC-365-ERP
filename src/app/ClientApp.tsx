@@ -343,7 +343,7 @@ function ModuleContent({ module }: { module: string }) {
   if (typeof window !== 'undefined' && /^\/administration(\/|$)/.test(window.location.pathname) && allowedIds.includes('administration')) return <Administration />;
   if (!allowedIds.includes(activeModule)) return mgrDash;
 
-  if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <ProjectFinancePanel standalone />;
+  if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <><ProjectFinancePanel standalone /><AssignedProjectApprovals embedded /></>;
 
   if (activeModule === 'projects-mytasks' && !allowedIds.includes('projects')) return <ProjectPersonalTasks />;
 

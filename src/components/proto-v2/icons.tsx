@@ -98,6 +98,10 @@ const P: Record<IconName, string> = {
   cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/>',
 };
 
+/** The same glyph as text, for menus that take SVG strings. */
+export const iconSvg = (name: IconName, size = 17) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name]}</svg>`;
+
 export default function Icon({ name, size = 16, sw = 1.8 }: { name: IconName; size?: number; sw?: number }) {
   return (
     <svg

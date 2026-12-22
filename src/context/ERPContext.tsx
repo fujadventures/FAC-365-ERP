@@ -573,6 +573,9 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   };
   const localSigRef = useRef<Record<string, string>>({});
 
+  /* Tables this user may not read. Uploading a local copy of one is refused row by
+     row, and hundreds of refusals use up the user's request limit. */
+  const refusedTables = useRef(new Set<string>());
   const pushRowsToServer = useCallback(async (stateKey: string, rows: BridgeRow[]) => {
     const table = DATA_BRIDGE[stateKey]?.table;
     if (!table || !rows || !rows.length || !getApiToken()) return;
@@ -580,6 +583,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     // firing them all in parallel exhausts the browser connection pool
     // (net::ERR_INSUFFICIENT_RESOURCES).
     for (const row of rows) {
+      if (refusedTables.current.has(table)) return;
       try {
         const res=await apiFetch('/api/data',{method:'POST',body:JSON.stringify({table,data:encodeBridgeRow(stateKey,row)})});
         const body=await res.json().catch(()=>({}));
@@ -622,13 +626,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!stateRef.current.loggedIn) return;
     let cancelled = false;
+    refusedTables.current.clear();
     (async () => {
       const entries = Object.entries(DATA_BRIDGE);
       for (const [key, { table }] of entries) {
         if (cancelled) break;
         try {
           const res = await apiFetch(`/api/data?table=${encodeURIComponent(table)}`);
-          if(cancelled)continue;if(!res.ok){if(key==='employees'&&[401,403].includes(res.status)){setState(prev=>({...prev,employees:[]}));try{localStorage.removeItem('hr_employees')}catch{}}continue;}
+          if(cancelled)continue;if(res.status===403&&(await res.clone().json().catch(()=>null))?.restricted)refusedTables.current.add(table);if(!res.ok){if(key==='employees'&&[401,403].includes(res.status)){setState(prev=>({...prev,employees:[]}));try{localStorage.removeItem('hr_employees')}catch{}}continue;}
           const rows = await res.json();
           if (!Array.isArray(rows) || cancelled) continue;
           if (rows.length) {

@@ -24,6 +24,8 @@ vi.mock('@/lib/db', () => ({
   remove: () => true,
 }));
 
+vi.mock('@/lib/settings-store', () => ({ getSettings: async () => ({}) }));
+
 import { GET } from '@/app/api/approvals/inbox/route';
 
 const as = (username: string, role: string, dept: string, name: string) =>
@@ -94,4 +96,22 @@ it('gives an ordinary officer nothing to approve', async () => {
   const result = await inbox();
   expect(result.items).toEqual([]);
   expect(result.total).toBe(0);
+});
+
+it('sends a project to the seat of its stage, and a change only to managers who may decide it', async () => {
+  mock.data.projects = [
+    { id: 'P1', name: 'Beach jetty', dept: 'Projects', status: 'Under Review', workflowStage: 'finance', pm: 'pm1', submittedBy: 'pm1', estimatedBudget: 100 },
+    { id: 'P2', name: 'Draft idea', dept: 'Projects', status: 'Draft', workflowStage: 'draft', pm: 'pm1' },
+  ];
+  mock.data.project_change_requests = [{ id: 'C1', projectId: 'P1', title: 'Add days', status: 'Pending', requestedBy: 'pm1' }];
+  const projects = async () => (await inbox()).items.filter(item => item.module === 'Projects').map(item => `${item.id}:${(item as unknown as { href: string }).href}`);
+
+  as('h.alkendi', 'Manager', 'Finance', 'Halima Al-Kindi');
+  expect(await projects()).toEqual(['P1:/projects/budget']);
+  as('halima', 'Manager', 'HR', 'Halima Khameis Al-Kaabi');
+  expect(await projects()).toEqual([]);
+  as('projmgr', 'Manager', 'Projects', 'Project Manager');
+  expect(await projects()).toEqual(['C1:/projects/approvals']);
+  as('pm2', 'Employee', 'Projects', 'Second PM');
+  expect(await projects()).toEqual([]);
 });

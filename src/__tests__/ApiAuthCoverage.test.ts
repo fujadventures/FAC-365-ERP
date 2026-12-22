@@ -37,12 +37,19 @@ describe('API auth coverage', () => {
     for (const rel of routes) {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(/.test(src)) {
+      // The Projects registers log in through these two helpers (checked below).
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|project(Read|Command)\(req,/.test(src)) {
         missing.push(rel);
       }
     }
 
     expect(missing).toEqual([]);
+  });
+
+  it('the Projects helpers authenticate before doing anything', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/project-records.ts'), 'utf8');
+    expect(src).toMatch(/function projectRead\([^\n]*\n\s*const auth = await authenticate\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
+    expect(src).toMatch(/function projectCommand\([^\n]*\n\s*const auth = await authenticateCsrf\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
   });
 
   it('public allowlist entries still exist', () => {

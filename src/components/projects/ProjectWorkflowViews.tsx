@@ -1,5 +1,6 @@
 'use client';
 
+import { parseProjectJson } from '@/lib/project-workspace';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import {
@@ -184,9 +185,17 @@ export function projectStageLabel(p: Project): string {
 }
 
 
+/** The breakdown is stored as JSON rows; older projects hold plain text. */
+function breakdownLine(value: unknown): string {
+  const rows = parseProjectJson<unknown>(value, null);
+  if (!Array.isArray(rows)) return String(value);
+  return rows.map(row => `${row?.category || 'Other'} AED ${Number(row?.amount || 0).toLocaleString()}`).join(', ');
+}
+
 type ReviewQueueItem = { project: Project & { procurementNotes?: string }; actions: WorkflowAction[] };
 
-export function AssignedProjectApprovals() {
+/** `embedded`: shown above another screen, so it draws nothing until a project waits. */
+export function AssignedProjectApprovals({ embedded = false }: { embedded?: boolean } = {}) {
   const [queue, setQueue] = useState<ReviewQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -199,9 +208,10 @@ export function AssignedProjectApprovals() {
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
 
+  if (embedded && !error && !queue.length) return null;
   return (
     <div className="module-content">
-      <ModuleHeader moduleId="projects-approvals" />
+      {!embedded && <ModuleHeader moduleId="projects-approvals" />}
       <div className="page-action-bar">
         <h2 className="page-action-title">Project Approvals</h2>
         <button className="btn-sm" disabled={loading} onClick={() => void refresh()}>Refresh</button>
@@ -216,7 +226,7 @@ export function AssignedProjectApprovals() {
             {project.objectives && <p>{project.objectives}</p>}
             {project.fundingSource && <p>Funding source · {project.fundingSource}</p>}
             {project.costType && <p>Cost type · {project.costType}</p>}
-            {project.budgetBreakdown && <p>Budget breakdown · {project.budgetBreakdown}</p>}
+            {project.budgetBreakdown && <p>Budget breakdown · {breakdownLine(project.budgetBreakdown)}</p>}
             {project.procurementNotes && <p>Procurement · {project.procurementNotes}</p>}
             {project.strategicAlignment && <p>Strategic alignment · {project.strategicAlignment}</p>}
             <ProjectApprovalPanel project={project} reviewActions={actions} onUpdated={() => void refresh()} />

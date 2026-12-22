@@ -34,14 +34,20 @@ export interface Tab<T> {
   match?: (row: T) => boolean;
 }
 
+/**
+ * What a save may report back. With `error` the form or question window stays
+ * open and shows it, so nothing typed is lost; `message` is shown as the toast.
+ */
+export interface SaveResult { error?: string; message?: string }
+
 export interface RowAction<T> {
   label: string;
   tone?: 'primary' | 'secondary' | 'danger';
   show?: (row: T) => boolean;
   /** With `ask`, the answers from the small form are passed as `values`. */
-  run: (row: T, values?: Record<string, string>) => void;
+  run: (row: T, values?: Record<string, string>) => unknown;
   /** Ask for a few fields first (for example resolution notes or a rating). */
-  ask?: { title: string; fields: FormField[]; submit: string; note?: string; initial?: (row: T) => Record<string, string> };
+  ask?: { title: string; fields: FormField[] | ((row: T) => FormField[]); submit: string; note?: string; initial?: (row: T) => Record<string, string> };
 }
 
 /** A filter chip above the table. Options default to the values found in the rows. */
@@ -66,6 +72,8 @@ export interface FormField {
   label: string;
   kind?: 'text' | 'number' | 'date' | 'textarea' | 'select' | 'money' | 'file';
   options?: string[];
+  /** Options that depend on what is already chosen (for example the tasks of the chosen project). */
+  optionsOf?: (values: Record<string, string>) => string[];
   required?: boolean;
   wide?: boolean;
 }
@@ -73,6 +81,20 @@ export interface FormField {
 export interface FormSection {
   legend: string;
   fields: FormField[];
+}
+
+/** A form window: the page's own new-record form, or one opened by an extra button. */
+export interface PageForm {
+  title: string;
+  sections: FormSection[];
+  submit: string;
+  flowNote?: string;
+  onSubmit: (values: Record<string, string>) => unknown;
+  onDraft?: (values: Record<string, string>) => unknown;
+  /** Live help under the fields, worked out from what has been typed (suggestions, computed values). */
+  hint?: (values: Record<string, string>) => ReactNode;
+  /** Other fields to fill in when one changes (for example from a chosen template). */
+  onValue?: (name: string, values: Record<string, string>) => Record<string, string>;
 }
 
 export interface PageConfig<T> {
@@ -99,9 +121,7 @@ export interface PageConfig<T> {
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string }[];
-  form?: { title: string; sections: FormSection[]; submit: string; flowNote?: string; onSubmit: (values: Record<string, string>) => void; onDraft?: (values: Record<string, string>) => void;
-    /** Live help under the fields, worked out from what has been typed (suggestions, computed values). */
-    hint?: (values: Record<string, string>) => ReactNode };
+  form?: PageForm;
   createLabel?: string;
   onCreate?: () => void;
   listTitle?: string;
@@ -123,11 +143,25 @@ export interface PageConfig<T> {
   stageOf?: (row: T) => string;
   /** Several `rnote` lines (the design can show more than one). Shown after `note`. */
   notes?: { text: ReactNode; tone?: Tone }[];
-  /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in. */
-  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => void; disabledReason?: string; preset?: Record<string, string> }[];
+  /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in; one with `form` opens that form instead. */
+  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => void; disabledReason?: string; preset?: Record<string, string>; form?: PageForm }[];
   /** Drawer Comments tab. */
   comments?: (row: T) => { who: string; when: string; text: string }[];
   onComment?: (row: T, text: string) => void;
+  /** Files dropped in the drawer's Documents tab, as JSON [{ name, size, data }]. */
+  onAttach?: (row: T, files: string) => unknown;
+  /** Edits the record in the page's own form window, filled in with `values(row)`. Replaces `onEdit`. */
+  edit?: { title: string; submit: string; sections?: FormSection[]; values: (row: T) => Record<string, string>; onSave: (row: T, values: Record<string, string>) => unknown };
+  /** Other ways to show the filtered rows (the design's Table / Cards / Board switch). */
+  views?: { label: string; render: (rows: T[], open: (row: T) => void) => ReactNode }[];
+  /** The view shown first. Defaults to the table. */
+  firstView?: string;
+  /** The tab shown first. Defaults to All. */
+  firstTab?: string;
+  /** Panels in one row. Defaults to 2. */
+  panelColumns?: number;
+  /** Stage lit in the drawer's stage strip, when it is not the status itself. */
+  flowStage?: (row: T) => string;
   /** Drawer "Edit" button (left side of the drawer footer, as in the design). */
   onEdit?: (row: T) => void;
   /** Date the reporting period filters on. Defaults to the first date column. */

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
 import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
-import type { Column, FilterDef, PageConfig, RowAction, Tone } from './types';
+import type { Column, FilterDef, FormField, PageConfig, RowAction, SaveResult, Tone } from './types';
 
 /*
  * The one layout for rebuilt pages. Markup and class names come from the
@@ -51,6 +51,37 @@ function drawBar(label: string, n: number, max: number, tone: Tone) {
   );
 }
 
+/** A save handler may answer with a SaveResult; anything else means it was accepted. */
+async function settle(work: unknown): Promise<SaveResult> {
+  try {
+    const answer = await work;
+    return answer && typeof answer === 'object' && ('error' in answer || 'message' in answer) ? answer as SaveResult : {};
+  } catch {
+    return { error: 'This could not be saved. Please try again.' };
+  }
+}
+
+/** Files travel as JSON [{ name, size, data }]; anything over 10 MB is left out and named in `tooBig`. */
+async function readFiles(input: HTMLInputElement) {
+  const picked = Array.from(input.files ?? []);
+  input.value = '';
+  const fits = picked.filter(f => f.size <= 10 * 1024 * 1024);
+  const files = await Promise.all(fits.map(f => new Promise<{ name: string; size: number; data: string }>(res => {
+    const r = new FileReader();
+    r.onload = () => res({ name: f.name, size: f.size, data: String(r.result) });
+    r.readAsDataURL(f);
+  })));
+  return { files, tooBig: picked.filter(f => !fits.includes(f)).map(f => f.name) };
+}
+
+/** A saved value that is no longer offered stays selectable, so editing a record does not drop it. */
+const fieldOptions = (field: FormField, values: Record<string, string>) => {
+  if (field.optionsOf) return field.optionsOf(values);
+  const options = field.options ?? [];
+  const current = values[field.name];
+  return current && !options.includes(current) ? [current, ...options] : options;
+};
+
 /** Horizontal bars panel, matching the prototype's `.pn` + `.hbar` block. */
 export function BarsPanel({ title, sub, icon, items }: {
   title: string;
@@ -88,12 +119,19 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   error?: string;
 }) {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState('All');
+  const [tab, setTab] = useState(config.firstTab ?? 'All');
+  const [view, setView] = useState(config.firstView ?? 'Table');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
   const [formOpen, setFormOpen] = useState(false);
+  /* Label of the extra button whose own form is open; '' = the page's form. */
+  const [formOf, setFormOf] = useState('');
+  const form = formOf ? config.extraButtons?.find(b => b.label === formOf)?.form : config.form;
   const [values, setValues] = useState<Record<string, string>>({});
   const [formErrors, setFormErrors] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState<T | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [toast, setToast] = useState('');
   const [toastTimer, setToastTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
 
@@ -158,17 +196,24 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const [askVals, setAskVals] = useState<Record<string, string>>({});
   const [askBad, setAskBad] = useState<Record<string, boolean>>({});
   const runAction = (action: RowAction<T>, row: T) => {
-    if (action.ask) { setAskVals(action.ask.initial?.(row) ?? {}); setAskBad({}); setAsking({ action, row }); return; }
-    action.run(row);
+    if (action.ask) { setAskVals(action.ask.initial?.(row) ?? {}); setAskBad({}); setSaveError(''); setAsking({ action, row }); setOpenId(null); return; }
+    setOpenId(null);
+    void settle(action.run(row)).then(r => { if (r.error || r.message) say(r.error || r.message || ''); });
   };
-  const submitAsk = () => {
-    if (!asking?.action.ask) return;
+  const askFields = (row: T, ask: NonNullable<RowAction<T>['ask']>) => typeof ask.fields === 'function' ? ask.fields(row) : ask.fields;
+  const submitAsk = async () => {
+    if (!asking?.action.ask || saving) return;
     const bad: Record<string, boolean> = {};
-    for (const f of asking.action.ask.fields) if (f.required && !String(askVals[f.name] ?? '').trim()) bad[f.name] = true;
+    for (const f of askFields(asking.row, asking.action.ask)) if (f.required && !String(askVals[f.name] ?? '').trim()) bad[f.name] = true;
     setAskBad(bad);
     if (Object.keys(bad).length) return;
-    asking.action.run(asking.row, askVals);
+    const work = asking.action.run(asking.row, askVals);
+    if (work instanceof Promise) setSaving(true);
+    const result = await settle(work);
+    setSaving(false);
+    if (result.error) { setSaveError(result.error); return; }
     setAsking(null);
+    if (result.message) say(result.message);
   };
   const [undo, setUndo] = useState<{ rows: T[]; timer: ReturnType<typeof setTimeout> } | null>(null);
   const undoRef = useRef(undo);
@@ -237,7 +282,18 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
   const refOf = (row: T) => config.detailRef?.(row) ?? config.idOf(row);
   const delState = (row: T): boolean | string => (!config.onDelete ? false : config.canDelete ? config.canDelete(row) : true);
-  const canEditRow = (row: T) => !!config.onEdit && (config.canEdit ? config.canEdit(row) : true);
+  const canEditRow = (row: T) => !!(config.onEdit || config.edit) && (config.canEdit ? config.canEdit(row) : true);
+  const startEdit = (row: T) => {
+    setOpenId(null);
+    if (!config.edit) { config.onEdit?.(row); return; }
+    setEditing(row); setValues(config.edit.values(row)); setFormErrors({}); setSaveError(''); setFormOpen(true);
+  };
+  const changeField = (name: string, value: string) => setValues(v => {
+    const next = { ...v, [name]: value };
+    return { ...next, ...(editing ? undefined : form?.onValue)?.(name, next) };
+  });
+  const openForm = (preset: Record<string, string> = {}, of = '') => { setFormOf(of); setEditing(null); setValues(preset); setFormErrors({}); setSaveError(''); setFormOpen(true); };
+  const formSections = (editing && config.edit?.sections) || form?.sections || [];
   const commitDelete = (list: T[]) => {
     for (const r of list) {
       Promise.resolve(configRef.current.onDelete?.(r)).catch(() => {
@@ -337,20 +393,28 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     }
   };
 
+  const finishForm = async (work: unknown, fallback: string) => {
+    if (work instanceof Promise) setSaving(true);
+    const result = await settle(work);
+    setSaving(false);
+    if (result.error) { setSaveError(result.error); return; }
+    setValues({});
+    setFormOpen(false);
+    say(result.message || fallback);
+  };
   const submitForm = () => {
-    if (!config.form) return;
+    if ((!form && !editing) || saving) return;
     const bad: Record<string, boolean> = {};
-    for (const section of config.form.sections) {
+    for (const section of formSections) {
       for (const field of section.fields) {
         if (field.required && !String(values[field.name] ?? '').trim()) bad[field.name] = true;
       }
     }
     setFormErrors(bad);
     if (Object.keys(bad).length) return;
-    config.form.onSubmit(values);
-    setValues({});
-    setFormOpen(false);
-    say(config.form.flowNote ? `Submitted — now with ${config.form.flowNote}` : 'Saved');
+    setSaveError('');
+    if (editing) { void finishForm(config.edit?.onSave(editing, values), 'Saved'); return; }
+    void finishForm(form?.onSubmit(values), form?.flowNote ? `Submitted — now with ${form.flowNote}` : 'Saved');
   };
 
   return (
@@ -431,7 +495,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                 <i className={`k6d ${tone}`} />
               </div>
               <div className="k6l">{kpi.label}</div>
-              <div className="k6v" title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
+              <div className={`k6v${compactTileValue(kpi.value).length > 7 ? ' long' : ''}`} title={String(kpi.value)}>{compactTileValue(kpi.value)}</div>
               <div className="yoy" title={typeof kpi.note === 'string' ? kpi.note : undefined}>{kpi.note}</div>
             </div>
           );
@@ -440,7 +504,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
       {config.note ? <p className="rnote in"><Icon name="info" /><span>{config.note}</span></p> : null}
       {(config.notes ?? []).map((n, i) => <p key={i} className={`rnote ${n.tone || 'in'}`}><Icon name="info" /><span>{n.text}</span></p>)}
-      {config.panels ? <section className="rgrid" style={{ '--c': 2 } as CSSProperties}>{config.panels(rows)}</section> : null}
+      {config.panels ? <section className="rgrid" style={{ '--c': config.panelColumns ?? 2 } as CSSProperties}>{config.panels(rows)}</section> : null}
 
       <article className="pn tp">
         <header className="ph">
@@ -449,6 +513,15 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <h3>{config.listTitle || config.title}</h3>
             <p>{config.listSub || 'Click a row to open it'}</p>
           </div>
+          {config.views?.length ? (
+            <div className="pa">
+              <span className="seg2" role="group" aria-label="Show as">
+                {[...(config.firstView && config.firstView !== 'Table' ? [config.firstView, 'Table'] : ['Table']), ...config.views.map(v => v.label).filter(l => l !== config.firstView)].map(label => (
+                  <button key={label} type="button" className={label === view ? 'on' : ''} aria-pressed={label === view} onClick={() => setView(label)}>{label}</button>
+                ))}
+              </span>
+            </div>
+          ) : null}
         </header>
 
         {tabs.length ? (
@@ -499,14 +572,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           {(config.extraButtons ?? []).filter(b => !(config.onCreate && b.label.trim().toLowerCase() === (config.createLabel || 'New').trim().toLowerCase())).map(b => (
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
-                if (b.preset) { setValues(b.preset); setFormErrors({}); setFormOpen(true); return; }
+                if (b.form || b.preset) { openForm(b.preset, b.form ? b.label : ''); return; }
                 if (b.run) b.run({ query, tab });
               }}>
               {b.icon ? <Icon name={b.icon} size={15} /> : null}{b.label}
             </button>
           ))}
           {config.onCreate ? (
-            <button className="btn btn-primary btn-xs" onClick={() => { setValues({}); setFormErrors({}); config.onCreate?.(); setFormOpen(true); }}>
+            <button className="btn btn-primary btn-xs" onClick={() => { config.onCreate?.(); openForm(); }}>
               <Icon name="plus" size={15} />{config.createLabel || 'New'}
             </button>
           ) : null}
@@ -577,10 +650,12 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
         {loading ? (
           <div className="empty"><b>Loading records…</b></div>
+        ) : view !== 'Table' && filtered.length ? (
+          config.views?.find(v => v.label === view)?.render(filtered, openRow)
         ) : (
           <>
           <div className="tw">
-            <table className={config.titleFirst ? 't tf' : 't'}>
+            <table className={config.titleFirst ? (config.columns.length > 7 ? 't tf many' : 't tf') : 't'}>
               <thead>
                 <tr>
                   <th className="cb"><input type="checkbox" aria-label="Select every row on this page" checked={allOnPage} onChange={togglePage} /></th>
@@ -640,7 +715,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       })}
                       <td className="ra acts" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
                         <button className="rbtn" title="View" aria-label={`View ${refOf(row)}`} onClick={() => openRow(row)}><Icon name="eye" size={16} /></button>
-                        {canEditRow(row) ? <button className="rbtn" title="Edit" aria-label={`Edit ${refOf(row)}`} onClick={() => config.onEdit?.(row)}><Icon name="edit" size={16} /></button> : null}
+                        {canEditRow(row) ? <button className="rbtn" title="Edit" aria-label={`Edit ${refOf(row)}`} onClick={() => startEdit(row)}><Icon name="edit" size={16} /></button> : null}
                         <button className="rbtn" title="Download PDF" aria-label={`Download ${refOf(row)} as PDF`} onClick={() => void downloadRow(row)}><Icon name="download" size={16} /></button>
                         {del !== false ? (
                           <button className="rbtn del" title={typeof del === 'string' ? del : 'Delete'} aria-label={`Delete ${refOf(row)}`}
@@ -694,7 +769,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             {config.flow?.length ? (
               <ol className="wfs">
                 {config.flow.map((stage, i) => {
-                  const at = config.flow?.indexOf(stageText(open)) ?? -1;
+                  const at = config.flow?.indexOf(config.flowStage?.(open) ?? stageText(open)) ?? -1;
                   const cls = at < 0 ? '' : i < at ? 'done' : i === at ? 'cur' : '';
                   return <li key={stage} className={cls}><i>{cls === 'done' ? '✓' : i + 1}</i>{stage}</li>;
                 })}
@@ -734,8 +809,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               <section hidden={drawerTab !== 'f'}>
                 {config.documents?.(open).length ? (
                   <ul className="ls">
-                    {config.documents(open).map(doc => (
-                      <li key={doc.name}>
+                    {config.documents(open).map((doc, i) => (
+                      <li key={doc.href ?? doc.name + i}>
                         <span className="li in"><Icon name="file" size={17} /></span>
                         <div className="lt"><strong>{doc.name}</strong><small>{doc.meta}</small></div>
                         {doc.href ? <a className="btn btn-secondary btn-xs" href={doc.href} download={doc.name}><Icon name="download" size={15} />Download</a> : null}
@@ -743,6 +818,23 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                     ))}
                   </ul>
                 ) : <p className="muted">No documents yet.</p>}
+                {config.onAttach ? (
+                  <label className="drop" aria-busy={saving}>
+                    <Icon name="upload" size={18} />
+                    <span>{saving ? 'Adding…' : <>Drop files or <u>browse</u></>}</span>
+                    <small>PDF, JPG, PNG · up to 10 MB</small>
+                    <input type="file" multiple hidden disabled={saving} accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={async e => {
+                        const { files, tooBig } = await readFiles(e.target);
+                        if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.join(', ')}`);
+                        if (!files.length) return;
+                        setSaving(true);
+                        const result = await settle(config.onAttach?.(open, JSON.stringify(files)));
+                        setSaving(false);
+                        say(result.error || result.message || 'Document added');
+                      }} />
+                  </label>
+                ) : null}
               </section>
 
               <section hidden={drawerTab !== 'h'}>
@@ -766,7 +858,13 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                     <div className="cmi">
                       <textarea rows={2} placeholder="Write a comment… use @ to mention" aria-label="Comment" value={comment} onChange={e => setComment(e.target.value)} />
                       <button className="btn btn-primary btn-xs" disabled={!comment.trim()}
-                        onClick={() => { config.onComment?.(open, comment.trim()); setComment(''); say('Comment posted'); }}>Post</button>
+                        onClick={async () => {
+                          const text = comment.trim();
+                          setComment('');
+                          const result = await settle(config.onComment?.(open, text));
+                          if (result.error) setComment(text);
+                          say(result.error || 'Comment posted');
+                        }}>Post</button>
                     </div>
                   ) : null}
                 </section>
@@ -775,7 +873,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
             {open ? (
               <footer>
-                {canEditRow(open) ? <button className="btn btn-secondary" onClick={() => { config.onEdit?.(open); setOpenId(null); }}><Icon name="edit" size={15} />Edit</button> : null}
+                {canEditRow(open) ? <button className="btn btn-secondary" onClick={() => startEdit(open)}><Icon name="edit" size={15} />Edit</button> : null}
                 <button className="btn btn-secondary" onClick={() => void downloadRow(open)}><Icon name="download" size={15} />PDF</button>
                 {delState(open) === true ? <button className="btn btn-secondary dng" onClick={() => setConfirmDel([open])}><Icon name="trash" size={15} />Delete</button> : null}
                 <span className="sp" />
@@ -783,7 +881,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   <button
                     key={action.label}
                     className={`btn ${action.tone === 'danger' ? 'btn-secondary dng' : action.tone === 'primary' ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => { runAction(action, open); setOpenId(null); }}
+                    onClick={() => runAction(action, open)}
                   >
                     {action.label}
                   </button>
@@ -794,7 +892,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         </div>
       ) : null}
 
-      {formOpen && config.form ? (
+      {formOpen && (form || editing) ? (
         <div className="ov" onClick={e => { if (e.target === e.currentTarget) setFormOpen(false); }}>
           <form
             className="mdl"
@@ -805,11 +903,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             onSubmit={e => { e.preventDefault(); submitForm(); }}
           >
             <header>
-              <h2 id="mdlh">{config.form.title}</h2>
+              <h2 id="mdlh">{editing ? config.edit?.title : form?.title}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setFormOpen(false)}><Icon name="x" size={18} /></button>
             </header>
             <div className="mb">
-              {config.form.sections.map(section => (
+              {formSections.map(section => (
                 <fieldset key={section.legend}>
                   <legend>{section.legend}</legend>
                   <div className="fg">
@@ -820,12 +918,12 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                         <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
                           <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
                           {field.kind === 'select' ? (
-                            <select id={id} value={values[field.name] ?? ''} onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))}>
+                            <select id={id} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)}>
                               <option value="">Select…</option>
-                              {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                              {fieldOptions(field, values).map(o => <option key={o} value={o}>{o}</option>)}
                             </select>
                           ) : field.kind === 'textarea' ? (
-                            <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))} />
+                            <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)} />
                           ) : field.kind === 'file' ? (
                             <>
                             <label className="drop" htmlFor={id}>
@@ -834,19 +932,10 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                               <small>PDF, JPG, PNG · up to 10 MB</small>
                               <input id={id} type="file" multiple hidden accept=".pdf,.jpg,.jpeg,.png"
                                 onChange={async e => {
-                                  /* Files travel as JSON [{ name, size, data }] in the form value; the page saves them. */
-                                  const picked = Array.from(e.target.files ?? []);
-                                  const tooBig = picked.filter(f => f.size > 10 * 1024 * 1024);
-                                  if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.map(f => f.name).join(', ')}`);
-                                  const read = (f: File) => new Promise<{ name: string; size: number; data: string }>(res => {
-                                    const r = new FileReader();
-                                    r.onload = () => res({ name: f.name, size: f.size, data: String(r.result) });
-                                    r.readAsDataURL(f);
-                                  });
+                                  const { files, tooBig } = await readFiles(e.target);
+                                  if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.join(', ')}`);
                                   const prev = (() => { try { return JSON.parse(values[field.name] || '[]'); } catch { return []; } })();
-                                  const added = await Promise.all(picked.filter(f => f.size <= 10 * 1024 * 1024).map(read));
-                                  setValues(v => ({ ...v, [field.name]: JSON.stringify([...prev, ...added]) }));
-                                  e.target.value = '';
+                                  setValues(v => ({ ...v, [field.name]: JSON.stringify([...prev, ...files]) }));
                                 }} />
                             </label>
                             {(() => { try { const list = JSON.parse(values[field.name] || '[]') as { name: string }[]; return list.length ? <p className="fnote"><Icon name="clip" size={15} />{list.map(f => f.name).join(', ')}</p> : null; } catch { return null; } })()}
@@ -857,7 +946,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                               type={field.kind === 'number' || field.kind === 'money' ? 'number' : field.kind === 'date' ? 'date' : 'text'}
                               placeholder={field.kind === 'money' ? 'AED' : undefined}
                               value={values[field.name] ?? ''}
-                              onChange={e => setValues(v => ({ ...v, [field.name]: e.target.value }))}
+                              onChange={e => changeField(field.name, e.target.value)}
                             />
                           )}
                           <small className="err" hidden={!bad}>This field is required</small>
@@ -867,13 +956,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   </div>
                 </fieldset>
               ))}
-              {config.form.hint ? config.form.hint(values) : null}
-              {config.form.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {config.form.flowNote}</p> : null}
+              {form?.hint ? form.hint(values) : null}
+              {!editing && form?.flowNote ? <p className="fnote"><Icon name="history" size={15} />After you submit: {form.flowNote}</p> : null}
+              {saveError ? <p className="rnote cr" role="alert"><Icon name="alert" /><span>{saveError}</span></p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setFormOpen(false)}>Cancel</button>
-              {config.form.onDraft ? <button type="button" className="btn btn-secondary" onClick={() => { config.form?.onDraft?.(values); setValues({}); setFormOpen(false); say('Saved as draft'); }}>Save as draft</button> : null}
-              <button type="submit" className="btn btn-primary"><Icon name="send" />{config.form.submit}</button>
+              {!editing && form?.onDraft ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => { setSaveError(''); void finishForm(form?.onDraft?.(values), 'Saved as draft'); }}>Save as draft</button> : null}
+              <button type="submit" className="btn btn-primary" disabled={saving} aria-busy={saving}><Icon name="send" />{saving ? 'Saving…' : editing ? config.edit?.submit : form?.submit}</button>
             </footer>
           </form>
         </div>
@@ -881,7 +971,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
       {asking?.action.ask ? (
         <div className="ov" onClick={e => { if (e.target === e.currentTarget) setAsking(null); }}>
-          <form className="mdl cfm" role="dialog" aria-modal="true" aria-labelledby="askh" noValidate onSubmit={e => { e.preventDefault(); submitAsk(); }}>
+          <form className="mdl cfm" role="dialog" aria-modal="true" aria-labelledby="askh" noValidate onSubmit={e => { e.preventDefault(); setSaveError(''); void submitAsk(); }}>
             <header>
               <h2 id="askh">{asking.action.ask.title}</h2>
               <button type="button" className="xb" aria-label="Close" onClick={() => setAsking(null)}><Icon name="x" size={18} /></button>
@@ -889,7 +979,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <div className="mb">
               {asking.action.ask.note ? <p className="fnote"><Icon name="info" size={15} />{asking.action.ask.note}</p> : null}
               <div className="fg">
-                {asking.action.ask.fields.map(field => {
+                {askFields(asking.row, asking.action.ask).map(field => {
                   const id = `a-${field.name}`;
                   const bad = askBad[field.name];
                   return (
@@ -898,22 +988,23 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       {field.kind === 'select' ? (
                         <select id={id} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))}>
                           <option value="">Select…</option>
-                          {(field.options ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                          {fieldOptions(field, askVals).map(o => <option key={o} value={o}>{o}</option>)}
                         </select>
                       ) : field.kind === 'textarea' ? (
                         <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       ) : (
-                        <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
+                        <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       )}
                       <small className="err" hidden={!bad}>This field is required</small>
                     </div>
                   );
                 })}
               </div>
+              {saveError ? <p className="rnote cr" role="alert"><Icon name="alert" /><span>{saveError}</span></p> : null}
             </div>
             <footer>
               <button type="button" className="btn btn-secondary" onClick={() => setAsking(null)}>Cancel</button>
-              <button type="submit" className="btn btn-primary">{asking.action.ask.submit}</button>
+              <button type="submit" className="btn btn-primary" disabled={saving} aria-busy={saving}>{saving ? 'Saving…' : asking.action.ask.submit}</button>
             </footer>
           </form>
         </div>
