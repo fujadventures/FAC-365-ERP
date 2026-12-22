@@ -24,6 +24,7 @@ import HrAnalyticsDashboard from '@/components/modules/hr/HrAnalyticsDashboard';
 import HrDashboard, { type HrAction } from '@/components/modules/hr/HrDashboard';
 import HrDashboardV2 from '@/components/modules/hr/HrDashboardV2';
 import HrEmployeesV2 from '@/components/modules/hr/HrEmployeesV2';
+import EmployeeProfile from '@/components/modules/hr/EmployeeProfile';
 import HrRequestsV2 from '@/components/modules/hr/HrRequestsV2';
 import HrApprovalsV2 from '@/components/modules/hr/HrApprovalsV2';
 import HrPerformanceV2 from '@/components/modules/hr/HrPerformanceV2';
@@ -371,6 +372,8 @@ export default function HR() {
   useEffect(()=>{const onError=(e:Event)=>setEmployeeSyncError(String((e as CustomEvent).detail||'Employee sync failed'));window.addEventListener('hr-sync-error',onError);return()=>window.removeEventListener('hr-sync-error',onError)},[]);
   const [showReconciliation,setShowReconciliation]=useState(false);
   const [view, setView] = useModuleView<View>('hr', 'dashboard', HR_VIEWS, { view: 'requests', slug: 'service-requests' }, VIEW_MAP[activeModule as string] || 'dashboard', VIEW_MAP);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  useEffect(() => { if (view !== 'employees') setProfileId(null); }, [view]);
   const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 12, textAlign: 'left', color: 'var(--text-sub)', textTransform: 'uppercase', letterSpacing: '0.04em' };
 
   const [hireCandidate,setHireCandidate]=useState<Candidate|null>(null);
@@ -670,8 +673,11 @@ export default function HR() {
 
           {/* ─── EMPLOYEES ─── */}
           {employeeSyncError&&<p role="alert">{employeeSyncError}</p>}
-          {view === 'employees' && (
-            <HrEmployeesV2 employees={hrEmployees} onAdd={() => { setEditId(null); setShowForm('employee'); }} onEdit={employee => { setEditId(employee.id); setShowForm('employee'); }} />
+          {view === 'employees' && profileId && (
+            <EmployeeProfile empId={profileId} refresh={hrEmployees} onBack={() => setProfileId(null)} onEdit={() => { setEditId(profileId); setShowForm('employee'); }} />
+          )}
+          {view === 'employees' && !profileId && (
+            <HrEmployeesV2 employees={hrEmployees} onAdd={() => { setEditId(null); setShowForm('employee'); }} onEdit={employee => { setEditId(employee.id); setShowForm('employee'); }} onOpen={employee => setProfileId(employee.id)} />
           )}
 
           {/* ─── ATTENDANCE — enterprise Attendance Center (five views, one engine) ─── */}

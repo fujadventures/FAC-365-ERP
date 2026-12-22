@@ -10,9 +10,11 @@ interface Props {
   employees?: Employee[];
   onAdd?: () => void;
   onEdit?: (employee: Employee) => void;
+  /** Opens the employee's profile; falls back to the edit form when not given. */
+  onOpen?: (employee: Employee) => void;
 }
 
-export default function HrEmployeesV2({ employees = [], onAdd, onEdit }: Props) {
+export default function HrEmployeesV2({ employees = [], onAdd, onEdit, onOpen }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -83,12 +85,14 @@ export default function HrEmployeesV2({ employees = [], onAdd, onEdit }: Props) 
       const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
       const pill = (st: string) => `<span class="pill ${/active/i.test(st) ? 'ok' : 'at'}">${esc(st || '—')}</span>`;
       const fmtDate = (d: string) => { const t = d ? new Date(d) : null; return t && !isNaN(+t) ? t.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'; };
+      // Only image data URLs from the photo upload are shown, so a stored value can never become a script URL.
+      const photoOf = (e: Employee) => /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(String(e.avatar || '')) ? String(e.avatar) : '';
       const hue = (n: string) => [...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
       const depts = [...new Set(employees.map(e => e.dept).filter(Boolean))].sort();
       const folds = root.querySelector('.folds');
       if (folds && folds.getAttribute('data-real') !== String(employees.length)) {
         folds.setAttribute('data-real', String(employees.length));
-        folds.innerHTML = employees.length ? employees.map((e, i) => `<article class="fold" data-e="${i}" data-dept="${esc(e.dept)}" data-st="${esc(e.status)}"><div class="ftab" aria-hidden="true"></div><div class="fpro"><span class="fport" style="--h:${hue(e.name)}">${esc(initials(e.name))}</span><strong>${esc(e.name)}</strong><span class="fjob">${esc(e.role || '—')}</span><small>${esc(e.id)}</small></div><div class="fmeta"><span>${esc(e.dept || '—')}</span>${pill(e.status)}</div><div class="fcon"><span>${esc(e.email || '—')}</span><span>${esc(e.phone || '—')}</span></div><div class="facts"><button class="btn btn-secondary btn-xs" data-real-edit="${i}">Open employee</button></div></article>`).join('') : '<p class="rnote in"><span>No employees yet. Use Add employee to create the first record.</span></p>';
+        folds.innerHTML = employees.length ? employees.map((e, i) => `<article class="fold" data-e="${i}" data-dept="${esc(e.dept)}" data-st="${esc(e.status)}"><div class="ftab" aria-hidden="true"></div><div class="fpro"><span class="fport" style="--h:${hue(e.name)}">${photoOf(e) ? `<img src="${photoOf(e)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc(initials(e.name))}</span><strong>${esc(e.name)}</strong><span class="fjob">${esc(e.role || '—')}</span><small>${esc(e.id)}</small></div><div class="fmeta"><span>${esc(e.dept || '—')}</span>${pill(e.status)}</div><div class="fcon"><span>${esc(e.email || '—')}</span><span>${esc(e.phone || '—')}</span></div><div class="facts"><button class="btn btn-secondary btn-xs" data-real-edit="${i}">Open employee</button></div></article>`).join('') : '<p class="rnote in"><span>No employees yet. Use Add employee to create the first record.</span></p>';
         const head = folds.closest('article')?.querySelector('header p');
         if (head) head.textContent = `${employees.length} employees`;
         const dsel = folds.closest('article')?.querySelector('select[data-fd]');
@@ -117,7 +121,7 @@ export default function HrEmployeesV2({ employees = [], onAdd, onEdit }: Props) 
       }
       root.querySelectorAll<HTMLElement>('[data-real-edit]').forEach(el => {
         el.style.cursor = 'pointer';
-        el.onclick = ev => { ev.preventDefault(); const emp = employees[Number(el.dataset.realEdit)]; if (emp && onEdit) onEdit(emp); };
+        el.onclick = ev => { ev.preventDefault(); const emp = employees[Number(el.dataset.realEdit)]; if (!emp) return; if (onOpen) onOpen(emp); else if (onEdit) onEdit(emp); };
       });
 
       const foot = root.querySelector('.foot');
@@ -132,7 +136,7 @@ export default function HrEmployeesV2({ employees = [], onAdd, onEdit }: Props) 
     }, 50);
     attempt();
     return () => clearInterval(timer);
-  }, [employees, onAdd, onEdit]);
+  }, [employees, onAdd, onEdit, onOpen]);
 
   return (
     <div ref={wrap}>
