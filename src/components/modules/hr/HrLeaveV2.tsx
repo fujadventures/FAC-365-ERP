@@ -21,6 +21,7 @@ export default function HrLeaveV2({ requests, balances, isHRAdmin, canManagerSig
   const config: PageConfig<LeaveRequest> = {
     title: 'Leave Management',
     purpose: 'Leave requests, balances and calendar.',
+    note: 'Clash rule: at most 2 people from the same team away on the same day. Peak season 15 Dec – 15 Jan needs GM approval.',
     crumb: 'Leave',
     home: { label: 'HR', href: '/hr' },
     icon: 'cal',
@@ -45,8 +46,10 @@ export default function HrLeaveV2({ requests, balances, isHRAdmin, canManagerSig
     kpis: rs => [
       { label: 'Requests', value: String(rs.length), note: 'Total requests', tone: 'ok' as const, icon: 'cal' as const },
       { label: 'Pending', value: String(rs.filter(r=>r.status==='Pending').length), note: 'Waiting approval', tone: 'at' as const, icon: 'clock' as const },
+      { label: 'Manager Approved', value: String(rs.filter(r=>r.status==='Manager Approved').length), note: 'Awaiting HR review', tone: 'in' as const, icon: 'check' as const },
       { label: 'Approved', value: String(rs.filter(r=>r.status==='Approved').length), note: 'Approved', tone: 'ok' as const, icon: 'check' as const },
       { label: 'Rejected', value: String(rs.filter(r=>r.status==='Rejected').length), note: 'Rejected', tone: 'cr' as const, icon: 'alert' as const },
+      { label: 'Clash Alerts', value: String(rs.filter(r => clashCheck(r, rs) === 'Clash').length), note: 'Same-team overlap', tone: 'cr' as const, icon: 'alert' as const },
     ],
     tabs: [
       { label: 'Leave Requests', match: () => true },
