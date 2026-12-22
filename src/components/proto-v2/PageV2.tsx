@@ -82,6 +82,48 @@ const fieldOptions = (field: FormField, values: Record<string, string>) => {
   return current && !options.includes(current) ? [current, ...options] : options;
 };
 
+type PickedFile = { name: string; size: number; data: string };
+const pickedFiles = (value?: string): PickedFile[] => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
+
+/** The design's drop area for the file fields of a form or a question window. */
+export function FileField({ id, value, video, onChange, onTooBig }: { id: string; value?: string; video?: boolean; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
+  const list = pickedFiles(value);
+  return (
+    <>
+      <label className="drop" htmlFor={id}>
+        <Icon name="upload" size={18} />
+        <span>Drop files or <u>browse</u></span>
+        <small>{video ? 'PDF, JPG, PNG, MP4' : 'PDF, JPG, PNG'} · up to 10 MB</small>
+        <input id={id} type="file" multiple hidden accept={video ? '.pdf,.jpg,.jpeg,.png,.mp4' : '.pdf,.jpg,.jpeg,.png'}
+          onChange={async e => {
+            const { files, tooBig } = await readFiles(e.target);
+            if (tooBig.length) onTooBig(tooBig);
+            if (files.length) onChange(JSON.stringify([...list, ...files]));
+          }} />
+      </label>
+      {list.length ? <p className="fnote"><Icon name="clip" size={15} />{list.map(f => f.name).join(', ')}</p> : null}
+    </>
+  );
+}
+
+/** A list where more than one option may be chosen; the answers travel as "a, b". */
+function MultiSelect({ id, value, options, onChange }: { id: string; value?: string; options: string[]; onChange: (value: string) => void }) {
+  const chosen = (value || '').split(',').map(v => v.trim()).filter(Boolean);
+  return (
+    <>
+      <select id={id} value="" onChange={e => { if (e.target.value) onChange([...chosen, e.target.value].join(', ')); }}>
+        <option value="">{chosen.length ? 'Add another…' : 'Select…'}</option>
+        {options.filter(o => !chosen.includes(o)).map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      {chosen.length ? (
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {chosen.map(c => <button key={c} type="button" className="btn btn-secondary btn-xs" aria-label={`Remove ${c}`} onClick={() => onChange(chosen.filter(x => x !== c).join(', '))}>{c}<Icon name="x" size={13} /></button>)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /** Horizontal bars panel, matching the prototype's `.pn` + `.hbar` block. */
 export function BarsPanel({ title, sub, icon, items }: {
   title: string;
@@ -119,7 +161,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   error?: string;
 }) {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState(config.firstTab ?? 'All');
+  const [tab, setTab] = useState(config.firstTab ?? (config.noAllTab ? config.tabs?.[0]?.label : undefined) ?? 'All');
   const [view, setView] = useState(config.firstView ?? 'Table');
   const [openId, setOpenId] = useState<string | null>(null);
   const [drawerTab, setDrawerTab] = useState<'d' | 'f' | 'h' | 'c'>('d');
@@ -171,6 +213,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
   const kpis = useMemo(() => config.kpis(scoped), [config, scoped]);
   const tabs = config.tabs ?? [];
+  /* Where the page goes back to when a tab is switched off: All, or the first tab of a page without All. */
+  const homeTab = config.noAllTab ? tabs[0]?.label ?? 'All' : 'All';
   const tabCount = (label: string) =>
     label === 'All' ? scoped.length : scoped.filter(r => tabs.find(t => t.label === label)?.match?.(r) ?? false).length;
 
@@ -223,7 +267,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const filterOptions = useMemo(() => Object.fromEntries(filterDefs.map(f => [f.key,
     f.options ?? [...new Set(rows.map(r => f.value(r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b))])) as Record<string, string[]>, [filterDefs, rows]);
   const activeFilters = Object.values(fvals).filter(Boolean).length + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
-  const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab('All'); setSort(null); };
+  const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab(homeTab); setSort(null); };
 
   const viewKey = `pv2-views:${config.title}`;
   const [views, setViews] = useState<SavedView[]>(() => { try { return JSON.parse(localStorage.getItem(viewKey) || '[]'); } catch { return []; } });
@@ -296,10 +340,11 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const formSections = (editing && config.edit?.sections) || form?.sections || [];
   const commitDelete = (list: T[]) => {
     for (const r of list) {
-      Promise.resolve(configRef.current.onDelete?.(r)).catch(() => {
+      void settle(configRef.current.onDelete?.(r)).then(result => {
+        if (!result.error) return;
         const id = configRef.current.idOf(r);
         setHiddenIds(h => h.filter(i => i !== id));
-        say(`${configRef.current.detailRef?.(r) ?? id} could not be deleted`);
+        say(`${configRef.current.detailRef?.(r) ?? id} could not be deleted. ${result.error}`);
       });
     }
   };
@@ -487,8 +532,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               role="button"
               tabIndex={0}
               aria-label={`${kpi.label}: ${kpi.value}`}
-              onClick={() => kpi.tab && setTab(kpi.tab === tab ? 'All' : kpi.tab)}
-              onKeyDown={e => { if (e.key === 'Enter' && kpi.tab) setTab(kpi.tab === tab ? 'All' : kpi.tab); }}
+              onClick={() => kpi.tab && setTab(kpi.tab === tab ? homeTab : kpi.tab)}
+              onKeyDown={e => { if (e.key === 'Enter' && kpi.tab) setTab(kpi.tab === tab ? homeTab : kpi.tab); }}
             >
               <div className="k6t">
                 <span className={`li ${tone}`}><Icon name={kpi.icon || 'grid'} /></span>
@@ -516,7 +561,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
           {config.views?.length ? (
             <div className="pa">
               <span className="seg2" role="group" aria-label="Show as">
-                {[...(config.firstView && config.firstView !== 'Table' ? [config.firstView, 'Table'] : ['Table']), ...config.views.map(v => v.label).filter(l => l !== config.firstView)].map(label => (
+                {(config.viewOrder ?? [...(config.firstView && config.firstView !== 'Table' ? [config.firstView, 'Table'] : ['Table']), ...config.views.map(v => v.label).filter(l => l !== config.firstView)]).map(label => (
                   <button key={label} type="button" className={label === view ? 'on' : ''} aria-pressed={label === view} onClick={() => setView(label)}>{label}</button>
                 ))}
               </span>
@@ -526,7 +571,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
 
         {tabs.length ? (
           <div className="tabs2" role="tablist">
-            {['All', ...tabs.map(t => t.label)].map(label => (
+            {[...(config.noAllTab ? [] : ['All']), ...tabs.map(t => t.label)].map(label => (
               <button
                 key={label}
                 className={label === tab ? 'on' : ''}
@@ -573,7 +618,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
                 if (b.form || b.preset) { openForm(b.preset, b.form ? b.label : ''); return; }
-                if (b.run) b.run({ query, tab });
+                if (b.run) void settle(b.run({ query, tab })).then(r => { if (r.error || r.message) say(r.error || r.message || ''); });
               }}>
               {b.icon ? <Icon name={b.icon} size={15} /> : null}{b.label}
             </button>
@@ -822,8 +867,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   <label className="drop" aria-busy={saving}>
                     <Icon name="upload" size={18} />
                     <span>{saving ? 'Adding…' : <>Drop files or <u>browse</u></>}</span>
-                    <small>PDF, JPG, PNG · up to 10 MB</small>
-                    <input type="file" multiple hidden disabled={saving} accept=".pdf,.jpg,.jpeg,.png"
+                    <small>{config.attachVideo ? 'PDF, JPG, PNG, MP4' : 'PDF, JPG, PNG'} · up to 10 MB</small>
+                    <input type="file" multiple hidden disabled={saving} accept={config.attachVideo ? '.pdf,.jpg,.jpeg,.png,.mp4' : '.pdf,.jpg,.jpeg,.png'}
                       onChange={async e => {
                         const { files, tooBig } = await readFiles(e.target);
                         if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.join(', ')}`);
@@ -917,7 +962,9 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       return (
                         <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
                           <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                          {field.kind === 'select' ? (
+                          {field.kind === 'select' && field.multiple ? (
+                            <MultiSelect id={id} value={values[field.name]} options={field.options ?? []} onChange={v => changeField(field.name, v)} />
+                          ) : field.kind === 'select' ? (
                             <select id={id} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)}>
                               <option value="">Select…</option>
                               {fieldOptions(field, values).map(o => <option key={o} value={o}>{o}</option>)}
@@ -925,21 +972,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                           ) : field.kind === 'textarea' ? (
                             <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)} />
                           ) : field.kind === 'file' ? (
-                            <>
-                            <label className="drop" htmlFor={id}>
-                              <Icon name="upload" size={18} />
-                              <span>Drop files or <u>browse</u></span>
-                              <small>PDF, JPG, PNG · up to 10 MB</small>
-                              <input id={id} type="file" multiple hidden accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={async e => {
-                                  const { files, tooBig } = await readFiles(e.target);
-                                  if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.join(', ')}`);
-                                  const prev = (() => { try { return JSON.parse(values[field.name] || '[]'); } catch { return []; } })();
-                                  setValues(v => ({ ...v, [field.name]: JSON.stringify([...prev, ...files]) }));
-                                }} />
-                            </label>
-                            {(() => { try { const list = JSON.parse(values[field.name] || '[]') as { name: string }[]; return list.length ? <p className="fnote"><Icon name="clip" size={15} />{list.map(f => f.name).join(', ')}</p> : null; } catch { return null; } })()}
-                            </>
+                            <FileField id={id} value={values[field.name]} video={field.video} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                           ) : (
                             <input
                               id={id}
@@ -986,12 +1019,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                     <div key={field.name} className={`ff wide${bad ? ' bad' : ''}`}>
                       <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
                       {field.kind === 'select' ? (
-                        <select id={id} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))}>
+                        <select id={id} value={askVals[field.name] ?? ''} onChange={e => { const next = { ...askVals, [field.name]: e.target.value }; setAskVals({ ...next, ...asking.action.ask?.onValue?.(field.name, next) }); }}>
                           <option value="">Select…</option>
                           {fieldOptions(field, askVals).map(o => <option key={o} value={o}>{o}</option>)}
                         </select>
                       ) : field.kind === 'textarea' ? (
                         <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
+                      ) : field.kind === 'file' ? (
+                        <FileField id={id} value={askVals[field.name]} video={field.video} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                       ) : (
                         <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       )}

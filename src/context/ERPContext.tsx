@@ -134,7 +134,7 @@ const apiFetch = async (url: string, init?: RequestInit) => {
 export interface BridgeRow { [k: string]: unknown; id?: string }
 
 // Maps ERP state datasets -> server store tables + their localStorage mirrors.
-const DATA_BRIDGE: Record<string, { table: string; ls: string }> = {
+const DATA_BRIDGE: Record<string, { table: string; ls: string; readOnly?: boolean }> = {
   employees: { table: 'employees', ls: 'hr_employees' },
   permits: { table: 'permits', ls: 'svc_permits' },
   projects: { table: 'projects', ls: 'prj_projects' },
@@ -151,8 +151,8 @@ const DATA_BRIDGE: Record<string, { table: string; ls: string }> = {
   // store. budgetData (legacy BudgetItem[] shape) keeps its own mirror key so
   // the two systems no longer overwrite each other's localStorage data.
   budgetData: { table: 'finance_budgets', ls: 'erp_budget_data_v1' },
-  campaigns: { table: 'campaigns', ls: 'mkt_data_campaigns' },
-  socialPosts: { table: 'social_posts', ls: 'mkt_data_posts' },
+  campaigns: { table: 'campaigns', ls: 'mkt_data_campaigns', readOnly: true }, // changed on the Marketing pages, through /api/marketing
+  socialPosts: { table: 'social_posts', ls: 'mkt_data_posts', readOnly: true },
 };
 
 // Fields persisted as JSON text (SQLite can only bind primitives). They are
@@ -578,7 +578,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const refusedTables = useRef(new Set<string>());
   const pushRowsToServer = useCallback(async (stateKey: string, rows: BridgeRow[]) => {
     const table = DATA_BRIDGE[stateKey]?.table;
-    if (!table || !rows || !rows.length || !getApiToken()) return;
+    if (!table || DATA_BRIDGE[stateKey].readOnly || !rows || !rows.length || !getApiToken()) return;
     // Sequential upserts: a whole-table push can run to hundreds of rows and
     // firing them all in parallel exhausts the browser connection pool
     // (net::ERR_INSUFFICIENT_RESOURCES).

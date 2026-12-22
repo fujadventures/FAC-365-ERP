@@ -66,15 +66,18 @@ function operationId() {
 
 export type Saved = SaveResult & { data?: Rec };
 
-/** One change through /api/projects/<route>. A refusal comes back as `error`. */
-export async function act(route: string, body: Rec, message?: string): Promise<Saved> {
+/** One change through a governed route, with its own operation id. A refusal comes back as `error`. */
+export async function post(path: string, body: Rec, message?: string): Promise<Saved> {
   try {
-    const data = await apiJson<Rec>('/api/projects/' + route, { method: 'POST', body: JSON.stringify({ operationId: operationId(), ...body }) });
+    const data = await apiJson<Rec>(path, { method: 'POST', body: JSON.stringify({ operationId: operationId(), ...body }) });
     return { message, data };
   } catch (cause) {
     return { error: cause instanceof Error ? cause.message : 'This could not be saved. Please try again.' };
   }
 }
+
+/** One change through /api/projects/<route>. */
+export const act = (route: string, body: Rec, message?: string) => post('/api/projects/' + route, body, message);
 
 /* ── Loading ─────────────────────────────────────────────────────────── */
 
@@ -120,7 +123,7 @@ export interface ProjectsPage<D> {
   };
 }
 
-const sentence = (action: string) => { const text = action.replace(/[-_]/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
+export const sentence = (action: string) => { const text = action.replace(/[-_]/g, ' '); return text.charAt(0).toUpperCase() + text.slice(1); };
 
 /** Loads the projects, people and notes every page needs, plus the page's own data. `load` and `ownList` must not change between renders. */
 export function useProjects<D>(load: () => Promise<D>, empty: D, ownList?: (data: D) => Prj[]): ProjectsPage<D> {
@@ -200,7 +203,7 @@ export function Panel({ title, sub, icon, empty, children }: { title: string; su
 /** Bars with their own text at the end; `share` is 0 to 1. */
 export function Bars({ items }: { items: { key?: string; label: string; share: number; text: string; tone?: Tone }[] }) {
   return <>{items.map(item => (
-    <div className="hbar" key={item.key || item.label} style={{ gridTemplateColumns: 'minmax(120px,1.2fr) 1fr auto' }}>
+    <div className="hbar" key={item.key || item.label} style={{ gridTemplateColumns: 'minmax(120px,34%) minmax(0,1fr) minmax(44px,auto)' }}>
       <span>{item.label}</span>
       <div><i className={item.tone || 'ok'} style={{ width: `${Math.max(item.share > 0 ? 3 : 0, Math.min(100, Math.round(item.share * 100)))}%` }} /></div>
       <b>{item.text}</b>
@@ -227,7 +230,7 @@ export function Steps({ items }: { items: { key: string; date: string; text: str
 
 /* ── Other views of the same rows ────────────────────────────────────── */
 
-export interface CardFace { id: string; title: string; ref?: string; lines: [string, string][]; status: string; tone: Tone; progress?: number }
+export interface CardFace { id: string; title: string; ref?: string; lines: [string, string][]; status: string; tone: Tone; progress?: number; image?: string }
 type ViewProps<T> = { rows: T[]; open: (row: T) => void };
 const NONE = <div className="empty"><b>No records match</b><p>Change the search or the filters.</p></div>;
 const press = (run: () => void) => ({ role: 'button', tabIndex: 0, onClick: run,
@@ -241,6 +244,7 @@ export function CardsView<T>({ rows, open, face }: ViewProps<T> & { face: (row: 
         const card = face(row);
         return (
           <article className="pn pv-card" key={card.id} {...press(() => open(row))}>
+            {card.image ? <img className="pv-img" src={card.image} alt="" loading="lazy" /> : null}
             <div className="pv-top"><div><b>{card.title}</b>{card.ref ? <small>{card.ref}</small> : null}</div><span className={`pill ${card.tone}`}>{card.status}</span></div>
             {card.progress !== undefined ? <div className="pv-bar"><div><i style={{ width: `${card.progress}%` }} /></div><b>{card.progress}%</b></div> : null}
             <dl>{card.lines.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

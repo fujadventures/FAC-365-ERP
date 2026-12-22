@@ -128,6 +128,9 @@ export const MARKETING_DATA_TABLES = [
   'marketing_vendors', 'marketing_approvals', 'marketing_activity', 'marketing_settings',
 ];
 
+/** Marketing registers change only through /api/marketing, which checks the approval, the money and the rights. */
+export const MARKETING_READ_ONLY = ['campaigns', 'social_posts', ...MARKETING_DATA_TABLES];
+
 /**
  * Destination Administration registers. Same rule as the Event workspace: the
  * bridge allow-list and the policy below read this one list, because a table

@@ -311,7 +311,7 @@ const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; 
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
-  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget'] },
+  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals'] },
 ];
 
 const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
@@ -444,6 +444,9 @@ export function Sidebar() {
   if (!departmentLinks.some(link => link.id === 'projects')) {
     if (visible('projects-mytasks')) toolLinks.push({ id: 'projects-mytasks', label: 'My Project Work', href: '/projects/mytasks', icon: '', moduleId: 'projects-mytasks', children: [] });
     if (visible('projects-budget')) toolLinks.push({ id: 'projects-budget', label: 'Project Budget', href: '/projects/budget', icon: '', moduleId: 'projects-budget', children: [] });
+  }
+  if (visible('marketing-approvals') && !departmentLinks.some(link => link.id === 'marketing')) {
+    toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
   }
   const toolGroups = buildToolGroups(toolLinks);
   const flatten=(links:SidebarLink[]):SidebarLink[]=>links.flatMap(link=>[...(link.href?[{...link,children:[]}]:[]),...flatten(link.children)]);

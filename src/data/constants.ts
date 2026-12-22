@@ -57,15 +57,16 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'marketing', label: 'Marketing Management', labelAr: 'إدارة التسويق', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="20" height="20"><path d="M12 21c4.5-3 8-6.5 8-11a8 8 0 10-16 0c0 4.5 3.5 8 8 11z"/><path d="M9.5 11l1.8 1.8L15 9"/></svg>', color: '#7A3B13', group: 'main', children: [
     { id: 'marketing-dashboard', label: 'Marketing Dashboard', labelAr: 'لوحة التسويق', icon: S.mkt, group: 'main' },
     { id: 'marketing-campaigns', label: 'Campaigns', labelAr: 'الحملات', icon: S.mkt, group: 'main' },
-    { id: 'marketing-social', label: 'Social Media', labelAr: 'وسائل التواصل', icon: S.mkt, group: 'main' },
-    { id: 'marketing-calendar', label: 'Content Calendar', labelAr: 'تقويم المحتوى', icon: S.mkt, group: 'main' },
-    { id: 'marketing-requests', label: 'Marketing Requests', labelAr: 'طلبات التسويق', icon: S.mkt, group: 'main' },
-    { id: 'marketing-gallery', label: 'Gallery & Media', labelAr: 'المعرض', icon: S.mkt, group: 'main' },
-    { id: 'marketing-budget', label: 'Marketing Budget', labelAr: 'ميزانية التسويق', icon: S.mkt, group: 'main' },
-    { id: 'marketing-expenses', label: 'Marketing Expenses', labelAr: 'مصاريف التسويق', icon: S.mkt, group: 'main' },
+    { id: 'marketing-social', label: 'Content & Social', labelAr: 'المحتوى والتواصل', icon: S.mkt, group: 'main' },
+    { id: 'marketing-inbox', label: 'Inbox & Reviews', labelAr: 'الرسائل والتقييمات', icon: S.mkt, group: 'main' },
+    { id: 'marketing-audiences', label: 'Audiences & Consent', labelAr: 'الجمهور والموافقات', icon: S.mkt, group: 'main' },
+    { id: 'marketing-leads', label: 'Leads', labelAr: 'العملاء المحتملون', icon: S.mkt, group: 'main' },
+    { id: 'marketing-requests', label: 'Requests', labelAr: 'الطلبات', icon: S.mkt, group: 'main' },
+    { id: 'marketing-gallery', label: 'Media & Brand', labelAr: 'الوسائط والهوية', icon: S.mkt, group: 'main' },
+    { id: 'marketing-expenses', label: 'Spend & Budget', labelAr: 'الصرف والميزانية', icon: S.mkt, group: 'main' },
+    { id: 'marketing-vendors', label: 'Partners & Influencers', labelAr: 'الشركاء والمؤثرون', icon: S.mkt, group: 'main' },
     { id: 'marketing-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.mkt, group: 'main' },
-    { id: 'marketing-reports', label: 'Reports & Analytics', labelAr: 'التقارير', icon: S.mkt, group: 'main' },
-    { id: 'marketing-vendors', label: 'Vendors', labelAr: 'الموردين', icon: S.mkt, group: 'main' },
+    { id: 'marketing-reports', label: 'Reports', labelAr: 'التقارير', icon: S.mkt, group: 'main' },
     { id: 'marketing-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.mkt, group: 'main' },
   ] },
   { id: 'events', label: 'Event Management', labelAr: 'إدارة الفعاليات', icon: S.mkt, color: '#7A3B13', group: 'main', children: [
@@ -284,6 +285,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // screen must be reachable for a Finance manager too (mirrors canSee() on
   // /api/projects/finance).
   if (!modules.includes('projects-budget') && ['Finance', 'Accounting'].includes(dept)) modules.push('projects-budget');
+  // Finance signs the larger campaigns and new Marketing money without owning Marketing.
+  if (!modules.includes('marketing-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('marketing-approvals');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval

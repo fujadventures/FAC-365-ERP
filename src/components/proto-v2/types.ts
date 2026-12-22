@@ -47,7 +47,9 @@ export interface RowAction<T> {
   /** With `ask`, the answers from the small form are passed as `values`. */
   run: (row: T, values?: Record<string, string>) => unknown;
   /** Ask for a few fields first (for example resolution notes or a rating). */
-  ask?: { title: string; fields: FormField[] | ((row: T) => FormField[]); submit: string; note?: string; initial?: (row: T) => Record<string, string> };
+  ask?: { title: string; fields: FormField[] | ((row: T) => FormField[]); submit: string; note?: string; initial?: (row: T) => Record<string, string>;
+    /** Other answers to fill in when a list is chosen (for example a saved reply). */
+    onValue?: (name: string, values: Record<string, string>) => Record<string, string> };
 }
 
 /** A filter chip above the table. Options default to the values found in the rows. */
@@ -76,6 +78,10 @@ export interface FormField {
   optionsOf?: (values: Record<string, string>) => string[];
   required?: boolean;
   wide?: boolean;
+  /** A select where several options may be chosen; the value is "a, b". */
+  multiple?: boolean;
+  /** A file field that also takes MP4 clips. */
+  video?: boolean;
 }
 
 export interface FormSection {
@@ -144,7 +150,7 @@ export interface PageConfig<T> {
   /** Several `rnote` lines (the design can show more than one). Shown after `note`. */
   notes?: { text: ReactNode; tone?: Tone }[];
   /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in; one with `form` opens that form instead. */
-  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => void; disabledReason?: string; preset?: Record<string, string>; form?: PageForm }[];
+  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => unknown; disabledReason?: string; preset?: Record<string, string>; form?: PageForm }[];
   /** Drawer Comments tab. */
   comments?: (row: T) => { who: string; when: string; text: string }[];
   onComment?: (row: T, text: string) => void;
@@ -156,6 +162,12 @@ export interface PageConfig<T> {
   views?: { label: string; render: (rows: T[], open: (row: T) => void) => ReactNode }[];
   /** The view shown first. Defaults to the table. */
   firstView?: string;
+  /** Order of the view switch, "Table" included, when the design's differs from Table first. */
+  viewOrder?: string[];
+  /** The design shows no All tab on this page (Approvals). */
+  noAllTab?: boolean;
+  /** The drawer's Documents tab also takes MP4 clips. */
+  attachVideo?: boolean;
   /** The tab shown first. Defaults to All. */
   firstTab?: string;
   /** Panels in one row. Defaults to 2. */

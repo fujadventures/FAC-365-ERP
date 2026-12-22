@@ -318,6 +318,17 @@ export function ensureMarketingSchema(db: SqlJsDatabase) {
     `CREATE TABLE IF NOT EXISTS marketing_settings (
       id TEXT PRIMARY KEY, data TEXT
     );`,
+    // Marketing V2 (09-Marketing): messages, audiences, contacts, consent, bookings,
+    // partner jobs, transfers, reports, comments and monthly figures, one JSON row each.
+    `CREATE TABLE IF NOT EXISTS marketing_records (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_records_kind ON marketing_records(kind);`,
+    `CREATE TABLE IF NOT EXISTS marketing_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT, size INTEGER,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_mkt_files_record ON marketing_files(recordId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] marketing schema DDL failed:', e); }
@@ -373,6 +384,12 @@ export function ensureMarketingSchema(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'social_posts', 'history', 'TEXT');
   addColumnIfMissing(db, 'social_posts', 'createdBy', 'TEXT');
   addColumnIfMissing(db, 'social_posts', 'updatedAt', 'TEXT');
+  // The V2 pages keep the fields these tables have no column for in one JSON column.
+  for (const table of ['campaigns', 'social_posts', 'marketing_requests', 'marketing_expenses', 'marketing_budgets', 'marketing_media', 'marketing_vendors']) {
+    addColumnIfMissing(db, table, 'data', 'TEXT');
+  }
+  addColumnIfMissing(db, 'marketing_media', 'status', 'TEXT');
+  addColumnIfMissing(db, 'marketing_vendors', 'status', 'TEXT');
 }
 
 /*
@@ -3182,7 +3199,7 @@ export function ensureFinancePhase2Schema(db: SqlJsDatabase) {
    CRM SCHEMA
 ══════════════════════════════════════════════════════════════════════════════════ */
 
-function ensureCRMSchema(db: SqlJsDatabase) {
+export function ensureCRMSchema(db: SqlJsDatabase) {
   const ddl = [
     `CREATE TABLE IF NOT EXISTS crm_leads (
       id TEXT PRIMARY KEY, leadNo TEXT UNIQUE, firstName TEXT, lastName TEXT,
@@ -3211,4 +3228,5 @@ function ensureCRMSchema(db: SqlJsDatabase) {
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] CRM DDL failed:', e); }
   }
+  addColumnIfMissing(db, 'crm_leads', 'data', 'TEXT');
 }

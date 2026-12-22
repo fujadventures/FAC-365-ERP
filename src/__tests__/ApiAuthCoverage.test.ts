@@ -37,8 +37,8 @@ describe('API auth coverage', () => {
     for (const rel of routes) {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      // The Projects registers log in through these two helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|project(Read|Command)\(req,/.test(src)) {
+      // The Projects and Marketing registers log in through these helpers (checked below).
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing)(Read|Command)\(req[,)]/.test(src)) {
         missing.push(rel);
       }
     }
@@ -50,6 +50,12 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/project-records.ts'), 'utf8');
     expect(src).toMatch(/function projectRead\([^\n]*\n\s*const auth = await authenticate\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
     expect(src).toMatch(/function projectCommand\([^\n]*\n\s*const auth = await authenticateCsrf\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
+  });
+
+  it('the Marketing helpers go through the Projects ones', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/marketing-server.ts'), 'utf8');
+    expect(src).toMatch(/function marketingRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function marketingCommand\([^\n]*\n[^\n]*\n\s*return projectCommand\(req,/);
   });
 
   it('public allowlist entries still exist', () => {

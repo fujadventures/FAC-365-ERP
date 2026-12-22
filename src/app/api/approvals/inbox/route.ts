@@ -8,6 +8,8 @@ import { activeDelegatorsFor, findProfile } from '@/lib/approval-engine';
 import { currentStageId, normalizeConfig, projectReviewerActions, projectRolesForUser, stageById } from '@/lib/project-workflow';
 import { parseProjectJson } from '@/lib/project-workspace';
 import { getSettings } from '@/lib/settings-store';
+import { expenseRows, financeSeat, managerSeat, records, tableRows } from '@/lib/marketing-server';
+import { num } from '@/lib/marketing-rules';
 import type { Project } from '@/types';
 import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -106,6 +108,31 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
       const item = row('Events', 'Event approval', event, '/events/all', { title: short(event.title), amount: event.budget, by: short(event.eventManager || event.createdBy) });
       item.preparedByMe = mine(event);
       items.push(item);
+    }
+  }
+
+  /* Marketing registers: the manager decides first, Finance signs a large campaign and new budget money. */
+  const seats = { 'Marketing Manager': managerSeat(actor), Finance: financeSeat(actor) } as Record<string, boolean>;
+  if (seats['Marketing Manager'] || seats.Finance) {
+    const waiting = (kind: string, list: Record<string, unknown>[], status: string, title: (r: Record<string, unknown>) => unknown, amount?: (r: Record<string, unknown>) => number) => {
+      for (const record of list) {
+        const stage = String(record.stage || 'Marketing Manager');
+        if (record.status !== status || Number(record.archived || 0) || !seats[stage]) continue;
+        const item = row('Marketing', kind, record, '/marketing/approvals', {
+          title: short(title(record)), amount: amount?.(record), status: `Awaiting ${stage}`, by: short(record.createdBy || record.owner || record.uploadedBy), at: short(record.submittedAt || record.createdAt || record.uploadDate),
+        });
+        item.preparedByMe = [record.createdBy, record.owner, record.uploadedBy, record.submittedBy].some(who => who && [actor.username, actor.name].some(me => normalizeAccess(me) === normalizeAccess(who)));
+        items.push(item);
+      }
+    };
+    waiting('Campaign', tableRows(db, 'campaigns'), 'Pending Approval', r => r.name, r => num(r.plannedBudget));
+    waiting('Budget transfer', records(db, 'transfer'), 'Pending Approval', r => `${r.from} to ${r.to}`, r => num(r.amount));
+    if (seats['Marketing Manager']) {
+      waiting('Content', tableRows(db, 'social_posts'), 'Pending Approval', r => r.title);
+      waiting('Media', tableRows(db, 'marketing_media'), 'Waiting approval', r => r.name);
+      waiting('Audience', records(db, 'audience'), 'Pending Approval', r => r.name);
+      waiting('Partner', tableRows(db, 'marketing_vendors'), 'Under review', r => r.name);
+      waiting('Marketing expense', expenseRows(db).map(r => ({ ...r, stage: '' })), 'Submitted', r => r.vendor, r => num(r.amount));
     }
   }
 

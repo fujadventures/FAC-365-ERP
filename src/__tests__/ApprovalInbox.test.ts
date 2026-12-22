@@ -16,7 +16,7 @@ vi.mock('@/lib/auth', () => ({
   authenticateCsrf: async () => ({ user: mock.actor, username: mock.actor.username }),
 }));
 vi.mock('@/lib/db', () => ({
-  getDb: async () => ({}),
+  getDb: async () => ({ exec: () => [] }),
   queryAll: (_db: unknown, table: string) => mock.data[table] || [],
   queryById: (_db: unknown, table: string, id: string) => (mock.data[table] || []).find(r => String(r.id) === id) || null,
   upsert: () => true,
@@ -114,4 +114,18 @@ it('sends a project to the seat of its stage, and a change only to managers who 
   expect(await projects()).toEqual(['C1:/projects/approvals']);
   as('pm2', 'Employee', 'Projects', 'Second PM');
   expect(await projects()).toEqual([]);
+});
+
+it('shows a campaign to the seat of its stage only', async () => {
+  mock.data.campaigns = [
+    { id: 'MC1', name: 'Winter offers', status: 'Pending Approval', plannedBudget: 20000, createdBy: 'reem' },
+    { id: 'MC2', name: 'Summer fair', status: 'Pending Approval', stage: 'Finance', plannedBudget: 90000, createdBy: 'reem' },
+  ];
+  const campaigns = async () => (await inbox()).items.filter(item => item.kind === 'Campaign').map(item => item.id);
+  as('ramy', 'Manager', 'Marketing', 'Ramy Osama Mohammed');
+  expect(await campaigns()).toEqual(['MC1']);
+  as('h.alkendi', 'Manager', 'Finance', 'Halima Al-Kindi');
+  expect(await campaigns()).toEqual(['MC2']);
+  as('halima', 'Manager', 'HR', 'Halima Khameis Al-Kaabi');
+  expect(await campaigns()).toEqual([]);
 });

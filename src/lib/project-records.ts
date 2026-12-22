@@ -124,19 +124,31 @@ export function saveWorkspaceRecord(db: SqlJsDatabase, kind: string, record: Omi
 const FILE_SIGNATURES: Record<string, string> = { pdf: '25504446', png: '89504e47', jpg: 'ffd8ff', jpeg: 'ffd8ff' };
 const MAX_FILE = 10 * 1024 * 1024;
 
-export function saveFiles(cmd: ProjectCommand, files: unknown, recordId: string, projectId: string) {
+/** The dropped files after the type, size and signature checks. */
+export function checkedFiles(files: unknown, video = false): { name: string; bytes: Uint8Array }[] {
   const list = parseProjectJson<unknown>(files, []);
-  if (!Array.isArray(list)) return 0;
+  if (!Array.isArray(list)) return [];
   if (list.length > 10) refuse('Attach up to 10 files at a time.');
-  for (const item of list as Row[]) {
+  return (list as Row[]).map(item => {
     const name = clean(item?.name, 240).replace(/[\r\n]/g, '');
-    const signature = FILE_SIGNATURES[name.slice(name.lastIndexOf('.') + 1).toLowerCase()];
-    if (!signature) refuse('Attach PDF, JPG or PNG files.', 415);
+    const type = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+    const clip = video && type === 'mp4';
+    const signature = FILE_SIGNATURES[type];
+    if (!signature && !clip) refuse(video ? 'Attach PDF, JPG, PNG or MP4 files.' : 'Attach PDF, JPG or PNG files.', 415);
     const bytes = Buffer.from(String(item?.data || '').split(',')[1] || '', 'base64');
     if (!bytes.length || bytes.length > MAX_FILE) refuse('Each file must be up to 10 MB.', 413);
-    if (!bytes.subarray(0, 8).toString('hex').startsWith(signature)) refuse(`${name} is not a real PDF, JPG or PNG file.`, 415);
+    // An MP4 names its type ("ftyp") after a four-byte length.
+    const real = clip ? bytes.subarray(4, 8).toString('latin1') === 'ftyp' : bytes.subarray(0, 8).toString('hex').startsWith(signature);
+    if (!real) refuse(`${name} is not a real ${type.toUpperCase()} file.`, 415);
+    return { name, bytes: new Uint8Array(bytes) };
+  });
+}
+
+export function saveFiles(cmd: ProjectCommand, files: unknown, recordId: string, projectId: string) {
+  const list = checkedFiles(files);
+  for (const { name, bytes } of list) {
     cmd.db.run('INSERT INTO project_workspace_files (id, projectId, name, type, size, uploadedBy, uploadedAt, content, recordId) VALUES (?,?,?,?,?,?,?,?,?)',
-      [randomUUID(), projectId, name, 'Attachment', bytes.length, cmd.actorName, cmd.now, new Uint8Array(bytes), recordId]);
+      [randomUUID(), projectId, name, 'Attachment', bytes.length, cmd.actorName, cmd.now, bytes, recordId]);
   }
   return list.length;
 }
@@ -153,8 +165,8 @@ export async function projectRead(req: NextRequest, read: (db: SqlJsDatabase, re
   return result instanceof NextResponse ? result : NextResponse.json(result, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
-/** One state-changing command. `run` calls `refuse(...)` to reject it. */
-export async function projectCommand(req: NextRequest, module: string, run: (cmd: ProjectCommand) => CommandResult) {
+/** One state-changing command. `run` calls `refuse(...)` to reject it. `prepare` looks up what `run` needs before the transaction starts. */
+export async function projectCommand(req: NextRequest, module: string, run: (cmd: ProjectCommand) => CommandResult, prepare?: (cmd: ProjectCommand) => Promise<void>) {
   const auth = await authenticateCsrf(req);
   if (auth instanceof NextResponse) return auth;
   let body: Row;
@@ -166,14 +178,16 @@ export async function projectCommand(req: NextRequest, module: string, run: (cmd
   if (!/^[a-f0-9-]{36}$/i.test(operationId)) return errorResponse('Missing operation reference.', 400);
 
   const db = await getDb();
-  const op = 'op:' + operationId;
-  const replayed = db.exec('SELECT 1 FROM admin_audit_logs WHERE module = ? AND details LIKE ? LIMIT 1', [module, '%' + op + '%']);
-  if (replayed.length) return NextResponse.json({ ok: true, replay: true });
-
   const cmd: ProjectCommand = {
     db, body, user: auth.user, username: auth.username, actorName: auth.user.name || auth.username,
     now: new Date().toISOString(), action: clean(body.action, 40),
   };
+  // Before the replay check: no await may sit between that check and the write.
+  await prepare?.(cmd);
+  const op = 'op:' + operationId;
+  const replayed = db.exec('SELECT 1 FROM admin_audit_logs WHERE module = ? AND details LIKE ? LIMIT 1', [module, '%' + op + '%']);
+  if (replayed.length) return NextResponse.json({ ok: true, replay: true });
+
   let result: CommandResult;
   db.run('BEGIN');
   try {
