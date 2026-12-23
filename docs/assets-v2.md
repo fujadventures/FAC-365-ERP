@@ -29,7 +29,7 @@ The 10 inner pages of Assets in the approved design template. Live on 3404 since
 - The daily check runs inside the server. No PC task is registered.
 - Data cleanup shows a preview, deletes nothing, keeps old values in the history, and only the Assets manager can save it. It has not been run on the live data.
 
-## Alerts, custody and data score (built 2026-12-23, not live yet)
+## Alerts, custody and data score (live since 2026-12-23)
 | Feature | Where | Rule |
 |---|---|---|
 | End dates | Warranties & Contracts | Registration and Insurance are new types. The team and the Assets manager are told 60, 30 and 7 days before an end and once after it. They never count as cover for a repair |
@@ -46,7 +46,7 @@ The 10 inner pages of Assets in the approved design template. Live on 3404 since
 - Code: `src/lib/asset-alerts.ts`, `src/lib/asset-holders.ts`, `src/components/modules/assets/CustodyWindow.tsx`.
 - Later, with a separate OK: draft asset from a received LPO, gear booking from Events, 5-year replacement budget.
 
-## Vehicle log, spare parts, fault causes, damage records (built 2026-12-23, not live yet)
+## Vehicle log, spare parts, fault causes, damage records (live since 2026-12-23)
 No new page: two windows on Faults & Work Orders, one on All Assets.
 
 | Feature | Where | What it does |
