@@ -1,6 +1,6 @@
 # Destinations department (V2)
 
-Date: 2026-12-23 · Branch: pc-backup · Status: **built and checked on a copy; not live yet**
+Date: 2026-12-23 · Branch: pc-backup · Status: **live on 3404 since 2026-12-23** (backup `data/backups/pre-deploy-2026-12-23c`)
 
 Designs: `docs/design/11-Destinations/`. All 11 inner pages run on `PageV2` (Settings has its own form layout).
 Pages live in `src/components/modules/destination/*V2.tsx`; what they share is in `useDestination.tsx`.
