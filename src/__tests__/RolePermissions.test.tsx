@@ -18,7 +18,7 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 const allNavIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
 // Base modules every Employee gets — mirrors the base list inside getAllowedModules
 // (src/data/constants.ts). Department modules are added separately per employee.
-const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements'];
+const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements', 'events-requests'];
 
 function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
   return { id: 'U-TEST', username: 'testuser', password: '', name: 'Test User', role: 'Employee', dept: 'IT', email: 'test@test.com', status: 'Active', lastLogin: null, avatar: 'TU', ...overrides };
@@ -233,7 +233,7 @@ describe('Sidebar — Role-based Visibility', () => {
     expect(getAllowedModules('Finance', 'Manager')).not.toContain('dashboard');
     // 16 Dec 2026 (Ramy): Finance managers also get the shared Approvals inbox.
     // 20 Dec 2026: and their own job card and KPI scorecard (My Job).
-    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-budget','marketing-approvals']);
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','events-requests','projects-budget','marketing-approvals','events-approvals']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -567,8 +567,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 133', () => {
-    expect(allNavIds.length).toBe(133);
+  it('allIds = 119', () => {
+    expect(allNavIds.length).toBe(119);
   });
 });
 

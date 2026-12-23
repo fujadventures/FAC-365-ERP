@@ -17,7 +17,6 @@ import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-nav
 import { EXPLORATION_VIEWS } from '@/data/exploration-navigation';
 import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, STRATEGY_ICONS, strategyViewHref, type StrategyNavItem } from '@/data/strategy-navigation';
 import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
-import { VIEWS as EVENT_VIEWS } from '@/components/modules/events/shared';
 import { VIEWS as DESTINATION_VIEWS } from '@/components/modules/destination/shared';
 import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
 import { isItStaff } from '@/lib/it-workflow';
@@ -234,7 +233,7 @@ const eventManagementGroup: SidebarLink = {
   icon: '',
   href: '/events',
   groupIcon: 'operations',
-  children: departmentPages('events', EVENT_VIEWS.filter(view => EVENT_SIDEBAR_VIEWS.some(id => id === view.id))),
+  children: departmentPages('events', EVENT_SIDEBAR_VIEWS),
 };
 
 const marketingPages: SidebarLink[] = (NAV_ITEMS.find(item => item.id === 'marketing')?.children ?? []).map(child => ({
@@ -263,7 +262,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
     groupIcon: group.icon,
     children: group.views.map(hrScreen),
   })),
-  events: departmentPages('events', EVENT_VIEWS.filter(view => EVENT_SIDEBAR_VIEWS.some(id => id === view.id))),
+  events: departmentPages('events', EVENT_SIDEBAR_VIEWS),
   destination: departmentPages('destination', DESTINATION_VIEWS),
   strategy: [
     ...STRATEGY_HOME_ITEMS.map(strategyScreen),
@@ -307,11 +306,11 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
-  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals'] },
+  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals'] },
 ];
 
 const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
@@ -447,6 +446,10 @@ export function Sidebar() {
   }
   if (visible('marketing-approvals') && !departmentLinks.some(link => link.id === 'marketing')) {
     toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
+  }
+  if (!departmentLinks.some(link => link.id === 'events')) {
+    if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
+    if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });
   }
   const toolGroups = buildToolGroups(toolLinks);
   const flatten=(links:SidebarLink[]):SidebarLink[]=>links.flatMap(link=>[...(link.href?[{...link,children:[]}]:[]),...flatten(link.children)]);

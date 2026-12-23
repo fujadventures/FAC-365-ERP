@@ -25,12 +25,12 @@ export const dubaiToday = () => new Date().toLocaleDateString('en-CA', { timeZon
 
 /* ── Rows ──────────────────────────────────────────────────────────────── */
 
-const parse = (value: unknown): Row => {
+export const parseData = (value: unknown): Row => {
   try { const data = JSON.parse(String(value || '{}')); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch { return {}; }
 };
 /** A stored row with its extra fields; empty columns do not hide them. */
 export function unpack(row: Row): Row {
-  const out = parse(row.data);
+  const out = parseData(row.data);
   for (const [key, value] of Object.entries(row)) if (key !== 'data' && value !== null && value !== '') out[key] = value;
   return out;
 }
@@ -40,7 +40,7 @@ export const tableRows = (db: SqlJsDatabase, table: string) => queryAll(db, tabl
 export function saveRow(db: SqlJsDatabase, table: string, id: string, patch: Row) {
   const columns = tableColumns(db, table);
   const own: Row = { id };
-  const extra = parse(queryById(db, table, id)?.data);
+  const extra = parseData(queryById(db, table, id)?.data);
   for (const [key, value] of Object.entries(patch)) {
     if (key === 'data') continue;
     if (columns.includes(key)) { own[key] = value ?? null; delete extra[key]; }
@@ -51,12 +51,12 @@ export function saveRow(db: SqlJsDatabase, table: string, id: string, patch: Row
 
 export const records = (db: SqlJsDatabase, kind: string): Row[] =>
   (db.exec('SELECT id, data, createdAt FROM marketing_records WHERE kind = ? ORDER BY createdAt, rowid', [kind])[0]?.values || [])
-    .map(([id, data, createdAt]) => ({ createdAt, ...parse(data), id }));
+    .map(([id, data, createdAt]) => ({ createdAt, ...parseData(data), id }));
 
 export function saveRecord(db: SqlJsDatabase, kind: string, id: string, patch: Row, now: string) {
   const stored = db.exec('SELECT data FROM marketing_records WHERE id = ? AND kind = ?', [id, kind])[0]?.values[0]?.[0];
   db.run('INSERT INTO marketing_records (id, kind, data, createdAt) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
-    [id, kind, JSON.stringify({ ...parse(stored), ...patch }), now]);
+    [id, kind, JSON.stringify({ ...parseData(stored), ...patch }), now]);
 }
 
 /** The next number of a series. The activity log is read too, so a deleted draft's number does not come back with its history. */
@@ -74,7 +74,7 @@ export function saveMarketingFiles(cmd: ProjectCommand, files: unknown, recordId
 export const hasFiles = (db: SqlJsDatabase, recordId: string) => db.exec('SELECT 1 FROM marketing_files WHERE recordId = ? LIMIT 1', [recordId]).length > 0;
 
 export function marketingSettings(db: SqlJsDatabase): MarketingSettings {
-  const saved = parse(queryById(db, 'marketing_settings', 'default')?.data);
+  const saved = parseData(queryById(db, 'marketing_settings', 'default')?.data);
   const known = Object.keys(SETTINGS).filter(key => saved[key] !== undefined && saved[key] !== null);
   return { ...SETTINGS, ...Object.fromEntries(known.map(key => [key, saved[key]])) } as MarketingSettings;
 }
@@ -105,10 +105,10 @@ export const linesNow = (db: SqlJsDatabase, year: string, today: string) =>
 /* ── Requests ──────────────────────────────────────────────────────────── */
 
 const DENIED = 'Marketing workspace access is required.';
-const sqlRows = (db: SqlJsDatabase, sql: string) => db.exec(sql).flatMap(result => result.values.map((values): Row =>
+export const sqlRows = (db: SqlJsDatabase, sql: string) => db.exec(sql).flatMap(result => result.values.map((values): Row =>
   Object.fromEntries(result.columns.map((column, index) => [column, values[index]]))));
 
-function fileResponse(file: Row, show: boolean) {
+export function fileResponse(file: Row, show: boolean) {
   const type = String(file.name).split('.').pop()?.toLowerCase() || '';
   const mime = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' } as Record<string, string>)[type];
   const inline = show && !!mime;
@@ -205,7 +205,7 @@ export async function marketingCommand(req: NextRequest, area: string, run: (cmd
 }
 
 /** Refuses a decision by the person who asked for it, or by someone covering for that person. */
-export function refuseOwnDecision(cmd: MarketingCommand, owners: unknown[]) {
+export function refuseOwnDecision(cmd: ProjectCommand & { covering: string[] }, owners: unknown[]) {
   if (isSystemAdministrator(cmd.user)) return;
   if (owners.some(owner => isActor(cmd, owner))) refuse('You cannot decide your own request. Another manager must do it.', 403);
   const covered = cmd.covering.map(normalizeAccess).filter(Boolean);

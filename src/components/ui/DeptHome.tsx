@@ -22,10 +22,10 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
     requestDepts: ['events', 'event management'], approvalsGo: '/events/approvals',
     actions: [
       { label: L('New event', 'فعالية جديدة'), icon: 'plus', go: '/events/all' },
-      { label: L('Planning', 'التخطيط'), icon: 'list', go: '/events/planning' },
+      { label: L('Planning', 'التخطيط'), icon: 'list', go: '/events/workspace' },
       { label: L('Approvals', 'الاعتمادات'), icon: 'inbox', go: '/events/approvals' },
       { label: L('Event finance', 'مالية الفعاليات'), icon: 'cash', go: '/finance/event-finance' },
-      { label: L('Calendar', 'التقويم'), icon: 'cal', go: '/events/calendar' },
+      { label: L('Calendar', 'التقويم'), icon: 'cal', go: '/events/all?view=calendar' },
       { label: L('Reports', 'التقارير'), icon: 'chart', go: '/events/reports' },
     ],
   },

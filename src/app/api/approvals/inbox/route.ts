@@ -10,6 +10,7 @@ import { parseProjectJson } from '@/lib/project-workspace';
 import { getSettings } from '@/lib/settings-store';
 import { expenseRows, financeSeat, managerSeat, records, tableRows } from '@/lib/marketing-server';
 import { num } from '@/lib/marketing-rules';
+import { eventRecords } from '@/lib/events-server';
 import type { Project } from '@/types';
 import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -105,7 +106,7 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
       if (Number(event.softDeleted || 0)) continue;
       if (String(event.approvalStatus || '') !== 'Pending Review') continue;
       if (String(event.approvalStage || 'Marketing Review') !== 'Marketing Review') continue;
-      const item = row('Events', 'Event approval', event, '/events/all', { title: short(event.title), amount: event.budget, by: short(event.eventManager || event.createdBy) });
+      const item = row('Events', 'Event approval', event, '/events/approvals', { title: short(event.title), amount: event.budget, by: short(event.eventManager || event.createdBy) });
       item.preparedByMe = mine(event);
       items.push(item);
     }
@@ -143,6 +144,20 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
       const item = row('Events', 'Event request', request, '/events/requests', { title: short(request.title), amount: request.estimatedBudget });
       item.preparedByMe = mine(request);
       items.push(item);
+    }
+  }
+
+  /* Purchases and extra budget of an event wait on the seat named on the record. */
+  const eventSeats: Record<string, boolean> = { 'Marketing Manager': marketingSeat, 'Finance Manager': isFinanceManager(actor) || seats.Finance, 'Main Manager': isMainManager(actor) };
+  if (Object.values(eventSeats).some(Boolean)) {
+    for (const [kind, label] of [['purchase', 'Event purchase'], ['budget-request', 'Event budget']] as const) {
+      for (const record of eventRecords(db, kind)) {
+        const seat = String(record.waitingFor || '');
+        if (record.status !== 'Waiting approval' || !eventSeats[seat]) continue;
+        const item = row('Events', label, record, '/events/approvals', { title: short(record.item || record.reason), amount: num(record.amount), status: `Awaiting ${seat}`, by: short(record.createdBy), at: short(record.waitingSince) });
+        item.preparedByMe = mine(record);
+        items.push(item);
+      }
     }
   }
 

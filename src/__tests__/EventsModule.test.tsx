@@ -13,19 +13,12 @@ import {
   PERMIT_STATUSES, INCIDENT_SEVERITIES, DOCUMENT_CATEGORIES,
 } from '@/data/events';
 import { NAV_ITEMS } from '@/data/constants';
-import { VIEW_MAP, VIEWS, VIEW_GROUPS, countPendingApprovals, eventStageName } from '@/components/modules/events/shared';
-import { financeReport } from '@/components/modules/events/ReportsView';
-import type { EventsDatasets } from '@/components/modules/events/shared';
+import { EVENT_OLD_VIEWS, EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
+import { VIEW_MAP } from '@/components/modules/EventManagement';
+import { eventStageName } from '@/components/modules/events/shared';
+import { financeReport } from '@/components/modules/events/finance-reports';
 
-const EVENT_CHILD_IDS = [
-  'events-dashboard', 'events-all', 'events-proposals', 'events-requests',
-  'events-calendar', 'events-planning', 'events-attendees', 'events-venues',
-  'events-vendors', 'events-tasks', 'events-resources', 'events-logistics',
-  'events-budget', 'events-expenses', 'events-procurement', 'events-sponsorships',
-  'events-risk', 'events-safety', 'events-permits', 'events-documents',
-  'events-feedback', 'events-approvals', 'events-notifications', 'events-reports',
-  'events-settings', 'events-department-budget',
-];
+const EVENT_CHILD_IDS = ['dashboard', 'all', 'workspace', 'requests', 'registrations', 'venues', 'vendors', 'budget', 'safety', 'approvals', 'reports', 'settings'].map(id => 'events-' + id);
 
 describe('Event domain helpers', () => {
   it('nextRef scans the highest sequence per prefix and pads to 4 digits', () => {
@@ -69,10 +62,10 @@ describe('Event navigation contract', () => {
   it('Event Management is a grouped main-nav module', () => {
     expect(eventsItem).toBeDefined();
     expect(eventsItem?.group).toBe('main');
-    expect(eventsItem?.children?.length).toBe(26);
+    expect(eventsItem?.children?.length).toBe(12);
   });
 
-  it('the 26 sidebar children match the module specification in order', () => {
+  it('the sidebar children are the 12 pages of the approved design, in order', () => {
     expect((eventsItem?.children ?? []).map(c => c.id)).toEqual(EVENT_CHILD_IDS);
   });
 
@@ -80,14 +73,13 @@ describe('Event navigation contract', () => {
     EVENT_CHILD_IDS.forEach(id => expect(VIEW_MAP[id]).toBeDefined());
   });
 
-  it('every internal view is reachable from the sidebar or its grouped tabs', () => {
-    const viewIds = VIEWS.map(v => v.id);
-    expect(new Set(viewIds).size).toBe(viewIds.length);
-    const tabIds = VIEW_GROUPS.flatMap(g => g.tabs.map(t => t.id));
-    Object.values(VIEW_MAP).forEach(v => {
-      if (v === 'department-budget') return; // legacy deep link, folded into Finance
-      expect([...viewIds, ...tabIds]).toContain(v);
-    });
+  it('every older address opens the page that now holds it, and lights it in the menu', () => {
+    const pages = EVENT_SIDEBAR_VIEWS.map(view => view.id);
+    expect(EVENT_CHILD_IDS.slice(1)).toEqual(pages.map(id => 'events-' + id));
+    for (const old of ['proposals', 'calendar', 'planning', 'attendees', 'tasks', 'resources', 'logistics', 'expenses', 'procurement', 'sponsorships', 'risk', 'permits', 'documents', 'feedback', 'notifications', 'department-budget']) {
+      expect(pages).toContain(VIEW_MAP['events-' + old]);
+      expect(eventSidebarSection(old)).toBe(EVENT_OLD_VIEWS[old]);
+    }
   });
 
   it('the parent module id opens the dashboard', () => {
@@ -117,56 +109,6 @@ describe('Event option lists', () => {
     expect(PERMIT_STATUSES).toContain('Expired');
     expect(INCIDENT_SEVERITIES).toEqual(['Low', 'Medium', 'High', 'Critical']);
     expect(DOCUMENT_CATEGORIES.length).toBeGreaterThan(3);
-  });
-});
-
-describe('countPendingApprovals', () => {
-  const ds = (rows: { id: string }[]) => ({
-    rows,
-    setRows: () => undefined,
-    pushRow: () => undefined,
-    mutateField: () => undefined,
-  });
-
-  const build = (over: Partial<Record<keyof EventsDatasets, { id: string }[]>> = {}) => ({
-    events: ds(over.events ?? []),
-    requests: ds(over.requests ?? []),
-    budgets: ds(over.budgets ?? []),
-    expenses: ds(over.expenses ?? []),
-    purchaseRequests: ds(over.purchaseRequests ?? []),
-    bookings: ds(over.bookings ?? []),
-    quotations: ds(over.quotations ?? []),
-    allocations: ds(over.allocations ?? []),
-    evaluations: ds(over.evaluations ?? []),
-  }) as unknown as EventsDatasets;
-
-  it('is zero for an empty module', () => {
-    expect(countPendingApprovals(build())).toBe(0);
-  });
-
-  it('counts every actionable record type exactly once', () => {
-    const d = build({
-      events: [
-        { id: 'e1', approvalStatus: 'Pending Review', softDeleted: 0 },
-        { id: 'e2', approvalStatus: 'Approved' },
-        { id: 'e3', approvalStatus: 'Pending Review', softDeleted: 1 },
-      ] as never,
-      requests: [
-        { id: 'r1', status: 'Submitted' },
-        { id: 'r2', status: 'Under Review' },
-        { id: 'r3', status: 'Approved' },
-      ] as never,
-      budgets: [{ id: 'b1', status: 'Submitted' }, { id: 'b2', status: 'Approved' }] as never,
-      expenses: [{ id: 'x1', approvedBy: '' }, { id: 'x2', approvedBy: 'Manager' }] as never,
-      purchaseRequests: [{ id: 'p1', status: 'Submitted' }, { id: 'p2', status: 'Draft' }] as never,
-      bookings: [{ id: 'k1', status: 'Requested' }, { id: 'k2', status: 'Approved' }] as never,
-      quotations: [{ id: 'q1', status: 'Pending' }, { id: 'q2', status: 'Accepted' }] as never,
-      allocations: [{ id: 'a1', status: 'Requested' }, { id: 'a2', status: 'Approved' }] as never,
-      evaluations: [{ id: 'v1', status: 'Submitted' }, { id: 'v2', status: 'Approved' }] as never,
-    });
-    // 1 event + 2 requests + 1 budget + 1 expense + 1 PR + 1 booking + 1 quote
-    // + 1 allocation + 1 evaluation = 10 (soft-deleted event excluded).
-    expect(countPendingApprovals(d)).toBe(10);
   });
 });
 

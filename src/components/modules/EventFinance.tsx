@@ -708,16 +708,19 @@ export function EventFinanceDetail({ eventId, embedded = false }: { eventId: str
 }
 
 export default function EventFinance() {
-  const [selected, setSelected] = useState<EventRow>();
+  const [picked, setSelected] = useState<EventRow>();
+  // A link to one event (?event=<id>) opens it straight away.
+  const [asked, setAsked] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('event') || '');
   const [search, setSearch] = useState('');
   const [queue, setQueue] = useState<string>('all');
   const { data, error, refresh } = useEventFinance<{ events: EventRow[] }>(endpoint);
   const matched = data?.events.filter(event => [event.title, event.coordinator, event.status]
     .some(value => String(value || '').toLowerCase().includes(search.trim().toLowerCase()))) || [];
+  const selected = picked || (asked ? data?.events.find(event => event.id === asked) : undefined);
   const rows = matched.filter(event => (QUEUES.find(item => item.id === queue) || QUEUES[0]).test(event));
 
   if (selected) return <>
-    {button('Back to all events', () => { setSelected(undefined); refresh(); })}
+    {button('Back to all events', () => { setSelected(undefined); setAsked(''); refresh(); })}
     <h2>{selected.title}</h2>
     <EventFinanceDetail key={selected.id} eventId={selected.id} />
   </>;

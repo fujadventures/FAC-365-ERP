@@ -1,20 +1,30 @@
-export const EVENT_SIDEBAR_VIEWS = ['dashboard', 'all', 'requests', 'approvals', 'reports', 'settings'] as const;
+import { iconSvg } from '@/components/proto-v2/icons';
 
-export const EVENT_WORKSPACE_GROUPS = [
-  { label: 'Planning & Tasks', views: ['planning', 'tasks'] },
-  { label: 'Attendees', views: ['attendees'] },
-  { label: 'Logistics', views: ['venues', 'vendors', 'resources', 'logistics'] },
-  { label: 'Finance', views: ['budget', 'expenses', 'procurement', 'sponsorships'] },
-  { label: 'Safety & Permits', views: ['risk', 'safety', 'permits'] },
-  { label: 'Documents', views: ['documents'] },
-  { label: 'Feedback', views: ['feedback'] },
+/** The pages of the approved design's Events menu, in its order. */
+export const EVENT_SIDEBAR_VIEWS = [
+  { id: 'all', label: 'All Events', icon: iconSvg('cal') },
+  { id: 'workspace', label: 'Event Workspace', icon: iconSvg('grid') },
+  { id: 'requests', label: 'Requests', icon: iconSvg('inbox') },
+  { id: 'registrations', label: 'Registrations', icon: iconSvg('ticket') },
+  { id: 'venues', label: 'Venues', icon: iconSvg('pin') },
+  { id: 'vendors', label: 'Vendors & Purchasing', icon: iconSvg('cart') },
+  { id: 'budget', label: 'Budget', icon: iconSvg('wallet') },
+  { id: 'safety', label: 'Safety & Permits', icon: iconSvg('shield') },
+  { id: 'approvals', label: 'Approvals', icon: iconSvg('checks') },
+  { id: 'reports', label: 'Reports', icon: iconSvg('chart') },
+  { id: 'settings', label: 'Settings', icon: iconSvg('settings') },
 ] as const;
 
-export function eventSidebarSection(view: string): typeof EVENT_SIDEBAR_VIEWS[number] {
-  if (view === 'notifications') return 'approvals';
-  if (view === 'feedback' || view === 'reports') return 'reports';
-  if (view === 'department-budget' || view === 'all' || view === 'proposals' || view === 'calendar' ||
-      EVENT_WORKSPACE_GROUPS.some(group => group.views.some(item => item === view))) return 'all';
-  if (view === 'requests' || view === 'approvals' || view === 'settings') return view;
-  return 'dashboard';
+export type EventPage = typeof EVENT_SIDEBAR_VIEWS[number]['id'];
+
+/** Older addresses and the page that now holds what they showed. */
+export const EVENT_OLD_VIEWS: Record<string, EventPage> = {
+  proposals: 'requests', calendar: 'all', planning: 'workspace', tasks: 'workspace', logistics: 'workspace', resources: 'workspace', documents: 'workspace',
+  attendees: 'registrations', procurement: 'vendors', expenses: 'budget', 'department-budget': 'budget', sponsorships: 'budget', risk: 'safety', permits: 'safety',
+  feedback: 'reports', notifications: 'approvals',
+};
+
+export function eventSidebarSection(view: string): 'dashboard' | EventPage {
+  const page = EVENT_OLD_VIEWS[view] || view;
+  return EVENT_SIDEBAR_VIEWS.find(item => item.id === page)?.id ?? 'dashboard';
 }

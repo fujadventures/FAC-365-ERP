@@ -66,7 +66,11 @@ export const tableCss = `
 
 /** Cards, Board, Calendar, Timeline and Heatmap views behind the design's view switch. */
 export const viewCss = `
-.k6{align-content:center}
+.wfs li:nth-last-child(n+7),.wfs li:nth-last-child(n+7)~li{min-width:0}
+.k6{align-content:center;column-gap:8px}
+.k6 .k6l{padding-right:6px;-webkit-line-clamp:3}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+input:disabled,select:disabled,textarea:disabled{background:#F5F3EE;color:var(--mute);cursor:not-allowed}
 .k6 .k6v.long{font-size:16px;line-height:1.55}
 .k6 .yoy{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pv-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}

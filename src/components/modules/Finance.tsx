@@ -1424,7 +1424,7 @@ export default function Finance() {
           )}
           {view === 'event-finance' && (typeof window !== 'undefined' && window.location.search.includes('legacy')
             ? <EventFinance />
-            : <FinanceEventFinanceV2 onOpenLegacy={() => { window.location.href = viewHref('event-finance') + '?legacy'; }} />)}
+            : <FinanceEventFinanceV2 onOpenLegacy={id => { window.location.href = `${viewHref('event-finance')}?legacy&event=${encodeURIComponent(id)}`; }} />)}
           {/* Project budgets are prepared here as well as in the project: the
               same engine, seen from the side that holds the money. */}
           {view === 'project-budgets' && <ProjectFinanceQueue />}

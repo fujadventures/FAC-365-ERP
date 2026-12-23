@@ -28,6 +28,10 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  // The event chain names the Marketing Manager as a signer, so that one seat
  // reaches the event service without owning the Event workspace.
  if(/^\/api\/events(?:\/|$)/.test(route)&&isMarketingManager(user))return null;
+ // Any department may propose an event and Finance signs its money; these
+ // registers check the person and the row themselves.
+ if(['/api/events/pages','/api/events/requests','/api/events/notes'].includes(route))return null;
+ if(['/api/events/purchases','/api/events/budget'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
  const rules:[RegExp,string[]][]=[
   [/^\/api\/(?:finance|ar|ap|bank|accounting|vat)(?:\/|$)/,['Finance','Accounting','Procurement']],
   [/^\/api\/(?:assets|fixed-assets)(?:\/|$)/,['Assets','Asset Management','Maintenance','Finance','Accounting']],

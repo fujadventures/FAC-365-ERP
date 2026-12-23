@@ -2262,6 +2262,15 @@ export function ensureEventsSchema(db: SqlJsDatabase) {
     `CREATE TABLE IF NOT EXISTS event_settings (
       id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
     );`,
+    `CREATE TABLE IF NOT EXISTS event_records (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_event_records_kind ON event_records(kind);`,
+    `CREATE TABLE IF NOT EXISTS event_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_event_files_record ON event_files(recordId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] Events DDL failed:', e); }
@@ -2332,6 +2341,11 @@ export function ensureEventsSchema(db: SqlJsDatabase) {
   /* One supplier invoice is often several pages, and a purchase has quotation,
      comparison and delivery notes with it. */
   addColumnIfMissing(db, 'event_finance_bills', 'attachments', `TEXT NOT NULL DEFAULT '[]'`);
+  /* Fields the design's pages keep beside the original columns. */
+  for (const table of ['events', 'event_tasks', 'event_requests', 'event_attendees', 'event_run_sheets', 'event_milestones', 'venues', 'venue_bookings',
+    'event_vendors', 'event_sponsors', 'event_sponsorships', 'event_permits', 'event_risks', 'event_incidents', 'event_feedback', 'event_evaluations']) {
+    addColumnIfMissing(db, table, 'data', 'TEXT');
+  }
 }
 
 

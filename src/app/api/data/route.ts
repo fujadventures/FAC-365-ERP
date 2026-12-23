@@ -11,7 +11,7 @@ import { budgetCodec } from '@/lib/finance-datasets';
 import { budgetPlanWrite, isBudgetPlanRow } from '@/lib/budget-plan';
 import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import {
-  stripSecretColumns, MARKETING_READ_ONLY, tableAccessDenial, BRIDGE_TABLES,
+  stripSecretColumns, EVENT_DATA_TABLES, MARKETING_READ_ONLY, tableAccessDenial, BRIDGE_TABLES,
 } from '@/lib/table-access';
 import { payrollProjection, adoptedPayrollIds } from '@/lib/hr-payroll-store';
 import { saveHrRecord, withHrVersions } from '@/lib/hr-record-store';
@@ -101,49 +101,10 @@ export async function POST(req: NextRequest) {
        so an event cannot have a budget line here and an allocation there. */
     if(table==='event_budgets'||table==='event_expenses')return NextResponse.json({error:'Event money is recorded through Event Finance - the allocation, LPO, advance and invoice flow. This register is history only.'},{status:409});
     if (MARKETING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Marketing page.' }, { status: 409 });
+    if (EVENT_DATA_TABLES.includes(table)) return NextResponse.json({ error: 'Change this record on its Events page.' }, { status: 409 });
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
     const list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
-    if (table === 'events' || table === 'event_requests' || table === 'event_approvals' || table === 'event_audit_log') {
-      const db = await getDb();
-      for (const row of list) {
-        if (!row?.id) return NextResponse.json({ error: 'Missing event record ID.' }, { status: 400 });
-        const current = queryById(db, table, String(row.id));
-        if (table === 'events' && Number(row.softDeleted) && db.exec(
-          'SELECT 1 FROM event_finance_allocations WHERE eventId = ? LIMIT 1', [String(row.id)]
-        ).length) return NextResponse.json({ error: 'An event with a Finance allocation must be retained.' }, { status: 409 });
-        if (table === 'events' && row.approvalStatus !== undefined && row.approvalStatus !== current?.approvalStatus &&
-            !['Pending Review', 'Not Submitted'].includes(String(row.approvalStatus))) {
-          return NextResponse.json({ error: 'Event approvals must use the existing approval workflow.' }, { status: 409 });
-        }
-        if (table === 'event_requests' &&
-            ((row.status !== undefined && row.status !== current?.status && !['Submitted', 'Under Review'].includes(String(row.status))) ||
-             (current && ['Approved', 'Rejected', 'Converted'].includes(String(current.status)) && row.status !== current.status) ||
-             ['decision', 'convertedEventId'].some(key => String(row[key] ?? current?.[key] ?? '') !== String(current?.[key] || '')))) {
-          return NextResponse.json({ error: 'Use the request approval and conversion actions.' }, { status: 409 });
-        }
-        if (table === 'event_approvals' && (current || row.decision !== 'Pending')) {
-          return NextResponse.json({ error: 'Use the existing approval workflow.' }, { status: 409 });
-        }
-        if (table === 'event_audit_log' && (current || row.entity === 'event_finance')) {
-          return NextResponse.json({ error: 'Audit records are append-only.' }, { status: 409 });
-        }
-      }
-      let saved = 0;
-      db.run('BEGIN');
-      try {
-        for (const row of list) {
-          if (!upsert(db, table, row)) throw new Error('Event record write failed');
-          saved++;
-        }
-        db.run('COMMIT');
-      } catch {
-        db.run('ROLLBACK');
-        return NextResponse.json({ error: 'The event record could not be saved.' }, { status: 500 });
-      }
-      if (saved) { saveDb(); bumpDataStamp(table); }
-      return NextResponse.json({ success: saved > 0, saved });
-    }
     if (['it_requests', 'it_change_requests', 'tickets'].includes(table)) {
       const db = await getDb();
       for (const row of list) {
@@ -391,6 +352,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Event money is recorded through Event Finance. This history register cannot be deleted.' }, { status: 409 });
   }
   if (MARKETING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Marketing page.' }, { status: 409 });
+  if (EVENT_DATA_TABLES.includes(table)) return NextResponse.json({ error: 'Change this record on its Events page.' }, { status: 409 });
   const deleteDenial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'delete')
     || (HR_TABLES.includes(table)
       ? hrTableDenial(await resolveHrScope({ ...auth.user, username: auth.username }), table, 'delete')

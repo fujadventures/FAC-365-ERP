@@ -9,7 +9,7 @@ import { apiJson } from '@/lib/api-client';
 /* Finance · Event Finance — approved design (03-Finance--event-finance.html). Real event finance data. */
 
 interface EventRow {
-  id: string; title: string; coordinator?: string; date?: string; status?: string;
+  id: string; eventNo?: string; title: string; coordinator?: string; date?: string; status?: string;
   totals?: { budget?: number; spent?: number; income?: number; committed?: number; balance?: number };
   approvalStatus?: string; approvalStage?: string; operationalStatus?: string;
   allocationStatus?: string; closed?: boolean;
@@ -20,7 +20,8 @@ const money = (n: number) => `AED ${Number(n || 0).toLocaleString('en-AE', { min
 
 function stageOf(e: EventRow): string {
   if (e.closed) return 'Closed';
-  if (e.settlement && !e.settlement.closed) return 'Settlement';
+  // The route sends a settlement for every event; it only starts once the event is over.
+  if (/complete/i.test(`${e.operationalStatus || ''} ${e.status || ''}`)) return 'Settlement';
   if (e.allocationStatus === 'Approved') return 'Spending';
   if (e.allocationStatus === 'Pending') return 'Budget release';
   if (e.approvalStage === 'Finance Review' || e.approvalStatus === 'Pending') return 'Budget review';
@@ -61,14 +62,14 @@ export default function FinanceEventFinanceV2({ onOpenLegacy }: { onOpenLegacy?:
     crumb: 'Event Finance',
     home: { label: 'Finance', href: '/finance' },
     icon: 'cal',
-    idOf: r => r.id,
+    idOf: r => r.id, detailRef: r => r.eventNo || r.id,
     detailTitle: r => r.title || r.id,
     statusOf: r => r._stage,
     statusTone: STATUS_TONE,
-    searchText: r => [r.id, r.title, r.coordinator, r.date, r._stage].join(' '),
+    searchText: r => [r.id, r.eventNo, r.title, r.coordinator, r.date, r._stage].join(' '),
     emptyText: 'No event finance records yet',
     columns: [
-      { key: 'event', label: 'Event', kind: 'ref', value: r => r.id },
+      { key: 'event', label: 'Event', kind: 'ref', value: r => r.eventNo || r.id },
       { key: 'name', label: 'Name', value: r => r.title || '—' },
       { key: 'date', label: 'Date', kind: 'date', value: r => r.date || '—' },
       { key: 'budget', label: 'Budget', kind: 'money', value: r => money(Number(r.totals?.budget || 0)) },

@@ -104,7 +104,7 @@ function downloadName(value: string): string {
 }
 
 function eventHeader(event: Record<string, unknown>) {
-  return { id: event.id, title: event.title, coordinator: event.eventManager || event.owner,
+  return { id: event.id, eventNo: event.eventNo || '', title: event.title, coordinator: event.eventManager || event.owner,
     date: event.startDate, status: event.status };
 }
 

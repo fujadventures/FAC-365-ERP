@@ -72,30 +72,16 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'events', label: 'Event Management', labelAr: 'إدارة الفعاليات', icon: S.mkt, color: '#7A3B13', group: 'main', children: [
     { id: 'events-dashboard', label: 'Events Dashboard', labelAr: 'لوحة الفعاليات', icon: S.mkt, group: 'main' },
     { id: 'events-all', label: 'All Events', labelAr: 'جميع الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-proposals', label: 'Event Proposals', labelAr: 'مقترحات الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-requests', label: 'Event Requests', labelAr: 'طلبات الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-calendar', label: 'Event Calendar', labelAr: 'تقويم الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-planning', label: 'Event Planning', labelAr: 'تخطيط الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-attendees', label: 'Attendees & Registrations', labelAr: 'الحضور والتسجيل', icon: S.mkt, group: 'main' },
-    { id: 'events-venues', label: 'Venues & Locations', labelAr: 'الأماكن والمواقع', icon: S.mkt, group: 'main' },
-    { id: 'events-vendors', label: 'Event Vendors', labelAr: 'موردو الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-tasks', label: 'Tasks & Run Sheets', labelAr: 'المهام وجداول التشغيل', icon: S.mkt, group: 'main' },
-    { id: 'events-resources', label: 'Resources & Equipment', labelAr: 'الموارد والمعدات', icon: S.mkt, group: 'main' },
-    { id: 'events-logistics', label: 'Logistics', labelAr: 'الخدمات اللوجستية', icon: S.mkt, group: 'main' },
-    { id: 'events-budget', label: 'Event Budget', labelAr: 'ميزانية الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-expenses', label: 'Event Expenses', labelAr: 'مصاريف الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-procurement', label: 'Event Procurement', labelAr: 'مشتريات الفعاليات', icon: S.mkt, group: 'main' },
-    { id: 'events-sponsorships', label: 'Sponsorships', labelAr: 'الرعايات', icon: S.mkt, group: 'main' },
-    { id: 'events-risk', label: 'Risk Register', labelAr: 'سجل المخاطر', icon: S.mkt, group: 'main' },
-    { id: 'events-safety', label: 'Safety & Incidents', labelAr: 'السلامة والحوادث', icon: S.mkt, group: 'main' },
-    { id: 'events-permits', label: 'Permits & Licences', labelAr: 'التصاريح والتراخيص', icon: S.mkt, group: 'main' },
-    { id: 'events-documents', label: 'Documents & Contracts', labelAr: 'المستندات والعقود', icon: S.mkt, group: 'main' },
-    { id: 'events-feedback', label: 'Feedback & Evaluation', labelAr: 'التقييم والملاحظات', icon: S.mkt, group: 'main' },
+    { id: 'events-workspace', label: 'Event Workspace', labelAr: 'مساحة عمل الفعالية', icon: S.mkt, group: 'main' },
+    { id: 'events-requests', label: 'Requests', labelAr: 'الطلبات', icon: S.mkt, group: 'main' },
+    { id: 'events-registrations', label: 'Registrations', labelAr: 'التسجيل', icon: S.mkt, group: 'main' },
+    { id: 'events-venues', label: 'Venues', labelAr: 'الأماكن', icon: S.mkt, group: 'main' },
+    { id: 'events-vendors', label: 'Vendors & Purchasing', labelAr: 'الموردون والمشتريات', icon: S.mkt, group: 'main' },
+    { id: 'events-budget', label: 'Budget', labelAr: 'الميزانية', icon: S.mkt, group: 'main' },
+    { id: 'events-safety', label: 'Safety & Permits', labelAr: 'السلامة والتصاريح', icon: S.mkt, group: 'main' },
     { id: 'events-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.mkt, group: 'main' },
-    { id: 'events-notifications', label: 'Notifications', labelAr: 'الإشعارات', icon: S.mkt, group: 'main' },
-    { id: 'events-reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.mkt, group: 'main' },
+    { id: 'events-reports', label: 'Reports', labelAr: 'التقارير', icon: S.mkt, group: 'main' },
     { id: 'events-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.mkt, group: 'main' },
-    { id: 'events-department-budget', label: 'Department Budget', labelAr: 'ميزانية الإدارة', icon: S.mkt, group: 'main' },
   ] },
   { id: 'it', label: 'IT & System Admin', labelAr: 'تقنية المعلومات', icon: S.it, color: '#282313', group: 'main', children: [
     { id: 'it-dashboard', label: 'Dashboard', labelAr: 'لوحة المعلومات', icon: S.it, group: 'main' },
@@ -246,6 +232,7 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 const EMPLOYEE_BASE_MODULES = [
   'dashboard', 'requests', 'employee-strategy', 'kpi',
   'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
+  'events-requests', // Every department may propose an event.
 ];
 
 /** Personal workspace plus the user's own department screen. */
@@ -274,7 +261,7 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // organisation dashboard or another department's screens.
   const financeManager = role === 'Manager' && dept === 'Finance';
   const modules = financeManager
-    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', 'approvals-inbox']
+    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', 'approvals-inbox', 'events-requests']
     : getDepartmentModules(dept);
   const hasDepartmentModule = modules.some(id => id !== 'dashboard' && !EMPLOYEE_BASE_MODULES.includes(id));
   if (!financeManager && hasDepartmentModule) {
@@ -287,6 +274,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   if (!modules.includes('projects-budget') && ['Finance', 'Accounting'].includes(dept)) modules.push('projects-budget');
   // Finance signs the larger campaigns and new Marketing money without owning Marketing.
   if (!modules.includes('marketing-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('marketing-approvals');
+  // Event budgets, purchases and cash advances pass through Finance as well.
+  if (!modules.includes('events-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('events-approvals');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval

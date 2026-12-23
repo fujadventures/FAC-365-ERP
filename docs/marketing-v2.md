@@ -1,6 +1,6 @@
 # Marketing department (V2)
 
-Date: 2026-12-22 · Branch: pc-backup · Status: **built and tested on a copy database, not deployed**
+Date: 2026-12-22 · Branch: pc-backup · Status: **live on 3404 since 2026-12-22** (backup `data/backups/pre-deploy-2026-12-22b`)
 
 Designs: `docs/design/09-Marketing/`. All 12 inner pages run on `PageV2` (Settings has its own form layout).
 Pages live in `src/components/modules/marketing/*V2.tsx`; what they share is in `useMarketing.tsx`.
