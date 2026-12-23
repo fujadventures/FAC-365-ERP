@@ -34,6 +34,7 @@ const VIEW_HREFS: Record<AssetView, string> = {
 
 /** Old URLs that must land on a new page. */
 const VIEW_REDIRECTS: Record<string, AssetView> = {
+  '/adventure': 'assets',
   '/assets/adventure': 'assets',
   '/assets/adv-equip': 'assets',
   '/assets/history': 'assets',

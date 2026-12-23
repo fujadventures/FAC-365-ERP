@@ -13,6 +13,7 @@ import { num } from '@/lib/marketing-rules';
 import { eventRecords } from '@/lib/events-server';
 import { DESTINATION_SEATS, destRecords } from '@/lib/destination-server';
 import { FINANCE, HEAD, SUPERVISOR, WAITING } from '@/lib/destination-rules';
+import { approvalRows, isAssetsManager } from '@/lib/asset-server';
 import type { Project } from '@/types';
 import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -184,6 +185,16 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
     waits(HEAD, 'Reopen site', open('reopen'), r => site(r, r.reason));
     waits(HEAD, 'Order', open('order'), r => site(r, `${r.quantity} ${r.item}`), r => num(r.cost));
     for (const seat of Object.keys(DESTINATION_SEATS)) waits(seat, 'Budget change', open('budget-change').filter(r => r.waitingFor === seat), r => String(r.line), r => num(r.amount));
+  }
+
+  /* Assets: the requester's line manager first, then the Assets manager. */
+  const assetsManager = isAssetsManager(actor);
+  for (const record of approvalRows(db)) {
+    if (record.status !== 'Waiting') continue;
+    if (record.stage === 'Supervisor' ? normalizeAccess(record.currentApprover) !== normalizeAccess(actor.username) : !assetsManager) continue;
+    const item = row('Assets', `Asset ${String(record.type).toLowerCase()}`, record, '/assets/approvals', { title: short(record.title), amount: num(record.transactionValue) || undefined, status: `Awaiting ${record.stage}`, by: short(record.createdBy), at: short(record.createdAt) });
+    item.preparedByMe = [record.createdBy, record.askedBy, record.empName].some(who => who && [actor.username, actor.name].some(me => normalizeAccess(me) === normalizeAccess(who)));
+    items.push(item);
   }
 
   /* Event money: the ceiling awaits the General Manager, advances move through

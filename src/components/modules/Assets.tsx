@@ -1,73 +1,37 @@
 'use client';
 
-/* Assets entry point. The department is eleven pages (Phase 2); each one lives
-   in its own file under ./assets. The default route now renders the approved
-   design exactly (shadow root); the editable screens stay reachable with
-   ?legacy=1. Old URLs are redirected to the page that replaced them, and the
-   Adventure door keeps the original workspace. */
+/* Assets: the dashboard and the ten approved inner pages. Old addresses are
+   sent to the page that replaced them. */
 
-import { useEffect, useSyncExternalStore } from 'react';
-import { useERP } from '@/context/ERPContext';
-import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
-import { assetRedirectForPath, assetViewFromPath } from '@/data/asset-navigation';
-import AllAssetsPage from './assets/AllAssetsPage';
-import ApprovalsPage from './assets/ApprovalsPage';
-import AssetsDashboardPage from './assets/DashboardPage';
-import DisposalPage from './assets/DisposalPage';
-import InspectionsPage from './assets/InspectionsPage';
-import MaintenancePage from './assets/MaintenancePage';
-import ReportsPage from './assets/ReportsPage';
-import RequestsPage from './assets/RequestsPage';
-import StockCountPage from './assets/StockCountPage';
-import WarrantiesPage from './assets/WarrantiesPage';
-import WorkOrdersPage from './assets/WorkOrdersPage';
-import AssetsLegacy from './assets/legacy/AssetsLegacy';
-import AssetsLiveProto from '@/components/proto/AssetsLiveProto';
+import { useEffect, useSyncExternalStore, type ComponentType } from 'react';
 import DeptHome from '@/components/ui/DeptHome';
-import * as pRegister from '@/components/proto/generated/assets-register';
-import * as pRequests from '@/components/proto/generated/assets-requests';
-import * as pWorkOrders from '@/components/proto/generated/assets-work-orders';
-import * as pMaintenance from '@/components/proto/generated/assets-maintenance';
-import * as pInspections from '@/components/proto/generated/assets-inspections';
-import * as pWarranties from '@/components/proto/generated/assets-warranties';
-import * as pStockCount from '@/components/proto/generated/assets-stock-count';
-import * as pDisposal from '@/components/proto/generated/assets-disposal';
-import * as pApprovals from '@/components/proto/generated/assets-approvals';
-import * as pReports from '@/components/proto/generated/assets-reports';
+import { assetRedirectForPath, assetViewFromPath, type AssetView } from '@/data/asset-navigation';
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
+import ApprovalsV2 from './assets/ApprovalsV2';
+import DisposalV2 from './assets/DisposalV2';
+import InspectionsV2 from './assets/InspectionsV2';
+import MaintenanceV2 from './assets/MaintenanceV2';
+import RegisterV2 from './assets/RegisterV2';
+import ReportsV2 from './assets/ReportsV2';
+import RequestsV2 from './assets/RequestsV2';
+import StockCountV2 from './assets/StockCountV2';
+import WarrantiesV2 from './assets/WarrantiesV2';
+import WorkOrdersV2 from './assets/WorkOrdersV2';
 
+const PAGES: Record<Exclude<AssetView, 'dashboard'>, ComponentType> = {
+  assets: RegisterV2, requests: RequestsV2, 'work-orders': WorkOrdersV2, maintenance: MaintenanceV2, inspections: InspectionsV2,
+  warranties: WarrantiesV2, 'stock-count': StockCountV2, disposal: DisposalV2, approvals: ApprovalsV2, reports: ReportsV2,
+};
 const getPath = () => window.location.pathname;
 
 export default function Assets() {
-  const { activeModule } = useERP();
   const pathname = useSyncExternalStore(subscribeToNavigation, getPath, () => '/assets');
   const redirect = assetRedirectForPath(pathname);
-
-  useEffect(() => {
-    if (redirect) navigateTo(redirect, true);
-  }, [redirect]);
-
+  useEffect(() => { if (redirect) navigateTo(redirect, true); }, [redirect]);
   if (redirect) return null;
-  if (activeModule === 'adventure' || pathname === '/adventure' || pathname.startsWith('/adventure/')) {
-    return <AssetsLegacy />;
-  }
 
-  const legacy = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1';
-  const page = (mod: { css: string; html: string }, label: string, view: string, fallback: React.ReactNode) =>
-    legacy ? fallback : <AssetsLiveProto view={view} css={mod.css} html={mod.html} label={label} />;
-
-  switch (assetViewFromPath(pathname)) {
-    // Dashboard: the shared department design (Home look, 19 Dec 2026); ?legacy=1 keeps the old page.
-    case 'dashboard': return legacy ? <AssetsDashboardPage /> : <DeptHome id="assets" />;
-    case 'assets': return page(pRegister, 'All Assets', 'register', <AllAssetsPage />);
-    case 'requests': return page(pRequests, 'Asset Requests', 'requests', <RequestsPage />);
-    case 'work-orders': return page(pWorkOrders, 'Work Orders', 'work-orders', <WorkOrdersPage />);
-    case 'maintenance': return page(pMaintenance, 'Maintenance', 'maintenance', <MaintenancePage />);
-    case 'inspections': return page(pInspections, 'Inspections', 'inspections', <InspectionsPage />);
-    case 'warranties': return page(pWarranties, 'Warranties', 'warranties', <WarrantiesPage />);
-    case 'stock-count': return page(pStockCount, 'Stock Count', 'stock-count', <StockCountPage />);
-    case 'disposal': return page(pDisposal, 'Disposal', 'disposal', <DisposalPage />);
-    case 'approvals': return page(pApprovals, 'Asset Approvals', 'approvals', <ApprovalsPage />);
-    case 'reports': return page(pReports, 'Asset Reports', 'reports', <ReportsPage />);
-    default: return legacy ? <AssetsDashboardPage /> : <DeptHome id="assets" />;
-  }
+  const view = assetViewFromPath(pathname);
+  if (view === 'dashboard') return <DeptHome id="assets" />;
+  const Page = PAGES[view];
+  return <div className="module-content"><Page /></div>;
 }

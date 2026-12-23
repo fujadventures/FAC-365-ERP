@@ -3135,6 +3135,29 @@ export function ensureAssetWorkflowSchema(db: SqlJsDatabase) {
     try { db.run(sql); } catch (e) { console.error('[db] asset operations DDL failed:', e); }
   }
 
+  /* Assets V2 (2026-12-23): files, small JSON records, and the extra fields of each register. */
+  const v2Ddl = [
+    `CREATE TABLE IF NOT EXISTS asset_records (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL, createdAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_arec_kind ON asset_records(kind);`,
+    `CREATE TABLE IF NOT EXISTS asset_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT, size INTEGER,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_afile_record ON asset_files(recordId);`,
+  ];
+  for (const sql of v2Ddl) {
+    try { db.run(sql); } catch (e) { console.error('[db] assets V2 DDL failed:', e); }
+  }
+  for (const table of ['assets', 'work_orders', 'asset_inspections', 'asset_disposals', 'warranties', 'service_contracts',
+    'warranty_claims', 'maintenance_plans', 'asset_stock_counts', 'asset_stock_count_lines', 'asset_kits', 'asset_report_schedules', 'inspection_templates']) {
+    addColumnIfMissing(db, table, 'data', 'TEXT');
+  }
+  for (const [column, type] of [['lastDone', 'TEXT'], ['lastMeter', 'REAL'], ['openWorkOrderId', 'TEXT']]) {
+    addColumnIfMissing(db, 'maintenance_plan_assets', column, type);
+  }
+
   // Multi-company support (additive): companyId on the financial register so
   // one database can hold per-company registers, searched and reported
   // independently. Transaction rows already carry companyId.

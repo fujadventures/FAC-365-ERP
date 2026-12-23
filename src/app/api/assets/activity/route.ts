@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, queryAll, saveDb, upsert } from '@/lib/db';
-import { newId, nowIso, str } from '@/lib/finance-store';
-import { authenticateRequest, assetActor, assetError } from '@/lib/asset-api';
-import { writeAssetAudit } from '@/lib/asset-ops';
+import { getDb, queryAll } from '@/lib/db';
+import { str } from '@/lib/finance-store';
+import { authenticateRequest, closedWrite } from '@/lib/asset-api';
 
 /**
  * GET /api/assets/activity?entity=asset|request|work-order&id=…
@@ -39,34 +38,4 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** POST /api/assets/activity — post a comment on an asset, request or work order. */
-export async function POST(req: NextRequest) {
-  const guard = await authenticateRequest(req, true);
-  if (guard.error) return guard.error;
-  const actor = assetActor(guard.auth);
-  try {
-    const body = await req.json() as Record<string, unknown>;
-    const entity = String(body.entity || 'asset');
-    const id = String(body.id || '');
-    const text = String(body.text || '').trim();
-    if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 });
-    if (!text) return NextResponse.json({ error: 'Write a comment first.' }, { status: 400 });
-    const db = await getDb();
-    const comment = {
-      id: newId('ACM'),
-      entity,
-      entityId: id,
-      author: actor.name || actor.username || '',
-      text,
-      createdAt: nowIso(),
-    };
-    if (!upsert(db, 'asset_comments', comment)) throw new Error('Comment save failed.');
-    writeAssetAudit(db, {
-      entity: auditEntity(entity), entityId: id, action: 'Comment added', actor,
-    });
-    saveDb();
-    return NextResponse.json({ success: true, comment }, { status: 201 });
-  } catch (error) {
-    return assetError(error);
-  }
-}
+export const POST = closedWrite;

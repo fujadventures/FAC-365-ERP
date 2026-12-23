@@ -1,3 +1,4 @@
+import { APPROVAL_TYPES } from '@/lib/asset-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getDb, saveDb, queryAll, upsert } from '@/lib/db';
@@ -122,7 +123,7 @@ export async function scanAlerts(db: Awaited<ReturnType<typeof getDb>>): Promise
 
   // Approval SLA breaches
   const closed = new Set(['approved', 'executed', 'completed', 'rejected', 'cancelled', 'draft', 'returned']);
-  for (const t of rows<Record<string, unknown>>(db, 'asset_transactions')) {
+  for (const t of rows<Record<string, unknown>>(db, 'asset_transactions').filter(t => !(APPROVAL_TYPES as readonly string[]).includes(String(t.type || '')))) {
     if (closed.has(str(t.stage))) continue;
     const due = str(t.slaDueDate);
     if (due && daysUntil(due) < 0) {

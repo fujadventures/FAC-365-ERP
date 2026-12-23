@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, saveDb, queryAll, queryById, upsert } from '@/lib/db';
-import { newId, nowIso, num, str } from '@/lib/finance-store';
-import { authenticateRequest, assetActor, assetError } from '@/lib/asset-api';
+import { getDb, saveDb, queryAll, queryById } from '@/lib/db';
+import { nowIso, num, str } from '@/lib/finance-store';
+import { authenticateRequest, assetActor, assetError, assetWriter, moved } from '@/lib/asset-api';
+import { isGone, issueBlocks, itemsOut } from '@/lib/asset-rules';
+import { dubaiToday, tableRows } from '@/lib/marketing-server';
 import {
-  saveAsset, setAssetStatus, quarantineAsset, scanAsset, printTags, patchAsset, kpiSnapshot,
+  saveAsset, setAssetStatus, quarantineAsset, patchAsset, kpiSnapshot,
   createWorkOrder, isLifeSafety, usageLimitReached, writeAssetHistory,
 } from '@/lib/asset-ops';
 
@@ -40,12 +42,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items: list, total: list.length, kpis: kpiSnapshot(db) });
 }
 
-/**
- * POST /api/assets/ops — create/edit asset, change status, quarantine, scan,
- * print tags or record a meter reading. Every mutation is audited.
- */
+/** POST /api/assets/ops — what the IT devices page does to the shared register. Every change is audited. */
 export async function POST(req: NextRequest) {
-  const guard = await authenticateRequest(req, true);
+  const guard = await assetWriter(req);
   if (guard.error) return guard.error;
   const actor = assetActor(guard.auth);
   try {
@@ -53,30 +52,26 @@ export async function POST(req: NextRequest) {
     const db = await getDb();
     const action = String(body.action || 'save');
     let result: unknown;
-    if (action === 'save' || action === 'create' || action === 'edit') {
-      result = saveAsset(db, (body.asset as Record<string, unknown>) || body, actor);
+    // IT adds and hands out its devices here; every other change belongs to the Assets pages.
+    if (!['create', 'handover', 'return', 'repair', 'status'].includes(action)) return moved();
+    if (action !== 'create') {
+      const asset = queryById(db, 'assets', String(body.id));
+      if (!asset) throw new Error('Asset not found.');
+      if (isGone(asset)) return NextResponse.json({ error: 'This asset has left the register.' }, { status: 409 });
+      if (tableRows(db, 'asset_requests').some(request => itemsOut(request).some(item => item.assetId === asset.id))) return NextResponse.json({ error: 'This asset is out on a request. Take it back on the Assets Requests page first.' }, { status: 409 });
+      if (action === 'status' && !['Lost', 'Retired'].includes(String(body.status))) return moved();
+      if (action === 'handover') {
+        const why = issueBlocks({ ...asset, status: str(asset.status) === 'Issued' ? 'Active' : asset.status }, dubaiToday());
+        if (why.length) return NextResponse.json({ error: why.join(' ') }, { status: 409 });
+      }
+    }
+    if (action === 'create') {
+      const asset = { ...((body.asset as Record<string, unknown>) || body) };
+      if (!str(asset.name)) throw new Error('Enter the asset name.');
+      if (asset.id && queryById(db, 'assets', String(asset.id))) return moved();
+      result = saveAsset(db, { ...asset, assetTag: str(asset.assetTag) || null, assignedTo: str(asset.custodian) || null }, actor);
     } else if (action === 'status') {
       result = setAssetStatus(db, String(body.id), String(body.status), actor, body.reason ? String(body.reason) : undefined);
-    } else if (action === 'quarantine') {
-      result = quarantineAsset(db, String(body.id), String(body.reason || 'Quarantined'), actor);
-    } else if (action === 'scan') {
-      result = scanAsset(db, String(body.id), actor);
-    } else if (action === 'print-tags') {
-      result = printTags(db, Array.isArray(body.assetIds) ? (body.assetIds as unknown[]).map(String) : [], actor);
-    } else if (action === 'meter') {
-      const asset = queryAll(db, 'assets').find(a => str(a.id) === String(body.id));
-      if (!asset) throw new Error('Asset not found.');
-      const meterType = String(body.meterType || 'uses');
-      const value = num(body.value);
-      upsert(db, 'asset_meter_readings', {
-        id: newId('AMR'), assetId: String(body.id), type: meterType, value,
-        date: String(body.date || new Date().toISOString().slice(0, 10)),
-        byPerson: actor.username, notes: String(body.notes || ''),
-      });
-      result = patchAsset(db, String(body.id), {
-        meterType, meterValue: value,
-        ...(meterType === 'uses' ? { usageCount: value } : {}),
-      }, actor, 'Meter reading');
     } else if (action === 'handover') {
       const asset = queryById(db, 'assets', String(body.id));
       if (!asset) throw new Error('Asset not found.');
@@ -84,6 +79,8 @@ export async function POST(req: NextRequest) {
       const next = patchAsset(db, String(body.id), {
         status: 'Issued',
         custodian: String(body.custodian || asset.custodian || ''),
+        assignedTo: String(body.custodian || asset.custodian || ''),
+        assignedEmp: str(queryAll(db, 'employees').find(person => str(person.name) === String(body.custodian || ''))?.id) || null,
         location: body.location !== undefined ? String(body.location) : str(asset.location),
         usageCount: num(asset.usageCount) + 1,
         lastScannedAt: nowIso(),
@@ -102,8 +99,8 @@ export async function POST(req: NextRequest) {
       const condition = String(body.condition || 'Good');
       const damaged = /damaged|poor|fail/i.test(condition);
       patchAsset(db, String(body.id), {
-        status: damaged ? 'Under repair' : 'In service',
-        custodian: '',
+        status: damaged ? 'Under repair' : 'Active',
+        custodian: null, assignedTo: null, assignedEmp: null,
         lastScannedAt: nowIso(),
       }, actor, 'Returned');
       writeAssetHistory(db, {
@@ -130,10 +127,6 @@ export async function POST(req: NextRequest) {
         details: String(body.reason || ''),
       });
       result = queryById(db, 'assets', String(body.id));
-    } else if (action === 'files') {
-      result = patchAsset(db, String(body.id), {
-        files: JSON.stringify(Array.isArray(body.files) ? body.files : []),
-      }, actor, 'Documents updated');
     } else {
       return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
     }

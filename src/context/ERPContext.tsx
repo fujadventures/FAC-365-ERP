@@ -144,7 +144,7 @@ const DATA_BRIDGE: Record<string, { table: string; ls: string; readOnly?: boolea
   projectActivity: { table: 'project_activity', ls: 'prj_activity' },
   projectReviews: { table: 'project_reviews', ls: 'prj_reviews' },
   projectChangeRequests: { table: 'project_change_requests', ls: 'prj_change_requests' },
-  assets: { table: 'assets', ls: 'ast_assets' },
+  assets: { table: 'assets', ls: 'ast_assets', readOnly: true },
   courses: { table: 'courses', ls: 'trn_courses' },
   lpoData: { table: 'lpos', ls: 'fin_lpos_v2' },
   // NOTE: 'fin_budgets_v2' belongs to the Finance module's own FinanceBudget[]

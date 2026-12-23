@@ -872,3 +872,21 @@
   #app.fac-premium #sidebar.department-shell { width: 300px; min-width: 300px; }
   #app .topbar button[aria-label^="Open global search"] { width: 260px; }
 }
+
+/* On a phone the sidebar is a drawer over the page, so it takes no room beside it. */
+@media (max-width: 959px) {
+  #app .sidebar.department-shell,
+  #app.fac-premium #sidebar.department-shell { position: fixed; top: 0; bottom: 0; height: 100dvh; margin: 0; border-radius: 0 20px 20px 0; z-index: 999; }
+  #app #main,
+  #app.fac-premium #main { padding: 12px; }
+  #app #main .topbar,
+  #app.fac-premium #main .topbar { padding-inline-start: 50px; flex-wrap: wrap !important; height: auto !important; row-gap: 8px; overflow: visible !important; }
+  #app #main .topbar-spacer { flex: 1 1 0; }
+  #app #main .topbar-profile > div:last-child { display: none; }
+  #app #main .topbar .notif-panel { position: fixed !important; top: 64px !important; left: 12px !important; right: 12px !important; width: auto !important; max-width: 420px; margin: 0 auto !important; }
+  html body #app .sidebar-overlay:not(#__i1):not(#__i2) { border-radius: 0 !important; }
+  #app #main .topbar > * { flex-shrink: 0; }
+  #app #main .topbar button[aria-label^="Open global search"] { width: 44px !important; min-width: 44px !important; flex: none !important; padding-inline: 14px !important; overflow: hidden; }
+  #app #main .topbar button[aria-label^="Open global search"] > :not(svg) { display: none !important; }
+  html body #app #content .f360-proto-host:not(#__i1):not(#__i2) { margin-left: 0 !important; margin-right: 0 !important; }
+}

@@ -1,3 +1,4 @@
+import { APPROVAL_TYPES } from '@/lib/asset-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { getDb } from '@/lib/db';
@@ -300,7 +301,7 @@ const REPORTS: Record<string, ReportDef> = {
     title: 'Pending Approval Report',
     build: db => ({
       columns: ['ref', 'type', 'assetNo', 'assetName', 'transactionValue', 'stage', 'currentApprover', 'slaDueDate', 'createdBy', 'createdAt'],
-      rows: rows<Record<string, unknown>>(db, 'asset_transactions').filter(t =>
+      rows: rows<Record<string, unknown>>(db, 'asset_transactions').filter(t => !(APPROVAL_TYPES as readonly string[]).includes(String(t.type || ''))).filter(t =>
         !['completed', 'rejected', 'cancelled'].includes(fstr(t.stage))),
     }),
   },

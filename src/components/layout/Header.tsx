@@ -44,7 +44,7 @@ export function Header() {
         {notifOpen && (
           <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 99 }} onClick={() => setNotifOpen(false)} />
-            <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, width: 360, maxHeight: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, boxShadow: '0 8px 32px rgba(0,0,0,0.15)', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: 100 }}>
+            <div className="notif-panel" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, width: 360, maxHeight: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, boxShadow: '0 8px 32px rgba(0,0,0,0.15)', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: 100 }}>
               <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', fontWeight: 700, fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>Notifications</span>
                 {unreadCount > 0 && <span style={{ fontSize: 12, color: 'var(--text-sub)', cursor: 'pointer' }} onClick={() => { notifications.filter(n => n.user === currentUser?.username && !n.read).forEach(n => markNotifRead(n.id)); setNotifOpen(false); }}>Mark all read</span>}

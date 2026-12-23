@@ -1,7 +1,7 @@
 ﻿'use client';
 import './SidebarRail.css';
 import './SidebarPearl.css';
-import { useCoveringFor } from '@/hooks/useCoveringFor';
+import { useCoveringState } from '@/hooks/useCoveringFor';
 import {hasOrganizationAccess} from '@/lib/access-policy';
 import { readHiddenModules } from '@/lib/hidden-modules';
 
@@ -306,11 +306,11 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'assets-fault'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
-  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals'] },
+  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals', 'assets-approvals'] },
 ];
 
 const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
@@ -385,12 +385,12 @@ export function Sidebar() {
   }, []);
 
   const hiddenIds = useMemo(() => readHiddenModules(), [currentUser]);
-  const coveringFor = useCoveringFor(currentUser?.username);
+  const { list: coveringFor, doors: titleDoors } = useCoveringState(currentUser?.username);
 
   const allowedIds = useMemo(() => {
     if (!currentUser) return [];
     // Out of office (B4b): add the departments of the people being covered for.
-    const base = [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role))].flat())];
+    const base = [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), titleDoors.filter(id => id === 'assets') as ModuleId[]].flat())];
     // Finance managers are department-scoped (Finance only); the organisation
     // manager, Super Admin and admin keep company-wide navigation.
     const fullAccess = hasOrganizationAccess(currentUser);
@@ -399,7 +399,7 @@ export function Sidebar() {
       return [...new Set([...base, ...allIds])];
     }
     return base;
-  }, [currentUser, coveringFor]);
+  }, [currentUser, coveringFor, titleDoors]);
 
   const visible = (id: ModuleId) => allowedIds.includes(id) && !hiddenIds.includes(id);
   const canApprove = visible('approvals-inbox');
@@ -447,6 +447,8 @@ export function Sidebar() {
   if (visible('marketing-approvals') && !departmentLinks.some(link => link.id === 'marketing')) {
     toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
   }
+  if (!visible('assets')) toolLinks.push({ id: 'assets-fault', label: 'Report an Asset Fault', href: '/assets/report-fault', icon: '', children: [] });
+  if (!visible('assets') && titleDoors.includes('assets-approvals')) toolLinks.push({ id: 'assets-approvals', label: 'Asset Approvals', href: '/assets/approvals', icon: '', children: [] });
   if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });

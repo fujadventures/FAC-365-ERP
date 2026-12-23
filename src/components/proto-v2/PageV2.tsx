@@ -700,7 +700,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
         ) : (
           <>
           <div className="tw">
-            <table className={config.titleFirst ? (config.columns.length > 7 ? 't tf many' : 't tf') : 't'}>
+            <table className={`t${config.titleFirst ? ' tf' : ''}${config.titleFirst && config.columns.length > 7 ? ' many' : ''}${config.columns.length > 7 && config.columns.some(c => c.clamp) ? ' wide' : ''}`}>
               <thead>
                 <tr>
                   <th className="cb"><input type="checkbox" aria-label="Select every row on this page" checked={allOnPage} onChange={togglePage} /></th>
@@ -752,6 +752,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                         }
                         if (col.kind === 'ref') return <td key={col.key} className="ref">{cellText(col, row)}</td>;
                         if (col.kind === 'money' || col.kind === 'num') return <td key={col.key} className="r">{cellText(col, row)}</td>;
+                        if (col.clamp) return <td key={col.key}><span className="clamp2" title={cellText(col, row)}>{cellText(col, row)}</span></td>;
+                        if (col.kind === 'progress' && cellText(col, row) === '—') return <td key={col.key}>—</td>;
                         if (col.kind === 'progress') {
                           const n = Number(cellText(col, row).replace(/[^\d.]/g, '')) || 0;
                           return <td key={col.key}><span className="pgb"><i style={{ width: `${n}%` }} /></span><span className="pgv">{n}%</span></td>;
@@ -962,7 +964,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       return (
                         <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
                           <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                          {field.kind === 'select' && field.multiple ? (
+                          {field.render ? field.render({ id, value: values[field.name] ?? '', onChange: v => changeField(field.name, v), values }) : field.kind === 'select' && field.multiple ? (
                             <MultiSelect id={id} value={values[field.name]} options={field.options ?? []} onChange={v => changeField(field.name, v)} />
                           ) : field.kind === 'select' ? (
                             <select id={id} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)}>
@@ -1018,7 +1020,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   return (
                     <div key={field.name} className={`ff wide${bad ? ' bad' : ''}`}>
                       <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                      {field.kind === 'select' ? (
+                      {field.render ? field.render({ id, value: askVals[field.name] ?? '', onChange: v => setAskVals(now => ({ ...now, [field.name]: v })), values: askVals }) : field.kind === 'select' ? (
                         <select id={id} value={askVals[field.name] ?? ''} onChange={e => { const next = { ...askVals, [field.name]: e.target.value }; setAskVals({ ...next, ...asking.action.ask?.onValue?.(field.name, next) }); }}>
                           <option value="">Select…</option>
                           {fieldOptions(field, askVals).map(o => <option key={o} value={o}>{o}</option>)}

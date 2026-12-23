@@ -178,6 +178,12 @@ export const ASSET_DATA_TABLES = [
   'asset_notifications', 'asset_lifecycle_events',
 ];
 
+/** The registers the Assets pages own. They change only through /api/assets, which checks the approval, the seat and the safety rules. */
+export const ASSET_READ_ONLY = [
+  ...ASSET_DATA_TABLES, 'assets', 'asset_requests', 'asset_inspections', 'asset_history', 'asset_tags', 'asset_comments',
+  'warranties', 'service_contracts', 'work_orders',
+];
+
 /** Services (Permits Unit) registers, moved off localStorage on 19 Dec 2026. */
 export const SERVICE_DATA_TABLES = [
   'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints',

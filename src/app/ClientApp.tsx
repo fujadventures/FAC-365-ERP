@@ -52,6 +52,8 @@ import MarketingManagement from '@/components/modules/MarketingManagement';
 import MarketingApprovals from '@/components/modules/marketing/ApprovalsV2';
 
 import EventManagement from '@/components/modules/EventManagement';
+import AssetApprovals from '@/components/modules/assets/ApprovalsV2';
+import ScanCard from '@/components/modules/assets/ScanCard';
 import DestinationApprovals from '@/components/modules/destination/ApprovalsV2';
 import EventApprovals from '@/components/modules/events/ApprovalsV2';
 import EventRequests from '@/components/modules/events/RequestsV2';
@@ -295,11 +297,13 @@ function LoginOverlay() {
 
 
 
+const onFaultPage = () => typeof window !== 'undefined' && window.location.pathname === '/assets/report-fault';
+
 function ModuleContent({ module }: { module: string }) {
 
   const { activeModule, loggedIn, currentUser, setActiveModule } = useERP();
   // Out of office (B4b): the departments of the people this account covers for open too.
-  const { list: coveringFor, loaded: coveringLoaded } = useCoveringState(currentUser?.username);
+  const { list: coveringFor, loaded: coveringLoaded, doors } = useCoveringState(currentUser?.username);
 
   const financeManager = currentUser?.role === 'Manager' && currentUser?.dept === 'Finance';
 
@@ -314,19 +318,19 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','events-requests', ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','events-requests', ...(doors.length || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
     }
 
-  }, [loggedIn, financeManager, activeModule, setActiveModule, coveringFor, coveringLoaded]);
+  }, [loggedIn, financeManager, activeModule, setActiveModule, coveringFor, coveringLoaded, doors]);
 
 
 
   if (!loggedIn) return null;
 
-  const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role))].flat())] : [];
+  const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), doors.filter(id => id === 'assets') as ReturnType<typeof getAllowedModules>].flat())] : [];
 
   const isFinanceManager = financeManager;
 
@@ -345,6 +349,10 @@ function ModuleContent({ module }: { module: string }) {
      (incoming, calendar, approvals...) are also registered as their own modules,
      which sent those addresses to the wrong screen (Calendar opened Assets). */
   if (typeof window !== 'undefined' && /^\/administration(\/|$)/.test(window.location.pathname) && allowedIds.includes('administration')) return <Administration />;
+  // Anybody in the centre may report a fault on an asset.
+  if (onFaultPage()) return <div className="module-content"><ScanCard code={new URLSearchParams(window.location.search).get('tag') || ''} /></div>;
+  // A line manager decides an equipment request without owning the Assets workspace.
+  if (activeModule === 'assets' && !allowedIds.includes('assets') && doors.includes('assets-approvals')) return <div className="module-content"><AssetApprovals /></div>;
   if (!allowedIds.includes(activeModule)) return mgrDash;
 
   if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <><ProjectFinancePanel standalone /><AssignedProjectApprovals embedded /></>;

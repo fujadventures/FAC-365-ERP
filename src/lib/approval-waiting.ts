@@ -3,6 +3,7 @@ import { getUsers } from '@/lib/user-store';
 import { USERS } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import { normalizeAccess } from '@/lib/access-policy';
+import { approvalRows, managersOf as assetManagers, type Account } from '@/lib/asset-server';
 import { getAllRequests } from '@/app/api/sync/store';
 import type { WaitingItem } from '@/lib/approval-engine';
 
@@ -51,6 +52,15 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
     if (String(l.status || '') !== 'Pending') continue;
     for (const m of managersOf('hr')) {
       items.push({ key: `leave:${l.id}:${m.username}`, escalationKey: `leave:${l.id}`, title: `Leave request: ${String(l.empName || '')} · ${String(l.type || '')}`, holder: m.username, since: String(l.appliedDate || ''), link: '/hr/leave' });
+    }
+  }
+  /* Assets: the named line manager, then the Assets managers. */
+  for (const a of approvalRows(db)) {
+    if (a.status !== 'Waiting') continue;
+    const holders = a.stage === 'Supervisor' ? [String(a.currentApprover || '')] : assetManagers(people as Account[], [a.createdBy]).map(m => m.username);
+    for (const holder of holders) {
+      if (!holder || normalizeAccess(holder) === normalizeAccess(a.createdBy)) continue;
+      items.push({ key: `asset:${a.id}:${holder}`, escalationKey: `asset:${a.id}`, title: `Asset ${String(a.type).toLowerCase()}: ${String(a.title || a.recordRef)}`, holder, since: String(a.createdAt || ''), link: '/assets/approvals' });
     }
   }
   /* Administration letters (16 Dec 2026): a letter in review waits on its assigned manager

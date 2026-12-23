@@ -22,4 +22,10 @@ export async function register() {
   } catch (err) {
     console.error('[approvals] failed to start the reminder job:', err);
   }
+  try {
+    const { startAssetJobs } = await import('@/lib/asset-jobs');
+    startAssetJobs();
+  } catch (err) {
+    console.error('[assets] failed to start the daily checks:', err);
+  }
 }

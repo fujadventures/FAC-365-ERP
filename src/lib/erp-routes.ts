@@ -27,6 +27,7 @@ export function moduleFromLocation({ pathname, search }: Pick<Location, 'pathnam
     return id && modulePaths.has(id) ? id : null;
   }
 
+  if (path === '/adventure') return 'assets'; // an old address; the Assets page sends it on to the register
   const id = path.slice(1) as ModuleId;
   const parentPath = '/' + path.split('/')[1];
   return modulesByPath.get(path) ?? (modulePaths.has(id) ? id : modulesByPath.get(parentPath)) ?? 'dashboard';

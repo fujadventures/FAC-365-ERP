@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getDb, upsert, saveDb, queryAll, queryById } from '@/lib/db';
+import { APPROVAL_TYPES } from '@/lib/asset-server';
 import { rows, num, str, newId, nowIso } from '@/lib/finance-store';
 import {
   DEFAULT_ASSET_WORKFLOWS,
@@ -21,6 +22,9 @@ import {
    Workflow transition rules live in @/lib/asset-workflow — this route only
    loads/saves state and enforces authentication. It never bypasses the engine.
 ════════════════════════════════════════════════════════════════════════════════ */
+
+/** Approvals of the Assets pages share this table and are decided only at /assets/approvals. */
+const ownApproval = (txn: Record<string, unknown>) => (APPROVAL_TYPES as readonly string[]).includes(String(txn.type || ''));
 
 interface UserLike {
   name?: string;
@@ -246,7 +250,7 @@ export async function GET(req: NextRequest) {
 
   // Single transaction with steps + what the caller may do next
   if (id) {
-    const txn = rows<Record<string, unknown>>(db, 'asset_transactions').find(t => str(t.id) === id);
+    const txn = rows<Record<string, unknown>>(db, 'asset_transactions').find(t => str(t.id) === id && !ownApproval(t));
     if (!txn) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
     const steps = queryAll(db, 'asset_transaction_steps').filter(s => str(s.transactionId) === id);
     const audit = queryAll(db, 'asset_audit_log').filter(a =>
@@ -263,7 +267,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Queue list with server-side filters
-  let list = rows<Record<string, unknown>>(db, 'asset_transactions');
+  let list = rows<Record<string, unknown>>(db, 'asset_transactions').filter(t => !ownApproval(t));
   const type = searchParams.get('type');
   if (type) list = list.filter(t => str(t.type) === type);
   const stage = searchParams.get('stage');
@@ -423,7 +427,7 @@ export async function POST(req: NextRequest) {
   }
 
   const row = rows<Record<string, unknown>>(db, 'asset_transactions').find(t => str(t.id) === id);
-  if (!row) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
+  if (!row || ownApproval(row)) return NextResponse.json({ error: 'Transaction not found' }, { status: 404 });
 
   const payload = parsePayload(row);
   const transaction = {

@@ -19,11 +19,11 @@ type Settings = { reminderDays: number | null; secondReminderDays: number | null
 
 const T = {
   en: {
-    ooo: 'Out of office', oooLede: 'While you are away, the person you choose can take your approval decisions, including those already waiting: requests, purchases, leave and HR requests, events, event finance, finance requests, supplier bills, project changes and work reports. It ends by itself after the last day.',
+    ooo: 'Out of office', oooLede: 'While you are away, the person you choose can take your approval decisions, including those already waiting: requests, purchases, leave and HR requests, events, event finance, finance requests, supplier bills, project changes, asset requests and disposals, and work reports. It ends by itself after the last day.',
     away: 'Who is away', me: 'Me', from: 'First day away', to: 'Last day away', delegate: 'Who covers', choose: 'Choose a person', reason: 'Note (optional)',
     turnOn: 'Turn on', cancel: 'Cancel', close: 'Close', end: 'End now', saved: 'Out of office is on.', ended: 'Out of office ended.',
     nowOn: 'Your out of office is on', until: 'until', covers: 'covers your approvals', upcoming: 'Planned', covering: 'You are covering approvals for',
-    notDelegated: 'Not delegated: letters and signatures, budgets, petty cash, asset and fixed-asset approvals, period closing, VAT and payroll. Your delegate cannot decide your own records. Every change they make records their name and yours.',
+    notDelegated: 'Not delegated: letters and signatures, budgets, petty cash, fixed-asset approvals, period closing, VAT and payroll. Your delegate cannot decide your own records. Every change they make records their name and yours.',
     rules: 'Reminder rules', rulesLede: 'What happens when an item waits too long at one person. Leave a box empty to switch that rule off.',
     first: 'First reminder after (days)', second: 'Second reminder after (days)', esc: 'Escalate after (days)', escTo: 'Escalate to', working: 'Count working days only (Monday to Friday)',
     lineMgr: 'Their line manager', director: 'The Director', half: 'High and urgent items: half the time', off: 'Leave empty to switch off',
@@ -34,11 +34,11 @@ const T = {
     lastSaved: 'Last changed by', loading: 'Loading…', failed: 'Could not load. Check the connection and try again.',
   },
   ar: {
-    ooo: 'خارج المكتب', oooLede: 'أثناء غيابك يستطيع الشخص الذي تختاره اتخاذ قرارات الاعتماد الخاصة بك، ومنها ما ينتظر الآن: الطلبات، والمشتريات، والإجازات وطلبات الموارد البشرية، والفعاليات وماليتها، والطلبات المالية، وفواتير الموردين، وتغييرات المشاريع، وتقارير العمل. ينتهي تلقائيًا بعد آخر يوم.',
+    ooo: 'خارج المكتب', oooLede: 'أثناء غيابك يستطيع الشخص الذي تختاره اتخاذ قرارات الاعتماد الخاصة بك، ومنها ما ينتظر الآن: الطلبات، والمشتريات، والإجازات وطلبات الموارد البشرية، والفعاليات وماليتها، والطلبات المالية، وفواتير الموردين، وتغييرات المشاريع، وطلبات الأصول واستبعادها، وتقارير العمل. ينتهي تلقائيًا بعد آخر يوم.',
     away: 'الغائب', me: 'أنا', from: 'أول يوم غياب', to: 'آخر يوم غياب', delegate: 'من ينوب', choose: 'اختر شخصًا', reason: 'ملاحظة (اختياري)',
     turnOn: 'تفعيل', cancel: 'إلغاء', close: 'إغلاق', end: 'إنهاء الآن', saved: 'تم تفعيل خارج المكتب.', ended: 'تم إنهاء خارج المكتب.',
     nowOn: 'خارج المكتب مفعّل', until: 'حتى', covers: 'ينوب عنك في الاعتمادات', upcoming: 'مخطط', covering: 'تنوب في الاعتمادات عن',
-    notDelegated: 'لا يُفوَّض: الخطابات والتوقيعات، والميزانيات، والعهد النقدية، واعتمادات الأصول، وإقفال الفترات، وضريبة القيمة المضافة، والرواتب. لا يستطيع من ينوب عنك البت في سجلاتك أنت. كل تغيير يجريه يُسجَّل باسمه واسمك.',
+    notDelegated: 'لا يُفوَّض: الخطابات والتوقيعات، والميزانيات، والعهد النقدية، واعتمادات الأصول الثابتة، وإقفال الفترات، وضريبة القيمة المضافة، والرواتب. لا يستطيع من ينوب عنك البت في سجلاتك أنت. كل تغيير يجريه يُسجَّل باسمه واسمك.',
     rules: 'قواعد التذكير', rulesLede: 'ما يحدث عندما ينتظر بند طويلًا لدى شخص واحد. اترك الخانة فارغة لإيقاف القاعدة.',
     first: 'التذكير الأول بعد (أيام)', second: 'التذكير الثاني بعد (أيام)', esc: 'التصعيد بعد (أيام)', escTo: 'التصعيد إلى', working: 'احتساب أيام العمل فقط (من الاثنين إلى الجمعة)',
     lineMgr: 'المدير المباشر', director: 'المدير العام', half: 'البنود العاجلة: نصف المدة', off: 'اتركه فارغًا لإيقافه',

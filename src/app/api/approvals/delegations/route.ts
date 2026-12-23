@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { hasOrganizationAccess, isSystemAdministrator } from '@/lib/access-policy';
+import { assetDoors } from '@/lib/asset-server';
+import { getDb } from '@/lib/db';
 import { createDelegation, DelegationError, findProfile, isActiveOn, listDelegations, revokeDelegation } from '@/lib/approval-engine';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +18,10 @@ export async function GET(req: NextRequest) {
   // Only what the screens need to show the right buttons; the server re-checks every action.
   const coveringProfiles = (await Promise.all(coveringFor.map(findProfile)))
     .filter(Boolean).map(p => ({ username: p!.username, name: String((p as { name?: string }).name || p!.username), role: String(p!.role || ''), dept: String(p!.dept || '') }));
+  // Screens a person opens by job title or because something waits for them, not by department.
+  const doors = await getDb().then(db => assetDoors(db, { ...auth.user, username: auth.username })).catch(() => [] as string[]);
   return NextResponse.json({
+    doors,
     delegations: rows.map(d => ({ ...d, active: isActiveOn(d) })),
     coveringFor,
     coveringProfiles,

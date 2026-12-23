@@ -5,6 +5,7 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import { apiJson } from '@/lib/api-client';
+import { groupOf, isGone, num } from '@/lib/asset-rules';
 
 /* Finance · Fixed Assets — approved design (03-Finance--fixed-assets.html). Real asset data. */
 
@@ -30,12 +31,17 @@ const STATUS_TONE: Record<string, Tone> = { 'In use': 'ok', 'Due for count': 'at
 export default function FinanceFixedAssetsV2() {
   const [rows, setRows] = useState<Asset[]>([]);
   const [error, setError] = useState('');
+  /* What the Assets team holds, read only, so Finance can compare it with its own books. */
+  const [held, setHeld] = useState<Record<string, unknown>[]>([]);
 
   useEffect(() => {
     let alive = true;
     apiJson<Asset[]>('/api/fixed-assets')
       .then(list => { if (alive) { setRows(Array.isArray(list) ? list : []); setError(''); } })
       .catch(e => { if (alive) setError((e as Error).message); });
+    apiJson<{ assets: Record<string, unknown>[] }>('/api/assets/pages')
+      .then(data => { if (alive) setHeld(data.assets.filter(a => !isGone(a))); })
+      .catch(() => {});
     return () => { alive = false; };
   }, []);
 
@@ -101,7 +107,12 @@ export default function FinanceFixedAssetsV2() {
     panels: (list: any[]) => {
       const byCat = new Map<string, number>();
       for (const a of list) byCat.set(a.category || 'Other', (byCat.get(a.category || 'Other') || 0) + Number(a.bookValue ?? ((a.cost || 0) - (a.accumulatedDepreciation || 0))));
-      return <BarsPanel title="Book value by category" sub="Net book value" icon="chart" items={[...byCat.entries()].map(([label, value]) => ({ label, value: Math.max(0, Math.round(value)), tone: 'ok' as const }))} />;
+      const cost = new Map<string, number>();
+      for (const a of held) cost.set(groupOf(a), (cost.get(groupOf(a)) || 0) + num(a.purchaseCost));
+      const total = [...cost.values()].reduce((s, n) => s + n, 0);
+      return <><BarsPanel title="Book value by category" sub="Net book value" icon="chart" items={[...byCat.entries()].map(([label, value]) => ({ label, value: Math.max(0, Math.round(value)), tone: 'ok' as const }))} />
+        <BarsPanel title="Held by the Assets team" sub={`Purchase cost in AED thousand, read only · ${held.length.toLocaleString('en-US')} assets · AED ${Math.round(total).toLocaleString('en-US')}`} icon="box"
+          items={[...cost.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value: Math.round(value / 1000), tone: 'ok' as const }))} /></>;
     },
     listSub: 'Click a row to open it',
     createLabel: 'Add asset',
@@ -120,7 +131,7 @@ export default function FinanceFixedAssetsV2() {
       ]}],
       onSubmit: () => {},
     },
-  }), []);
+  }), [held]);
 
   return (
     <ProtoV2 label="Fixed Assets">

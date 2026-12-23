@@ -37,8 +37,8 @@ describe('API auth coverage', () => {
     for (const rel of routes) {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      // The Projects, Marketing, Events and Destinations registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination)(Read|Command)\(req[,)]/.test(src)) {
+      // The Projects, Marketing, Events, Destinations and Assets registers log in through these helpers (checked below).
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }
@@ -68,6 +68,15 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/destination-server.ts'), 'utf8');
     expect(src).toMatch(/function destinationRead\([^\n]*\n\s*return projectRead\(req,/);
     expect(src).toMatch(/function destinationCommand\((?:[^\n]*\n){6,7}\s*const response = await projectCommand\(req,/);
+  });
+
+  it('the Assets helpers log in before doing anything', () => {
+    const server = fs.readFileSync(path.join(ROOT, 'src/lib/asset-server.ts'), 'utf8');
+    expect(server).toMatch(/function assetRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(server).toMatch(/function assetCommand\((?:[^\n]*\n){3}\s*const response = await projectCommand\(req,/);
+    const api = fs.readFileSync(path.join(ROOT, 'src/lib/asset-api.ts'), 'utf8');
+    expect(api).toMatch(/function closedWrite\([^\n]*\n\s*const auth = await authenticateCsrf\(req\);\s*return auth instanceof NextResponse \? auth : moved\(\);/);
+    expect(api).toMatch(/function assetWriter\([^\n]*\n\s*const auth = await authenticateCsrf\(req\);\s*if \(auth instanceof NextResponse\) return \{ error: auth \};/);
   });
 
   it('public allowlist entries still exist', () => {

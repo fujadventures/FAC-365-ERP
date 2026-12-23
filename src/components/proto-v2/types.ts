@@ -15,6 +15,8 @@ export interface Column<T> {
   value?: (row: T) => string;
   /** Status pill tone. Falls back to `statusTone[row.status]`. */
   tone?: (row: T) => Tone;
+  /** Keep long names to two lines in the table; the full text shows on hover and in the drawer. */
+  clamp?: boolean;
   /** Hide the column and its amount (used when the user may not see money). */
   hidden?: boolean;
 }
@@ -82,6 +84,8 @@ export interface FormField {
   multiple?: boolean;
   /** A file field that also takes MP4 clips. */
   video?: boolean;
+  /** Draws the field itself (a record picker, a signature, a checklist). It still reads and writes one text value, under the usual label. */
+  render?: (field: { id: string; value: string; onChange: (value: string) => void; values: Record<string, string> }) => ReactNode;
 }
 
 export interface FormSection {

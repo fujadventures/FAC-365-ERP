@@ -184,7 +184,7 @@ function AskWindow({ ask, onClose }: { ask: Ask; onClose: (message?: string) => 
             return (
               <div key={field.name} className={`ff wide${bad ? ' bad' : ''}`}>
                 <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                {field.kind === 'select' ? <select id={id} autoFocus={!i} value={value} onChange={e => set(field.name, e.target.value)}><option value="">Select…</option>{(field.optionsOf?.(values) ?? field.options ?? []).map(option => <option key={option}>{option}</option>)}</select>
+                {field.render ? field.render({ id, value, onChange: next => set(field.name, next), values }) : field.kind === 'select' ? <select id={id} autoFocus={!i} value={value} onChange={e => set(field.name, e.target.value)}><option value="">Select…</option>{(field.optionsOf?.(values) ?? field.options ?? []).map(option => <option key={option}>{option}</option>)}</select>
                   : field.kind === 'textarea' ? <textarea id={id} rows={3} value={value} onChange={e => set(field.name, e.target.value)} />
                     : field.kind === 'file' ? <FileField id={id} value={value} onChange={files => set(field.name, files)} onTooBig={names => setError(`${names.join(', ')} is over 10 MB and was not added.`)} />
                       : <input id={id} autoFocus={!i} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={value} onChange={e => set(field.name, e.target.value)} />}

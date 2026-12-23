@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getDb, saveDb, queryAll, queryById, upsert } from '@/lib/db';
-import { nowIso, str } from '@/lib/finance-store';
-import { authenticateRequest, assetActor, assetError } from '@/lib/asset-api';
-import { approveWorkOrder, decideDisposal, writeAssetAudit } from '@/lib/asset-ops';
+import { getDb, queryAll } from '@/lib/db';
+import { str } from '@/lib/finance-store';
+import { authenticateRequest, closedWrite } from '@/lib/asset-api';
 
 /**
  * GET /api/assets/approvals — everything in Assets waiting for a decision.
@@ -24,55 +23,4 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ items: [...disposals, ...workOrders, ...claims] });
 }
 
-/** POST /api/assets/approvals — approve/reject/return/record an item. */
-export async function POST(req: NextRequest) {
-  const guard = await authenticateRequest(req, true);
-  if (guard.error) return guard.error;
-  const actor = assetActor(guard.auth);
-  try {
-    const body = await req.json() as Record<string, unknown>;
-    const db = await getDb();
-    const type = String(body.type || '');
-    const id = String(body.id || '');
-    const action = String(body.action || 'approve');
-    if (!id) return NextResponse.json({ error: 'Item id is required.' }, { status: 400 });
-
-    if (type === 'disposal') {
-      if (action === 'record') {
-        const { recordDisposal } = await import('@/lib/asset-ops');
-        const row = recordDisposal(db, id, actor);
-        saveDb();
-        return NextResponse.json({ success: true, disposal: row });
-      }
-      const row = decideDisposal(db, id, action === 'approve' ? 'approve' : 'reject', actor, body.reason ? String(body.reason) : undefined);
-      saveDb();
-      return NextResponse.json({ success: true, disposal: row });
-    }
-    if (type === 'work-order') {
-      if (action === 'approve') {
-        const result = approveWorkOrder(db, id, actor);
-        saveDb();
-        return NextResponse.json({ success: true, ...result });
-      }
-      const wo = queryById(db, 'work_orders', id);
-      if (!wo) return NextResponse.json({ error: 'Work order not found.' }, { status: 404 });
-      const next = { ...wo, status: action === 'return' ? 'Open' : 'Cancelled', updatedAt: nowIso() };
-      upsert(db, 'work_orders', next);
-      writeAssetAudit(db, { entity: 'work_order', entityId: id, action: action === 'return' ? 'Returned' : 'Rejected', actor, reason: body.reason ? String(body.reason) : undefined });
-      saveDb();
-      return NextResponse.json({ success: true, workOrder: next });
-    }
-    if (type === 'claim') {
-      const claim = queryById(db, 'warranty_claims', id);
-      if (!claim) return NextResponse.json({ error: 'Claim not found.' }, { status: 404 });
-      const next = { ...claim, status: action === 'approve' ? 'Approved' : action === 'reject' ? 'Rejected' : 'Filed', decidedAt: nowIso() };
-      upsert(db, 'warranty_claims', next);
-      writeAssetAudit(db, { entity: 'warranty_claim', entityId: id, action: `Claim ${next.status}`, actor });
-      saveDb();
-      return NextResponse.json({ success: true, claim: next });
-    }
-    return NextResponse.json({ error: 'Unknown approval type.' }, { status: 400 });
-  } catch (error) {
-    return assetError(error);
-  }
-}
+export const POST = closedWrite;

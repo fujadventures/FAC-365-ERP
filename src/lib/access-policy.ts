@@ -33,6 +33,8 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  if(['/api/events/pages','/api/events/requests','/api/events/notes'].includes(route))return null;
  if(['/api/destination/pages','/api/destination/budget','/api/destination/notes'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
  if(['/api/events/purchases','/api/events/budget'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
+ // Anybody may report a fault and a line manager may decide a request; these check the person and the row themselves.
+ if(route==='/api/assets/pages'||route.startsWith('/api/assets/command/')||route==='/api/assets/jobs/daily')return null;
  const rules:[RegExp,string[]][]=[
   [/^\/api\/(?:finance|ar|ap|bank|accounting|vat)(?:\/|$)/,['Finance','Accounting','Procurement']],
   [/^\/api\/(?:assets|fixed-assets)(?:\/|$)/,['Assets','Asset Management','Maintenance','Finance','Accounting']],

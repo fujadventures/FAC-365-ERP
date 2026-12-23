@@ -3,7 +3,7 @@ import {
   str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
 
-const GONE = /dispos|retir|written|lost|stolen|sold|scrap/i;
+const GONE = /dispos|retir|written|lost|stolen|sold|scrap|^draft$/i;
 const REPAIR = /repair|maint|service due|out of service|broken|quarantin/i;
 const STORE = /stor|stock|spare|warehouse|unassigned/i;
 const CAT_AR: Record<string, string> = { 'Furniture & Fixtures': 'الأثاث والتجهيزات', 'Tools & Equipment': 'الأدوات والمعدات', 'IT Equipment': 'معدات تقنية المعلومات', 'Life-safety gear': 'معدات السلامة', Vehicles: 'المركبات' };
@@ -21,7 +21,7 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
   const assigned = assets.filter(a => str(a.assignedTo).trim() || str(a.custodian).trim()).length;
 
   const wos = read('work_orders', ['id', 'woNo', 'assetName', 'assetTag', 'title', 'status', 'priority', 'assignedTo', 'dueDate', 'requestedDate', 'createdAt']);
-  const openWo = wos.filter(w => !is(w.status, /^(completed?|closed|cancel+ed|done|resolved)$/i));
+  const openWo = wos.filter(w => !is(w.status, /^(completed?|closed|cancel+ed|done|resolved|rejected)$/i));
   const lateWo = openWo.filter(w => isDate(day(w.dueDate)) && day(w.dueDate) < today);
 
   const reqs = read('asset_requests', ['id', 'empName', 'dept', 'assetType', 'assetCat', 'status', 'submittedDate', 'requiredDate', 'returnDate', 'priority']);
