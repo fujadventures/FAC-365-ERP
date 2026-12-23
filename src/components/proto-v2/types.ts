@@ -58,7 +58,8 @@ export interface RowAction<T> {
 export interface FilterDef<T> {
   key: string;
   label: string;
-  value: (row: T) => string;
+  /** One word, or several when a row belongs to more than one choice. */
+  value: (row: T) => string | string[];
   options?: string[];
 }
 

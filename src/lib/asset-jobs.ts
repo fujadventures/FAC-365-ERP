@@ -1,6 +1,7 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { getDb, saveDb } from '@/lib/db';
 import { bumpDataStamp } from '@/app/api/sync/store';
+import { sendNotices } from '@/lib/asset-alerts';
 import { askForRequest, quarantineNow, runPlans } from '@/lib/asset-commands';
 import { inspectionWaiting, isGone, isQuarantined, nextRun, quarantineReason, reportTable, requestStage, text, type Row } from '@/lib/asset-rules';
 import { accountList, alertTeam, alertUsers, approvalRows, assetRows, jobRows, sendAlerts, SYSTEM, type Account, type AssetCommand } from '@/lib/asset-server';
@@ -25,7 +26,7 @@ export function adoptRequests(cmd: AssetCommand): number {
   return loose.length;
 }
 
-export interface DailyResult { quarantined: number; jobs: number; reminders: number; inspections: number; approvals: number; reports: Row[] }
+export interface DailyResult { quarantined: number; jobs: number; reminders: number; inspections: number; approvals: number; notices: number; reports: Row[] }
 /** The part that changes the database; no await inside, so it can run in one transaction. */
 export function dailyWork(cmd: AssetCommand): DailyResult {
   const { db, today } = cmd;
@@ -44,7 +45,8 @@ export function dailyWork(cmd: AssetCommand): DailyResult {
   for (const check of checks) alertUsers(cmd, [check.inspector], 'Inspection due', `${text(check.assetName)} · ${text(check.checklist)} · ${text(check.date).slice(0, 10)}`, `ast-check:${check.id}:${text(check.date).slice(0, 10)}`);
   const reports = tableRows(db, 'asset_report_schedules').filter(item => item.status === 'Scheduled' && nextRun(item) <= today);
   for (const item of reports) saveRow(db, 'asset_report_schedules', text(item.id), { lastRun: cmd.now, ranAt: cmd.now, ranBy: 'Schedule' });
-  return { quarantined, jobs, reminders: late.length, inspections: checks.length, approvals, reports };
+  const notices = sendNotices(cmd);
+  return { quarantined, jobs, reminders: late.length, inspections: checks.length, approvals, notices, reports };
 }
 
 const esc = (value: unknown) => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -71,7 +73,7 @@ export async function runAssetJobs() {
   let result: DailyResult;
   db.run('BEGIN');
   try { result = dailyWork(cmd); db.run('COMMIT'); } catch (cause) { db.run('ROLLBACK'); throw cause; }
-  if (result.quarantined || result.jobs || result.approvals || result.reports.length) {
+  if (result.quarantined || result.jobs || result.approvals || result.notices || result.reports.length) {
     saveDb();
     bumpDataStamp('assets', 'work_orders', 'asset_requests', 'asset_transactions', 'maintenance_plans', 'asset_report_schedules');
   }

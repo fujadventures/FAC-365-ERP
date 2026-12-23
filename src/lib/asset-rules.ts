@@ -61,6 +61,9 @@ export function groupOf(asset: Row): string {
   if (/furniture/i.test(cat)) return 'Furniture';
   return CATEGORIES.includes(cat) ? cat : TOOLS;
 }
+/** A kayak is a boat without an engine, a registration or a service. */
+export const isMotor = (asset: Row) => groupOf(asset) === 'Vehicles' || (groupOf(asset) === 'Boats' && !/kayak|كاياك/i.test(text(asset.name)));
+export const isCooler = (asset: Row) => /مكيف|air.?condition/i.test(text(asset.name)) && !['Boats', 'Vehicles'].includes(groupOf(asset));
 export const METERS: Record<string, string> = { Boats: 'engine hours', Generators: 'engine hours', Vehicles: 'km', [SAFETY]: 'uses' };
 export const meterOf = (asset: Row) => text(asset.meterType) || METERS[groupOf(asset)] || '';
 export const meterNow = (asset: Row) => meterOf(asset) === 'uses' ? num(asset.usageCount) : num(asset.meterValue);
@@ -133,6 +136,9 @@ export const priorityOf = (job: Row) => { const word = text(job.priority); retur
 export const JOB_TYPES = ['Repair', 'Planned maintenance', 'Inspection follow-up'];
 export const jobType = (job: Row) => /prevent|planned/i.test(text(job.type)) ? JOB_TYPES[1] : /inspect/i.test(text(job.type)) ? JOB_TYPES[2] : JOB_TYPES[0];
 export const jobCost = (job: Row) => num(job.actualCost) || num(job.partsCost) + num(job.laborCost);
+/** The parts from stock on a job, and what they cost together. */
+export interface UsedPart { moveId: string; partId: string; name: string; unit: string; qty: number; cost: number }
+export const partsTotal = (used: UsedPart[]) => Math.round(used.reduce((sum, part) => sum + num(part.qty) * num(part.cost), 0) * 100) / 100;
 /** Hours an asset has been out because of a job. A job that never took it out counts nothing. */
 export function downtimeOf(job: Row, now: number, since = 0): number {
   if (!has(job.downFrom)) return num(job.downtimeHours);
@@ -254,7 +260,7 @@ export const replaceNotRepair = (asset: Row, repairs: number) => num(asset.purch
 
 /* ── Maintenance plans ─────────────────────────────────────────────────── */
 
-export const APPLIES = ['One asset', 'All boats', 'All vehicles', 'All harnesses', 'All generators'];
+export const APPLIES = ['One asset', 'All boats', 'All motor boats', 'All vehicles', 'All harnesses', 'All generators', 'All air conditioners'];
 export const TRIGGERS = ['Every N days', 'Every N engine hours', 'Every N km', 'Every N uses'];
 const UNIT: Record<string, string> = { [TRIGGERS[0]]: 'days', [TRIGGERS[1]]: 'engine hours', [TRIGGERS[2]]: 'km', [TRIGGERS[3]]: 'uses' };
 export const triggerOf = (plan: Row) => { const word = text(plan.triggerType).toLowerCase(); return TRIGGERS.find(t => t.toLowerCase() === word) || (/hour/.test(word) ? TRIGGERS[1] : /km/.test(word) ? TRIGGERS[2] : /use/.test(word) ? TRIGGERS[3] : TRIGGERS[0]); };
@@ -263,6 +269,8 @@ export const unitOf = (plan: Row) => UNIT[triggerOf(plan)];
 export function planAssets(plan: Row, assets: Row[]): Row[] {
   const live = assets.filter(asset => !isGone(asset) && !isLost(asset));
   if (plan.appliesTo === 'All harnesses') return live.filter(asset => isSafety(asset) && /harness|حزام/i.test(text(asset.name)));
+  if (plan.appliesTo === 'All air conditioners') return live.filter(isCooler);
+  if (plan.appliesTo === 'All motor boats') return live.filter(asset => groupOf(asset) === 'Boats' && isMotor(asset));
   const group = ({ 'All boats': 'Boats', 'All vehicles': 'Vehicles', 'All generators': 'Generators' } as Record<string, string>)[text(plan.appliesTo)];
   return group ? live.filter(asset => groupOf(asset) === group) : live.filter(asset => asset.id === plan.assetId);
 }
@@ -292,7 +300,14 @@ export const CHECKLISTS: Checklist[] = [
   { id: 'CHK-BOAT', name: 'Boat pre-season', days: 180, items: ['Hull: no cracks or soft places', 'Drain plugs fit', 'Bilge pump works', 'Steering is free', 'Throttle and gear move well', 'Engine starts and cools', 'Engine oil', 'Gear oil', 'Fuel lines and tank: no leak', 'Fuel filter', 'Propeller', 'Anodes', 'Battery and terminals', 'Navigation lights', 'Horn', 'VHF radio call', 'GPS', 'Kill switch', 'Life jackets for every seat', 'Life ring', 'Fire extinguisher in date', 'Flares in date', 'Anchor and rope', 'First aid kit'] },
   { id: 'CHK-VEHICLE', name: 'Vehicle safety', days: 180, items: ['Registration in date', 'Insurance in date', 'Tyres: tread and age', 'Spare tyre', 'Wheel nuts', 'Brakes', 'Parking brake', 'Brake fluid', 'Steering', 'Suspension', 'Engine oil', 'Coolant', 'Belts and hoses', 'Battery', 'Air conditioning', 'Headlights', 'Brake lights', 'Indicators', 'Reverse light', 'Horn', 'Wipers and washer', 'Windscreen', 'Mirrors', 'Seat belts', 'Doors and locks', 'Fire extinguisher in date', 'Warning triangle', 'First aid kit', 'Jack and tools', 'No leak under the vehicle'] },
   { id: 'CHK-GENERATOR', name: 'Generator service', days: 90, items: ['Engine oil', 'Oil filter', 'Air filter', 'Fuel filter', 'Fuel tank: no leak or water', 'Coolant', 'Belts', 'Battery and charger', 'Starts by itself', 'Voltage', 'Frequency', 'Runs under load', 'No strange noise or shake', 'Exhaust', 'Earth cable', 'Cables and plugs', 'Emergency stop', 'Hours written down'] },
+  { id: 'CHK-AC', name: 'Air conditioner service', days: 90, items: ['Air filter cleaned or changed', 'Indoor coil clean', 'Outdoor unit clean and free of dust', 'Drain is open: no water inside', 'Air comes out cold', 'Thermostat or remote works', 'Cables and switch: no heat or burn marks', 'Pipe insulation is not torn', 'No oil or gas leak at the joints', 'No strange noise or shake', 'Brackets and screws are tight'] },
 ];
+/** Ready plans to start from. The number of days is a first suggestion: the maker's manual decides. */
+export const STARTERS = [
+  { name: 'Boat service', appliesTo: 'All motor boats', checklist: 'CHK-BOAT' }, { name: 'Vehicle service', appliesTo: 'All vehicles', checklist: 'CHK-VEHICLE' },
+  { name: 'Air conditioner service', appliesTo: 'All air conditioners', checklist: 'CHK-AC' }, { name: 'Generator service', appliesTo: 'All generators', checklist: 'CHK-GENERATOR' },
+];
+export const NOT_CHECKED = 'Not yet';
 /** The built-in checklists with the changes the team made, then the ones it added. */
 export const checklistsOf = (records: Row[]): Checklist[] => [
   ...CHECKLISTS.map(base => { const own = records.find(item => item.id === base.id); return own ? { ...base, name: text(own.name), days: num(own.days), items: list<string>(own.items) } : base; }),
@@ -319,7 +334,10 @@ export const inspectionWaiting = (check: Row) => ['Scheduled', 'In progress'].in
 
 /* ── Cover ─────────────────────────────────────────────────────────────── */
 
-export const COVER_TYPES = ['Warranty', 'Service contract'];
+export const COVER_TYPES = ['Warranty', 'Service contract', 'Registration', 'Insurance'];
+export const coverType = (cover: Row) => COVER_TYPES.find(type => type === cover.contractType || type === cover.warrantyType) || (cover.table === 'service_contracts' || has(cover.vendorName) ? COVER_TYPES[1] : COVER_TYPES[0]);
+/** A licence or an insurance ends like a warranty, but it never pays for a repair. */
+export const isPaper = (cover: Row) => COVER_TYPES.indexOf(coverType(cover)) > 1;
 export const COVERAGE = ['Parts', 'Parts and labour', 'Full'];
 export const coverStage = (cover: Row, today: string) => {
   if (/ended|expired|cancel/i.test(text(cover.status))) return 'Expired';
@@ -327,8 +345,94 @@ export const coverStage = (cover: Row, today: string) => {
   return !ends ? 'Active' : ends < today ? 'Expired' : daysFrom(today, ends) <= ENDING_DAYS ? 'Ending soon' : 'Active';
 };
 export const coversAsset = (cover: Row, asset: Row) => cover.assetId === asset.id || list<string>(cover.assetIds).includes(text(asset.id)) || (has(cover.group) && cover.group === groupOf(asset));
-export const coverFor = (covers: Row[], asset: Row, today: string) => covers.find(cover => coversAsset(cover, asset) && coverStage(cover, today) !== 'Expired' && text(cover.startDate).slice(0, 10) <= today);
+export const coverFor = (covers: Row[], asset: Row, today: string) => covers.find(cover => !isPaper(cover) && coversAsset(cover, asset) && coverStage(cover, today) !== 'Expired' && text(cover.startDate).slice(0, 10) <= today);
 export const COVERED = 'Covered: claim, do not pay';
+
+/* ── Why things fail ───────────────────────────────────────────────────── */
+
+export const NOT_KNOWN = 'Not known';
+export const SYMPTOMS = ['Does not start', 'Stops while in use', 'No power', 'Noise or vibration', 'Leak', 'Too hot', 'Broken or torn', 'Wrong reading or display', 'Other'];
+export const CAUSES = ['Normal wear', 'Battery', 'Electrical fault', 'Engine or motor', 'Tyre or wheel', 'Brakes', 'Cooling', 'Missed service', 'Wrong use', 'Accident or hit', 'Water, sand or heat', 'Faulty part', 'Other', NOT_KNOWN];
+export const REMEDIES = ['Part replaced', 'Repaired', 'Cleaned', 'Adjusted or set', 'Charged', 'Sent to the provider', 'No fault found', 'Could not be repaired', 'Other'];
+export interface FaultCause { group: string; cause: string; symptom: string; remedy: string; count: number; assets: number; most: string; cost: number; hours: number }
+const usual = (values: string[]) => { const counts = new Map<string, number>(); values.filter(Boolean).forEach(value => counts.set(value, (counts.get(value) || 0) + 1)); return [...counts].sort((a, b) => b[1] - a[1])[0] || ['', 0] as [string, number]; };
+/** Finished repairs of the last 12 months by category and cause, the most frequent first. */
+export function faultCauses(assets: Row[], jobs: Row[], now: number): FaultCause[] {
+  const byId = new Map(assets.map(asset => [text(asset.id), asset]));
+  const groups = new Map<string, { group: string; cause: string; jobs: Row[] }>();
+  for (const job of jobs) {
+    const asset = byId.get(text(job.assetId));
+    if (!asset || jobType(job) !== JOB_TYPES[0] || !jobDone(job) || Date.parse(text(job.doneAt) || text(job.completedDate)) < now - 365 * DAY) continue;
+    const [group, cause] = [groupOf(asset), text(job.cause) || NOT_KNOWN];
+    const entry = groups.get(`${group}|${cause}`) || { group, cause, jobs: [] };
+    entry.jobs.push(job);
+    groups.set(`${group}|${cause}`, entry);
+  }
+  return [...groups.values()].map(({ group, cause, jobs: found }): FaultCause => {
+    const [most, times] = usual(found.map(job => text(job.assetId)));
+    return { group, cause, symptom: usual(found.map(job => text(job.symptom)))[0], remedy: usual(found.map(job => text(job.remedy)))[0], count: found.length, assets: new Set(found.map(job => job.assetId)).size, most: times > 1 ? `${text(byId.get(most)?.name)} · ${times} times` : '', cost: found.reduce((sum, job) => sum + jobCost(job), 0), hours: found.reduce((sum, job) => sum + downtimeOf(job, now), 0) };
+  }).sort((a, b) => b.count - a.count || b.cost - a.cost);
+}
+
+/* ── Damage and accidents ──────────────────────────────────────────────── */
+
+export const DAMAGE_KINDS = ['Damage', 'Accident', 'Lost', 'Stolen'];
+
+/* ── What ends soon ────────────────────────────────────────────────────── */
+
+export const EXPIRY_STAGES = [60, 30, 7];
+/** The step an end date has reached: 60, 30 or 7 days before it, 0 after it, or null when it is still far. */
+export function expiryStage(end: unknown, today: string): number | null {
+  const date = text(end).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const left = daysFrom(today, date);
+  return left < 0 ? 0 : EXPIRY_STAGES.filter(step => left <= step).pop() ?? null;
+}
+export const USE_STAGES = [0.8, 0.95];
+export interface SafetyWarning { key: string; text: string }
+/** Life-safety gear that still may be used but soon may not. Gear past its limit is quarantined instead. */
+export function safetyWarnings(asset: Row, today: string): SafetyWarning[] {
+  if (!isSafety(asset) || isGone(asset) || isLost(asset) || isQuarantined(asset) || quarantineReason(asset, today)) return [];
+  const dates: [string, string, string][] = [['last', retireDate(asset), 'last day of use'], ['check', checkDue(asset), '12-month check due']];
+  const share = num(asset.useLimit) > 0 ? num(asset.usageCount) / num(asset.useLimit) : 0;
+  const used = USE_STAGES.filter(step => share >= step).pop();
+  return [
+    ...dates.flatMap(([key, date, words]) => { const stage = expiryStage(date, today); return stage ? [{ key: `${key}:${date}:${stage}`, text: `${words} ${date}` }] : []; }),
+    ...(used ? [{ key: `use:${num(asset.useLimit)}:${used}`, text: `${num(asset.usageCount)} of ${num(asset.useLimit)} uses` }] : []),
+  ];
+}
+export const jobLate = (job: Row, today: string) => jobOpen(job) && has(job.dueDate) && text(job.dueDate).slice(0, 10) < today;
+
+/* ── How complete the record of an asset is ────────────────────────────── */
+
+const SERIAL = ['Boats', 'Vehicles', 'Generators', 'Radios', 'IT'];
+export interface Completeness { score: number; missing: string[] }
+/** The import wrote "Good" on every asset, so a condition counts only after somebody looked. */
+export function completeness(asset: Row, photo: boolean, covers: Row[]): Completeness {
+  const group = groupOf(asset);
+  const paper = (type: string) => covers.some(cover => coverType(cover) === type && coversAsset(cover, asset));
+  const checks: [string, boolean][] = [
+    ['Photo', photo], ['Condition checked', has(asset.conditionAt) || has(asset.lastInspected)], ['Place', has(siteOf(asset))], ['Holder', has(holderOf(asset)) || assetStage(asset) === 'In storage'], ['Purchase date', has(asset.purchaseDate)], ['Purchase cost', num(asset.purchaseCost) > 0],
+    ...((SERIAL.includes(group) && (group !== 'Boats' || isMotor(asset))) || isCooler(asset) ? [['Serial number', has(asset.serialNo)] as [string, boolean]] : []),
+    ...(isSafety(asset) ? [['Made-on date', has(asset.madeOn)], ['Use limit or last day', num(asset.useLimit) > 0 || has(retireDate(asset))]] as [string, boolean][] : []),
+    ...(isMotor(asset) ? [['Registration', paper(COVER_TYPES[2])], ['Insurance', paper(COVER_TYPES[3])]] as [string, boolean][] : []),
+  ];
+  return { score: Math.round(checks.filter(([, ok]) => ok).length / checks.length * 100), missing: checks.filter(([, ok]) => !ok).map(([label]) => label) };
+}
+export const MISSING = ['Photo', 'Condition checked', 'Serial number', 'Place', 'Holder', 'Purchase date', 'Purchase cost', 'Made-on date', 'Use limit or last day', 'Registration', 'Insurance'];
+
+/* ── Custody: the holder says "I have it" ──────────────────────────────── */
+
+export const CUSTODY = ['Confirmed', 'Not with them', 'Waiting for an answer', 'Not asked'];
+export const custodyId = (assetId: unknown) => `custody:${text(assetId)}`;
+const plain = (value: unknown) => text(value).replace(/\s+/g, ' ').toLowerCase();
+/** An answer belongs to the holder who gave it; a new holder is asked again. */
+export function custodyOf(asset: Row, record?: Row): string {
+  const holder = holderOf(asset);
+  if (!holder) return '';
+  if (!record || plain(record.holder) !== plain(holder)) return CUSTODY[3];
+  return record.answer === 'Yes' ? CUSTODY[0] : record.answer === 'No' ? CUSTODY[1] : CUSTODY[2];
+}
 
 /* ── Stock count ───────────────────────────────────────────────────────── */
 
@@ -353,6 +457,7 @@ export const REPORTS = [
   { name: 'Maintenance on time', shows: 'Planned jobs done by their due date', schedule: 'Monthly', format: 'Excel' },
   { name: 'Care cost and replace list', shows: 'Repairs against the price of each asset', schedule: 'Quarterly', format: 'Excel' },
   { name: 'Stock count result', shows: 'Found, missing, wrong place and no tag', schedule: 'Yearly', format: 'PDF' },
+  { name: 'Fault causes and repeats', shows: 'Why repairs were needed, how often and what they cost', schedule: 'Quarterly', format: 'Excel' },
 ];
 const EVERY: Record<string, number> = { Weekly: 7, Monthly: 30, Quarterly: 91, Yearly: 365 };
 export const nextRun = (schedule: Row) => plusDays(text(schedule.lastRun).slice(0, 10) || text(schedule.createdAt).slice(0, 10), EVERY[text(schedule.schedule)] || 30);
@@ -402,6 +507,10 @@ export function reportTable(name: string, { today, now, assets, jobs, lines, cou
     return { headers: ['Asset', 'Tag', 'Should be at', 'Found at', 'Counted by', 'Result'],
       rows: lines.filter(line => line.countId === count?.id).map(line => { const asset = byId.get(line.assetId) || {}; return [text(asset.name), tag(asset), text(line.expectedAt), text(line.foundAt), text(line.countedBy), lineStage(line, count)]; }) };
   }
+  if (name === REPORTS[6].name) return {
+    headers: ['Category', 'Cause', 'Usual symptom', 'Usual repair', 'Repairs in 12 months', 'Assets', 'Same asset again', 'Cost (AED)', 'Days out of use'],
+    rows: faultCauses(assets, jobs, Date.parse(now)).map(row => [row.group, row.cause, row.symptom, row.remedy, row.count, row.assets, row.most, row.cost, Math.round(row.hours / 2.4) / 10]),
+  };
   return { headers: ['Asset', 'Tag', 'Category', 'Place', 'Held by', 'Bought', 'Price (AED)', 'Condition', 'Status'],
     rows: live.map(asset => [text(asset.name), tag(asset), groupOf(asset), placeText(placeOf(asset.location)), holderOf(asset), text(asset.purchaseDate).slice(0, 10), num(asset.purchaseCost), text(asset.condition), assetStage(asset)]) };
 }

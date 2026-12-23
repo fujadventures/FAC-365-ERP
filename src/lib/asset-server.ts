@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { queryAll, queryById } from '@/lib/db';
 import { canAccessAssets, hasOrganizationAccess, inDepartment, isSystemAdministrator, normalizeAccess, type AccessActor } from '@/lib/access-policy';
+import { assetsHeldBy, holderLinks, holderPerson, holds, knownNames, leaversOf } from '@/lib/asset-holders';
 import { pickApprover } from '@/lib/approval-engine';
 import {
-  decodeTag, placeOf, placeText,  assetStage, checkDue, downtimeOf, groupOf, healthParts, healthScore, holderOf, isQuarantined, isSafety, jobCost, jobDone, jobStage, list, MANAGER, num, quarantineReason, siteOf, SUPERVISOR, text, type Row,
+  completeness, custodyId, custodyOf, decodeTag, placeOf, placeText, assetStage, checkDue, downtimeOf, groupOf, healthParts, healthScore, holderOf, isQuarantined, isSafety, jobCost, jobDone, jobStage, list, MANAGER, num, quarantineReason, siteOf, SUPERVISOR, text, type Row,
 } from '@/lib/asset-rules';
 import { dubaiToday, fileResponse, parseData, saveRow, sqlRows, tableRows, unpack } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
@@ -104,6 +105,8 @@ export function changeAsset(cmd: Pick<ProjectCommand, 'db' | 'actorName' | 'now'
   const id = text(asset.id);
   const changed = Object.keys(next).filter(key => text(asset[key]) !== text(next[key]));
   for (const field of changed) logAsset(cmd, { entity: 'asset', id, ref: asset.assetTag, action, field, from: asset[field], to: next[field], reason });
+  // The imported register says "Good" everywhere; only a condition somebody gave or changed counts as looked at.
+  if (text(next.condition) && (action !== 'Edited' || changed.includes('condition'))) next.conditionAt = cmd.now;
   const after = { ...asset, ...next };
   saveRow(cmd.db, 'assets', id, { ...next, healthScore: healthNow(cmd.db, after, cmd.now), healthUpdatedAt: cmd.now, updatedAt: cmd.now });
   Object.assign(asset, after);
@@ -196,6 +199,9 @@ export const alertTeam = (cmd: AssetCommand, title: string, message: string, ded
   alertUsers(cmd, (team.length ? team : managersOf(cmd.accounts)).map(user => user.username), title, message, dedupeKey);
 };
 
+/** The team and the Assets manager, also when the manager sits outside the Assets department. */
+export const teamAndManagers = (cmd: AssetCommand) => [...new Set([...staffOf(cmd.db, cmd.accounts), ...managersOf(cmd.accounts)].map(user => user.username))];
+
 /* ── Reading ───────────────────────────────────────────────────────────── */
 
 export const DENIED = 'Assets workspace access is required.';
@@ -209,7 +215,7 @@ export function findAsset(db: SqlJsDatabase, code: unknown): Row | undefined {
 }
 const slim = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined && value !== ''));
 const ASSET_FIELDS = ['id', 'facRef', 'name', 'cat', 'subcat', 'group', 'location', 'status', 'condition', 'criticality', 'purchaseDate', 'purchaseCost', 'supplier', 'custodian', 'assignedTo', 'assignedEmp', 'notes', 'assetTag', 'serialNo', 'manufacturer', 'model',
-  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt'];
+  'warrantyEnd', 'expectedLife', 'parentAssetId', 'useLimit', 'usageCount', 'meterType', 'meterValue', 'retireBy', 'madeOn', 'material', 'serviceEvery', 'lastInspected', 'lastScannedAt', 'isLifeSafety', 'quarantineStatus', 'quarantineReason', 'quarantinedAt', 'outTo', 'draft', 'tagPrintedAt', 'conditionAt'];
 
 /** The assets with the figures the pages show: health, repairs, days out. */
 export function assetRows(db: SqlJsDatabase, jobs: Row[], now: string): Row[] {
@@ -220,6 +226,25 @@ export function assetRows(db: SqlJsDatabase, jobs: Row[], now: string): Row[] {
     const repairs = repairsOf(asset, sum);
     return slim({ ...Object.fromEntries(ASSET_FIELDS.map(key => [key, asset[key]])), repairsTotal: repairs || null, downHours: sum?.down || null, health: healthScore(healthParts(asset, today, repairs, sum?.down)) });
   });
+}
+
+export const PHOTO = /\.(jpe?g|png|webp)$/i;
+/** Warranties, contracts, registrations and insurance as one list. */
+export const coverRows = (db: SqlJsDatabase): Row[] => [...tableRows(db, 'warranties').map((row): Row => ({ ...row, table: 'warranties' })), ...tableRows(db, 'service_contracts').map((row): Row => ({ ...row, provider: row.vendorName, table: 'service_contracts' }))];
+export const custodyAnswers = (db: SqlJsDatabase) => new Map(assetRecords(db, 'custody').map(row => [text(row.id), row]));
+/** The holders of the register, who they are, what they answered, and who is leaving. */
+function holderFacts(db: SqlJsDatabase) {
+  const people = knownNames(db);
+  const accounts = queryAll(db, 'erp_users');
+  const names = [...new Set(tableRows(db, 'assets').map(holderOf).filter(Boolean))];
+  return {
+    custody: assetRecords(db, 'custody'), leavers: leaversOf(db), links: holderLinks(db),
+    holders: names.map((name): Row => {
+      const person = holderPerson(people, name);
+      const email = person && queryAll(db, 'employees').find(row => row.id === person.id)?.email;
+      return { name, empId: person?.id || '', person: person?.name || '', login: !!text(email) && accounts.some(row => sameAs(row.email, email)) };
+    }),
+  };
 }
 
 /** What anybody in the centre sees after scanning a code. */
@@ -244,12 +269,21 @@ export async function assetRead(req: NextRequest) {
       if (!reader && !approvalRows(db).some(row => row.recordId === file.recordId && [row.currentApprover, row.createdBy].some(who => sameAs(who, username)))) return NextResponse.json({ error: DENIED }, { status: 403 });
       return fileResponse(file, req.nextUrl.searchParams.has('show'));
     }
+    if (req.nextUrl.searchParams.has('mine')) {
+      const person = employeeOf(db, me);
+      const answers = custodyAnswers(db);
+      return { staff, today, name: person?.name || '', assets: (person ? assetsHeldBy(db, text(person.id)).map(unpack) : []).map(asset => ({ ...card(asset), location: placeText(placeOf(asset.location)), custody: custodyOf(asset, answers.get(custodyId(asset.id))) })) };
+    }
     const code = req.nextUrl.searchParams.get('asset');
     if (code !== null) {
       const asset = findAsset(db, code);
       if (!asset) return NextResponse.json({ error: 'No asset has this tag.' }, { status: 404 });
       const count = queryAll(db, 'asset_stock_counts').find(row => row.status === 'Open');
-      return { staff, today, asset: staff ? { ...card(asset), holder: holderOf(asset), location: asset.location, condition: asset.condition, nextCheck: checkDue(asset), why: isQuarantined(asset) ? asset.quarantineReason : quarantineReason(asset, today) } : card(asset),
+      const person = employeeOf(db, me);
+      const own = !!person && holds(asset, knownNames(db).find(row => row.id === person.id)!);
+      const custody = custodyOf(asset, custodyAnswers(db).get(custodyId(asset.id)));
+      const photo = () => (db.exec("SELECT name FROM asset_files WHERE recordId = ?", [text(asset.id)])[0]?.values || []).some(([name]) => PHOTO.test(String(name)));
+      return { staff, today, own, ...(own || staff ? { custody } : {}), asset: staff ? { ...card(asset), ...completeness(asset, photo(), coverRows(db)), serialNo: asset.serialNo, madeOn: asset.madeOn, useLimit: asset.useLimit, holder: holderOf(asset), location: asset.location, condition: asset.condition, nextCheck: checkDue(asset), why: isQuarantined(asset) ? asset.quarantineReason : quarantineReason(asset, today) } : card(asset),
         ...(staff ? {
           requests: queryAll(db, 'asset_requests').filter(row => ['Ready to collect', 'Issued'].includes(text(row.status)) && (row.assetId === asset.id || list(row.items).some(item => item.assetId === asset.id))).map(row => ({ id: row.id, ref: unpack(row).ref || row.facRef || row.id, status: row.status, empName: row.empName, tripName: unpack(row).tripName, returnDate: row.returnDate })),
           people: queryAll(db, 'employees').filter(row => text(row.name) && !/inactive/i.test(text(row.status))).map(row => text(row.name)).sort((a, b) => a.localeCompare(b)),
@@ -274,12 +308,13 @@ export async function assetRead(req: NextRequest) {
       today, now, staff, manager: isAssetsManager(me), covered: await covers(me, approvals), names, settings: assetSettings(db), approvals: withSteps(approvals), files,
       assets: assetRows(db, jobs, now), jobs: jobs.map(slim), requests: tableRows(db, 'asset_requests').map(slim), kits: tableRows(db, 'asset_kits').map((kit): Row => ({ ...slim(kit), items: queryAll(db, 'asset_kit_items').filter(item => item.kitId === kit.id).map(item => item.assetId) })),
       plans: tableRows(db, 'maintenance_plans').map(slim), planAssets: queryAll(db, 'maintenance_plan_assets').map(slim), inspections: tableRows(db, 'asset_inspections').map(slim), checklists: assetRecords(db, 'checklist'), drafts: assetRecords(db, 'asset-draft'),
-      covers: [...tableRows(db, 'warranties').map((row): Row => ({ ...slim(row), table: 'warranties' })), ...tableRows(db, 'service_contracts').map((row): Row => ({ ...slim(row), provider: row.vendorName, table: 'service_contracts' }))],
+      covers: coverRows(db).map(slim), ...holderFacts(db),
       claims: tableRows(db, 'warranty_claims').map(slim), counts: tableRows(db, 'asset_stock_counts').map(slim), lines: tableRows(db, 'asset_stock_count_lines').map(slim), disposals: tableRows(db, 'asset_disposals').map(slim),
       schedules: tableRows(db, 'asset_report_schedules').map(slim), people: queryAll(db, 'employees').filter(row => text(row.name) && !/inactive/i.test(text(row.status))).map(row => ({ id: row.id, name: row.name, dept: row.dept })),
       comments: queryAll(db, 'asset_comments').map(slim),
-      // The import wrote thousands of lines, so only the newest are sent.
-      history: sqlRows(db, `SELECT entityId AS recordId, action, field, oldValue, newValue, actor, reason, createdAt AS date FROM asset_audit_log ORDER BY createdAt DESC LIMIT 3000`).map(slim),
+      vehicleLog: assetRecords(db, 'vehicle-log'), drivers: assetRecords(db, 'driver'), parts: assetRecords(db, 'part'), partMoves: assetRecords(db, 'part-move').slice(-1000), damages: assetRecords(db, 'damage'),
+      // The import wrote thousands of lines, so only the newest are sent. The vehicle log has its own list.
+      history: sqlRows(db, `SELECT entityId AS recordId, action, field, oldValue, newValue, actor, reason, createdAt AS date FROM asset_audit_log WHERE entity <> 'vehicle_log' AND action <> 'Vehicle log' ORDER BY createdAt DESC LIMIT 3000`).map(slim),
     };
   });
 }
@@ -313,8 +348,8 @@ export interface AssetCommand extends ProjectCommand {
   alerts: Alert[];
 }
 const DECISIONS = ['approve', 'return', 'reject'];
-/** What someone outside the department may do: say something is broken, and decide what waits for them. */
-const OPEN: Record<string, string[]> = { 'work-orders': ['report'], approvals: DECISIONS };
+/** What someone outside the department may do: say something is broken, say whether they have the assets in their name, and decide what waits for them. */
+const OPEN: Record<string, string[]> = { 'work-orders': ['report'], approvals: DECISIONS, custody: ['confirm', 'deny'] };
 
 /** One change to an Assets register: one transaction and one audit line; the handler writes the field history. */
 export async function assetCommand(req: NextRequest, area: string, run: (cmd: AssetCommand) => CommandResult) {

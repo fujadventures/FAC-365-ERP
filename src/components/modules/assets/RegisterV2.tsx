@@ -6,11 +6,14 @@ import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, FormSection, PageConfig } from '@/components/proto-v2/types';
 import {
   assetStage, CATEGORIES, checkDue, CLEANUPS, cleanupOf, CONDITIONS, CRITICALITY, daysFrom, groupOf, healthParts, holderOf, isGone, isSafety, issueBlocks, limitReached, list, lookAlikeKey, MATERIALS, meterNow, meterOf, num, pastLife, placeOf, placeText,
-  PRIORITIES, retireDate, RETURN_CONDITIONS, SAFETY, SCAN_DAYS, siteOf, STAGES, text, type Row,
+  CUSTODY, MISSING, PRIORITIES, safetyWarnings, retireDate, RETURN_CONDITIONS, SAFETY, SCAN_DAYS, siteOf, STAGES, text, type Completeness, type Row,
 } from '@/lib/asset-rules';
 import { useAsk, Window } from '../events/useEvents';
 import { percent } from '../marketing/useMarketing';
 import { average, Bars, CardsView, dayText, goto, money, Panel, plural, short, stampText, sum, type Saved, type Values } from '../projects/shared';
+import { isVehicle } from '@/lib/asset-care-rules';
+import VehicleWindow, { vehicleLines } from './VehicleWindow';
+import CustodyWindow, { custodyGroups } from './CustodyWindow';
 import { pickAsset, SIGNATURE, suggest, ticks } from './parts';
 import { STAGE_TONE } from './stages';
 import { fileHref, HOME, tagOf, useAssets, type Service } from './useAssets';
@@ -76,6 +79,9 @@ export default function RegisterV2() {
   const { data, today, save, live, usable, manager } = page;
   const { ask, say, node } = useAsk();
   const [cleaning, setCleaning] = useState(false);
+  const [custody, setCustody] = useState(false);
+  /** '' is every vehicle, an id is one. */
+  const [vehicle, setVehicle] = useState<string | null>(null);
 
   const alike = useMemo(() => { const groups = new Map<string, number>(); live.forEach(a => groups.set(lookAlikeKey(a), (groups.get(lookAlikeKey(a)) || 0) + 1)); return groups; }, [live]);
   const rows = useMemo(() => [...data.drafts.map((d): Row => ({ ...d, isDraft: true })), ...data.assets], [data.drafts, data.assets]);
@@ -114,9 +120,13 @@ export default function RegisterV2() {
       return { message: printed.error ? `Registered with tag ${tagOf(asset)}. ${printed.error}` : `Registered with tag ${tagOf(asset)}` };
     };
     const base = page.extras();
+    const leaving = custodyGroups(page).filter(group => group.leaving);
+    const soon = usable.filter(a => safetyWarnings(a, today).length);
     return {
       title: 'All Assets', purpose: 'Assets · every asset with health, use and service — life-safety gear and fleet included', crumb: 'All Assets', home: HOME, icon: 'layers', titleFirst: true, onRefresh: page.reload,
-      notes: [{ tone: 'at', text: 'Life-safety gear is quarantined automatically when it reaches its use limit, has a fall or impact, or misses its inspection. It cannot be issued until it passes again.' }],
+      notes: [{ tone: 'at', text: 'Life-safety gear is quarantined automatically when it reaches its use limit, has a fall or impact, or misses its inspection. It cannot be issued until it passes again.' },
+        ...(leaving.length ? [{ tone: 'at' as const, text: `Leaving with assets: ${leaving.map(group => `${group.label} (${group.assets.length})`).join(', ')}. Take them back with the Custody button.` }] : []),
+        ...(soon.length ? [{ tone: 'at' as const, text: `${plural(soon.length, 'life-safety item')} will soon reach the use limit, the last day or the 12-month check. Choose Check: Safety limit soon.` }] : [])],
       idOf: a => text(a.id), detailRef: a => draft(a) ? 'Draft' : tagOf(a), detailTitle: a => text(a.name), statusOf: stage, statusTone: STAGE_TONE, dateOf: a => text(a.purchaseDate).slice(0, 10), listTitle: 'Asset register', emptyText: 'No asset matches.',
       searchText: a => [a.name, a.assetTag, a.id, a.serialNo, a.facRef, place(a), a.location, holderOf(a), group(a)].map(text).join(' '),
       columns: [
@@ -152,7 +162,8 @@ export default function RegisterV2() {
       tabs: [...STAGES, ...(data.drafts.length ? ['Draft'] : []), ...['Lost', 'Disposed'].filter(label => data.assets.some(a => assetStage(a) === label))].map(label => ({ label, match: (a: Row) => stage(a) === label })),
       filters: [
         { key: 'category', label: 'Category', value: group }, { key: 'location', label: 'Location', value: a => siteOf(a) }, { key: 'custodian', label: 'Custodian', value: holderOf },
-        { key: 'check', label: 'Check', value: a => draft(a) ? '' : replace(a) ? 'Replace soon' : seen(a) ? '' : 'Not scanned in 90 days', options: ['Replace soon', 'Not scanned in 90 days'] }, { key: 'alike', label: 'Look-alikes', value: a => alikes(a) > 1 ? 'Bought together' : '', options: ['Bought together'] },
+        { key: 'check', label: 'Check', value: a => draft(a) ? [] : [replace(a) && 'Replace soon', safetyWarnings(a, today).length && 'Safety limit soon', !seen(a) && 'Not scanned in 90 days'].filter((word): word is string => !!word), options: ['Replace soon', 'Safety limit soon', 'Not scanned in 90 days'] }, { key: 'alike', label: 'Look-alikes', value: a => alikes(a) > 1 ? 'Bought together' : '', options: ['Bought together'] },
+        { key: 'missing', label: 'Missing', value: a => page.completeOf(a.id)?.missing || [], options: MISSING }, { key: 'custody', label: 'Custody', value: a => draft(a) || isGone(a) ? '' : page.custodyOf(a), options: CUSTODY },
       ],
       views: [
         { label: 'Cards', render: (all, open) => <><CardsView rows={all.slice(0, 60)} open={open} face={a => ({ id: text(a.id), title: text(a.name), ref: draft(a) ? 'Draft' : tagOf(a), image: page.filesOf(a.id).filter(f => /\.(jpe?g|png)$/i.test(text(f.name))).map(f => fileHref(f.id, true))[0], lines: [['Category', group(a)], ['Place', place(a)], ['Custodian', holderOf(a) || '—'], ['Use', draft(a) ? '—' : useText(a)]], status: stage(a), tone: STAGE_TONE[stage(a)] || 'nu', progress: healthOf(a) ?? undefined })} />{all.length > 60 ? <p className="fnote">Showing 60 of {all.length.toLocaleString('en-US')}. Search or filter to see the others.</p> : null}</> },
@@ -179,6 +190,8 @@ export default function RegisterV2() {
             return result.error ? result : { message: `${plural(num(result.data?.count), 'asset')} imported` };
           },
         }) },
+        { label: 'Custody', icon: 'users', run: () => setCustody(true) },
+        { label: 'Vehicle log', icon: 'truck', run: () => setVehicle('') },
         { label: 'Clean data', icon: 'sparkle', run: () => setCleaning(true) },
       ],
       createLabel: 'Register asset', onCreate: page.staff ? () => undefined : undefined,
@@ -198,6 +211,8 @@ export default function RegisterV2() {
         { label: 'Register and print QR', tone: 'primary', show: a => draft(a) && page.staff, run: a => create({ ...Object.fromEntries(Object.entries(a).filter(([key]) => !['createdBy', 'isDraft'].includes(key))) }) },
         { label: 'Issue', tone: 'primary', show: a => may(a) && ['In service', 'In storage'].includes(assetStage(a)), ask: { title: 'Issue asset', submit: 'Issue', note: 'Hand it over only after the person signs.', initial: () => ({ condition: 'Good' }), fields: [{ name: 'person', label: 'Person', kind: 'select', options: page.people, required: true }, { name: 'purpose', label: 'Trip, event or use', required: true }, { name: 'returnDate', label: 'Return by', kind: 'date', required: true }, { name: 'condition', label: 'Condition now', kind: 'select', options: CONDITIONS, required: true }, SIGNATURE] }, run: act('issue', 'Issued') },
         { label: 'Return', tone: 'primary', show: a => may(a) && assetStage(a) === 'Issued', ask: { title: 'Return asset', submit: 'Return', note: 'If it is damaged, a work order is made for you.', fields: [{ name: 'condition', label: 'Condition', kind: 'select', options: RETURN_CONDITIONS, required: true }, { name: 'note', label: 'What is wrong with it', kind: 'textarea' }, { name: 'photos', label: 'Photo (needed if damaged)', kind: 'file' }] }, run: act('return', 'Returned') },
+        { label: 'Take back or hand over', show: a => may(a) && !!holderOf(a) && !['Issued', 'Lost'].includes(assetStage(a)), ask: { title: 'Take back or hand over', submit: 'Save', note: 'Leave "Hand over to" empty when it goes back to the Assets team.', fields: [{ name: 'person', label: 'Hand over to', kind: 'select', options: page.people }, { name: 'condition', label: 'Condition now', kind: 'select', options: CONDITIONS }, { name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
+          run: (a, v) => save('custody', { action: 'handover', ids: [a.id], ...v }, v?.person ? 'Handed over' : 'Taken back') },
         { label: 'Found again', tone: 'primary', show: a => may(a) && assetStage(a) === 'Lost', ask: { title: 'Found again', submit: 'Save', fields: [{ name: 'reason', label: 'Where it was', kind: 'textarea', required: true }] }, run: act('found', 'Back in service') },
         { label: 'Quarantine', tone: 'danger', show: a => may(a) && !['Quarantined', 'Lost'].includes(assetStage(a)), ask: { title: 'Quarantine asset', submit: 'Quarantine', note: 'It cannot be issued until it passes an inspection.', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] }, run: act('quarantine', 'In quarantine') },
         { label: 'Plan inspection', show: a => may(a) && assetStage(a) === 'Quarantined', run: () => goto('/assets/inspections') },
@@ -205,6 +220,7 @@ export default function RegisterV2() {
           run: async (a, v) => { const r = await act('repair', 'Work order made')(a, v); return r.error || !r.data?.covered ? r : { message: text(r.data.covered) }; } },
         { label: 'Move', show: a => may(a) && !['Issued', 'Lost'].includes(assetStage(a)), ask: { title: 'Move to another place', submit: 'Move', note: 'Another room of the same building is saved at once. Another site needs an approval.', fields: [{ name: 'location', label: 'New place', required: true, render: suggest(page.places) }, { name: 'custodian', label: 'New custodian', kind: 'select', options: page.people }, { name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
           run: async (a, v) => { const r = await act('move', 'Moved')(a, v); return r.data?.waiting ? { message: `${text(r.data.ref)} sent for approval` } : r; } },
+        { label: 'Vehicle log', show: a => !draft(a) && !isGone(a) && isVehicle(a), run: a => setVehicle(text(a.id)) },
         { label: 'Add reading', show: a => may(a) && !!meterOf(a) && meterOf(a) !== 'uses', ask: { title: 'Add meter reading', submit: 'Save reading', initial: a => ({ value: String(meterNow(a)) }), fields: a => [{ name: 'value', label: `Reading now (${meterOf(a)})`, kind: 'number', required: true }, { name: 'note', label: 'Note' }] }, run: act('meter', 'Reading saved') },
       ],
       ...base,
@@ -215,7 +231,14 @@ export default function RegisterV2() {
         const cover = page.coverOf(a);
         const jobs = data.jobs.filter(job => job.assetId === a.id);
         const scanned = text(a.lastScannedAt);
+        const full = page.completeOf(a.id);
+        const held = page.custodyOf(a);
+        const answer = page.answerOf(a.id);
         return [
+          ...(full ? [['Data complete', full.missing.length ? `${full.score}% · missing: ${full.missing.join(', ').toLowerCase()}` : '100%'] as [string, string]] : []),
+          ...(held ? [['Custody', `${held}${held === CUSTODY[0] ? ` on ${dayText(answer?.answeredAt)}` : held === CUSTODY[1] ? ` · ${text(answer?.note)}` : ''}`] as [string, string]] : []),
+          ...vehicleLines(page, a),
+          ...safetyWarnings(a, today).map((warning): [string, string] => ['Safety limit soon', warning.text]),
           ...(a.quarantineReason && assetStage(a) === 'Quarantined' ? [['Why in quarantine', text(a.quarantineReason)] as [string, string]] : []), ...(a.outTo && assetStage(a) === 'Issued' ? [['Out for', text(a.outTo)] as [string, string]] : []),
           ['How health is worked out', parts.map(part => `${part.label} ${part.points === null ? 'unknown' : `${part.points}/20`} (${part.why})`).join('; ')],
           ['Purchase', [text(a.purchaseDate) ? dayText(a.purchaseDate) : 'No date', num(a.purchaseCost) ? money(num(a.purchaseCost)) : 'no cost written'].join(' · ')], ['Criticality', text(a.criticality) || '—'], ['Condition', text(a.condition) || '—'], ['Serial number', text(a.serialNo) || '—'],
@@ -228,7 +251,7 @@ export default function RegisterV2() {
     function chosen(v: Values) { return usable.filter(a => (!v.category || groupOf(a) === v.category) && (!v.site || siteOf(a) === v.site) && (v.only === 'All tags' || !a.tagPrintedAt)); }
   }, [page, data, today, save, live, usable, manager, ask, say, alike]);
 
-  return <ProtoV2 label="All assets"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{cleaning ? <CleanWindow assets={data.assets} manager={manager} groups={[...alike.values()].filter(n => n > 1)} onClose={() => setCleaning(false)} run={steps => save('register', { action: 'cleanup', steps })} say={say} /> : null}{node}</ProtoV2>;
+  return <ProtoV2 label="All assets"><PageV2 config={config} rows={rows} loading={page.loading} error={page.error || undefined} />{custody ? <CustodyWindow page={page} ask={ask} say={say} onClose={() => setCustody(false)} /> : null}{vehicle === null ? null : <VehicleWindow page={page} ask={ask} only={vehicle} onClose={() => setVehicle(null)} />}{cleaning ? <CleanWindow missing={live.map(a => page.completeOf(a.id)!)} assets={data.assets} manager={manager} groups={[...alike.values()].filter(n => n > 1)} onClose={() => setCleaning(false)} run={steps => save('register', { action: 'cleanup', steps })} say={say} /> : null}{node}</ProtoV2>;
 }
 
 function SheetField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
@@ -236,7 +259,7 @@ function SheetField({ id, value, onChange }: { id: string; value: string; onChan
 }
 
 /** Shows what a cleaning step would change before anything is saved. */
-function CleanWindow({ assets, manager, groups, onClose, run, say }: { assets: Row[]; manager: boolean; groups: number[]; onClose: () => void; run: (steps: string[]) => Promise<Saved>; say: (words: string) => void }) {
+function CleanWindow({ missing, assets, manager, groups, onClose, run, say }: { missing: Completeness[]; assets: Row[]; manager: boolean; groups: number[]; onClose: () => void; run: (steps: string[]) => Promise<Saved>; say: (words: string) => void }) {
   const [steps, setSteps] = useState('');
   const [sure, setSure] = useState(false);
   const [error, setError] = useState('');
@@ -256,6 +279,9 @@ function CleanWindow({ assets, manager, groups, onClose, run, say }: { assets: R
           {step.changes.length > 8 ? <small style={{ fontSize: 12, color: 'var(--mute)' }}>and {step.changes.length - 8} more</small> : null}
         </div>
       ))}
+      {missing.length ? <section style={{ marginTop: 18 }}><b>What is still missing · data {Math.round(average(missing.map(one => one.score)))}% complete</b>
+        <p className="fnote">These are filled in one asset at a time: scan its QR with a phone and press Fill details. The Missing filter lists the assets.</p>
+        <Bars items={MISSING.map(label => ({ label, n: missing.filter(one => one.missing.includes(label)).length })).filter(row => row.n).sort((a, b) => b.n - a.n).map(row => ({ label: row.label, share: row.n / missing.length, text: row.n.toLocaleString('en-US'), tone: 'at' as const }))} /></section> : null}
       <p className="fnote" style={{ marginTop: 14 }}>{groups.length ? `${groups.reduce((total, n) => total + n, 0)} assets in ${plural(groups.length, 'group')} have the same name, price and date. They are separate things bought together, so they stay. The Look-alikes filter shows them.` : 'No look-alike assets.'}</p>
       {manager ? null : <p className="fnote">You can look at the changes. The Assets manager saves them.</p>}
       {error ? <p className="rnote cr" role="alert"><span>{error}</span></p> : null}

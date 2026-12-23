@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
-import { CATEGORIES, COVER_TYPES, COVERAGE, coversAsset, coverStage, daysFrom, groupOf, jobCost, jobDone, num, text, type Row } from '@/lib/asset-rules';
+import { CATEGORIES, COVER_TYPES, COVERAGE, coversAsset, coverStage, coverType as typeOf, isPaper, daysFrom, groupOf, jobCost, jobDone, num, text, type Row } from '@/lib/asset-rules';
 import { useAsk } from '../events/useEvents';
 import { REASON } from '../marketing/useMarketing';
 import { average, Bars, dayText, money, Panel, plural, short, sum, type Values } from '../projects/shared';
@@ -14,7 +14,6 @@ import { HOME, unique, useAssets } from './useAssets';
 /* Assets · Warranties & Contracts (07-Assets--warranties.html). */
 
 const TONE: Record<string, Tone> = { Active: 'ok', 'Ending soon': 'at', Expired: 'nu' };
-const typeOf = (c: Row) => c.table === 'service_contracts' ? COVER_TYPES[1] : COVER_TYPES[0];
 const openClaim = (c: Row) => ['Filed', 'Open', 'Submitted'].includes(text(c.status));
 
 export default function WarrantiesV2() {
@@ -36,8 +35,8 @@ export default function WarrantiesV2() {
     ];
     const claimBody = (v: Values, assetId: string) => ({ action: 'claim', assetId, workOrderId: jobsFor(assetId).find(j => jobLabel(j) === v.workOrder)?.id, amount: v.amount, problem: v.problem, files: v.files });
     const fields = (add: boolean): FormField[] => [
-      { name: 'type', label: 'Type', kind: 'select', options: COVER_TYPES, required: true }, { name: 'provider', label: 'Provider', required: true, render: suggest(providers) }, { name: 'assetId', label: 'Asset', wide: true, render: pickAsset(usable) }, { name: 'group', label: 'Or a whole category', kind: 'select', options: CATEGORIES },
-      { name: 'coverage', label: 'Coverage', kind: 'select', options: COVERAGE, required: true }, { name: 'startDate', label: 'Starts', kind: 'date', required: true }, { name: 'endDate', label: 'Ends', kind: 'date', required: true }, { name: 'responseHours', label: 'Response time (hours)', kind: 'number' }, { name: 'cost', label: 'Cost (AED)', kind: 'money' },
+      { name: 'type', label: 'Type', kind: 'select', options: COVER_TYPES, required: true }, { name: 'provider', label: 'Provider or authority', required: true, render: suggest(providers) }, { name: 'assetId', label: 'Asset', wide: true, render: pickAsset(usable) }, { name: 'group', label: 'Or a whole category', kind: 'select', options: CATEGORIES },
+      { name: 'coverage', label: 'Coverage (warranty or contract)', kind: 'select', options: COVERAGE }, { name: 'startDate', label: 'Starts', kind: 'date', required: true }, { name: 'endDate', label: 'Ends', kind: 'date', required: true }, { name: 'responseHours', label: 'Response time (hours)', kind: 'number' }, { name: 'cost', label: 'Cost (AED)', kind: 'money' },
       { name: 'certificate', label: 'Certificate or contract', kind: 'file', wide: true, required: add },
     ];
     const answer = (claim: Row) => ask({
@@ -57,7 +56,7 @@ export default function WarrantiesV2() {
       ],
       kpis: all => {
         const live = all.filter(c => stage(c) !== 'Expired');
-        const covered = usable.filter(a => live.some(c => coversAsset(c, a))).length;
+        const covered = usable.filter(a => live.some(c => !isPaper(c) && coversAsset(c, a))).length;
         const ending = all.filter(c => stage(c) === 'Ending soon');
         const fleet = ending.filter(c => { const a = asset(c.assetId); return ['Boats', 'Vehicles'].includes(text(c.group) || (a ? groupOf(a) : '')); }).length;
         const won = data.claims.filter(c => c.status === 'Accepted' && text(c.decidedAt).startsWith(year));
@@ -95,13 +94,13 @@ export default function WarrantiesV2() {
         onSubmit: v => { const cover = page.coverOf(asset(v.assetId)); return cover ? save('warranties', { ...claimBody(v, v.assetId), id: cover.id }, 'Claim filed') : { error: 'No warranty or contract covers this asset today.' }; },
       } }],
       createLabel: 'Add warranty or contract', onCreate: staff ? () => undefined : undefined,
-      form: { title: 'Add warranty or contract', submit: 'Save', flowNote: 'Added → Active → Ending soon → Renewed or ended', sections: [{ legend: 'Cover', fields: fields(true) }], onSubmit: v => v.assetId || v.group ? save('warranties', { ...v, action: 'save' }, 'Saved') : { error: 'Choose an asset or a category.' } },
+      form: { title: 'Add warranty or contract', submit: 'Save', flowNote: 'Added → Active → Ending soon → Renewed or ended', hint: v => isPaper({ contractType: v.type }) ? <p className="fnote">{v.type === COVER_TYPES[2] ? 'The registration (licence) of one boat or vehicle.' : 'Insurance of one asset or a whole category.'} It never counts as cover for a repair. The team is told 60, 30 and 7 days before it ends.</p> : null, sections: [{ legend: 'Cover', fields: fields(true) }], onSubmit: v => v.assetId || v.group ? save('warranties', { ...v, action: 'save' }, 'Saved') : { error: 'Choose an asset or a category.' } },
       edit: { title: 'Edit cover', submit: 'Save', sections: [{ legend: 'Cover', fields: fields(false) }], values: c => ({ type: typeOf(c), provider: text(c.provider), assetId: text(c.assetId), group: text(c.group), coverage: text(c.coverage), startDate: text(c.startDate).slice(0, 10), endDate: text(c.endDate).slice(0, 10), responseHours: text(c.responseHours), cost: text(c.cost) }), onSave: (c, v) => save('warranties', { ...v, action: 'save', id: c.id }, 'Saved') },
       canEdit: c => staff && !/ended/i.test(text(c.status)),
       actions: [
-        { label: 'File a claim', tone: 'primary', show: c => staff && stage(c) !== 'Expired', ask: { title: 'File a claim', submit: 'File claim', fields: c => [...(c.assetId ? [] : [{ name: 'assetId', label: 'Asset', required: true, render: pickAsset(usable.filter(a => coversAsset(c, a))) } as FormField]), ...claimFields(text(c.assetId) || undefined)] }, run: (c, v) => save('warranties', { ...claimBody(v || {}, text(c.assetId) || text(v?.assetId)), id: c.id }, 'Claim filed') },
+        { label: 'File a claim', tone: 'primary', show: c => staff && !isPaper(c) && stage(c) !== 'Expired', ask: { title: 'File a claim', submit: 'File claim', fields: c => [...(c.assetId ? [] : [{ name: 'assetId', label: 'Asset', required: true, render: pickAsset(usable.filter(a => coversAsset(c, a))) } as FormField]), ...claimFields(text(c.assetId) || undefined)] }, run: (c, v) => save('warranties', { ...claimBody(v || {}, text(c.assetId) || text(v?.assetId)), id: c.id }, 'Claim filed') },
         { label: 'Renew', show: c => staff, ask: { title: 'Renew', submit: 'Renew', fields: [{ name: 'endDate', label: 'New end date', kind: 'date', required: true }, { name: 'cost', label: 'Cost (AED)', kind: 'money' }, { name: 'certificate', label: 'New certificate', kind: 'file' }] }, run: act('renew', 'Renewed') },
-        { label: 'Let it end', tone: 'danger', show: c => staff && stage(c) !== 'Expired', ask: { title: 'Let it end', submit: 'Let it end', note: 'Repairs are no longer checked against it.', fields: REASON }, run: act('end', 'Ended') },
+        { label: 'Let it end', tone: 'danger', show: c => staff && stage(c) !== 'Expired', ask: { title: 'Let it end', submit: 'Let it end', note: 'It stays in the list as ended.', fields: REASON }, run: act('end', 'Ended') },
       ],
       ...page.extras(c => text(c.id), c => claimsOf(c).map(claim => claim.id)),
       more: c => [

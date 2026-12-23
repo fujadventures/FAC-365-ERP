@@ -1,14 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import { queryAll, queryById } from '@/lib/db';
 import { normalizeAccess } from '@/lib/access-policy';
 import {
-  APPLIES, assetStage, CATEGORIES, checklistsOf, CLEANUPS, cleanupOf, clashOf, CONDITIONS, COVER_TYPES, COVERAGE, COVERED, coverFor, CRITICALITY, countOpen, DISPOSAL_METHODS, DISPOSAL_REASONS, FAULT, groupOf, holderOf, inspectionWaiting, isGone, isQuarantined,
+  APPLIES, CAUSES, DAMAGE_KINDS, jobType, NOT_KNOWN, partsTotal, REMEDIES, SYMPTOMS, assetStage, coverType, CUSTODY, custodyId, custodyOf, isPaper, NOT_CHECKED, CATEGORIES, checklistsOf, CLEANUPS, cleanupOf, clashOf, CONDITIONS, COVER_TYPES, COVERAGE, COVERED, coverFor, CRITICALITY, countOpen, DISPOSAL_METHODS, DISPOSAL_REASONS, FAULT, groupOf, holderOf, inspectionWaiting, isGone, isQuarantined,
   isSafety, issueBlocks, itemsOf, itemsOut, JOB_TYPES, jobOpen, jobStage, list, MATERIALS, MANAGER, METERS, meterNow, meterOf, num, outcomeOf, outcomeText, placeOf, placeText, planAssets, planDue, plusDays, PRIORITIES, quarantineReason, REPAIR_LIMIT, REPORT_FORMATS,
   REPORT_SCHEDULES, REPORTS, requestStage, RETURN_CONDITIONS, SAFETY, siteOf, storedCategory, SUPERVISOR, TAG_STATES, text, TRIGGERS, triggerOf, type Answer, type RequestItem, type Row,
 } from '@/lib/asset-rules';
 import {
-  alertStage, alertTeam, alertUsers, approvalRows, askApproval, assetRecords, changeAsset, findAsset, jobRows, logAsset, logStep, nextAssetRef, saveApproval, saveAssetFiles, saveAssetRecord, SETTINGS_ID, waitingApproval, type AssetCommand,
+  custodyAnswers, employeeOf, alertStage, alertTeam, alertUsers, approvalRows, askApproval, assetRecords, changeAsset, findAsset, jobRows, logAsset, logStep, nextAssetRef, saveApproval, saveAssetFiles, saveAssetRecord, SETTINGS_ID, waitingApproval, type AssetCommand,
 } from '@/lib/asset-server';
+import { openDamage, openTripOf, putBackPart, saveReading, usePart } from '@/lib/asset-care';
+import { aed, assetOf, countField, done, idOf, log, mustManage, newId, oneOf, reasonOf, row, staffName, tagOf, unknown, yes, type Handler } from '@/lib/asset-command-kit';
+import { assetsHeldBy, holderPerson, holds, knownNames } from '@/lib/asset-holders';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack } from '@/lib/marketing-server';
 import { clean, dateField, isActor, putRow, refuse, type CommandResult } from '@/lib/project-records';
 
@@ -16,28 +18,6 @@ import { clean, dateField, isActor, putRow, refuse, type CommandResult } from '@
  * Every change an Assets page can make, one handler per register. A handler
  * refuses with `refuse(...)`; whatever it wrote is then rolled back.
  */
-
-type Handler = (cmd: AssetCommand) => CommandResult;
-const done = (target: string, details: string, stamps: string[], body: Row = {}): CommandResult => ({ target, details, stamps, body: { id: target, ...body } });
-const unknown = () => refuse('Unknown action.');
-const newId = (prefix: string) => `${prefix}-${randomUUID()}`;
-const idOf = (cmd: AssetCommand) => clean(cmd.body.id, 140) || refuse('Select a record.');
-const reasonOf = (cmd: AssetCommand) => clean(cmd.body.reason, 1000) || refuse('Enter the reason.');
-const yes = (value: unknown) => value === true || /^(yes|true|1)/i.test(String(value ?? ''));
-const oneOf = (value: unknown, options: string[], label: string) => { const word = clean(value, 120); return options.includes(word) ? word : refuse(`Choose the ${label}.`); };
-const countField = (value: unknown, label: string, { optional = false, min = 1, max = 1e6 } = {}) => {
-  const n = amountField(value, label, { optional, max });
-  return (optional && !n) || (Number.isInteger(n) && n >= min) ? n : refuse(`Enter a valid ${label}.`);
-};
-const row = (cmd: AssetCommand, table: string, key: string, name: string): Row => { const found = key && queryById(cmd.db, table, key); return found && !Number(found.isDeleted || 0) ? unpack(found) : refuse(`${name} not found.`, 404); };
-const assetOf = (cmd: AssetCommand, value: unknown = cmd.body.assetId): Row => {
-  const asset = findAsset(cmd.db, value) || refuse('Asset not found.', 404);
-  return isGone(asset) ? refuse('This asset has left the register.', 409) : asset;
-};
-const tagOf = (asset: Row) => text(asset.assetTag) || text(asset.id);
-const aed = (n: unknown) => 'AED ' + num(n).toLocaleString('en-US');
-const mustManage = (cmd: AssetCommand, what: string) => { if (!cmd.manager) refuse(`Only the ${MANAGER} can ${what}.`, 403); };
-const log = (cmd: AssetCommand, entity: string, id: string, ref: unknown, action: string, reason = '') => logAsset(cmd, { entity, id, ref, action, reason });
 
 /** A name in the three columns that say who holds an asset, so every screen agrees. */
 const heldBy = (cmd: Pick<AssetCommand, 'db'>, name: string) => ({ custodian: name || null, assignedTo: name || null, assignedEmp: name ? text(queryAll(cmd.db, 'employees').find(person => normalizeAccess(person.name) === normalizeAccess(name))?.id) || null : null });
@@ -89,12 +69,6 @@ function bringBack(cmd: AssetCommand, job: Row, condition = '') {
   if (Object.keys(patch).length) changeAsset(cmd, asset, patch, 'Repair finished', text(job.title));
 }
 
-const staffName = (cmd: AssetCommand, value: unknown) => {
-  const name = clean(value, 160);
-  if (!name || /^contractor/i.test(name)) return name;
-  return queryAll(cmd.db, 'employees').some(person => text(person.name) === name) ? name : refuse('Choose a person from the list.');
-};
-
 const workOrders: Handler = cmd => {
   const { body } = cmd;
   if (cmd.action === 'report') {
@@ -118,13 +92,15 @@ const workOrders: Handler = cmd => {
   const ref = text(job.ref) || text(job.woNo);
   const stage = jobStage(job);
   const approval = approvalRows(cmd.db).filter(item => item.recordId === job.id).pop();
+  const held = () => num(job.estimatedCost) > REPAIR_LIMIT && approval?.status !== 'Approved';
+  const allowed = approval?.status === 'Approved' ? Math.max(REPAIR_LIMIT, num(approval.transactionValue)) : REPAIR_LIMIT;
   const save = (patch: Row, action: string, reason = '') => {
     saveRow(cmd.db, 'work_orders', text(job.id), { ...patch, updatedAt: cmd.now });
     log(cmd, 'work_order', text(job.id), ref, action, reason);
     return done(text(job.id), `${ref} · ${action}`, ['work_orders']);
   };
   if (!jobOpen(job) && cmd.action !== 'close') refuse('This job is finished.', 409);
-  if (['assign', 'start', 'parts', 'done'].includes(cmd.action) && num(job.estimatedCost) > REPAIR_LIMIT && approval?.status !== 'Approved') refuse(`This repair is above ${aed(REPAIR_LIMIT)} and is not approved yet.`, 409);
+  if (['assign', 'start', 'parts', 'done'].includes(cmd.action) && held()) refuse(`This repair is above ${aed(REPAIR_LIMIT)} and is not approved yet.`, 409);
   if (stage === FAULT && !['accept', 'reject'].includes(cmd.action)) refuse('Accept the fault first.', 409);
   if (cmd.action === 'accept') {
     if (stage !== FAULT) refuse('This fault is already accepted.', 409);
@@ -159,14 +135,26 @@ const workOrders: Handler = cmd => {
   }
   if (cmd.action === 'start') return save({ status: 'In Progress', startedDate: text(job.startedDate) || cmd.today }, 'Started');
   if (cmd.action === 'parts') return save({ status: 'Waiting for parts', partsNote: clean(body.part, 300) || refuse('Say which part.'), partsDue: dateField(body.due, 'expected date') }, 'Waiting for parts', clean(body.part, 300));
+  if (cmd.action === 'use-part' || cmd.action === 'put-back') {
+    if (held()) refuse(`This repair is above ${aed(REPAIR_LIMIT)} and is not approved yet.`, 409);
+    const { used, words } = cmd.action === 'use-part' ? usePart(cmd, job) : putBackPart(cmd, job);
+    const partsCost = partsTotal(used);
+    if (cmd.action === 'use-part' && partsCost > allowed) refuse(`The parts would cost ${aed(partsCost)}, more than is allowed without an approval. Edit the estimate first.`, 409);
+    const result = save({ partsUsed: used, partsCost }, cmd.action === 'use-part' ? 'Part used' : 'Part put back', words);
+    return { ...result, stamps: [...result.stamps, 'asset_records'] };
+  }
   if (cmd.action === 'done') {
-    const cost = amountField(body.cost, 'cost', { optional: true });
+    // Parts from stock are already on the job, so only the other costs are typed.
+    const cost = Math.round((partsTotal(list(job.partsUsed)) + amountField(body.cost, 'cost', { optional: true })) * 100) / 100;
+    const repair = jobType(job) === JOB_TYPES[0];
+    const pick = (value: unknown, options: string[], label: string) => !repair || !clean(value, 120) ? '' : oneOf(value, options, label);
+    const fault = repair ? { symptom: pick(body.symptom, SYMPTOMS, 'symptom'), cause: pick(body.cause, CAUSES, 'cause') || NOT_KNOWN, remedy: pick(body.remedy, REMEDIES, 'remedy') } : {};
     if (cost > REPAIR_LIMIT && !(approval?.status === 'Approved' && num(approval.transactionValue) >= cost)) refuse(`The cost is above ${aed(REPAIR_LIMIT)}${approval ? ' and above what was approved' : ''}. Edit the estimate first so it can be approved.`, 409);
     const resolution = clean(body.resolution, 2000) || refuse('Say what was done.');
     const condition = body.condition ? oneOf(body.condition, CONDITIONS, 'condition') : '';
     saveAssetFiles(cmd, body.photos, text(job.id));
     const closed: Row = { ...job, upAt: job.downFrom ? cmd.now : null };
-    const result = save({ status: 'Completed', completedDate: cmd.today, doneAt: cmd.now, actualCost: cost, resolution, upAt: closed.upAt, downtimeHours: job.downFrom ? Math.round((Date.parse(cmd.now) - Date.parse(text(job.downFrom))) / 360_000) / 10 : num(job.downtimeHours) }, 'Marked done', resolution);
+    const result = save({ status: 'Completed', completedDate: cmd.today, doneAt: cmd.now, actualCost: cost, resolution, ...fault, upAt: closed.upAt, downtimeHours: job.downFrom ? Math.round((Date.parse(cmd.now) - Date.parse(text(job.downFrom))) / 360_000) / 10 : num(job.downtimeHours) }, 'Marked done', resolution);
     bringBack(cmd, closed, condition);
     finishPlanJob(cmd, job);
     alertUsers(cmd, [job.requestedBy], 'Your job is done', `${ref} · ${text(job.assetName)}`);
@@ -217,9 +205,12 @@ function servicePlan(cmd: AssetCommand, asset: Row, every: string) {
   syncLinks(cmd, unpack(queryById(cmd.db, 'maintenance_plans', id)!));
 }
 
+/** A vehicle that is out on a trip cannot be handed out or disposed of before the trip is ended. */
+const notOnTrip = (cmd: AssetCommand, asset: Row) => { const trip = openTripOf(cmd.db, asset.id); if (trip) refuse(`${text(asset.name)} is out with ${text(trip.driver)}. End the trip in the vehicle log first.`, 409); };
 function giveOut(cmd: AssetCommand, request: Row, items: RequestItem[], person: string, until: string) {
   for (const item of items) {
     const asset = assetOf(cmd, item.assetId);
+    notOnTrip(cmd, asset);
     const late = tableRows(cmd.db, 'asset_inspections').some(check => check.assetId === asset.id && inspectionWaiting(check) && text(check.date).slice(0, 10) < cmd.today);
     const why = issueBlocks(asset, cmd.today, late);
     if (why.length) refuse(`${text(asset.name)} cannot be issued. ${why.join(' ')}`, 409);
@@ -237,7 +228,9 @@ function takeBack(cmd: AssetCommand, asset: Row, condition: string, item: Partia
   // Quarantine set while it was out stays until it passes a check.
   changeAsset(cmd, asset, { ...(isQuarantined(asset) ? {} : { status }), ...(condition === 'Lost' ? {} : { condition }), ...holder, ...(item.prevLocation ? { location: item.prevLocation } : {}), outTo: '', lastScannedAt: cmd.now }, 'Returned', `By ${from} · ${condition}${note ? ` · ${note}` : ''}`);
   if (condition === 'Lost') alertTeam(cmd, 'Asset lost', `${text(asset.name)} (${tagOf(asset)}) did not come back from ${from}.`);
-  return damaged ? openJob(cmd, { asset, title: `Returned damaged${note ? `: ${note}` : ''}`, priority: isSafety(asset) ? PRIORITIES[3] : 'High', out: true, source: 'return' }) : null;
+  const job = damaged ? openJob(cmd, { asset, title: `Returned damaged${note ? `: ${note}` : ''}`, priority: isSafety(asset) ? PRIORITIES[3] : 'High', out: true, source: 'return' }) : null;
+  if (damaged || condition === 'Lost') openDamage(cmd, { asset, job, kind: damaged ? DAMAGE_KINDS[0] : DAMAGE_KINDS[2], what: note || (damaged ? 'Came back damaged' : 'Did not come back'), person: from });
+  return job;
 }
 const signatureOf = (cmd: AssetCommand) => {
   const data = text(cmd.body.signature);
@@ -269,7 +262,7 @@ const register: Handler = cmd => {
     const id = newId('AST');
     const draftFiles = draftId ? num(cmd.db.exec('SELECT COUNT(*) FROM asset_files WHERE recordId = ?', [draftId])[0]?.values[0]?.[0]) : 0;
     if (!saveAssetFiles(cmd, body.photos, id).length && !draftFiles) refuse('Add a photo of the asset.');
-    saveRow(cmd.db, 'assets', id, { ...fields, dept: 'Asset Management', status: body.stored === 'yes' ? 'In storage' : 'Active', condition: fields.condition || 'New', value: fields.purchaseCost, usageCount: 0, meterValue: 0, qty: 1, unit: 'pcs', createdAt: cmd.now, updatedAt: cmd.now });
+    saveRow(cmd.db, 'assets', id, { ...fields, dept: 'Asset Management', status: body.stored === 'yes' ? 'In storage' : 'Active', condition: fields.condition || 'New', conditionAt: cmd.now, value: fields.purchaseCost, usageCount: 0, meterValue: 0, qty: 1, unit: 'pcs', createdAt: cmd.now, updatedAt: cmd.now });
     if (draftId) { cmd.db.run('UPDATE asset_files SET recordId = ? WHERE recordId = ?', [id, draftId]); cmd.db.run("DELETE FROM asset_records WHERE id = ? AND kind = 'asset-draft'", [draftId]); }
     const asset = findAsset(cmd.db, id)!;
     changeAsset(cmd, asset, { qrData: tagOf(asset) }, 'Registered', text(asset.name));
@@ -350,11 +343,22 @@ const register: Handler = cmd => {
   if (cmd.action === 'meter') {
     const unit = meterOf(asset) || refuse('This asset has no meter.');
     if (unit === 'uses') refuse('Uses are counted each time it is issued.');
-    const value = amountField(body.value, 'reading', { max: 1e8 });
-    if (value < meterNow(asset)) refuse(`The reading cannot be below the last one (${meterNow(asset).toLocaleString('en-US')} ${unit}).`);
-    putRow(cmd.db, 'asset_meter_readings', { id: newId('MTR'), assetId: id, type: unit, value, date: cmd.now, byPerson: cmd.actorName, notes: clean(body.note, 300) });
-    changeAsset(cmd, asset, { meterValue: value, meterType: unit }, 'Meter reading', `${value.toLocaleString('en-US')} ${unit}`);
+    const value = saveReading(cmd, asset, body.value, clean(body.note, 300));
     return finish(`${value} ${unit}`);
+  }
+  if (cmd.action === 'fill') {
+    // Only what was typed is written, so an empty box never clears a value.
+    const serialNo = clean(body.serialNo, 120);
+    const twin = serialNo && queryAll(cmd.db, 'assets').find(other => other.id !== id && normalizeAccess(other.serialNo) === normalizeAccess(serialNo));
+    if (twin) refuse(`${text(twin.name)} (${tagOf(twin)}) already has the serial number ${serialNo}.`, 409);
+    const madeOn = dateField(body.madeOn, 'made-on date');
+    if (madeOn > cmd.today) refuse('The made-on date is in the future.');
+    const limit = countField(body.useLimit, 'use limit', { optional: true });
+    const patch: Row = { ...(serialNo ? { serialNo } : {}), ...(body.condition ? { condition: oneOf(body.condition, CONDITIONS, 'condition') } : {}), ...(isSafety(asset) && madeOn ? { madeOn } : {}), ...(isSafety(asset) && limit ? { useLimit: limit } : {}) };
+    const files = saveAssetFiles(cmd, body.photos, id);
+    if (!files.length && !Object.keys(patch).length) refuse('Add a photo or fill in one line.');
+    changeAsset(cmd, asset, { ...patch, lastScannedAt: cmd.now }, 'Details filled in');
+    return finish('details filled in');
   }
   if (cmd.action === 'found') {
     if (!/lost/i.test(assetStage(asset))) refuse('This asset is not marked as lost.', 409);
@@ -629,10 +633,12 @@ const maintenance: Handler = cmd => {
     const trigger = oneOf(body.trigger, TRIGGERS, 'trigger');
     const plan: Row = {
       ref: before?.ref || planRef(cmd), name: clean(body.name, 200) || refuse('Enter the plan name.'), appliesTo, assetId: asset?.id || '', triggerType: trigger, interval: countField(body.interval, 'interval'), warnBefore: countField(body.warnBefore, 'warning', { optional: true, min: 0 }),
-      checklist: clean(body.checklist, 4000).split('\n').map(line => line.trim()).filter(Boolean), assignedTo: staffName(cmd, body.assignedTo), status: before?.status || 'Active', updatedAt: cmd.now, ...(before ? {} : { createdBy: cmd.username, createdAt: cmd.now }),
+      makerChecked: body.checked === NOT_CHECKED ? NOT_CHECKED : text(body.checked) || text(before?.makerChecked), checklist: clean(body.checklist, 4000).split('\n').map(line => line.trim()).filter(Boolean), assignedTo: staffName(cmd, body.assignedTo), status: body.checked === NOT_CHECKED ? 'Paused' : before?.status || 'Active', updatedAt: cmd.now, ...(before ? {} : { createdBy: cmd.username, createdAt: cmd.now }),
     };
     if (!(plan.checklist as string[]).length) refuse('Write at least one line in the checklist.');
     if (num(plan.warnBefore) >= num(plan.interval)) refuse('The warning must be shorter than the interval.');
+    const same = tableRows(cmd.db, 'maintenance_plans').find(item => item.id !== before?.id && normalizeAccess(item.name) === normalizeAccess(plan.name) && item.appliesTo === appliesTo && text(item.assetId) === plan.assetId);
+    if (same) refuse(`${text(same.ref)} · ${text(same.name)} already covers the same assets. Edit that plan.`, 409);
     const unit = trigger === TRIGGERS[0] ? '' : trigger.replace('Every N ', '');
     if (asset && unit && meterOf(asset) !== unit) refuse(`${text(asset.name)} is measured in ${meterOf(asset) || 'days only'}.`);
     const lastDone = dateField(body.lastDone, 'last done date');
@@ -649,7 +655,8 @@ const maintenance: Handler = cmd => {
   const plan = row(cmd, 'maintenance_plans', idOf(cmd), 'Plan');
   const id = text(plan.id);
   if (cmd.action === 'pause' || cmd.action === 'resume') {
-    saveRow(cmd.db, 'maintenance_plans', id, { status: cmd.action === 'pause' ? 'Paused' : 'Active', updatedAt: cmd.now });
+    if (cmd.action === 'resume' && plan.makerChecked === NOT_CHECKED && !clean(body.reason, 300)) refuse('Write which maker’s manual you checked.');
+    saveRow(cmd.db, 'maintenance_plans', id, { status: cmd.action === 'pause' ? 'Paused' : 'Active', ...(cmd.action === 'resume' && plan.makerChecked === NOT_CHECKED ? { makerChecked: 'Yes' } : {}), updatedAt: cmd.now });
     log(cmd, 'maintenance_plan', id, plan.ref, cmd.action === 'pause' ? 'Paused' : 'Resumed', clean(body.reason, 300));
     return done(id, `${plan.ref || id} · ${cmd.action}d`, ['maintenance_plans']);
   }
@@ -750,7 +757,10 @@ const warranties: Handler = cmd => {
     const table = type === COVER_TYPES[0] ? 'warranties' : 'service_contracts';
     const before = body.id ? find(idOf(cmd)) : null;
     if (before && before[0] !== table) refuse('The type cannot change. Let this one end and add a new one.');
+    const paper = isPaper({ contractType: type });
     const group = CATEGORIES.includes(clean(body.group, 60)) ? clean(body.group, 60) : '';
+    if (type === COVER_TYPES[2] && group) refuse('A registration belongs to one asset. Choose the asset.');
+    if (before && coverType(before[1]) !== type) refuse('The type cannot change. Let this one end and add a new one.');
     const asset = group ? null : assetOf(cmd);
     const provider = clean(body.provider, 200) || refuse('Enter the provider.');
     const from = dateField(body.startDate, 'start date', true);
@@ -758,7 +768,7 @@ const warranties: Handler = cmd => {
     if (to <= from) refuse('The end date must be after the start date.');
     const id = text(before?.[1].id) || newId(table === 'warranties' ? 'WAR' : 'SVC');
     const ref = before?.[1].ref || nextAssetRef(cmd.db, tableRows(cmd.db, table).map(item => item.ref), table === 'warranties' ? 'WR-' : 'SC-');
-    const common = { ref, group, assetId: asset?.id || '', startDate: from, endDate: to, cost: amountField(body.cost, 'cost', { optional: true }), currency: 'AED', status: 'Active', coverage: oneOf(body.coverage, COVERAGE, 'coverage'), responseHours: countField(body.responseHours, 'response time', { optional: true }) || null, updatedAt: cmd.now, ...(before ? {} : { createdAt: cmd.now, createdBy: cmd.username }) };
+    const common = { ref, group, assetId: asset?.id || '', startDate: from, endDate: to, cost: amountField(body.cost, 'cost', { optional: true }), currency: 'AED', status: 'Active', coverage: paper ? '' : oneOf(body.coverage, COVERAGE, 'coverage'), responseHours: countField(body.responseHours, 'response time', { optional: true }) || null, updatedAt: cmd.now, ...(before ? {} : { createdAt: cmd.now, createdBy: cmd.username }) };
     saveRow(cmd.db, table, id, table === 'warranties' ? { ...common, assetTag: asset?.assetTag || null, assetName: asset?.name || group, provider, warrantyType: type, coverageDetails: common.coverage } : { ...common, name: `${group || text(asset?.name)} · ${provider}`, vendorName: provider, contractType: type, assetIds: asset ? JSON.stringify([asset.id]) : null });
     if (!saveAssetFiles(cmd, body.certificate, id).length && !before) refuse('Attach the certificate or contract.');
     if (asset && table === 'warranties') changeAsset(cmd, asset, { warrantyEnd: to }, 'Warranty saved', provider);
@@ -786,6 +796,7 @@ const warranties: Handler = cmd => {
   }
   if (cmd.action === 'end') { const reason = reasonOf(cmd); saveRow(cmd.db, table, id, { status: 'Ended', endedAt: cmd.today, updatedAt: cmd.now }); log(cmd, 'warranty', id, cover.ref, 'Ended', reason); return done(id, `${cover.ref || id} · ended`, [table]); }
   if (cmd.action === 'claim') {
+    if (isPaper(cover)) refuse('A registration or an insurance record does not take repair claims.', 409);
     const asset = assetOf(cmd, body.assetId || cover.assetId);
     if (!coverFor([{ ...cover }], asset, cmd.today)) refuse('This record does not cover that asset today.', 409);
     const jobId = clean(body.workOrderId, 140);
@@ -866,6 +877,7 @@ const disposal: Handler = cmd => {
     if (before && !['Sent back', 'Requested'].includes(text(before.status))) refuse('This request can no longer be changed.', 409);
     const asset = assetOf(cmd, before?.assetId || body.assetId);
     if (assetStage(asset) === 'Issued') refuse('Take the asset back first.', 409);
+    notOnTrip(cmd, asset);
     if (tableRows(cmd.db, 'asset_disposals').some(item => item.assetId === asset.id && item.id !== before?.id && ['Requested', 'Sent back', 'Approved'].includes(text(item.status)))) refuse('This asset already has a disposal request.', 409);
     const reason = oneOf(body.reason, DISPOSAL_REASONS, 'reason');
     const method = oneOf(body.method, DISPOSAL_METHODS, 'method');
@@ -885,6 +897,7 @@ const disposal: Handler = cmd => {
   if (cmd.action === 'record') {
     if (item.status !== 'Approved') refuse('Only an approved disposal can be recorded.', 409);
     const asset = assetOf(cmd, item.assetId);
+    notOnTrip(cmd, asset);
     const date = dateField(body.date, 'date', true);
     if (date > cmd.today) refuse('The date is in the future.');
     const value = amountField(body.saleValue, 'sale value', { optional: true });
@@ -1013,4 +1026,83 @@ const notes: Handler = cmd => {
   return unknown();
 };
 
-export const ASSET_HANDLERS: Record<string, Handler> = { register, requests, 'work-orders': workOrders, maintenance, inspections, warranties, 'stock-count': stockCount, disposal, approvals, reports, settings, notes };
+/* ── Custody: who has what ─────────────────────────────────────────────── */
+
+const custody: Handler = cmd => {
+  const { body } = cmd;
+  const ids = [...new Set(list<string>(body.ids).map(String))].slice(0, 500);
+  const answers = custodyAnswers(cmd.db);
+  if (cmd.action === 'confirm' || cmd.action === 'deny') {
+    // The person is the account that asks, never a name sent with the request.
+    const me = employeeOf(cmd.db, { ...cmd.user, username: cmd.username }) || refuse('Your account is not linked to an employee. Ask HR.', 403);
+    const mine = new Map(assetsHeldBy(cmd.db, text(me.id)).map(asset => [text(asset.id), asset]));
+    if (!ids.length) refuse('Choose the assets.');
+    if (ids.some(id => !mine.has(id))) refuse('An asset you chose is not in your name.', 403);
+    const have = cmd.action === 'confirm';
+    const note = have ? clean(body.note, 500) : clean(body.note, 500) || refuse('Say where it is, or who has it.');
+    for (const id of ids) {
+      const asset = mine.get(id)!;
+      saveAssetRecord(cmd.db, 'custody', custodyId(id), { assetId: id, holder: holderOf(asset), answer: have ? 'Yes' : 'No', note, answeredAt: cmd.now, answeredBy: cmd.actorName }, cmd.now);
+      if (!have) log(cmd, 'asset', id, asset.assetTag, 'Not with the holder', `${cmd.actorName}: ${note}`);
+    }
+    if (have) log(cmd, 'custody', text(me.id), null, 'Assets confirmed', `${ids.length} asset(s) by ${cmd.actorName}`);
+    else alertTeam(cmd, 'An asset is not with its holder', `${cmd.actorName}: ${text(mine.get(ids[0])!.name)}${ids.length > 1 ? ` and ${ids.length - 1} more` : ''}. ${note}`);
+    return done(text(me.id), `${ids.length} asset(s) ${have ? 'confirmed' : 'not with the holder'}`, ['asset_records'], { count: ids.length });
+  }
+  const people = knownNames(cmd.db);
+  if (cmd.action === 'ask') {
+    const wanted = list<string>(body.people).map(String);
+    if (!wanted.length) refuse('Choose who to ask.');
+    let asked = 0;
+    const silent: string[] = [];
+    for (const empId of wanted) {
+      const person = people.find(row => row.id === empId) || refuse('Employee not found.', 404);
+      const open = assetsHeldBy(cmd.db, empId).filter(asset => custodyOf(asset, answers.get(custodyId(asset.id))) !== CUSTODY[0]);
+      if (!open.length) continue;
+      const email = queryById(cmd.db, 'employees', empId)?.email;
+      const account = cmd.accounts.find(user => !!text(email) && normalizeAccess(user.email) === normalizeAccess(email));
+      if (!account) { silent.push(person.name); continue; }
+      for (const asset of open) saveAssetRecord(cmd.db, 'custody', custodyId(asset.id), { assetId: asset.id, holder: holderOf(asset), answer: '', note: '', askedAt: cmd.now, askedBy: cmd.actorName }, cmd.now);
+      alertUsers(cmd, [account.username], 'Confirm the assets in your name', `${open.length} asset(s). Open "My Assets and Faults" and say whether you have them.`, `ast-custody:${empId}:${cmd.today}`);
+      asked++;
+    }
+    if (!asked) refuse(silent.length ? `${silent.join(', ')} cannot be asked: no ERP login.` : 'Everything is already confirmed.', 409);
+    log(cmd, 'custody', 'round', null, 'Asked to confirm', `${asked} person(s)`);
+    return done('custody', `${asked} person(s) asked to confirm`, ['asset_records'], { count: asked, silent });
+  }
+  if (cmd.action === 'link') {
+    const name = clean(body.name, 200) || refuse('Choose the name in the register.');
+    if (!queryAll(cmd.db, 'assets').some(asset => holderOf(asset) === name)) refuse('No asset has this holder.', 404);
+    const empId = clean(body.empId, 140);
+    const person = empId ? people.find(row => row.id === empId) || refuse('Employee not found.', 404) : null;
+    const owner = holderPerson(people, name);
+    const id = `holder-link:${name}`;
+    const linked = assetRecords(cmd.db, 'holder-link').some(row => row.id === id && row.empId);
+    if (owner && !linked) refuse(`HR already keeps this name for ${owner.name}.`, 409);
+    if (!person && !linked) refuse('This name is not linked.', 409);
+    saveAssetRecord(cmd.db, 'holder-link', id, { name, empId, by: cmd.actorName, at: cmd.now }, cmd.now);
+    log(cmd, 'custody', id, null, person ? 'Holder linked' : 'Holder link removed', person ? `${name} is ${person.name}` : name);
+    return done(id, person ? `${name} linked to ${person.name}` : `${name} is no longer linked`, ['asset_records']);
+  }
+  if (cmd.action === 'handover') {
+    if (!ids.length) refuse('Choose the assets.');
+    const to = clean(body.person, 160) && (staffName(cmd, body.person) as string);
+    if (/^contractor/i.test(to)) refuse('Choose a person from the list.');
+    const reason = reasonOf(cmd);
+    const condition = body.condition ? oneOf(body.condition, CONDITIONS, 'condition') : '';
+    for (const id of ids) {
+      const asset = assetOf(cmd, id);
+      const from = holderOf(asset) || refuse(`${text(asset.name)} is in nobody's name.`, 409);
+      if (assetStage(asset) === 'Issued') refuse(`${text(asset.name)} is handed out for a trip. Use Return on Requests & Check-out.`, 409);
+      if (to && holds(asset, people.find(row => row.name === to)!)) refuse(`${to} already holds ${text(asset.name)}.`, 409);
+      if (condition === CONDITIONS[3] && asset.condition !== CONDITIONS[3]) openDamage(cmd, { asset, kind: DAMAGE_KINDS[0], what: reason, person: from });
+      // The status stays: an asset under repair or in quarantine does not go back to use because somebody gave it back.
+      changeAsset(cmd, asset, { ...heldBy(cmd, to), ...(condition ? { condition } : {}) }, to ? 'Handed over' : 'Taken back', `From ${from}${to ? ` to ${to}` : ''}. ${reason}`);
+    }
+    if (to) alertUsers(cmd, [to], 'Assets are now in your name', `${ids.length} asset(s). Open "My Assets and Faults" and confirm them.`);
+    return done('custody', `${ids.length} asset(s) ${to ? `handed over to ${to}` : 'taken back'}`, [], { count: ids.length });
+  }
+  return unknown();
+};
+
+export const ASSET_HANDLERS: Record<string, Handler> = { custody, register, requests, 'work-orders': workOrders, maintenance, inspections, warranties, 'stock-count': stockCount, disposal, approvals, reports, settings, notes };

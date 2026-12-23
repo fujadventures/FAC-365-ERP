@@ -265,7 +265,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   const configRef = useRef(config);
   configRef.current = config;
   const filterOptions = useMemo(() => Object.fromEntries(filterDefs.map(f => [f.key,
-    f.options ?? [...new Set(rows.map(r => f.value(r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b))])) as Record<string, string[]>, [filterDefs, rows]);
+    f.options ?? [...new Set(rows.flatMap(r => f.value(r)).filter(v => v && v !== '—'))].sort((a, b) => a.localeCompare(b))])) as Record<string, string[]>, [filterDefs, rows]);
   const activeFilters = Object.values(fvals).filter(Boolean).length + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
   const resetFilters = () => { setFvals({}); setDateFrom(''); setDateTo(''); setQuery(''); setTab(homeTab); setSort(null); };
 
@@ -290,7 +290,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
       if (tab !== 'All' && active?.match && !active.match(row)) return false;
       for (const f of filterDefs) {
         const want = fvals[f.key];
-        if (want && f.value(row) !== want) return false;
+        if (want && ![f.value(row)].flat().includes(want)) return false;
       }
       if ((dateFrom || dateTo) && dateOf) {
         const d = String(dateOf(row) ?? '').slice(0, 10);

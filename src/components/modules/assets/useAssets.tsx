@@ -6,8 +6,9 @@ import { useCoveringFor } from '@/hooks/useCoveringFor';
 import { hasOrganizationAccess, inDepartment, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 import { apiJson } from '@/lib/api-client';
 import {
-  checklistsOf, coverFor, holderOf, inspectionWaiting, isGone, isLost, issueBlocks, clashOf, num, placeOf, placeText, planAssets, planDue, siteOf, SUPERVISOR, text, worstDue, type PlanDue, type Row,
+  checklistsOf, completeness, coverFor, custodyId, custodyOf,  holderOf, inspectionWaiting, isGone, isLost, issueBlocks, clashOf, num, placeOf, placeText, planAssets, planDue, siteOf, SUPERVISOR, text, worstDue, type PlanDue, type Row,
 } from '@/lib/asset-rules';
+import { tripOpen } from '@/lib/asset-care-rules';
 import { generateQRDataURL, QR_BASE_URL } from '@/lib/qr';
 import { esc, printPage } from '../events/useEvents';
 import { dayText, post, sentence, stampText, todayIso, type Saved } from '../projects/shared';
@@ -22,7 +23,7 @@ import { lighten, tagOf } from './parts';
 export const HOME = { label: 'Assets', href: '/assets' };
 export { tagOf };
 
-const LISTS = ['approvals', 'files', 'assets', 'jobs', 'requests', 'kits', 'plans', 'planAssets', 'inspections', 'checklists', 'drafts', 'covers', 'claims', 'counts', 'lines', 'disposals', 'schedules', 'people', 'comments', 'history'] as const;
+const LISTS = ['approvals', 'files', 'assets', 'jobs', 'requests', 'kits', 'plans', 'planAssets', 'inspections', 'checklists', 'drafts', 'covers', 'claims', 'counts', 'lines', 'disposals', 'schedules', 'people', 'comments', 'history', 'custody', 'leavers', 'holders', 'links', 'vehicleLog', 'drivers', 'parts', 'partMoves', 'damages'] as const;
 export type Snapshot = Record<typeof LISTS[number], Row[]> & { today: string; now: string; staff: boolean; manager: boolean; covered: string[]; names: Record<string, string>; settings: { address: string } };
 const EMPTY = { today: todayIso(), now: new Date().toISOString(), staff: false, manager: false, covered: [], names: {}, settings: { address: '' }, ...Object.fromEntries(LISTS.map(key => [key, []])) } as unknown as Snapshot;
 
@@ -83,6 +84,9 @@ export function useAssets() {
     const filesBy = new Map<string, Row[]>();
     for (const file of data.files) filesBy.set(text(file.recordId), [...(filesBy.get(text(file.recordId)) || []), file]);
     const filesOf = (id: unknown) => filesBy.get(text(id)) || [];
+    const photo = (asset: Row) => filesOf(asset.id).some(file => /\.(jpe?g|png|webp)$/i.test(text(file.name)));
+    const complete = new Map(live.map(asset => [text(asset.id), completeness(asset, photo(asset), data.covers)]));
+    const answers = new Map(data.custody.map(row => [text(row.id), row]));
     const late = new Set(data.inspections.filter(check => inspectionWaiting(check) && text(check.date).slice(0, 10) < today).map(check => text(check.assetId)));
 
     // When each asset is due under every running plan.
@@ -104,11 +108,14 @@ export function useAssets() {
       asset: (id: unknown): Row | undefined => byId.get(text(id)), nameOf: (id: unknown, fallback: unknown = '') => text(byId.get(text(id))?.name) || text(fallback) || '—',
       places: unique(live.map(asset => placeText(placeOf(asset.location)))), sites: unique(live.map(siteOf)), holders: unique(live.map(holderOf)),
       serviceOf: (id: unknown) => worstDue(byAsset.get(text(id)) || []) as Service | undefined,
+      completeOf: (id: unknown) => complete.get(text(id)), custodyOf: (asset: Row) => custodyOf(asset, answers.get(custodyId(asset.id))), answerOf: (id: unknown) => answers.get(custodyId(id)),
       coverOf: (asset?: Row) => asset ? coverFor(data.covers, asset, today) : undefined,
       /** Why an asset cannot be handed out on these dates, or ''. */
       blocked: (asset: Row, from = today, to = today, except = '') => {
         const why = issueBlocks(from > today && asset.status === 'Issued' ? { ...asset, status: 'Active' } : asset, today, late.has(text(asset.id)));
         const clash = clashOf(data.requests, text(asset.id), from, to, today, except);
+        const trip = tripOpen(data.vehicleLog, asset.id);
+        if (trip && (from <= today || from <= text(trip.backBy))) why.push(`Out with ${text(trip.driver)} until ${dayText(trip.backBy)}.`);
         return [...why, ...(clash && !why.length ? [`Booked for ${text(clash.tripName) || text(clash.empName)}.`] : [])].join(' ');
       },
       approvalOf: (recordId: unknown) => data.approvals.filter(row => row.recordId === recordId).pop(),

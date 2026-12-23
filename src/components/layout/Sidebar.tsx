@@ -447,7 +447,7 @@ export function Sidebar() {
   if (visible('marketing-approvals') && !departmentLinks.some(link => link.id === 'marketing')) {
     toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
   }
-  if (!visible('assets')) toolLinks.push({ id: 'assets-fault', label: 'Report an Asset Fault', href: '/assets/report-fault', icon: '', children: [] });
+  if (!visible('assets')) toolLinks.push({ id: 'assets-fault', label: 'My Assets and Faults', href: '/assets/report-fault', icon: '', children: [] });
   if (!visible('assets') && titleDoors.includes('assets-approvals')) toolLinks.push({ id: 'assets-approvals', label: 'Asset Approvals', href: '/assets/approvals', icon: '', children: [] });
   if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {

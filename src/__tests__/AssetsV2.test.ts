@@ -2,13 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import initSqlJs, { type Database } from 'sql.js';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ASSET_HANDLERS } from '@/lib/asset-commands';
+import { ASSET_AREAS as ASSET_HANDLERS } from '@/lib/asset-care-commands';
+import { damageCost, insuranceOn, tripAt, vehicleFacts, WHO_PAYS } from '@/lib/asset-care-rules';
 import { dailyWork, systemCommand } from '@/lib/asset-jobs';
-import { assetStage, healthParts, healthScore, itemsOf, itemsOut, plusDays, quarantineReason, REPORTS, reportTable, retireDate, SAFETY, type Row } from '@/lib/asset-rules';
-import { approvalRows, assetDoors, assetRows, findAsset, isAssetsStaff, jobRows, type Account, type AssetCommand } from '@/lib/asset-server';
+import { noticesOf } from '@/lib/asset-alerts';
+import { leaversOf, returnBlock } from '@/lib/asset-holders';
+import { assetStage, completeness, coverFor, custodyId, custodyOf, expiryStage, jobLate, NOT_CHECKED, planAssets, safetyWarnings, healthParts, healthScore, itemsOf, itemsOut, plusDays, quarantineReason, REPORTS, reportTable, retireDate, SAFETY, type Row } from '@/lib/asset-rules';
+import { approvalRows, assetDoors, assetRecords, assetRows, coverRows, findAsset, isAssetsStaff, jobRows, type Account, type AssetCommand } from '@/lib/asset-server';
 import { departmentApiDenial } from '@/lib/access-policy';
 import { ensureAssetWorkflowSchema, queryAll, queryById } from '@/lib/db';
 import { saveRow, tableRows } from '@/lib/marketing-server';
+import { putRow } from '@/lib/project-records';
 import { ASSET_READ_ONLY } from '@/lib/table-access';
 
 /* The rules of the Assets registers, against a fresh in-memory database. */
@@ -353,5 +357,387 @@ describe('figures', () => {
       expect(table.headers.length, name).toBeGreaterThan(1);
       for (const line of table.rows) expect(line).toHaveLength(table.headers.length);
     }
+  });
+});
+
+describe('what ends soon', () => {
+  const cover = (extra: Row = {}) => run('warranties', 'sara', 'save', { type: 'Insurance', provider: 'Insurer', assetId: 'A1', startDate: '2026-01-01', endDate: '2027-01-15', certificate: PHOTO, ...extra }).id;
+  const daily = (today = TODAY) => { const cmd = systemCommand(db, Object.values(who), `${today}T08:00:00.000Z`, today); const result = dailyWork(cmd); return { ...result, alerts: cmd.alerts }; };
+  it('steps through 60, 30 and 7 days and the end', () => {
+    const at = (days: number) => expiryStage(plusDays(TODAY, days), TODAY);
+    expect([61, 60, 45, 30, 8, 7, 0, -1].map(at)).toEqual([null, 60, 60, 30, 30, 7, 7, 0]);
+    expect(expiryStage('', TODAY)).toBeNull();
+  });
+  it('also tells a manager who sits outside the department', () => {
+    cover();
+    const boss = { username: 'boss', name: 'Badr Boss', role: 'Manager', dept: 'Management', email: 'boss@x.ae' };
+    const cmd = systemCommand(db, [who.title, boss], `${TODAY}T08:00:00.000Z`, TODAY);
+    dailyWork(cmd);
+    expect(cmd.alerts.filter(alert => /Ending soon/.test(alert.title)).flatMap(alert => alert.users)).toEqual(['title', 'boss']);
+  });
+  it('tells the team once for each step, and again after a renewal', () => {
+    const id = cover();
+    const first = daily();
+    expect(first.notices).toBe(1);
+    expect(first.alerts.filter(alert => /Ending soon/.test(alert.title)).flatMap(alert => alert.users)).toEqual(['sara', 'head', 'title']);
+    expect(daily()).toMatchObject({ notices: 0, alerts: [] });
+    expect(daily('2027-01-10').notices).toBe(1);
+    run('warranties', 'sara', 'renew', { id, endDate: '2028-01-15' });
+    expect(daily('2027-01-11').notices).toBe(0);
+    expect(daily('2027-12-01').notices).toBe(1);
+  });
+  it('never takes an insurance or a registration for a repair cover', () => {
+    cover(); cover({ type: 'Registration' });
+    expect(coverFor(coverRows(db), asset(), TODAY)).toBeUndefined();
+    expect(asset().warrantyEnd).toBeFalsy();
+    expect(() => run('warranties', 'sara', 'claim', { id: cover(), assetId: 'A1', amount: 100, problem: 'x' })).toThrow(/repair claims/);
+    expect(() => cover({ type: 'Registration', group: 'Vehicles' })).toThrow(/one asset/);
+    expect(() => cover({ type: 'Warranty' })).toThrow(/coverage/);
+  });
+  it('warns before life-safety gear reaches its limit, and stops once it is quarantined', () => {
+    const gear = (extra: Row) => ({ id: 'S', name: 'Harness', group: SAFETY, isLifeSafety: 1, status: 'Active', lastInspected: '2026-10-01', useLimit: 100, ...extra });
+    expect(safetyWarnings(gear({ usageCount: 79 }), TODAY)).toEqual([]);
+    expect(safetyWarnings(gear({ usageCount: 80 }), TODAY)[0].text).toBe('80 of 100 uses');
+    expect(safetyWarnings(gear({ usageCount: 100 }), TODAY)).toEqual([]);
+    expect(safetyWarnings(gear({ lastInspected: '2026-01-10' }), TODAY)[0].text).toMatch(/12-month check/);
+    expect(safetyWarnings({ ...gear({ usageCount: 90 }), group: 'Tools & Equipment', isLifeSafety: 0 }, TODAY)).toEqual([]);
+  });
+  it('sends a late job to the manager and to its person, again after a week', () => {
+    const id = run('work-orders', 'sara', 'raise', { assetId: 'A1', problem: 'Pump', type: 'Repair', priority: 'High', assignedTo: 'Omar Guide' }, '2026-12-17').id;
+    expect(jobLate(one('work_orders', id), TODAY)).toBe(true);
+    const late = daily().alerts.filter(alert => /late/i.test(alert.title));
+    expect(late.flatMap(alert => alert.users).sort()).toEqual(['head', 'omar']);
+    expect(daily('2026-12-24').notices).toBe(0);
+    expect(daily('2026-12-30').notices).toBeGreaterThan(0);
+  });
+  it('keeps quiet about things that ended long ago', () => {
+    expect(noticesOf({ today: TODAY, assets: [], jobs: [], leavers: [], covers: [{ id: 'W', group: 'IT', endDate: '2024-01-01', status: 'Active' }] })).toEqual([]);
+  });
+});
+
+describe('custody', () => {
+  const ARABIC = 'عمر المرشد';
+  const held = (id = 'H1', extra: Row = {}) => add(id, { custodian: ARABIC, assignedTo: ARABIC, assignedEmp: 'نعم', ...extra });
+  const link = () => run('custody', 'sara', 'link', { name: ARABIC, empId: 'E3' });
+  const answer = (id = 'H1') => custodyOf(asset(id), assetRecords(db, 'custody').find(row => row.id === custodyId(id)));
+  it('counts an Arabic name only after somebody linked it', () => {
+    held();
+    expect(() => run('custody', 'omar', 'confirm', { ids: ['H1'] })).toThrow(/not in your name/);
+    link();
+    run('custody', 'omar', 'confirm', { ids: ['H1'] });
+    expect(answer()).toBe('Confirmed');
+    expect(() => run('custody', 'lead', 'confirm', { ids: ['H1'] })).toThrow(/not in your name/);
+  });
+  it('tells the team when the holder does not have it, and changes no holder', () => {
+    held(); link();
+    expect(() => run('custody', 'omar', 'deny', { ids: ['H1'] })).toThrow(/Say where/);
+    const result = run('custody', 'omar', 'deny', { ids: ['H1'], note: 'Given to the store' });
+    expect((result.alerts as { users: string[] }[]).flatMap(alert => alert.users)).toEqual(['sara', 'head', 'title']);
+    expect(answer()).toBe('Not with them');
+    expect(asset('H1').custodian).toBe(ARABIC);
+  });
+  it('asks once for all assets of a person, and a new holder starts again', () => {
+    held(); held('H2'); link();
+    const asked = run('custody', 'sara', 'ask', { people: ['E3'] });
+    expect((asked.alerts as { users: string[] }[]).flatMap(alert => alert.users)).toEqual(['omar']);
+    expect(answer()).toBe('Waiting for an answer');
+    run('custody', 'sara', 'handover', { ids: ['H1'], person: 'Lina Lead', reason: 'New job' });
+    expect(answer()).toBe('Not asked');
+    expect(asset('H1')).toMatchObject({ custodian: 'Lina Lead', assignedEmp: 'E4' });
+  });
+  it('takes an asset back without putting a broken one back in use', () => {
+    held('H1', { status: 'Under Repair' });
+    const before = assetStage(asset('H1'));
+    run('custody', 'sara', 'handover', { ids: ['H1'], reason: 'Leaving' });
+    expect(assetStage(asset('H1'))).toBe(before);
+    expect(asset('H1').custodian).toBeFalsy();
+    issued();
+    expect(() => run('custody', 'sara', 'handover', { ids: ['A1'], reason: 'x' })).toThrow(/trip/);
+  });
+  it('stops HR from clearing a leaver who still holds assets or whose name is unknown', () => {
+    expect(returnBlock(db, 'E3')).toBe('');
+    held();
+    expect(returnBlock(db, 'E3')).toMatch(/no Arabic name/);
+    link();
+    expect(returnBlock(db, 'E3')).toMatch(/still assigned.*Asset H1/);
+    run('custody', 'sara', 'handover', { ids: ['H1'], reason: 'Leaving' });
+    expect(returnBlock(db, 'E3')).toBe('');
+  });
+  it('knows who is leaving, but not from a request the manager has not seen', () => {
+    db.run('CREATE TABLE hr_service_requests (id TEXT, empId TEXT, type TEXT, status TEXT)');
+    db.run("INSERT INTO hr_service_requests VALUES ('R1','E3','Resignation','Pending')");
+    expect(leaversOf(db)).toEqual([]);
+    db.run("UPDATE hr_service_requests SET status = 'Manager Approved'");
+    expect(leaversOf(db)).toMatchObject([{ empId: 'E3', why: 'Resignation approved' }]);
+    db.run("UPDATE employees SET status = 'Inactive' WHERE id = 'E4'");
+    expect(leaversOf(db)).toHaveLength(2);
+  });
+});
+
+describe('data complete and ready plans', () => {
+  it('asks for a serial number only where there is one, and does not trust the imported condition', () => {
+    const chair = { id: 'C', name: 'Chair', cat: 'Furniture', group: 'Furniture', status: 'Active', condition: 'Good', location: 'Building 3 · Office 2', custodian: 'X', purchaseDate: '2025-01-01', purchaseCost: 10 };
+    expect(completeness(chair, true, []).missing).toEqual(['Condition checked']);
+    expect(completeness({ ...chair, conditionAt: TODAY }, true, []).score).toBe(100);
+    expect(completeness({ ...chair, name: 'Van', group: 'Vehicles' }, true, []).missing).toEqual(['Condition checked', 'Serial number', 'Registration', 'Insurance']);
+    expect(completeness({ ...chair, name: 'Kayak', group: 'Boats' }, true, []).missing).toEqual(['Condition checked']);
+  });
+  it('fills only what was typed and refuses a serial number twice', () => {
+    add('A2', { serialNo: 'SN-1' });
+    expect(() => run('register', 'sara', 'fill', { id: 'A1' })).toThrow(/photo/);
+    expect(() => run('register', 'sara', 'fill', { id: 'A1', serialNo: 'sn-1' })).toThrow(/already has/);
+    run('register', 'sara', 'fill', { id: 'A1', serialNo: 'SN-2' });
+    expect(asset()).toMatchObject({ serialNo: 'SN-2', condition: 'Good' });
+    expect(asset().conditionAt).toBeFalsy();
+    run('register', 'sara', 'fill', { id: 'A1', condition: 'Fair', photos: PHOTO });
+    expect(asset()).toMatchObject({ serialNo: 'SN-2', condition: 'Fair', conditionAt: `${TODAY}T08:00:00.000Z` });
+  });
+  it('finds the air conditioners by name and the boats that have an engine', () => {
+    const rows = [{ id: '1', name: 'مكيف سبليت', cat: 'Tools', status: 'Active' }, { id: '2', name: 'Boat', group: 'Boats', status: 'Active' }, { id: '3', name: 'قارب كاياك', group: 'Boats', status: 'Active' }];
+    expect(planAssets({ appliesTo: 'All air conditioners' }, rows).map(row => row.id)).toEqual(['1']);
+    expect(planAssets({ appliesTo: 'All motor boats' }, rows).map(row => row.id)).toEqual(['2']);
+  });
+  it('keeps a plan paused until the manual was checked', () => {
+    const id = run('maintenance', 'sara', 'save', { name: 'AC', appliesTo: 'One asset', assetId: 'A1', trigger: 'Every N days', interval: 1, checklist: 'Filter', checked: NOT_CHECKED }).id;
+    expect(one('maintenance_plans', id)).toMatchObject({ status: 'Paused', makerChecked: NOT_CHECKED });
+    expect(() => run('maintenance', 'sara', 'resume', { id })).toThrow(/manual/);
+    run('maintenance', 'sara', 'resume', { id, reason: 'Manual p. 4' });
+    expect(one('maintenance_plans', id)).toMatchObject({ status: 'Active', makerChecked: 'Yes' });
+    const again = { name: 'ac ', appliesTo: 'One asset', trigger: 'Every N days', interval: 5, checklist: 'Filter' };
+    expect(() => run('maintenance', 'sara', 'save', { ...again, assetId: 'A1' })).toThrow(/already covers/);
+    run('maintenance', 'sara', 'save', { ...again, id, assetId: 'A1' });
+    expect(one('maintenance_plans', id)).toMatchObject({ status: 'Active' });
+    run('maintenance', 'sara', 'save', { ...again, id, assetId: 'A1', checked: NOT_CHECKED });
+    expect(one('maintenance_plans', id)).toMatchObject({ status: 'Paused', makerChecked: NOT_CHECKED });
+  });
+});
+
+describe('vehicle log', () => {
+  const van = (extra: Row = {}) => add('V1', { group: 'Vehicles', name: 'Patrol', ...extra });
+  const log = () => assetRecords(db, 'vehicle-log');
+  const out = (extra: Row = {}, today = TODAY) => run('vehicles', 'sara', 'trip-out', { assetId: 'V1', driver: 'E3', purpose: 'Wadi visit', startKm: 1000, backBy: today, licenceUntil: '2027-12-01', ...extra }, today).id;
+
+  it('writes a trip with its km and leaves the holder and the status alone', () => {
+    van({ custodian: 'Store', assignedTo: 'Store' });
+    const id = out();
+    expect(log()[0]).toMatchObject({ driver: 'Omar Guide', status: 'Out', startKm: 1000 });
+    expect(asset('V1')).toMatchObject({ status: 'Active', custodian: 'Store', meterValue: 1000 });
+    expect(() => out({ driver: 'E1' })).toThrow(/already out/);
+    expect(() => run('vehicles', 'sara', 'trip-in', { id, endKm: 900 })).toThrow(/below/);
+    expect(run('vehicles', 'sara', 'trip-in', { id, endKm: 1120 }).km).toBe(120);
+    expect(asset('V1').meterValue).toBe(1120);
+    expect(() => run('vehicles', 'sara', 'trip-in', { id, endKm: 1130 })).toThrow(/already ended/);
+  });
+  it('refuses a driver without a valid licence, and anything that is not a vehicle', () => {
+    van();
+    expect(() => out({ licenceUntil: '' })).toThrow(/Write the end date/);
+    expect(() => out({ licenceUntil: '2026-12-01' })).toThrow(/has ended/);
+    expect(assetRecords(db, 'driver')).toHaveLength(0);
+    expect(() => out({ assetId: 'A1' })).toThrow(/Only a vehicle/);
+    run('vehicles', 'sara', 'licence', { driver: 'E3', until: '2027-01-10' });
+    expect(out({ licenceUntil: '' })).toBeTruthy();
+  });
+  it('refuses a vehicle that is broken or booked, and blocks issue and disposal while it is out', () => {
+    van({ status: 'Under repair' });
+    expect(() => out()).toThrow(/cannot go out/);
+    saveRow(db, 'assets', 'V1', { status: 'Active' });
+    ready({ assetIds: ['V1'], requiredDate: TODAY });
+    expect(() => out()).toThrow(/is booked/);
+    add('V2', { group: 'Vehicles' });
+    out({ assetId: 'V2' });
+    expect(() => run('register', 'sara', 'issue', { id: 'V2', person: 'Omar Guide', purpose: 'x', returnDate: '2026-12-25', signature: PNG })).toThrow(/End the trip/);
+    expect(() => run('disposal', 'sara', 'save', { assetId: 'V2', reason: 'Past its life', method: 'Sell', explanation: 'Old', photos: PHOTO })).toThrow(/End the trip/);
+  });
+  it('puts the reading back when a wrong entry is cancelled', () => {
+    van({ meterValue: 500 });
+    const id = out({ startKm: 520 });
+    run('vehicles', 'sara', 'trip-in', { id, endKm: 99999 });
+    run('vehicles', 'sara', 'cancel', { id, reason: 'Typed wrong' });
+    expect(asset('V1').meterValue).toBe(500);
+    expect(vehicleFacts(log(), 'V1', TODAY).km).toBe(0);
+    expect(() => run('vehicles', 'sara', 'cancel', { id, reason: 'again' })).toThrow(/cancelled/);
+  });
+  it('keeps a good reading made during a trip that is cancelled', () => {
+    van({ meterValue: 900 });
+    const id = out();
+    run('vehicles', 'sara', 'fuel', { assetId: 'V1', date: TODAY, litres: 10, cost: 30, km: 1050 });
+    run('vehicles', 'sara', 'trip-in', { id, endKm: 99999 });
+    run('vehicles', 'sara', 'cancel', { id, reason: 'Typed wrong' });
+    expect(asset('V1').meterValue).toBe(1050);
+    run('register', 'sara', 'meter', { id: 'V1', value: 1060 });
+    const wrong = run('vehicles', 'sara', 'fuel', { assetId: 'V1', date: TODAY, litres: 10, cost: 30, km: 9000 }).id;
+    run('vehicles', 'sara', 'cancel', { id: wrong, reason: 'Typed wrong' });
+    expect(asset('V1').meterValue).toBe(1060);
+  });
+  it('takes fuel, also a late receipt, and works out the use', () => {
+    van({ meterValue: 1000 });
+    const fuel = (extra: Row) => run('vehicles', 'sara', 'fuel', { assetId: 'V1', date: TODAY, litres: 50, cost: 150, ...extra });
+    fuel({ km: 1500 });
+    fuel({ km: 1000, date: '2026-12-20' });
+    expect(asset('V1').meterValue).toBe(1500);
+    expect(() => fuel({ km: 1400 })).toThrow(/below/);
+    expect(vehicleFacts(log(), 'V1', TODAY)).toMatchObject({ per100: 10, litres: 100, fuelCost: 300 });
+  });
+  it('finds the driver of a fine from the hour in the UAE, and takes a number once', () => {
+    van();
+    const id = out({ date: '2026-12-22', time: '08:00', backBy: TODAY });
+    run('vehicles', 'sara', 'trip-in', { id, endKm: 1100, date: '2026-12-22', time: '10:00' });
+    const second = out({ driver: 'E1', date: '2026-12-22', time: '11:00', startKm: 1150 });
+    const fine = (fineNo: string, time: string) => run('vehicles', 'sara', 'fine', { assetId: 'V1', date: '2026-12-22', time, amount: 600, fineNo, note: 'Speed' });
+    const made = fine('F1', '09:30');
+    expect(made.driver).toBe('Omar Guide');
+    expect(made.alerts).toMatchObject([{ users: ['omar'] }]);
+    expect(fine('F2', '12:00').driver).toBe('Sara Ali');
+    expect(fine('F3', '').driver).toBe('');
+    expect(() => fine('f1', '09:30')).toThrow(/already/);
+    expect(tripAt(log(), 'V1', '2026-12-22', '2026-12-22T06:30:00.000Z')).toBeUndefined();
+    run('vehicles', 'sara', 'fine-paid', { id: made.id });
+    expect(vehicleFacts(log(), 'V1', TODAY)).toMatchObject({ unpaid: 2, owed: 1200, unlogged: 50 });
+    expect(second).toBeTruthy();
+  });
+  it('opens one job and one damage record for a damaged vehicle', () => {
+    van();
+    const id = out();
+    expect(() => run('vehicles', 'sara', 'trip-in', { id, endKm: 1010, damaged: 'Yes', note: 'Dent' })).toThrow(/photo/);
+    run('vehicles', 'sara', 'trip-in', { id, endKm: 1010, damaged: 'Yes', note: 'Dent', photos: PHOTO });
+    expect(jobRows(db)).toHaveLength(1);
+    expect(assetRecords(db, 'damage')).toMatchObject([{ person: 'Omar Guide', jobId: jobRows(db)[0].id, ref: 'DM-0001' }]);
+    expect(assetStage(asset('V1'))).toBe('Under repair');
+  });
+  it('tells about licences, parts and late vehicles once, and again after a renewal', () => {
+    van();
+    out({ licenceUntil: '2027-01-15' });
+    run('parts', 'sara', 'save', { name: 'Oil filter', unit: 'Piece', minimum: 2, qty: 1, cost: 20 });
+    const daily = (today: string) => { const cmd = systemCommand(db, Object.values(who), `${today}T04:00:00.000Z`, today); dailyWork(cmd); return cmd.alerts.map(alert => alert.title); };
+    const first = daily('2026-12-24');
+    expect(first).toEqual(expect.arrayContaining(['Driving licence ending soon', 'Your driving licence ending soon', 'Spare parts to order', 'Vehicle not back yet']));
+    expect(daily('2026-12-24')).toEqual([]);
+    run('vehicles', 'sara', 'licence', { driver: 'E3', until: '2028-01-15' }, '2026-12-24');
+    expect(daily('2027-12-01').join()).toMatch(/Driving licence ending soon/);
+  });
+});
+
+describe('spare parts and fault causes', () => {
+  const part = (extra: Row = {}) => run('parts', 'sara', 'save', { name: 'Oil filter', partNo: 'OF-1', unit: 'Piece', minimum: 2, qty: 10, cost: 20, ...extra }).id;
+  const stock = (id: string) => assetRecords(db, 'part').find(row => row.id === id)!;
+  const job = (extra: Row = {}) => run('work-orders', 'sara', 'raise', { assetId: 'A1', type: 'Repair', priority: 'High', assignedTo: 'Sara Ali', problem: 'Leak', ...extra }).id;
+
+  it('averages the price, and never goes below zero', () => {
+    const id = part();
+    run('parts', 'sara', 'receive', { id, qty: 10, cost: 30 });
+    expect(stock(id)).toMatchObject({ qty: 20, cost: 25 });
+    const wo = job();
+    expect(() => run('work-orders', 'sara', 'use-part', { id: wo, partId: id, qty: 21 })).toThrow(/Only 20/);
+    expect(() => part()).toThrow(/already in the list/);
+    run('parts', 'sara', 'count', { id, qty: 18, reason: 'Two broken' });
+    expect(stock(id).qty).toBe(18);
+    expect(() => run('parts', 'sara', 'stop', { id })).toThrow(/still stock/);
+  });
+  it('puts the parts on the job once: use, put back, finish', () => {
+    const id = part();
+    const wo = job();
+    run('work-orders', 'sara', 'use-part', { id: wo, partId: id, qty: 3 });
+    run('parts', 'sara', 'receive', { id, qty: 7, cost: 50 });
+    const [line] = one('work_orders', wo).partsUsed as Row[];
+    run('work-orders', 'sara', 'put-back', { id: wo, moveId: line.moveId, qty: 1 });
+    expect(stock(id).qty).toBe(15);
+    expect(one('work_orders', wo).partsCost).toBe(40);
+    expect(() => run('work-orders', 'sara', 'put-back', { id: wo, moveId: line.moveId, qty: 3 })).toThrow(/Only 2/);
+    run('work-orders', 'sara', 'done', { id: wo, resolution: 'New filter', cost: 100, cause: 'Normal wear', symptom: 'Leak', remedy: 'Part replaced' });
+    expect(one('work_orders', wo)).toMatchObject({ actualCost: 140, cause: 'Normal wear' });
+    expect(assetRows(db, jobRows(db), `${TODAY}T09:00:00.000Z`).find(row => row.id === 'A1')!.repairsTotal).toBe(140);
+    expect(() => run('work-orders', 'sara', 'put-back', { id: wo, moveId: line.moveId, qty: 1 })).toThrow(/finished/);
+  });
+  it('keeps the approval rule for parts', () => {
+    const id = part({ cost: 3000 });
+    expect(() => run('work-orders', 'sara', 'use-part', { id: job({ estimatedCost: 6000 }), partId: id, qty: 1 })).toThrow(/not approved/);
+    const small = job();
+    expect(() => run('work-orders', 'sara', 'use-part', { id: small, partId: id, qty: 2 })).toThrow(/Edit the estimate/);
+    expect(stock(id).qty).toBe(10);
+    run('work-orders', 'sara', 'use-part', { id: small, partId: id, qty: 1 });
+    expect(() => run('work-orders', 'sara', 'done', { id: small, resolution: 'x', cost: 2500 })).toThrow(/above/);
+    const fault = run('work-orders', 'sara', 'report', { assetId: 'A1', problem: 'x', unsafe: 'No' }).id;
+    expect(() => run('work-orders', 'sara', 'use-part', { id: fault, partId: id, qty: 1 })).toThrow(/Accept the fault/);
+  });
+  it('tells who waits for a part when it arrives', () => {
+    const id = part({ qty: '' });
+    const wo = job();
+    run('work-orders', 'head', 'parts', { id: wo, part: 'Oil filter · OF-1 · SP-0001' });
+    expect(run('parts', 'head', 'receive', { id, qty: 1, cost: 5 }).alerts).toMatchObject([{ users: ['sara'], title: 'The part you wait for is here' }]);
+  });
+  it('counts repairs by cause, and says Not known when nobody chose one', () => {
+    for (const cause of ['Battery', 'Battery', '']) run('work-orders', 'sara', 'done', { id: job(), resolution: 'x', cost: 10, cause });
+    const table = reportTable(REPORTS[6].name, { today: TODAY, now: `${TODAY}T09:00:00.000Z`, assets: tableRows(db, 'assets'), jobs: jobRows(db), lines: [], counts: [] });
+    expect(table.headers).toHaveLength(9);
+    expect(table.rows.map(row => [row[1], row[4], row[6], row[7]])).toEqual([['Battery', 2, 'Asset A1 · 2 times', 20], ['Not known', 1, '', 10]]);
+    expect(() => run('work-orders', 'sara', 'done', { id: job(), resolution: 'x', cause: 'Magic' })).toThrow(/cause/);
+  });
+});
+
+describe('damage records', () => {
+  const rows = () => assetRecords(db, 'damage');
+  const insure = (startDate: string, endDate: string) => run('warranties', 'sara', 'save', { type: 'Insurance', provider: 'Insurer', assetId: 'A1', startDate, endDate, certificate: PHOTO });
+
+  it('opens by itself with the person who had it, once', () => {
+    const id = issued();
+    run('requests', 'sara', 'return', { id, photos: PHOTO, items: [{ assetId: 'A1', condition: 'Damaged', note: 'Cracked' }] });
+    expect(rows()).toMatchObject([{ kind: 'Damage', person: 'Omar Guide', what: 'Cracked', jobId: jobRows(db)[0].id }]);
+    expect(() => run('damage', 'sara', 'save', { jobId: jobRows(db)[0].id, kind: 'Damage', what: 'x', on: TODAY })).toThrow(/already has/);
+  });
+  it('also opens when a holder gives something back damaged', () => {
+    saveRow(db, 'assets', 'A1', { custodian: 'Omar Guide', assignedTo: 'Omar Guide' });
+    run('custody', 'sara', 'handover', { ids: ['A1'], person: '', condition: 'Damaged', reason: 'Broken leg' });
+    expect(rows()).toMatchObject([{ person: 'Omar Guide', what: 'Broken leg' }]);
+  });
+  it('keeps a holder who is no employee, and finds the employee behind a linked name', () => {
+    const back = (id: string) => run('custody', 'sara', 'handover', { ids: [id], person: '', condition: 'Damaged', reason: 'Broken' });
+    saveRow(db, 'assets', 'A1', { custodian: '\u0633\u0627\u0644\u0645', assignedTo: '\u0633\u0627\u0644\u0645' });
+    back('A1');
+    const { id, person } = rows()[0];
+    expect(person).toBe('\u0633\u0627\u0644\u0645');
+    run('damage', 'sara', 'save', { id, kind: 'Damage', what: 'Broken leg', on: TODAY, person, cost: 40 });
+    expect(() => run('damage', 'sara', 'save', { id, kind: 'Damage', what: 'x', on: TODAY, person: 'Nobody' })).toThrow(/from the list/);
+    run('damage', 'head', 'close', { id, whoPays: WHO_PAYS[0], note: 'x' });
+    add('A9', { custodian: '\u0647\u062f\u0649', assignedTo: '\u0647\u062f\u0649' });
+    const huda = queryAll(db, 'employees').find(row => row.name === 'Huda Head')!;
+    putRow(db, 'asset_records', { id: 'holder:x', kind: 'holder-link', data: JSON.stringify({ name: '\u0647\u062f\u0649', empId: huda.id }), createdAt: TODAY });
+    back('A9');
+    const own = rows().find(row => row.assetId === 'A9')!;
+    expect(own.person).toBe('Huda Head');
+    expect(() => run('damage', 'head', 'close', { id: own.id, whoPays: WHO_PAYS[0], note: 'x' })).toThrow(/own/);
+  });
+  it('refuses to finish a disposal that was asked before the trip', () => {
+    add('V1', { group: 'Vehicles' });
+    expect(run('parts', 'sara', 'save', { name: 'Fuse', unit: 'Piece', qty: '0' }).id).toBeTruthy();
+    run('vehicles', 'sara', 'trip-out', { assetId: 'V1', driver: 'E3', purpose: 'x', startKm: 5, backBy: TODAY, licenceUntil: '2027-12-01' });
+    saveRow(db, 'asset_disposals', 'D1', { assetId: 'V1', status: 'Approved', reason: 'Past its life', method: 'Sell' });
+    expect(() => run('disposal', 'head', 'record', { id: 'D1', date: TODAY, amount: 10 })).toThrow(/End the trip/);
+  });
+  it('claims on the insurance of that day, also when it has ended since', () => {
+    insure('2025-12-01', '2026-12-10');
+    const late = run('damage', 'sara', 'save', { assetId: 'A1', kind: 'Accident', what: 'Hit', on: '2026-12-20' }).id;
+    expect(() => run('damage', 'sara', 'claim', { id: late, amount: 900, claimNo: 'C1' })).toThrow(/No insurance/);
+    const id = run('damage', 'sara', 'save', { assetId: 'A1', kind: 'Accident', what: 'Hit', on: '2026-12-05', cost: 1000 }).id;
+    run('damage', 'sara', 'claim', { id, amount: 900, claimNo: 'C1' });
+    expect(() => run('damage', 'head', 'close', { id, whoPays: 'Insurance', note: 'x' })).toThrow(/still waits/);
+    expect(() => run('damage', 'sara', 'claim-result', { id, result: 'Paid', amount: 950 })).toThrow(/was for/);
+    run('damage', 'sara', 'claim-result', { id, result: 'Paid', amount: 800 });
+    expect(() => run('damage', 'sara', 'close', { id, whoPays: 'Insurance', note: 'x' })).toThrow(/Only the/);
+    run('damage', 'head', 'close', { id, whoPays: 'Insurance', note: 'Paid' });
+    expect(rows().find(row => row.id === id)).toMatchObject({ status: 'Closed', paid: 800, finalCost: 1000 });
+    expect(insuranceOn(coverRows(db), asset(), '2026-12-11')).toBeUndefined();
+    expect(tableRows(db, 'warranty_claims')).toHaveLength(0);
+  });
+  it('closes after the asset has left, and never by the person who had it', () => {
+    const id = run('damage', 'sara', 'save', { assetId: 'A1', kind: 'Lost', what: 'Gone', on: TODAY, person: 'Huda Head' }).id;
+    saveRow(db, 'assets', 'A1', { status: 'Disposed' });
+    expect(() => run('damage', 'head', 'close', { id, whoPays: WHO_PAYS[0], note: 'x' })).toThrow(/own/);
+    run('damage', 'sara', 'save', { id, kind: 'Lost', what: 'Gone', on: TODAY, person: 'Omar Guide' });
+    run('damage', 'head', 'close', { id, whoPays: WHO_PAYS[0], note: 'Old' });
+    expect(() => run('damage', 'sara', 'save', { id, kind: 'Lost', what: 'x', on: TODAY })).toThrow(/closed/);
+  });
+  it('reads the cost from the finished job', () => {
+    expect(damageCost({ cost: 50 }, { status: 'Completed', actualCost: 70 })).toBe(70);
+    expect(damageCost({ cost: 50 }, { status: 'Open', estimatedCost: 90 })).toBe(50);
   });
 });

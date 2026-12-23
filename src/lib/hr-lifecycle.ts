@@ -1,5 +1,6 @@
 import type {Database} from 'sql.js';
 import {queryAll,queryById,upsert} from '@/lib/db';
+import {assetsHeldBy,returnBlock} from '@/lib/asset-holders';
 export function ensureLifecycle(db:Database){db.run('CREATE TABLE IF NOT EXISTS hr_lifecycle_reviews(id TEXT PRIMARY KEY,empId TEXT,requestId TEXT,kind TEXT,decision TEXT,documentId TEXT,notes TEXT,nextReview TEXT,reviewedBy TEXT,reviewedAt TEXT,version INTEGER)')}
 export function lifecycleRows(db:Database){ensureLifecycle(db);return queryAll(db,'hr_lifecycle_reviews')}
 export function saveLifecycle(db:Database,data:Record<string,unknown>,actor:string){
@@ -17,12 +18,12 @@ export function saveLifecycle(db:Database,data:Record<string,unknown>,actor:stri
  if(kind==='Probation'&&!['Confirmed','Extended','Not Confirmed'].includes(decision))throw new Error('Choose a probation decision.');
  if(kind==='Probation'&&decision==='Extended'&&(!/^\d{4}-\d{2}-\d{2}$/.test(nextReview)||!Number.isFinite(Date.parse(nextReview))))throw new Error('An extended probation requires the next review date.');
  if(kind.startsWith('Resignation')&&!['Cleared','Not Applicable'].includes(decision))throw new Error('Choose cleared or justified not applicable.');
- if(kind==='Resignation Assets'&&queryAll(db,'assets').some(a=>[emp.id,emp.name].includes(String(a.assignedEmp))||[emp.id,emp.name].includes(String(a.assignedTo))))throw new Error('Assets are still assigned to this employee. Return or reassign them in Asset Management first.');
+ if(kind==='Resignation Assets'){const block=returnBlock(db,String(emp.id));if(block)throw new Error(block);}
  const row={id,empId:emp.id,requestId,kind,decision:kind==='Contract'?'Linked':decision,documentId:doc.id,notes,nextReview,reviewedBy:actor,reviewedAt:new Date().toISOString(),version:Number(prior?.version||0)+1};if(!upsert(db,'hr_lifecycle_reviews',row))throw new Error('Lifecycle review could not be saved.');return row;
 }
 export function resignationReady(db:Database,requestId:string){
  const request=queryById(db,'hr_service_requests',requestId),emp=request?queryById(db,'employees',String(request.empId)):null;if(!emp)return false;
  const rows=lifecycleRows(db).filter(r=>r.requestId===requestId&&r.empId===emp.id);
- if(queryAll(db,'assets').some(a=>[emp.id,emp.name].includes(String(a.assignedEmp))||[emp.id,emp.name].includes(String(a.assignedTo))))return false;
+ if(assetsHeldBy(db,String(emp.id)).length)return false;
  return ['Resignation Documents','Resignation IT','Resignation Assets','Resignation Finance'].every(kind=>rows.some(r=>{const doc=queryById(db,'employee_documents',String(r.documentId));return r.kind===kind&&['Cleared','Not Applicable'].includes(String(r.decision))&&doc?.empId===emp.id&&!['Deleted','Archived','Rejected'].includes(String(doc?.status));}));
 }

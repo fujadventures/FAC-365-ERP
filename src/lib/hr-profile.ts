@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Database as SqlJsDatabase } from 'sql.js';
 import jobDescriptions from '@/data/job-descriptions.json';
 import { canAccessAssets, type AccessActor } from '@/lib/access-policy';
+import { assetsHeldBy, holds, knownNames } from '@/lib/asset-holders';
 import { createRequest, isLifeSafety, patchAsset, usageLimitReached, writeAssetHistory } from '@/lib/asset-ops';
 import { queryAll, queryById, upsert } from '@/lib/db';
 import { resolveDocScope, type DocScope } from '@/lib/employee-doc-access';
@@ -69,8 +70,7 @@ const records = (db: SqlJsDatabase, id: string, kind: string): Rec[] =>
 const liveDocs = (db: SqlJsDatabase) => queryAll(db, 'employee_documents').filter(row => !row.deletedAt && !['Deleted', 'Replaced'].includes(text(row.status)));
 /** `assignedEmp` holds "نعم" (yes) in the imported register, so it never names anyone. */
 const holderOf = (asset: Rec) => [asset.custodian, asset.assignedTo].map(text).find(name => name && name !== 'نعم') || '';
-const holds = (asset: Rec, employee: Rec, nameAr: unknown) =>
-  [asset.custodian, asset.assignedTo, asset.assignedEmp].some(name => sameName(name, employee.name) || sameName(name, nameAr) || (!!text(name) && text(name) === text(employee.id)));
+const knownAs = (db: SqlJsDatabase, employee: Rec) => knownNames(db).find(person => person.id === text(employee.id))!;
 
 function reportingLine(db: SqlJsDatabase, employee: Rec, profile: Rec) {
   const employees = queryAll(db, 'employees');
@@ -121,7 +121,7 @@ export function profileSnapshot(db: SqlJsDatabase, id: string, can: ProfileAcces
       .map(row => pick(row as Rec, ['id', 'month', 'year', 'basic', 'allowances', 'overtime', 'bonus', 'deductions', 'netPay', 'status', 'paymentDate'])) : [],
     bank: bank ? pick(bank as Rec, ['iban', 'bankName', 'reviewedBy', 'reviewedAt', 'version']) : null,
     documents: files.map(row => ({ ...pick(row, ['id', 'name', 'category', 'type', 'docNumber', 'issueDate', 'expiryDate', 'uploadedBy', 'uploadDate', 'fileSize', 'version']), status: docStatus(text(row.expiryDate), today) })),
-    assets: work(() => queryAll(db, 'assets').filter(row => holds(row, employee, profile.nameAr)).map(row => pick(row, ['id', 'assetTag', 'name', 'cat', 'status', 'condition', 'location', 'serialNumber']))),
+    assets: work(() => assetsHeldBy(db, id).map(row => pick(row, ['id', 'assetTag', 'name', 'cat', 'status', 'condition', 'location', 'serialNumber']))),
     assetRequests: work(() => mine('asset_requests')).map(row => pick(row, ['id', 'assetCat', 'assetType', 'purpose', 'status', 'submittedDate', 'requiredDate', 'returnDate'])),
     requests: work(() => [
       ...mine('hr_service_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'details', 'status', 'submittedBy', 'submittedDate', 'completedDate']), ref: row.id })),
@@ -301,7 +301,6 @@ const removeCourse: Action = (cmd, reach) => {
 /* Assets: the same patch and history helpers as /api/assets/ops. */
 const actorOf = (cmd: ProjectCommand) => ({ username: cmd.username, name: cmd.actorName, role: cmd.user.role || '', dept: cmd.user.dept || '' });
 const assetOf = (cmd: ProjectCommand): Rec => queryById(cmd.db, 'assets', clean(cmd.body.assetId, 80)) ?? refuse('Asset not found.', 404);
-const nameArOf = (cmd: ProjectCommand, employee: Rec) => profileOf(cmd.db, text(employee.id)).data.nameAr;
 
 const giveAsset: Action = (cmd, reach) => {
   if (!canAccessAssets(reach.viewer)) refuse('The Assets team hands out assets. Send them a request.', 403);
@@ -309,7 +308,7 @@ const giveAsset: Action = (cmd, reach) => {
   const asset = assetOf(cmd);
   const holder = holderOf(asset);
   if (text(employee.status) === 'Inactive') refuse('This employee is inactive.', 409);
-  if (holds(asset, employee, nameArOf(cmd, employee))) refuse('This person already holds this asset.', 409);
+  if (holds(asset, knownAs(cmd.db, employee))) refuse('This person already holds this asset.', 409);
   if (holder) refuse(`${holder} holds this asset. Take it back first.`, 409);
   if (text(asset.quarantineStatus) === 'quarantined' || !['', 'active', 'available', 'in stock'].includes(text(asset.status).toLowerCase())) refuse(`This asset cannot be handed out: ${text(asset.status) || 'quarantined'}.`, 409);
   if (isLifeSafety(asset) && usageLimitReached(asset)) refuse('This safety item has reached its use limit.', 409);
@@ -323,7 +322,7 @@ const returnAsset: Action = (cmd, reach) => {
   if (!canAccessAssets(reach.viewer)) refuse('The Assets team takes assets back.', 403);
   const employee = target(cmd);
   const asset = assetOf(cmd);
-  if (!holds(asset, employee, nameArOf(cmd, employee))) refuse('This person does not hold this asset.', 409);
+  if (!holds(asset, knownAs(cmd.db, employee))) refuse('This person does not hold this asset.', 409);
   const condition = oneOf(cmd.body.condition, ['Good', 'Fair', 'Damaged'], 'condition') || refuse('Choose the condition.');
   attempt(() => patchAsset(cmd.db, text(asset.id), { status: condition === 'Damaged' ? 'Under repair' : 'Active', condition, custodian: '', assignedTo: '', assignedEmp: '', lastScannedAt: cmd.now }, actorOf(cmd), 'Returned'));
   writeAssetHistory(cmd.db, { assetId: text(asset.id), assetName: text(asset.name), action: 'Returned', actor: actorOf(cmd), details: `Returned by ${text(employee.name)} · Condition: ${condition}` });

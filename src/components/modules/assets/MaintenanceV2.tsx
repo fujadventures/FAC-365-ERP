@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import PageV2 from '@/components/proto-v2/PageV2';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import type { FormField, PageConfig, Tone } from '@/components/proto-v2/types';
-import { APPLIES, daysFrom, isSafety, JOB_TYPES, jobDone, jobStage, jobType, list, num, plusDays, text, TRIGGERS, triggerOf, unitOf, worstDue, type Row } from '@/lib/asset-rules';
+import { APPLIES, daysFrom, isSafety, planAssets, JOB_TYPES, jobDone, jobStage, jobType, list, NOT_CHECKED, num, plusDays, STARTERS, text, TRIGGERS, triggerOf, unitOf, worstDue, type Row } from '@/lib/asset-rules';
 import { percent, REASON } from '../marketing/useMarketing';
 import { Bars, dayText, MonthView, Panel, plural, Steps, sum, type Values } from '../projects/shared';
 import { pickAsset } from './parts';
@@ -30,8 +30,9 @@ export default function MaintenanceV2() {
     const fields: FormField[] = [
       { name: 'name', label: 'Plan name', required: true }, { name: 'appliesTo', label: 'Applies to', kind: 'select', options: APPLIES, required: true }, { name: 'assetId', label: 'Asset (when it is for one asset)', wide: true, render: pickAsset(page.usable) }, { name: 'trigger', label: 'Trigger', kind: 'select', options: TRIGGERS, required: true },
       { name: 'interval', label: 'Every', kind: 'number', required: true }, { name: 'warnBefore', label: 'Warn before', kind: 'number' }, { name: 'assignedTo', label: 'Assign to', kind: 'select', options: page.people }, { name: 'lastDone', label: 'Last done on', kind: 'date' },
-      { name: 'template', label: 'Start from a checklist', kind: 'select', options: page.checklists.map(c => c.name) }, { name: 'checklist', label: 'Checklist, one line each', kind: 'textarea', required: true, wide: true },
+      { name: 'checklist', label: 'Checklist, one line each', kind: 'textarea', required: true, wide: true },
     ];
+    const starter = (v: Values) => { const found = STARTERS.find(s => s.name === v.template); const checks = page.checklists.find(c => c.id === found?.checklist); return found && checks ? { ...found, days: checks.days, items: checks.items } : null; };
     const planned = data.jobs.filter(j => jobType(j) === JOB_TYPES[1] && jobStage(j) !== 'Rejected');
     const coming = running.filter(s => s.state !== 'On track' || (s.next && s.left <= 14)).sort((a, b) => Number(b.state === 'Overdue') - Number(a.state === 'Overdue') || a.left - b.left);
     return {
@@ -78,20 +79,21 @@ export default function MaintenanceV2() {
       flow: ['Planned', 'Due', 'Work order made', 'Done'], flowStage: p => (services.get(p) || []).some(s => s.link?.openWorkOrderId) ? 'Work order made' : stage(p) === 'On track' || stage(p) === 'Paused' ? 'Planned' : 'Due',
       createLabel: 'New plan', onCreate: staff ? () => undefined : undefined,
       form: {
-        title: 'New plan', submit: 'Save plan', flowNote: 'Planned → Due → Work order made → Done', sections: [{ legend: 'Plan', fields }],
-        onValue: (name, v): Values => name === 'template' ? { checklist: page.checklists.find(c => c.name === v.template)?.items.join('\n') || v.checklist || '' } : {},
-        hint: v => v.trigger ? <p className="fnote">{v.trigger === TRIGGERS[0] ? 'Every and Warn before are in days.' : `Every and Warn before are in ${v.trigger.replace('Every N ', '')}. The count starts from the reading today.`} When it is due, a work order is made by itself.</p> : null, onSubmit: v => save('maintenance', { ...v, action: 'save' }, 'Plan saved'),
+        title: 'New plan', submit: 'Save plan', flowNote: 'Planned → Due → Work order made → Done', sections: [{ legend: 'Plan', fields: [{ name: 'template', label: 'Start from a ready plan or a checklist', kind: 'select', options: [...STARTERS.map(s => s.name), ...page.checklists.map(c => c.name)], wide: true }, ...fields, { name: 'checked', label: 'Checked against the maker’s manual', kind: 'select', options: ['Yes', NOT_CHECKED], required: true }] }],
+        onValue: (name, v): Values => name === 'template' && starter(v) ? { name: starter(v)!.name, appliesTo: starter(v)!.appliesTo, trigger: TRIGGERS[0], interval: String(starter(v)!.days), warnBefore: '14', checklist: starter(v)!.items.join('\n') } : name === 'template' ? { checklist: page.checklists.find(c => c.name === v.template)?.items.join('\n') || v.checklist || '' } : {},
+        hint: v => <>{starter(v) ? <p className="rnote at"><span>A ready plan for {plural(planAssets({ appliesTo: starter(v)!.appliesTo }, data.assets).length, 'asset')}. The {starter(v)!.days} days are only a first suggestion. Change them to what the maker’s manual says.</span></p> : null}{v.checked === NOT_CHECKED ? <p className="fnote">The plan is saved but paused: no work order is made until somebody checks the manual and presses Resume.</p> : null}{v.trigger ? <p className="fnote">{v.trigger === TRIGGERS[0] ? 'Every and Warn before are in days.' : `Every and Warn before are in ${v.trigger.replace('Every N ', '')}. The count starts from the reading today.`} When it is due, a work order is made by itself.</p> : null}</>, onSubmit: v => save('maintenance', { ...v, action: 'save' }, 'Plan saved'),
       },
-      edit: { title: 'Edit plan', submit: 'Save plan', sections: [{ legend: 'Plan', fields: fields.filter(f => f.name !== 'template') }], values: p => ({ name: text(p.name), appliesTo: text(p.appliesTo) || APPLIES[0], assetId: text(p.assetId), trigger: triggerOf(p), interval: text(p.interval), warnBefore: text(p.warnBefore), assignedTo: text(p.assignedTo), lastDone: text(p.lastDone).slice(0, 10), checklist: list<string>(p.checklist).join('\n') }), onSave: (p, v) => save('maintenance', { ...v, action: 'save', id: p.id }, 'Plan saved') },
+      edit: { title: 'Edit plan', submit: 'Save plan', sections: [{ legend: 'Plan', fields: fields }], values: p => ({ name: text(p.name), appliesTo: text(p.appliesTo) || APPLIES[0], assetId: text(p.assetId), trigger: triggerOf(p), interval: text(p.interval), warnBefore: text(p.warnBefore), assignedTo: text(p.assignedTo), lastDone: text(p.lastDone).slice(0, 10), checklist: list<string>(p.checklist).join('\n') }), onSave: (p, v) => save('maintenance', { ...v, action: 'save', id: p.id }, 'Plan saved') },
       canEdit: () => staff,
       actions: [
         { label: 'Make work order now', tone: 'primary', show: p => staff && p.status !== 'Paused', run: async p => { const r = await act('make', '')(p); return r.error ? r : { message: `${plural(num(r.data?.count), 'work order')} made` }; } },
         { label: 'Pause', show: p => staff && p.status !== 'Paused', ask: { title: 'Pause plan', submit: 'Pause', note: 'No work order is made while it is paused.', fields: REASON }, run: act('pause', 'Plan paused') },
-        { label: 'Resume', tone: 'primary', show: p => staff && p.status === 'Paused', run: p => act('resume', 'Plan running')(p) },
+        { label: 'Resume', tone: 'primary', show: p => staff && p.status === 'Paused' && p.makerChecked !== NOT_CHECKED, run: p => act('resume', 'Plan running')(p) },
+        { label: 'Manual checked: start', tone: 'primary', show: p => staff && p.status === 'Paused' && p.makerChecked === NOT_CHECKED, ask: { title: 'Start the plan', submit: 'Start', note: 'Start it only when the days and the checklist agree with the maker’s manual. Use Edit to change them.', fields: [{ name: 'reason', label: 'Which manual or who checked it', required: true }] }, run: act('resume', 'Plan running') },
       ],
       ...page.extras(),
       more: p => [
-        ['Checklist', list<string>(p.checklist).join('; ') || '—'], ['Warn before', `${num(p.warnBefore).toLocaleString('en-US')} ${unitOf(p)}`],
+        ...(p.makerChecked ? [['Maker’s manual', p.makerChecked === NOT_CHECKED ? 'Not checked yet, so the plan is paused' : 'Checked'] as [string, string]] : []), ['Checklist', list<string>(p.checklist).join('; ') || '—'], ['Warn before', `${num(p.warnBefore).toLocaleString('en-US')} ${unitOf(p)}`],
         ...(services.get(p) || []).slice(0, 12).map((s): [string, string] => [text(s.asset.name), `${s.state} · ${s.next ? dayText(s.next) : leftText(s)}${s.link?.openWorkOrderId ? ' · work order open' : ''}`]), ...((services.get(p) || []).length > 12 ? [['More', `${(services.get(p) || []).length - 12} other assets`] as [string, string]] : []),
       ],
     };
