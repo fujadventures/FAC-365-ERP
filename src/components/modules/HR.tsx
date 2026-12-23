@@ -14,7 +14,11 @@ import LeaveReconciliation from './hr/LeaveReconciliation';
 import DataTable from './hr/HRRegister';
 import OnboardingChecklist from './OnboardingChecklist';
 import HireCandidateForm from './HireCandidateForm';
-import { useModuleView } from '@/lib/use-module-view';
+import { useModuleView, useRouteSegment } from '@/lib/use-module-view';
+import { navigateTo } from '@/lib/erp-routes';
+import ProtoV2 from '@/components/proto-v2/ProtoV2';
+import EmployeeFormV2 from './hr/EmployeeFormV2';
+import EmployeeProfileV2, { type ProfileForm } from './hr/EmployeeProfileV2';
 import { isHrAdmin, isPayrollStaff } from '@/lib/hr-roles';
 import {
   LEAVE_BUCKET_KEYS, LEAVE_BUCKET_LABELS, LEAVE_POLICY_MAX_DAYS, type LeavePolicy,
@@ -409,6 +413,28 @@ export default function HR() {
 
   const [showForm, setShowForm] = useState<'employee' | 'leave' | 'service' | 'job' | 'candidate' | 'payroll' | 'performance' | 'attendance' | 'entitlement' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  /* An employee's profile lives in the Employees page at ?employee=<id>. */
+  const profileId = useRouteSegment('hr').params.get('employee');
+  const openProfile = useCallback((id?: string) => navigateTo(id ? `/hr/employees?employee=${encodeURIComponent(id)}` : '/hr/employees'), []);
+  const [formEmp, setFormEmp] = useState<string | null>(null);
+  const [profileReload, setProfileReload] = useState(0);
+  const openProfileForm = useCallback((form: ProfileForm, id: string) => { setFormEmp(id); setEditId(form === 'entitlement' ? id : null); setShowForm(form); }, []);
+  const closeForm = () => { setShowForm(null); setEditId(null); setFormEmp(null); };
+  const formPeople = formEmp ? hrEmployees.filter(e => e.id === formEmp) : hrEmployees;
+  /** Saves one row and waits for the server, so the profile can show it at once. */
+  const saveFromProfile = async (table: string, data: unknown, refresh: () => unknown) => {
+    try {
+      const result = await apiJson<{ savedRows?: unknown[]; error?: string; rejected?: unknown[] }>('/api/data', { method: 'POST', body: JSON.stringify({ table, data }) });
+      if (result.error || result.rejected?.length || !result.savedRows?.length) throw new Error(result.error || 'The server did not confirm this save.');
+      await refresh();
+      setProfileReload(n => n + 1);
+      closeForm();
+      return true;
+    } catch (cause) { alert(cause instanceof Error ? cause.message : 'This could not be saved.'); return false; }
+  };
+  const addEmployee = useCallback(() => setShowForm('employee'), []);
+  const openEmployee = useCallback((employee: Employee) => openProfile(employee.id), [openProfile]);
+  const employeeSaved = useCallback((saved: Employee) => setEmployees(prev => prev.some(e => e.id === saved.id) ? prev.map(e => e.id === saved.id ? { ...e, ...saved } : e) : [saved, ...prev]), [setEmployees]);
   const [leaveTab, setLeaveTab] = useState<'requests' | 'balances'>('requests');
   const [leaveDesignPreview, setLeaveDesignPreview] = useState(false);
   const [serviceFilter, setServiceFilter] = useState<string>('all');
@@ -439,11 +465,11 @@ export default function HR() {
   /* Who this account actually manages, as the server reads the directory.
      "Manager" in a job title is not a team, and the bridge refuses approvals
      from anyone outside the requester's reporting line. */
-  const [managedScope, setManagedScope] = useState<{ isManager: boolean; teamEmpIds: string[]; coverHrAdmin?: boolean } | null>(null);
+  const [managedScope, setManagedScope] = useState<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean } | null>(null);
   useEffect(() => {
     let live = true;
     setManagedScope(null);
-    apiJson<{ isManager: boolean; teamEmpIds: string[]; coverHrAdmin?: boolean }>('/api/hr/scope')
+    apiJson<{ isManager: boolean; ownEmpIds?: string[]; teamEmpIds: string[]; coverHrAdmin?: boolean }>('/api/hr/scope')
       .then(s => { if (live) setManagedScope(s); })
       .catch(() => { /* fail closed: only HR administration keeps approval buttons */ });
     return () => { live = false; };
@@ -513,26 +539,30 @@ export default function HR() {
    * than invented by the approval that should only consume their days.
    */
   /** HR administration sets the yearly entitlement; the ledger keeps used/pending. */
-  const saveEntitlement = useCallback((empId: string, totals: Record<keyof EmpLeaveBalance, number>) => {
+  const entitlementRow = useCallback((rows: LeaveBalanceRow[], empId: string, totals: Record<keyof EmpLeaveBalance, number>): LeaveBalanceRow => {
     const emp = hrEmployees.find(e => e.id === empId);
-    setBalanceRows(prev => {
-      const existing = prev.find(r => String(r.empId) === String(empId) && Number(r.year)===new Date().getFullYear());
-      const buckets = {} as Record<keyof EmpLeaveBalance, LeaveBucket>;
-      LEAVE_BUCKETS.forEach(k => {
-        buckets[k] = { ...(existing ? normalizeBucket(existing[k]) : { total: 0, used: 0, pending: 0 }), total: totals[k] };
-      });
-      const row: LeaveBalanceRow = {
-        id: existing?.id || `LB-${empId}-${new Date().getFullYear()}`,
-        empId,
-        empName: emp?.name || existing?.empName || '',
-        dept: emp?.dept || existing?.dept || '',
-        year: existing?.year || String(new Date().getFullYear()),
-        ...buckets,
-        updatedAt: now(),
-      };
-      return existing ? prev.map(r => (String(r.empId) === String(empId) ? row : r)) : [row, ...prev];
+    const existing = rows.find(r => String(r.empId) === String(empId) && Number(r.year)===new Date().getFullYear());
+    const buckets = {} as Record<keyof EmpLeaveBalance, LeaveBucket>;
+    LEAVE_BUCKETS.forEach(k => {
+      buckets[k] = { ...(existing ? normalizeBucket(existing[k]) : { total: 0, used: 0, pending: 0 }), total: totals[k] };
     });
-  }, [hrEmployees, setBalanceRows]);
+    return {
+      ...existing,
+      id: existing?.id || `LB-${empId}-${new Date().getFullYear()}`,
+      empId,
+      empName: emp?.name || existing?.empName || '',
+      dept: emp?.dept || existing?.dept || '',
+      year: existing?.year || String(new Date().getFullYear()),
+      ...buckets,
+      updatedAt: now(),
+    };
+  }, [hrEmployees]);
+  const saveEntitlement = useCallback((empId: string, totals: Record<keyof EmpLeaveBalance, number>) => {
+    setBalanceRows(prev => {
+      const row = entitlementRow(prev, empId, totals);
+      return prev.some(r => r.id === row.id) ? prev.map(r => (r.id === row.id ? row : r)) : [row, ...prev];
+    });
+  }, [entitlementRow, setBalanceRows]);
 
   /* The calendar screen and the dashboard agenda read one list: what the
      calendar edits is what HR analytics counts. */
@@ -645,6 +675,12 @@ export default function HR() {
 
   return (
     <div className="hr-white-tables hr-workspace" data-hr-view={view}>
+      {/* At the top, because the window measures the space under the app bar from its own place. */}
+      {showForm === 'employee' && (
+        <div style={{ position: 'absolute', zIndex: 60 }}>
+          <ProtoV2 label="Add employee"><EmployeeFormV2 onClose={() => setShowForm(null)} onSaved={saved => { employeeSaved(saved); setShowForm(null); openProfile(saved.id); }} /></ProtoV2>
+        </div>
+      )}
       {view !== 'dashboard' && view !== 'employees' && view !== 'attendance' && view !== 'leave' && view !== 'job-descriptions' && view !== 'my-job' && <ModuleHeader moduleId="hr" title={HR_VIEWS.find(v => v.id === view)?.label} />}
       {view==='hr-dashboard'&&<nav aria-label="Human Resources dashboard tabs" style={{display:'flex',gap:8,margin:'14px 0 20px'}}><Button variant={(view as string)==='dashboard'?'primary':'outline-premium'} size="sm" aria-current={(view as string)==='dashboard'?'page':undefined} onClick={()=>setView('dashboard')}>Human Resources</Button><Button variant={view==='hr-dashboard'?'primary':'outline-premium'} size="sm" aria-current={view==='hr-dashboard'?'page':undefined} onClick={()=>setView('hr-dashboard')}>HR Analytics</Button></nav>}
       {hireCandidate&&<HireCandidateForm candidateId={hireCandidate.id} name={hireCandidate.name} department={jobs.find(j=>j.id===hireCandidate.jobId)?.department||''} title={jobs.find(j=>j.id===hireCandidate.jobId)?.title||''} onClose={()=>setHireCandidate(null)} onSaved={()=>{window.location.reload()}}/>}
@@ -670,8 +706,9 @@ export default function HR() {
 
           {/* ─── EMPLOYEES ─── */}
           {employeeSyncError&&<p role="alert">{employeeSyncError}</p>}
-          {view === 'employees' && (
-            <HrEmployeesV2 employees={hrEmployees} onAdd={() => { setEditId(null); setShowForm('employee'); }} onEdit={employee => { setEditId(employee.id); setShowForm('employee'); }} />
+          {view === 'employees' && (profileId
+            ? <EmployeeProfileV2 id={profileId} people={hrEmployees} reloadKey={profileReload} onOpen={openProfile} onBack={() => openProfile()} onSaved={employeeSaved} onForm={openProfileForm} />
+            : <HrEmployeesV2 employees={hrEmployees} onAdd={isHRAdmin ? addEmployee : undefined} onOpen={openEmployee} />
           )}
 
           {/* ─── ATTENDANCE — enterprise Attendance Center (five views, one engine) ─── */}
@@ -1260,7 +1297,7 @@ export default function HR() {
           {/* ─── SELF-SERVICE ─── */}
           {view === 'self-service' && (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('legacy') === '1'
             ? <HRSelfServiceView th={th} hrEmployees={hrEmployees} serviceRequests={serviceRequests} hrRequests={hrRequests} payrolls={payrolls} attendance={attendance} leaveBalances={leaveBalances} startNewRequest={() => { setEditId(null); setShowForm('service'); }} statusBadge={statusBadge} setView={setView} />
-            : <HrMyHrV2 requests={[...serviceRequests, ...hrRequests].filter((r:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (r.empId === myEmpId || r.empId === currentUser?.username); })} payslips={payrolls.filter((p:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (p.empId === myEmpId); })} leaveBalance={currentUser ? leaveBalances[(hrEmployees.find(e=>e.name===currentUser.name)?.id)||''] : undefined} employee={hrEmployees.find(e=>e.name===currentUser?.name) || null} onRequestLeave={() => { setEditId(null); setShowForm('leave'); }} onSalaryCertificate={() => { setEditId(null); setShowForm('service'); }} />)}
+            : <HrMyHrV2 requests={[...serviceRequests, ...hrRequests].filter((r:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (r.empId === myEmpId || r.empId === currentUser?.username); })} payslips={payrolls.filter((p:any)=> { const myEmpId = hrEmployees.find(e=>e.name===currentUser?.name)?.id; return !!myEmpId && (p.empId === myEmpId); })} leaveBalance={currentUser ? leaveBalances[(hrEmployees.find(e=>e.name===currentUser.name)?.id)||''] : undefined} employee={hrEmployees.find(e=>e.name===currentUser?.name) || null} onProfile={managedScope?.ownEmpIds?.[0] ? () => openProfile(managedScope.ownEmpIds?.[0]) : undefined} onRequestLeave={() => { setEditId(null); setShowForm('leave'); }} onSalaryCertificate={() => { setEditId(null); setShowForm('service'); }} />)}
 
           {/* ─── PAYROLL & WPS ─── */}
           {view === 'wps' && <PayrollWPS embedded />}
@@ -1284,53 +1321,40 @@ export default function HR() {
 
       {/* ─── FORMS ─── */}
 
-      {/* Employee Form */}
-      {showForm === 'employee' && (
-        <EmployeeForm
-          editEmployee={editId ? hrEmployees.find(e => e.id === editId) || null : null}
-          employees={hrEmployees}
-          onSave={async(emp) => {
-            const row={...emp,id:editId||('E-'+crypto.randomUUID())};
-            const result=await apiJson<{savedRows?:Employee[];error?:string;rejected?:unknown[]}>('/api/data',{method:'POST',body:JSON.stringify({table:'employees',data:row})});
-            if(result.error||result.rejected?.length)throw new Error(result.error||'Employee could not be saved.');
-            const saved=result.savedRows?.[0];if(!saved)throw new Error('The server did not confirm this employee save.');
-            setEmployees(prev=>[saved,...prev.filter(x=>x.id!==saved.id)]);
-            setShowForm(null);setEditId(null);
-            addActivity('Employee',editId?'Employee updated':'Employee added',currentUser?.name||'',saved.id);
-          }}
-          onClose={() => { setShowForm(null); setEditId(null); }}
-        />
-      )}
-
       {showReconciliation&&<div className="modal-overlay hr-clean-dialog"><div className="modal finance-entry-form" role="dialog" aria-label="Leave reconciliation" style={{width:'min(1200px,96vw)',maxWidth:'min(1200px,96vw)',maxHeight:'90vh',overflow:'auto'}}><Button size="sm" onClick={()=>setShowReconciliation(false)}>Close</Button><LeaveReconciliation/></div></div>}
       {/* Leave Form */}
       {showForm === 'leave' && (
         <LeaveForm
-          employees={hrEmployees}
+          employees={formPeople}
           leaveBalances={leaveBalances}
           onSave={(lv) => {
+            if (formEmp) {
+              void saveFromProfile('leave_requests', { ...lv, id: nextId('LV-', leaveRequests.map(r => r.id)), status: 'Pending', managerApproval: null, hrReview: null, submittedBy: currentUser?.name || '', submittedDate: today() }, () => Promise.all([refreshLeaves(), refreshBalances()]));
+              return;
+            }
             setLeaveRequests(prev => [{ ...lv, id: nextId('LV-', prev.map(r => r.id)), status: 'Pending', managerApproval: null, hrReview: null, submittedBy: currentUser?.name || '', submittedDate: today() }, ...prev]);
             setShowForm(null);
             addActivity('Leave', `Leave requested: ${lv.empName} (${lv.type})`, currentUser?.name || '', `${lv.days} days`);
           }}
-          onClose={() => setShowForm(null)}
+          onClose={closeForm}
         />
       )}
 
       {/* Leave Entitlements Form */}
       {showForm === 'entitlement' && (
         <LeaveEntitlementForm
-          employees={hrEmployees}
+          employees={formPeople}
           balances={leaveBalances}
           policy={leavePolicy}
           initialEmpId={editId}
           onSave={(empId, totals) => {
+            if (formEmp) { void saveFromProfile('leave_balances', entitlementRow(balanceRows, empId, totals), refreshBalances); return; }
             saveEntitlement(empId, totals);
             setShowForm(null); setEditId(null);
             addActivity('Leave', `Entitlements set: ${hrEmployees.find(e => e.id === empId)?.name || empId}`, currentUser?.name || '',
               LEAVE_BUCKETS.map(k => `${k} ${totals[k]}`).join(' · '));
           }}
-          onClose={() => { setShowForm(null); setEditId(null); }}
+          onClose={closeForm}
         />
       )}
 
@@ -1395,27 +1419,27 @@ export default function HR() {
       {showForm === 'performance' && (
         <PerformanceForm
           editReview={editId ? performances.find(p => p.id === editId) || null : null}
-          employees={hrEmployees}
+          employees={formPeople}
           onSave={async(pr)=>{
             const row={...pr,id:editId||('performance_reviews-'+crypto.randomUUID())};
             const result=await apiJson<{savedRows?:Record<string,unknown>[];error?:string;rejected?:unknown[]}>('/api/data',{method:'POST',body:JSON.stringify({table:'performance_reviews',data:row})});
             if(result.error||result.rejected?.length||!result.savedRows?.length)throw new Error(result.error||'The server did not confirm this save.');
-            await refreshPerformances();setShowForm(null);setEditId(null);
+            await refreshPerformances();setProfileReload(n=>n+1);closeForm();
             addActivity('Employee','Performance review saved',currentUser?.name||'',row.id);
           }}
-          onClose={() => { setShowForm(null); setEditId(null); }}
+          onClose={closeForm}
         />
       )}
 
       {/* Attendance Form */}
       {showForm === 'attendance' && (
         <AttendanceForm
-          employees={hrEmployees}
+          employees={formPeople}
           onSave={async (a,reason) => {
             await apiJson('/api/attendance/correct',{method:'POST',body:JSON.stringify({empId:a.empId,date:a.date,checkIn:a.checkIn,checkOut:a.checkOut,status:a.status,reason})});
-            setAttendanceReloadKey(n=>n+1);setShowForm(null);
+            setAttendanceReloadKey(n=>n+1);setProfileReload(n=>n+1);closeForm();
           }}
-          onClose={() => setShowForm(null)}
+          onClose={closeForm}
         />
       )}
 
@@ -1424,86 +1448,6 @@ export default function HR() {
 }
 
 /* ─── INLINE FORM COMPONENTS ─── */
-
-function EmployeeForm({ editEmployee, employees, onSave, onClose }: {
-  editEmployee: Employee | null; employees: Employee[]; onSave: (e: Employee) => void | Promise<void>; onClose: () => void;
-}) {
-  const [original]=useState(editEmployee);
-  const DEPARTMENTS = useAdminDeptNames(STATIC_DEPARTMENTS);
-  const [avatar,setAvatar]=useState(original?.avatar||''),[photoLoading,setPhotoLoading]=useState(false);
-  const [name, setName] = useState(original?.name || '');
-  const [dept, setDept] = useState(original?.dept || '');
-  const [role, setRole] = useState(original?.role || '');
-  const [email, setEmail] = useState(original?.email || '');
-  const [phone, setPhone] = useState(original?.phone || '');
-  const [status, setStatus] = useState(original?.status || 'Active');
-  const [nationality, setNationality] = useState(original?.nationality || 'UAE');
-  const [visa, setVisa] = useState(original?.visa || 'Citizen');
-  const [join, setJoin] = useState(original?.join || '');
-  const [probationEnd,setProbationEnd]=useState(original?.probationEnd||'');
-  const [description, setDescription] = useState(original?.description || '');
-  const retained=attachmentParts(original?.files);
-  const [files, setFiles] = useState<Attachment[]>(retained.editable);
-  const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState('');
-  const handleSubmit = async(e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name || !dept || !role) return;
-    setSaving(true);setSaveError('');try{await onSave({
-      ...original,avatar,id: original?.id || '', name, dept, role, nationality, visa, status, email, phone, join, probationEnd,
-      tasks: original?.tasks || 0, perf: original?.perf || 0,
-      color: original?.color || ['#005172','#1F6E43','#C46A34','#0A3E56','#A85622','#7A3B13','#A32A22','#282313'][Math.floor(Math.random() * 8)],
-      access: original?.access || {}, description, files: editedAttachments(original?.files,files) as Attachment[],
-    });}catch(error){setSaveError(error instanceof Error?error.message:'Employee could not be saved.');}finally{setSaving(false);}
-  };
-  return (
-    <div className="modal-overlay hr-clean-dialog" onClick={onClose}>
-      <div className="form-window" style={{ width: 500 }} onClick={e => e.stopPropagation()}>
-        <div className="form-head"><div className="form-title">{editEmployee ? ' Edit Employee' : ' Add Employee'}</div><button className="form-close" type="button" aria-label="Close form" onClick={onClose}>✕</button></div>
-        <form className="form-body" onSubmit={handleSubmit}><label className="form-group">Profile photo<input className="form-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{const file=e.target.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2*1024*1024){setSaveError('Choose a JPG, PNG or WebP photo up to 2 MB.');return;}setPhotoLoading(true);const reader=new FileReader();reader.onload=()=>{setAvatar(String(reader.result));setPhotoLoading(false)};reader.onerror=()=>{setSaveError('The photo could not be read.');setPhotoLoading(false)};reader.readAsDataURL(file)}}/></label>{saveError&&<p role="alert">{saveError}</p>}
-          <div className="form-row">
-            <div className="form-group"><label className="form-label">Full Name *</label><input className="form-input" value={name} onChange={e => setName(e.target.value)} required /></div>
-            <div className="form-group"><label className="form-label">Department *</label>
-              <select className="form-select" value={dept} onChange={e => setDept(e.target.value)} required>
-                <option value="">Select</option>
-                {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-          </div>
-          <label className="form-group">Probation review / end date<input type="date" className="form-input" value={probationEnd} onChange={e=>setProbationEnd(e.target.value)} min={join||undefined}/></label>
-          <div className="form-group"><label className="form-label">Job Title *</label><input className="form-input" value={role} onChange={e => setRole(e.target.value)} required /></div>
-          <div className="form-row">
-            <div className="form-group"><label className="form-label">Email</label><input className="form-input" type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
-            <div className="form-group"><label className="form-label">Phone</label><input className="form-input" value={phone} onChange={e => setPhone(e.target.value)} /></div>
-          </div>
-          <div className="form-row">
-            <div className="form-group"><label className="form-label">Nationality</label>
-              <select className="form-select" value={nationality} onChange={e => setNationality(e.target.value)}>
-                <option value="UAE">UAE</option><option value="India">India</option><option value="Egypt">Egypt</option><option value="Syria">Syria</option><option value="Jordan">Jordan</option><option value="Other">Other</option>
-              </select>
-            </div>
-            <div className="form-group"><label className="form-label">Visa</label>
-              <select className="form-select" value={visa} onChange={e => setVisa(e.target.value)}>
-                <option value="Citizen">Citizen</option><option value="Residence">Residence</option><option value="Visit">Visit</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-group"><label className="form-label">Join Date</label><input className="form-input" type="date" value={join} onChange={e => setJoin(e.target.value)} /></div>
-            <div className="form-group"><label className="form-label">Status</label>
-              <select className="form-select" value={status} onChange={e => setStatus(e.target.value)}>
-                <option value="Active">Active</option><option value="Inactive">Inactive</option><option value="On Leave">On Leave</option>
-              </select>
-            </div>
-          </div>
-          <div className="form-group"><label className="form-label">Description</label><textarea className="form-input" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe in detail" /></div>
-          {retained.legacy.length>0&&<p className="fin-sub">{retained.legacy.length} legacy attachment(s) are retained unchanged.</p>}
-          <FileUpload files={files} setFiles={setFiles} color="#005172" />
-          <div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" disabled={saving||photoLoading}>{editEmployee ? 'Update' : 'Add Employee'}</Button></div>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 function LeaveForm({ employees, leaveBalances, onSave, onClose }: {
   employees: Employee[]; leaveBalances: Record<string, EmpLeaveBalance>; onSave: (l: Omit<LeaveRequest, 'id' | 'status' | 'managerApproval' | 'hrReview' | 'submittedBy' | 'submittedDate'>) => void; onClose: () => void;

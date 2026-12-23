@@ -7,7 +7,7 @@ import type { PageConfig, Tone } from '@/components/proto-v2/types';
 type Row = any;
 const TONE: Record<string, Tone> = { Pending: 'at', Approved: 'ok', Completed: 'ok', Rejected: 'cr', 'HR Processing': 'in', 'Manager Approved': 'in', Submitted: 'at', Draft: 'nu' };
 
-export default function HrMyHrV2({ requests, payslips, leaveBalance, employee, onRequestLeave, onSalaryCertificate }: { requests: any[]; payslips: any[]; leaveBalance: any; employee: any; onRequestLeave?: () => void; onSalaryCertificate?: () => void }) {
+export default function HrMyHrV2({ requests, payslips, leaveBalance, employee, onRequestLeave, onSalaryCertificate, onProfile }: { requests: any[]; payslips: any[]; leaveBalance: any; employee: any; onRequestLeave?: () => void; onSalaryCertificate?: () => void; onProfile?: () => void }) {
   const rows = useMemo(() => (requests || []).map((r: any) => ({
     ...r,
     reference: r.reqNo || r.id || '—',
@@ -31,6 +31,7 @@ export default function HrMyHrV2({ requests, payslips, leaveBalance, employee, o
     listTitle: 'My Requests',
     listSub: 'Click a row to open it',
     extraButtons: [
+      ...(onProfile ? [{ label: 'My profile', icon: 'user' as const, run: onProfile }] : []),
       { label: 'Salary certificate', icon: 'file', run: () => onSalaryCertificate?.() },
       { label: 'Request leave', icon: 'cal', run: () => onRequestLeave?.() },
     ],

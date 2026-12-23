@@ -3,6 +3,7 @@ export type AccessLevel = 'admin' | 'edit' | 'view' | 'none';
 export interface Employee {
   avatar?: string;
   probationEnd?: string;
+  jobCode?: string;
   id: string;
   name: string;
   dept: string;

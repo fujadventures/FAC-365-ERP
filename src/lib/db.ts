@@ -1581,7 +1581,7 @@ function ensureVATSchema(db: SqlJsDatabase) {
    `managerApproval` / `hrReview` columns hold JSON text ({ by, date }).
  ═════════════════════════════════════════════════════════════════════════════════ */
 
-function ensureHRSchema(db: SqlJsDatabase) {
+export function ensureHRSchema(db: SqlJsDatabase) {
   const ddl = [
     `CREATE TABLE IF NOT EXISTS employee_documents (
       id TEXT PRIMARY KEY, empId TEXT, name TEXT, category TEXT, type TEXT,
@@ -1629,6 +1629,19 @@ function ensureHRSchema(db: SqlJsDatabase) {
       details TEXT, date TEXT, empId TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_hract_date ON hr_activities(date);`,
+
+    /* Employee profile (23 Dec 2026). Every signed-in account may read the
+       `employees` register, so private details are kept apart from it and leave
+       the server only through /api/hr/employee-profile. */
+    `CREATE TABLE IF NOT EXISTS hr_employee_profiles (
+      empId TEXT PRIMARY KEY, data TEXT NOT NULL, version INTEGER NOT NULL,
+      updatedBy TEXT, updatedAt TEXT
+    );`,
+    `CREATE TABLE IF NOT EXISTS hr_employee_records (
+      id TEXT PRIMARY KEY, empId TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL,
+      createdBy TEXT, createdAt TEXT, removedAt TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_hr_emp_records ON hr_employee_records(empId, kind);`,
 
     `CREATE TABLE IF NOT EXISTS hr_calendar_events (
       id TEXT PRIMARY KEY, title TEXT, date TEXT, type TEXT,

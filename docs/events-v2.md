@@ -1,6 +1,6 @@
 # Events department (V2)
 
-Date: 2026-12-23 · Branch: pc-backup · Status: built and tested on a copy, **not live yet**
+Date: 2026-12-23 · Branch: pc-backup · Status: **live on 3404 since 2026-12-23** (backup `data/backups/pre-deploy-2026-12-23a`)
 
 Designs: `docs/design/10-Events/`. All 11 inner pages run on `PageV2` (Settings has its own form layout).
 Pages live in `src/components/modules/events/*V2.tsx`; what they share is in `useEvents.tsx`.
