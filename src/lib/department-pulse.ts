@@ -31,6 +31,7 @@ export const PULSE_FEEDS:Feed[]=[
  {table:'it_change_requests',module:'it',label:'IT change requests',kind:'work',due:['plannedEnd']},
  {table:'destinations',module:'destination',label:'Destinations',kind:'register',due:['nextMaintenance']},
  {table:'maintenance_requests',module:'destination',label:'Maintenance requests',kind:'work',due:['requestedCompletionDate']},
+ {table:'destination_work_orders',module:'destination',label:'Site works',kind:'work',due:['scheduledEnd']},
  {table:'trails',module:'exploration',label:'Trails',kind:'register'},
  {table:'training_courses',module:'training',label:'Training courses',kind:'work',due:['endDate','registrationDeadline']},
  {table:'training_batches',module:'training',label:'Training batches',kind:'work',due:['endDate']},
@@ -53,6 +54,7 @@ export const PULSE_FIELDS:Record<string,string[]>={
  it_change_requests:['id','changeNo','title','status','plannedStart','plannedEnd','createdDate','updatedDate'],
  destinations:['id','name','status','nextMaintenance','createdDate','updatedDate','softDeleted'],
  maintenance_requests:['id','requestNo','destId','status','requestDate','requestedCompletionDate','createdDate','updatedDate'],
+ destination_work_orders:['id','workOrderNo','destId','status','scheduledEnd','createdDate','updatedDate','softDeleted'],
  trails:['id','name','status','lastMaintained','updatedDate'],
  training_courses:['id','name','code','status','startDate','endDate','registrationDeadline','createdDate','updatedDate','softDeleted'],
  training_batches:['id','courseId','name','status','startDate','endDate','createdDate','updatedDate'],
@@ -67,7 +69,7 @@ export const departmentModule=(name:string):string=>{
 };
 const iso=(v:unknown)=>{const s=text(v);if(!s)return null;const n=Date.parse(s);return Number.isFinite(n)?new Date(n).toISOString():null};
 const days=(a:string,b:string)=>Math.floor((Date.parse(b)-Date.parse(a))/86400000);
-const terminal=(r:Row)=>/^(completed|complete|done|closed|cancelled|canceled|rejected|resolved|archived|issued)$/i.test(text(r.status));
+const terminal=(r:Row)=>/^(completed|complete|done|closed|cancelled|canceled|rejected|resolved|archived|issued|checked)$/i.test(text(r.status));
 const open=(r:Row)=>!!text(r.status)&&!terminal(r);
 const unique=(rows:Row[])=>[...new Map(rows.map((r,i)=>[text(r.id)||String(i),r])).values()];
 export function buildDepartmentPulse(raw:Dataset,snapshot:Snapshot,viewer:Viewer,rules:Rules,now=new Date()):{departmentPulse:DepartmentPulse[];pulseOverview:PulseOverview}{

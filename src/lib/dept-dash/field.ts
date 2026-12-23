@@ -3,16 +3,19 @@ import {
   str, num, live, day, is, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW,
 } from './core';
 
-const CLOSED = /^(closed|resolved|completed?|done|cancel+ed|paid|waived)$/i;
+const CLOSED = /^(closed|resolved|completed?|done|checked|rejected|returned|cancel+ed|paid|waived)$/i;
 const SEV_AR: Record<string, string> = { Critical: 'حرجة', High: 'عالية', Medium: 'متوسطة', Low: 'منخفضة' };
 
 /** Destinations: sites, rangers, inspections, incidents, fines, work orders, warnings. */
 export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   const { today, fiscalYear } = ctx;
   const sites = read('destinations', ['id', 'name', 'region', 'status', 'statusText', 'condition', 'lastInspection', 'nextMaintenance', 'softDeleted']).filter(live);
-  const openSites = sites.filter(s => is(s.status, /open|active|operational/i));
-  const rangers = read('destination_rangers', ['id', 'name', 'status', 'availability', 'region', 'certificationExpiry']);
-  const onDuty = rangers.filter(r => is(r.status, /active|on duty/i) || is(r.availability, /available|on duty/i));
+  const openSites = sites.filter(s => is(s.status, /^(open|limited access|active|operational)$/i));
+  // The people come from HR; the ranger card adds who is on duty, taken from the shifts.
+  const cards = read('destination_rangers', ['id', 'empId', 'name', 'status', 'availability', 'region', 'certificationExpiry']);
+  const rangers = read('employees', ['id', 'name', 'dept', 'status']).filter(e => is(e.dept, /^rangers$/i) && is(str(e.status) || 'active', /^active$/i))
+    .map(e => { const card = cards.find(c => c.empId === e.id); return { id: e.id, name: e.name, region: card?.region, certificationExpiry: card?.certificationExpiry, status: card?.availability || 'Off duty' }; });
+  const onDuty = rangers.filter(r => is(r.status, /^on duty$/i));
   const insp = read('inspections', ['id', 'inspectionNo', 'destName', 'inspectionType', 'inspectionDate', 'nextInspectionDate', 'result', 'severity', 'status']);
   const inspDue = insp.filter(i => isDate(day(i.nextInspectionDate)) && daysBetween(today, day(i.nextInspectionDate)) <= 14);
   const inc = read('incidents', ['id', 'incidentNo', 'destName', 'type', 'severity', 'dateTime', 'status', 'reportedBy']);
@@ -26,7 +29,7 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
 
   const decisions: DeptDecision[] = [
     ...openInc.filter(i => is(i.status, /reported|new|pending|review/i)).map(i => ({ key: 'in' + i.id, title: L(`Incident · ${str(i.type)}`, `حادث · ${str(i.type)}`), meta: [str(i.destName), str(i.severity), `${ageDays(str(i.dateTime), today)} d`].filter(Boolean).join(' · '), date: day(i.dateTime), late: is(i.severity, /critical|high/i), go: 'destination-incidents', action: REVIEW, tone: (is(i.severity, /critical|high/i) ? 'red' : 'amb') as 'red' | 'amb' })),
-    ...openWo.filter(w => is(w.status, /pending|submitted|approval/i)).map(w => ({ key: 'dw' + w.id, title: L(`Site work order ${str(w.workOrderNo)}`, `أمر عمل موقع ${str(w.workOrderNo)}`), meta: [str(w.destName), str(w.scopeOfWork).slice(0, 50)].filter(Boolean).join(' · '), date: day(w.createdDate), late: false, go: 'destination-maintenance', action: REVIEW, tone: 'gry' as const })),
+    ...openWo.filter(w => is(w.status, /pending|submitted|approval|requested/i)).map(w => ({ key: 'dw' + w.id, title: L(`Site work order ${str(w.workOrderNo)}`, `أمر عمل موقع ${str(w.workOrderNo)}`), meta: [str(w.destName), str(w.scopeOfWork).slice(0, 50)].filter(Boolean).join(' · '), date: day(w.createdDate), late: false, go: 'destination-maintenance', action: REVIEW, tone: 'gry' as const })),
   ];
   const highInc = openInc.filter(i => is(i.severity, /critical|high/i));
   return {
@@ -45,13 +48,13 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
     alert: highInc.length ? L(`${highInc.length} high or critical ${highInc.length === 1 ? 'incident is' : 'incidents are'} open`, `${highInc.length} حادث عالي الخطورة مفتوح`) : null,
     decisions: sortDecisions(decisions),
     panels: [
-      { kind: 'list', key: 'sites', title: L('Sites', 'المواقع'), sub: L('Status · condition', 'الحالة · الوضع'), empty: L('No destination sites are recorded yet.', 'لا مواقع وجهات مسجلة بعد.'), go: 'destination-destinations',
-        items: sites.slice(0, 5).map(s => ({ key: str(s.id), title: str(s.name), meta: [str(s.region), str(s.condition)].filter(Boolean).join(' · '), pill: L(str(s.status) || '—', str(s.status) || '—'), tone: is(s.status, /open|active/i) ? 'grn' as const : 'amb' as const })) },
+      { kind: 'list', key: 'sites', title: L('Sites', 'المواقع'), sub: L('Status · condition', 'الحالة · الوضع'), empty: L('No destination sites are recorded yet.', 'لا مواقع وجهات مسجلة بعد.'), go: 'destination-sites',
+        items: sites.slice(0, 5).map(s => ({ key: str(s.id), title: str(s.name), meta: [str(s.region), str(s.condition)].filter(Boolean).join(' · '), pill: L(str(s.status) || '—', str(s.status) || '—'), tone: is(s.status, /^(open|active)$/i) ? 'grn' as const : 'amb' as const })) },
       { kind: 'bars', key: 'severity', title: L('Open incidents by severity', 'الحوادث المفتوحة حسب الخطورة'), sub: L('Not yet closed', 'لم تُغلق بعد'), empty: L('No open incidents.', 'لا حوادث مفتوحة.'), go: 'destination-incidents', rows: bars(countBy(openInc, i => str(i.severity)), String, k => SEV_AR[k] || k).map(r => ({ ...r, tone: /critical|high/i.test(r.label.en) ? 'red' as const : undefined })) },
       { kind: 'cols', key: 'inc-month', title: L('Incidents and inspections', 'الحوادث وعمليات التفتيش'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No incidents or inspections in the last 6 months.', 'لا حوادث أو تفتيش في آخر 6 أشهر.'), legend: [L('Inspections', 'تفتيش'), L('Incidents', 'حوادث')],
         cols: monthly(insp, today, 6, r => day(r.inspectionDate), { rows: inc, dateOf: r => day(r.dateTime) }) },
       { kind: 'list', key: 'rangers', title: L('Rangers', 'الحراس'), sub: L('Registered rangers', 'الحراس المسجلون'), empty: L('No rangers are registered yet.', 'لا حراس مسجلون بعد.'), go: 'destination-rangers',
-        items: rangers.slice(0, 5).map(r => ({ key: str(r.id), title: str(r.name), meta: str(r.region), pill: L(str(r.status || r.availability) || '—', str(r.status || r.availability) || '—'), tone: 'blu' as const })) },
+        items: rangers.slice(0, 5).map(r => ({ key: str(r.id), title: str(r.name), meta: str(r.region), pill: L(str(r.status) || '—', str(r.status) || '—'), tone: 'blu' as const })) },
     ],
     deadlines: upcoming([
       ...insp.map(i => ({ date: day(i.nextInspectionDate), title: str(i.destName), source: L('Inspection due', 'موعد تفتيش') })),

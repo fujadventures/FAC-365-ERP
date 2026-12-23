@@ -109,7 +109,7 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
   destination: {
     requestDepts: ['destination', 'rangers'], approvalsGo: 'approvals-inbox',
     actions: [
-      { label: L('Sites', 'المواقع'), icon: 'map', go: 'destination-destinations' },
+      { label: L('Sites', 'المواقع'), icon: 'map', go: 'destination-sites' },
       { label: L('Log incident', 'تسجيل حادث'), icon: 'alert', go: 'destination-incidents' },
       { label: L('Inspections', 'التفتيش'), icon: 'check', go: 'destination-inspections' },
       { label: L('Fines', 'المخالفات'), icon: 'cash', go: 'destination-fines' },

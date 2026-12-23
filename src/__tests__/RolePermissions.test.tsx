@@ -233,7 +233,7 @@ describe('Sidebar — Role-based Visibility', () => {
     expect(getAllowedModules('Finance', 'Manager')).not.toContain('dashboard');
     // 16 Dec 2026 (Ramy): Finance managers also get the shared Approvals inbox.
     // 20 Dec 2026: and their own job card and KPI scorecard (My Job).
-    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','events-requests','projects-budget','marketing-approvals','events-approvals']);
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','events-requests','projects-budget','marketing-approvals','events-approvals','destination-approvals']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -567,8 +567,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 119', () => {
-    expect(allNavIds.length).toBe(119);
+  it('allIds = 112', () => {
+    expect(allNavIds.length).toBe(112);
   });
 });
 

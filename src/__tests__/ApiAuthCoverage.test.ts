@@ -37,8 +37,8 @@ describe('API auth coverage', () => {
     for (const rel of routes) {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      // The Projects, Marketing and Events registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events)(Read|Command)\(req[,)]/.test(src)) {
+      // The Projects, Marketing, Events and Destinations registers log in through these helpers (checked below).
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination)(Read|Command)\(req[,)]/.test(src)) {
         missing.push(rel);
       }
     }
@@ -62,6 +62,12 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/events-server.ts'), 'utf8');
     expect(src).toMatch(/function eventsRead\([^\n]*\n\s*return projectRead\(req,/);
     expect(src).toMatch(/function eventsCommand\([^\n]*\n[^\n]*\n[^\n]*\n\s*return projectCommand\(req,/);
+  });
+
+  it('the Destinations helpers go through the Projects ones', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/destination-server.ts'), 'utf8');
+    expect(src).toMatch(/function destinationRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function destinationCommand\((?:[^\n]*\n){6,7}\s*const response = await projectCommand\(req,/);
   });
 
   it('public allowlist entries still exist', () => {

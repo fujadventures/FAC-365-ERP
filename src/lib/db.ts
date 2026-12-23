@@ -2647,6 +2647,15 @@ export function ensureDestinationSchema(db: SqlJsDatabase) {
     `CREATE TABLE IF NOT EXISTS destination_settings (
       id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
     );`,
+    `CREATE TABLE IF NOT EXISTS destination_records (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_destination_records_kind ON destination_records(kind);`,
+    `CREATE TABLE IF NOT EXISTS destination_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_destination_files_record ON destination_files(recordId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] Destination DDL failed:', e); }
@@ -2655,6 +2664,10 @@ export function ensureDestinationSchema(db: SqlJsDatabase) {
   try { addColumnIfMissing(db, 'destination_assets', 'erpAssetId', 'TEXT'); } catch { /* table not created yet */ }
   try { addColumnIfMissing(db, 'inventory_usage', 'status', "TEXT DEFAULT 'Issued'"); } catch { /* table not created yet */ }
   try { addColumnIfMissing(db, 'inventory_usage', 'returnedQty', 'REAL DEFAULT 0'); } catch { /* table not created yet */ }
+  // The V2 pages keep the fields these tables have no column for here.
+  for (const table of ['destinations', 'warnings', 'destination_rangers', 'destination_assignments', 'inspections', 'incidents', 'fines', 'destination_work_orders', 'destination_facilities', 'destination_budgets', 'destination_costs']) {
+    try { addColumnIfMissing(db, table, 'data', 'TEXT'); } catch { /* table not created yet */ }
+  }
 }
 
 export function ensureTrainingSchema(db: SqlJsDatabase) {

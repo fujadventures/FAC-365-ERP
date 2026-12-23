@@ -44,8 +44,6 @@ const SEGMENT_BY_HREF: Record<string, PageSegment> = {
   '/strategy/linkage': 'manage', '/strategy/processes': 'manage', '/strategy/services': 'manage',
   '/strategy/evaluation': 'manage', '/strategy/templates': 'manage',
   '/it/settings': 'manage', '/it/responsibilities': 'manage', '/it/notifications': 'manage',
-  '/destination/assets': 'manage', '/destination/finance': 'manage', '/destination/documents': 'manage',
-  '/destination/contractors': 'manage', '/destination/inventory': 'manage',
   '/training/trainers': 'manage', '/training/competencies': 'manage', '/training/materials': 'manage', '/training/finance': 'manage',
 };
 

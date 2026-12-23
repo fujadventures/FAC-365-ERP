@@ -65,16 +65,16 @@ export async function GET(req: NextRequest) {
 
   /* Destinations */
   s.totalDestinations = num(db, `SELECT COUNT(*) FROM destinations WHERE COALESCE(softDeleted,0)=0`);
-  s.activeDestinations = num(db, `SELECT COUNT(*) FROM destinations WHERE status='Active' AND COALESCE(softDeleted,0)=0`);
-  s.closedDestinations = num(db, `SELECT COUNT(*) FROM destinations WHERE status IN ('Temporarily Closed','Seasonal Closure') AND COALESCE(softDeleted,0)=0`);
+  s.activeDestinations = num(db, `SELECT COUNT(*) FROM destinations WHERE status IN ('Active','Open','Limited access') AND COALESCE(softDeleted,0)=0`);
+  s.closedDestinations = num(db, `SELECT COUNT(*) FROM destinations WHERE status IN ('Closed','Temporarily Closed','Seasonal Closure') AND COALESCE(softDeleted,0)=0`);
   s.underMaintenance = num(db, `SELECT COUNT(*) FROM destinations WHERE status='Under Maintenance'`);
   s.requiringAttention = num(db, `SELECT COUNT(*) FROM destinations WHERE status='Requires Attention' OR condition IN ('Poor','Critical')`);
 
   /* Maintenance */
   s.openRequests = num(db, `SELECT COUNT(*) FROM maintenance_requests WHERE status IN ('Submitted','Review','Approved')`);
-  s.activeWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE status IN ('Approved','Scheduled','In Progress','Awaiting Materials','On Hold','Emergency Work','Reopened')`);
-  s.overdueWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE scheduledEnd IS NOT NULL AND scheduledEnd != '' AND scheduledEnd < '${today}' AND status NOT IN ('Completed','Closed','Cancelled')`);
-  s.completedWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE status='Closed'`);
+  s.activeWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE status IN ('Approved','In progress','Waiting materials','Scheduled','In Progress','Awaiting Materials','On Hold','Emergency Work','Reopened')`);
+  s.overdueWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE scheduledEnd IS NOT NULL AND scheduledEnd != '' AND scheduledEnd < '${today}' AND status NOT IN ('Completed','Checked','Closed','Cancelled','Rejected','Returned')`);
+  s.completedWorkOrders = num(db, `SELECT COUNT(*) FROM destination_work_orders WHERE status IN ('Closed','Completed','Checked')`);
   s.overdueSchedules = num(db, `SELECT COUNT(*) FROM maintenance_schedules WHERE nextDue IS NOT NULL AND nextDue != '' AND nextDue < '${today}' AND status='Active'`);
 
   /* Modifications / inspections */
@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
   s.pendingFinancialApprovals = num(db, `SELECT COUNT(*) FROM destination_costs WHERE approvedBy IS NULL OR approvedBy=''`) +
     num(db, `SELECT COUNT(*) FROM destination_invoices WHERE status IN ('Pending','Validated')`) +
     num(db, `SELECT COUNT(*) FROM destination_budgets WHERE status='Submitted'`);
-  s.activeFines = num(db, `SELECT COUNT(*) FROM fines WHERE status IN ('Authorized','Issued','Overdue')`);
+  s.activeFines = num(db, `SELECT COUNT(*) FROM fines WHERE status IN ('Authorized','Issued','Confirmed','Appealed','Overdue')`);
   s.unreadNotifications = num(db, `SELECT COUNT(*) FROM destination_notifications WHERE read=0`);
   s.documents = num(db, `SELECT COUNT(*) FROM destination_documents`);
   s.expiringDocuments = num(db, `SELECT COUNT(*) FROM destination_documents WHERE expiryDate IS NOT NULL AND expiryDate != '' AND expiryDate >= '${today}' AND expiryDate <= '${in30}'`);

@@ -99,23 +99,16 @@ export const NAV_ITEMS: NavItem[] = [
   ] },
   { id: 'destination', label: 'Destination Admin', labelAr: 'إدارة الوجهات', icon: S.dest, color: '#126B93', group: 'main', children: [
     { id: 'destination-dashboard', label: 'Dashboard', labelAr: 'لوحة التحكم', icon: S.dest, group: 'main' },
-    { id: 'destination-destinations', label: 'Destinations', labelAr: 'الوجهات', icon: S.dest, group: 'main' },
+    { id: 'destination-sites', label: 'Sites', labelAr: 'المواقع', icon: S.dest, group: 'main' },
     { id: 'destination-rangers', label: 'Rangers', labelAr: 'الحراس', icon: S.dest, group: 'main' },
-    { id: 'destination-maintenance', label: 'Maintenance', labelAr: 'الصيانة', icon: S.dest, group: 'main' },
-    { id: 'destination-modifications', label: 'Modifications & Improvements', labelAr: 'التعديلات والتحسينات', icon: S.dest, group: 'main' },
+    { id: 'destination-incidents', label: 'Incidents', labelAr: 'الحوادث', icon: S.dest, group: 'main' },
+    { id: 'destination-fines', label: 'Fines', labelAr: 'المخالفات', icon: S.dest, group: 'main' },
     { id: 'destination-inspections', label: 'Inspections', labelAr: 'التفتيش', icon: S.dest, group: 'main' },
-    { id: 'destination-assets', label: 'Assets & Facilities', labelAr: 'الأصول والمرافق', icon: S.dest, group: 'main' },
-    { id: 'destination-finance', label: 'Finance & Charges', labelAr: 'المالية والمصروفات', icon: S.dest, group: 'main' },
-    { id: 'destination-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.dest, group: 'main' },
-    { id: 'destination-calendar', label: 'Calendar', labelAr: 'التقويم', icon: S.dest, group: 'main' },
-    { id: 'destination-documents', label: 'Documents', labelAr: 'المستندات', icon: S.dest, group: 'main' },
-    { id: 'destination-warnings', label: 'Warnings & Safety', labelAr: 'التحذيرات والسلامة', icon: S.dest, group: 'main' },
-    { id: 'destination-fines', label: 'Fines & Penalties', labelAr: 'الغرامات والعقوبات', icon: S.dest, group: 'main' },
-    { id: 'destination-contractors', label: 'Contractors & Suppliers', labelAr: 'المقاولون والموردون', icon: S.dest, group: 'main' },
-    { id: 'destination-inventory', label: 'Inventory & Spare Parts', labelAr: 'المخزون وقطع الغيار', icon: S.dest, group: 'main' },
-    { id: 'destination-incidents', label: 'Incidents & Corrective Actions', labelAr: 'الحوادث والإجراءات التصحيحية', icon: S.dest, group: 'main' },
-    { id: 'destination-reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.dest, group: 'main' },
-    { id: 'destination-notifications', label: 'Notifications', labelAr: 'الإشعارات', icon: S.dest, group: 'main' },
+    { id: 'destination-maintenance', label: 'Maintenance', labelAr: 'الصيانة', icon: S.dest, group: 'main' },
+    { id: 'destination-facilities', label: 'Facilities & Stock', labelAr: 'المرافق والمخزون', icon: S.dest, group: 'main' },
+    { id: 'destination-budget', label: 'Budget', labelAr: 'الميزانية', icon: S.dest, group: 'main' },
+    { id: 'destination-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.dest, group: 'main' },
+    { id: 'destination-reports', label: 'Reports', labelAr: 'التقارير', icon: S.dest, group: 'main' },
     { id: 'destination-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.dest, group: 'main' },
   ] },
   { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: S.explore, color: '#C46A34', group: 'main' },
@@ -276,6 +269,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   if (!modules.includes('marketing-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('marketing-approvals');
   // Event budgets, purchases and cash advances pass through Finance as well.
   if (!modules.includes('events-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('events-approvals');
+  // Finance checks a Destinations budget change before the Main Manager signs it.
+  if (!modules.includes('destination-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('destination-approvals');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval

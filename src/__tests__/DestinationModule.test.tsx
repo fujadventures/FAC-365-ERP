@@ -21,17 +21,14 @@ import {
 } from '@/data/destination';
 import type { WorkOrder, Warning } from '@/data/destination';
 import { NAV_ITEMS } from '@/data/constants';
-import { VIEW_MAP, VIEWS, VIEW_GROUPS, countPendingApprovals, safetyRequiredFor } from '@/components/modules/destination/shared';
+import { VIEW_MAP } from '@/components/modules/Destination';
+import { DESTINATION_OLD_VIEWS, DESTINATION_SIDEBAR_VIEWS, destinationSidebarSection } from '@/data/destination-navigation';
+import { countPendingApprovals, safetyRequiredFor } from '@/components/modules/destination/shared';
 import type { DestinationDatasets } from '@/components/modules/destination/shared';
 
 const DESTINATION_CHILD_IDS = [
-  'destination-dashboard', 'destination-destinations', 'destination-rangers',
-  'destination-maintenance', 'destination-modifications', 'destination-inspections',
-  'destination-assets', 'destination-finance', 'destination-budget',
-  'destination-calendar', 'destination-documents', 'destination-warnings',
-  'destination-fines', 'destination-contractors', 'destination-inventory',
-  'destination-incidents', 'destination-reports', 'destination-notifications',
-  'destination-settings',
+  'destination-dashboard', 'destination-sites', 'destination-rangers', 'destination-incidents', 'destination-fines', 'destination-inspections',
+  'destination-maintenance', 'destination-facilities', 'destination-budget', 'destination-approvals', 'destination-reports', 'destination-settings',
 ];
 
 describe('Destination domain helpers', () => {
@@ -136,38 +133,27 @@ describe('Destination workflow guards', () => {
 describe('Destination navigation contract', () => {
   const item = NAV_ITEMS.find(n => n.id === 'destination');
 
-  it('Destination Administration is a grouped main-nav module', () => {
-    expect(item).toBeDefined();
+  it('has the dashboard and the 11 pages of the approved design, in its order', () => {
     expect(item?.group).toBe('main');
-    expect(item?.children?.length).toBe(19);
-  });
-
-  it('the 19 sidebar children match the module specification in order', () => {
     expect((item?.children ?? []).map(c => c.id)).toEqual(DESTINATION_CHILD_IDS);
+    expect(['dashboard', ...DESTINATION_SIDEBAR_VIEWS.map(v => v.id)].map(id => 'destination-' + id)).toEqual(DESTINATION_CHILD_IDS);
   });
 
-  it('every sidebar child id maps to an internal view', () => {
-    DESTINATION_CHILD_IDS.forEach(id => expect(VIEW_MAP[id]).toBeDefined());
-  });
-
-  it('every internal view is reachable from the sidebar or its grouped tabs', () => {
-    const viewIds = VIEWS.map(v => v.id);
-    expect(new Set(viewIds).size).toBe(viewIds.length);
-    const tabIds = VIEW_GROUPS.flatMap(g => g.tabs.map(t => t.id));
-    Object.values(VIEW_MAP).forEach(v => expect([...viewIds, ...tabIds]).toContain(v));
-    DESTINATION_CHILD_IDS.forEach(id => expect([...viewIds, ...tabIds]).toContain(VIEW_MAP[id]));
-  });
-
-  it('the parent module id opens the dashboard', () => {
+  it('every sidebar child opens its own page and the module id opens the dashboard', () => {
+    DESTINATION_CHILD_IDS.forEach(id => expect(VIEW_MAP[id]).toBe(id.replace('destination-', '')));
     expect(VIEW_MAP.destination).toBe('dashboard');
-    expect(VIEW_MAP['destination-dashboard']).toBe('dashboard');
   });
 
-  it('every view has a label and icon', () => {
-    VIEWS.forEach(v => {
-      expect(v.label).toBeTruthy();
-      expect(v.icon).toContain('<svg');
-    });
+  it('older addresses open the page that now holds what they showed', () => {
+    for (const [old, page] of Object.entries(DESTINATION_OLD_VIEWS)) {
+      expect(VIEW_MAP['destination-' + old]).toBe(page);
+      expect(destinationSidebarSection(old)).toBe(page);
+    }
+    expect(destinationSidebarSection('nothing')).toBe('dashboard');
+  });
+
+  it('every page has a label and a vector icon', () => {
+    DESTINATION_SIDEBAR_VIEWS.forEach(v => { expect(v.label).toBeTruthy(); expect(v.icon).toContain('<svg'); });
   });
 });
 

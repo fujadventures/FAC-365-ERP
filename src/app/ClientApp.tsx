@@ -52,6 +52,7 @@ import MarketingManagement from '@/components/modules/MarketingManagement';
 import MarketingApprovals from '@/components/modules/marketing/ApprovalsV2';
 
 import EventManagement from '@/components/modules/EventManagement';
+import DestinationApprovals from '@/components/modules/destination/ApprovalsV2';
 import EventApprovals from '@/components/modules/events/ApprovalsV2';
 import EventRequests from '@/components/modules/events/RequestsV2';
 
@@ -313,7 +314,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','events-requests', ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','events-requests', ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -351,6 +352,8 @@ function ModuleContent({ module }: { module: string }) {
   if (activeModule === 'marketing-approvals' && !allowedIds.includes('marketing')) return <div className="module-content"><MarketingApprovals /></div>;
 
   if (activeModule === 'events-approvals' && !allowedIds.includes('events')) return <div className="module-content"><EventApprovals /></div>;
+
+  if (activeModule === 'destination-approvals' && !allowedIds.includes('destination')) return <div className="module-content"><DestinationApprovals /></div>;
 
   if (activeModule === 'events-requests' && !allowedIds.includes('events')) return <div className="module-content"><EventRequests /></div>;
 
@@ -510,39 +513,25 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'destination-dashboard': return <Destination />;
 
-    case 'destination-destinations': return <Destination />;
+    case 'destination-sites': return <Destination />;
 
     case 'destination-rangers': return <Destination />;
 
-    case 'destination-maintenance': return <Destination />;
-
-    case 'destination-modifications': return <Destination />;
-
-    case 'destination-inspections': return <Destination />;
-
-    case 'destination-assets': return <Destination />;
-
-    case 'destination-finance': return <Destination />;
-
-    case 'destination-budget': return <Destination />;
-
-    case 'destination-calendar': return <Destination />;
-
-    case 'destination-documents': return <Destination />;
-
-    case 'destination-warnings': return <Destination />;
+    case 'destination-incidents': return <Destination />;
 
     case 'destination-fines': return <Destination />;
 
-    case 'destination-contractors': return <Destination />;
+    case 'destination-inspections': return <Destination />;
 
-    case 'destination-inventory': return <Destination />;
+    case 'destination-maintenance': return <Destination />;
 
-    case 'destination-incidents': return <Destination />;
+    case 'destination-facilities': return <Destination />;
+
+    case 'destination-budget': return <Destination />;
+
+    case 'destination-approvals': return <Destination />;
 
     case 'destination-reports': return <Destination />;
-
-    case 'destination-notifications': return <Destination />;
 
     case 'destination-settings': return <Destination />;
 

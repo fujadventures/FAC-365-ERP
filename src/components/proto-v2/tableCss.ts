@@ -6,7 +6,7 @@
 export const tableCss = `
 .tb{flex-wrap:wrap;row-gap:8px}
 .fchip{position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line,#ECE9E1);border-radius:9px;padding:0 8px 0 10px;height:32px;font-size:12px;font-weight:500;background:#fff;color:#3C3625;cursor:pointer}
-.fchip select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 2px;max-width:150px;cursor:pointer;outline:none}
+.fchip select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;color:inherit;padding:0 2px;max-width:150px;field-sizing:content;cursor:pointer;outline:none}
 .fchip.on{border-color:#005172;background:#EAF2F5;color:#004461}
 .fchip:focus-within{border-color:#005172;box-shadow:0 0 0 3px rgba(0,81,114,.15)}
 .btn .cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#005172;color:#fff;font-size:12px;font-weight:700;margin-inline-start:4px}

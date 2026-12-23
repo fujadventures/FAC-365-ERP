@@ -146,6 +146,13 @@ export const DESTINATION_DATA_TABLES = [
   'destination_notifications', 'destination_settings', 'destination_audit_log',
 ];
 
+/**
+ * The registers the Destinations pages own. They change only through
+ * /api/destination, which checks the approval, the money and the rights. Work
+ * orders and inspection templates of the Assets department stay out of this list.
+ */
+export const DESTINATION_READ_ONLY = DESTINATION_DATA_TABLES.filter(table => !['work_orders', 'inspection_schedules', 'inspection_templates'].includes(table));
+
 /** Training Management registers (the course catalogue itself stays shared). */
 export const TRAINING_DATA_TABLES = [
   'training_courses', 'training_batches', 'training_students', 'training_trainers',

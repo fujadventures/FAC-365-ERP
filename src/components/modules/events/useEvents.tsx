@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import Icon from '@/components/proto-v2/icons';
+import Icon, { type IconName } from '@/components/proto-v2/icons';
 import { FileField } from '@/components/proto-v2/PageV2';
 import type { FormField } from '@/components/proto-v2/types';
 import { useERP } from '@/context/ERPContext';
@@ -220,9 +220,9 @@ export function useAsk() {
 }
 
 /** The small buttons under a panel. */
-export function PanelButtons({ items }: { items: { label: string; run: () => void }[] }) {
+export function PanelButtons({ items }: { items: { label: string; icon?: IconName; run: () => void }[] }) {
   if (!items.length) return null;
-  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{items.map(item => <button key={item.label} type="button" className="btn btn-secondary btn-xs" onClick={item.run}><Icon name="plus" size={14} />{item.label}</button>)}</div>;
+  return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{items.map(item => <button key={item.label} type="button" className="btn btn-secondary btn-xs" onClick={item.run}><Icon name={item.icon || 'plus'} size={14} />{item.label}</button>)}</div>;
 }
 
 /* ── Printing and mail ─────────────────────────────────────────────────── */

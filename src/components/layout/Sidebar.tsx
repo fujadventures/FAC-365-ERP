@@ -17,7 +17,7 @@ import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-nav
 import { EXPLORATION_VIEWS } from '@/data/exploration-navigation';
 import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, STRATEGY_ICONS, strategyViewHref, type StrategyNavItem } from '@/data/strategy-navigation';
 import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
-import { VIEWS as DESTINATION_VIEWS } from '@/components/modules/destination/shared';
+import { DESTINATION_SIDEBAR_VIEWS, destinationSidebarSection } from '@/data/destination-navigation';
 import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
 import { isItStaff } from '@/lib/it-workflow';
 import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
@@ -263,7 +263,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
     children: group.views.map(hrScreen),
   })),
   events: departmentPages('events', EVENT_SIDEBAR_VIEWS),
-  destination: departmentPages('destination', DESTINATION_VIEWS),
+  destination: departmentPages('destination', DESTINATION_SIDEBAR_VIEWS),
   strategy: [
     ...STRATEGY_HOME_ITEMS.map(strategyScreen),
     ...STRATEGY_NAV_GROUPS.map(group => ({
@@ -310,7 +310,7 @@ const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; 
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
-  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals'] },
+  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals'] },
 ];
 
 const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
@@ -447,6 +447,7 @@ export function Sidebar() {
   if (visible('marketing-approvals') && !departmentLinks.some(link => link.id === 'marketing')) {
     toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
   }
+  if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
     if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });
@@ -527,7 +528,9 @@ export function Sidebar() {
   const itActive = itSection === 'dashboard' ? 'it' : 'it-' + itSection;
   const projectSection = pathname.split('/')[1] === 'projects' ? projectSidebarSection(pathname.split('/')[2]) : null;
   const projectActive = projectSection === 'dashboard' ? 'projects' : 'projects-' + projectSection;
-  const active = projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  const destinationSection = pathname.split('/')[1] === 'destination' ? destinationSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
+  const destinationActive = destinationSection === 'dashboard' ? 'destination' : 'destination-' + destinationSection;
+  const active = destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
   const activeLink = panelLinks.find(link => link.id === active);
   const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
   const segmentKey = selected + '|' + pathname;

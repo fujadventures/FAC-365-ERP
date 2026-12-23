@@ -11,6 +11,8 @@ import { getSettings } from '@/lib/settings-store';
 import { expenseRows, financeSeat, managerSeat, records, tableRows } from '@/lib/marketing-server';
 import { num } from '@/lib/marketing-rules';
 import { eventRecords } from '@/lib/events-server';
+import { DESTINATION_SEATS, destRecords } from '@/lib/destination-server';
+import { FINANCE, HEAD, SUPERVISOR, WAITING } from '@/lib/destination-rules';
 import type { Project } from '@/types';
 import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
 
@@ -159,6 +161,29 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
         items.push(item);
       }
     }
+  }
+
+  /* Destinations: each record waits on one seat; the page keeps the same split. */
+  const holds = (seat: string) => !!DESTINATION_SEATS[seat]?.(actor);
+  if ([SUPERVISOR, HEAD, FINANCE].some(holds)) {
+    const waits = (seat: string, kind: string, list: Record<string, unknown>[], title: (r: Record<string, unknown>) => string, amount?: (r: Record<string, unknown>) => number, owner: (r: Record<string, unknown>) => unknown = r => r.createdBy) => {
+      if (!holds(seat)) return;
+      for (const record of list) {
+        const item = row('Destinations', kind, record, '/destination/approvals', { title: short(title(record)), amount: amount?.(record), status: `Awaiting ${seat}`, by: short(owner(record)), at: short(record.waitingSince || record.appealedAt || record.createdAt || record.createdDate) });
+        item.preparedByMe = [record.createdBy, owner(record)].some(who => who && [actor.username, actor.name].some(me => normalizeAccess(me) === normalizeAccess(who)));
+        items.push(item);
+      }
+    };
+    const site = (r: Record<string, unknown>, what: unknown) => `${r.destName}: ${what}`;
+    const open = (kind: string) => destRecords(db, kind).filter(r => r.status === WAITING);
+    const fines = tableRows(db, 'fines');
+    waits(SUPERVISOR, 'Fine', fines.filter(r => r.status === 'Issued' && !r.returnReason), r => site(r, r.violationCategory), r => num(r.amount), r => r.issuingOfficer);
+    waits(HEAD, 'Appeal', fines.filter(r => r.status === 'Appealed'), r => site(r, r.violationCategory), r => num(r.amount), r => r.issuingOfficer);
+    waits(HEAD, 'Work', tableRows(db, 'destination_work_orders').filter(r => r.status === 'Requested' && !Number(r.softDeleted || 0)), r => site(r, r.scopeOfWork), r => num(r.estimatedCost));
+    waits(HEAD, 'Overtime', open('overtime'), r => `${r.rangerName}: ${r.hours} hours`, undefined, r => r.rangerName);
+    waits(HEAD, 'Reopen site', open('reopen'), r => site(r, r.reason));
+    waits(HEAD, 'Order', open('order'), r => site(r, `${r.quantity} ${r.item}`), r => num(r.cost));
+    for (const seat of Object.keys(DESTINATION_SEATS)) waits(seat, 'Budget change', open('budget-change').filter(r => r.waitingFor === seat), r => String(r.line), r => num(r.amount));
   }
 
   /* Event money: the ceiling awaits the General Manager, advances move through
