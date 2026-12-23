@@ -1,6 +1,6 @@
 # HR: employee profile
 
-Date: 2026-12-23 · Branch: pc-backup · Status: **built and tested on a copy, not on live yet**
+Date: 2026-12-23 · Branch: pc-backup · Status: **live on 3404 since 2026-12-23** (backup `data/backups/pre-deploy-2026-12-23b`)
 
 Clicking a person in HR → Employees opens their profile at `/hr/employees?employee=<id>`. It is part of the
 Employees page, not a page of its own.
