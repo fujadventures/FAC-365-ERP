@@ -47,10 +47,14 @@ describe('Old browser records', () => {
 });
 
 describe('Strategy dashboard', () => {
-  const empty = { goals: [], initiatives: [], kpis: [], readings: [], updates: [], reminders: [], auto: {}, targets: [], risks: [], actions: [], criteria: [], evidence: [], assessments: [], processes: [], reviews: [] };
-  const goal = { id: 'SG-01', title: 'Live goal', status: 'Active', startDate: '2026-01-01', endDate: '2026-12-31' };
+  const empty = { goals: [], initiatives: [], kpis: [], readings: [], updates: [], reminders: [], auto: {}, targets: [], risks: [], actions: [], criteria: [], evidence: [], assessments: [], processes: [], reviews: [], changes: [] };
+  const goal = { id: 'SG-01', title: 'Live goal', status: 'Active', level: 'Strategic', startDate: '2026-01-01', endDate: '2026-12-31' };
   const plan = { ...empty,
-    goals: [goal, { ...goal, id: 'SG-02', title: 'Draft goal', status: 'Draft' }, { ...goal, id: 'SG-03', title: 'Waiting goal', status: 'Waiting approval', waitingFor: 'Strategy review', sentBy: 'sho' }],
+    changes: [{ id: 'C1', refId: 'SG-01', status: 'Waiting approval', waitingFor: 'Strategy review', sentBy: 'sho' }],
+    criteria: [{ key: 'GEM-1:2026', name: 'Vision', status: 'Waiting approval', waitingFor: 'Strategy review', sentBy: 'ram' }],
+    processes: [{ id: 'P1', name: 'Permit', status: 'Waiting approval', waitingFor: 'Owner check', owner: 'bai' }],
+    reviews: [{ id: 'R1', title: 'Q4', minutesWaiting: true, chair: 'omar', minutesBy: 'sho' }],
+    goals: [goal, { ...goal, id: 'UG-01', level: 'Department' }, { ...goal, id: 'SG-02', title: 'Draft goal', status: 'Draft' }, { ...goal, id: 'SG-03', title: 'Waiting goal', status: 'Waiting approval', waitingFor: 'Strategy review', sentBy: 'sho' }],
     initiatives: [{ id: 'INI-1', goalId: 'SG-01', name: 'Slow one', status: 'In progress', done: 5, startDate: '2026-01-01', endDate: '2026-12-31' }],
     risks: [{ id: 'R1', name: 'Heat', status: 'Escalated' }] };
   const build = (username: string, dept: string, centre: boolean) => buildStrategy(() => [], { today: '2026-12-01', fiscalYear: 2026, centre, user: { username, name: '', dept, role: '' }, plan });
@@ -59,8 +63,8 @@ describe('Strategy dashboard', () => {
     expect(value).toMatchObject({ goals: 1, inits: 1, on: 0, behind: 1, updated: 0, perf: null });
   });
   it('asks each person only for their own decisions, never for what they sent', () => {
-    expect(build('bai', 'Strategy', false).decisions.map(item => item.go)).toEqual(['/strategy/goals']);
-    expect(build('sho', 'Strategy', false).decisions).toEqual([]);
-    expect(build('omar', 'Management', true).decisions.map(item => item.go)).toEqual(['/strategy/risks']);
+    expect(build('bai', 'Strategy', false).decisions.map(item => item.go)).toEqual(['/strategy/goals', '/strategy/goals', '/strategy/excellence', '/strategy/processes']);
+    expect(build('sho', 'Strategy', false).decisions.map(item => item.go)).toEqual(['/strategy/excellence']);
+    expect(build('omar', 'Management', true).decisions.map(item => item.go)).toEqual(['/strategy/risks', '/strategy/reviews']);
   });
 });

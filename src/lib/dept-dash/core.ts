@@ -24,7 +24,7 @@ export interface DeptCtx {
   /** Organisation-wide account (Super Admin / organisation manager). */
   centre: boolean;
   /** The Strategy registers, read once by the route for the Strategy dashboard. */
-  plan?: StrategyRows;
+  plan?: StrategyRows & { changes: Row[] };
 }
 
 export interface DeptKpi {

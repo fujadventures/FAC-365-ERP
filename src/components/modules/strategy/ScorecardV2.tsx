@@ -48,7 +48,7 @@ export default function ScorecardV2() {
     const tryAnswer = (k: Rec, v: Values): string => { const result = whatIf(k, face(k), Math.max(-90, Math.min(200, Number(v.percent) || 0))); return result ? `The year would end at ${unitText(result.forecast, k.unit)}, ${result.reached}% of the target ${targetText(k)}.` : 'This KPI needs a target and at least one approved reading first.'; };
     const picks = rows.filter(k => hasTarget(k) && face(k).actual !== null).map(k => text(k.name));
     return {
-      title: 'KPIs & Scorecard', purpose: 'Strategy · every measure with its goal, target, forecast and owner', crumb: 'KPIs & Scorecard', home: HOME, icon: 'chart', titleFirst: true, onRefresh: page.reload,
+      title: 'KPIs & Scorecard', purpose: 'Strategy · the scorecard: every KPI with target, actual, where the number comes from and where it will end the year', crumb: 'KPIs & Scorecard', home: HOME, icon: 'chart', titleFirst: true, onRefresh: page.reload,
       note: <span><b>Most KPIs should fill themselves from ERP data</b> (visitors, bookings, incidents, surveys). Owners only type a number when there is no source, and must attach evidence.</span>,
       idOf: k => text(k.id), detailRef: k => text(k.jdRef) ? `Official KPI · ${text(k.jdRef)}` : text(k.kind) || 'KPI', detailTitle: k => text(k.name), statusOf: stage, statusTone: TONE, dateOf: () => undefined, searchText: k => [k.name, k.owner, k.unitName, k.goalId, k.jdRef].map(text).join(' '), listTitle: 'KPIs', emptyText: 'No KPI yet.',
       columns: [
@@ -70,7 +70,7 @@ export default function ScorecardV2() {
           { label: 'Off target', value: String(off.length), note: off.length ? bareHere ? `${bareHere} without an action` : 'Each has an action' : 'None', tone: bareHere ? 'cr' : off.length ? 'at' : 'ok', icon: 'alert', tab: 'Off target' },
           { label: 'No reading this period', value: String(none), note: none ? 'Remind the owner' : set.length ? 'All in' : 'No target set yet', tone: none ? 'at' : 'ok', icon: 'clock', tab: 'No reading' },
           { label: 'Filled automatically', value: String(auto), note: 'From ERP data', tone: auto ? 'ok' : 'nu', icon: 'cpu', tab: 'Automatic' },
-          { label: 'Forecast to miss', value: String(miss), note: 'By the year end', tone: miss ? 'cr' : 'ok', icon: 'target', tab: 'Will miss' },
+          { label: 'Forecast to miss year-end', value: String(miss), note: miss ? 'At the pace of today' : 'None', tone: miss ? 'cr' : 'ok', icon: 'target', tab: 'Will miss' },
         ];
       },
       tabs: [...KPI_STATES.map(label => ({ label, match: (k: Rec) => stage(k) === label })), ...KINDS.map(label => ({ label, match: (k: Rec) => k.kind === label })), { label: 'Automatic', match: k => !!k.autoSource }, { label: 'Will miss', match: k => missesYear(k, face(k)) }, { label: 'Target waiting', match: k => !!waiting(k) }],

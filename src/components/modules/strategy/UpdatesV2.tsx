@@ -36,7 +36,7 @@ export default function UpdatesV2() {
     const answers = (unit: string): FormField[] => [{ name: 'value', label: unit ? `Actual value (${unit})` : 'Actual value', kind: 'number', required: true }, { name: 'note', label: 'What happened and why', kind: 'textarea', required: true, wide: true }, { name: 'next', label: 'Next steps (optional)', kind: 'textarea', wide: true }, { name: 'files', label: 'Evidence', kind: 'file', wide: true }];
     const base = page.extras<Update>(u => u.id);
     return {
-      title: 'Updates & Readings', purpose: 'Strategy · who owes a figure, when it is due, and the proof behind it', crumb: 'Updates & Readings', home: HOME, icon: 'edit', titleFirst: true, onRefresh: page.reload,
+      title: 'Updates & Readings', purpose: 'Strategy · what each owner must report this period, with automatic reminders and evidence', crumb: 'Updates & Readings', home: HOME, icon: 'edit', titleFirst: true, onRefresh: page.reload,
       idOf: u => u.id, detailRef: u => `${u.kind} · ${label(u)}`, detailTitle: u => u.name, statusOf: u => u.status, statusTone: TONE, dateOf: () => undefined, searchText: u => `${u.name} ${u.owner} ${label(u)}`, listTitle: 'Updates', emptyText: 'Nothing is due. A line appears here when a KPI has an approved target or an initiative has started.',
       columns: [
         { key: 'name', label: 'What', clamp: true }, { key: 'kind', label: 'Kind' }, { key: 'owner', label: 'Owner', kind: 'person', value: u => person(u.owner) }, { key: 'period', label: 'Period', value: label }, { key: 'due', label: 'Due', kind: 'date', value: due },

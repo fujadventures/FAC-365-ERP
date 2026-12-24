@@ -1,6 +1,6 @@
 # Strategy department (V2)
 
-Date: 2026-12-24 · Branch: pc-backup · Status: built and checked on a copy of the data, **not live yet**
+Date: 2026-12-24 · Branch: pc-backup · Status: built, committed and checked on a copy of the data, **not live yet**
 
 Designs: folder `13-Strategy` of the approved "erp design" folder. The nine inner pages run on `PageV2`; the dashboard stays.
 Pages live in `src/components/modules/strategy/*V2.tsx`; what they share is in `useStrategy.tsx`.

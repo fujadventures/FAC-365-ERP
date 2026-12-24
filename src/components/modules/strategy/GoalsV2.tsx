@@ -99,7 +99,7 @@ export default function GoalsV2() {
         const all = cover.linked.length + cover.missing.length;
         return [
           { label: 'Strategic goals', value: String(strategic.length), note: strategic.length ? `${starts[0]}–${ends[ends.length - 1]}` : 'None approved yet', tone: 'in', icon: 'target', tab: 'Strategic' },
-          { label: 'Department goals', value: String(live.filter(g => g.level === 'Department').length), note: `${new Set(live.filter(g => g.level === 'Department').map(g => g.ownerDept)).size} departments`, tone: 'in', icon: 'org', tab: 'Department' },
+          { label: 'Department goals', value: String(live.filter(g => g.level === 'Department').length), note: plural(new Set(live.filter(g => g.level === 'Department').map(g => g.ownerDept)).size, 'department'), tone: 'in', icon: 'org', tab: 'Department' },
           { label: 'People goals linked', value: staff ? share(cover.linked.length, all) : '—', note: staff ? `Target ${PEOPLE_TARGET * 100}%` : 'Shown to Strategy', tone: !staff || !all ? 'nu' : cover.linked.length / all >= PEOPLE_TARGET ? 'ok' : 'at', icon: 'users', tab: 'Individual' },
           { label: 'On track', value: String(on), note: `Of ${plural(live.length, 'active goal')}`, tone: on ? 'ok' : 'nu', icon: 'check' },
           { label: 'At risk or behind', value: String(risk + behind), note: behind ? `${behind} behind` : risk ? 'None behind' : 'None', tone: behind ? 'cr' : risk ? 'at' : 'ok', icon: 'alert', tab: behind ? 'Behind' : 'At risk' },

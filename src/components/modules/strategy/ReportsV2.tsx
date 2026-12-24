@@ -66,7 +66,7 @@ export default function ReportsV2() {
           { label: 'Strategy progress', value: total === null ? '—' : `${total}%`, note: total === null ? 'Not measured yet' : 'To 2030', tone: total === null ? 'nu' : 'in', icon: 'target' },
           { label: 'KPIs on target', value: share(on, read.length), note: read.length ? `${on} of ${read.length} with a reading` : 'No reading yet', tone: !read.length ? 'nu' : on / read.length >= 0.75 ? 'ok' : 'at', icon: 'chart' },
           { label: 'Initiatives on track', value: share(good, live.length), note: live.length ? `${good} of ${live.length} running` : 'None running', tone: !live.length ? 'nu' : good === live.length ? 'ok' : 'at', icon: 'flag' },
-          { label: 'Benefits delivered', value: benefit ? `AED ${short(benefit)}` : '—', note: 'Measured', tone: benefit ? 'ok' : 'nu', icon: 'coins' },
+          { label: 'Benefits delivered', value: benefit ? short(benefit) : '—', note: 'Measured', tone: benefit ? 'ok' : 'nu', icon: 'coins' },
           { label: 'Excellence score', value: score === null ? '—' : `${score}%`, note: score === null ? 'Not scored yet' : 'Self score', tone: score === null ? 'nu' : 'in', icon: 'award' },
           { label: `Target changes · ${year}`, value: String(moved.length), note: !moved.length ? 'None' : wait ? `${wait} waiting` : 'All decided', tone: wait ? 'at' : 'ok', icon: 'history' },
         ];

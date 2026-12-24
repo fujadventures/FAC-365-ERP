@@ -44,7 +44,7 @@ export default function InitiativesV2() {
     };
     const face = (i: Rec) => ({ id: text(i.id), title: text(i.name), ref: text(i.id), status: stage(i), tone: TONE[stage(i)] || 'nu' as Tone, progress: num(i.done), lines: [['Lead', person(i.lead)], ['Budget', num(i.budget) ? `${used(i)}% of ${money(num(i.budget))}` : 'No budget'], ['Goal', text(i.goalId)]] as [string, string][] });
     return {
-      title: 'Initiatives', purpose: 'Strategy · the work that moves the goals, with its money, progress and benefit', crumb: 'Initiatives', home: HOME, icon: 'flag', titleFirst: true, onRefresh: page.reload,
+      title: 'Initiatives', purpose: 'Strategy · the big pieces of work that deliver the goals, with money, progress and the benefit they really bring', crumb: 'Initiatives', home: HOME, icon: 'flag', titleFirst: true, onRefresh: page.reload,
       note: <span><b>Done is not the same as delivered.</b> Each initiative has an expected benefit and a benefit owner, and keeps being measured after the work is finished.</span>,
       idOf: i => text(i.id), detailTitle: i => text(i.name), statusOf: stage, statusTone: TONE, dateOf: () => undefined, searchText: i => [i.name, i.id, i.lead, i.goalId, i.benefit, i.projectNumber].map(text).join(' '), listTitle: 'Initiatives', emptyText: 'No initiative yet.',
       columns: [
@@ -63,7 +63,7 @@ export default function InitiativesV2() {
         return [
           { label: 'Initiatives', value: String(list.length), note: `${live.length} running`, tone: 'in', icon: 'flag' },
           { label: 'At risk', value: String(risk), note: risk ? 'Behind time or over budget' : 'None', tone: risk ? 'at' : 'ok', icon: 'alert', tab: 'At risk' },
-          { label: 'Budget', value: budget ? `AED ${short(budget)}` : '—', note: budget ? `${Math.round(spent / budget * 100)}% used` : 'No approved budget', tone: spent > budget ? 'cr' : 'in', icon: 'wallet' },
+          { label: 'Budget', value: budget ? short(budget) : '—', note: budget ? `${Math.round(spent / budget * 100)}% used` : 'No approved budget', tone: spent > budget ? 'cr' : 'in', icon: 'wallet' },
           { label: 'Benefits on track', value: measured.length ? `${good} / ${measured.length}` : '—', note: 'Measured, not guessed', tone: !measured.length ? 'nu' : good === measured.length ? 'ok' : 'at', icon: 'target' },
           { label: `Completed · ${year}`, value: String(finished), note: finished ? 'Benefit still measured' : 'None yet', tone: finished ? 'ok' : 'nu', icon: 'check', tab: 'Completed' },
           { label: 'Linked to a project', value: `${linked} / ${list.filter(reported).length}`, note: 'Progress comes from Projects', tone: 'in', icon: 'brief' },

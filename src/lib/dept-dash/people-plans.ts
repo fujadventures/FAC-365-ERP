@@ -2,7 +2,7 @@ import {
   L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, sortDecisions, REVIEW,
 } from './core';
-import { GM, goalStage, initiativeStage, type KpiFace, measure, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
+import { GM, goalStage, initiativeStage, type KpiFace, measure, OWNER, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
 
 export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
   const { today } = ctx;
@@ -24,13 +24,18 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
   // Only what this person may decide: nobody signs what they sent.
   const seats = [...(/^strategy/i.test(ctx.user.dept) ? [STRATEGY] : []), ...(ctx.centre ? [GM] : [])];
   const me = (who: unknown) => [ctx.user.username, ctx.user.name].some(name => !!name && name.toLowerCase() === str(who).toLowerCase());
-  const waits = (rows: Row[]) => rows.filter(r => r.status === WAITING && seats.includes(str(r.waitingFor)) && !me(r.sentBy));
+  const waits = (rows: Row[]) => rows.filter(r => r.status === WAITING && seats.includes(str(r.waitingFor)) && ![r.sentBy, ...(Array.isArray(r.signed) ? r.signed : [])].some(me));
+  const planName = (id: unknown) => { const found = plan && [...plan.goals, ...plan.initiatives].find(row => row.id === id); return found ? found.title || found.name : id; };
   const ask = (r: Row, key: string, kind: string, ar: string, name: unknown, go: string, since: unknown): DeptDecision => ({ key: key + r.id, title: L(`${kind} · ${str(name)}`, `${ar} · ${str(name)}`), meta: str(r.owner || r.lead || r.by), date: day(since), late: false, go: '/strategy/' + go, action: REVIEW, tone: 'amb' });
   const decisions: DeptDecision[] = plan ? [
     ...waits(plan.goals).map(g => ask(g, 'sg', 'Goal', 'هدف', g.title, 'goals', g.waitingSince)),
     ...waits(plan.initiatives).map(i => ask(i, 'si', 'Initiative', 'مبادرة', i.name, 'initiatives', i.waitingSince)),
     ...waits(plan.targets).map(t => ask(t, 'st', 'KPI target', 'مستهدف مؤشر', plan.kpis.find(k => k.id === t.kpiId)?.name, 'kpis-strategic', t.waitingSince)),
     ...(seats.includes(STRATEGY) ? updateRows(plan, today).filter(u => u.status === 'Submitted' && !me(u.by)).map(u => ask({ id: u.id, by: u.by }, 'su', u.kind, 'تحديث', u.name, 'kpis-enter-readings', u.at)) : []),
+    ...waits(plan.changes).map(c => ask(c, 'sc', 'Plan change', 'تغيير خطة', planName(c.refId), str(c.refId).startsWith('INI-') ? 'initiatives' : 'goals', c.waitingSince)),
+    ...waits(plan.criteria).map(c => ask({ ...c, id: c.key }, 'se', 'Excellence score', 'تقييم تميز', c.name, 'excellence', c.waitingSince)),
+    ...plan.processes.filter(p => p.status === WAITING && (p.waitingFor === OWNER ? me(p.owner) : waits([p]).length > 0)).map(p => ask(p, 'sp', 'Process', 'عملية', p.name, 'processes', p.waitingSince)),
+    ...plan.reviews.filter(r => r.minutesWaiting && (me(r.chair) || ctx.centre) && !me(r.minutesBy)).map(r => ask({ id: r.id, by: r.minutesBy }, 'sm', 'Minutes', 'محضر', r.title, 'reviews', r.minutesAt)),
     ...(ctx.centre ? plan.risks.filter(r => r.status === 'Escalated').map(r => ({ ...ask(r, 'sr', 'Escalated risk', 'خطر مُصعّد', r.name, 'risks', r.escalatedAt), late: true, tone: 'red' as const })) : []),
   ] : [];
   return {
@@ -38,7 +43,7 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
     title: L('Strategy and Performance', 'الاستراتيجية والأداء'),
     subtitle: L('Strategic goals, initiatives and performance indicators', 'الأهداف الاستراتيجية والمبادرات ومؤشرات الأداء'),
     kpis: [
-      { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.length, meta: L('Approved and in force', 'الأهداف المسجلة'), color: '#005172' },
+      { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.filter(g => g.level === 'Strategic').length, meta: L('Approved and in force', 'الأهداف المسجلة'), color: '#005172' },
       { key: 'inits', label: L('Initiatives', 'المبادرات'), value: inits.length, meta: L(`${goals.length} goals`, `${goals.length} أهداف`), color: '#4B471A' },
       { key: 'on', label: L('On track', 'على المسار'), value: on.length, meta: L(`${pctLabel(on.length, inits.length)} of initiatives`, `${pctLabel(on.length, inits.length)} من المبادرات`), color: '#2F6B3A' },
       { key: 'risk', label: L('At risk', 'معرضة للخطر'), value: risk.length, meta: L('Goals and initiatives', 'أهداف ومبادرات'), color: '#9A6B0F' },
