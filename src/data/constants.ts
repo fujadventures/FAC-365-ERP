@@ -111,7 +111,9 @@ export const NAV_ITEMS: NavItem[] = [
     { id: 'destination-reports', label: 'Reports', labelAr: 'التقارير', icon: S.dest, group: 'main' },
     { id: 'destination-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.dest, group: 'main' },
   ] },
-  { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: S.explore, color: '#C46A34', group: 'main' },
+  { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: S.explore, color: '#C46A34', group: 'main', children: [
+    { id: 'exploration-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.explore, group: 'main' },
+  ] },
   { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: S.training, color: '#126B93', group: 'main', children: [
     { id: 'training-budget', label: 'Fees & Budget', labelAr: 'الرسوم والميزانية', icon: S.training, group: 'main' },
   ] },
@@ -277,6 +279,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   if (!modules.includes('destination-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('destination-approvals');
   // Finance signs a transfer between Training budget lines before the Main Manager.
   if (!modules.includes('training-budget') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('training-budget');
+  // Finance signs mission budgets, equipment and budget transfers of Exploration.
+  if (!modules.includes('exploration-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('exploration-approvals');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval

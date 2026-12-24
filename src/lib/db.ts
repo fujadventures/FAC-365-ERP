@@ -407,6 +407,62 @@ function addColumnIfMissing(db: SqlJsDatabase, table: string, column: string, ty
   }
 }
 
+export function ensureExplorationSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
+    id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
+    goals TEXT, targetArea TEXT, status TEXT, progress REAL, startDate TEXT, endDate TEXT,
+    budget REAL, actualCost REAL, notes TEXT, findings TEXT, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_sites (
+    id TEXT PRIMARY KEY, missionId TEXT, name TEXT, type TEXT, gpsLat REAL, gpsLng REAL,
+    difficulty TEXT, distance REAL, elevation REAL, terrain TEXT, safetyRisk TEXT,
+    description TEXT, flora TEXT, fauna TEXT, culturalSignificance TEXT, protection TEXT,
+    status TEXT, submittedAt TEXT, approvedAt TEXT, waterAccess INTEGER,
+    emergencyAccess TEXT, seasonality TEXT, restrictions TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_petroglyphs (
+    id TEXT PRIMARY KEY, siteId TEXT, name TEXT, image TEXT, description TEXT,
+    eraEstimate TEXT, significance TEXT, condition TEXT, dimensions TEXT, material TEXT,
+    discoveredAt TEXT, researcher TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_reports (
+    id TEXT PRIMARY KEY, missionId TEXT, author TEXT, date TEXT, content TEXT,
+    gpsLat REAL, gpsLng REAL, hazards TEXT, weather TEXT, visibility TEXT,
+    photos TEXT, notes TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_media (
+    id TEXT PRIMARY KEY, siteId TEXT, type TEXT, dataUrl TEXT, caption TEXT, tags TEXT,
+    uploadedAt TEXT, photographer TEXT, resolution TEXT, size REAL, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_team (
+    id TEXT PRIMARY KEY, name TEXT, role TEXT, expertise TEXT, phone TEXT, active INTEGER,
+    missions INTEGER, certs TEXT, description TEXT, files TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_warnings (
+    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, reason TEXT, issuedBy TEXT,
+    file TEXT, fileName TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_fines (
+    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, amount REAL, reason TEXT,
+    issuedBy TEXT, file TEXT, fileName TEXT
+  );`);
+  // The V2 pages (24 Dec 2026): check-ins, checks, incidents, kit and budget are records; fields without a column go to `data`.
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_exploration_records_kind ON exploration_records(kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_exploration_files_record ON exploration_files(recordId);');
+  db.run(`CREATE TABLE IF NOT EXISTS exploration_audit_log (
+    id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_exploration_audit_entity ON exploration_audit_log(entityId);');
+  for (const table of ['exploration_missions', 'exploration_sites', 'exploration_petroglyphs', 'exploration_reports', 'exploration_media', 'exploration_team', 'exploration_warnings', 'exploration_fines']) addColumnIfMissing(db, table, 'data', 'TEXT');
+}
+
 export function ensureProjectSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS project_workspace_records (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, recordId TEXT NOT NULL, projectId TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL
@@ -1090,44 +1146,7 @@ function runMigrations(db: SqlJsDatabase) {
   );`);
 
   // Exploration Unit registers (same history as the Services ones above).
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
-    id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
-    goals TEXT, targetArea TEXT, status TEXT, progress REAL, startDate TEXT, endDate TEXT,
-    budget REAL, actualCost REAL, notes TEXT, findings TEXT, description TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_sites (
-    id TEXT PRIMARY KEY, missionId TEXT, name TEXT, type TEXT, gpsLat REAL, gpsLng REAL,
-    difficulty TEXT, distance REAL, elevation REAL, terrain TEXT, safetyRisk TEXT,
-    description TEXT, flora TEXT, fauna TEXT, culturalSignificance TEXT, protection TEXT,
-    status TEXT, submittedAt TEXT, approvedAt TEXT, waterAccess INTEGER,
-    emergencyAccess TEXT, seasonality TEXT, restrictions TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_petroglyphs (
-    id TEXT PRIMARY KEY, siteId TEXT, name TEXT, image TEXT, description TEXT,
-    eraEstimate TEXT, significance TEXT, condition TEXT, dimensions TEXT, material TEXT,
-    discoveredAt TEXT, researcher TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_reports (
-    id TEXT PRIMARY KEY, missionId TEXT, author TEXT, date TEXT, content TEXT,
-    gpsLat REAL, gpsLng REAL, hazards TEXT, weather TEXT, visibility TEXT,
-    photos TEXT, notes TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_media (
-    id TEXT PRIMARY KEY, siteId TEXT, type TEXT, dataUrl TEXT, caption TEXT, tags TEXT,
-    uploadedAt TEXT, photographer TEXT, resolution TEXT, size REAL, description TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_team (
-    id TEXT PRIMARY KEY, name TEXT, role TEXT, expertise TEXT, phone TEXT, active INTEGER,
-    missions INTEGER, certs TEXT, description TEXT, files TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_warnings (
-    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, reason TEXT, issuedBy TEXT,
-    file TEXT, fileName TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS exploration_fines (
-    id TEXT PRIMARY KEY, title TEXT, person TEXT, date TEXT, amount REAL, reason TEXT,
-    issuedBy TEXT, file TEXT, fileName TEXT
-  );`);
+  ensureExplorationSchema(db);
 
   // Administration
   db.run(`CREATE TABLE IF NOT EXISTS admin_letters (

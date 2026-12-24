@@ -34,6 +34,8 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  if(['/api/destination/pages','/api/destination/budget','/api/destination/notes'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
  // Every employee has a My training page: own requests, a manager's answers and a trainer's class register. The server checks each action.
  if(['/api/training/pages','/api/training/enrolments','/api/training/sessions','/api/training/assessments','/api/training/evaluation','/api/training/budget','/api/training/notes','/api/training/verify'].includes(route))return null;
+ // The Exploration Manager may sit in another department and Finance signs its money; the routes check the person themselves.
+ if(/^\/api\/exploration(?:\/|$)/.test(route))return null;
  if(['/api/events/purchases','/api/events/budget'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
  // Anybody may report a fault and a line manager may decide a request; these check the person and the row themselves.
  if(route==='/api/assets/pages'||route.startsWith('/api/assets/command/')||route==='/api/assets/jobs/daily')return null;

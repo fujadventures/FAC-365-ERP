@@ -14,6 +14,8 @@ import { eventRecords } from '@/lib/events-server';
 import { DESTINATION_SEATS, destRecords } from '@/lib/destination-server';
 import { FINANCE, HEAD, SUPERVISOR, WAITING } from '@/lib/destination-rules';
 import { TRAINING_SEATS, trainingRecords } from '@/lib/training-server';
+import { EXPLORATION_SEATS, expRecords } from '@/lib/exploration-server';
+import { HEAD as EXPLORATION_HEAD } from '@/lib/exploration-rules';
 import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LINE, MAIN as TRAINING_MAIN } from '@/lib/training-rules';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
 import type { Project } from '@/types';
@@ -216,6 +218,20 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
   if (trainingSeat(TRAINING_HEAD)) for (const cost of tableRows(db, 'training_expenses')) if (cost.status === 'Pending') trainingItem('Cost', cost, '/training/budget', TRAINING_HEAD, String(cost.description), num(cost.amount));
   if ([TRAINING_HEAD, TRAINING_FINANCE, TRAINING_MAIN].some(trainingSeat)) for (const move of trainingRecords(db, 'transfer')) if (move.status === WAITING && trainingSeat(String(move.waitingFor))) trainingItem('Budget transfer', move, '/training/budget', String(move.waitingFor), `${move.from} to ${move.to}`, num(move.amount));
   if ([TRAINING_HEAD, TRAINING_FINANCE].some(trainingSeat)) for (const back of trainingRecords(db, 'refund')) if (back.status === WAITING && trainingSeat(String(back.waitingFor))) trainingItem('Refund', back, '/training/budget', String(back.waitingFor), `${back.who}: ${back.courseName}`, num(back.amount));
+
+  /* Exploration: the plan's risk review, then its manager, then money. The same seats as its Approvals page. */
+  const fieldItem = (kind: string, record: Record<string, unknown>, seat: string, title: unknown, amount?: unknown, owners: unknown[] = [record.createdBy]) => {
+    if (!EXPLORATION_SEATS[seat]?.(db, actor)) return;
+    const item = row('Exploration', kind, record, '/exploration/approvals', { title: short(title), amount: num(amount) || undefined, status: `Awaiting ${seat}`, by: short(record.createdBy), at: short(record.waitingSince || record.submittedAt || record.createdAt) });
+    // Nobody signs their own request, nor twice on the same one.
+    item.preparedByMe = [...owners, ...(Array.isArray(record.signed) ? record.signed : [])].some(same);
+    items.push(item);
+  };
+  for (const m of tableRows(db, 'exploration_missions')) if (m.status === 'In approval') fieldItem('Mission plan', m, String(m.waitingFor), m.title, m.budget, [m.createdBy, m.teamLead]);
+  for (const e of expRecords(db, 'equipment')) if (e.status === WAITING) fieldItem('Equipment', e, String(e.waitingFor), `${e.name} × ${e.quantity}`, e.amount);
+  for (const r of expRecords(db, 'reroute')) if (r.status === WAITING) fieldItem('Re-route', r, EXPLORATION_HEAD, `${r.fromName} to ${r.siteName}`);
+  for (const b of expRecords(db, 'budget-change')) if (b.status === WAITING) fieldItem('Budget transfer', b, String(b.waitingFor), `${b.from} to ${b.to}`, b.amount);
+  for (const r of tableRows(db, 'exploration_reports')) if (r.status === 'Submitted') fieldItem('Field report', r, EXPLORATION_HEAD, `Report: ${r.missionName}`);
 
   /* Event money: the ceiling awaits the General Manager, advances move through
      Finance then the General Manager, and invoices wait on a verifier. */

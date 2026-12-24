@@ -74,6 +74,7 @@ input:disabled,select:disabled,textarea:disabled{background:#F5F3EE;color:var(--
 .k6 .k6v.long{font-size:16px;line-height:1.55}
 .k6 .yoy{white-space:normal;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .fnote>svg{flex:none}
+.fnote+.fg{margin-top:12px}
 .clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:118px;overflow-wrap:anywhere}
 .t.wide th.sortable{white-space:normal}
 .tp .t.wide th,.tp .t.wide td{padding-inline:6px}

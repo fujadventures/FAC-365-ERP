@@ -1,5 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
+import { DEPT_TO_MODULE } from '@/data/constants';
 import {
   Home, Building2, LayoutGrid, Wallet, Users, Package, Landmark, Target, Megaphone, CalendarDays,
   Monitor, MapPin, Compass, GraduationCap, FolderKanban, BadgeCheck, type LucideIcon,
@@ -74,7 +75,7 @@ export function DepartmentArea({ departments, selected, org, tag, ownDept, compa
 
   if (org) return <OrgGrid departments={departments} selected={selected} tag={tag} onChoose={onChoose} homeButton={homeButton} />;
 
-  const own = departments[0];
+  const own = departments.find(d => d.id === DEPT_TO_MODULE[ownDept]) || departments[0];
   return (
     <div className="department-rail sand-depts" role="navigation" aria-label="Department rail">
       <button type="button" className={'sand-own-dept' + (own && selected === own.id ? ' active' : '')}
@@ -83,7 +84,7 @@ export function DepartmentArea({ departments, selected, org, tag, ownDept, compa
         {own ? <DoorIcon door={own} /> : <span className="sand-door-icon" aria-hidden="true"><Building2 size={18} /></span>}
         <span className="sand-own-text"><small>Your department</small><strong>{own?.label || ownDept}</strong></span>
       </button>
-      {departments.slice(1).map(d => (
+      {departments.filter(d => d !== own).map(d => (
         <button key={d.id} type="button" className={'sand-own-extra' + (selected === d.id ? ' active' : '')}
           aria-label={d.label + ' workspace'} title={d.label} onClick={() => onChoose(d.id)}>
           <DoorIcon door={d} /><span>{d.label}</span>

@@ -85,6 +85,8 @@ export interface FormField {
   multiple?: boolean;
   /** A file field that also takes MP4 clips. */
   video?: boolean;
+  /** A file field that also takes GPX tracks, or takes nothing else. */
+  gpx?: boolean | 'only';
   /** Draws the field itself (a record picker, a signature, a checklist). It still reads and writes one text value, under the usual label. */
   render?: (field: { id: string; value: string; onChange: (value: string) => void; values: Record<string, string> }) => ReactNode;
 }
@@ -173,6 +175,8 @@ export interface PageConfig<T> {
   noAllTab?: boolean;
   /** The drawer's Documents tab also takes MP4 clips. */
   attachVideo?: boolean;
+  /** The drawer's Documents tab also takes GPX tracks. */
+  attachGpx?: boolean;
   /** The tab shown first. Defaults to All. */
   firstTab?: string;
   /** Panels in one row. Defaults to 2. */

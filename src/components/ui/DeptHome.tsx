@@ -122,9 +122,9 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
     actions: [
       { label: L('Missions', 'المهام الميدانية'), icon: 'compass', go: '/exploration/missions' },
       { label: L('Sites', 'المواقع'), icon: 'map', go: '/exploration/sites' },
-      { label: L('Petroglyphs', 'النقوش الصخرية'), icon: 'image', go: '/exploration/petroglyphs' },
+      { label: L('Heritage finds', 'المكتشفات التراثية'), icon: 'image', go: '/exploration/petroglyphs' },
       { label: L('Team', 'الفريق'), icon: 'users', go: '/exploration/team' },
-      { label: L('Calendar', 'التقويم'), icon: 'cal', go: '/exploration/calendar' },
+      { label: L('Check-ins', 'تسجيل الوصول'), icon: 'cal', go: '/exploration/tracking' },
       { label: L('Reports', 'التقارير'), icon: 'chart', go: '/exploration/reports' },
     ],
   },

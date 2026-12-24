@@ -1,7 +1,8 @@
 import {
-  L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
+  L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
   str, num, live, day, is, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW,
 } from './core';
+import { checkOn, debriefDue, fixesOf, missionLive, routeStage, teamStage, WAITING } from '@/lib/exploration-rules';
 
 const CLOSED = /^(closed|resolved|completed?|done|checked|rejected|returned|cancel+ed|paid|waived)$/i;
 const SEV_AR: Record<string, string> = { Critical: 'حرجة', High: 'عالية', Medium: 'متوسطة', Low: 'منخفضة' };
@@ -66,37 +67,68 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   };
 }
 
-/** Exploration: only trails are stored today; expeditions have no table yet. */
+/** Exploration: missions, teams in the field, routes, heritage finds and safety. The exact place of a find is never read here. */
 export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
-  const { today } = ctx;
-  const trails = read('trails', ['id', 'name', 'location', 'difficulty', 'length', 'duration', 'status', 'lastMaintained']);
-  const open = trails.filter(t => is(t.status, /open|active/i));
-  const maintained = trails.filter(t => isDate(day(t.lastMaintained)) && daysBetween(day(t.lastMaintained), today) <= 90);
-  const staff = read('employees', ['id', 'name', 'dept', 'status']).filter(e => is(e.dept, /exploration/i) && !is(e.status, /inactive|terminated|left/i));
-  const km = trails.reduce((s, t) => s + num(t.length), 0);
+  const { today, fiscalYear } = ctx;
+  const open = (rows: Row[]) => rows.map((r): Row => { let more: Row = {}; try { more = JSON.parse(str(r.data) || '{}'); } catch { /* the columns still count */ } return { ...r, ...more, id: r.id }; });
+  const missions = open(read('exploration_missions', ['id', 'title', 'targetArea', 'status', 'startDate', 'endDate', 'teamLead', 'data']));
+  const sites = open(read('exploration_sites', ['id', 'name', 'type', 'status', 'difficulty', 'distance', 'data']));
+  const finds = open(read('exploration_petroglyphs', ['id', 'name', 'condition', 'data'])).map((f): Row => ({ id: f.id, name: f.name, status: f.status, priority: f.priority }));
+  const records = read('exploration_records', ['id', 'kind', 'data', 'createdAt']);
+  const of = (kind: string) => open(records.filter(r => r.kind === kind));
+  const [incidents, warnings, checks] = [of('incident'), of('warning'), of('check')];
+  const teams = of('team').filter(t => t.status === 'Out');
+  const late = teams.filter(t => ['Overdue', 'Need help', 'SOS'].includes(teamStage(t, Date.now())));
+  const live_ = missions.filter(missionLive);
+  const field = missions.filter(m => m.status === 'In the field');
+  const waiting = missions.filter(m => m.status === 'In approval');
+  const next30 = missions.filter(m => ['In approval', 'Approved'].includes(str(m.status)) && day(m.startDate) >= today && daysBetween(today, day(m.startDate)) <= 30);
+  const stage = (s: Row) => routeStage(s, warnings, checkOn(checks, s.id, today), today);
+  const closed = sites.filter(s => stage(s) === 'Closed'), caution = sites.filter(s => stage(s) === 'Caution');
+  const openInc = incidents.filter(i => i.status !== 'Closed');
+  const danger = finds.filter(f => f.status === 'Needs protection');
+  const km = sites.reduce((s, r) => s + num(r.distance), 0);
+  const debriefs = missions.filter(m => m.status === 'Debrief');
+  const asked = (rows: Row[], tag: string, en: string, ar: string, name: (r: Row) => string, more: (r: Row) => string): DeptDecision[] => rows.map(r => ({ key: tag + r.id, title: L(`${en} · ${name(r)}`, `${ar} · ${name(r)}`), meta: more(r), date: day(r.waitingSince || r.submittedAt || r.createdAt), late: false, go: '/exploration/approvals', action: REVIEW, tone: 'amb' as const }));
+  const waits = (kind: string) => of(kind).filter(r => r.status === WAITING);
+  const cost = (r: Row) => num(r.amount) ? `AED ${num(r.amount).toLocaleString('en-US')}` : '';
+  const reports = open(read('exploration_reports', ['id', 'missionId', 'status', 'data'])).filter(r => r.status === 'Submitted');
+  const decisions: DeptDecision[] = [...waiting.map(m => ({ key: 'xm' + m.id, title: L(`Mission plan · ${str(m.title)}`, `خطة مهمة · ${str(m.title)}`), meta: [str(m.targetArea), day(m.startDate)].filter(Boolean).join(' · '), date: day(m.waitingSince), late: day(m.startDate) <= today, go: '/exploration/approvals', action: REVIEW, tone: 'amb' as const })),
+    ...asked(waits('equipment'), 'xe', 'Equipment', 'معدات', r => str(r.name), cost),
+    ...asked(waits('reroute'), 'xr', 'Re-route', 'تغيير المسار', r => str(r.missionName) || str(r.missionId), r => `${str(r.fromName)} to ${str(r.siteName)}`),
+    ...asked(waits('budget-change'), 'xb', 'Budget transfer', 'تحويل ميزانية', r => `${str(r.from)} to ${str(r.to)}`, cost),
+    ...asked(reports, 'xf', 'Field report', 'تقرير ميداني', r => str(r.missionName) || str(r.missionId), r => str(r.author)),
+  ];
+  const pill = (v: unknown) => L(str(v) || '—', str(v) || '—');
   return {
-    dept: 'exploration', today, fiscalYear: ctx.fiscalYear,
+    dept: 'exploration', today, fiscalYear,
     title: L('Exploration', 'الاستكشاف'),
-    subtitle: L('Routes, trails and the exploration team', 'المسارات والدروب وفريق الاستكشاف'),
+    subtitle: L('Missions, routes, heritage finds and safety in the field', 'المهام والمسارات والمكتشفات التراثية والسلامة الميدانية'),
     kpis: [
-      { key: 'trails', label: L('Routes surveyed', 'مسارات ممسوحة'), value: trails.length, meta: L(`${money(km)} km recorded`, `${money(km)} كم مسجلة`), color: '#005172' },
-      { key: 'open', label: L('Routes open', 'مسارات مفتوحة'), value: open.length, meta: L('Status open or active', 'الحالة مفتوح أو نشط'), color: '#2F6B3A' },
-      { key: 'maint', label: L('Maintained in 90 days', 'صيانة خلال 90 يومًا'), value: maintained.length, meta: L('Last maintenance date', 'آخر تاريخ صيانة'), color: '#4B471A' },
-      { key: 'team', label: L('Exploration team', 'فريق الاستكشاف'), value: staff.length, meta: L('Active staff in the unit', 'الموظفون النشطون في الوحدة'), color: '#A85622' },
-      { key: 'exp', label: L('Expeditions', 'الرحلات الاستكشافية'), value: null, meta: L('Not recorded in the system yet', 'غير مسجلة في النظام بعد'), color: '#9A6B0F' },
-      { key: 'part', label: L('Participants', 'المشاركون'), value: null, meta: L('Not recorded in the system yet', 'غير مسجلة في النظام بعد'), color: '#5A5750' },
-      { key: 'risk', label: L('Open risks', 'مخاطر مفتوحة'), value: null, meta: L('Not recorded in the system yet', 'غير مسجلة في النظام بعد'), color: '#8E2A22' },
+      { key: 'field', label: L('In the field', 'في الميدان'), value: field.length, meta: L(`${live_.length} running or coming`, `${live_.length} جارية أو قادمة`), color: '#005172' },
+      { key: 'next', label: L('Starting in 30 days', 'تبدأ خلال 30 يومًا'), value: next30.length, meta: L(`${waiting.length} waiting for approval`, `${waiting.length} بانتظار الموافقة`), color: '#9A6B0F' },
+      { key: 'late', label: L('Late check-ins', 'تسجيل وصول متأخر'), value: late.length, meta: L(`${teams.length} ${teams.length === 1 ? 'team' : 'teams'} out now`, `${teams.length} فريق في الخارج الآن`), color: '#8E2A22', tone: late.length ? 'red' : undefined },
+      { key: 'routes', label: L('Sites and trails', 'المواقع والمسارات'), value: sites.length, meta: L(`${money(km)} km on record`, `${money(km)} كم مسجلة`), color: '#2F6B3A' },
+      { key: 'closed', label: L('Routes closed', 'مسارات مغلقة'), value: closed.length, meta: L(`${caution.length} with caution`, `${caution.length} بحذر`), color: '#A85622' },
+      { key: 'finds', label: L('Heritage finds', 'المكتشفات التراثية'), value: finds.length, meta: L(`${danger.length} need protection`, `${danger.length} تحتاج حماية`), color: '#4B471A' },
+      { key: 'inc', label: L('Open incidents', 'حوادث مفتوحة'), value: openInc.length, meta: L('Not yet closed', 'لم تُغلق بعد'), color: '#5A5750', tone: openInc.some(i => i.severity === 'Major') ? 'red' : undefined },
     ],
-    alert: null,
-    decisions: [],
+    alert: late.length ? L(`${late.length} ${late.length === 1 ? 'team is' : 'teams are'} late or asking for help`, `${late.length} فريق متأخر أو يطلب المساعدة`) : null,
+    decisions: sortDecisions(decisions),
     panels: [
-      { kind: 'bars', key: 'difficulty', title: L('Routes by difficulty', 'المسارات حسب الصعوبة'), sub: L('All recorded routes', 'كل المسارات المسجلة'), empty: L('No routes are recorded yet.', 'لا مسارات مسجلة بعد.'), go: 'exploration', rows: bars(countBy(trails, t => str(t.difficulty))) },
-      { kind: 'list', key: 'routes', title: L('Routes', 'المسارات'), sub: L('Location · length · status', 'الموقع · الطول · الحالة'), empty: L('No routes are recorded yet.', 'لا مسارات مسجلة بعد.'), go: 'exploration',
-        items: trails.slice(0, 5).map(t => ({ key: str(t.id), title: str(t.name), meta: [str(t.location), num(t.length) ? `${num(t.length)} km` : ''].filter(Boolean).join(' · '), pill: L(str(t.status) || '—', str(t.status) || '—'), tone: is(t.status, /open|active/i) ? 'grn' as const : 'gry' as const })) },
-      { kind: 'list', key: 'team', title: L('Exploration team', 'فريق الاستكشاف'), sub: L('From the employee register', 'من سجل الموظفين'), empty: L('No staff in the Exploration unit.', 'لا موظفين في وحدة الاستكشاف.'),
-        items: staff.slice(0, 5).map(e => ({ key: str(e.id), title: str(e.name), meta: str(e.dept), pill: L('Active', 'نشط'), tone: 'grn' as const })) },
+      { kind: 'list', key: 'missions', title: L('Missions', 'المهام'), sub: L('Running and coming', 'الجارية والقادمة'), empty: L('No missions are planned.', 'لا مهام مخططة.'), go: '/exploration/missions',
+        items: [...live_].sort((a, b) => day(a.startDate).localeCompare(day(b.startDate))).slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [str(m.targetArea), day(m.startDate), str(m.teamLead)].filter(Boolean).join(' · '), pill: pill(m.status), tone: m.status === 'In the field' ? 'blu' as const : m.status === 'Approved' ? 'grn' as const : 'amb' as const })) },
+      { kind: 'list', key: 'routes', title: L('Routes to watch', 'مسارات تحتاج متابعة'), sub: L('Closed or with caution today', 'مغلقة أو بحذر اليوم'), empty: L('No route is closed or under caution.', 'لا مسارات مغلقة أو بحذر.'), go: '/exploration/warnings',
+        items: [...closed, ...caution].slice(0, 5).map(s => ({ key: str(s.id), title: str(s.name), meta: [str(s.type), str(s.difficulty)].filter(Boolean).join(' · '), pill: pill(stage(s)), tone: closed.includes(s) ? 'red' as const : 'amb' as const })) },
+      { kind: 'bars', key: 'inc-kind', title: L('Incidents by type', 'الحوادث حسب النوع'), sub: L('All recorded incidents', 'كل الحوادث المسجلة'), empty: L('No incidents are recorded.', 'لا حوادث مسجلة.'), go: '/exploration/incidents', rows: bars(countBy(incidents, i => str(i.kind))) },
+      { kind: 'cols', key: 'mis-month', title: L('Missions by month', 'المهام حسب الشهر'), sub: L('Last 6 months, by start date', 'آخر 6 أشهر حسب تاريخ البدء'), empty: L('No missions in the last 6 months.', 'لا مهام في آخر 6 أشهر.'), legend: [L('Missions', 'مهام')],
+        cols: monthly(missions.filter(m => m.status !== 'Cancelled'), today, 6, r => day(r.startDate)) },
     ],
-    deadlines: [],
-    note: L('Exploration has no expedition records in the system yet: only routes and the team are stored. Expeditions, participants and risks show "—" until a place to record them is added.', 'لا سجلات رحلات استكشافية في النظام بعد: تُحفظ المسارات والفريق فقط. تظهر الرحلات والمشاركون والمخاطر "—" حتى يُضاف مكان لتسجيلها.'),
+    deadlines: upcoming([
+      ...missions.filter(m => ['In approval', 'Approved'].includes(str(m.status))).map(m => ({ date: day(m.startDate), title: str(m.title), source: L('Mission starts', 'بدء مهمة') })),
+      ...debriefs.map(m => ({ date: debriefDue(m), title: str(m.title), source: L('Debrief due', 'موعد المراجعة') })),
+      ...openInc.flatMap(i => fixesOf(i).filter(fix => !fix.doneAt).map(fix => ({ date: day(fix.due), title: str(fix.text).slice(0, 60), source: L('Incident action due', 'موعد إجراء حادث') }))),
+    ], today),
+    note: missions.length || sites.length || finds.length ? null : L('No missions, routes or finds are recorded in the system yet. The figures appear here as soon as the team enters them.', 'لا مهام أو مسارات أو مكتشفات في النظام بعد. تظهر الأرقام هنا فور إدخالها.'),
   };
 }

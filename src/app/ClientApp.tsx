@@ -60,6 +60,7 @@ import EventRequests from '@/components/modules/events/RequestsV2';
 
 import Training from '@/components/modules/Training';
 import TrainingBudget from '@/components/modules/training/BudgetV2';
+import ExplorationApprovals from '@/components/modules/exploration/ApprovalsV2';
 import MyTraining from '@/components/modules/training/MyTraining';
 
 import Assets from '@/components/modules/Assets';
@@ -320,7 +321,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','my-training','events-requests', ...(doors.length || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -332,7 +333,7 @@ function ModuleContent({ module }: { module: string }) {
 
   if (!loggedIn) return null;
 
-  const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), doors.filter(id => id === 'assets') as ReturnType<typeof getAllowedModules>].flat())] : [];
+  const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), doors.filter(id => id === 'assets' || id.startsWith('exploration')) as ReturnType<typeof getAllowedModules>].flat())] : [];
 
   const isFinanceManager = financeManager;
 
@@ -364,6 +365,8 @@ function ModuleContent({ module }: { module: string }) {
   if (activeModule === 'events-approvals' && !allowedIds.includes('events')) return <div className="module-content"><EventApprovals /></div>;
 
   if (activeModule === 'destination-approvals' && !allowedIds.includes('destination')) return <div className="module-content"><DestinationApprovals /></div>;
+
+  if (activeModule === 'exploration-approvals' && !allowedIds.includes('exploration')) return <div className="module-content"><ExplorationApprovals /></div>;
 
   if (activeModule === 'training-budget' && !allowedIds.includes('training')) return <div className="module-content"><TrainingBudget /></div>;
 
@@ -519,7 +522,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'planner': return <MyTasksDailyWork />;
 
-    case 'exploration': return <Exploration />;
+    case 'exploration': case 'exploration-approvals': return <Exploration />;
 
     case 'destination': return <Destination />;
 

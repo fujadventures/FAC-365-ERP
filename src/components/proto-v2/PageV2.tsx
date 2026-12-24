@@ -85,16 +85,20 @@ const fieldOptions = (field: FormField, values: Record<string, string>) => {
 type PickedFile = { name: string; size: number; data: string };
 const pickedFiles = (value?: string): PickedFile[] => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
 
+/** What a file field takes, as words and for the browser's own file window. */
+const fileKinds = (video?: boolean, gpx?: boolean | 'only') => gpx === 'only' ? { words: 'GPX', accept: '.gpx' }
+  : { words: ['PDF, JPG, PNG', video && 'MP4', gpx && 'GPX'].filter(Boolean).join(', '), accept: ['.pdf,.jpg,.jpeg,.png', video && '.mp4', gpx && '.gpx'].filter(Boolean).join(',') };
+
 /** The design's drop area for the file fields of a form or a question window. */
-export function FileField({ id, value, video, onChange, onTooBig }: { id: string; value?: string; video?: boolean; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
+export function FileField({ id, value, video, gpx, onChange, onTooBig }: { id: string; value?: string; video?: boolean; gpx?: boolean | 'only'; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
   const list = pickedFiles(value);
   return (
     <>
       <label className="drop" htmlFor={id}>
         <Icon name="upload" size={18} />
         <span>Drop files or <u>browse</u></span>
-        <small>{video ? 'PDF, JPG, PNG, MP4' : 'PDF, JPG, PNG'} · up to 10 MB</small>
-        <input id={id} type="file" multiple hidden accept={video ? '.pdf,.jpg,.jpeg,.png,.mp4' : '.pdf,.jpg,.jpeg,.png'}
+        <small>{fileKinds(video, gpx).words} · up to 10 MB</small>
+        <input id={id} type="file" multiple hidden accept={fileKinds(video, gpx).accept}
           onChange={async e => {
             const { files, tooBig } = await readFiles(e.target);
             if (tooBig.length) onTooBig(tooBig);
@@ -870,8 +874,8 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   <label className="drop" aria-busy={saving}>
                     <Icon name="upload" size={18} />
                     <span>{saving ? 'Adding…' : <>Drop files or <u>browse</u></>}</span>
-                    <small>{config.attachVideo ? 'PDF, JPG, PNG, MP4' : 'PDF, JPG, PNG'} · up to 10 MB</small>
-                    <input type="file" multiple hidden disabled={saving} accept={config.attachVideo ? '.pdf,.jpg,.jpeg,.png,.mp4' : '.pdf,.jpg,.jpeg,.png'}
+                    <small>{fileKinds(config.attachVideo, config.attachGpx).words} · up to 10 MB</small>
+                    <input type="file" multiple hidden disabled={saving} accept={fileKinds(config.attachVideo, config.attachGpx).accept}
                       onChange={async e => {
                         const { files, tooBig } = await readFiles(e.target);
                         if (tooBig.length) say(`Too large (over 10 MB): ${tooBig.join(', ')}`);
@@ -966,7 +970,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                         <div key={field.name} className={`ff${field.wide ? ' wide' : ''}${bad ? ' bad' : ''}`}>
                           <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
                           {field.render ? field.render({ id, value: values[field.name] ?? '', onChange: v => changeField(field.name, v), values }) : field.kind === 'select' && field.multiple ? (
-                            <MultiSelect id={id} value={values[field.name]} options={field.options ?? []} onChange={v => changeField(field.name, v)} />
+                            <MultiSelect id={id} value={values[field.name]} options={field.optionsOf?.(values) ?? field.options ?? []} onChange={v => changeField(field.name, v)} />
                           ) : field.kind === 'select' ? (
                             <select id={id} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)}>
                               <option value="">Select…</option>
@@ -975,7 +979,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                           ) : field.kind === 'textarea' ? (
                             <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)} />
                           ) : field.kind === 'file' ? (
-                            <FileField id={id} value={values[field.name]} video={field.video} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                            <FileField id={id} value={values[field.name]} video={field.video} gpx={field.gpx} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                           ) : (
                             <input
                               id={id}
@@ -1021,7 +1025,9 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                   return (
                     <div key={field.name} className={`ff wide${bad ? ' bad' : ''}`}>
                       <label htmlFor={id}>{field.label}{field.required ? <em aria-hidden="true">*</em> : null}</label>
-                      {field.render ? field.render({ id, value: askVals[field.name] ?? '', onChange: v => setAskVals(now => ({ ...now, [field.name]: v })), values: askVals }) : field.kind === 'select' ? (
+                      {field.render ? field.render({ id, value: askVals[field.name] ?? '', onChange: v => setAskVals(now => ({ ...now, [field.name]: v })), values: askVals }) : field.kind === 'select' && field.multiple ? (
+                        <MultiSelect id={id} value={askVals[field.name]} options={field.optionsOf?.(askVals) ?? field.options ?? []} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} />
+                      ) : field.kind === 'select' ? (
                         <select id={id} value={askVals[field.name] ?? ''} onChange={e => { const next = { ...askVals, [field.name]: e.target.value }; setAskVals({ ...next, ...asking.action.ask?.onValue?.(field.name, next) }); }}>
                           <option value="">Select…</option>
                           {fieldOptions(field, askVals).map(o => <option key={o} value={o}>{o}</option>)}
@@ -1029,7 +1035,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       ) : field.kind === 'textarea' ? (
                         <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       ) : field.kind === 'file' ? (
-                        <FileField id={id} value={askVals[field.name]} video={field.video} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                        <FileField id={id} value={askVals[field.name]} video={field.video} gpx={field.gpx} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                       ) : (
                         <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       )}

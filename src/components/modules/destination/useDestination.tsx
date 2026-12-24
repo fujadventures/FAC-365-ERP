@@ -124,7 +124,7 @@ const INK: Partial<Record<Tone, string>> = { ok: 'var(--moss)', at: 'var(--sun)'
  * outside map is loaded, so nothing about the sites leaves the ERP; a link
  * opens the real map when somebody asks for it.
  */
-export function PlaceMap({ points }: { points: MapPoint[] }) {
+export function PlaceMap({ points, help = 'Add latitude and longitude with Edit on the Sites page.' }: { points: MapPoint[]; help?: string }) {
   const placed = points.filter(point => num(point.site?.latitude) && num(point.site?.longitude));
   const missing = [...new Set(points.filter(point => !placed.includes(point)).map(point => text(point.site?.name) || point.label))];
   if (!points.length) return <div className="empty"><b>No records match</b><p>Change the search or the filters.</p></div>;
@@ -144,7 +144,7 @@ export function PlaceMap({ points }: { points: MapPoint[] }) {
               <div key={id} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, transform: `translate(${x > 60 ? '-100%' : '0'}, -14px)`, display: 'grid', gap: 4, justifyItems: x > 60 ? 'end' : 'start', width: 'max-content', maxWidth: '40%' }}>
                 {list.slice(0, 5).map(point => (
                   <button key={point.id} type="button" onClick={point.open} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 28, padding: '3px 10px', border: '1px solid var(--line)', borderRadius: 14, background: '#fff', color: 'var(--ink)', font: 'inherit', fontSize: 12, cursor: 'pointer', textAlign: 'start' }}>
-                    <i aria-hidden="true" style={{ flex: 'none', width: 11, height: 11, borderRadius: 6, background: INK[point.tone] || 'var(--mute)' }} /><span><b>{point.label}</b> · {point.note}</span>
+                    <i aria-hidden="true" style={{ flex: 'none', width: 11, height: 11, borderRadius: 6, background: INK[point.tone] || 'var(--mute)' }} /><span><b data-no-translate>{point.label}</b> · {point.note}</span>
                   </button>
                 ))}
                 {list.length > 5 ? <small style={{ fontSize: 12, background: '#fff', padding: '1px 8px', borderRadius: 8 }}>{list.length - 5} more here, in the table</small> : null}
@@ -153,7 +153,7 @@ export function PlaceMap({ points }: { points: MapPoint[] }) {
           })}
         </div>
       ) : null}
-      <p className="fnote">{placed.length ? 'North is up. Places are drawn from the coordinates saved on each site.' : 'No site here has coordinates yet.'}{missing.length ? ` Not on the map: ${missing.join(', ')}. Add latitude and longitude with Edit on the Sites page.` : ''}</p>
+      <p className="fnote">{placed.length ? 'North is up. Places are drawn from the coordinates saved on each site.' : 'No site here has coordinates yet.'}{missing.length ? ` Not on the map: ${missing.join(', ')}. ${help}` : ''}</p>
     </div>
   );
 }

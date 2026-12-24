@@ -196,6 +196,8 @@ export const EXPLORATION_DATA_TABLES = [
   'exploration_missions', 'exploration_sites', 'exploration_petroglyphs', 'exploration_reports',
   'exploration_media', 'exploration_team', 'exploration_warnings', 'exploration_fines',
 ];
+/** Exploration registers change only through /api/exploration, which checks the seats, the safety rules and who may see a find's place. */
+export const EXPLORATION_READ_ONLY = EXPLORATION_DATA_TABLES;
 
 /** Customer Experience pipeline. */
 export const CRM_DATA_TABLES = ['crm_leads', 'crm_opportunities', 'crm_quotes', 'customers', 'customer_invoices'];

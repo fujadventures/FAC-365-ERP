@@ -34,4 +34,10 @@ export async function register() {
   } catch (err) {
     console.error('[training] failed to start the daily checks:', err);
   }
+  try {
+    const { startExplorationJobs } = await import('@/lib/exploration-jobs');
+    startExplorationJobs();
+  } catch (err) {
+    console.error('[exploration] failed to start the field watch:', err);
+  }
 }

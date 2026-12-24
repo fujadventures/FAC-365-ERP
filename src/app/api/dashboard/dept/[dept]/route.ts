@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth';
 import { getDb, tableColumns } from '@/lib/db';
 import { hasOrganizationAccess } from '@/lib/access-policy';
+import { explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
 import type { Row } from '@/lib/dept-dash/core';
 import { buildBudgetSnapshot } from '@/lib/dept-dash/budget';
@@ -20,7 +21,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
   const entry = DEPT_DASHBOARDS[dept];
   if (!entry) return NextResponse.json({ error: 'Unknown department dashboard.' }, { status: 404, headers });
   const user = auth.user;
-  if (!mayReadDept(user, dept)) return NextResponse.json({ error: 'This dashboard is restricted to its department.' }, { status: 403, headers });
+  // The Exploration manager is named by job title and may sit in another department.
+  const byTitle = async () => dept === 'exploration' && explorationDoors(await getDb(), { ...user, username: auth.username }).includes(dept);
+  if (!mayReadDept(user, dept) && !(await byTitle())) return NextResponse.json({ error: 'This dashboard is restricted to its department.' }, { status: 403, headers });
   try {
     const db = await getDb();
     const read = (table: string, fields: string[]): Row[] => {

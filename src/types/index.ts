@@ -547,6 +547,7 @@ export type ModuleId =
   | 'destination-reports'
   | 'destination-settings'
   | 'exploration'
+  | 'exploration-approvals'
   | 'training'
   | 'training-budget'
   | 'projects'
