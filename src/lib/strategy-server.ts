@@ -163,7 +163,7 @@ export async function strategyRead(req: NextRequest) {
     const covering: { seat: string; who: string[] }[] = [];
     for (const [seat, holds] of Object.entries(STRATEGY_SEATS)) {
       if (seats.includes(seat)) continue;
-      const pick = await pickApprover({ ...me, name: user.name || undefined }, holds);
+      const pick = await pickApprover({ ...me, name: user.name || undefined }, holds, [], 'reading');
       if (pick?.onBehalfOf) covering.push({ seat, who: [pick.onBehalfOf, text(pick.profile.name)] });
     }
     // Whoever stands in for the office or the General Manager reads what they read, to be able to decide.
@@ -232,7 +232,7 @@ export async function strategyCommand(req: NextRequest, area: string, run: (cmd:
     for (const [seat, holds] of Object.entries(STRATEGY_SEATS)) {
       if (holds(cmd.user)) { seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Strategy', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats.push(seat);
       covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

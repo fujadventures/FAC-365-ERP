@@ -186,9 +186,14 @@ async function authenticateWith(
   // services open too, so the waiting decisions can be reached. Each route
   // still decides what the account may do there.
   if(departmentDenial){
-    const { activeDelegatorsFor, findProfile } = await import('@/lib/approval-engine');
+    const { activeDelegatorsFor, findProfile, itemGrantsFor } = await import('@/lib/approval-engine');
     for (const name of await activeDelegatorsFor(decoded.username)) {
       const absent = await findProfile(name);
+      if (absent && !departmentApiDenial(absent as never, path)) { departmentDenial = null; break; }
+    }
+    // One item given to this account: only the decision itself, never the department's lists.
+    if (departmentDenial && req.method !== 'GET') for (const grant of await itemGrantsFor(decoded.username)) {
+      const absent = await findProfile(grant.from);
       if (absent && !departmentApiDenial(absent as never, path)) { departmentDenial = null; break; }
     }
   }

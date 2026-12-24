@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // person covering for them (never on that manager's own report).
   if (err && ['approve', 'reject', 'manager-return'].includes(action) && report.empId !== auth.username) {
     const pick = await pickApprover({ ...auth.user, username: auth.username },
-      p => !validateTransition(report, action, wrUser(p as never), { comment: body.comment }), [report.empId]);
+      p => !validateTransition(report, action, wrUser(p as never), { comment: body.comment }), [report.empId], { module: 'Work Reports', id: report.id, money: false });
     if (pick) err = null;
   }
   if (err) {

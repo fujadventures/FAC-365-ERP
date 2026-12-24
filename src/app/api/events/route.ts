@@ -360,12 +360,12 @@ export async function POST(req: NextRequest) {
      in Marketing's seat so the workflow cannot dead-end while the post is empty.
      Out of office (B4b): a delegate may use the absent approver's seat. */
   const pick = await pickApprover({ ...user, username } as AuthResult['user'] & { username: string },
-    p => isApprover({ user: p, username: p.username } as AuthResult));
+    p => isApprover({ user: p, username: p.username } as AuthResult), [], { module: 'Events', id });
   if (!pick) {
     return NextResponse.json({ error: 'Forbidden — your role cannot approve event records' }, { status: 403 });
   }
   if (table === 'events' && !(await pickApprover({ ...user, username } as AuthResult['user'] & { username: string },
-    p => isApprover({ user: p, username: p.username } as AuthResult) && (isMarketingManager(p) || isSystemAdministrator(p))))) {
+    p => isApprover({ user: p, username: p.username } as AuthResult) && (isMarketingManager(p) || isSystemAdministrator(p)), [], { module: 'Events', id }))) {
     return NextResponse.json({
       error: 'The Marketing Manager reviews event approvals. Finance prepares the budget and the General Manager releases it in Event Finance.',
     }, { status: 403 });

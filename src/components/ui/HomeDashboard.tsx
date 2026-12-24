@@ -1,5 +1,6 @@
 'use client';
 
+import { navigateTo } from '@/lib/erp-routes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import type { HomeData } from '@/lib/home-dashboard';
@@ -312,7 +313,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         <article className="h-card">
           <h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2>
           <div className="h-qa">
-            <button type="button" onClick={() => go('requests')}><span><Icon d={I.plus} /></span>{t('New request', 'طلب جديد')}</button>
+            <button type="button" onClick={() => navigateTo('/requests?new=1')}><span><Icon d={I.plus} /></span>{t('New request', 'طلب جديد')}</button>
             <button type="button" onClick={() => go('approvals-inbox')}><span><Icon d={I.inbox} /></span>{t('Approvals', 'الاعتمادات')}{decisions.length > 0 && <em className="h-pill h-amb">{decisions.length}</em>}</button>
             <button type="button" onClick={() => go('official-letters')}><span><Icon d={I.mail} /></span>{t('Official letter', 'خطاب رسمي')}</button>
             <button type="button" onClick={() => go('budget-management')}><span><Icon d={I.swap} /></span>{t('Budget transfer', 'مناقلة ميزانية')}</button>

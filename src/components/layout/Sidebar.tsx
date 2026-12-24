@@ -23,6 +23,7 @@ import { isItStaff } from '@/lib/it-workflow';
 import { TRAINING_SIDEBAR_VIEWS, trainingSidebarSection } from '@/data/training-navigation';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
+import { ORGANIZATION_SIDEBAR_VIEWS } from '@/data/organization-navigation';
 import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { DeptSwitcher } from './sidebar/DeptSwitcher';
@@ -282,8 +283,8 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-training', 'assets-fault'] },
-  { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'kpi', 'reports', 'my-budget', 'budget-management'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-training', 'assets-fault'] },
+  { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'department-status', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
   { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals', 'training-budget', 'exploration-approvals', 'services-my-budget', 'assets-approvals'] },
@@ -310,7 +311,7 @@ const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
 // Finance or Administration, and deep links keep working.
 const DUPLICATE_MODULE_IDS = new Set([
   'lpo-system',
-  'budget-management',
+  'kpi',
   'official-letters',
   'document-management',
 ]);
@@ -318,7 +319,6 @@ const DUPLICATE_MODULE_IDS = new Set([
 // Hidden only when the user can open the department that contains them, so
 // roles without that department keep their own entry point.
 const DEPARTMENT_DUPLICATES: Record<string, string> = {
-  kpi: 'strategy',
   'work-report': 'administration',
   'my-work-reports': 'administration',
   'my-budget': 'administration',
@@ -378,7 +378,8 @@ export function Sidebar() {
   }, [currentUser, coveringFor, titleDoors]);
 
   const visible = (id: ModuleId) => allowedIds.includes(id) && !hiddenIds.includes(id);
-  const canApprove = visible('approvals-inbox');
+  // Everybody may open the approvals page; the button is for the people who decide.
+  const canApprove = visible('approvals-inbox') && (currentUser?.role === 'Manager' || hasOrganizationAccess(currentUser) || coveringFor.length > 0);
   const counts = useSidebarCounts({ approvals: canApprove });
   const visibleModules = NAV_ITEMS.filter(item => visible(item.id) && (!registryIds || registryIds.includes(item.id)));
   const navItems = visibleModules.filter(item => {
@@ -412,7 +413,9 @@ export function Sidebar() {
     ? departmentLinks.filter(link => link.id !== 'events')
     : departmentLinks;
   const home=navItems.find(item=>item.id==='dashboard');
-  const toolLinks = navItems.filter(item => item.group === 'system').map(toLink);
+  // The organization's own pages are under Home for the people who run it; everybody else finds theirs in the tools.
+  const orgPages: SidebarLink[] = hasOrganizationAccess(currentUser) ? ORGANIZATION_SIDEBAR_VIEWS.filter(page => visible(page.id)).map(page => ({ ...page, moduleId: page.id, href: modulePath(page.id), children: [] })) : [];
+  const toolLinks = navItems.filter(item => item.group === 'system' && !orgPages.some(page => page.id === item.id)).map(item => ({ ...toLink(item), ...ORGANIZATION_SIDEBAR_VIEWS.find(page => page.id === item.id) }));
   if (visible('projects-approvals') && !departmentLinks.some(link => link.id === 'projects')) {
     toolLinks.push({ id: 'projects-approvals', label: 'Project Approvals', href: '/projects/approvals', icon: '', moduleId: 'projects-approvals', children: [] });
   }
@@ -440,7 +443,7 @@ export function Sidebar() {
   const unique=(links:SidebarLink[])=>links.filter((link,i)=>links.findIndex(other=>other.href===link.href)===i);
   const departmentOwner=departments.find(link=>routeMatches(link,pathname));
   const toolOwner=toolGroups.find(link=>routeMatches(link,pathname));
-  const selected=panelOverride||departmentOwner?.id||toolOwner?.id||'home';
+  const selected=panelOverride||departmentOwner?.id||(orgPages.some(page=>page.href===pathname)?'home':toolOwner?.id)||'home';
   useEffect(()=>{setPanelOverride(null);setMenuQuery('');},[locationKey,currentUser?.username,currentUser?.dept,currentUser?.role]);
   /* Staff have one department: on Home they see its pages straight away
      (with Home on top), instead of a list they must click through first. */
@@ -464,7 +467,7 @@ export function Sidebar() {
   }
   const panelLinks=unique(currentDepartment
     ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),{...currentDepartment,label:departmentDashboardLabel,children:[]},...departmentLinksInPanel]
-    : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...departments.map(d=>({...d,children:[]}))]);
+    : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...orgPages,...departments.map(d=>({...d,children:[]}))]);
   /* Each department's official KPIs (from the approved role cards) are a page
      of its menu; the Director's are under Home for organisation users. */
   const officialKpiLink=(moduleId:string,href:string):SidebarLink=>({id:moduleId+'-official-kpis',label:'Official KPIs',href,icon:OFFICIAL_KPI_ICON,children:[]});
@@ -489,9 +492,9 @@ export function Sidebar() {
   const marketingEventLinks = currentDepartment?.id === 'marketing'
     ? shown.filter(link => hrefMatches('/events', link.href))
     : [];
-  const marketingPageLinks = marketingEventLinks.length
-    ? shown.filter(link => !marketingEventLinks.includes(link))
-    : shown;
+  /* On Home the organization's own pages come first; the departments stay together under their own heading. */
+  const homeDepartmentLinks = orgPages.length && selected === 'home' ? shown.filter(link => departments.some(d => d.id === link.id)) : [];
+  const marketingPageLinks = shown.filter(link => !marketingEventLinks.includes(link) && !homeDepartmentLinks.includes(link));
 
   const eventRoute = pathname === '/events' || pathname.startsWith('/events/');
   const eventSection = eventRoute ? eventSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
@@ -523,7 +526,7 @@ export function Sidebar() {
   const drawLink=(link:SidebarLink)=><a key={link.id+link.href} href={link.href} className={'rail-page-link'+(active===link.id?' active':'')} aria-label={link.label} title={link.label} aria-current={active===link.id?'page':undefined} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();onNavigate(link)}}><span className="rail-page-icon" aria-hidden="true">{link.icon?<span dangerouslySetInnerHTML={{__html:link.icon}}/>:<Receipt size={17}/>}</span><span>{link.label}</span></a>;
 
   const org = currentUser ? hasOrganizationAccess(currentUser) : false;
-  const orgTag = /admin/i.test(currentUser?.role || '') ? (lang === 'ar' ? 'مسؤول النظام' : 'Admin') : (lang === 'ar' ? 'مدير' : 'Manager');
+  const orgTag = !org ? (lang === 'ar' ? 'تغطية' : 'Covering') : /admin/i.test(currentUser?.role || '') ? (lang === 'ar' ? 'مسؤول النظام' : 'Admin') : (lang === 'ar' ? 'مدير' : 'Manager');
   const doors = departments.map(d => ({ id: d.id, label: d.label, icon: d.icon }));
   const chooseDoor = (id: string) => choose(id, departments.find(d => d.id === id));
   const chooseHome = () => choose('home', home ? toLink(home) : undefined);
@@ -581,6 +584,11 @@ export function Sidebar() {
           <details className="rail-event-group" open={hrefMatches('/events', pathname) || Boolean(menuQuery.trim())}>
             <summary className="rail-context-section">Event Management</summary>
             {marketingEventLinks.filter(inView).map(drawLink)}
+          </details>
+        )}{homeDepartmentLinks.length > 0 && (
+          <details className="rail-event-group" open={pathname === '/' || pathname === '/dashboard' || Boolean(menuQuery.trim())}>
+            <summary className="rail-context-section">Departments</summary>
+            {homeDepartmentLinks.map(drawLink)}
           </details>
         )}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}</nav>
           </section>

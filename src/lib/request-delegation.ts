@@ -34,7 +34,9 @@ export async function requestDecisionCheck(actor: Actor, next: Rec, existing: Re
   }
   const own = requestTransitionDenial(actor, next, existing);
   if (!own) return { denial: null, onBehalfOf: null };
-  for (const p of (await actingProfiles(actor)).slice(1)) {
+  const amount = Number(existing?.estimatedAmount ?? existing?.amount ?? NaN);
+  const about = { money: amount > 0, amount: Number.isFinite(amount) ? amount : null };
+  for (const p of (await actingProfiles(actor, about)).slice(1)) {
     if (existing && isRequester(p.actor, existing) && recordsApproval(next, existing)) continue; // the absent person's own request stays with someone else
     if (!requestTransitionDenial(p.actor, next, existing)) { markOnBehalfOf(p.onBehalfOf); return { denial: null, onBehalfOf: p.onBehalfOf }; }
   }

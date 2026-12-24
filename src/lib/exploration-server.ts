@@ -250,7 +250,7 @@ export async function explorationRead(req: NextRequest) {
     const covering: { seat: string; who: string[] }[] = [];
     for (const [seat, holds] of Object.entries(EXPLORATION_SEATS)) {
       if (seats.includes(seat)) continue;
-      const pick = await pickApprover({ ...me, name: user.name || undefined }, person => holds(db, person));
+      const pick = await pickApprover({ ...me, name: user.name || undefined }, person => holds(db, person), [], 'reading');
       if (pick?.onBehalfOf) covering.push({ seat, who: [pick.onBehalfOf, text(pick.profile.name)] });
     }
     const visible = (rows: Row[]) => staff ? rows : rows.filter(row => open.has(text(row.recordId)));
@@ -319,7 +319,7 @@ export async function explorationCommand(req: NextRequest, area: string, run: (c
     for (const [seat, holds] of Object.entries(EXPLORATION_SEATS)) {
       if (holds(cmd.db, me)) { seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, person => holds(cmd.db, person));
+      const pick = await pickApprover(me, person => holds(cmd.db, person), [], { module: 'Exploration', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats.push(seat);
       covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

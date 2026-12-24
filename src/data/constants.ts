@@ -1,4 +1,5 @@
 import { hasCrossDepartmentProjectReview, hasOrganizationAccess, isMarketingManager } from '@/lib/access-policy';
+import { ORGANIZATION_EVERYBODY, ORGANIZATION_MANAGERS } from '@/data/organization-navigation';
 import type { NavItem } from '@/types';
 
 const S = {
@@ -144,12 +145,15 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'client-experience', label: 'Customer Experience', labelAr: 'تجربة العملاء', icon: S.cx, color: '#126B93', group: 'system' },
   { id: 'reports', label: 'Reports & Analytics', labelAr: 'التقارير والتحليلات', icon: S.report, color: '#126B93', group: 'system' },
   { id: 'employee-management', label: 'Employee Management', labelAr: 'إدارة الموظفين', icon: S.hr, color: '#1F6E43', group: 'system' },
-  { id: 'budget-management', label: 'Budget Management', labelAr: 'إدارة الميزانية', icon: S.budget, color: '#A85622', group: 'system' },
+  { id: 'budget-management', label: 'Budget Control', labelAr: 'مراقبة الميزانية', icon: S.budget, color: '#A85622', group: 'system' },
   { id: 'device-management', label: 'Device Management', labelAr: 'إدارة الأجهزة', icon: S.it, color: '#282313', group: 'system' },
   { id: 'help-desk', label: 'Help Desk', labelAr: 'مكتب المساعدة', icon: S.services, color: '#5F5B50', group: 'system' },
   { id: 'document-management', label: 'Documents', labelAr: 'إدارة المستندات', icon: S.requests, color: '#126B93', group: 'system' },
   { id: 'official-letters', label: 'Official Letters', labelAr: 'الرسائل الرسمية', icon: S.admin, color: '#A32A22', group: 'system' },
   { id: 'approvals-inbox', label: 'My Approvals', labelAr: 'موافقاتي', icon: S.requests, color: '#005172', group: 'system' },
+  { id: 'delegations', label: 'Delegations', labelAr: 'التفويضات', icon: S.requests, color: '#005172', group: 'system' },
+  { id: 'services-catalogue', label: 'Service Catalogue', labelAr: 'دليل الخدمات', icon: S.services, color: '#005172', group: 'system' },
+  { id: 'department-status', label: 'Department Status', labelAr: 'حالة الإدارات', icon: S.kpi, color: '#005172', group: 'system' },
   { id: 'admin-panel', label: 'Admin Panel', labelAr: 'لوحة الإدارة', icon: S.admin, color: '#005172', group: 'system' },
   { id: 'vat', label: 'VAT Compliance', labelAr: 'الامتثال لضريبة القيمة المضافة', icon: S.finance, color: '#A85622', group: 'system' },
   { id: 'payroll', label: 'Payroll & WPS', labelAr: 'الرواتب ونظام حماية الأجور', icon: S.hr, color: '#1F6E43', group: 'system' },
@@ -234,6 +238,7 @@ const EMPLOYEE_BASE_MODULES = [
   'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
   'my-training', // Own courses and certificates, and the answers managers and trainers give.
   'events-requests', // Every department may propose an event.
+  'approvals-inbox', 'delegations', 'services-catalogue', // Anybody may cover for somebody, or be given one approval.
 ];
 
 /** Personal workspace plus the user's own department screen. */
@@ -262,8 +267,10 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // organisation dashboard or another department's screens.
   const financeManager = role === 'Manager' && dept === 'Finance';
   const modules = financeManager
-    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', 'approvals-inbox', 'my-training', 'events-requests']
+    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', ...ORGANIZATION_EVERYBODY, 'my-training', 'events-requests']
     : getDepartmentModules(dept);
+  // Department managers see the budgets, status and reports of their own department; the server decides which rows.
+  if (role === 'Manager') modules.push(...ORGANIZATION_MANAGERS);
   const hasDepartmentModule = modules.some(id => id !== 'dashboard' && !EMPLOYEE_BASE_MODULES.includes(id));
   if (!financeManager && hasDepartmentModule) {
     if (!modules.includes('projects-mytasks')) modules.push('projects-mytasks');

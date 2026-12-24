@@ -324,7 +324,7 @@ export async function assetRead(req: NextRequest) {
 /** The absent approvers this account decides for today. */
 async function covers(me: AccessActor & { username: string; name?: string }, approvals: Row[]): Promise<string[]> {
   const waiting = [...new Set(approvals.filter(row => row.status === 'Waiting').map(row => text(row.currentApprover)).filter(Boolean))];
-  const picked = await Promise.all(waiting.map(name => pickApprover(me, profile => sameAs(profile.username, name))));
+  const picked = await Promise.all(waiting.map(name => pickApprover(me, profile => sameAs(profile.username, name), [], 'reading')));
   return picked.flatMap(pick => pick?.onBehalfOf ? [pick.onBehalfOf] : []);
 }
 
@@ -371,7 +371,7 @@ export async function assetCommand(req: NextRequest, area: string, run: (cmd: As
     if (!DECISIONS.includes(cmd.action)) return;
     const wanted = text(queryById(cmd.db, 'asset_transactions', text(cmd.body.id))?.currentApprover);
     for (const holds of [(profile: AccessActor) => isAssetsManager(profile), (profile: AccessActor) => sameAs(profile.username, wanted)]) {
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Assets', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       extra.covering.push(pick.onBehalfOf, text(pick.profile.name));
       if (isAssetsManager(pick.profile)) extra.manager = true;

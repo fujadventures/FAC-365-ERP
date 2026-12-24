@@ -3,27 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { apiFetch } from '@/lib/api-client';
-import { OPEN_APPROVAL_RULES, OPEN_OUT_OF_OFFICE } from '@/lib/approval-ui';
+import { OPEN_APPROVAL_RULES } from '@/lib/approval-ui';
 import s from './ApprovalDialogs.module.css';
 
 /**
- * Out of office and Reminder rules (B4, Dec 2026). Both read and write the
- * shared approval engine (/api/approvals/*). Mounted once; any page opens them
- * with openOutOfOffice() / openApprovalRules() from '@/lib/approval-ui'.
+ * Reminder rules (B4, Dec 2026): reads and writes the shared approval engine
+ * (/api/approvals/*). Mounted once; any page opens it with openApprovalRules()
+ * from '@/lib/approval-ui'. Out of office is the Delegations page.
  */
 
 type Person = { username: string; name: string; dept: string; role: string };
-type Delegation = { id: string; delegator: string; delegate: string; startDate: string; endDate: string; reason: string; active: boolean; revokedAt?: string | null };
 type Limit = { module: string; amount: number; approverRole: string };
 type Settings = { reminderDays: number | null; secondReminderDays: number | null; escalationDays: number | null; escalateTo: string; highPriorityHalf: boolean; workingDays?: boolean; amountLimits: Limit[]; updatedBy?: string; updatedAt?: string };
 
 const T = {
   en: {
-    ooo: 'Out of office', oooLede: 'While you are away, the person you choose can take your approval decisions, including those already waiting: requests, purchases, leave and HR requests, events, event finance, finance requests, supplier bills, project changes, asset requests and disposals, and work reports. It ends by itself after the last day.',
-    away: 'Who is away', me: 'Me', from: 'First day away', to: 'Last day away', delegate: 'Who covers', choose: 'Choose a person', reason: 'Note (optional)',
-    turnOn: 'Turn on', cancel: 'Cancel', close: 'Close', end: 'End now', saved: 'Out of office is on.', ended: 'Out of office ended.',
-    nowOn: 'Your out of office is on', until: 'until', covers: 'covers your approvals', upcoming: 'Planned', covering: 'You are covering approvals for',
-    notDelegated: 'Not delegated: letters and signatures, budgets, petty cash, fixed-asset approvals, period closing, VAT and payroll. Your delegate cannot decide your own records. Every change they make records their name and yours.',
+    close: 'Close',
     rules: 'Reminder rules', rulesLede: 'What happens when an item waits too long at one person. Leave a box empty to switch that rule off.',
     first: 'First reminder after (days)', second: 'Second reminder after (days)', esc: 'Escalate after (days)', escTo: 'Escalate to', working: 'Count working days only (Monday to Friday)',
     lineMgr: 'Their line manager', director: 'The Director', half: 'High and urgent items: half the time', off: 'Leave empty to switch off',
@@ -34,11 +29,7 @@ const T = {
     lastSaved: 'Last changed by', loading: 'Loading…', failed: 'Could not load. Check the connection and try again.',
   },
   ar: {
-    ooo: 'خارج المكتب', oooLede: 'أثناء غيابك يستطيع الشخص الذي تختاره اتخاذ قرارات الاعتماد الخاصة بك، ومنها ما ينتظر الآن: الطلبات، والمشتريات، والإجازات وطلبات الموارد البشرية، والفعاليات وماليتها، والطلبات المالية، وفواتير الموردين، وتغييرات المشاريع، وطلبات الأصول واستبعادها، وتقارير العمل. ينتهي تلقائيًا بعد آخر يوم.',
-    away: 'الغائب', me: 'أنا', from: 'أول يوم غياب', to: 'آخر يوم غياب', delegate: 'من ينوب', choose: 'اختر شخصًا', reason: 'ملاحظة (اختياري)',
-    turnOn: 'تفعيل', cancel: 'إلغاء', close: 'إغلاق', end: 'إنهاء الآن', saved: 'تم تفعيل خارج المكتب.', ended: 'تم إنهاء خارج المكتب.',
-    nowOn: 'خارج المكتب مفعّل', until: 'حتى', covers: 'ينوب عنك في الاعتمادات', upcoming: 'مخطط', covering: 'تنوب في الاعتمادات عن',
-    notDelegated: 'لا يُفوَّض: الخطابات والتوقيعات، والميزانيات، والعهد النقدية، واعتمادات الأصول الثابتة، وإقفال الفترات، وضريبة القيمة المضافة، والرواتب. لا يستطيع من ينوب عنك البت في سجلاتك أنت. كل تغيير يجريه يُسجَّل باسمه واسمك.',
+    close: 'إغلاق',
     rules: 'قواعد التذكير', rulesLede: 'ما يحدث عندما ينتظر بند طويلًا لدى شخص واحد. اترك الخانة فارغة لإيقاف القاعدة.',
     first: 'التذكير الأول بعد (أيام)', second: 'التذكير الثاني بعد (أيام)', esc: 'التصعيد بعد (أيام)', escTo: 'التصعيد إلى', working: 'احتساب أيام العمل فقط (من الاثنين إلى الجمعة)',
     lineMgr: 'المدير المباشر', director: 'المدير العام', half: 'البنود العاجلة: نصف المدة', off: 'اتركه فارغًا لإيقافه',
@@ -50,7 +41,6 @@ const T = {
   },
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
 const errorOf = async (r: Response) => ((await r.json().catch(() => null)) as { error?: string } | null)?.error || `Error ${r.status}`;
 
 function useDialog(eventName: string) {
@@ -91,93 +81,6 @@ function usePeople(open: boolean) {
     }).catch(() => {});
   }, [open, people.length]);
   return people;
-}
-
-function OutOfOfficeDialog() {
-  const { currentUser, lang } = useERP();
-  const t = T[lang === 'ar' ? 'ar' : 'en'];
-  const [open, setOpen] = useDialog(OPEN_OUT_OF_OFFICE);
-  const people = usePeople(open);
-  const isAdmin = ['admin', 'super admin'].includes(String(currentUser?.role || '').toLowerCase());
-  const [data, setData] = useState<{ delegations: Delegation[]; coveringFor: string[]; myActive: Delegation | null } | null>(null);
-  const [form, setForm] = useState({ delegator: '', delegate: '', startDate: today(), endDate: today(), reason: '' });
-  const [msg, setMsg] = useState<{ ok?: string; err?: string }>({});
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    apiFetch('/api/approvals/delegations').then(async r => {
-      if (!r.ok) throw new Error(await errorOf(r));
-      setData(await r.json());
-    }).catch(() => setMsg({ err: t.failed }));
-  }, [t.failed]);
-
-  useEffect(() => { if (open) { setMsg({}); load(); } }, [open, load]);
-  if (!open || !currentUser) return null;
-
-  const me = currentUser.username;
-  const nameOf = (u: string) => people.find(p => p.username === u)?.name || u;
-  const mine = (data?.delegations || []).filter(d => d.delegator === me && !d.revokedAt && d.endDate >= today());
-
-  const save = async () => {
-    setBusy(true); setMsg({});
-    const r = await apiFetch('/api/approvals/delegations', { method: 'POST', body: JSON.stringify({ ...form, delegator: form.delegator || undefined }) });
-    setBusy(false);
-    if (!r.ok) { setMsg({ err: await errorOf(r) }); return; }
-    setMsg({ ok: t.saved }); load();
-  };
-  const end = async (id: string) => {
-    setBusy(true);
-    const r = await apiFetch(`/api/approvals/delegations?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-    setBusy(false);
-    if (!r.ok) { setMsg({ err: await errorOf(r) }); return; }
-    setMsg({ ok: t.ended }); load();
-  };
-
-  return (
-    <Shell title={t.ooo} onClose={() => setOpen(false)} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-      <h2>{t.ooo}</h2>
-      <p className={s.lede}>{t.oooLede}</p>
-      {msg.err ? <div className={s.error} role="alert">{msg.err}</div> : null}
-      {msg.ok ? <div className={s.ok} role="status">{msg.ok}</div> : null}
-      {mine.length || data?.coveringFor.length ? (
-        <div className={s.status}>
-          {mine.map(d => (
-            <div className={s.row} key={d.id}>
-              <span>{d.active ? <strong>{t.nowOn}</strong> : <strong>{t.upcoming}</strong>}: {d.startDate} – {d.endDate}. {nameOf(d.delegate)} {t.covers}.</span>
-              <button type="button" className={s.link} disabled={busy} onClick={() => end(d.id)}>{t.end}</button>
-            </div>
-          ))}
-          {data?.coveringFor.length ? <div className={s.row}><span>{t.covering} <strong>{data.coveringFor.map(nameOf).join(', ')}</strong>.</span></div> : null}
-        </div>
-      ) : null}
-      {isAdmin ? (
-        <div className={s.field}>
-          <label htmlFor="ooo-away">{t.away}</label>
-          <select id="ooo-away" value={form.delegator} onChange={e => setForm(f => ({ ...f, delegator: e.target.value }))}>
-            <option value="">{t.me}</option>
-            {people.filter(p => p.username !== me).map(p => <option key={p.username} value={p.username}>{p.name}</option>)}
-          </select>
-        </div>
-      ) : null}
-      <div className={s.grid2}>
-        <div className={s.field}><label htmlFor="ooo-from">{t.from}</label><input id="ooo-from" type="date" value={form.startDate} min={today()} onChange={e => setForm(f => ({ ...f, startDate: e.target.value }))} /></div>
-        <div className={s.field}><label htmlFor="ooo-to">{t.to}</label><input id="ooo-to" type="date" value={form.endDate} min={form.startDate} onChange={e => setForm(f => ({ ...f, endDate: e.target.value }))} /></div>
-      </div>
-      <div className={s.field}>
-        <label htmlFor="ooo-delegate">{t.delegate}</label>
-        <select id="ooo-delegate" value={form.delegate} onChange={e => setForm(f => ({ ...f, delegate: e.target.value }))}>
-          <option value="">{t.choose}</option>
-          {people.filter(p => p.username !== (form.delegator || me)).map(p => <option key={p.username} value={p.username}>{p.name}{p.dept ? ` · ${p.dept}` : ''}</option>)}
-        </select>
-      </div>
-      <div className={s.field}><label htmlFor="ooo-reason">{t.reason}</label><input id="ooo-reason" value={form.reason} maxLength={300} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} /></div>
-      <p className={s.hint}>{t.notDelegated}</p>
-      <div className={s.foot}>
-        <button type="button" className={s.btn} onClick={() => setOpen(false)}>{t.close}</button>
-        <button type="button" className={`${s.btn} ${s.primary}`} disabled={busy || !form.delegate} aria-busy={busy} onClick={save}>{t.turnOn}</button>
-      </div>
-    </Shell>
-  );
 }
 
 const numOrEmpty = (v: number | null) => (v === null || v === undefined ? '' : String(v));
@@ -277,5 +180,5 @@ function ApprovalRulesDialog() {
 }
 
 export function ApprovalDialogs() {
-  return (<><OutOfOfficeDialog /><ApprovalRulesDialog /></>);
+  return <ApprovalRulesDialog />;
 }

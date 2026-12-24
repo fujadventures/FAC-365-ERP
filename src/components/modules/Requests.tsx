@@ -2124,11 +2124,6 @@ export default function Requests() {
                 <Button variant="secondary" onClick={() => { setEditMode(false); setViewReq(null); }}>Close</Button>
               </div>
             </div>
-            {/* Debug: raw viewReq data */}
-            <details style={{ marginTop: 8, fontSize: 12, color: 'var(--muted)' }}>
-              <summary>Debug viewReq data</summary>
-              <pre style={{ fontSize: 12, maxHeight: 200, overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{JSON.stringify({ status: viewReq.status, targetDept: viewReq.targetDept, lpoNumber: lpoInfo(viewReq).lpoNumber, lpoStatus: lpoInfo(viewReq).lpoStatus, invStatus: lpoInfo(viewReq).invStatus, invNumber: lpoInfo(viewReq).invNumber, managerApproval: viewReq.managerApproval, isFinance }, null, 2)}</pre>
-            </details>
           </div>
         </div>
       )}

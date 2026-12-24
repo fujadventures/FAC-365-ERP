@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     // Out of office (B4b): open requests waiting on the approver being covered for.
     if (DELEGABLE_HR_TABLES.includes(table)) {
       const ids = new Set(own.map(r => String(r.id)));
-      for (const r of coveredHrRows(table, data, await coverHrScopes(auth.username))) if (!ids.has(String(r.id))) { ids.add(String(r.id)); own.push(r); }
+      for (const r of coveredHrRows(table, data, await coverHrScopes(auth.username, table))) if (!ids.has(String(r.id))) { ids.add(String(r.id)); own.push(r); }
     }
     return NextResponse.json(withHrVersions(await getDb(), table, own));
   }
@@ -242,7 +242,7 @@ export async function POST(req: NextRequest) {
       // requester can reach without the UI, so approvals must be checked here.
       const scope = await resolveHrScope({ ...auth.user, username: auth.username });
       // Out of office (B4b): the HR scopes of the people this account covers for.
-      const coverScopes = DELEGABLE_HR_TABLES.includes(table) ? await coverHrScopes(auth.username) : [];
+      const coverScopes = DELEGABLE_HR_TABLES.includes(table) ? await coverHrScopes(auth.username, table) : [];
       const denial = hrTableDenial(scope, table, 'write') && (coverScopes.find(c => !hrTableDenial(c.scope, table, 'write')) ? null : hrTableDenial(scope, table, 'write'));
       if (denial) return NextResponse.json({ error: denial, restricted: true }, { status: 403 });
       const db = await getDb();

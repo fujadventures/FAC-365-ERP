@@ -381,7 +381,7 @@ export async function POST(req: NextRequest) {
      release, return, reject. Money handling (requests, bills, cash, closing)
      stays with the people who hold the role. */
   const delegable = ['verify', 'approve', 'releaseAllocation', 'returnAllocation', 'rejectAdvance'].includes(action);
-  const allowed = allowedFor(actor) || (delegable && !!(await pickApprover(actor, allowedFor)));
+  const allowed = allowedFor(actor) || (delegable && !!(await pickApprover(actor, allowedFor, [], { module: 'Event Finance', id: clean(body.billId) || clean(body.advanceId) || eventId })));
   if (!allowed) return fail('You cannot perform this event finance action.', 403);
 
   const operationId = clean(body.operationId);

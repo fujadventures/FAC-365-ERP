@@ -128,7 +128,7 @@ export async function POST(
     // Out of office (B4b): posting may use the authority of the Finance manager
     // being covered for. Resolved before the invoice is read (no await after).
     const poster = action === 'approve'
-      ? await pickApprover({ ...auth.user, username: auth.username }, p => canProcessPurchase(p))
+      ? await pickApprover({ ...auth.user, username: auth.username }, p => canProcessPurchase(p), [], { module: 'Finance', id })
       : null;
     const invoice = findInvoice(db, id);
     if (!invoice) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });

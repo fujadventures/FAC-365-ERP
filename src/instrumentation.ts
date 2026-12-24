@@ -47,6 +47,12 @@ export async function register() {
     console.error('[strategy] failed to start the daily run:', err);
   }
   try {
+    const { startOrgJobs } = await import('@/lib/org-jobs');
+    startOrgJobs();
+  } catch (err) {
+    console.error('[organization] failed to start the checks:', err);
+  }
+  try {
     const { startServicesJobs } = await import('@/lib/services-jobs');
     startServicesJobs();
   } catch (err) {

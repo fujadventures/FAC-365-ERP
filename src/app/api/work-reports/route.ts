@@ -6,7 +6,8 @@
  * POST /api/work-reports          create a Draft (employee; own reports only)
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { activeDelegatorsFor } from '@/lib/approval-engine';
+import { activeGrants } from '@/lib/approval-engine';
+import { covered } from '@/lib/org-rules';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { getAllReports, upsertReport, assignedManagerFor } from '@/lib/work-report-store';
 import { isWorkReportAdmin, findDuplicate, periodFor, nextReportNo } from '@/lib/work-reports';
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
   const all = await getAllReports();
   let list = scopeReports(all, user);
   // Out of office (B4b): reports waiting on the managers this account covers for.
-  const covering = await activeDelegatorsFor(auth.username);
+  const covering = (await activeGrants(auth.username)).filter(grant => covered(grant, { money: false, amount: null })).map(grant => grant.delegator);
   if (covering.length) {
     const ids = new Set(list.map(r => r.id));
     for (const r of all) {

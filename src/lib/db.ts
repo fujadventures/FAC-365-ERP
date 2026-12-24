@@ -540,6 +540,27 @@ export function ensureServicesSchema(db: SqlJsDatabase) {
   for (const table of ['permits', 'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints']) addColumnIfMissing(db, table, 'data', 'TEXT');
 }
 
+/** Organization: catalogue services, budget transfers, the approval ledger and report plans. Requests stay in `requests`. */
+export function ensureOrgSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS org_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_org_records_kind ON org_records(kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS org_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_org_files_record ON org_files(recordId);');
+  db.run(`CREATE TABLE IF NOT EXISTS org_audit_log (
+    id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_org_audit_entity ON org_audit_log(entityId);');
+  // The Finance page reads and writes this register, but no database had it yet.
+  db.run(`CREATE TABLE IF NOT EXISTS finance_budget_history (
+    id TEXT PRIMARY KEY, budgetId TEXT, date TEXT, requestId TEXT, amount REAL, department TEXT, action TEXT, description TEXT, approvedBy TEXT, data TEXT
+  );`);
+}
+
 export function ensureExplorationSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
     id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
@@ -1218,6 +1239,7 @@ function runMigrations(db: SqlJsDatabase) {
 
   // Exploration Unit registers (same history as the Services ones above).
   ensureExplorationSchema(db);
+  ensureOrgSchema(db);
 
   // Administration
   db.run(`CREATE TABLE IF NOT EXISTS admin_letters (

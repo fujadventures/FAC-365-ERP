@@ -203,6 +203,8 @@ export interface PageConfig<T> {
   downloadRow?: (row: T) => unknown;
   /** Actions for the selected rows, shown in the bulk bar. */
   bulkActions?: BulkAction<T>[];
+  /** What a link asked for: open this record, or the new-record form with these values. Runs once for each `key`. */
+  start?: { key: string; id?: string; form?: Record<string, string>; done?: () => void };
   /** Runs once when a record is opened in the drawer. */
   onOpen?: (row: T) => void;
   /** Extra key/value pairs in the drawer, under the columns. */

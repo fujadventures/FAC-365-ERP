@@ -285,7 +285,7 @@ export async function destinationCommand(req: NextRequest, area: string, run: (c
     for (const [seat, holds] of Object.entries(DESTINATION_SEATS)) {
       if (holds(me)) { seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Destinations', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats.push(seat);
       covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

@@ -74,7 +74,7 @@ export default function EnterpriseDashboard({
   const { currentUser, setActiveModule } = useERP();
   const canApprove = !!currentUser && !readHiddenModules().includes('approvals-inbox') && (
     hasOrganizationAccess(currentUser) ||
-    (getAllowedModules(currentUser.dept, currentUser.role) as string[]).includes('approvals-inbox')
+    (currentUser.role === 'Manager' && (getAllowedModules(currentUser.dept, currentUser.role) as string[]).includes('approvals-inbox'))
   );
   // Review opens the module's own queue; when the module declines the title, fall back to the matching KPI tile's detail dialog.
   const reviewAlert = (a: NonNullable<typeof alert>) => {

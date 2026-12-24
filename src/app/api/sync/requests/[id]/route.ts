@@ -20,6 +20,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const current=await getRequestById(id);const actor={...auth.user,username:auth.username};
     if(!current||!(await canSeeRequest(actor,current)))return NextResponse.json({error:'Request access denied.'},{status:403});
+    if(current.serviceId||body.serviceId)return NextResponse.json({error:'This request is handled on the Requests page.'},{status:409});
     const denial=requestIdentityDenial(actor,body,current);if(denial)return NextResponse.json({error:denial},{status:403});
     const decision=await requestDecisionCheck(actor,body,current);if(decision.denial)return NextResponse.json({error:decision.denial},{status:403});
     // A decision taken while covering for an absent approver records on whose behalf.

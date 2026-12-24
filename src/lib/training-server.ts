@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Database as SqlJsDatabase } from 'sql.js';
 import { queryAll, queryById } from '@/lib/db';
 import { hasOrganizationAccess, inDepartment, normalizeAccess, type AccessActor } from '@/lib/access-policy';
-import { pickApprover } from '@/lib/approval-engine';
+import { pickApprover, type DecisionItem } from '@/lib/approval-engine';
 import { accountList, employeeOf, lineManager, sendAlerts, type Account, type Alert } from '@/lib/asset-server';
 import { budgetCodec } from '@/lib/finance-datasets';
 import { approvedLeave } from '@/lib/leave-days';
@@ -110,8 +110,8 @@ export async function sendTrainingAlerts(alerts: Alert[], by: string) {
 type Reader = AccessActor & { username: string; name?: string };
 const FILES = 'SELECT id, recordId, name, size, uploadedBy, uploadedAt FROM training_files ORDER BY uploadedAt DESC';
 /** The managers this account decides for while they are away. */
-async function coversFor(me: Reader, managers: string[]): Promise<string[]> {
-  const picked = await Promise.all([...new Set(managers.filter(Boolean))].map(name => pickApprover(me, profile => sameAs(profile.username, name))));
+async function coversFor(me: Reader, managers: string[], item: DecisionItem | 'reading' = 'reading'): Promise<string[]> {
+  const picked = await Promise.all([...new Set(managers.filter(Boolean))].map(name => pickApprover(me, profile => sameAs(profile.username, name), [], item)));
   return picked.flatMap(pick => pick?.onBehalfOf ? [pick.onBehalfOf] : []);
 }
 
@@ -276,14 +276,14 @@ export async function trainingCommand(req: NextRequest, area: string, run: (cmd:
     for (const [seat, holds] of Object.entries(TRAINING_SEATS)) {
       if (holds(me)) { extra.seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Training', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       extra.seats.push(seat);
       extra.covering.push(pick.onBehalfOf, text(pick.profile.name));
     }
     if (area !== 'enrolments' || !DECISIONS.includes(cmd.action)) return;
     const wanted = text(tableRows(cmd.db, 'training_enrollments').find(row => row.id === cmd.body.id)?.managerUser);
-    for (const name of await coversFor(me, [wanted])) extra.covering.push(name, text(extra.accounts.find(user => sameAs(user.username, name))?.name));
+    for (const name of await coversFor(me, [wanted], { module: 'Training', id: cmd.body.id })) extra.covering.push(name, text(extra.accounts.find(user => sameAs(user.username, name))?.name));
   });
   if (response.ok) {
     await sendTrainingAlerts(extra.alerts, by);

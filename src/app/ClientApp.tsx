@@ -66,6 +66,7 @@ import MyTraining from '@/components/modules/training/MyTraining';
 import Assets from '@/components/modules/Assets';
 import OfficialKpisPage, { officialKpisModule } from '@/components/modules/strategy/OfficialKpisPage';
 import { subscribeToNavigation } from '@/lib/erp-routes';
+import { ORGANIZATION_SIDEBAR_VIEWS } from '@/data/organization-navigation';
 
 import { AssignedProjectApprovals } from '@/components/projects/ProjectWorkflowViews';
 
@@ -83,7 +84,6 @@ import Designers from '@/components/modules/Designers';
 
 import Photographers from '@/components/modules/Photographers';
 
-import KPIModule from '@/components/modules/KPIModule';
 
 import Exploration from '@/components/modules/Exploration';
 
@@ -91,7 +91,7 @@ import Destination from '@/components/modules/Destination';
 
 import IT from '@/components/modules/IT';
 
-import Requests from '@/components/modules/Requests';
+import Organization, { MovedTo } from '@/components/modules/Organization';
 
 import Services from '@/components/modules/Services';
 import ServicesBudget from '@/components/modules/services/MyBudgetV2';
@@ -103,7 +103,6 @@ import WorkReport from '@/components/modules/WorkReport';
 import MyWorkReports from '@/components/modules/MyWorkReports';
 import MyJobPage from '@/components/modules/hr/MyJobPage';
 
-import ReportsPanel from '@/components/modules/ReportsPanel';
 
 import Procurement from '@/components/modules/Procurement';
 
@@ -117,11 +116,8 @@ import BudgetPage from '@/components/modules/BudgetPage';
 
 import Documents from '@/components/modules/Documents';
 
-import OfficialLetters from '@/components/modules/OfficialLetters';
 
-import EnterpriseBudgetModule from '@/components/modules/EnterpriseBudgetModule';
 
-import ApprovalInbox from '@/components/modules/ApprovalInbox';
 
 import SurveyBuilder from '@/components/modules/SurveyBuilder';
 
@@ -322,7 +318,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -581,7 +577,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'it-settings': return <IT />;
 
-    case 'requests': return <ReportScopeGuard section="Requests"><Requests /></ReportScopeGuard>;
+    case 'requests': case 'approvals-inbox': case 'delegations': case 'services-catalogue': case 'budget-management': case 'department-status': case 'reports': return <Organization page={module} />;
 
     case 'adventure': return <Assets />;
 
@@ -593,7 +589,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'photographers': return <ReportScopeGuard section="Photography"><Photographers /></ReportScopeGuard>;
 
-    case 'kpi': return <ReportScopeGuard section="KPI"><KPIModule /></ReportScopeGuard>;
+    case 'kpi': return <MovedTo path={allowedIds.includes('department-status') ? '/department-status' : '/my-job'} />;
 
     case 'work-report': return <ReportScopeGuard section="Work Reports"><WorkReport /></ReportScopeGuard>;
 
@@ -603,8 +599,6 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'my-training': return <div className="module-content"><MyTraining /></div>;
 
-    case 'reports': return <ReportScopeGuard section="Reports"><ReportsPanel /></ReportScopeGuard>;
-
     case 'procurement': return <ReportScopeGuard section="Procurement"><Procurement /></ReportScopeGuard>;
 
     case 'accounting': return <ReportScopeGuard section="Accounting"><Accounting /></ReportScopeGuard>;
@@ -613,11 +607,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'my-budget': return <ReportScopeGuard section="Budget"><BudgetPage /></ReportScopeGuard>;
 
-    case 'budget-management': return <ReportScopeGuard section="Budget"><EnterpriseBudgetModule /></ReportScopeGuard>;
-
-    case 'approvals-inbox': return <ApprovalInbox />;
-
-    case 'official-letters': return <OfficialLetters />;
+    case 'official-letters': return <MovedTo path="/administration/outgoing" />;
 
     case 'document-management': return <Documents />;
 

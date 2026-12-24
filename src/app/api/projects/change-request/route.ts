@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
     // never on a change that manager raised.
     const pick = await pickApprover({ ...auth.user, username: auth.username },
       p => (p.role === 'Super Admin' || p.role === 'Manager') && (() => { const a = canManageProjectChange(p, project); return a.fullAccess || a.isDeptManager; })(),
-      [crRow.requestedBy, crRow.createdBy, crRow.submittedBy]);
+      [crRow.requestedBy, crRow.createdBy, crRow.submittedBy], { module: 'Projects', id: cr.id });
     if (!pick) {
       return NextResponse.json({ ok: false, error: 'Only a manager with access to this project can decide this change request.' }, { status: 403 });
     }
