@@ -1,6 +1,6 @@
 # Services department (V2)
 
-Date: 2026-12-24 · Branch: pc-backup · Status: built and checked on a copy; not committed, not deployed
+Date: 2026-12-24 · Branch: pc-backup · Status: **live since 2026-12-24** (commit e906623)
 
 Designs: folder `16-Services` of the approved "erp design" folder. The 9 inner pages run on `PageV2`.
 Pages live in `src/components/modules/services/*V2.tsx`; what they share is in `useServices.tsx` and `parts.tsx`.
