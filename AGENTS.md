@@ -27,7 +27,7 @@ Bilingual Next.js 16 + React 19 + TypeScript ERP; SQLite via **sql.js** (WASM, f
 
 ## Database rules
 
-- **Never write to the live `data/erp.db`** — tests and browser checks run against a copy via `ERP_DATA_DIR`.
+- **Never write to the live `data/erp.db`** — tests and browser checks run against a copy via `ERP_DATA_DIR`. Vitest makes its own temporary copy for each run (`src/__tests__/global-setup.ts`), and `setup.ts` stops any test file that would open the live folder.
 - Schema changes are **additive only** (`CREATE TABLE IF NOT EXISTS` / `addColumnIfMissing`) inside `ensureProjectSchema`/`ensureAdminSchema` in `src/lib/db.ts`, which run on every `openDatabase()`.
 - A new table needs **two** registrations in `src/lib/table-access.ts` or `/api/data` answers 400 "Invalid table": the `BRIDGE_TABLES` array *and* the `departmentRules` map.
 - sql.js gotcha: the type is `import type { Database as SqlJsDatabase } from 'sql.js'` — `SqlJsDatabase` is not a named export.

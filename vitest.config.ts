@@ -7,6 +7,8 @@ export default defineConfig({
     // playwright-cli checkout has its own Playwright runner.
     include: ['src/__tests__/**/*.{test,spec}.{ts,tsx}'],
     environment: 'jsdom',
+    // Gives each run its own copy of the database, never the live data folder.
+    globalSetup: ['./src/__tests__/global-setup.ts'],
     setupFiles: ['./src/__tests__/setup.ts'],
     globals: true,
     // Unbounded forks (one per test file, default = CPU count) starve this
