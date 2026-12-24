@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
     const date = String(body.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
     const id = newId('LTR');
     const db = await getDb();
-    const letterNo = issueDocumentNumber(db, 'LTR-OUT', date, 'finance-letter:' + id);
+    // The same key the table's own numbering uses, so the letter keeps one number.
+    const letterNo = issueDocumentNumber(db, 'LTR-OUT', date, `admin_letters:${id}`);
 
     const letter = {
       id,
