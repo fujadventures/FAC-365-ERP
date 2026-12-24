@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import initSqlJs, { type Database } from 'sql.js';
 import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/hr/employee-profile/route';
-import { ensureAssetWorkflowSchema, ensureHRSchema, queryAll, queryById, upsert } from '@/lib/db';
+import { ensureAssetWorkflowSchema, ensureHRSchema, ensureTrainingSchema, queryAll, queryById, upsert } from '@/lib/db';
+import { saveRow } from '@/lib/marketing-server';
 import { cleanEmiratesId, completeness, masked, papersOf, paperState, serviceLength } from '@/lib/hr-profile-rules';
 
 /* People: E001 HR officer, E002 employee, E003 their manager, E004 finance, E006 someone else. */
@@ -97,6 +98,16 @@ describe('rules', () => {
   });
 });
 
+describe('courses from Training', () => {
+  it('shows a finished course with its certificate, beside the ones HR typed', async () => {
+    ensureTrainingSchema(db());
+    saveRow(db(), 'training_courses', 'C1', { code: 'C1', name: 'First aid', hours: 8, status: 'Published', softDeleted: 0 });
+    saveRow(db(), 'training_enrollments', 'N1', { studentId: 'E002', courseId: 'C1', courseName: 'First aid', status: 'Passed', passedAt: '2026-05-01' });
+    saveRow(db(), 'training_certificates', 'T1', { number: 'CRT-26-001', studentId: 'E002', courseId: 'C1', courseName: 'First aid', enrollmentId: 'N1', expiryDate: '2028-05-01', status: 'Valid' });
+    expect((await read('E002')).body.courses[0]).toMatchObject({ name: 'First aid', completedOn: '2026-05-01', expiresOn: '2028-05-01', certificateNo: 'CRT-26-001', source: 'Training' });
+    expect((await read('E003')).body.courses).toEqual([]);
+  });
+});
 describe('who sees what', () => {
   beforeEach(async () => {
     expect((await save('E002', {}, { birthDate: '1990-01-02', emiratesId: '784199012345671', grade: 'G5', managerId: 'E003' })).status).toBe(200);

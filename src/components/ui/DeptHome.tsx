@@ -143,10 +143,10 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
     requestDepts: ['training'], approvalsGo: 'approvals-inbox',
     actions: [
       { label: L('Courses', 'الدورات'), icon: 'book', go: '/training/courses' },
-      { label: L('Batches', 'الدفعات'), icon: 'layers', go: '/training/batches' },
-      { label: L('Students', 'المتدربون'), icon: 'users', go: '/training/students' },
+      { label: L('Sessions', 'الجلسات'), icon: 'layers', go: '/training/batches' },
+      { label: L('Trainees', 'المتدربون'), icon: 'users', go: '/training/students' },
       { label: L('Enrolments', 'التسجيلات'), icon: 'plus', go: '/training/enrollments' },
-      { label: L('Classroom', 'الجلسات الصفية'), icon: 'cal', go: '/training/classroom' },
+      { label: L('Certificates', 'الشهادات'), icon: 'check', go: '/training/certificates' },
       { label: L('Assessments', 'التقييمات'), icon: 'check', go: '/training/assessments' },
     ],
   },

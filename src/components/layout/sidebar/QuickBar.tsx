@@ -44,7 +44,7 @@ const SEGMENT_BY_HREF: Record<string, PageSegment> = {
   '/strategy/linkage': 'manage', '/strategy/processes': 'manage', '/strategy/services': 'manage',
   '/strategy/evaluation': 'manage', '/strategy/templates': 'manage',
   '/it/settings': 'manage', '/it/responsibilities': 'manage', '/it/notifications': 'manage',
-  '/training/trainers': 'manage', '/training/competencies': 'manage', '/training/materials': 'manage', '/training/finance': 'manage',
+  '/training/trainers': 'manage', '/training/competencies': 'manage', '/training/budget': 'manage', '/training/settings': 'manage',
 };
 
 export function pageSegment(label: string, href?: string): PageSegment {

@@ -6,6 +6,7 @@ import { ASSET_HANDLERS, openJob } from '@/lib/asset-commands';
 import { assetStage, CATEGORIES, clashOf, DAMAGE_KINDS, holderOf, inspectionWaiting, issueBlocks, jobOpen, jobStage, list, meterNow, num, text, type Row } from '@/lib/asset-rules';
 import { alertUsers, assetRecords, coverRows, findAsset, jobRows, nextAssetRef, saveAssetFiles, saveAssetRecord, type AssetCommand } from '@/lib/asset-server';
 import { amountField, refuseOwnDecision, tableRows } from '@/lib/marketing-server';
+import { dutyState } from '@/lib/training-links';
 import { clean, dateField, refuse } from '@/lib/project-records';
 
 /* The vehicle log, the spare parts and the damage records: who may change what, and when it is refused. */
@@ -42,6 +43,8 @@ const vehicles: Handler = cmd => {
     const licence = licenceState(assetRecords(db, 'driver').find(row => row.id === driverId(person.id)), cmd.today);
     if (licence === LICENCE[3]) refuse(`Write the end date of the driving licence of ${text(person.name)} first.`, 409);
     if (licence === LICENCE[2]) refuse(`The driving licence of ${text(person.name)} has ended.`, 409);
+    const course = dutyState(db, person.id, 'Driving', cmd.today);
+    if (course.state === 'expired') refuse(`The ${course.course} certificate of ${text(person.name)} ended on ${course.until}. Renew it in Training first.`, 409);
     const handed = assetStage(asset) === 'Issued';
     const late = tableRows(db, 'asset_inspections').some(check => check.assetId === asset.id && inspectionWaiting(check) && text(check.date).slice(0, 10) < cmd.today);
     const why = issueBlocks(handed ? { ...asset, status: 'Active' } : asset, cmd.today, late);

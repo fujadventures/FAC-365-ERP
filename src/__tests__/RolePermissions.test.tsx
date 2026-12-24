@@ -18,7 +18,7 @@ vi.mock('@/context/ERPContext', () => ({ useERP: vi.fn() }));
 const allNavIds = NAV_ITEMS.flatMap(n => [n.id, ...(n.children?.map(c => c.id) ?? [])]);
 // Base modules every Employee gets — mirrors the base list inside getAllowedModules
 // (src/data/constants.ts). Department modules are added separately per employee.
-const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements', 'events-requests'];
+const baseEmployeeModules = ['dashboard', 'requests', 'employee-strategy', 'kpi', 'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements', 'my-training', 'events-requests'];
 
 function makeUser(overrides: Partial<SystemUser> = {}): SystemUser {
   return { id: 'U-TEST', username: 'testuser', password: '', name: 'Test User', role: 'Employee', dept: 'IT', email: 'test@test.com', status: 'Active', lastLogin: null, avatar: 'TU', ...overrides };
@@ -233,7 +233,7 @@ describe('Sidebar — Role-based Visibility', () => {
     expect(getAllowedModules('Finance', 'Manager')).not.toContain('dashboard');
     // 16 Dec 2026 (Ramy): Finance managers also get the shared Approvals inbox.
     // 20 Dec 2026: and their own job card and KPI scorecard (My Job).
-    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','events-requests','projects-budget','marketing-approvals','events-approvals','destination-approvals']);
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','my-training','events-requests','projects-budget','marketing-approvals','events-approvals','destination-approvals','training-budget']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -537,8 +537,8 @@ describe('HR Document Categories', () => {
 describe('NAV_ITEMS — Module Structure', () => {
   /* These two counts move whenever a module is added or retired on purpose.
      If they fail unexpectedly, something was removed from the navigation. */
-  it('has 41 top-level nav items', () => {
-    expect(NAV_ITEMS.length).toBe(41);
+  it('has 42 top-level nav items', () => {
+    expect(NAV_ITEMS.length).toBe(42);
   });
   it('all nav items have unique ids', () => {
     const ids = NAV_ITEMS.map(n => n.id);
@@ -551,9 +551,9 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(n.color).toBeTruthy();
     });
   });
-  it('only grouped modules (Marketing, Events, HR, IT, Destination, Projects) use the parent+children pattern', () => {
+  it('only grouped modules (Marketing, Events, HR, IT, Destination, Projects, Training) use the parent+children pattern', () => {
     const withChildren = NAV_ITEMS.filter(n => n.children);
-    expect(withChildren.map(n => n.id).sort()).toEqual(['destination', 'events', 'hr', 'it', 'marketing', 'projects']);
+    expect(withChildren.map(n => n.id).sort()).toEqual(['destination', 'events', 'hr', 'it', 'marketing', 'projects', 'training']);
   });
   it('grouped children are well-formed and unique', () => {
     NAV_ITEMS.forEach(n => {
@@ -567,8 +567,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 112', () => {
-    expect(allNavIds.length).toBe(112);
+  it('allIds = 114', () => {
+    expect(allNavIds.length).toBe(114);
   });
 });
 

@@ -34,7 +34,7 @@ export const operationalNumbers: Record<string, NumberField> = {
   maintenance_requests: ['MR', 'requestNo'], maintenance_schedules: ['MS', 'scheduleNo'],
   inspections: ['INS', 'inspectionNo'], incidents: ['INC', 'incidentNo'],
   warnings: ['WARN', 'warningNo'], fines: ['FINE', 'fineNo'],
-  training_certificates: ['CERT', 'number'], training_invoices: ['TRINV', 'invoiceNo'],
+  // Training certificates and invoices carry the numbers of their approved design (FAC-C-26-0001, TINV-26-001).
   training_enrollments: ['TREN'], training_payments: ['TRPAY'],
   admin_letters: ['LTR', 'letterNo'], admin_meetings: ['MOM', 'refNo'], admin_documents: ['ADOC'],
   work_reports: ['WR', 'reportNo'], crm_leads: ['LEAD', 'leadNo'],

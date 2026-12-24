@@ -112,7 +112,9 @@ export const NAV_ITEMS: NavItem[] = [
     { id: 'destination-settings', label: 'Settings', labelAr: 'الإعدادات', icon: S.dest, group: 'main' },
   ] },
   { id: 'exploration', label: 'Exploration Office', labelAr: 'مكتب الاستكشاف', icon: S.explore, color: '#C46A34', group: 'main' },
-  { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: S.training, color: '#126B93', group: 'main' },
+  { id: 'training', label: 'Training Management', labelAr: 'إدارة التدريب', icon: S.training, color: '#126B93', group: 'main', children: [
+    { id: 'training-budget', label: 'Fees & Budget', labelAr: 'الرسوم والميزانية', icon: S.training, group: 'main' },
+  ] },
   { id: 'projects', label: 'Project Management', labelAr: 'إدارة المشاريع', icon: S.projects, color: '#126B93', group: 'main', children: [
     { id: 'projects-myprojects', label: 'My Projects', labelAr: 'مشاريعي', icon: S.projects, group: 'main' },
     { id: 'projects-mytasks', label: 'My Tasks', labelAr: 'مهامي', icon: S.projects, group: 'main' },
@@ -127,6 +129,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'kpi', label: 'KPI Management', labelAr: 'إدارة المؤشرات', icon: S.kpi, color: '#282313', group: 'system' },
   { id: 'my-work-reports', label: 'My Work Reports', labelAr: 'تقاريري', icon: S.report, color: '#005172', group: 'system' },
   { id: 'my-job', label: 'My Job & KPIs', labelAr: 'وظيفتي ومؤشراتي', icon: S.budget, color: '#005172', group: 'system' },
+  { id: 'my-training', label: 'My Training', labelAr: 'تدريبي', icon: S.training, color: '#005172', group: 'system' },
   { id: 'my-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.budget, color: '#A85622', group: 'system' },
   { id: 'employee-grievances', label: 'Employee Grievances', labelAr: 'تظلمات الموظفين', icon: S.requests, color: '#005172', group: 'system' },
   { id: 'hr-announcements', label: 'HR Announcements', labelAr: 'إعلانات الموارد البشرية', icon: S.report, color: '#005172', group: 'system' },
@@ -225,6 +228,7 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 const EMPLOYEE_BASE_MODULES = [
   'dashboard', 'requests', 'employee-strategy', 'kpi',
   'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
+  'my-training', // Own courses and certificates, and the answers managers and trainers give.
   'events-requests', // Every department may propose an event.
 ];
 
@@ -254,7 +258,7 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // organisation dashboard or another department's screens.
   const financeManager = role === 'Manager' && dept === 'Finance';
   const modules = financeManager
-    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', 'approvals-inbox', 'events-requests']
+    ? ['finance', 'my-job', 'employee-grievances', 'hr-announcements', 'approvals-inbox', 'my-training', 'events-requests']
     : getDepartmentModules(dept);
   const hasDepartmentModule = modules.some(id => id !== 'dashboard' && !EMPLOYEE_BASE_MODULES.includes(id));
   if (!financeManager && hasDepartmentModule) {
@@ -271,6 +275,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   if (!modules.includes('events-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('events-approvals');
   // Finance checks a Destinations budget change before the Main Manager signs it.
   if (!modules.includes('destination-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('destination-approvals');
+  // Finance signs a transfer between Training budget lines before the Main Manager.
+  if (!modules.includes('training-budget') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('training-budget');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval
@@ -312,6 +318,7 @@ export const MODULE_LABELS: Record<string, string> = {
   planner: 'My Tasks & Daily Work',
   'my-work-reports': 'My Work Reports',
   'my-job': 'My Job & KPIs',
+  'my-training': 'My Training',
   reports: 'Reports',
   procurement: 'Procurement',
   accounting: 'Accounting',

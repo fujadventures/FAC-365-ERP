@@ -11,7 +11,7 @@ import { budgetCodec } from '@/lib/finance-datasets';
 import { budgetPlanWrite, isBudgetPlanRow } from '@/lib/budget-plan';
 import { canProcessPurchase } from '@/lib/finance-purchase-posting';
 import {
-  stripSecretColumns, ASSET_READ_ONLY, DESTINATION_READ_ONLY, EVENT_DATA_TABLES, MARKETING_READ_ONLY, tableAccessDenial, BRIDGE_TABLES,
+  stripSecretColumns, ASSET_READ_ONLY, DESTINATION_READ_ONLY, EVENT_DATA_TABLES, MARKETING_READ_ONLY, TRAINING_READ_ONLY, tableAccessDenial, BRIDGE_TABLES,
 } from '@/lib/table-access';
 import { payrollProjection, adoptedPayrollIds } from '@/lib/hr-payroll-store';
 import { saveHrRecord, withHrVersions } from '@/lib/hr-record-store';
@@ -103,6 +103,7 @@ export async function POST(req: NextRequest) {
     if (MARKETING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Marketing page.' }, { status: 409 });
     if (EVENT_DATA_TABLES.includes(table)) return NextResponse.json({ error: 'Change this record on its Events page.' }, { status: 409 });
     if (DESTINATION_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Destinations page.' }, { status: 409 });
+    if (TRAINING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Training page.' }, { status: 409 });
     if (ASSET_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Assets page.' }, { status: 409 });
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
@@ -356,6 +357,7 @@ export async function DELETE(req: NextRequest) {
   if (MARKETING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Marketing page.' }, { status: 409 });
   if (EVENT_DATA_TABLES.includes(table)) return NextResponse.json({ error: 'Change this record on its Events page.' }, { status: 409 });
   if (DESTINATION_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Destinations page.' }, { status: 409 });
+  if (TRAINING_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Training page.' }, { status: 409 });
     if (ASSET_READ_ONLY.includes(table)) return NextResponse.json({ error: 'Change this record on its Assets page.' }, { status: 409 });
   const deleteDenial = tableAccessDenial({ username: auth.username, role: auth.user.role, dept: auth.user.dept }, table, 'delete')
     || (HR_TABLES.includes(table)

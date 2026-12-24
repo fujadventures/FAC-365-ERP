@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/events/pages/route';
 import { POST } from '@/app/api/events/[area]/route';
 import { departmentApiDenial } from '@/lib/access-policy';
-import { ensureEventsSchema, queryAll, queryById } from '@/lib/db';
+import { ensureEventsSchema, ensureTrainingSchema, queryAll, queryById } from '@/lib/db';
 import { applyBy, dependsInCircle, eventStage, moneyStatus, noRoom, permitStage, purchaseChain, purchaseStage, riskLevel, riskScore, SETTINGS, taskStage, type EventMoney } from '@/lib/events-rules';
 import { saveEventRecord } from '@/lib/events-server';
 import { saveRow } from '@/lib/marketing-server';
@@ -161,6 +161,19 @@ describe('events', () => {
     await ok('events', { action: 'weather', id: 'EV-1', forecast: 'Clear', source: 'NCM', decision: 'Go' });
     await ok('events', { action: 'go-live', id: 'EV-1' });
     await refused('events', { action: 'complete', id: 'EV-1' }, 409, /not started/);
+  });
+  it('gives no safety task to somebody whose first aid certificate has ended', async () => {
+    approved();
+    ensureTrainingSchema(db());
+    db().run("CREATE TABLE IF NOT EXISTS employees (id TEXT PRIMARY KEY, name TEXT, email TEXT, dept TEXT, status TEXT); CREATE TABLE IF NOT EXISTS erp_users (username TEXT PRIMARY KEY, email TEXT, managerUsername TEXT)");
+    db().run("INSERT OR REPLACE INTO employees (id, name, email, dept, status) VALUES ('E77', 'Lina Long Name', 'lina@x.ae', 'Events', 'Active')");
+    db().run("INSERT OR REPLACE INTO erp_users (username, email) VALUES ('lina', 'lina@x.ae')");
+    saveRow(db(), 'training_certificates', 'T1', { number: 'T1', studentId: 'E77', courseId: 'C1', courseName: 'First aid', duty: 'First aid', expiryDate: inDays(2), status: 'Valid' });
+    const task = (more: Body = {}): Body => ({ action: 'create', eventId: 'EV-1', title: 'First aid post', area: 'Safety', assignee: 'Lina Long Name', dueDate: inDays(5), ...more });
+    await refused('tasks', task(), 409, /First aid certificate of Lina Long Name ends/);
+    await refused('tasks', task({ assignee: 'lina' }), 409, /Renew it in Training/);
+    await ok('tasks', task({ area: 'Logistics' }));
+    await ok('tasks', task({ dueDate: inDays(1) }));
   });
   it('keeps the order of tasks', async () => {
     approved();

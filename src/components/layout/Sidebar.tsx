@@ -20,7 +20,7 @@ import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace
 import { DESTINATION_SIDEBAR_VIEWS, destinationSidebarSection } from '@/data/destination-navigation';
 import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
 import { isItStaff } from '@/lib/it-workflow';
-import { VIEWS as TRAINING_VIEWS } from '@/components/modules/training/shared';
+import { TRAINING_SIDEBAR_VIEWS, trainingSidebarSection } from '@/data/training-navigation';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
 import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
@@ -277,7 +277,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   ],
   exploration: departmentPages('exploration', EXPLORATION_VIEWS),
   projects: departmentPages('projects', PROJECT_SIDEBAR_VIEWS),
-  training: departmentPages('training', TRAINING_VIEWS),
+  training: departmentPages('training', TRAINING_SIDEBAR_VIEWS),
   it: departmentPages('it', IT_SIDEBAR_VIEWS),
   services: SERVICE_VIEWS.filter(view => view.id !== 'dashboard').map(view => ({
     ...view,
@@ -306,11 +306,11 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'assets-fault'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-training', 'assets-fault'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
-  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals', 'assets-approvals'] },
+  { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals', 'training-budget', 'assets-approvals'] },
 ];
 
 const buildToolGroups = (items: SidebarLink[]): SidebarLink[] => {
@@ -450,6 +450,7 @@ export function Sidebar() {
   if (!visible('assets')) toolLinks.push({ id: 'assets-fault', label: 'My Assets and Faults', href: '/assets/report-fault', icon: '', children: [] });
   if (!visible('assets') && titleDoors.includes('assets-approvals')) toolLinks.push({ id: 'assets-approvals', label: 'Asset Approvals', href: '/assets/approvals', icon: '', children: [] });
   if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
+  if (!visible('training') && visible('training-budget')) toolLinks.push({ id: 'training-budget', label: 'Training Budget', href: '/training/budget', icon: '', moduleId: 'training-budget', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
     if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });
@@ -532,7 +533,9 @@ export function Sidebar() {
   const projectActive = projectSection === 'dashboard' ? 'projects' : 'projects-' + projectSection;
   const destinationSection = pathname.split('/')[1] === 'destination' ? destinationSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
   const destinationActive = destinationSection === 'dashboard' ? 'destination' : 'destination-' + destinationSection;
-  const active = destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  const trainingSection = pathname.split('/')[1] === 'training' ? trainingSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
+  const trainingActive = trainingSection === 'dashboard' ? 'training' : 'training-' + trainingSection;
+  const active = trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
   const activeLink = panelLinks.find(link => link.id === active);
   const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
   const segmentKey = selected + '|' + pathname;

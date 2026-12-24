@@ -18,6 +18,7 @@ import type { JobDocument } from '@/lib/job-description-tree';
 import { directReports, recentQuarters, scorecardOf } from '@/lib/kpi-scorecard';
 import { dubaiToday, parseData } from '@/lib/marketing-server';
 import { cardOf } from '@/lib/my-job';
+import { trainingCourses } from '@/lib/training-links';
 import { clean, dateField, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
 
 /*
@@ -127,7 +128,7 @@ export function profileSnapshot(db: SqlJsDatabase, id: string, can: ProfileAcces
       ...mine('hr_service_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'details', 'status', 'submittedBy', 'submittedDate', 'completedDate']), ref: row.id })),
       ...mine('hr_doc_requests').map((row): Rec => ({ ...pick(row, ['id', 'type', 'status', 'submittedBy', 'submittedDate', 'completedDate']), details: row.subject || row.description, ref: row.reqNo || row.id })),
     ]).sort((a, b) => text(b.submittedDate).localeCompare(text(a.submittedDate))),
-    courses: work(() => records(db, id, 'course')),
+    courses: work(() => [...trainingCourses(db, id), ...records(db, id, 'course')]),
     history: work(() => records(db, id, 'history')),
     activity: work(() => queryAll(db, 'hr_activities').filter(row => text(row.empId) === id)).map(row => pick(row, ['id', 'description', 'user', 'date'])).sort((a, b) => text(b.date).localeCompare(text(a.date))),
     notes: can.notes ? records(db, id, 'note') : [],

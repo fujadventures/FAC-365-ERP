@@ -385,6 +385,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
   }, [openId]);
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
+  const flow = open && config.flow ? typeof config.flow === 'function' ? config.flow(open) : config.flow : [];
 
   /* Excel and PDF carry exactly what is on screen: the period, year, tab and search applied, every matching row (not one page). */
   const exportReport = async (format: 'xlsx' | 'pdf', list: T[] = filtered, viewLabel = tab) => {
@@ -813,10 +814,10 @@ export default function PageV2<T>({ config, rows, loading, error }: {
               <button className="xb" aria-label="Close" onClick={() => setOpenId(null)}><Icon name="x" size={18} /></button>
             </header>
 
-            {config.flow?.length ? (
+            {flow.length ? (
               <ol className="wfs">
-                {config.flow.map((stage, i) => {
-                  const at = config.flow?.indexOf(config.flowStage?.(open) ?? stageText(open)) ?? -1;
+                {flow.map((stage, i) => {
+                  const at = flow.indexOf(config.flowStage?.(open) ?? stageText(open));
                   const cls = at < 0 ? '' : i < at ? 'done' : i === at ? 'cur' : '';
                   return <li key={stage} className={cls}><i>{cls === 'done' ? '✓' : i + 1}</i>{stage}</li>;
                 })}

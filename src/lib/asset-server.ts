@@ -11,6 +11,7 @@ import {
 import { dubaiToday, fileResponse, parseData, saveRow, sqlRows, tableRows, unpack } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand } from '@/lib/project-records';
+import { dutyState } from '@/lib/training-links';
 import { listResolvedUsernames, resolveSystemUser } from '@/lib/user-auth';
 
 /*
@@ -59,7 +60,9 @@ export function lineManager(db: SqlJsDatabase, accounts: Account[], person: unkn
   const account = named || (employee && accounts.find(user => sameAs(user.email, employee.email)));
   const managerId = employee ? text(parseData(db.exec('SELECT data FROM hr_employee_profiles WHERE empId = ?', [text(employee.id)])[0]?.values[0]?.[0]).managerId) : '';
   const boss = employees.find(row => managerId && text(row.id) === managerId);
-  const found = accounts.find(user => boss ? sameAs(user.email, boss.email) : sameAs(user.username, account?.managerUsername));
+  // The login check leaves the manager out of an account, so it is read from the accounts register.
+  const above = account && (account.managerUsername || queryAll(db, 'erp_users').find(row => sameAs(row.username, account.username))?.managerUsername);
+  const found = accounts.find(user => boss ? sameAs(user.email, boss.email) : sameAs(user.username, above));
   return found && !sameAs(found.username, account?.username) ? found : undefined;
 }
 
@@ -312,7 +315,7 @@ export async function assetRead(req: NextRequest) {
       claims: tableRows(db, 'warranty_claims').map(slim), counts: tableRows(db, 'asset_stock_counts').map(slim), lines: tableRows(db, 'asset_stock_count_lines').map(slim), disposals: tableRows(db, 'asset_disposals').map(slim),
       schedules: tableRows(db, 'asset_report_schedules').map(slim), people: queryAll(db, 'employees').filter(row => text(row.name) && !/inactive/i.test(text(row.status))).map(row => ({ id: row.id, name: row.name, dept: row.dept })),
       comments: queryAll(db, 'asset_comments').map(slim),
-      vehicleLog: assetRecords(db, 'vehicle-log'), drivers: assetRecords(db, 'driver'), parts: assetRecords(db, 'part'), partMoves: assetRecords(db, 'part-move').slice(-1000), damages: assetRecords(db, 'damage'),
+      vehicleLog: assetRecords(db, 'vehicle-log'), drivers: assetRecords(db, 'driver').map((row): Row => { const course = dutyState(db, row.empId, 'Driving', dubaiToday()); return { ...row, course: course.course, courseUntil: course.until, courseState: course.state }; }), parts: assetRecords(db, 'part'), partMoves: assetRecords(db, 'part-move').slice(-1000), damages: assetRecords(db, 'damage'),
       // The import wrote thousands of lines, so only the newest are sent. The vehicle log has its own list.
       history: sqlRows(db, `SELECT entityId AS recordId, action, field, oldValue, newValue, actor, reason, createdAt AS date FROM asset_audit_log WHERE entity <> 'vehicle_log' AND action <> 'Vehicle log' ORDER BY createdAt DESC LIMIT 3000`).map(slim),
     };

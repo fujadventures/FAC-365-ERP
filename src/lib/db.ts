@@ -2838,9 +2838,22 @@ export function ensureTrainingSchema(db: SqlJsDatabase) {
     `CREATE TABLE IF NOT EXISTS training_settings (
       id TEXT PRIMARY KEY, key TEXT UNIQUE, value TEXT, updatedBy TEXT, updatedDate TEXT
     );`,
+    `CREATE TABLE IF NOT EXISTS training_records (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_training_records_kind ON training_records(kind);`,
+    `CREATE TABLE IF NOT EXISTS training_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_training_files_record ON training_files(recordId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] Training DDL failed:', e); }
+  }
+  // The V2 pages keep the fields these tables have no column for here.
+  for (const table of ['training_courses', 'training_batches', 'training_students', 'training_trainers', 'training_enrollments', 'training_attendance', 'training_assessment_results', 'training_certificates', 'training_materials', 'training_invoices', 'training_payments', 'training_expenses', 'training_budgets']) {
+    try { addColumnIfMissing(db, table, 'data', 'TEXT'); } catch { /* table not created yet */ }
   }
 }
 

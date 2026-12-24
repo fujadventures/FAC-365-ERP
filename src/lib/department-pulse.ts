@@ -34,7 +34,7 @@ export const PULSE_FEEDS:Feed[]=[
  {table:'destination_work_orders',module:'destination',label:'Site works',kind:'work',due:['scheduledEnd']},
  {table:'trails',module:'exploration',label:'Trails',kind:'register'},
  {table:'training_courses',module:'training',label:'Training courses',kind:'work',due:['endDate','registrationDeadline']},
- {table:'training_batches',module:'training',label:'Training batches',kind:'work',due:['endDate']},
+ {table:'training_batches',module:'training',label:'Training sessions',kind:'work',due:['endDate']},
  {table:'projects',module:'projects',label:'Projects',kind:'work',due:['endDate']},
  {table:'project_tasks',module:'projects',label:'Project tasks',kind:'task',due:['dueDate','endDate']},
  {table:'permits',module:'services',label:'Permit applications',kind:'work'},

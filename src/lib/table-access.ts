@@ -163,6 +163,8 @@ export const TRAINING_DATA_TABLES = [
   'training_invoices', 'training_payments', 'training_notifications', 'training_settings',
   'training_audit_log',
 ];
+/** Training registers change only through /api/training, which checks the seats, the attendance and the rights. */
+export const TRAINING_READ_ONLY = TRAINING_DATA_TABLES;
 
 /**
  * Assets operations registers (Phase 1). Dedicated `/api/assets/*` routes own

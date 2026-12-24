@@ -9,6 +9,7 @@ import {
 } from '@/lib/events-rules';
 import { alertPerson, eventFinances, eventRecords, liveEvents, nextEventNumber, saveEventFiles, saveEventRecord, SETTINGS_KEY, type EventCommand } from '@/lib/events-server';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack, type FieldRule } from '@/lib/marketing-server';
+import { safetyBlock } from '@/lib/training-links';
 import { clean, dateField, isActor, putRow, refuse, type CommandResult, type Row } from '@/lib/project-records';
 
 /*
@@ -266,7 +267,11 @@ const tasks: Handler = cmd => {
     const others = ofEvent(cmd, 'event_tasks', event.id);
     if (dependencies && !others.some(task => task.id === dependencies)) refuse('Choose a task of the same event.');
     if (dependencies && key && dependsInCircle(others, key, dependencies)) refuse('These two tasks would wait for each other.');
-    return { ...text, team: text.area, dueDate: dateField(body.dueDate, 'due date', !draft), dayTime: timeField(body.dayTime, 'time on the day'), dependencies };
+    const dueDate = dateField(body.dueDate, 'due date', !draft);
+    // Somebody whose first aid certificate has ended cannot do the safety work of an event.
+    const block = text.area === 'Safety' && text.assignee ? safetyBlock(db, text.assignee, dueDate || cmd.today) : '';
+    if (block) refuse(block, 409);
+    return { ...text, team: text.area, dueDate, dayTime: timeField(body.dayTime, 'time on the day'), dependencies };
   };
   if (action === 'create' || action === 'draft') {
     const event = openEvent(cmd);

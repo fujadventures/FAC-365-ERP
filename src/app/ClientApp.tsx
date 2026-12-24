@@ -59,6 +59,8 @@ import EventApprovals from '@/components/modules/events/ApprovalsV2';
 import EventRequests from '@/components/modules/events/RequestsV2';
 
 import Training from '@/components/modules/Training';
+import TrainingBudget from '@/components/modules/training/BudgetV2';
+import MyTraining from '@/components/modules/training/MyTraining';
 
 import Assets from '@/components/modules/Assets';
 import OfficialKpisPage, { officialKpisModule } from '@/components/modules/strategy/OfficialKpisPage';
@@ -318,7 +320,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','events-requests', ...(doors.length || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','my-training','events-requests', ...(doors.length || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -362,6 +364,8 @@ function ModuleContent({ module }: { module: string }) {
   if (activeModule === 'events-approvals' && !allowedIds.includes('events')) return <div className="module-content"><EventApprovals /></div>;
 
   if (activeModule === 'destination-approvals' && !allowedIds.includes('destination')) return <div className="module-content"><DestinationApprovals /></div>;
+
+  if (activeModule === 'training-budget' && !allowedIds.includes('training')) return <div className="module-content"><TrainingBudget /></div>;
 
   if (activeModule === 'events-requests' && !allowedIds.includes('events')) return <div className="module-content"><EventRequests /></div>;
 
@@ -471,7 +475,7 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'events-settings': return <EventManagement />;
 
-    case 'training': return <Training />;
+    case 'training': case 'training-budget': return <Training />;
 
     case 'assets': return <Assets />;
 
@@ -588,6 +592,8 @@ function ModuleContent({ module }: { module: string }) {
     case 'my-work-reports': return <ReportScopeGuard section="Work Reports"><MyWorkReports /></ReportScopeGuard>;
 
     case 'my-job': return <MyJobPage />;
+
+    case 'my-training': return <div className="module-content"><MyTraining /></div>;
 
     case 'reports': return <ReportScopeGuard section="Reports"><ReportsPanel /></ReportScopeGuard>;
 

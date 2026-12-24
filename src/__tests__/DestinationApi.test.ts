@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/destination/pages/route';
 import { POST } from '@/app/api/destination/[area]/route';
 import { departmentApiDenial } from '@/lib/access-policy';
-import { ensureDestinationSchema, queryAll, queryById } from '@/lib/db';
+import { ensureDestinationSchema, ensureTrainingSchema, queryAll, queryById } from '@/lib/db';
 import { budgetLines, canAppeal, checkpointsOf, closedDays, inspectionStage, itemStage, limitsOf, maskId, missedCheckIn, overtimeOf, patrolCover, rangerStage, repeatPlaces, safeCapacity, scoreOf, SETTINGS, shiftSpan, siteStage, slotsOf, type Rec } from '@/lib/destination-rules';
 import { saveDestRecord, syncStages } from '@/lib/destination-server';
 import { saveRow, tableRows } from '@/lib/marketing-server';
@@ -196,6 +196,15 @@ describe('sites and visitors', () => {
 
 describe('rangers', () => {
   const plan = (more: Body = {}): Body => ({ action: 'shift', rangerId: 'E1', destId: 'S1', date: inDays(1), from: '06:00', to: '14:00', ...more });
+  it('plans no shift after the first aid certificate in Training has ended', async () => {
+    ensureTrainingSchema(db());
+    const aid = (id: string, expiryDate: string) => saveRow(db(), 'training_certificates', id, { number: id, studentId: 'E1', courseId: 'C1', courseName: 'First aid', duty: 'First aid', issueDate: '2024-01-01', expiryDate, status: 'Valid' });
+    aid('OLD', inDays(3));
+    await refused('rangers', plan({ date: inDays(5) }), 409, /First aid certificate of Rana Ranger ends on/);
+    await ok('rangers', plan({ date: inDays(2) }));
+    aid('NEW', inDays(300));
+    await ok('rangers', plan({ date: inDays(5) }));
+  });
   it('plans a shift for a person of the Rangers department without a clash', async () => {
     await refused('rangers', plan(), 403, /Only a supervisor/, 'rana');
     await refused('rangers', plan({ rangerId: 'E3' }), 400, /Choose the ranger/, 'sup');

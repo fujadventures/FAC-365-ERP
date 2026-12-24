@@ -28,4 +28,10 @@ export async function register() {
   } catch (err) {
     console.error('[assets] failed to start the daily checks:', err);
   }
+  try {
+    const { startTrainingJobs } = await import('@/lib/training-jobs');
+    startTrainingJobs();
+  } catch (err) {
+    console.error('[training] failed to start the daily checks:', err);
+  }
 }

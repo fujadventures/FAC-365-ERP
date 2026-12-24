@@ -13,6 +13,8 @@ import { num } from '@/lib/marketing-rules';
 import { eventRecords } from '@/lib/events-server';
 import { DESTINATION_SEATS, destRecords } from '@/lib/destination-server';
 import { FINANCE, HEAD, SUPERVISOR, WAITING } from '@/lib/destination-rules';
+import { TRAINING_SEATS, trainingRecords } from '@/lib/training-server';
+import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LINE, MAIN as TRAINING_MAIN } from '@/lib/training-rules';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
 import type { Project } from '@/types';
 import { departmentApiDenial, hasOrganizationAccess, inDepartment, isMarketingManager, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
@@ -196,6 +198,24 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
     item.preparedByMe = [record.createdBy, record.askedBy, record.empName].some(who => who && [actor.username, actor.name].some(me => normalizeAccess(me) === normalizeAccess(who)));
     items.push(item);
   }
+
+  /* Training: a request waits for the person's own manager, then for Training; costs and transfers wait on a seat. */
+  const same = (who: unknown) => !!who && [actor.username, actor.name].some(me => normalizeAccess(me) === normalizeAccess(who));
+  const trainingItem = (kind: string, record: Record<string, unknown>, href: string, seat: string, title: string, amount?: number, owners: unknown[] = [record.createdBy]) => {
+    const item = row('Training', kind, record, href, { title: short(title), amount, status: `Awaiting ${seat}`, by: short(owners.find(Boolean)), at: short(record.waitingSince || record.createdDate || record.createdAt) });
+    item.preparedByMe = owners.some(same);
+    items.push(item);
+  };
+  const trainingSeat = (seat: string) => !!TRAINING_SEATS[seat]?.(actor);
+  for (const e of tableRows(db, 'training_enrollments')) {
+    if (!['Requested', 'Manager approved'].includes(String(e.status))) continue;
+    const line = e.waitingFor === TRAINING_LINE;
+    if (line ? normalizeAccess(e.managerUser) !== normalizeAccess(actor.username) : e.waitingFor !== TRAINING_HEAD || !trainingSeat(TRAINING_HEAD)) continue;
+    trainingItem('Enrolment', e, line ? '/my-training' : '/training/enrollments', String(e.waitingFor), `${e.studentName}: ${e.courseName}`, undefined, [e.studentName, e.createdBy]);
+  }
+  if (trainingSeat(TRAINING_HEAD)) for (const cost of tableRows(db, 'training_expenses')) if (cost.status === 'Pending') trainingItem('Cost', cost, '/training/budget', TRAINING_HEAD, String(cost.description), num(cost.amount));
+  if ([TRAINING_HEAD, TRAINING_FINANCE, TRAINING_MAIN].some(trainingSeat)) for (const move of trainingRecords(db, 'transfer')) if (move.status === WAITING && trainingSeat(String(move.waitingFor))) trainingItem('Budget transfer', move, '/training/budget', String(move.waitingFor), `${move.from} to ${move.to}`, num(move.amount));
+  if ([TRAINING_HEAD, TRAINING_FINANCE].some(trainingSeat)) for (const back of trainingRecords(db, 'refund')) if (back.status === WAITING && trainingSeat(String(back.waitingFor))) trainingItem('Refund', back, '/training/budget', String(back.waitingFor), `${back.who}: ${back.courseName}`, num(back.amount));
 
   /* Event money: the ceiling awaits the General Manager, advances move through
      Finance then the General Manager, and invoices wait on a verifier. */

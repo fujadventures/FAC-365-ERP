@@ -36,6 +36,7 @@ const COMPONENT_MAP: Record<string, string> = {
   'work-report': 'WorkReport',
   'my-work-reports': 'MyWorkReports',
   'my-job': 'MyJobPage',
+  'my-training': 'MyTraining',
   'my-budget': 'BudgetPage',
   'approvals-inbox': 'ApprovalInbox',
   planner: 'My Tasks & Daily Work',

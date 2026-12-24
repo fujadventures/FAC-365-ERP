@@ -15,6 +15,8 @@ const PUBLIC_ALLOWLIST = new Set([
   'src/app/api/auth/refresh/route.ts',
   'src/app/api/auth/token/route.ts',
   'src/app/api/health/route.ts',
+  // Training: a certificate's QR check answers only for a random 24-character code.
+  'src/app/api/training/verify/route.ts',
 ]);
 
 function walk(dir: string): string[] {
@@ -37,8 +39,8 @@ describe('API auth coverage', () => {
     for (const rel of routes) {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-      // The Projects, Marketing, Events, Destinations and Assets registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
+      // The Projects, Marketing, Events, Destinations, Assets and Training registers log in through these helpers (checked below).
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }
@@ -68,6 +70,12 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/destination-server.ts'), 'utf8');
     expect(src).toMatch(/function destinationRead\([^\n]*\n\s*return projectRead\(req,/);
     expect(src).toMatch(/function destinationCommand\((?:[^\n]*\n){6,7}\s*const response = await projectCommand\(req,/);
+  });
+
+  it('the Training helpers go through the Projects ones', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/training-server.ts'), 'utf8');
+    expect(src).toMatch(/function trainingRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function trainingCommand\((?:[^\n]*\n){3}\s*const response = await projectCommand\(req,/);
   });
 
   it('the Assets helpers log in before doing anything', () => {

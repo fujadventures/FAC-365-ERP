@@ -128,7 +128,7 @@ export interface PageConfig<T> {
   /** Status pill tones for the real status strings. */
   statusTone?: Record<string, Tone>;
   /** Approval stages shown in the drawer. */
-  flow?: string[];
+  flow?: string[] | ((row: T) => string[]);
   actions?: RowAction<T>[];
   history?: (row: T) => { title: string; meta: string }[];
   documents?: (row: T) => { name: string; meta: string; href?: string }[];

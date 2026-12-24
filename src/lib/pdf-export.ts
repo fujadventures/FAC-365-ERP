@@ -21,7 +21,7 @@ const toBase64 = (buffer: ArrayBuffer) => {
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
 };
-function loadFonts(): Promise<{ regular: string; bold: string } | null> {
+export function loadFonts(): Promise<{ regular: string; bold: string } | null> {
   if (fontCache) return fontCache;
   fontCache = (async () => {
     try {
@@ -36,7 +36,7 @@ function loadFonts(): Promise<{ regular: string; bold: string } | null> {
   return fontCache;
 }
 let logoCache: Promise<string | null> | null = null;
-function loadLogo(): Promise<string | null> {
+export function loadLogo(): Promise<string | null> {
   if (logoCache) return logoCache;
   logoCache = (async () => {
     try {

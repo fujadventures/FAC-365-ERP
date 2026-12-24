@@ -10,7 +10,7 @@ import { leaversOf, returnBlock } from '@/lib/asset-holders';
 import { assetStage, completeness, coverFor, custodyId, custodyOf, expiryStage, jobLate, NOT_CHECKED, planAssets, safetyWarnings, healthParts, healthScore, itemsOf, itemsOut, plusDays, quarantineReason, REPORTS, reportTable, retireDate, SAFETY, type Row } from '@/lib/asset-rules';
 import { approvalRows, assetDoors, assetRecords, assetRows, coverRows, findAsset, isAssetsStaff, jobRows, type Account, type AssetCommand } from '@/lib/asset-server';
 import { departmentApiDenial } from '@/lib/access-policy';
-import { ensureAssetWorkflowSchema, queryAll, queryById } from '@/lib/db';
+import { ensureAssetWorkflowSchema, ensureTrainingSchema, queryAll, queryById } from '@/lib/db';
 import { saveRow, tableRows } from '@/lib/marketing-server';
 import { putRow } from '@/lib/project-records';
 import { ASSET_READ_ONLY } from '@/lib/table-access';
@@ -71,6 +71,14 @@ describe('who may do what', () => {
     expect(isAssetsStaff(db, who.sara)).toBe(true);
     expect(isAssetsStaff(db, who.title)).toBe(true);
     expect(isAssetsStaff(db, who.omar)).toBe(false);
+  });
+  it('finds the line manager in the accounts register when the login leaves it out', () => {
+    db.run('CREATE TABLE IF NOT EXISTS erp_users (username TEXT PRIMARY KEY, managerUsername TEXT)');
+    db.run("INSERT INTO erp_users (username, managerUsername) VALUES ('omar', 'lead')");
+    const { managerUsername: _left, ...omar } = who.omar;
+    const cmd = { ...command('sara', 'save', { tripName: 'Ridge hike', assetIds: ['A1'], requiredDate: '2026-12-24', returnDate: '2026-12-26', empName: 'Omar Guide' }), accounts: [who.sara, who.head, omar, who.lead] };
+    const { id } = ASSET_HANDLERS.requests(cmd).body as { id: string };
+    expect(approvalOf(id)).toMatchObject({ stage: 'Supervisor', currentApprover: 'lead' });
   });
   it('opens the approvals to a line manager only when something waited for them', async () => {
     expect(await assetDoors(db, who.title)).toEqual(['assets']);
@@ -536,6 +544,15 @@ describe('vehicle log', () => {
     expect(() => out({ assetId: 'A1' })).toThrow(/Only a vehicle/);
     run('vehicles', 'sara', 'licence', { driver: 'E3', until: '2027-01-10' });
     expect(out({ licenceUntil: '' })).toBeTruthy();
+  });
+  it('refuses a driver whose driving certificate in Training has ended', () => {
+    van();
+    ensureTrainingSchema(db);
+    const course = (id: string, expiryDate: string) => saveRow(db, 'training_certificates', id, { number: id, studentId: 'E3', courseId: 'C1', courseName: 'Off-road driving', duty: 'Driving', expiryDate, status: 'Valid' });
+    course('OLD', '2026-01-01');
+    expect(() => out()).toThrow(/Off-road driving certificate of Omar Guide ended/);
+    course('NEW', '2028-01-01');
+    expect(out()).toBeTruthy();
   });
   it('refuses a vehicle that is broken or booked, and blocks issue and disposal while it is out', () => {
     van({ status: 'Under repair' });

@@ -9,6 +9,7 @@ import {
 import { alertPeople, alertSeat, DEPARTMENT, destRecords, financeBudget, hasDestFiles, headSeat, linesNow, liveSites, nearestShift, nextDestNumber, orderRows, rangerRows, saveDestFiles, saveDestRecord, seatHolders, SETTINGS_KEY, workRows, type DestinationCommand } from '@/lib/destination-server';
 import { purchaseCodec } from '@/lib/finance-datasets';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack, type FieldRule } from '@/lib/marketing-server';
+import { safetyBlock } from '@/lib/training-links';
 import { clean, dateField, isActor, putRow, refuse, type CommandResult, type Row } from '@/lib/project-records';
 import type { PurchaseRequest } from '@/types';
 
@@ -293,6 +294,8 @@ const rangers: Handler = cmd => {
     const clash = others.find(item => { const other = shiftSpan(item); return other.from < span.to && span.from < other.to; });
     if (clash) refuse(`${person.name} already has a shift at ${clash.destName}, ${clash.startTime} to ${clash.endTime}.`, 409);
     if (person.onLeave && plan.scheduledDate === cmd.today) refuse(`${person.name} is on leave today.`, 409);
+    const block = safetyBlock(db, person.id, plan.scheduledDate);
+    if (block) refuse(block, 409);
     const key = newId('DSH');
     saveRow(db, 'destination_assignments', key, { ...face(site), rangerId: person.id, rangerName: person.name, type: 'Patrol', ...plan, route: text.route || ROUTES[0], radio: text.radio || person.radio || '', status: 'Planned', ...stamped(cmd) });
     rangerCard(cmd, person);
@@ -303,7 +306,7 @@ const rangers: Handler = cmd => {
   if (action === 'card') {
     mustSupervise(cmd, 'change a ranger card');
     const person = people.find(item => item.id === idOf(cmd)) || refuse('Ranger not found.', 404);
-    rangerCard(cmd, person, { certificationExpiry: dateField(body.certificationExpiry, 'first aid expiry date'), radio: clean(body.radio, 40), phone: clean(body.phone, 40) });
+    rangerCard(cmd, person, { ...(person.certificateFrom ? {} : { certificationExpiry: dateField(body.certificationExpiry, 'first aid expiry date') }), radio: clean(body.radio, 40), phone: clean(body.phone, 40) });
     return done(String(person.id), `Ranger card: ${person.name}`, SHIFTS);
   }
   if (action === 'message') {

@@ -102,14 +102,14 @@ export default function RangersV2() {
           hint: v => {
             const person = data.rangers.find(p => p.name === v.ranger);
             const marks = v.site ? checkpointsOf(siteOf(sites.id(v.site)), v.route || ROUTES[0]).length : -1;
-            const parts = [noStaff, person && iso(person.certificationExpiry) && iso(person.certificationExpiry) < (v.date || today) ? `The first aid certificate of ${v.ranger} has expired.` : '', marks === 0 ? 'This route has no checkpoints yet. Add them with Edit on the Sites page.' : marks > 0 ? `${plural(marks, 'checkpoint')} on this route.` : ''].filter(Boolean);
+            const parts = [noStaff, person && iso(person.certificationExpiry) && iso(person.certificationExpiry) < (v.date || today) ? person.certificateFrom ? `The first aid certificate of ${v.ranger} ends before this shift. Renew it in Training first.` : `The first aid certificate of ${v.ranger} has expired.` : '', marks === 0 ? 'This route has no checkpoints yet. Add them with Edit on the Sites page.' : marks > 0 ? `${plural(marks, 'checkpoint')} on this route.` : ''].filter(Boolean);
             return parts.length ? <p className="fnote">{parts.join(' ')}</p> : null;
           },
           onValue: (name, v): Values => name === 'ranger' ? { radio: text(data.rangers.find(p => p.name === v.ranger)?.radio) } : {},
           onSubmit: v => save('rangers', { ...v, action: 'shift', rangerId: data.rangers.find(p => p.name === v.ranger)?.id, destId: sites.id(v.site) }, 'Shift saved'),
         },
       } : {}),
-      edit: { title: 'Ranger card', submit: 'Save card', sections: [{ legend: 'Card', fields: [{ name: 'certificationExpiry', label: 'First aid certificate valid until', kind: 'date' }, { name: 'radio', label: 'Radio' }, { name: 'phone', label: 'Phone' }] }], values: r => ({ certificationExpiry: expiry(r), radio: text(r.person.radio), phone: text(r.person.phone) }), onSave: (r, v) => save('rangers', { action: 'card', id: r.id, ...v }, 'Ranger card saved') },
+      edit: { title: 'Ranger card', submit: 'Save card', sections: [{ legend: 'Card', fields: [{ name: 'certificationExpiry', label: 'First aid certificate valid until (Training decides once it has the certificate)', kind: 'date' }, { name: 'radio', label: 'Radio' }, { name: 'phone', label: 'Phone' }] }], values: r => ({ certificationExpiry: expiry(r), radio: text(r.person.radio), phone: text(r.person.phone) }), onSave: (r, v) => save('rangers', { action: 'card', id: r.id, ...v }, 'Ranger card saved') },
       canEdit: () => supervisor,
       actions: [
         { label: 'Check in', tone: 'primary', show: r => mine(r) && r.shift?.status === 'Planned' && now >= shiftSpan(r.shift).from - 3600000 && now < shiftSpan(r.shift).to, run: act('checkin', 'Checked in') },

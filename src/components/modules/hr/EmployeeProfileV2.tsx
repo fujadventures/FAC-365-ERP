@@ -363,7 +363,7 @@ function Page({ data, id, people, reload, onOpen, onBack, onSaved, onForm }: Pro
       <Table heads={['Course', 'Provider', 'Completed', 'Hours', 'Certificate', 'Valid until', 'Status', ...(can.manage ? [''] : [])]} numeric={[3]} rows={courses.map(row => {
         const until = text(row.expiresOn);
         const state = !until ? 'Completed' : until < today ? 'Expired' : (Date.parse(until) - Date.parse(today)) / 86400000 <= 60 ? 'Expiring' : 'Valid';
-        return { key: text(row.id), cells: [text(row.name), text(row.provider), dayText(row.completedOn), text(row.hours), text(row.certificateNo), date(until), <Status key="s" value={state} />, ...(can.manage ? [<Add key="x" icon="trash" label="Remove" run={() => ask(dropCourse(row))} />] : [])] };
+        return { key: text(row.id), cells: [text(row.name), text(row.provider), dayText(row.completedOn), text(row.hours), text(row.certificateNo), date(until), <Status key="s" value={state} />, ...(can.manage ? [row.source === 'Training' ? <span key="x">From Training</span> : <Add key="x" icon="trash" label="Remove" run={() => ask(dropCourse(row))} />] : [])] };
       })} />
     </Card></section>,
     Payroll: () => <section className="ep-g">

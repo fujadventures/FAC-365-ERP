@@ -24,6 +24,7 @@ The 10 inner pages of Assets in the approved design template. Live on 3404 since
 - Pages read `/api/assets/pages` and change records only through `/api/assets/command/<area>`. The older routes stay readable and refuse writes.
 - Assets staff: the Assets departments, an employee whose job title says asset, or organization access.
 - Nobody approves their own request, except the Super Admin.
+- A request goes to the line manager first when the account has one. Until 2026-12-23 that manager was never read, so requests went straight to the Assets manager (fixed with Training, not live yet).
 - Life-safety gear in quarantine cannot be issued until an inspection passes.
 - MTBF counts only assets that failed in the last year.
 - The daily check runs inside the server. No PC task is registered.

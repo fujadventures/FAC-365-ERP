@@ -10,6 +10,8 @@ import { financePurchaseInvoicePrefix } from '@/lib/finance-purchase-posting';
 import { dubaiToday, fileResponse, financeSeat, parseData, saveRow, sqlRows, tableRows } from '@/lib/marketing-server';
 import { addNotification } from '@/lib/notification-store';
 import { checkedFiles, nextRef, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
+import { approvedLeave } from '@/lib/leave-days';
+import { dutyState } from '@/lib/training-links';
 import { listResolvedUsernames, resolveSystemUser } from '@/lib/user-auth';
 
 /*
@@ -65,18 +67,16 @@ export const liveSites = (db: SqlJsDatabase) => tableRows(db, 'destinations').fi
 
 /* ── Rangers ───────────────────────────────────────────────────────────── */
 
-const onLeaveNow = (db: SqlJsDatabase, person: Row, today: string) => queryAll(db, 'leave_requests').some(row => {
-  if (row.status !== 'Approved' || !(row.empId === person.id || normalizeAccess(row.empName) === normalizeAccess(person.name))) return false;
-  const from = String(row.from || row.startDate || '').slice(0, 10);
-  return !!from && from <= today && today <= (String(row.to || row.endDate || '').slice(0, 10) || from);
-});
+const onLeaveNow = (db: SqlJsDatabase, person: Row, today: string) => approvedLeave(db, person, today, today).length > 0;
 
 /** The active employees of the Rangers department, with their radio and certificate on top. HR stays the owner of the person. */
 export function rangerRows(db: SqlJsDatabase, today: string): Row[] {
   const cards = tableRows(db, 'destination_rangers');
   return queryAll(db, 'employees').filter(row => normalizeAccess(row.dept) === 'rangers' && normalizeAccess(row.status || 'active') === 'active' && row.name).map((person): Row => {
     const card = cards.find(row => row.empId === person.id) || {};
-    return { rangerNo: '', radio: '', certificationExpiry: '', ...card, id: person.id, empId: person.id, name: person.name, phone: card.phone || person.phone || '', onLeave: onLeaveNow(db, person, today) };
+    // A certificate in Training is the proof; the date typed on the card counts only until there is one.
+    const aid = dutyState(db, person.id, 'First aid', today);
+    return { rangerNo: '', radio: '', certificationExpiry: '', ...card, ...(aid.state === 'none' ? {} : { certificationExpiry: aid.until, certificateFrom: 'Training' }), id: person.id, empId: person.id, name: person.name, phone: card.phone || person.phone || '', onLeave: onLeaveNow(db, person, today) };
   });
 }
 
