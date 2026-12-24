@@ -15,7 +15,7 @@ import { HR_VIEWS, HR_VIEW_GROUPS, hrViewHref, type HrView } from '@/data/hr-nav
 import { SERVICE_VIEWS, serviceViewHref } from '@/data/services-navigation';
 import { PROJECT_SIDEBAR_VIEWS, projectSidebarSection } from '@/data/project-navigation';
 import { EXPLORATION_SIDEBAR_VIEWS, explorationSidebarSection } from '@/data/exploration-navigation';
-import { STRATEGY_HOME_ITEMS, STRATEGY_NAV_GROUPS, STRATEGY_ICONS, strategyViewHref, type StrategyNavItem } from '@/data/strategy-navigation';
+import { STRATEGY_SIDEBAR_VIEWS, strategySidebarSection } from '@/data/strategy-navigation';
 import { EVENT_SIDEBAR_VIEWS, eventSidebarSection } from '@/data/event-workspace-navigation';
 import { DESTINATION_SIDEBAR_VIEWS, destinationSidebarSection } from '@/data/destination-navigation';
 import { IT_SIDEBAR_VIEWS } from '@/components/modules/it/shared';
@@ -201,15 +201,6 @@ const hrScreen = (view: HrView): SidebarLink => {
   return { id: 'hr-' + view, label: meta.label, icon: meta.icon, href: hrViewHref(view), children: [] };
 };
 
-/** Strategy screens can nest (KPIs → its sub-screens), so the builder recurses. */
-const strategyScreen = (item: StrategyNavItem): SidebarLink => ({
-  id: 'strategy-' + item.id,
-  label: item.label,
-  icon: STRATEGY_ICONS[item.id] ?? '',
-  href: strategyViewHref(item.id),
-  children: (item.children ?? []).map(strategyScreen),
-});
-
 /** The approved Finance design's order: 14 pages under the dashboard. */
 const financeMenuOrder = new Map<string, number>([
   'approvals', 'finreq', 'procurement', 'payables', 'suppliers', 'receivables', 'banking',
@@ -264,17 +255,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   })),
   events: departmentPages('events', EVENT_SIDEBAR_VIEWS),
   destination: departmentPages('destination', DESTINATION_SIDEBAR_VIEWS),
-  strategy: [
-    ...STRATEGY_HOME_ITEMS.map(strategyScreen),
-    ...STRATEGY_NAV_GROUPS.map(group => ({
-      id: 'strategy-group-' + group.id,
-      label: group.label,
-      icon: '',
-      href: '',
-      groupIcon: group.icon,
-      children: group.items.map(strategyScreen),
-    })),
-  ],
+  strategy: departmentPages('strategy', STRATEGY_SIDEBAR_VIEWS),
   exploration: departmentPages('exploration', EXPLORATION_SIDEBAR_VIEWS),
   projects: departmentPages('projects', PROJECT_SIDEBAR_VIEWS),
   training: departmentPages('training', TRAINING_SIDEBAR_VIEWS),
@@ -307,7 +288,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
   { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-training', 'assets-fault'] },
-  { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', 'kpi', 'reports', 'my-budget', 'budget-management'] },
+  { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'kpi', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
   { id: 'finance-tools', label: 'Finance Tools', icon: 'financial', ids: ['procurement', 'accounting', 'lpo-system', 'vat', 'payroll', 'crm', 'projects-budget', 'marketing-approvals', 'events-approvals', 'destination-approvals', 'training-budget', 'exploration-approvals', 'assets-approvals'] },
@@ -451,6 +432,8 @@ export function Sidebar() {
   if (!visible('assets') && titleDoors.includes('assets-approvals')) toolLinks.push({ id: 'assets-approvals', label: 'Asset Approvals', href: '/assets/approvals', icon: '', children: [] });
   if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
   if (!visible('exploration') && visible('exploration-approvals')) toolLinks.push({ id: 'exploration-approvals', label: 'Exploration Approvals', href: '/exploration/approvals', icon: '', moduleId: 'exploration-approvals', children: [] });
+  // A KPI, goal, initiative, risk or process owner opens just the Strategy pages that hold theirs.
+  if (!visible('strategy')) for (const page of STRATEGY_SIDEBAR_VIEWS) if (titleDoors.includes('strategy-' + page.id)) toolLinks.push({ id: 'strategy-' + page.id, label: page.label, href: '/strategy/' + page.id, icon: page.icon, children: [] });
   if (!visible('training') && visible('training-budget')) toolLinks.push({ id: 'training-budget', label: 'Training Budget', href: '/training/budget', icon: '', moduleId: 'training-budget', children: [] });
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
@@ -475,7 +458,7 @@ export function Sidebar() {
   const departmentDashboardLabel = currentDepartment?.id === 'hr' ? 'Human Resources'
     : currentDepartment?.id === 'services' ? 'Dashboard'
     : currentDepartment?.id === 'events' ? 'Events Dashboard'
-    : currentDepartment?.id === 'strategy' ? 'Manager Dashboard'
+    : currentDepartment?.id === 'strategy' ? 'Dashboard'
     : currentDepartment ? currentDepartment.label + ' Dashboard' : '';
   const departmentLinksInPanel = currentDepartment ? flatten(currentDepartment.children)
     .filter(link => link.id !== currentDepartment.id + '-dashboard') : [];
@@ -484,23 +467,13 @@ export function Sidebar() {
       (financeMenuOrder.get(a.id) ?? financeMenuOrder.size) - (financeMenuOrder.get(b.id) ?? financeMenuOrder.size));
   }
   const panelLinks=unique(currentDepartment
-    ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),...(currentDepartment.id==='strategy'?[]:[{...currentDepartment,label:departmentDashboardLabel,children:[]}]),...departmentLinksInPanel]
+    ? [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]),{...currentDepartment,label:departmentDashboardLabel,children:[]},...departmentLinksInPanel]
     : chosenTool?flatten(chosenTool.children):selected==='departments'?departments.map(d=>({...d,children:[]})):selected==='tools'?flatten(otherTools):[...(home?[toLink(home)]:[]),...departments.map(d=>({...d,children:[]}))]);
   /* Each department's official KPIs (from the approved role cards) are a page
      of its menu; the Director's are under Home for organisation users. */
   const officialKpiLink=(moduleId:string,href:string):SidebarLink=>({id:moduleId+'-official-kpis',label:'Official KPIs',href,icon:OFFICIAL_KPI_ICON,children:[]});
   if(currentDepartment&&departmentForModule(currentDepartment.id))panelLinks.push(officialKpiLink(currentDepartment.id,modulePath(currentDepartment.id as ModuleId)+'/official-kpis'));
   else if(selected==='home'&&currentUser&&hasOrganizationAccess(currentUser))panelLinks.push(officialKpiLink('dashboard','/official-kpis'));
-  /** Strategy is read as sections (analysis → execution → measurement → review), like SMS Advanced. */
-  const strategyPanelSections = currentDepartment?.id === 'strategy' && !menuQuery.trim()
-    ? [
-        { title: '', links: [...(staffHomeDepartment&&home?[{...toLink(home),label:lang==='ar'?'الرئيسية':'Home'}]:[]), ...currentDepartment.children.filter(link => !link.groupIcon)] },
-        ...currentDepartment.children.filter(link => link.groupIcon).map(group => ({
-          title: group.label,
-          links: flatten(group.children),
-        })),
-      ]
-    : null;
   const shown = panelLinks.filter(link =>
     (link.id !== 'projects-workflow' || currentUser?.role === 'Super Admin') &&
     (!IT_SIDEBAR_VIEWS.some(v => v.staffOnly && link.id === 'it-' + v.id) || isItStaff(currentUser)) &&
@@ -536,9 +509,11 @@ export function Sidebar() {
   const destinationActive = destinationSection === 'dashboard' ? 'destination' : 'destination-' + destinationSection;
   const trainingSection = pathname.split('/')[1] === 'training' ? trainingSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
   const trainingActive = trainingSection === 'dashboard' ? 'training' : 'training-' + trainingSection;
+  const strategySection = pathname.split('/')[1] === 'strategy' ? strategySidebarSection(pathname.split('/')[2] || 'dashboard') : null;
+  const strategyActive = strategySection === 'dashboard' ? 'strategy' : 'strategy-' + strategySection;
   const explorationSection = pathname.split('/')[1] === 'exploration' ? explorationSidebarSection(pathname.split('/')[2] || 'dashboard') : null;
   const explorationActive = explorationSection === 'dashboard' ? 'exploration' : 'exploration-' + explorationSection;
-  const active = explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
+  const active = strategySection && panelLinks.some(link => link.id === strategyActive) ? strategyActive : explorationSection && panelLinks.some(link => link.id === explorationActive) ? explorationActive : trainingSection && panelLinks.some(link => link.id === trainingActive) ? trainingActive : destinationSection && panelLinks.some(link => link.id === destinationActive) ? destinationActive : projectSection && panelLinks.some(link => link.id === projectActive) ? projectActive : itSection && panelLinks.some(link => link.id === itActive) ? itActive : eventSection && panelLinks.some(link => link.id === eventActive) ? eventActive : panelLinks.filter(link=>hrefMatches(link.href,pathname)).sort((a,b)=>(b.href.length+(b.href.includes('?')?1000:0))-(a.href.length+(a.href.includes('?')?1000:0)))[0]?.id;
   const activeLink = panelLinks.find(link => link.id === active);
   const autoSegment: PageSegment = activeLink && !pinnedLink(activeLink) ? pageSegment(activeLink.label, activeLink.href) : 'work';
   const segmentKey = selected + '|' + pathname;
@@ -604,19 +579,12 @@ export function Sidebar() {
           <section className="sand-card sand-pages-card">
             {switchOn && <SegmentSwitch segments={segments} value={segment} counts={segmentCounts} onChange={seg=>setSegmentPick({key:segmentKey,seg})}/>}
             <label className="rail-search sand-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Search workspace menu" placeholder="Find a page…" value={menuQuery} onChange={e=>setMenuQuery(e.target.value)}/><small className="pearl-count">{shown.length} {shown.length===1?'page':'pages'}</small></label>
-            <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'} data-all-hrefs={panelLinks.map(l=>l.href).join('\n')}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{strategyPanelSections
-          ? strategyPanelSections.map(section => (
-            <div key={section.title || 'strategy-home'}>
-              {section.title && section.links.some(inView) && <div className="rail-context-section">{section.title}</div>}
-              {section.links.filter(inView).map(drawLink)}
-            </div>
-          ))
-          : <>{marketingPageLinks.filter(inView).map(drawLink)}{marketingEventLinks.some(inView) && (
+            <nav ref={menuRef} className="rail-context-pages sidebar-module-children sand-pages" aria-label={heading+' menu'} data-all-hrefs={panelLinks.map(l=>l.href).join('\n')}>{(selected==='tools'||chosenTool)&&!menuQuery.trim()&&toolGroups.length>0&&<div className="sand-tool-groups">{toolGroups.map(g=><button key={g.id} type="button" className={'sand-tool-group'+(selected===g.id?' active':'')} aria-label={g.label} onClick={()=>choose(g.id)}>{g.label}</button>)}</div>}{marketingPageLinks.filter(inView).map(drawLink)}{marketingEventLinks.some(inView) && (
           <details className="rail-event-group" open={hrefMatches('/events', pathname) || Boolean(menuQuery.trim())}>
             <summary className="rail-context-section">Event Management</summary>
             {marketingEventLinks.filter(inView).map(drawLink)}
           </details>
-        )}</>}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}</nav>
+        )}{!shown.length&&<p className="rail-empty">{panelLinks.length?'No matching pages.':'No modules available'}</p>}</nav>
           </section>
         </div>}
       </aside>

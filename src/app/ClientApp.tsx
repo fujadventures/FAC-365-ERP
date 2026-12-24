@@ -321,7 +321,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -356,6 +356,8 @@ function ModuleContent({ module }: { module: string }) {
   if (onFaultPage()) return <div className="module-content"><ScanCard code={new URLSearchParams(window.location.search).get('tag') || ''} /></div>;
   // A line manager decides an equipment request without owning the Assets workspace.
   if (activeModule === 'assets' && !allowedIds.includes('assets') && doors.includes('assets-approvals')) return <div className="module-content"><AssetApprovals /></div>;
+  if (activeModule === 'strategy' && !allowedIds.includes('strategy') && doors.some(id => id.startsWith('strategy-'))) return <StrategyPlatform doors={doors} />;
+
   if (!allowedIds.includes(activeModule)) return mgrDash;
 
   if (activeModule === 'projects-budget' && !allowedIds.includes('projects')) return <><ProjectFinancePanel standalone /><AssignedProjectApprovals embedded /></>;

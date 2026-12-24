@@ -40,4 +40,10 @@ export async function register() {
   } catch (err) {
     console.error('[exploration] failed to start the field watch:', err);
   }
+  try {
+    const { startStrategyJobs } = await import('@/lib/strategy-jobs');
+    startStrategyJobs();
+  } catch (err) {
+    console.error('[strategy] failed to start the daily run:', err);
+  }
 }

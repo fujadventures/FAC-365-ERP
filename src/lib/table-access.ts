@@ -199,6 +199,9 @@ export const EXPLORATION_DATA_TABLES = [
 /** Exploration registers change only through /api/exploration, which checks the seats, the safety rules and who may see a find's place. */
 export const EXPLORATION_READ_ONLY = EXPLORATION_DATA_TABLES;
 
+/** Strategy registers change only through /api/strategy, which checks the seats, the evidence and who signs what. */
+export const STRATEGY_READ_ONLY = ['strategy_goals', 'strategy_initiatives', 'strategy_kpis', 'biz_processes', 'improvements', 'risks', 'innovations', 'op_plans'];
+
 /** Customer Experience pipeline. */
 export const CRM_DATA_TABLES = ['crm_leads', 'crm_opportunities', 'crm_quotes', 'customers', 'customer_invoices'];
 

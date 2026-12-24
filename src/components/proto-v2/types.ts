@@ -156,8 +156,8 @@ export interface PageConfig<T> {
   stageOf?: (row: T) => string;
   /** Several `rnote` lines (the design can show more than one). Shown after `note`. */
   notes?: { text: ReactNode; tone?: Tone }[];
-  /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in; one with `form` opens that form instead. */
-  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => unknown; disabledReason?: string; preset?: Record<string, string>; form?: PageForm }[];
+  /** Extra toolbar buttons from the design, before the main button. A button with `disabledReason` is shown disabled with that reason as its tooltip. A button with `preset` opens the new-record form with those values filled in; one with `form` opens that form instead; one with `view` shows the list that way, one with `tab` opens that tab. */
+  extraButtons?: { label: string; icon?: IconName; run?: (ctx: { query: string; tab: string }) => unknown; disabledReason?: string; preset?: Record<string, string>; form?: PageForm; view?: string; tab?: string }[];
   /** Drawer Comments tab. */
   comments?: (row: T) => { who: string; when: string; text: string }[];
   onComment?: (row: T, text: string) => void;

@@ -3,6 +3,7 @@ import DepartmentKpiDeck from '@/components/ui/DepartmentKpiDeck';
 import EnterpriseDashboard, { type DashboardAction, type PendingItem } from '@/components/ui/EnterpriseDashboard';
 import { useState, useEffect, useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { apiJson } from '@/lib/api-client';
 import ModuleHeader from '@/components/ui/ModuleHeader';
 import { ModuleTabs } from '@/components/ui/ModuleTabs';
 import DeptEmployees from '@/components/ui/DeptEmployees';
@@ -39,8 +40,9 @@ interface ProfReport {
 const loadKpiAssignments = (): any[] => {
   try { const d = localStorage.getItem('kpi_assignments'); return d ? JSON.parse(d) : []; } catch { return []; }
 };
-const loadSpKpis = (): any[] => {
-  try { const d = localStorage.getItem('sp_kpis'); return d ? JSON.parse(d) : []; } catch { return []; }
+/** The department's KPIs that have an approved target and a reading, from the Strategy scorecard. */
+const loadSpKpis = async (): Promise<any[]> => {
+  try { return (await apiJson<{ items: any[] }>('/api/strategy/kpis')).items.filter(k => k.targetValue && k.lastReading); } catch { return []; }
 };
 const loadPrevReports = (): WorkReport[] => {
   try { const d = localStorage.getItem('wr_reports'); return d ? JSON.parse(d) : []; } catch { return []; }
@@ -378,7 +380,7 @@ export default function WorkReport() {
 
   const generateProfReport = () => {
     setGeneratingProf(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       const periodStart = reportPeriod === 'custom' ? reportStart : `${today().slice(0, 7)}-01`;
       const periodEnd = reportPeriod === 'custom' ? reportEnd : today();
       const filtered = myEntries.filter(e => e.createdAt >= periodStart && e.createdAt <= periodEnd);
@@ -403,7 +405,7 @@ export default function WorkReport() {
       };
 
       const kpiAssignments = loadKpiAssignments().filter((k: any) => k.empId === currentUser?.id);
-      const spKpis = loadSpKpis().filter((k: any) => k.ownerDept === currentUser?.dept || k.ownerDept?.toLowerCase() === currentUser?.dept?.toLowerCase());
+      const spKpis = (await loadSpKpis()).filter((k: any) => k.ownerDept === currentUser?.dept || k.ownerDept?.toLowerCase() === currentUser?.dept?.toLowerCase());
       const kpiSnapshots: KpiSnapshot[] = [];
       kpiAssignments.forEach((k: any) => {
         const pct = k.target ? Math.round((k.achievement / k.target) * 100) : 0;

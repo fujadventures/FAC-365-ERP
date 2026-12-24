@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDb, saveDb } from '@/lib/db';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import {
-  addReading, canManageStrategy, catalogue, readingsOf, reviewReading, seedKpisFromJobDescriptions,
-  setKpiTarget, type StrategyActor,
+  canManageStrategy, catalogue, readingsOf, seedKpisFromJobDescriptions, type StrategyActor,
 } from '@/lib/strategy-kpis';
 
 /**
@@ -38,7 +37,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * POST /api/strategy/kpis
- * action: seed | target | reading | review
+ * action: seed. Targets and readings are changed through /api/strategy/scorecard and /api/strategy/updates.
  */
 export async function POST(req: NextRequest) {
   const auth = await authenticateCsrf(req);
@@ -52,27 +51,9 @@ export async function POST(req: NextRequest) {
     if (action === 'seed') {
       if (!canManageStrategy(actor)) return NextResponse.json({ error: 'Only the Strategy office can import the official KPIs.' }, { status: 403 });
       result = seedKpisFromJobDescriptions(db, actor);
-    } else if (action === 'target') {
-      if (!canManageStrategy(actor)) return NextResponse.json({ error: 'Only the Strategy office sets targets.' }, { status: 403 });
-      result = setKpiTarget(db, {
-        id: String(body.id || ''),
-        targetValue: Number(body.targetValue),
-        direction: body.direction ? String(body.direction) : undefined,
-        frequency: body.frequency ? String(body.frequency) : undefined,
-        owner: body.owner !== undefined ? String(body.owner) : undefined,
-        pillar: body.pillar ? String(body.pillar) : undefined,
-        unit: body.unit !== undefined ? String(body.unit) : undefined,
-      }, actor);
-    } else if (action === 'reading') {
-      result = addReading(db, {
-        kpiId: String(body.id || ''),
-        period: String(body.period || ''),
-        value: Number(body.value),
-        evidence: Array.isArray(body.evidence) ? body.evidence : [],
-        note: body.note ? String(body.note) : '',
-      }, actor);
-    } else if (action === 'review') {
-      result = reviewReading(db, String(body.readingId || ''), body.decision === 'return' ? 'return' : 'approve', actor, body.note ? String(body.note) : '');
+    } else if (['target', 'reading', 'review'].includes(action)) {
+      // These now need evidence, a second person and an audit line, so they go through the Strategy pages' own route.
+      return NextResponse.json({ error: 'Targets and readings are now sent from Strategy, KPIs & Scorecard and Updates & Readings.' }, { status: 410 });
     } else {
       return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
     }

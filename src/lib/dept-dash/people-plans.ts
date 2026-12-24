@@ -1,54 +1,66 @@
 import {
-  L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
+  L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, sortDecisions, REVIEW,
 } from './core';
+import { GM, goalStage, initiativeStage, type KpiFace, measure, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
 
-const ST_ON = /on track|on-track|green|achieved|completed?/i;
-const ST_RISK = /at risk|amber|watch/i;
-const ST_BEHIND = /behind|off track|red|delayed|late/i;
-
-export function buildStrategy(read: Reader, ctx: DeptCtx): DeptData {
+export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
   const { today } = ctx;
-  const goals = read('strategy_goals', ['id', 'title', 'owner', 'ownerDept', 'status', 'progress', 'endDate']);
-  const inits = read('strategy_initiatives', ['id', 'goalId', 'name', 'lead', 'department', 'budget', 'spent', 'status', 'progress', 'endDate']);
-  const kpis = read('strategy_kpis', ['id', 'name', 'goalId', 'targetValue', 'currentValue', 'unit', 'owner', 'ownerDept', 'achievementPct', 'frequency']);
-  const on = inits.filter(i => ST_ON.test(str(i.status)));
-  const risk = inits.filter(i => ST_RISK.test(str(i.status)));
-  const behind = inits.filter(i => ST_BEHIND.test(str(i.status)));
-  const updated = kpis.filter(k => str(k.currentValue) !== '');
-  const ach = (k: Record<string, unknown>) => num(k.achievementPct) || (num(k.targetValue) ? (num(k.currentValue) / num(k.targetValue)) * 100 : 0);
-  const avg = updated.length ? updated.reduce((s, k) => s + ach(k), 0) / updated.length : null;
-  const offTarget = updated.filter(k => ach(k) < 90).sort((a, b) => ach(a) - ach(b));
+  const plan = ctx.plan;
+  const live = (status: unknown) => ['Active', 'Achieved', ...RUNNING, 'Completed'].includes(str(status));
+  const measured = plan ? measure(plan, today) : null;
+  // Drafts and plans still waiting for approval are not counted as strategy.
+  const goals = (plan?.goals || []).filter(g => live(g.status)).map(g => { const done = measured!.progress.get(str(g.id)) ?? null; return { ...g, done, stage: goalStage(g, done, today) } as Row; });
+  const inits = (plan?.initiatives || []).filter(i => live(i.status)).map(i => ({ ...i, stage: initiativeStage(i, today) }) as Row);
+  const kpis = (plan?.kpis || []).filter(k => measured!.faces.has(str(k.id))).map((k): Row & { face: KpiFace } => ({ ...k, face: measured!.faces.get(str(k.id))! }));
+  const risk = [...inits, ...goals].filter(i => i.stage === 'At risk');
+  const behind = [...inits.filter(i => i.stage !== 'Completed' && isDate(day(i.endDate)) && day(i.endDate) < today), ...goals.filter(g => g.stage === 'Behind')];
+  const on = inits.filter(i => ['In progress', 'Completed'].includes(str(i.stage)) && !behind.includes(i));
+  const updated = kpis.filter(k => k.face.actual !== null);
+  const reached = updated.filter(k => k.face.reached !== null);
+  const avg = reached.length ? reached.reduce((sum, k) => sum + Math.min(100, k.face.reached!), 0) / reached.length : null;
+  const offTarget = reached.filter(k => k.face.status === 'Off target').sort((a, b) => a.face.reached! - b.face.reached!);
   const goalName = new Map(goals.map(g => [str(g.id), str(g.title)]));
-  const decisions: DeptDecision[] = behind.map(i => ({ key: 'si' + i.id, title: L(`Initiative behind · ${str(i.name)}`, `مبادرة متأخرة · ${str(i.name)}`), meta: [str(i.lead), str(i.department), `${num(i.progress)}%`].filter(Boolean).join(' · '), date: day(i.endDate), late: true, go: 'strategy', action: REVIEW, tone: 'red' as const }));
+  // Only what this person may decide: nobody signs what they sent.
+  const seats = [...(/^strategy/i.test(ctx.user.dept) ? [STRATEGY] : []), ...(ctx.centre ? [GM] : [])];
+  const me = (who: unknown) => [ctx.user.username, ctx.user.name].some(name => !!name && name.toLowerCase() === str(who).toLowerCase());
+  const waits = (rows: Row[]) => rows.filter(r => r.status === WAITING && seats.includes(str(r.waitingFor)) && !me(r.sentBy));
+  const ask = (r: Row, key: string, kind: string, ar: string, name: unknown, go: string, since: unknown): DeptDecision => ({ key: key + r.id, title: L(`${kind} · ${str(name)}`, `${ar} · ${str(name)}`), meta: str(r.owner || r.lead || r.by), date: day(since), late: false, go: '/strategy/' + go, action: REVIEW, tone: 'amb' });
+  const decisions: DeptDecision[] = plan ? [
+    ...waits(plan.goals).map(g => ask(g, 'sg', 'Goal', 'هدف', g.title, 'goals', g.waitingSince)),
+    ...waits(plan.initiatives).map(i => ask(i, 'si', 'Initiative', 'مبادرة', i.name, 'initiatives', i.waitingSince)),
+    ...waits(plan.targets).map(t => ask(t, 'st', 'KPI target', 'مستهدف مؤشر', plan.kpis.find(k => k.id === t.kpiId)?.name, 'kpis-strategic', t.waitingSince)),
+    ...(seats.includes(STRATEGY) ? updateRows(plan, today).filter(u => u.status === 'Submitted' && !me(u.by)).map(u => ask({ id: u.id, by: u.by }, 'su', u.kind, 'تحديث', u.name, 'kpis-enter-readings', u.at)) : []),
+    ...(ctx.centre ? plan.risks.filter(r => r.status === 'Escalated').map(r => ({ ...ask(r, 'sr', 'Escalated risk', 'خطر مُصعّد', r.name, 'risks', r.escalatedAt), late: true, tone: 'red' as const })) : []),
+  ] : [];
   return {
     dept: 'strategy', today, fiscalYear: ctx.fiscalYear,
     title: L('Strategy and Performance', 'الاستراتيجية والأداء'),
     subtitle: L('Strategic goals, initiatives and performance indicators', 'الأهداف الاستراتيجية والمبادرات ومؤشرات الأداء'),
     kpis: [
-      { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.length, meta: L('Approved goals on record', 'الأهداف المسجلة'), color: '#005172' },
+      { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.length, meta: L('Approved and in force', 'الأهداف المسجلة'), color: '#005172' },
       { key: 'inits', label: L('Initiatives', 'المبادرات'), value: inits.length, meta: L(`${goals.length} goals`, `${goals.length} أهداف`), color: '#4B471A' },
       { key: 'on', label: L('On track', 'على المسار'), value: on.length, meta: L(`${pctLabel(on.length, inits.length)} of initiatives`, `${pctLabel(on.length, inits.length)} من المبادرات`), color: '#2F6B3A' },
-      { key: 'risk', label: L('At risk', 'معرضة للخطر'), value: risk.length, meta: L('Need attention', 'تحتاج الانتباه'), color: '#9A6B0F' },
-      { key: 'behind', label: L('Behind', 'متأخرة'), value: behind.length, meta: L('Off plan', 'خارج الخطة'), color: '#8E2A22', tone: behind.length ? 'red' : undefined },
+      { key: 'risk', label: L('At risk', 'معرضة للخطر'), value: risk.length, meta: L('Goals and initiatives', 'أهداف ومبادرات'), color: '#9A6B0F' },
+      { key: 'behind', label: L('Behind', 'متأخرة'), value: behind.length, meta: L('Goals and initiatives', 'أهداف ومبادرات'), color: '#8E2A22', tone: behind.length ? 'red' : undefined },
       { key: 'updated', label: L('KPIs updated', 'مؤشرات محدّثة'), value: updated.length, meta: L(`of ${kpis.length} indicators`, `من ${kpis.length} مؤشرًا`), color: '#5A5750' },
       { key: 'perf', label: L('Average achievement', 'متوسط الإنجاز'), value: avg === null ? null : `${Math.round(avg)}%`, meta: L('Across updated indicators', 'للمؤشرات المحدّثة'), color: '#A85622' },
     ],
-    alert: behind.length ? L(`${behind.length} ${behind.length === 1 ? 'initiative is' : 'initiatives are'} behind plan`, `${behind.length} مبادرة متأخرة عن الخطة`) : null,
+    alert: behind.length ? L(`${behind.length} ${behind.length === 1 ? 'goal or initiative is' : 'goals and initiatives are'} behind plan`, `${behind.length} من الأهداف والمبادرات متأخرة عن الخطة`) : null,
     decisions: sortDecisions(decisions),
     panels: [
-      { kind: 'bars', key: 'goals', title: L('Goal progress', 'تقدم الأهداف'), sub: L('Percent complete', 'نسبة الإنجاز'), empty: L('No strategic goals are recorded yet.', 'لا أهداف استراتيجية مسجلة بعد.'), go: 'strategy',
-        rows: goals.slice(0, 6).map(g => ({ label: L(str(g.title), str(g.title)), value: num(g.progress), display: `${num(g.progress)}%`, note: L(str(g.status), str(g.status)) })) },
-      { kind: 'bars', key: 'init-status', title: L('Initiative status', 'حالة المبادرات'), sub: L('All initiatives', 'كل المبادرات'), empty: L('No initiatives are recorded yet.', 'لا مبادرات مسجلة بعد.'), rows: bars(countBy(inits, i => str(i.status))).map(r => ({ ...r, tone: ST_BEHIND.test(r.label.en) ? 'red' as const : undefined })) },
+      { kind: 'bars', key: 'goals', title: L('Goal progress', 'تقدم الأهداف'), sub: L('Percent complete', 'نسبة الإنجاز'), empty: L('No strategic goals are recorded yet.', 'لا أهداف استراتيجية مسجلة بعد.'), go: '/strategy/goals',
+        rows: goals.slice(0, 6).map(g => ({ label: L(str(g.title), str(g.title)), value: num(g.done), display: g.done === null ? '—' : `${num(g.done)}%`, note: L(str(g.stage), str(g.stage)) })) },
+      { kind: 'bars', key: 'init-status', title: L('Initiative status', 'حالة المبادرات'), sub: L('All initiatives', 'كل المبادرات'), empty: L('No initiatives are recorded yet.', 'لا مبادرات مسجلة بعد.'), rows: bars(countBy(inits, i => str(i.stage))).map(r => ({ ...r, tone: r.label.en === 'At risk' ? 'red' as const : undefined })) },
       { kind: 'list', key: 'due', title: L('Initiatives ending soon', 'مبادرات تنتهي قريبًا'), sub: L('Open initiatives by end date', 'المبادرات المفتوحة حسب تاريخ الانتهاء'), empty: L('No open initiatives with an end date.', 'لا مبادرات مفتوحة بتاريخ انتهاء.'),
-        items: inits.filter(i => isDate(day(i.endDate)) && num(i.progress) < 100).sort((a, b) => day(a.endDate).localeCompare(day(b.endDate))).slice(0, 5).map(i => ({ key: str(i.id), title: str(i.name), meta: [goalName.get(str(i.goalId)), str(i.lead)].filter(Boolean).join(' · '), pill: L(day(i.endDate), day(i.endDate)), tone: day(i.endDate) < today ? 'red' as const : 'amb' as const })) },
-      { kind: 'table', key: 'off', title: L('Indicators off target', 'مؤشرات دون المستهدف'), sub: L('Below 90% of target, lowest first', 'أقل من 90% من المستهدف، الأدنى أولًا'), empty: L('No updated indicators are below target.', 'لا مؤشرات محدّثة دون المستهدف.'),
+        items: inits.filter(i => isDate(day(i.endDate)) && i.stage !== 'Completed').sort((a, b) => day(a.endDate).localeCompare(day(b.endDate))).slice(0, 5).map(i => ({ key: str(i.id), title: str(i.name), meta: [goalName.get(str(i.goalId)), str(i.lead)].filter(Boolean).join(' · '), pill: L(day(i.endDate), day(i.endDate)), tone: day(i.endDate) < today ? 'red' as const : 'amb' as const })) },
+      { kind: 'table', key: 'off', title: L('Indicators off target', 'مؤشرات دون المستهدف'), sub: L('Furthest from target first', 'الأبعد عن المستهدف أولًا'), empty: L('No updated indicators are below target.', 'لا مؤشرات محدّثة دون المستهدف.'),
         head: [L('Indicator', 'المؤشر'), L('Target', 'المستهدف'), L('Actual', 'الفعلي'), L('Achieved', 'الإنجاز'), L('Owner', 'المسؤول')],
-        rows: offTarget.slice(0, 6).map(k => [str(k.name), `${str(k.targetValue)} ${str(k.unit)}`.trim(), `${str(k.currentValue)} ${str(k.unit)}`.trim(), `${Math.round(ach(k))}%`, str(k.owner || k.ownerDept) || '—']) },
+        rows: offTarget.slice(0, 6).map(k => [str(k.name), targetText(k), unitText(k.face.actual, k.unit), `${Math.round(k.face.reached!)}%`, str(k.owner || k.ownerDept) || '—']) },
     ],
     deadlines: upcoming([
-      ...inits.filter(i => num(i.progress) < 100).map(i => ({ date: day(i.endDate), title: str(i.name), source: L('Initiative ends', 'نهاية مبادرة') })),
-      ...goals.map(g => ({ date: day(g.endDate), title: str(g.title), source: L('Goal end date', 'تاريخ نهاية هدف') })),
+      ...inits.filter(i => i.stage !== 'Completed').map(i => ({ date: day(i.endDate), title: str(i.name), source: L('Initiative ends', 'نهاية مبادرة') })),
+      ...goals.filter(g => g.stage !== 'Achieved').map(g => ({ date: day(g.endDate), title: str(g.title), source: L('Goal end date', 'تاريخ نهاية هدف') })),
     ], today),
     note: goals.length || inits.length || kpis.length ? null : L('No strategic goals, initiatives or indicators are recorded in the system yet. The figures appear here once Strategy enters them.', 'لا أهداف أو مبادرات أو مؤشرات مسجلة في النظام بعد. تظهر الأرقام هنا فور إدخالها من مكتب الاستراتيجية.'),
   };

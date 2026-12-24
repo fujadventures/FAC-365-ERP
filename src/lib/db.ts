@@ -407,6 +407,91 @@ function addColumnIfMissing(db: SqlJsDatabase, table: string, column: string, ty
   }
 }
 
+/** The Strategy registers. Additive, so older databases keep their rows. */
+export function ensureStrategySchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_goals (
+    id TEXT PRIMARY KEY, title TEXT, desc TEXT, owner TEXT, ownerDept TEXT,
+    startDate TEXT, endDate TEXT, status TEXT, progress INTEGER, priority TEXT,
+    createdAt TEXT, updatedAt TEXT, departmentId TEXT, alignment TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_initiatives (
+    id TEXT PRIMARY KEY, goalId TEXT, name TEXT, desc TEXT, lead TEXT,
+    department TEXT, budget REAL, spent REAL, startDate TEXT, endDate TEXT,
+    status TEXT, progress INTEGER, priority TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_kpis (
+    id TEXT PRIMARY KEY, name TEXT, goalId TEXT, targetValue REAL,
+    currentValue REAL, unit TEXT, owner TEXT, ownerDept TEXT, frequency TEXT,
+    trend TEXT, achievementPct REAL, monthlyValues TEXT, months TEXT, year INTEGER
+  );`);
+
+  /* KPI catalogue (additive): one record per official indicator, with the
+     pillar it serves, its owning unit and the readings it is measured by. */
+  const strategyKpiColumns: [string, string][] = [
+    ['code', 'TEXT'], ['pillar', 'TEXT'], ['unitName', 'TEXT'], ['direction', 'TEXT'],
+    ['source', 'TEXT'], ['jdRef', 'TEXT'], ['description', 'TEXT'], ['status', 'TEXT'],
+    ['lastReading', 'TEXT'], ['updatedAt', 'TEXT'],
+  ];
+  for (const [column, type] of strategyKpiColumns) addColumnIfMissing(db, 'strategy_kpis', column, type);
+  db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_skpi_code ON strategy_kpis(code);`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_kpi_readings (
+    id TEXT PRIMARY KEY, kpiId TEXT, period TEXT, value REAL, evidence TEXT, note TEXT,
+    enteredBy TEXT, enteredAt TEXT, status TEXT, reviewedBy TEXT, reviewedAt TEXT, reviewNote TEXT
+  );`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_skpir_kpi ON strategy_kpi_readings(kpiId);`);
+
+  // Strategy local types
+  db.run(`CREATE TABLE IF NOT EXISTS biz_processes (
+    id TEXT PRIMARY KEY, name TEXT, dept TEXT, owner TEXT, desc TEXT,
+    inputs TEXT, outputs TEXT, status TEXT, efficiency REAL, sla REAL,
+    slaCompliance REAL, cycleTime REAL, updated TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS improvements (
+    id TEXT PRIMARY KEY, title TEXT, currentSituation TEXT, proposedImprovement TEXT,
+    expectedBenefits TEXT, dept TEXT, costSaving REAL, status TEXT, created TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS risks (
+    id TEXT PRIMARY KEY, name TEXT, category TEXT, level TEXT,
+    probability INTEGER, impact INTEGER, owner TEXT, mitigation TEXT, status TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS innovations (
+    id TEXT PRIMARY KEY, title TEXT, idea TEXT, submitter TEXT, dept TEXT,
+    benefits TEXT, status TEXT, created TEXT
+  );`);
+
+  db.run(`CREATE TABLE IF NOT EXISTS op_plans (
+    id TEXT PRIMARY KEY, dept TEXT, activity TEXT, planned INTEGER,
+    completed INTEGER, delayed INTEGER, cancelled INTEGER, month TEXT
+  );`);
+  // Fields the Strategy screens save that the first tables did not hold (Dec 2026).
+  addColumnIfMissing(db, 'strategy_goals', 'description', 'TEXT');
+  addColumnIfMissing(db, 'strategy_initiatives', 'description', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'impactDesc', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'procedures', 'TEXT');
+  addColumnIfMissing(db, 'risks', 'followUp', 'TEXT');
+  // The Strategy V2 pages (24 Dec 2026): actions, reviews, criteria and targets are records; fields without a column go to `data`.
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_strategy_records_kind ON strategy_records(kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_strategy_files_record ON strategy_files(recordId);');
+  db.run(`CREATE TABLE IF NOT EXISTS strategy_audit_log (
+    id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_strategy_audit_entity ON strategy_audit_log(entityId);');
+  for (const table of ['strategy_goals', 'strategy_initiatives', 'strategy_kpis', 'strategy_kpi_readings', 'risks', 'biz_processes']) addColumnIfMissing(db, table, 'data', 'TEXT');
+}
+
 export function ensureExplorationSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
     id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
@@ -1015,39 +1100,7 @@ function runMigrations(db: SqlJsDatabase) {
   );`);
 
   // Strategy
-  db.run(`CREATE TABLE IF NOT EXISTS strategy_goals (
-    id TEXT PRIMARY KEY, title TEXT, desc TEXT, owner TEXT, ownerDept TEXT,
-    startDate TEXT, endDate TEXT, status TEXT, progress INTEGER, priority TEXT,
-    createdAt TEXT, updatedAt TEXT, departmentId TEXT, alignment TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS strategy_initiatives (
-    id TEXT PRIMARY KEY, goalId TEXT, name TEXT, desc TEXT, lead TEXT,
-    department TEXT, budget REAL, spent REAL, startDate TEXT, endDate TEXT,
-    status TEXT, progress INTEGER, priority TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS strategy_kpis (
-    id TEXT PRIMARY KEY, name TEXT, goalId TEXT, targetValue REAL,
-    currentValue REAL, unit TEXT, owner TEXT, ownerDept TEXT, frequency TEXT,
-    trend TEXT, achievementPct REAL, monthlyValues TEXT, months TEXT, year INTEGER
-  );`);
-
-  /* KPI catalogue (additive): one record per official indicator, with the
-     pillar it serves, its owning unit and the readings it is measured by. */
-  const strategyKpiColumns: [string, string][] = [
-    ['code', 'TEXT'], ['pillar', 'TEXT'], ['unitName', 'TEXT'], ['direction', 'TEXT'],
-    ['source', 'TEXT'], ['jdRef', 'TEXT'], ['description', 'TEXT'], ['status', 'TEXT'],
-    ['lastReading', 'TEXT'], ['updatedAt', 'TEXT'],
-  ];
-  for (const [column, type] of strategyKpiColumns) addColumnIfMissing(db, 'strategy_kpis', column, type);
-  db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_skpi_code ON strategy_kpis(code);`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS strategy_kpi_readings (
-    id TEXT PRIMARY KEY, kpiId TEXT, period TEXT, value REAL, evidence TEXT, note TEXT,
-    enteredBy TEXT, enteredAt TEXT, status TEXT, reviewedBy TEXT, reviewedAt TEXT, reviewNote TEXT
-  );`);
-  db.run(`CREATE INDEX IF NOT EXISTS idx_skpir_kpi ON strategy_kpi_readings(kpiId);`);
+  ensureStrategySchema(db);
 
   /* Personal KPI scorecard: one row per employee, job-card KPI and quarter. */
   db.run(`CREATE TABLE IF NOT EXISTS employee_kpi_scores (
@@ -1199,39 +1252,6 @@ function runMigrations(db: SqlJsDatabase) {
   addColumnIfMissing(db, 'admin_documents', 'data', 'TEXT');
   addColumnIfMissing(db, 'admin_action_items', 'data', 'TEXT');
   addColumnIfMissing(db, 'admin_record_classes', 'data', 'TEXT');
-
-  // Strategy local types
-  db.run(`CREATE TABLE IF NOT EXISTS biz_processes (
-    id TEXT PRIMARY KEY, name TEXT, dept TEXT, owner TEXT, desc TEXT,
-    inputs TEXT, outputs TEXT, status TEXT, efficiency REAL, sla REAL,
-    slaCompliance REAL, cycleTime REAL, updated TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS improvements (
-    id TEXT PRIMARY KEY, title TEXT, currentSituation TEXT, proposedImprovement TEXT,
-    expectedBenefits TEXT, dept TEXT, costSaving REAL, status TEXT, created TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS risks (
-    id TEXT PRIMARY KEY, name TEXT, category TEXT, level TEXT,
-    probability INTEGER, impact INTEGER, owner TEXT, mitigation TEXT, status TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS innovations (
-    id TEXT PRIMARY KEY, title TEXT, idea TEXT, submitter TEXT, dept TEXT,
-    benefits TEXT, status TEXT, created TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS op_plans (
-    id TEXT PRIMARY KEY, dept TEXT, activity TEXT, planned INTEGER,
-    completed INTEGER, delayed INTEGER, cancelled INTEGER, month TEXT
-  );`);
-  // Fields the Strategy screens save that the first tables did not hold (Dec 2026).
-  addColumnIfMissing(db, 'strategy_goals', 'description', 'TEXT');
-  addColumnIfMissing(db, 'strategy_initiatives', 'description', 'TEXT');
-  addColumnIfMissing(db, 'risks', 'impactDesc', 'TEXT');
-  addColumnIfMissing(db, 'risks', 'procedures', 'TEXT');
-  addColumnIfMissing(db, 'risks', 'followUp', 'TEXT');
 
   // Attachments (generic)
   db.run(`CREATE TABLE IF NOT EXISTS attachments (

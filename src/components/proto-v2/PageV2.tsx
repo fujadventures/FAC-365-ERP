@@ -623,6 +623,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             <button key={b.label} className="btn btn-secondary btn-xs" disabled={!!b.disabledReason} title={b.disabledReason}
               onClick={() => {
                 if (b.form || b.preset) { openForm(b.preset, b.form ? b.label : ''); return; }
+                if (b.view || b.tab) { if (b.view) setView(b.view); if (b.tab) setTab(b.tab); return; }
                 if (b.run) void settle(b.run({ query, tab })).then(r => { if (r.error || r.message) say(r.error || r.message || ''); });
               }}>
               {b.icon ? <Icon name={b.icon} size={15} /> : null}{b.label}

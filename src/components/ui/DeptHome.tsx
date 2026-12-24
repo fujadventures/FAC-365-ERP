@@ -133,10 +133,10 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
     actions: [
       { label: L('Strategic goals', 'الأهداف الاستراتيجية'), icon: 'target', go: '/strategy/goals' },
       { label: L('Initiatives', 'المبادرات'), icon: 'flag', go: '/strategy/initiatives' },
-      { label: L('Indicators', 'المؤشرات'), icon: 'chart', go: '/strategy/kpis' },
+      { label: L('Indicators', 'المؤشرات'), icon: 'chart', go: '/strategy/kpis-strategic' },
       { label: L('Enter readings', 'إدخال القراءات'), icon: 'plus', go: '/strategy/kpis-enter-readings' },
-      { label: L('Off-target indicators', 'مؤشرات متعثرة'), icon: 'alert', go: '/strategy/kpis-struggling' },
-      { label: L('Services', 'الخدمات'), icon: 'list', go: '/strategy/services' },
+      { label: L('Risks and actions', 'المخاطر والإجراءات'), icon: 'alert', go: '/strategy/risks' },
+      { label: L('Reports', 'التقارير'), icon: 'chart', go: '/strategy/reports' },
     ],
   },
   training: {

@@ -15,6 +15,9 @@ import { DESTINATION_SEATS, destRecords } from '@/lib/destination-server';
 import { FINANCE, HEAD, SUPERVISOR, WAITING } from '@/lib/destination-rules';
 import { TRAINING_SEATS, trainingRecords } from '@/lib/training-server';
 import { EXPLORATION_SEATS, expRecords } from '@/lib/exploration-server';
+import { GM, STRATEGY, updateRows, OWNER as STRATEGY_OWNER } from '@/lib/strategy-rules';
+import { dubaiToday } from '@/lib/marketing-server';
+import { STRATEGY_SEATS, stRecords, strategyRows } from '@/lib/strategy-server';
 import { HEAD as EXPLORATION_HEAD } from '@/lib/exploration-rules';
 import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LINE, MAIN as TRAINING_MAIN } from '@/lib/training-rules';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
@@ -232,6 +235,33 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
   for (const r of expRecords(db, 'reroute')) if (r.status === WAITING) fieldItem('Re-route', r, EXPLORATION_HEAD, `${r.fromName} to ${r.siteName}`);
   for (const b of expRecords(db, 'budget-change')) if (b.status === WAITING) fieldItem('Budget transfer', b, String(b.waitingFor), `${b.from} to ${b.to}`, b.amount);
   for (const r of tableRows(db, 'exploration_reports')) if (r.status === 'Submitted') fieldItem('Field report', r, EXPLORATION_HEAD, `Report: ${r.missionName}`);
+
+  /* Strategy: plans, targets, figures and minutes wait on the page that decides them. */
+  const planItem = (kind: string, record: Record<string, unknown>, page: string, seat: string, title: unknown, sender: unknown, amount?: unknown) => {
+    if (seat === STRATEGY_OWNER ? !same(record.owner) : !STRATEGY_SEATS[seat]?.(actor)) return;
+    const item = row('Strategy', kind, record, '/strategy/' + page, { title: short(title), amount: num(amount) || undefined, status: `Awaiting ${seat}`, by: short(sender), at: short(record.waitingSince || record.minutesAt || record.at || record.createdAt) });
+    // The process owner may check their own process; every other seat needs somebody else.
+    item.preparedByMe = seat !== STRATEGY_OWNER && [sender, ...(Array.isArray(record.signed) ? record.signed : [])].some(same);
+    items.push(item);
+  };
+  if (Object.values(STRATEGY_SEATS).some(holds => holds(actor)) || tableRows(db, 'biz_processes').some(p => p.status === WAITING && same(p.owner)) || stRecords(db, 'review').some(r => r.minutesWaiting && same(r.chair))) {
+    const today = dubaiToday();
+    const plan = strategyRows(db, today);
+    const named = (id: unknown) => { const found = [...plan.goals, ...plan.initiatives].find(entry => entry.id === id); return String(found?.title || found?.name || id); };
+    for (const g of plan.goals) if (g.status === WAITING) planItem('Goal', g, 'goals', String(g.waitingFor), `${g.id} ${g.title}`, g.sentBy);
+    for (const i of plan.initiatives) if (i.status === WAITING) planItem('Initiative', i, 'initiatives', String(i.waitingFor), `${i.id} ${i.name}`, i.sentBy, i.budget);
+    for (const c of stRecords(db, 'change')) if (c.status === WAITING) planItem('Plan change', c, String(c.refId).startsWith('INI-') ? 'initiatives' : 'goals', String(c.waitingFor), `${named(c.refId)}: ${c.words}`, c.sentBy);
+    for (const t of plan.targets) if (t.status === WAITING) planItem('KPI target', t, 'kpis-strategic', String(t.waitingFor), plan.kpis.find(k => k.id === t.kpiId)?.name, t.sentBy);
+    if (STRATEGY_SEATS[STRATEGY](actor)) for (const u of updateRows(plan, today)) if (u.status === 'Submitted') planItem(u.kind, { id: u.id, at: u.at }, 'kpis-enter-readings', STRATEGY, u.name, u.by);
+    for (const c of plan.criteria) if (c.status === WAITING) planItem('Excellence score', c, 'excellence', String(c.waitingFor), c.name, c.sentBy);
+    for (const r of plan.risks) if (r.status === 'Escalated') planItem('Risk', { id: r.id, at: r.escalatedAt }, 'risks', GM, `${r.name}: ${r.escalateReason || ''}`, '');
+    for (const p of plan.processes) if (p.status === WAITING) planItem('Process', p, 'processes', String(p.waitingFor), p.name, p.sentBy);
+    for (const r of plan.reviews) if (r.minutesWaiting && (same(r.chair) || hasOrganizationAccess(actor))) {
+      const item = row('Strategy', 'Minutes', r, '/strategy/reviews', { title: short(r.title), status: 'Awaiting the chair', by: short(r.minutesBy), at: short(r.minutesAt) });
+      item.preparedByMe = same(r.minutesBy);
+      items.push(item);
+    }
+  }
 
   /* Event money: the ceiling awaits the General Manager, advances move through
      Finance then the General Manager, and invoices wait on a verifier. */

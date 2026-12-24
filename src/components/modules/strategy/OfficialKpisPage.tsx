@@ -59,7 +59,7 @@ export default function OfficialKpisPage({ moduleId }: { moduleId: string }) {
           <h1>Official KPIs · {department.label}</h1>
           <p>From the approved role cards · {roles.length} roles · {total} KPIs</p>
         </div>
-        <a className="okpi-link" href="/strategy/kpis-catalogue">Open KPI catalogue <ArrowRight size={13} aria-hidden="true" /></a>
+        <a className="okpi-link" href="/strategy/kpis-strategic">Open KPI scorecard <ArrowRight size={13} aria-hidden="true" /></a>
       </section>
 
       {busy && <p className="okpi-note">Loading…</p>}

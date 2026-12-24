@@ -40,9 +40,7 @@ const MANAGE_WORDS = /setting|report|budget|executive|announcement|analytic|offi
 /** Pages placed by address where the name alone would crowd Daily work.
     Strategy: planning and reference pages go to Manage, so the list fits without scrolling. */
 const SEGMENT_BY_HREF: Record<string, PageSegment> = {
-  '/strategy/strategic': 'manage', '/strategy/goals': 'manage', '/strategy/unit-goals': 'manage',
-  '/strategy/linkage': 'manage', '/strategy/processes': 'manage', '/strategy/services': 'manage',
-  '/strategy/evaluation': 'manage', '/strategy/templates': 'manage',
+  '/strategy/excellence': 'manage', '/strategy/processes': 'manage', '/strategy/reviews': 'manage', '/strategy/reports': 'manage',
   '/it/settings': 'manage', '/it/responsibilities': 'manage', '/it/notifications': 'manage',
   '/training/trainers': 'manage', '/training/competencies': 'manage', '/training/budget': 'manage', '/training/settings': 'manage',
   '/exploration/reports': 'work', '/exploration/team': 'manage', '/exploration/kit': 'manage', '/exploration/analytics': 'manage', '/exploration/my-budget': 'manage',

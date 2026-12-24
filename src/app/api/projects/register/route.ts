@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type { NextRequest } from 'next/server';
-import { queryAll } from '@/lib/db';
-import { currentStageId, makeProjectNumber } from '@/lib/project-workflow';
+import { addProject } from '@/lib/project-create';
+import { currentStageId } from '@/lib/project-workflow';
 import type { Project } from '@/types';
 import {
   canRun, clean, dateField, isManager, logActivity, openProject, projectCommand, putRow, refuse, saveFiles, type Row,
@@ -50,17 +49,8 @@ export async function POST(req: NextRequest) {
     if (action === 'create') {
       const fields = people();
       const name = clean(fields.name, 200) || refuse('Enter the project name.');
-      const dept = String(fields.dept || cmd.user.dept || '');
-      if (['it', 'ict'].includes(dept.toLowerCase())) refuse('IT projects are raised in the IT department.');
-      const pm = String(fields.pm || cmd.actorName);
-      const id = 'PRJ-' + randomUUID();
-      const number = makeProjectNumber(queryAll(db, 'projects').map(row => String(row.projectNumber || '')), dept);
-      putRow(db, 'projects', {
-        id, projectNumber: number, code: number, ...fields, ...brief(), name, dept, pm, lead: pm, priority: fields.priority || 'Medium',
-        currency: 'AED', status: 'Draft', workflowStage: 'draft', spent: 0, progress: 0, completion: 0, createdBy: username,
-      });
+      const { id, number } = addProject(cmd, { ...fields, ...brief(), name });
       saveFiles(cmd, body.files, id, id);
-      logActivity(cmd, id, 'Created project', name);
       return { target: id, details: `${name} · ${number}`, stamps, body: { id } };
     }
 

@@ -7,6 +7,8 @@
  * figure that looks measured.
  */
 
+import type { StrategyRows } from '@/lib/strategy-server';
+
 export type Row = Record<string, unknown>;
 /** Reads a table's rows, limited to the listed columns that exist. Missing table → []. */
 export type Reader = (table: string, fields: string[]) => Row[];
@@ -21,6 +23,8 @@ export interface DeptCtx {
   user: { username: string; name: string; dept: string; role: string };
   /** Organisation-wide account (Super Admin / organisation manager). */
   centre: boolean;
+  /** The Strategy registers, read once by the route for the Strategy dashboard. */
+  plan?: StrategyRows;
 }
 
 export interface DeptKpi {
