@@ -1,6 +1,6 @@
 # Exploration department (V2)
 
-Date: 2026-12-24 · Branch: pc-backup · Status: **built and tested on a copy; not live yet**
+Date: 2026-12-24 · Branch: pc-backup · Status: **live since 2026-12-24** (commit aab05d5)
 
 Designs: folder `12-Exploration` of the approved "erp design" folder. The 12 inner pages run on `PageV2`.
 Pages live in `src/components/modules/exploration/*V2.tsx`; what they share is in `useExploration.tsx`.
