@@ -352,9 +352,14 @@ export default function PageV2<T>({ config, rows, loading, error }: {
       });
     }
   };
-  useEffect(() => () => {
-    const u = undoRef.current;
-    if (u) { clearTimeout(u.timer); commitDelete(u.rows); }
+  useEffect(() => {
+    const finish = () => {
+      const u = undoRef.current;
+      if (u) { clearTimeout(u.timer); undoRef.current = null; commitDelete(u.rows); }
+    };
+    // Closing or reloading the browser page does not unmount React, so a delete still waiting for Undo is saved here.
+    window.addEventListener('pagehide', finish);
+    return () => { window.removeEventListener('pagehide', finish); finish(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const startDelete = (list: T[]) => {

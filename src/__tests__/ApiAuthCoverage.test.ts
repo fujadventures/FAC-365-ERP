@@ -17,6 +17,8 @@ const PUBLIC_ALLOWLIST = new Set([
   'src/app/api/health/route.ts',
   // Training: a certificate's QR check answers only for a random 24-character code.
   'src/app/api/training/verify/route.ts',
+  // Services: the QR check of a permit or a guide card, by the same kind of code.
+  'src/app/api/services/verify/route.ts',
 ]);
 
 function walk(dir: string): string[] {
@@ -40,7 +42,7 @@ describe('API auth coverage', () => {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       // The Projects, Marketing, Events, Destinations, Assets and Training registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }
@@ -57,7 +59,7 @@ describe('API auth coverage', () => {
   it('the Marketing helpers go through the Projects ones', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/marketing-server.ts'), 'utf8');
     expect(src).toMatch(/function marketingRead\([^\n]*\n\s*return projectRead\(req,/);
-    expect(src).toMatch(/function marketingCommand\([^\n]*\n[^\n]*\n\s*return projectCommand\(req,/);
+    expect(src).toMatch(/function marketingCommand\([^\n]*\n(?:[^\n]*\n){0,3}?\s*const response = await projectCommand\(req,/);
   });
 
   it('the Events helpers go through the Projects ones', () => {
@@ -81,6 +83,11 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/strategy-server.ts'), 'utf8');
     expect(src).toMatch(/function strategyRead\([^\n]*\n\s*return projectRead\(req,/);
     expect(src).toMatch(/function strategyCommand\([^\n]*\n(?:[^\n]*\n){0,8}?\s*const response = await projectCommand\(req,/);
+  });
+  it('the Services helpers go through the same check', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/services-server.ts'), 'utf8');
+    expect(src).toMatch(/function servicesRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function servicesCommand\([^\n]*\n(?:[^\n]*\n){0,8}?\s*const response = await projectCommand\(req,/);
   });
   it('the Exploration helpers go through the same check', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/exploration-server.ts'), 'utf8');

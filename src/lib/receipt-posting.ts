@@ -1,5 +1,6 @@
 import { rows, num, str, newId, today, findAccountByCode, postingLedgers, postJournalEntry, GL_DEFAULTS, type SqlJsDatabase } from '@/lib/finance-store';
 import { isFinancePostingLocked } from '@/lib/finance-close';
+import { settleFines } from '@/lib/destination-fines';
 
 /** Caller owns the SQL transaction. Failures must roll back receipt, allocation and journal together. */
 export function allocateCustomerReceipt(db: SqlJsDatabase, receiptId: string, invoiceId: string, amount: number, user: string, allocationId = newId('ALLOC')) {
@@ -39,5 +40,7 @@ export function allocateCustomerReceipt(db: SqlJsDatabase, receiptId: string, in
   const status = paid + amount >= num(invoice.totalAmount) - 0.001 ? 'Paid' : 'Partial';
   db.run('UPDATE receipts SET allocatedAmount=?,status=? WHERE id=?', [allocated + amount, allocated + amount >= num(receipt.amount) - 0.001 ? 'Allocated' : 'Partially Allocated', receiptId]);
   db.run('UPDATE customer_invoices SET status=?,updatedAt=? WHERE id=?', [status, new Date().toISOString(), invoiceId]);
+  // A Destinations fine that was invoiced is paid by this receipt.
+  if (status === 'Paid') settleFines(db, invoiceId);
   return status;
 }

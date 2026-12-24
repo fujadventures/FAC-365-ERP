@@ -30,7 +30,7 @@ export const SCHEDULES = ['On demand', 'Weekly', 'Monthly', 'Quarterly'];
 /** Figures typed in once a month, because no review or social site is connected. */
 export const FIGURES = ['Google rating', 'TripAdvisor rating', 'Followers · Instagram', 'Followers · TikTok', 'Followers · X', 'Followers · Facebook', 'Followers · LinkedIn', 'Followers · YouTube'];
 /** Departments a guest message can be handed to, as the Requests module names them. */
-export const TEAMS: Record<string, string> = { Destinations: 'destination', IT: 'it', Administration: 'administration', Assets: 'assets', Training: 'training', Events: 'marketing' };
+export const TEAMS: Record<string, string> = { Destinations: 'destination', IT: 'it', Administration: 'administration', Assets: 'assets', Training: 'training', Events: 'marketing', Services: 'services' };
 
 export const SETTINGS = {
   primaryColour: '#005172', hashtags: '', campaignApprover: 'Marketing manager', financeAbove: 50000, postsNeedApproval: true,

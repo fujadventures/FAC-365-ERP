@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { queryById } from '@/lib/db';
+import { accountList } from '@/lib/exploration-server';
 import { purchaseCodec } from '@/lib/finance-datasets';
 import {
   AUDIENCE_SOURCES, BUDGET_LINES, campaignReserve, campaignStage, CAMPAIGN_CHANNELS, contactsFrom, emailOf, feelingOf, FEELINGS, GOALS,
@@ -11,6 +12,7 @@ import {
   textFields, unpack, type FieldRule, type MarketingCommand,
 } from '@/lib/marketing-server';
 import { clean, dateField, isActor, putRow, refuse, type CommandResult, type Row } from '@/lib/project-records';
+import { handOver, sendAlerts, SERVICES_TEAM, servicesPeople } from '@/lib/services-server';
 import type { PurchaseRequest } from '@/types';
 
 /*
@@ -359,6 +361,13 @@ const inbox: Handler = cmd => {
   if (action === 'team') {
     if (row.teamRef) refuse(`This was already sent as ${row.teamRef}.`, 409);
     const { team, note } = textFields(body, { team: { label: 'team', options: Object.keys(TEAMS) }, note: { label: 'work the team should do', limit: 1500 } });
+    // Services works on this same message, so one complaint never becomes two.
+    if (team === SERVICES_TEAM) {
+      const given = handOver(db, cmd.now, row.feeling);
+      write(cmd, MESSAGE, key, { ...given, team, teamNote: note, ...(row.status === 'Replied' ? {} : { status: 'Sent to team' }) });
+      cmd.later.push(async () => sendAlerts([{ users: servicesPeople(await accountList()), title: 'Guest message for Services', message: `${given.teamRef}: ${note}` }], cmd.username));
+      return done(key, `Sent to ${team} as ${given.teamRef}`, [...stamps, 'services_records']);
+    }
     const title = `Guest message: ${String(row.message).slice(0, 80)}`;
     const description = `${note}\n\n${row.source} · ${row.from}${row.rating ? ` · ${row.rating}/5` : ''}\n${row.message}\n\nMarketing ref ${key}`;
     const teamRef = (team === 'IT' ? 'TKT-' : 'REQ-') + Date.now();

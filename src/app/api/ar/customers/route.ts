@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateFinance as authenticate, authenticateFinanceCsrf as authenticateCsrf } from '@/lib/finance-access';
 import { getDb, upsert, saveDb } from '@/lib/db';
-import { rows, num, type SqlJsDatabase } from '@/lib/finance-store';
+import { generateCustomerCode } from '@/lib/ar-draft';
+import { rows } from '@/lib/finance-store';
 
 interface Customer {
   id: string;
@@ -18,14 +19,6 @@ interface Customer {
   status: string;
   createdAt: string;
   updatedAt: string;
-}
-
-function generateCustomerCode(db: SqlJsDatabase): string {
-  const stmt = db.prepare(`SELECT MAX(CAST(SUBSTR(code, 6) AS INTEGER)) FROM customers WHERE code LIKE 'CUST-%'`);
-  let max = 0;
-  if (stmt.step()) max = num(stmt.get()[0]);
-  stmt.free();
-  return `CUST-${String(max + 1).padStart(4, '0')}`;
 }
 
 export async function GET(req: NextRequest) {

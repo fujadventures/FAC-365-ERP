@@ -123,7 +123,9 @@ export const NAV_ITEMS: NavItem[] = [
     { id: 'projects-budget', label: 'Project Budget', labelAr: 'ميزانية المشروع', icon: S.projects, group: 'main' },
     { id: 'projects-approvals', label: 'Approvals', labelAr: 'الموافقات', icon: S.projects, group: 'main' },
   ] },
-  { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#126B93', group: 'main' },
+  { id: 'services', label: 'Services Portal', labelAr: 'بوابة الخدمات', icon: S.services, color: '#126B93', group: 'main', children: [
+    { id: 'services-my-budget', label: 'My Budget', labelAr: 'ميزانيتي', icon: S.services, group: 'main' },
+  ] },
   { id: 'requests', label: 'Request Management', labelAr: 'إدارة الطلبات', icon: S.requests, color: '#126B93', group: 'system' },
   { id: 'employee-strategy', label: 'My Strategy', labelAr: 'استراتيجيتي', icon: S.emp, color: '#0A3E56', group: 'system' },
   { id: 'designers', label: 'Design Studio', labelAr: 'استوديو التصميم', icon: S.design, color: '#0A3E56', group: 'system' },
@@ -281,6 +283,8 @@ export function getAllowedModules(dept: string, role: string): string[] {
   if (!modules.includes('training-budget') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('training-budget');
   // Finance signs mission budgets, equipment and budget transfers of Exploration.
   if (!modules.includes('exploration-approvals') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('exploration-approvals');
+  // Finance signs budget transfers and refunds of Services.
+  if (!modules.includes('services-my-budget') && role === 'Manager' && ['Finance', 'Accounting'].includes(dept)) modules.push('services-my-budget');
   if (modules.includes('events') || isMarketingManager({ role, dept })) {
     /* Event Management belongs to the event department. Marketing is not an
        event workspace: its manager is reached only because the event approval

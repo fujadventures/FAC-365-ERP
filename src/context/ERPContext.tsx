@@ -136,7 +136,7 @@ export interface BridgeRow { [k: string]: unknown; id?: string }
 // Maps ERP state datasets -> server store tables + their localStorage mirrors.
 const DATA_BRIDGE: Record<string, { table: string; ls: string; readOnly?: boolean }> = {
   employees: { table: 'employees', ls: 'hr_employees' },
-  permits: { table: 'permits', ls: 'svc_permits' },
+  permits: { table: 'permits', ls: 'svc_permits', readOnly: true },
   projects: { table: 'projects', ls: 'prj_projects' },
   projectTasks: { table: 'project_tasks', ls: 'prj_tasks' },
   projectCosts: { table: 'project_costs', ls: 'prj_costs' },

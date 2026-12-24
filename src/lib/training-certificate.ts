@@ -3,7 +3,8 @@ import { bidiRuns, loadFonts, loadLogo, startsRtl } from '@/lib/pdf-export';
 import { generateQRDataURL } from '@/lib/qr';
 
 /** One certificate on an A4 page, with the QR code that opens its check page. */
-export interface CertificateSheet { name: string; course: string; number: string; issued: string; expires: string; signedBy: string; trainer: string; checkUrl: string }
+export interface CertificateSheet { name: string; course: string; number: string; issued: string; expires: string; signedBy: string; trainer: string; checkUrl: string; words?: { title: string; above: string; below: string; number: string; right: string; scan: string } }
+const TRAINING = { title: 'Certificate of training', above: 'This is to certify that', below: 'has completed and passed', number: 'Certificate number', right: 'Trainer', scan: 'Scan to check this certificate' };
 
 const [OCEAN, INK, MUTE, LINE] = [[0, 81, 114], [39, 37, 31], [92, 88, 78], [216, 212, 200]] as [number, number, number][];
 
@@ -29,24 +30,25 @@ export async function downloadCertificate(sheet: CertificateSheet): Promise<void
     let at = x - runs.reduce((sum, run) => sum + doc.getTextWidth(run.text), 0) / 2;
     for (const run of runs) { doc.text(run.text, at, y); at += doc.getTextWidth(run.text); }
   };
+  const words = sheet.words || TRAINING;
   doc.setFillColor(...OCEAN); doc.rect(0, 0, width, 96, 'F');
   if (logo) doc.addImage(logo, 'PNG', width / 2 - 87, 10, 174, 76);
   doc.setDrawColor(...LINE); doc.setLineWidth(1); doc.rect(24, 112, width - 48, height - 136);
-  line('Certificate of training', width / 2, 166, 26, true, OCEAN);
-  line('This is to certify that', width / 2, 204, 13, false, MUTE);
+  line(words.title, width / 2, 166, 26, true, OCEAN);
+  line(words.above, width / 2, 204, 13, false, MUTE);
   line(sheet.name, width / 2, 246, 30, true);
-  line('has completed and passed', width / 2, 280, 13, false, MUTE);
+  line(words.below, width / 2, 280, 13, false, MUTE);
   line(sheet.course, width / 2, 318, 22, true, OCEAN);
   line([`Issued ${sheet.issued}`, sheet.expires ? `Valid until ${sheet.expires}` : 'No expiry date'].join('   ·   '), width / 2, 350, 13);
-  line(`Certificate number ${sheet.number}`, width / 2, 374, 13, true);
+  line(`${words.number} ${sheet.number}`, width / 2, 374, 13, true);
   const foot = height - 96;
-  for (const [x, name, label] of [[170, sheet.signedBy, 'Signed by'], [width - 170, sheet.trainer, 'Trainer']] as [number, string, string][]) {
+  for (const [x, name, label] of [[170, sheet.signedBy, 'Signed by'], [width - 170, sheet.trainer, words.right]] as [number, string, string][]) {
     if (!name) continue;
     doc.line(x - 105, foot, x + 105, foot);
     line(name, x, foot + 18, 13, true);
     line(label, x, foot + 35, 11, false, MUTE);
   }
-  if (qr) { doc.addImage(qr, 'PNG', width / 2 - 46, foot - 62, 92, 92); line('Scan to check this certificate', width / 2, foot + 46, 11, false, MUTE); }
-  doc.setProperties({ title: `Certificate ${sheet.number}`, author: 'Fujairah Adventures Centre' });
+  if (qr) { doc.addImage(qr, 'PNG', width / 2 - 46, foot - 62, 92, 92); line(words.scan, width / 2, foot + 46, 11, false, MUTE); }
+  doc.setProperties({ title: `${words.title} ${sheet.number}`, author: 'Fujairah Adventures Centre' });
   doc.save(`${sheet.number}.pdf`);
 }

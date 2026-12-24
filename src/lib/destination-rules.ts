@@ -183,7 +183,7 @@ export function repeatPlaces(incidents: Rec[], today: string) {
 
 /* ── Fines ─────────────────────────────────────────────────────────────── */
 
-export const OFFENCES = ['Driving in the wadi bed', 'Open fire', 'Leaving rubbish', 'Swimming in closed area', 'Drone without permit', 'Damage to site'];
+export const OFFENCES = ['Driving in the wadi bed', 'Open fire', 'Leaving rubbish', 'Swimming in closed area', 'Drone without permit', 'Damage to site', 'Group over the limit', 'Working without a valid permit'];
 export const APPEAL_DAYS = 14;
 export const CONFIRM_HOURS = 48;
 export const APPEAL_RESULTS = ['Fine stays', 'Fine cancelled', 'Amount reduced'];

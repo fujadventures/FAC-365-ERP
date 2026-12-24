@@ -19,6 +19,8 @@ import { GM, STRATEGY, updateRows, OWNER as STRATEGY_OWNER } from '@/lib/strateg
 import { dubaiToday } from '@/lib/marketing-server';
 import { STRATEGY_SEATS, stRecords, strategyRows } from '@/lib/strategy-server';
 import { HEAD as EXPLORATION_HEAD } from '@/lib/exploration-rules';
+import { FINANCE as SERVICES_FINANCE, guideStage, HEAD as SERVICES_HEAD, permitStage, permitTitle } from '@/lib/services-rules';
+import { SERVICES_SEATS, svcRecords } from '@/lib/services-server';
 import { FINANCE as TRAINING_FINANCE, HEAD as TRAINING_HEAD, LINE as TRAINING_LINE, MAIN as TRAINING_MAIN } from '@/lib/training-rules';
 import { approvalRows, isAssetsManager } from '@/lib/asset-server';
 import type { Project } from '@/types';
@@ -235,6 +237,19 @@ async function buildInbox(actor: Actor): Promise<InboxItem[]> {
   for (const r of expRecords(db, 'reroute')) if (r.status === WAITING) fieldItem('Re-route', r, EXPLORATION_HEAD, `${r.fromName} to ${r.siteName}`);
   for (const b of expRecords(db, 'budget-change')) if (b.status === WAITING) fieldItem('Budget transfer', b, String(b.waitingFor), `${b.from} to ${b.to}`, b.amount);
   for (const r of tableRows(db, 'exploration_reports')) if (r.status === 'Submitted') fieldItem('Field report', r, EXPLORATION_HEAD, `Report: ${r.missionName}`);
+
+  /* Services: permits, guide licences and suspensions for its manager, then money. */
+  const deskItem = (kind: string, record: Record<string, unknown>, page: string, seat: string, title: unknown, owners: unknown[], at: unknown, amount?: unknown) => {
+    if (!SERVICES_SEATS[seat]?.(actor)) return;
+    const item = row('Services', kind, record, '/services/' + page, { title: short(title), amount: num(amount) || undefined, status: `Awaiting ${seat}`, by: short(owners[0]), at: short(at) });
+    item.preparedByMe = [...owners, ...(Array.isArray(record.signed) ? record.signed : [])].some(same);
+    items.push(item);
+  };
+  for (const p of tableRows(db, 'permits')) if (permitStage(p, '') === 'Under review') deskItem('Permit', p, 'permits', SERVICES_HEAD, `${permitTitle(p)}: ${p.company}`, [p.createdBy], p.waitingSince || p.submittedDate);
+  for (const g of tableRows(db, 'service_guides')) if (guideStage(g, '') === 'Applied' && !g.returnReason) deskItem('Guide licence', g, 'guides', SERVICES_HEAD, `${g.name}, ${g.company || ''}`, [g.createdBy], g.sentAt || g.registeredDate);
+  for (const r of svcRecords(db, 'review')) if (r.status === 'Open') deskItem('Suspension review', r, 'inspections', SERVICES_HEAD, `${r.holder}: ${r.why}`, r.manual ? [r.createdBy] : [], r.since);
+  for (const b of svcRecords(db, 'budget-change')) if (b.status === WAITING) deskItem('Budget transfer', b, 'my-budget', String(b.waitingFor), `${b.from} to ${b.to}`, [b.createdBy], b.waitingSince, b.amount);
+  for (const i of svcRecords(db, 'invoice')) if (i.refundAsked && !i.refundedAt) deskItem('Refund', i, 'my-budget', SERVICES_FINANCE, `${i.payer}: ${i.title}`, [i.refundBy], i.refundAt, i.total);
 
   /* Strategy: plans, targets, figures and minutes wait on the page that decides them. */
   const planItem = (kind: string, record: Record<string, unknown>, page: string, seat: string, title: unknown, sender: unknown, amount?: unknown) => {

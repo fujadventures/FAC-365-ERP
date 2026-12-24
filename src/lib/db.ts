@@ -492,6 +492,54 @@ export function ensureStrategySchema(db: SqlJsDatabase) {
   for (const table of ['strategy_goals', 'strategy_initiatives', 'strategy_kpis', 'strategy_kpi_readings', 'risks', 'biz_processes']) addColumnIfMissing(db, table, 'data', 'TEXT');
 }
 
+/** The Services registers. Fields without a column of their own go to `data` (V2 pages, 24 Dec 2026). */
+export function ensureServicesSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS permits (
+    id TEXT PRIMARY KEY, type TEXT, category TEXT, company TEXT, tradeLicense TEXT,
+    permitNo TEXT, contact TEXT, email TEXT, mobile TEXT, activities TEXT,
+    expiryDate TEXT, attachments TEXT, status TEXT, submittedDate TEXT,
+    issuedDate TEXT, paymentDate TEXT, notes TEXT, revenue REAL, invoice TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_event_permits (
+    id TEXT PRIMARY KEY, eventName TEXT, eventDate TEXT, location TEXT, organizer TEXT,
+    participants INTEGER, emergencyContact TEXT, attachments TEXT, status TEXT,
+    submittedDate TEXT, issuedDate TEXT, notes TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_guides (
+    id TEXT PRIMARY KEY, name TEXT, emiratesId TEXT, nationality TEXT, mobile TEXT,
+    specialization TEXT, experience REAL, attachments TEXT, status TEXT,
+    registeredDate TEXT, expiryDate TEXT, notes TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_tourism_companies (
+    id TEXT PRIMARY KEY, name TEXT, licenseNo TEXT, contact TEXT, email TEXT, status TEXT,
+    registeredDate TEXT, permits INTEGER, guides INTEGER
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_gov_requests (
+    id TEXT PRIMARY KEY, entity TEXT, contactPerson TEXT, email TEXT, requestType TEXT,
+    description TEXT, status TEXT, submittedDate TEXT, completedDate TEXT,
+    assignedTo TEXT, response TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS service_complaints (
+    id TEXT PRIMARY KEY, name TEXT, mobile TEXT, email TEXT, category TEXT,
+    description TEXT, location TEXT, attachment TEXT, status TEXT, assignedDept TEXT,
+    investigation TEXT, response TEXT, submittedDate TEXT, closedDate TEXT
+  );`);
+  db.run(`CREATE TABLE IF NOT EXISTS services_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_services_records_kind ON services_records(kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS services_files (
+    id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+    uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_services_files_record ON services_files(recordId);');
+  db.run(`CREATE TABLE IF NOT EXISTS services_audit_log (
+    id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_services_audit_entity ON services_audit_log(entityId);');
+  for (const table of ['permits', 'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints']) addColumnIfMissing(db, table, 'data', 'TEXT');
+}
+
 export function ensureExplorationSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
     id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
@@ -810,13 +858,6 @@ function runMigrations(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, username TEXT UNIQUE, name TEXT, email TEXT, role TEXT,
     avatar TEXT, dept TEXT, password TEXT
-  );`);
-
-  db.run(`CREATE TABLE IF NOT EXISTS permits (
-    id TEXT PRIMARY KEY, type TEXT, category TEXT, company TEXT, tradeLicense TEXT,
-    permitNo TEXT, contact TEXT, email TEXT, mobile TEXT, activities TEXT,
-    expiryDate TEXT, attachments TEXT, status TEXT, submittedDate TEXT,
-    issuedDate TEXT, paymentDate TEXT, notes TEXT, revenue REAL, invoice TEXT
   );`);
 
   db.run(`CREATE TABLE IF NOT EXISTS assets (
@@ -1173,30 +1214,7 @@ function runMigrations(db: SqlJsDatabase) {
 
   // Services (Permits Unit) registers. Until 19 Dec 2026 these lived only in
   // each browser's localStorage, so nobody else saw them.
-  db.run(`CREATE TABLE IF NOT EXISTS service_event_permits (
-    id TEXT PRIMARY KEY, eventName TEXT, eventDate TEXT, location TEXT, organizer TEXT,
-    participants INTEGER, emergencyContact TEXT, attachments TEXT, status TEXT,
-    submittedDate TEXT, issuedDate TEXT, notes TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS service_guides (
-    id TEXT PRIMARY KEY, name TEXT, emiratesId TEXT, nationality TEXT, mobile TEXT,
-    specialization TEXT, experience REAL, attachments TEXT, status TEXT,
-    registeredDate TEXT, expiryDate TEXT, notes TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS service_tourism_companies (
-    id TEXT PRIMARY KEY, name TEXT, licenseNo TEXT, contact TEXT, email TEXT, status TEXT,
-    registeredDate TEXT, permits INTEGER, guides INTEGER
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS service_gov_requests (
-    id TEXT PRIMARY KEY, entity TEXT, contactPerson TEXT, email TEXT, requestType TEXT,
-    description TEXT, status TEXT, submittedDate TEXT, completedDate TEXT,
-    assignedTo TEXT, response TEXT
-  );`);
-  db.run(`CREATE TABLE IF NOT EXISTS service_complaints (
-    id TEXT PRIMARY KEY, name TEXT, mobile TEXT, email TEXT, category TEXT,
-    description TEXT, location TEXT, attachment TEXT, status TEXT, assignedDept TEXT,
-    investigation TEXT, response TEXT, submittedDate TEXT, closedDate TEXT
-  );`);
+  ensureServicesSchema(db);
 
   // Exploration Unit registers (same history as the Services ones above).
   ensureExplorationSchema(db);

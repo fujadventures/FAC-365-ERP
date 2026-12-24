@@ -548,6 +548,7 @@ export type ModuleId =
   | 'destination-settings'
   | 'exploration'
   | 'exploration-approvals'
+  | 'services-my-budget'
   | 'training'
   | 'training-budget'
   | 'projects'

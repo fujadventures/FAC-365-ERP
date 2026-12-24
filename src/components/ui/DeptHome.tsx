@@ -99,9 +99,9 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
     requestDepts: ['services', 'permits'], approvalsGo: 'approvals-inbox',
     actions: [
       { label: L('Permits', 'التصاريح'), icon: 'file', go: '/services/permits' },
-      { label: L('Event permits', 'تصاريح الفعاليات'), icon: 'cal', go: '/services/events' },
+      { label: L('Inspections', 'التفتيش'), icon: 'check', go: '/services/inspections' },
       { label: L('Guides', 'المرشدون'), icon: 'user', go: '/services/guides' },
-      { label: L('Tourism companies', 'الشركات السياحية'), icon: 'layers', go: '/services/tourism' },
+      { label: L('Operators', 'المشغلون'), icon: 'layers', go: '/services/tourism' },
       { label: L('Gov requests', 'الطلبات الحكومية'), icon: 'inbox', go: '/services/government' },
       { label: L('Complaints', 'الشكاوى'), icon: 'alert', go: '/services/complaints' },
     ],

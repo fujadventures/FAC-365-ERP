@@ -44,6 +44,7 @@ const SEGMENT_BY_HREF: Record<string, PageSegment> = {
   '/it/settings': 'manage', '/it/responsibilities': 'manage', '/it/notifications': 'manage',
   '/training/trainers': 'manage', '/training/competencies': 'manage', '/training/budget': 'manage', '/training/settings': 'manage',
   '/exploration/reports': 'work', '/exploration/team': 'manage', '/exploration/kit': 'manage', '/exploration/analytics': 'manage', '/exploration/my-budget': 'manage',
+  '/services/performance': 'manage', '/services/my-budget': 'manage',
 };
 
 export function pageSegment(label: string, href?: string): PageSegment {

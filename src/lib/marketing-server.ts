@@ -174,6 +174,8 @@ export interface MarketingCommand extends ProjectCommand {
   finance: boolean;
   /** People this account decides for right now; their own records stay closed to it. */
   covering: string[];
+  /** Runs once the change is saved, for example to tell another department. */
+  later: (() => Promise<void>)[];
 }
 
 const DECISIONS = ['approve', 'return', 'reject'];
@@ -181,8 +183,9 @@ const DECISIONS = ['approve', 'return', 'reject'];
 /** One change to a Marketing register: one transaction, one audit line and one activity line. */
 export async function marketingCommand(req: NextRequest, area: string, run: (cmd: MarketingCommand) => CommandResult) {
   const seats = { manager: false, finance: false, covering: [] as string[] };
-  return projectCommand(req, 'marketing-' + area, base => {
-    const cmd: MarketingCommand = { ...base, ...seats, settings: marketingSettings(base.db), today: dubaiToday() };
+  const later: MarketingCommand['later'] = [];
+  const response = await projectCommand(req, 'marketing-' + area, base => {
+    const cmd: MarketingCommand = { ...base, ...seats, later, settings: marketingSettings(base.db), today: dubaiToday() };
     if (!isMarketingStaff(cmd.user) && !(DECISIONS.includes(cmd.action) && (cmd.finance || cmd.manager))) refuse(DENIED, 403);
     const result = run(cmd);
     cmd.db.run('INSERT INTO marketing_activity (id, refType, refId, user, action, details, date) VALUES (?,?,?,?,?,?,?)',
@@ -202,6 +205,8 @@ export async function marketingCommand(req: NextRequest, area: string, run: (cmd
       seats.covering.push(pick.onBehalfOf, String(pick.profile.name || ''));
     }
   });
+  if (response.ok) for (const run1 of later) await run1();
+  return response;
 }
 
 /** Refuses a decision by the person who asked for it, or by someone covering for that person. */

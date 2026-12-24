@@ -30,6 +30,13 @@ export function setApiTokens(token: string, csrf: string): void {
   } catch { /* SSR */ }
 }
 
+/* While the page is closing, a change must finish without it: keepalive lets the browser send it after the page is gone. */
+let leaving = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { leaving = true; });
+  window.addEventListener('pageshow', () => { leaving = false; });
+}
+
 export function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   const token = getApiToken();
   const method = (init?.method || 'GET').toUpperCase();
@@ -39,6 +46,7 @@ export function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   const isForm = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   return fetch(url, {
     ...init,
+    ...(leaving && needsCsrf ? { keepalive: true } : {}),
     headers: {
       ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(init?.headers || {}),

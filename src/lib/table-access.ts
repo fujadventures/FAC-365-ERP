@@ -190,6 +190,8 @@ export const ASSET_READ_ONLY = [
 export const SERVICE_DATA_TABLES = [
   'service_event_permits', 'service_guides', 'service_tourism_companies', 'service_gov_requests', 'service_complaints',
 ];
+/** Services registers change only through /api/services, which checks the seats, the payment and the documents. */
+export const SERVICES_READ_ONLY = [...SERVICE_DATA_TABLES, 'permits'];
 
 /** Exploration Unit registers, moved off localStorage on 19 Dec 2026. */
 export const EXPLORATION_DATA_TABLES = [

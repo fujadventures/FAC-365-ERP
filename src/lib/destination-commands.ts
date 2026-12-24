@@ -7,6 +7,7 @@ import {
   urgentWork, WAITING, WARNING_ACTIONS, WARNING_TYPES, warningOpen, warningNow, WORK_TYPES, workOpen, workRunning, type CheckItem,
 } from '@/lib/destination-rules';
 import { alertPeople, alertSeat, DEPARTMENT, destRecords, financeBudget, hasDestFiles, headSeat, linesNow, liveSites, nearestShift, nextDestNumber, orderRows, rangerRows, saveDestFiles, saveDestRecord, seatHolders, SETTINGS_KEY, workRows, type DestinationCommand } from '@/lib/destination-server';
+import { fineInvoice, writeFine } from '@/lib/destination-fines';
 import { purchaseCodec } from '@/lib/finance-datasets';
 import { amountField, refuseOwnDecision, saveRow, tableRows, textFields, unpack, type FieldRule } from '@/lib/marketing-server';
 import { safetyBlock } from '@/lib/training-links';
@@ -709,16 +710,8 @@ const fines: Handler = cmd => {
     const site = siteOf(cmd);
     const { text, amount } = input();
     const incident = clean(body.incidentId, 140) ? row(cmd, 'incidents', clean(body.incidentId, 140), 'Incident') : null;
-    const key = newId('DFIN');
-    const direct = !cmd.settings.supervisorConfirms;
-    saveRow(db, 'fines', key, {
-      ...face(site), incidentId: incident?.id || '', violationCategory: text.offence, offender: text.offender, resolutionDetails: text.note, amount, dateTime: cmd.now, issuingOfficer: cmd.actorName,
-      status: direct ? 'Confirmed' : 'Issued', paymentStatus: 'Unpaid', ...(direct ? { confirmedAt: cmd.today, confirmedBy: 'Settings' } : {}), ...stamped(cmd),
-    });
-    // Kept apart from the fine: the shared data route can read the fines table, but not these records.
-    saveDestRecord(db, 'offender', key, { idNo: text.idNo, phone: text.phone }, cmd.now);
-    if (!saveDestFiles(cmd, body.files, key)) refuse('Add at least one photo of the offence.');
-    if (!direct) alertSeat(cmd, SUPERVISOR, 'Fine waiting for you', `${site.name}: ${text.offence}, ${aed(amount)}`);
+    const { id: key, confirmers } = writeFine(cmd, { site: { destId: String(site.id), destName: String(site.name) }, ...text, amount, files: body.files, more: { incidentId: incident?.id || '' } });
+    if (confirmers.length) alertSeat(cmd, SUPERVISOR, 'Fine waiting for you', `${site.name}: ${text.offence}, ${aed(amount)}`);
     return done(key, `${site.name}: ${text.offence}, ${aed(amount)}`, stamps);
   }
   const key = idOf(cmd);
@@ -726,6 +719,8 @@ const fines: Handler = cmd => {
   const status = String(fine.status);
   const title = `${refOf(cmd, 'fines', key, 'fineNo')} ${fine.violationCategory}`;
   const save = (patch: Row) => saveRow(db, 'fines', key, { ...patch, updatedDate: cmd.now });
+  /** An invoice for the old amount must go first, or the offender would owe two different sums. */
+  const mustBeFree = () => { const invoice = fineInvoice(db, fine); if (invoice) refuse(`Finance must first ${invoice.status === 'Paid' ? 'refund' : 'cancel'} invoice ${invoice.invoiceNo} for this fine.`, 409); };
   if (action === 'update') {
     mayChange(cmd, fine, fine.issuingOfficer);
     if (status !== 'Issued') refuse('Only a fine that is not confirmed yet can be changed.', 409);
@@ -743,6 +738,7 @@ const fines: Handler = cmd => {
     const result = action === 'reject' ? APPEAL_RESULTS[0] : textFields(body, { result: { label: 'result', options: APPEAL_RESULTS.slice(1) } }).result;
     const amount = result === APPEAL_RESULTS[2] ? amountField(body.amount, 'new amount') : num(fine.amount);
     if (result === APPEAL_RESULTS[2] && (!amount || amount >= num(fine.amount))) refuse(`The new amount must be lower than ${aed(fine.amount)}.`);
+    if (result !== APPEAL_RESULTS[0]) mustBeFree();
     const { reason } = decide(cmd, HEAD, fine, 'Appeal', `${title}, ${fine.offender}`, [fine.issuingOfficer, fine.confirmedBy]);
     save({ status: result === APPEAL_RESULTS[1] ? 'Cancelled' : 'Confirmed', appealStatus: result, amount, originalAmount: fine.originalAmount || fine.amount, appealDecidedAt: cmd.now, appealDecisionReason: reason, ...(result === APPEAL_RESULTS[1] ? { cancelReason: 'Appeal accepted' } : {}) });
     return done(key, `${title} · appeal: ${result}${reason ? `, ${reason}` : ''}`, stamps);
@@ -759,6 +755,7 @@ const fines: Handler = cmd => {
     mustSupervise(cmd, 'cancel a fine');
     if (status !== 'Confirmed') refuse('Only an unpaid, confirmed fine can be cancelled here.', 409);
     refuseOwnDecision(cmd, [fine.issuingOfficer]);
+    mustBeFree();
     const reason = reasonOf(cmd);
     save({ status: 'Cancelled', cancelReason: reason });
     return done(key, `${title} · cancelled: ${reason}`, stamps);
@@ -766,6 +763,7 @@ const fines: Handler = cmd => {
   if (action === 'pay') {
     mustSupervise(cmd, 'record a payment');
     if (status !== 'Confirmed') refuse(status === 'Paid' ? 'This fine is already paid.' : 'Only a confirmed fine can be paid.', 409);
+    if (fineInvoice(db, fine)) refuse('Finance collects this fine with an invoice. It becomes Paid when Finance records the receipt.', 409);
     const text = textFields(body, { receiptNo: { label: 'receipt number', limit: 80 } });
     const paymentDate = dateField(body.date, 'payment date') || cmd.today;
     if (paymentDate > cmd.today) refuse('The payment date is in the future.');

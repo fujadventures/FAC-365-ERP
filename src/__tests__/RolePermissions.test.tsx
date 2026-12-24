@@ -233,7 +233,7 @@ describe('Sidebar — Role-based Visibility', () => {
     expect(getAllowedModules('Finance', 'Manager')).not.toContain('dashboard');
     // 16 Dec 2026 (Ramy): Finance managers also get the shared Approvals inbox.
     // 20 Dec 2026: and their own job card and KPI scorecard (My Job).
-    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','my-training','events-requests','projects-budget','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals']);
+    expect(getAllowedModules('Finance', 'Manager')).toEqual(['finance','my-job','employee-grievances','hr-announcements','approvals-inbox','my-training','events-requests','projects-budget','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget']);
   });
 
   it('finance only for Finance dept or Super Admin/Manager', () => {
@@ -551,9 +551,9 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(n.color).toBeTruthy();
     });
   });
-  it('only grouped modules (Marketing, Events, HR, IT, Destination, Exploration, Projects, Training) use the parent+children pattern', () => {
+  it('only grouped modules (Marketing, Events, HR, IT, Destination, Exploration, Projects, Services, Training) use the parent+children pattern', () => {
     const withChildren = NAV_ITEMS.filter(n => n.children);
-    expect(withChildren.map(n => n.id).sort()).toEqual(['destination', 'events', 'exploration', 'hr', 'it', 'marketing', 'projects', 'training']);
+    expect(withChildren.map(n => n.id).sort()).toEqual(['destination', 'events', 'exploration', 'hr', 'it', 'marketing', 'projects', 'services', 'training']);
   });
   it('grouped children are well-formed and unique', () => {
     NAV_ITEMS.forEach(n => {
@@ -567,8 +567,8 @@ describe('NAV_ITEMS — Module Structure', () => {
       expect(new Set(ids).size).toBe(ids.length);
     });
   });
-  it('allIds = 115', () => {
-    expect(allNavIds.length).toBe(115);
+  it('allIds = 116', () => {
+    expect(allNavIds.length).toBe(116);
   });
 });
 

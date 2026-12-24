@@ -1,0 +1,85 @@
+/*
+ * The rows the old Services screens were shipped with. They are not records and
+ * are never saved: they only tell the import which rows of this browser are untouched
+ * samples, so that it brings in nothing but what somebody typed.
+ */
+export type Old = Record<string, unknown> & { id: string };
+
+const SEED_PERMITS: Old[] = [
+  { id: 'PERM-001', type: 'new', category: 'One Year', company: 'Darb', tradeLicense: '', permitNo: '', contact: 'Mohammed Abd Al Bari', email: 'info@darbadventures.com', mobile: '504343996', activities: 'Adventure Tourism', expiryDate: '2026-10-01', attachments: [], status: 'Issued', submittedDate: '2025-10-02', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-002', type: 'new', category: 'One Year', company: '7 Hikers', tradeLicense: '', permitNo: '', contact: 'Manal', email: 'seven7hikers@gmail.com', mobile: '504568576', activities: 'Hiking', expiryDate: '2026-12-14', attachments: [], status: 'Issued', submittedDate: '2025-12-15', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-003', type: 'new', category: 'One Year', company: 'ECC Adventures', tradeLicense: '', permitNo: '', contact: 'Chriss', email: 'info@eccadventures.com', mobile: '582549995', activities: 'Adventure Tourism', expiryDate: '2026-09-30', attachments: [], status: 'Issued', submittedDate: '2025-10-01', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-004', type: 'new', category: 'One Year', company: 'ATC Adventures', tradeLicense: '', permitNo: '', contact: 'Khalid Al Suwaidi', email: 'info@atcadventures.ae', mobile: '501555599', activities: 'Adventure Tourism', expiryDate: '2026-12-22', attachments: [], status: 'Issued', submittedDate: '2025-12-23', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-005', type: 'new', category: 'One Year', company: 'UAE Trekkers', tradeLicense: '', permitNo: '', contact: 'Amy', email: 'uaetrekkers@gmail.com', mobile: '556162327', activities: 'Hiking, Trekking', expiryDate: '2026-11-20', attachments: [], status: 'Issued', submittedDate: '2025-11-21', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-006', type: 'new', category: 'One Year', company: 'Trekaline', tradeLicense: '', permitNo: '', contact: 'Nicola', email: 'join@trekaline.com', mobile: '505209820', activities: 'Trekking', expiryDate: '2026-11-20', attachments: [], status: 'Issued', submittedDate: '2025-11-21', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-007', type: 'new', category: 'One Year', company: 'Checkin Adventures', tradeLicense: '', permitNo: '', contact: 'Ahmed Al Yafei', email: 'checkinadventures7@gmail.com', mobile: '524346669', activities: 'Adventure Tourism', expiryDate: '2027-01-27', attachments: [], status: 'Issued', submittedDate: '2026-01-28', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-008', type: 'new', category: 'One Year', company: 'Alpine Trekkers', tradeLicense: '', permitNo: '', contact: 'Siddiq', email: 'info@alpinetrekkersae.com', mobile: '555936448', activities: 'Trekking', expiryDate: '2027-01-26', attachments: [], status: 'Issued', submittedDate: '2026-01-27', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-009', type: 'new', category: 'One Year', company: 'Wide Go Adventures', tradeLicense: '', permitNo: '', contact: 'Faisal Al Bidwawe', email: 'info@widegoadv.com', mobile: '505595911', activities: 'Adventure Tourism', expiryDate: '2027-01-07', attachments: [], status: 'Issued', submittedDate: '2026-01-08', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-010', type: 'new', category: 'One Year', company: 'Absolute Adventure', tradeLicense: '', permitNo: '', contact: 'Paul', email: 'info@absolute-adventure.com', mobile: '506259165', activities: 'Adventure Tourism', expiryDate: '2026-11-26', attachments: [], status: 'Issued', submittedDate: '2025-11-27', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-011', type: 'new', category: 'One Year', company: 'Adventures For Life Events Organizing', tradeLicense: '', permitNo: '', contact: 'Thaer', email: 'adventures.uae.a@gmail.com', mobile: '559399968', activities: 'Events, Adventure', expiryDate: '2027-01-27', attachments: [], status: 'Issued', submittedDate: '2026-01-28', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-012', type: 'new', category: 'One Year', company: 'The Hike & Co.', tradeLicense: '', permitNo: '', contact: 'Adel', email: 'adel.masri@live.com', mobile: '562026056', activities: 'Hiking', expiryDate: '2026-12-24', attachments: [], status: 'Issued', submittedDate: '2025-12-25', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-013', type: 'new', category: 'One Year', company: 'Mountain Eagles', tradeLicense: '', permitNo: '', contact: 'Ali Al Hammadi', email: 'akalh37@gmail.com', mobile: '508906777', activities: 'Adventure Tourism', expiryDate: '2026-11-18', attachments: [], status: 'Issued', submittedDate: '2025-11-19', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-014', type: 'new', category: 'One Year', company: 'AFT Adventures', tradeLicense: '', permitNo: '', contact: 'Faisal', email: 'faisi@aftadventures.com', mobile: '555571108', activities: 'Adventure Tourism', expiryDate: '2026-10-01', attachments: [], status: 'Issued', submittedDate: '2025-10-02', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-015', type: 'new', category: 'One Year', company: 'North Star', tradeLicense: '', permitNo: '', contact: 'Jan', email: 'norstar@emirates.net.ae', mobile: '501611657', activities: 'Adventure Tourism', expiryDate: '2026-11-18', attachments: [], status: 'Issued', submittedDate: '2025-11-19', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-016', type: 'new', category: 'One Year', company: 'Navy Land Adventures', tradeLicense: '', permitNo: '', contact: 'Verna Romera', email: 'navy_dxb@hotmail.com', mobile: '529606660', activities: 'Adventure Tourism', expiryDate: '2027-04-08', attachments: [], status: 'Issued', submittedDate: '2026-04-09', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-017', type: 'new', category: 'One Year', company: 'Outscape (Hike and Bites)', tradeLicense: '', permitNo: '', contact: 'Ala', email: 'ala.jaghbeer@gmail.com', mobile: '555537092', activities: 'Hiking', expiryDate: '2026-11-19', attachments: [], status: 'Issued', submittedDate: '2025-11-20', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-018', type: 'new', category: 'One Year', company: 'Rafeeg Tourism', tradeLicense: '', permitNo: '', contact: 'Khamis', email: 'khamis@rafeeg.ae', mobile: '+971 50 733 3331', activities: 'Tourism', expiryDate: '2026-12-24', attachments: [], status: 'Issued', submittedDate: '2025-12-25', issuedDate: '', paymentDate: '', notes: '', revenue: 0, invoice: '' },
+  { id: 'PERM-019', type: 'new', category: 'One Day', company: 'Al Hajar Treks', tradeLicense: 'FL-2025-0052', permitNo: '', contact: 'Hind Al Dhaheri', email: 'hind@hajar.ae', mobile: '+971 56 789 0123', activities: 'Hiking, Trail Running', expiryDate: '2027-10-01', attachments: ['Trade License', 'Insurance', 'Guide Certifications'], status: 'Submitted', submittedDate: '2026-05-20', issuedDate: '', paymentDate: '', notes: '', revenue: 2500, invoice: '' },
+  { id: 'PERM-020', type: 'new', category: 'One Day', company: 'Dibba Dive & Climb', tradeLicense: 'FL-2024-0411', permitNo: '', contact: 'Rashid Al Balushi', email: 'rashid@dibba.ae', mobile: '+971 54 234 5678', activities: 'Rock Climbing, Kayaking', expiryDate: '2026-12-15', attachments: ['Safety Plan', 'Risk Assessment'], status: 'Draft', submittedDate: '2026-06-01', issuedDate: '', paymentDate: '', notes: 'Missing insurance certificate', revenue: 2000, invoice: '' },
+];
+
+const SEED_EVENTS: Old[] = [
+  { id: 'EVT-001', eventName: 'Fujairah Trail Run 2026', eventDate: '2026-09-15', location: 'Wadi al Wurayah', organizer: 'Trailblazers UAE', participants: 120, emergencyContact: '+971 50 111 2222', attachments: ['Event Plan', 'Safety Plan', 'Insurance'], status: 'Approved', submittedDate: '2026-05-01', issuedDate: '2026-06-10', notes: '' },
+  { id: 'EVT-002', eventName: 'Rock Climbing Competition', eventDate: '2026-08-20', location: 'Jebel Jais Climbing Wall', organizer: 'UAEClimb', participants: 45, emergencyContact: '+971 55 333 4444', attachments: ['Event Plan', 'Safety Plan'], status: 'Under Review', submittedDate: '2026-06-15', issuedDate: '', notes: 'Need updated insurance' },
+  { id: 'EVT-003', eventName: 'Mountain Bike Weekend', eventDate: '2026-11-05', location: 'Dibba Mountain Bike Trail', organizer: 'Cycle Fujairah', participants: 75, emergencyContact: '+971 52 555 6666', attachments: ['Event Plan', 'Location Map'], status: 'Issued', submittedDate: '2026-04-20', issuedDate: '2026-05-20', notes: '' },
+];
+
+const SEED_GUIDES: Old[] = [
+  { id: 'GUIDE-001', name: 'Omar Al Khatib', emiratesId: '784-1985-1234567-1', nationality: 'UAE', mobile: '+971 50 777 8888', specialization: 'Rock Climbing', experience: 8, attachments: ['Emirates ID', 'First Aid Certificate', 'Guide Certificate', 'CV'], status: 'Approved', registeredDate: '2025-01-15', expiryDate: '2026-07-15', notes: '' },
+  { id: 'GUIDE-002', name: 'Layla Al Neyadi', emiratesId: '784-1990-2345678-2', nationality: 'UAE', mobile: '+971 55 999 0000', specialization: 'Hiking', experience: 5, attachments: ['Emirates ID', 'First Aid Certificate'], status: 'Approved', registeredDate: '2025-06-20', expiryDate: '2026-09-20', notes: '' },
+  { id: 'GUIDE-003', name: 'Khalid Al Zaabi', emiratesId: '784-1988-3456789-3', nationality: 'UAE', mobile: '+971 52 444 5555', specialization: 'Mountain Biking', experience: 10, attachments: ['Emirates ID', 'Guide Certificate', 'CV'], status: 'Pending', registeredDate: '2026-04-10', expiryDate: '', notes: 'Awaiting first aid cert' },
+  { id: 'GUIDE-004', name: 'Fatima Al Mazroui', emiratesId: '784-1992-4567890-4', nationality: 'UAE', mobile: '+971 54 666 7777', specialization: 'Canyoning', experience: 6, attachments: ['Emirates ID', 'First Aid Certificate', 'Guide Certificate'], status: 'Expired', registeredDate: '2023-03-01', expiryDate: '2025-03-01', notes: 'Renewal not submitted' },
+];
+
+const SEED_TOURISM: Old[] = [
+  { id: 'TC-001', name: 'Darb', licenseNo: '', contact: 'Mohammed Abd Al Bari', email: 'info@darbadventures.com', status: 'Active', registeredDate: '2025-10-02', permits: 1, guides: 0 },
+  { id: 'TC-002', name: '7 Hikers', licenseNo: '', contact: 'Manal', email: 'seven7hikers@gmail.com', status: 'Active', registeredDate: '2025-12-15', permits: 1, guides: 0 },
+  { id: 'TC-003', name: 'ECC Adventures', licenseNo: '', contact: 'Chriss', email: 'info@eccadventures.com', status: 'Active', registeredDate: '2025-10-01', permits: 1, guides: 0 },
+  { id: 'TC-004', name: 'ATC Adventures', licenseNo: '', contact: 'Khalid Al Suwaidi', email: 'info@atcadventures.ae', status: 'Active', registeredDate: '2025-12-23', permits: 1, guides: 0 },
+  { id: 'TC-005', name: 'UAE Trekkers', licenseNo: '', contact: 'Amy', email: 'uaetrekkers@gmail.com', status: 'Active', registeredDate: '2025-11-21', permits: 1, guides: 0 },
+  { id: 'TC-006', name: 'Trekaline', licenseNo: '', contact: 'Nicola', email: 'join@trekaline.com', status: 'Active', registeredDate: '2025-11-21', permits: 1, guides: 0 },
+  { id: 'TC-007', name: 'Checkin Adventures', licenseNo: '', contact: 'Ahmed Al Yafei', email: 'checkinadventures7@gmail.com', status: 'Active', registeredDate: '2026-01-28', permits: 1, guides: 0 },
+  { id: 'TC-008', name: 'Alpine Trekkers', licenseNo: '', contact: 'Siddiq', email: 'info@alpinetrekkersae.com', status: 'Active', registeredDate: '2026-01-27', permits: 1, guides: 0 },
+  { id: 'TC-009', name: 'Wide Go Adventures', licenseNo: '', contact: 'Faisal Al Bidwawe', email: 'info@widegoadv.com', status: 'Active', registeredDate: '2026-01-08', permits: 1, guides: 0 },
+  { id: 'TC-010', name: 'Absolute Adventure', licenseNo: '', contact: 'Paul', email: 'info@absolute-adventure.com', status: 'Active', registeredDate: '2025-11-27', permits: 1, guides: 0 },
+  { id: 'TC-011', name: 'Adventures For Life Events Organizing', licenseNo: '', contact: 'Thaer', email: 'adventures.uae.a@gmail.com', status: 'Active', registeredDate: '2026-01-28', permits: 1, guides: 0 },
+  { id: 'TC-012', name: 'The Hike & Co.', licenseNo: '', contact: 'Adel', email: 'adel.masri@live.com', status: 'Active', registeredDate: '2025-12-25', permits: 1, guides: 0 },
+  { id: 'TC-013', name: 'Mountain Eagles', licenseNo: '', contact: 'Ali Al Hammadi', email: 'akalh37@gmail.com', status: 'Active', registeredDate: '2025-11-19', permits: 1, guides: 0 },
+  { id: 'TC-014', name: 'AFT Adventures', licenseNo: '', contact: 'Faisal', email: 'faisi@aftadventures.com', status: 'Active', registeredDate: '2025-10-02', permits: 1, guides: 0 },
+  { id: 'TC-015', name: 'North Star', licenseNo: '', contact: 'Jan', email: 'norstar@emirates.net.ae', status: 'Active', registeredDate: '2025-11-19', permits: 1, guides: 0 },
+  { id: 'TC-016', name: 'Navy Land Adventures', licenseNo: '', contact: 'Verna Romera', email: 'navy_dxb@hotmail.com', status: 'Active', registeredDate: '2026-04-09', permits: 1, guides: 0 },
+  { id: 'TC-017', name: 'Outscape (Hike and Bites)', licenseNo: '', contact: 'Ala', email: 'ala.jaghbeer@gmail.com', status: 'Active', registeredDate: '2025-11-20', permits: 1, guides: 0 },
+  { id: 'TC-018', name: 'Rafeeg Tourism', licenseNo: '', contact: 'Khamis', email: 'khamis@rafeeg.ae', status: 'Active', registeredDate: '2025-12-25', permits: 1, guides: 0 },
+];
+
+const SEED_GOV: Old[] = [
+  { id: 'GOV-001', entity: 'Fujairah Municipality', contactPerson: 'Hessa Al Shamsi', email: 'hessa@fm.gov.ae', requestType: 'Event Coordination', description: 'Coordination for National Day event at Heritage Village requiring trail access and climbing demos', status: 'In Review', submittedDate: '2026-05-10', completedDate: '', assignedTo: 'Permits Dept', response: '' },
+  { id: 'GOV-002', entity: 'Fujairah Police', contactPerson: 'Capt. Salem Al Ketbi', email: 'salem@fujpolice.gov.ae', requestType: 'Inspection Request', description: 'Request safety inspection of all Via Ferrata routes before summer season', status: 'Open', submittedDate: '2026-06-01', completedDate: '', assignedTo: '', response: '' },
+  { id: 'GOV-003', entity: 'Ministry of Tourism', contactPerson: 'Noura Al Hosani', email: 'noura@mot.gov.ae', requestType: 'Permit Verification', description: 'Verify validity of permits for 5 adventure companies operating in Fujairah', status: 'Completed', submittedDate: '2026-03-20', completedDate: '2026-04-05', assignedTo: 'Permits Dept', response: 'All permits verified and reported back to Ministry.' },
+];
+
+const SEED_COMPLAINTS: Old[] = [
+  { id: 'CMP-001', name: 'John Smith', mobile: '+971 50 888 9999', email: 'john@example.com', category: 'Trail Complaint', description: 'Trail markers on Wadi al Wurayah trail are missing or damaged, hikers getting lost', location: 'Wadi al Wurayah Trail', attachment: '', status: 'Investigation', assignedDept: 'Rangers', investigation: 'Rangers dispatched to inspect and replace markers', response: '', submittedDate: '2026-05-25', closedDate: '' },
+  { id: 'CMP-002', name: 'Sara Al Qubaisi', mobile: '+971 55 111 2222', email: 'sara@example.com', category: 'Safety Issue', description: 'Rusty bolts on climbing routes at Jebel Jais, dangerous for climbers', location: 'Jebel Jais Climbing Area', attachment: '', status: 'Assigned', assignedDept: 'Safety', investigation: '', response: '', submittedDate: '2026-06-10', closedDate: '' },
+  { id: 'CMP-003', name: 'David Müller', mobile: '+971 52 333 4444', email: 'david@example.com', category: 'Suggestion', description: 'Suggest adding water stations along the long hiking trails', location: 'General', attachment: '', status: 'Closed', assignedDept: 'Operations', investigation: 'Reviewed and approved for budget in Q3', response: 'Thank you for the suggestion. Water stations will be installed by September.', submittedDate: '2026-04-01', closedDate: '2026-05-10' },
+];
+
+/** Each old browser register, the name the import route knows it by, and its samples. */
+export const SERVICES_LEGACY: { key: string; name: string; samples: Old[] }[] = [
+  { key: 'svc_permits', name: 'permits', samples: SEED_PERMITS },
+  { key: 'svc_events', name: 'events', samples: SEED_EVENTS },
+  { key: 'svc_guides', name: 'guides', samples: SEED_GUIDES },
+  { key: 'svc_tourism', name: 'operators', samples: SEED_TOURISM },
+  { key: 'svc_gov', name: 'government', samples: SEED_GOV },
+  { key: 'svc_complaints', name: 'complaints', samples: SEED_COMPLAINTS },
+];

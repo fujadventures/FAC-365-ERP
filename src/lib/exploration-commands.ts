@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { queryById } from '@/lib/db';
 import { hasOrganizationAccess, isSystemAdministrator, normalizeAccess } from '@/lib/access-policy';
-import { adminLetterCodec, toAdvancedLetter } from '@/lib/admin-datasets';
+import { draftLetter } from '@/lib/admin-letter-draft';
 import { aed, countField, DECIDE, decide, done, idOf, isHead, lines, mayChange, members, missionOf, missionsNow, momentField, mustHead, mustStaff, newId, reasonOf, record, removeFiles, removeRecord, row, siteOf, unknown, words, yes, type Handler } from '@/lib/exploration-base';
-import { issueDocumentNumber } from '@/lib/document-number';
 import { warningOpen } from '@/lib/destination-rules';
 import { missions, tracking } from '@/lib/exploration-missions';
 import {
@@ -16,7 +15,7 @@ import { amountField, saveRow, tableRows, textFields } from '@/lib/marketing-ser
 import { cleanMedia } from '@/lib/media-privacy';
 import { clean, dateField, isActor, putRow, refuse, type Row } from '@/lib/project-records';
 import { dutyState } from '@/lib/training-links';
-import type { AdminLetter, PurchaseRequest } from '@/types';
+import type { PurchaseRequest } from '@/types';
 
 const filesText = (count: number) => (count === 1 ? '1 file' : `${count} files`);
 
@@ -307,17 +306,13 @@ const heritage: Handler = cmd => {
     if (find.status === 'Reported to authority') refuse('This find is already reported.', 409);
     const next = textFields(body, { recipient: { label: 'authority' }, message: { label: 'message', limit: 4000 } });
     noPlace(next.message);
-    const id = 'LTR-' + randomUUID();
-    const letterNo = issueDocumentNumber(db, 'LTR-OUT', cmd.today, 'exploration-letter:' + id);
-    const lines1 = [`${key}: ${find.name} (${find.type})`, `Place: ${find.place}`, `Condition: ${find.condition}. Threats: ${listOf(find.threats).join(', ')}. Priority: ${find.priority}.`, text(find.description), next.message, 'The exact location is given to the authority in person by the Exploration team.'];
-    const body2 = lines1.map(line => `<p>${line.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!).replace(/\n/g, '<br>')}</p>`).join('');
-    const letter: AdminLetter = {
-      id, letterNo, date: cmd.today, subject: `Heritage find ${key}: ${find.name}`, type: 'External', recipient: next.recipient, description: lines1.join('\n'), priority: find.priority === 'High' ? 'High' : 'Medium', status: 'Draft',
-      createdBy: cmd.username, createdByName: cmd.actorName, attachments: [], comments: [], direction: 'Outgoing', referenceNo: key, senderDept: DEPARTMENT,
-    };
-    putRow(db, 'admin_letters', adminLetterCodec.toRow({ ...toAdvancedLetter(letter), body: body2 }) as Row);
+    const subject = `Heritage find ${key}: ${find.name}`;
+    const { id, letterNo } = draftLetter(db, { username: cmd.username, name: cmd.actorName }, {
+      date: cmd.today, department: DEPARTMENT, subject, recipient: next.recipient, referenceNo: key, priority: find.priority === 'High' ? 'High' : 'Medium',
+      paragraphs: [`${key}: ${find.name} (${find.type})`, `Place: ${find.place}`, `Condition: ${find.condition}. Threats: ${listOf(find.threats).join(', ')}. Priority: ${find.priority}.`, text(find.description), next.message, 'The exact location is given to the authority in person by the Exploration team.'],
+    });
     save({ status: 'Reported to authority', reportedAt: cmd.today, reportedTo: next.recipient, letterId: id, letterNo });
-    alertPeople(cmd, cmd.accounts.filter(user => normalizeAccess(user.dept) === 'administration').map(user => user.username), 'Letter to an authority to send', `${letterNo}: ${letter.subject}, to ${next.recipient}`);
+    alertPeople(cmd, cmd.accounts.filter(user => normalizeAccess(user.dept) === 'administration').map(user => user.username), 'Letter to an authority to send', `${letterNo}: ${subject}, to ${next.recipient}`);
     return done(key, `${key} · reported to ${next.recipient} · ${letterNo}`, [FINDS, 'admin_letters'], { message: `Letter ${letterNo} is a draft in Administration, Outgoing.` });
   }
   return unknown();

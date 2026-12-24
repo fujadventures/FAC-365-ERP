@@ -73,12 +73,14 @@ export function saveExpRecord(db: SqlJsDatabase, kind: string, id: string, patch
   db.run('INSERT INTO exploration_records (id, kind, data, createdAt) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data = excluded.data',
     [id, kind, JSON.stringify({ ...parseData(stored), ...patch }), now]);
 }
-/** The next number of a series (EXP-2026-034); the history is read too, so a deleted record's number never comes back. */
-export function nextExpNumber(db: SqlJsDatabase, refs: unknown[], prefix: string, pad = 3) {
-  const seen = [...refs, ...(db.exec('SELECT DISTINCT entityId FROM exploration_audit_log WHERE entityId LIKE ?', [prefix + '%'])[0]?.values.flat() || [])];
+/** The next number of a series; the department's history is read too, so a deleted record's number never comes back. */
+export function nextNumberIn(db: SqlJsDatabase, log: string, refs: unknown[], prefix: string, pad: number) {
+  const seen = [...refs, ...(db.exec(`SELECT DISTINCT entityId FROM ${log} WHERE entityId LIKE ?`, [prefix + '%'])[0]?.values.flat() || [])];
   const top = Math.max(0, ...seen.map(ref => Number(text(ref).startsWith(prefix) ? text(ref).slice(prefix.length) : NaN)).filter(Number.isInteger));
   return prefix + String(top + 1).padStart(pad, '0');
 }
+/** EXP-2026-034 */
+export const nextExpNumber = (db: SqlJsDatabase, refs: unknown[], prefix: string, pad = 3) => nextNumberIn(db, 'exploration_audit_log', refs, prefix, pad);
 
 const GPX_LIMIT = 5 * 1024 * 1024;
 const isGpx = (item: Row) => /\.gpx$/i.test(clean(item?.name, 240));

@@ -15,6 +15,12 @@ const PROTECTED = [
   ...Object.values(OFFICIAL_EN),
 ].sort((a, b) => b.length - a.length);
 
+/** Names from the records on screen (companies, guides) whose words are common English ("Navy Land Adventures"): they stay as saved. */
+let recordNames: string[] = [];
+export function keepNames(names: string[]) {
+  recordNames = [...new Set([...recordNames, ...names.map(name => name.trim()).filter(name => /\s/.test(name))])].sort((a, b) => b.length - a.length);
+}
+
 const WORD = /^[A-Z][a-z]+(?:[-'’][A-Za-z]+)*$/;
 /* Team names used as names keep their capital ("Open in Finance"). */
 const NAMES = new Set(['Finance', 'Marketing', 'Administration', 'Exploration', 'Strategy', 'Centre', 'Fujairah', 'Emirati', 'Arabic', 'English']);
@@ -23,7 +29,7 @@ export function sentenceCase(text: string): string | null {
   if (!/\s[("“‘]?[A-Z][a-z]/.test(text)) return null;          // nothing title-cased after the first word
   let s = text;
   const held: string[] = [];
-  for (const p of PROTECTED) {
+  for (const p of [...recordNames, ...PROTECTED]) {
     if (s.includes(p)) s = s.split(p).join(`\u0000${held.push(p) - 1}\u0000`);
   }
   // A label that starts with a name ("Dibba Heritage Watchtower") is a proper name: leave it.
