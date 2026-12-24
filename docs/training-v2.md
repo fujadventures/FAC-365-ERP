@@ -1,6 +1,6 @@
 # Training department (V2)
 
-Date: 2026-12-23 · Branch: pc-backup · Status: built and tested on a copy (staff records added 2026-12-24), **not live yet**
+Date: 2026-12-23 · Branch: pc-backup · Status: **live since 2026-12-24** (commit 3ba796d)
 
 Designs: `docs/design/14-Training/`. The 10 inner pages run on `PageV2`; Settings has its own form layout.
 Pages live in `src/components/modules/training/*V2.tsx`; what they share is in `useTraining.tsx` and `parts.tsx`.
