@@ -37,6 +37,7 @@ IT · Reports → **Word reports**. Monthly, quarterly, half-year and yearly, on
 
 - Look (approved 25 Dec 2026): the ERP's KPI cards, lists, colours and icons, and the Almarai font inside the file. One card for each operation, then its work log and evidence. Icons: `node scripts/gen-report-icons.mjs`.
 - SLA section: answer and solution times of the tickets against `it_sla_policies`, by priority; cause and fix of late work come from the ticket; availability of network, servers, website and field systems.
+  SLA times confirmed by the owner on 25 Dec 2026 (answer / solution, hours): Critical 0.5/4, High 2/8, Medium 8/48, Low 24/120.
 - SWOT: required in quarterly, half-year and yearly reports, optional in a monthly one. Strengths and weaknesses are suggested from the results; opportunities, threats and actions (action | who | date) are typed.
 - Longer reports take their months from the monthly reports where those exist, and repeat no evidence of them.
 - "Word and evidence" is a zip: the Word file and every original proof, one folder for each KPI.
