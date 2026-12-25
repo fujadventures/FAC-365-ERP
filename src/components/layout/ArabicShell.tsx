@@ -10,6 +10,7 @@ import { useERP } from '@/context/ERPContext';
 import { shellAr, COMMON_AR, officialEn, britishEn } from '@/i18n/shell-ar';
 import { DASH_AR, dashPatternAr } from '@/i18n/dashboard-ar';
 import { PAGES_AR } from '@/i18n/pages-ar';
+import { pageWordAr } from '@/i18n/services-ar';
 import { sentenceCase } from '@/i18n/sentence-case';
 /* Where BV-01 asks for sentence case: headings, buttons, tabs, links, labels and table heads. */
 const SC_SCOPE = 'h1, h2, h3, h4, h5, h6, button, [role="button"], [role="tab"], a, th, label, legend, summary, option, [data-metric-label], .kpi-label, .stat-lbl, .section-label, .nav-label, .rail-context-section, [class*="title" i], [class*="label" i], [class*="head" i]';
@@ -69,6 +70,9 @@ function translate(text: string, el: Element | null): string | null {
   }
   if (!t || /[؀-ۿ]/.test(t)) return null;
   const inFrame = !!(el && closestX(el, FRAME));
+  /* First, because a page's own word is more exact than the common one. */
+  const page = pageWordAr(t, word => shellAr(word) || COMMON_AR[word] || DASH_AR[word] || PAGES_AR[word] || null);
+  if (page) return page;
   const s = shellAr(t);
   if (s) return s;
   if (t === 'Open') return el?.closest('button, a, [role="button"]') ? 'افتح' : 'مفتوح';

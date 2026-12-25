@@ -76,5 +76,5 @@ New tables and columns are additive. No table and no record was removed.
 - 25 Dec 2026, on an empty test database with made-up records: filming, event and draft permits, the event certificate, every Reject button
   (permit, guide, budget transfer, refund), and all 9 pages in Arabic. Fixed: in Arabic the form window went under the sidebar and dates read
   "Dec 2026 31" (both in the shared `ProtoV2.tsx`, so in every department), and returning or rejecting a permit or a guide showed no message.
-- Open: about 180 labels of the Services pages have no Arabic words yet and stay in English (`src/i18n/pages-ar.ts`).
+- Arabic: the words of the nine Services pages are in `src/i18n/services-ar.ts`. `SERVICES_AR` is used only on `/services` pages; `TEMPLATE_AR` (page template and menu) is used everywhere. Names, notes and history lines stay as they were typed or saved. **Open: a person who reads Arabic must check the wording before it goes live.** The drawers of operators, inspections, complaints and government requests were not opened in Arabic, because the test database had no such records.
 - Not run in the browser: the printed inspector route.
