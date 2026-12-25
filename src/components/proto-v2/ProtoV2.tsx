@@ -70,7 +70,10 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
       '\nh1{font-weight:800!important;color:#3C3625!important}' +
       /* The form window must fit in the space under the app's top bar, so it
          keeps its full card (padding, rounded corners) like the design. */
-      '\n.ov:not(.dr){left:var(--f360-left,0px)}' +
+      '\n.ov:not(.dr){left:var(--f360-left,0px);right:var(--f360-right,0px)}' +
+      /* The app's own rule for text that stays in English on an Arabic page (fac-shell.css) does not
+         reach in here: without it "31 Dec 2026" reads "Dec 2026 31". ArabicShell sets the attribute. */
+      '\n[data-fac-bidi]{unicode-bidi:plaintext}[data-fac-bidi="r"]{text-align:right}' +
       '\n.ov:not(.dr) .mdl{max-height:calc(100vh - var(--f360-top,0px) - 40px)}' +
       rhythmCss +
       interactionCss +
@@ -99,13 +102,20 @@ export default function ProtoV2({ children, label }: { children: ReactNode; labe
     const setTop = () => {
       const el = host.current;
       if (!el) return;
-      const top = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY));
+      const box = el.getBoundingClientRect();
+      const top = Math.max(0, Math.round(box.top + window.scrollY));
+      // The sidebar is on the right in Arabic, so the window keeps clear of that side instead.
+      const rtl = document.documentElement.dir === 'rtl';
       el.style.setProperty('--f360-top', `${top > 0 ? top : 0}px`);
-      el.style.setProperty('--f360-left', `${Math.max(0, Math.round(el.getBoundingClientRect().left))}px`);
+      el.style.setProperty('--f360-left', `${rtl ? 0 : Math.max(0, Math.round(box.left))}px`);
+      el.style.setProperty('--f360-right', `${rtl ? Math.max(0, Math.round(document.documentElement.clientWidth - box.right)) : 0}px`);
     };
     const id = requestAnimationFrame(setTop);
     window.addEventListener('resize', setTop);
-    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', setTop); };
+    // Changing the language moves the sidebar to the other side.
+    const turned = new MutationObserver(setTop);
+    turned.observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] });
+    return () => { cancelAnimationFrame(id); window.removeEventListener('resize', setTop); turned.disconnect(); };
   }, []);
 
   return (

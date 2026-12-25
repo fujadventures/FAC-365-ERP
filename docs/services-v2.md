@@ -73,4 +73,8 @@ New tables and columns are additive. No table and no record was removed.
   certificate with the real Finance posting and receipt, inspection to fine to invoice, suspension, operator, guide, government letter,
   complaint from Marketing, happiness meter, budget transfer, refund, fee schedule, renewal and renewal notice of an old permit, delete.
 - The public check page without a login, at phone width.
-- Not run in the browser, covered by tests or shared code only: filming and event permits, draft permits, reject buttons, the printed inspector route, the Arabic view.
+- 25 Dec 2026, on an empty test database with made-up records: filming, event and draft permits, the event certificate, every Reject button
+  (permit, guide, budget transfer, refund), and all 9 pages in Arabic. Fixed: in Arabic the form window went under the sidebar and dates read
+  "Dec 2026 31" (both in the shared `ProtoV2.tsx`, so in every department), and returning or rejecting a permit or a guide showed no message.
+- Open: about 180 labels of the Services pages have no Arabic words yet and stay in English (`src/i18n/pages-ar.ts`).
+- Not run in the browser: the printed inspector route.

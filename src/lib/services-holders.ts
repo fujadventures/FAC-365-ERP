@@ -263,7 +263,7 @@ export const guides: Handler = cmd => {
     if (action !== 'approve') {
       const { decision, reason, text: words1 } = decide(cmd, HEAD, 'Guide licence', text(guide.name), [guide.createdBy]);
       save(decision === 'Returned' ? { returnReason: reason, returnedAt: cmd.now } : { status: 'Rejected', rejectReason: reason });
-      return done(key, `${guide.name} · ${words1}`, stamps);
+      return done(key, `${guide.name} · ${words1}`, stamps, { message: `Guide ${decision.toLowerCase()}` });
     }
     if (day(guide.aidUntil) < cmd.today) refuse('A guide needs a first aid certificate that is in date.', 409);
     const operator = operatorFor(guide, operatorRows(db));

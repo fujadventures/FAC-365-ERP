@@ -105,7 +105,7 @@ export const permits: Handler = cmd => {
     const { decision, reason, text: words1 } = decide(cmd, HEAD, 'Permit', title, [permit.createdBy]);
     if (decision === 'Returned') save(key, { status: 'Applied', returnReason: reason, returnedAt: cmd.now });
     if (decision === 'Rejected') save(key, { status: 'Rejected', rejectReason: reason, decidedAt: cmd.now, decidedBy: cmd.actorName });
-    if (decision !== 'Approved') return done(key, `${title} · ${words1}`, stamps);
+    if (decision !== 'Approved') return done(key, `${title} · ${words1}`, stamps, { message: `Permit ${decision.toLowerCase()}` });
     freeOperator(cmd, permit);
     if (day(permit.expiryDate) < cmd.today) refuse('The last day has passed. Return the application instead.', 409);
     const fee = amountField(body.fee, 'fee');
@@ -235,7 +235,7 @@ export const fees: Handler = cmd => {
     if (action === 'reject') {
       const { text: words1 } = decide(cmd, FINANCE, 'Refund', title, [invoice.refundBy]);
       keep({ refundAsked: false, refundAnswer: words1 });
-      return done(key, `${title} · refund ${words1}`);
+      return done(key, `${title} · refund ${words1}`, [], { message: 'Refund refused' });
     }
     const next = textFields(body, { reference: { label: 'refund reference', limit: 120 } });
     decide(cmd, FINANCE, 'Refund', title, [invoice.refundBy]);

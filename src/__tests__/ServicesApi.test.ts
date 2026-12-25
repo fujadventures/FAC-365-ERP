@@ -191,6 +191,16 @@ describe('permits', () => {
     await refused('head', 'permits', { action: 'approve', id, fee: 0, vat: 'Exempt' }, 403, /own|yourself|another/i);
     await ok('omar', 'permits', { action: 'approve', id, fee: 0, vat: 'Exempt' });
   });
+  it('confirms a decision that is not an approval to the manager who made it', async () => {
+    const permit = async () => { const id = await ok('ali', 'permits', application()); await ok('mona', 'permits', { action: 'check', id, papers: PAPERS }); return id; };
+    state.username = 'ali';
+    const [first, second] = [await permit(), await permit()];
+    const person = await ok('ali', 'guides', guide());
+    state.username = 'head';
+    expect((await send('permits', { action: 'return', id: first, reason: 'One page is missing' })).body).toMatchObject({ ok: true, message: 'Permit returned' });
+    expect((await send('permits', { action: 'reject', id: second, reason: 'Site closed' })).body).toMatchObject({ ok: true, message: 'Permit rejected' });
+    expect((await send('guides', { action: 'reject', id: person, reason: 'The ID does not match' })).body).toMatchObject({ ok: true, message: 'Guide rejected' });
+  });
   it('shows no contact on the public check and only knows real codes', async () => {
     const id = await issued();
     const words = JSON.stringify(await check(get('permits', id).code));
