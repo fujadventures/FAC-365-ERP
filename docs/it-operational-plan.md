@@ -35,10 +35,13 @@ IT · Reports → **Word reports**. Monthly, quarterly, half-year and yearly, on
 4. Approval stores the Word file and locks the month. Entries, reasons and cancellations that would change it are refused (409).
 5. A correction opens a new version. The approved one stays valid until the new one is approved, then it is kept as Replaced.
 
+- Look (approved 25 Dec 2026): the ERP's KPI cards, lists, colours and icons, and the Almarai font inside the file. One card for each operation, then its work log and evidence. Icons: `node scripts/gen-report-icons.mjs`.
+- SLA section: answer and solution times of the tickets against `it_sla_policies`, by priority; cause and fix of late work come from the ticket; availability of network, servers, website and field systems.
+- SWOT: required in quarterly, half-year and yearly reports, optional in a monthly one. Strengths and weaknesses are suggested from the results; opportunities, threats and actions (action | who | date) are typed.
 - Longer reports take their months from the monthly reports where those exist, and repeat no evidence of them.
 - "Word and evidence" is a zip: the Word file and every original proof, one folder for each KPI.
 - The browser draws the first 3 pages of PDF and photo proofs for the Word file. A file that cannot be drawn is listed by name.
-- Code: `it-plan-report-server.ts` (rules), `it-plan-report-doc.ts` (content), `word-file.ts` (writes .docx), `PlanReportsV2.tsx` (page). Tables: `it_plan_reports`, `it_plan_pages`.
+- Code: `it-plan-report-server.ts` (rules), `it-plan-report-doc.ts` (content), `it-plan-report-sla.ts` (SLA and SWOT), `word-file.ts` (writes .docx), `PlanReportsV2.tsx` (page). Tables: `it_plan_reports`, `it_plan_pages`.
 
 ## Not built yet
 

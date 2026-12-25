@@ -5,6 +5,7 @@ import type { Rec, Status } from '@/lib/it-plan-rules';
 export type ReportStatus = 'Draft' | 'Returned' | 'Waiting approval' | 'Approved' | 'Replaced' | 'Cancelled';
 export interface ReportCard {
   id: string; ref: string; period: string; type: string; version: number; status: ReportStatus; words: Rec;
+  /** What the results suggest. */ swot: { strengths: string[]; weaknesses: string[] };
   score: number | null; due: number; counts: Partial<Record<Status, number>>;
   /** Below target without a reason: the report cannot be sent. */ unexplained: string[];
   missing: string[]; preparedBy: string; preparedName: string; createdAt: string; sentAt: string; approver: string; approverName: string; decidedAt: string; note: string; updatedAt: string;

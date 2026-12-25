@@ -10,7 +10,8 @@ import { ensureITSchema, ensureProjectSchema, queryAll } from '@/lib/db';
 import { endedPeriods, periodName, type ReportCard } from '@/lib/it-plan-report';
 import { mailHead, planReportDoors } from '@/lib/it-plan-report-server';
 import { monthsOf } from '@/lib/it-plan-server';
-import { KINDS, type Rec, type Result } from '@/lib/it-plan-rules';
+import { dayOf, slaOf, swotOf, swotWords } from '@/lib/it-plan-report-sla';
+import { KINDS, type Case, type Rec, type Result } from '@/lib/it-plan-rules';
 import { bullet, para, pieces, table, WordFile } from '@/lib/word-file';
 
 /* The Word reports of the operational plan, with an invented plan. */
@@ -236,12 +237,66 @@ describe('longer reports and evidence', () => {
     expect(queryAll(state.db!, 'it_plan_pages')).toHaveLength(1);
     const zip = unzipSync(new Uint8Array(await (await read('boss', `evidence=${report}`)).arrayBuffer()));
     expect(Object.keys(zip).sort()).toEqual(['Contents.txt', `IT-OP-${JAN} v1.docx`, 'KPI 01/E01-001 - order.pdf', 'KPI 02/E02-001 - note.eml']);
-    expect(unzipSync(zip[`IT-OP-${JAN} v1.docx`])['word/media/image3.jpeg']).toBeTruthy();
+    expect(unzipSync(zip[`IT-OP-${JAN} v1.docx`])['word/document.xml']).toBeTruthy();
+    expect(Object.keys(unzipSync(zip[`IT-OP-${JAN} v1.docx`])).some(name => name.endsWith('.jpeg'))).toBe(true);
   });
 
   it('has a work log for every kind of work', async () => {
     const { default: source } = await import('node:fs').then(fs => ({ default: fs.readFileSync('src/lib/it-plan-report-doc.ts', 'utf8') }));
     for (const kind of Object.keys(KINDS)) expect(source).toMatch(new RegExp(`\\b${kind}: `));
+  });
+});
+
+describe('service level and SWOT', () => {
+  const item = (ref: string, ok = true): Case => ({ ref, title: ref, due: '2025-01-05', done: '2025-01-05', ok, state: '', source: 'ERP', proof: ref });
+  it('judges the first answer and the solution of each ticket', () => {
+    const tickets = [
+      { id: 'T1', priority: 'High', responseDue: '2025-01-04 08:00', firstResponded: '2025-01-04T07:59:30.000Z' }, { id: 'T2', priority: 'Low', responseDue: '2025-01-04 08:00', firstResponded: '2025-01-04T08:01:00.000Z', rootCause: 'Part', resolutionNotes: 'Stock' }, { id: 'T3', priority: 'High', responseDue: '2025-01-04 08:00' },
+    ];
+    const sla = slaOf([item('T1'), item('T2', false), item('REQ-3'), item('REQ-4')], tickets, [{ requestNo: 'REQ-3', fulfilmentRef: 'T3' }], [{ priority: 'Low', responseHours: 24, resolutionHours: 120, businessHoursOnly: 1, active: 1 }, { priority: 'High', active: 0 }]);
+    expect(sla.tickets.map(row => [row.ref, row.priority, row.response, row.ok])).toEqual([['T1', 'High', 'met', true], ['T2', 'Low', 'late', false], ['REQ-3', 'High', 'none', true]]);
+    expect(sla.tickets[1]).toMatchObject({ cause: 'Part', fix: 'Stock' });
+    expect(sla.policies).toEqual([{ priority: 'Low', response: 24, resolution: 120, business: true }]);
+  });
+  it('reads days and actions', () => {
+    expect(['31/12/2027', '5/1/2027', '2027-12-31', '31/02/2027', 'soon'].map(dayOf)).toEqual(['2027-12-31', '2027-01-05', '2027-12-31', '', '']);
+    expect(swotWords({ swotActions: 'Do it | Tom | 31/12/2027\n' }, []).actions).toEqual([{ action: 'Do it', who: 'Tom', due: '31/12/2027' }]);
+    expect(swotOf([])).toEqual({ strengths: [], weaknesses: [] });
+  });
+  const words = { opportunities: 'Link the monitor', threats: 'One provider', swotActions: 'Second line | Tom | 31/03/2026' };
+  it('needs a SWOT in a longer report and follows the results', async () => {
+    await ok('tech', enter(1, task(`${JAN}-06`)), CHANGE);
+    const quarter = text(await ok('tech', { action: 'make', period: `${YEAR}-Q1` }));
+    const send3 = { ...send(quarter), missingOk: 'Yes' };
+    await refused('boss', send3, 400, /Complete the SWOT first/);
+    await refused('tech', { action: 'swot', id: quarter, ...words, swotActions: 'Second line, Tom' }, 400, /action \| who \| date/);
+    const own = (await list()).reports[0].swot;
+    expect(own.strengths).toEqual(['مؤشر 1: 100% (المؤشر 1)']);
+    // The suggestion comes back unchanged from the form, so it is not stored.
+    await ok('tech', { action: 'swot', id: quarter, ...words, strengths: own.strengths.join('\n'), weaknesses: 'My own weakness' });
+    expect((await list()).reports[0].words).toMatchObject({ strengths: '', weaknesses: 'My own weakness', threats: 'One provider' });
+    await ok('boss', send3);
+    const said = wordsOf(new Uint8Array(await (await read('boss', `docx=${quarter}`)).arrayBuffer()));
+    for (const part of ['التحليل الرباعي', 'مؤشر 1: 100%', 'My own weakness', 'Link the monitor', 'Second line', '31/03/2026']) expect(said).toContain(part);
+  });
+  it('shows a SWOT in a monthly report only when asked', async () => {
+    const report = await january();
+    const said = async () => wordsOf(new Uint8Array(await (await read('boss', `docx=${report}`)).arrayBuffer()));
+    expect(await said()).not.toContain('التحليل الرباعي');
+    await ok('tech', { action: 'swot', id: report, ...words, swot: 'Yes' });
+    expect(await said()).toContain('التحليل الرباعي');
+    await ok('tech', { action: 'swot', id: report, ...words, swot: 'No' });
+    expect(await said()).not.toContain('التحليل الرباعي');
+    await ok('boss', send(report));
+    await refused('tech', { action: 'swot', id: report, ...words }, 409, /Waiting approval/);
+  });
+  it('has an icon for every kind of work and carries the font', async () => {
+    const { existsSync } = await import('node:fs');
+    expect(Object.keys(KINDS).filter(kind => !existsSync(`public/brand/report/${kind}.png`))).toEqual([]);
+    const report = await january();
+    const files = unzipSync(new Uint8Array(await (await read('boss', `docx=${report}`)).arrayBuffer()));
+    expect(files['word/fonts/font1.odttf'].length).toBeGreaterThan(50000);
+    expect(strFromU8(files['word/fontTable.xml'])).toContain('w:embedBold');
   });
 });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -10,6 +10,7 @@ import { queryAll, queryById } from '@/lib/db';
 import { budgetCodec } from '@/lib/finance-datasets';
 import { APPROVER_TITLE, endedPeriods, periodName, PREPARER_TITLE, typeOf, type ReportCard, type ReportStatus } from '@/lib/it-plan-report';
 import { buildReport, refRange, type Budget, type ReportFile } from '@/lib/it-plan-report-doc';
+import { dayOf, hasSwot, slaOf, swotOf, swotWords, SWOT_FIELDS, type Sla } from '@/lib/it-plan-report-sla';
 import { combine, planScore, type Status } from '@/lib/it-plan-rules';
 import { closedMonths, monthRows, monthsOf, planKpis, planMonth, planRecords, reportRef, reportRows, type KeptRecord, type KeptRow } from '@/lib/it-plan-server';
 import { isItStaff } from '@/lib/it-workflow';
@@ -26,7 +27,7 @@ const text = (value: unknown) => value === null || value === undefined ? '' : St
 const same = (a: unknown, b: unknown) => !!text(a) && normalizeAccess(a) === normalizeAccess(b);
 const MODULE = 'it-plan';
 const DRAFTS = ['Draft', 'Returned'];
-interface Kept { rows: KeptRow[]; budget: Budget | null; sources: string[] }
+interface Kept { rows: KeptRow[]; budget: Budget | null; sources: string[]; proof?: { done: number; proven: number }; sla?: Sla }
 
 function budgetOf(db: SqlJsDatabase, year: string): Budget | null {
   const rows = queryAll(db, 'finance_budgets').filter(row => !row.isDeleted && budgetCodec.owns?.(row)).map(budgetCodec.fromRow)
@@ -45,12 +46,18 @@ function figures(db: SqlJsDatabase, period: string, today: string): Kept {
     records: [...new Set(row.result.cases.flatMap(item => item.recordId || []))].flatMap(id => { const record = byId.get(id); return record ? [{ id, ref: record.ref, kind: record.kind, data: record.data, by: record.by, at: record.at, proofId: record.proofId }] : []; }),
   });
   const budget = budgetOf(db, period.slice(0, 4));
-  if (months.length === 1) return { rows: live[period].map(row => keep(row)), budget, sources: [] };
+  // Counted from every month, also where a monthly report already holds the evidence.
+  const facts = (rows: { kpi: KeptRow['kpi']; result: KeptRow['result'] }[]) => {
+    const due = rows.filter(row => row.result.status !== 'Not due');
+    const finished = due.flatMap(row => row.result.cases).filter(item => item.done);
+    return { proof: { done: finished.length, proven: finished.filter(item => item.proof).length }, sla: slaOf(due.filter(row => ['tickets', 'requests'].includes(row.kpi.kind)).flatMap(row => row.result.cases), queryAll(db, 'tickets'), queryAll(db, 'it_requests'), queryAll(db, 'it_sla_policies')) };
+  };
+  if (months.length === 1) return { rows: live[period].map(row => keep(row)), budget, sources: [], ...facts(live[period]) };
   const closed = closedMonths(db);
   const kept = months.filter(month => closed.get(month)?.rows);
   const all = months.map(month => ({ month, rows: monthRows(live[month], closed.get(month)) }));
   return {
-    budget, sources: kept.map(reportRef),
+    budget, sources: kept.map(reportRef), ...facts(all.flatMap(({ rows }) => rows)),
     rows: all[0].rows.map(({ kpi }) => {
       const list = all.map(({ month, rows }) => ({ month, row: rows.find(row => row.kpi.id === kpi.id)! }));
       const parts = list.filter(({ row }) => row.result.status !== 'Not due').map(({ month, row: { result } }) => ({ key: month, status: result.status, actual: result.actual, part: result.part, whole: result.whole }));
@@ -91,7 +98,9 @@ function undrawn(db: SqlJsDatabase, files: ReportFile[]) {
 }
 
 async function wordFile(db: SqlJsDatabase, row: Row, kept: Kept, approved?: { by: string; at: string }): Promise<Uint8Array> {
-  const [state, centre] = await Promise.all(['fujaira.png', 'brand/fac-logo-arabic.png'].map(async name => new Uint8Array(await readFile(path.join(process.cwd(), 'public', name)))));
+  const open = async (name: string) => new Uint8Array(await readFile(path.join(process.cwd(), 'public', name)));
+  const [state, centre, regular, bold] = await Promise.all(['fujaira.png', 'brand/fac-logo-arabic.png', 'fonts/pdf/almarai-400.ttf', 'fonts/pdf/almarai-700.ttf'].map(open));
+  const icons = Object.fromEntries(await Promise.all((await readdir(path.join(process.cwd(), 'public/brand/report'))).filter(name => name.endsWith('.png')).map(async name => [name.slice(0, -4), await open(`brand/report/${name}`)] as const)));
   const files = filesOf(db, kept.rows);
   const wanted = new Set(files.map(file => file.id));
   const pictures = sqlRows(db, 'SELECT fileId, page, width, height FROM it_plan_pages ORDER BY fileId, page').filter(page => wanted.has(text(page.fileId))).map(page => ({
@@ -99,7 +108,7 @@ async function wordFile(db: SqlJsDatabase, row: Row, kept: Kept, approved?: { by
   }));
   return buildReport({
     ref: reportRef(text(row.period)), period: text(row.period), version: Number(row.version), status: approved ? 'Approved' : text(row.status), words: parseData(row.words), ...kept,
-    files, pictures, logos: { state, centre }, preparedName: text(row.preparedName), sentAt: DRAFTS.includes(text(row.status)) ? '' : text(row.sentAt), approverName: approved?.by || text(row.approverName), decidedAt: approved?.at || text(row.decidedAt),
+    files, pictures, logos: { state, centre }, icons, fonts: { regular, bold }, preparedName: text(row.preparedName), sentAt: DRAFTS.includes(text(row.status)) ? '' : text(row.sentAt), approverName: approved?.by || text(row.approverName), decidedAt: approved?.at || text(row.decidedAt),
   });
 }
 
@@ -141,7 +150,7 @@ function cardOf(db: SqlJsDatabase, row: Row, all: Row[], today: string): ReportC
   const inside = new Set(monthsOf(period));
   return {
     id: text(row.id), ref: reportRef(period), period, type: typeOf(period), version: Number(row.version), status: text(row.status) as ReportStatus, words: parseData(row.words),
-    score: planScore(rows), due: rows.length - (counts['Not due'] || 0) - (counts['Nothing due'] || 0), counts,
+    swot: swotOf(rows), score: planScore(rows), due: rows.length - (counts['Not due'] || 0) - (counts['Nothing due'] || 0), counts,
     unexplained: rows.filter(item => item.result.status === 'Below target' && !item.result.reason).map(item => `${item.kpi.no}. ${item.kpi.name}`),
     missing: rows.filter(item => ['Missing', 'Open'].includes(item.result.status)).map(item => `${item.kpi.no}. ${item.kpi.name}`),
     ...Object.fromEntries(['preparedBy', 'preparedName', 'createdAt', 'sentAt', 'approver', 'approverName', 'decidedAt', 'note', 'updatedAt'].map(key => [key, text(row[key])])),
@@ -236,6 +245,18 @@ export async function reportsCommand(req: NextRequest) {
         set(row, { words: JSON.stringify(wordsOf(cmd.body, parseData(row.words))) });
         return done(row, 'Text changed', 'Saved');
       }
+      case 'swot': {
+        onlyStaff();
+        const row = report(...DRAFTS);
+        const own = swotOf(figures(db, text(row.period), today).rows);
+        const words = Object.fromEntries(SWOT_FIELDS.map(key => [key, clean(cmd.body[key], 6000)]));
+        // An untouched suggestion is not stored, so it keeps following the results.
+        for (const key of ['strengths', 'weaknesses'] as const) if (words[key].replace(/\s+/g, ' ') === own[key].join(' ')) words[key] = '';
+        const monthly = typeOf(text(row.period)) === 'Monthly';
+        for (const { action, who, due } of swotWords(words, []).actions) if (!action || !who || !dayOf(due)) refuse(`Write each action as: action | who | date, for example 31/12/${today.slice(0, 4)}. Check: ${[action, who, due].filter(Boolean).join(' | ').slice(0, 80)}`);
+        set(row, { words: JSON.stringify({ ...parseData(row.words), ...words, ...(monthly ? { swot: cmd.body.swot === 'Yes' ? 'Yes' : 'No' } : {}) }) });
+        return done(row, 'SWOT changed', 'Saved');
+      }
       case 'pages': {
         // Pictures of proof pages, drawn by the browser. The original file stays the proof.
         const row = report('Draft', 'Returned', 'Waiting approval');
@@ -261,6 +282,11 @@ export async function reportsCommand(req: NextRequest) {
         const kept = figures(db, text(row.period), today);
         const silent = kept.rows.filter(item => item.result.status === 'Below target' && !item.result.reason).map(item => item.kpi.no);
         if (silent.length) refuse(`Write the reason and the action first for KPI ${silent.join(', ')}. They are below target.`);
+        const words = parseData(row.words);
+        if (hasSwot(typeOf(text(row.period)) === 'Monthly', words)) {
+          const swot = swotWords(words, kept.rows);
+          if (!swot.opportunities.length || !swot.threats.length || !swot.actions.length) refuse('Complete the SWOT first: opportunities, threats and at least one action.');
+        }
         const missing = kept.rows.filter(item => ['Missing', 'Open'].includes(item.result.status)).map(item => item.kpi.no);
         if (missing.length && cmd.body.missingOk !== 'Yes') refuse(`KPI ${missing.join(', ')} has no result. Enter it, or say that the report goes without it.`);
         set(row, { status: 'Waiting approval', data: JSON.stringify(kept), words: JSON.stringify({ ...parseData(row.words), approverTitle: clean(cmd.body.approverTitle, 200) || APPROVER_TITLE }), preparedBy: cmd.username, preparedName: cmd.actorName, sentAt: cmd.now, approver: person.username, approverName: person.name, decidedBy: null, decidedAt: null, note: '' });
