@@ -1,0 +1,125 @@
+import { addDaysISO } from '@/lib/attendance';
+import { todayInDubai } from '@/lib/my-tasks';
+import type { MyTask } from '@/types/my-tasks';
+
+/*
+ * My workspace: the calculations of its pages. No database and no React, so the
+ * server, the pages and the tests use the same answers.
+ * Plan: docs/superpowers/plans/2026-12-25-my-workspace-v2.md
+ */
+
+/* ── My Tasks ─────────────────────────────────────────────────────────── */
+
+export type WorkState = 'To do' | 'In progress' | 'Waiting' | 'Done';
+export type WorkStage = WorkState | 'Overdue' | 'Due today';
+
+/** One line of My Tasks. The record itself stays in its own register; `url` opens it there. */
+export interface WorkItem {
+  id: string; title: string; from: string; ref: string; due: string; priority: string;
+  state: WorkState; doneOn: string; url: string;
+  /** A to-do the person wrote. Only these can be changed on the page. */
+  own: boolean;
+  approval?: boolean;
+}
+
+const TASK_STATE: Record<string, WorkState> = {
+  'Not Started': 'To do', Overdue: 'To do', 'In Progress': 'In progress', 'Pending Approval': 'Waiting', 'On Hold': 'Waiting', Completed: 'Done',
+};
+
+/** Null for a cancelled task: it is no work any more. */
+export function fromMyTask(task: MyTask, username: string): WorkItem | null {
+  const state = TASK_STATE[task.status];
+  if (!state) return null;
+  const own = task.createdBy === username && task.assignedTo === username;
+  return {
+    id: task.id, title: task.title, from: own ? 'My own' : task.assignedByName || task.dept, ref: task.id, due: task.dueDate.slice(0, 10), priority: task.priority,
+    state, doneOn: state === 'Done' && task.completedAt ? todayInDubai(new Date(task.completedAt)) : '', url: '/planner', own,
+  };
+}
+
+/** Waiting stays Waiting after its day: the next step is with somebody else. */
+export function workStage(item: Pick<WorkItem, 'state' | 'due'>, today: string): WorkStage {
+  if (item.state === 'Done' || item.state === 'Waiting' || !item.due) return item.state;
+  if (item.due < today) return 'Overdue';
+  return item.due === today ? 'Due today' : item.state;
+}
+
+/** Earliest due first, then lines without a day, then finished lines with the newest first. */
+export function sortWork(items: WorkItem[]): WorkItem[] {
+  const done = (item: WorkItem) => (item.state === 'Done' ? 1 : 0);
+  return [...items].sort((a, b) => done(a) - done(b)
+    || (done(a) ? b.doneOn.localeCompare(a.doneOn) : (a.due || '9999').localeCompare(b.due || '9999'))
+    || a.title.localeCompare(b.title));
+}
+
+/** Monday of the week, as in the work reports. */
+export function weekStart(day: string): string {
+  return addDaysISO(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+}
+
+export function workCounts(items: WorkItem[], today: string) {
+  const open = items.filter(item => item.state !== 'Done');
+  const monday = weekStart(today);
+  return {
+    open: open.length,
+    dueToday: open.filter(item => workStage(item, today) === 'Due today').length,
+    overdue: open.filter(item => workStage(item, today) === 'Overdue').length,
+    approvals: open.filter(item => item.approval).length,
+    doneThisWeek: items.filter(item => item.state === 'Done' && item.doneOn >= monday && item.doneOn <= today).length,
+    own: open.filter(item => item.own).length,
+  };
+}
+
+/* ── My Calendar ──────────────────────────────────────────────────────── */
+
+/** `start` and `end` are "HH:MM", or empty for a whole day. `leave` is the person's own approved leave. */
+export interface CalendarItem { id: string; kind: string; title: string; from: string; to: string; start: string; end: string; leave?: boolean }
+
+/** Two items with times that cross on a shared day, or anything during the person's own approved leave. */
+export function isClash(a: CalendarItem, b: CalendarItem): boolean {
+  if (a.id === b.id || a.from > b.to || b.from > a.to) return false;
+  if (a.leave || b.leave) return !(a.leave && b.leave);
+  return !!(a.start && a.end && b.start && b.end) && a.start < b.end && b.start < a.end;
+}
+
+export function clashIds(items: CalendarItem[]): Set<string> {
+  const found = new Set<string>();
+  items.forEach((a, i) => items.slice(i + 1).forEach(b => { if (isClash(a, b)) { found.add(a.id); found.add(b.id); } }));
+  return found;
+}
+
+export function calendarStage(item: CalendarItem, clashes: Set<string>, today: string): 'Clash' | 'Today' | 'Upcoming' | 'Past' {
+  if (item.to < today) return 'Past';
+  if (clashes.has(item.id)) return 'Clash';
+  return item.from <= today ? 'Today' : 'Upcoming';
+}
+
+/** Colleagues away between two days. The kind of leave and its reason never leave this function. */
+export function teamAway(leaves: { username: string; name: string; from: string; to: string; status: string }[], me: string, from: string, to: string): { name: string; from: string; to: string }[] {
+  return leaves.filter(leave => leave.status === 'Approved' && leave.username !== me && leave.from <= to && leave.to >= from)
+    .map(leave => ({ name: leave.name, from: leave.from, to: leave.to })).sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
+}
+
+/* ── My Journeys ──────────────────────────────────────────────────────── */
+
+export interface JourneyStep { id: string; title: string; url: string; required: boolean; due: string; doneOn: string; skipped?: boolean }
+
+const settled = (step: JourneyStep) => !!step.doneOn || (!!step.skipped && !step.required);
+
+export function journeyState(steps: JourneyStep[], today: string) {
+  const left = steps.filter(step => !settled(step));
+  const late = left.filter(step => step.due && step.due < today);
+  const status = !steps.length ? 'Not started' : !left.length ? 'Done' : late.length ? 'Overdue step' : left.length < steps.length ? 'In progress' : 'Not started';
+  // The late step first, then the order HR gave. A person may still do any other step before it.
+  return { status, done: steps.length - left.length, total: steps.length, overdue: late.length, next: late[0] || left[0] || null };
+}
+
+/* ── Announcements & Alerts, My Work Reports ──────────────────────────── */
+
+export const canMute = (kind: string) => kind !== 'Safety';
+
+/** Hours of a period from approved timesheets only. Null when there is none, so the page shows a dash and not 0. */
+export function approvedHours(sheets: { person: string; weekStart: string; hours: number; status: string }[], person: string, from: string, to: string): number | null {
+  const mine = sheets.filter(sheet => sheet.person === person && sheet.status === 'Approved' && sheet.weekStart >= from && sheet.weekStart <= to);
+  return mine.length ? mine.reduce((sum, sheet) => sum + (Number(sheet.hours) || 0), 0) : null;
+}

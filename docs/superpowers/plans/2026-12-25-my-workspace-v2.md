@@ -1,4 +1,4 @@
-# My workspace V2: build plan (25 Dec 2026, waiting for the owner's OK)
+# My workspace V2: build plan (25 Dec 2026, approved by the owner on 25 Dec 2026)
 
 **Goal:** the seven inner pages of `erp design/02-My-workspace` on real records. Every person sees only their own work.
 **Pattern:** the same as Services: one snapshot route, one command route, `PageV2` pages. The dashboard (`/my-work`) is already built and is not redesigned.
@@ -45,7 +45,7 @@
 ## Tasks
 
 1. Merge the Organization work into this branch and run all tests.
-2. Rules, tables, and the shared readers for tasks and calendar.
+2. Rules, tables, and the shared readers for tasks and calendar. (Rules done on 25 Dec 2026: `src/lib/workspace-rules.ts`. No page uses them yet.)
 3. My Tasks and My Requests.
 4. My HR & Pay (also in HR) and My Work Reports.
 5. My Calendar and Announcements & Alerts.
@@ -57,7 +57,7 @@
 
 Another person's payslip, leave reason, task or calendar entry; a bank change without HR; muting a safety notice; finishing another department's item from My Tasks; confirming an announcement for somebody else.
 
-## Questions for the owner
+## Answered by the owner (plan approved as written)
 
-1. Who writes journeys: HR only (planned), or managers too?
-2. Which detail changes need HR approval: all of them (planned), or only bank and ID?
+1. HR writes the journeys.
+2. HR approves every change to a person's own details.
