@@ -275,15 +275,18 @@ export function measure({ kpi, month, today, records, erp = [], runs = [] }: Mea
     // An outage that runs over the end of a month counts in both, each with its own hours.
     const outages = records.filter(record => record.data.entry === OUTAGE && stampMs(record.data.from) < end && (stampMs(record.data.to) || Date.now()) > start);
     const reports = mine.filter(record => record.data.entry === MONTH_REPORT);
+    const notes: string[] = [];
     const lost = outages.reduce((sum, { data }) => sum + Math.max(0, Math.min(end, stampMs(data.to) || Date.now()) - Math.max(start, stampMs(data.from))) / 3600000, 0);
     const cases = [
       ...outages.map((record): Case => { const hours = ((stampMs(record.data.to) || Date.now()) - stampMs(record.data.from)) / 3600000; return { ref: record.ref, title: kind.title!(record.data), due: text(record.data.from).replace('T', ' '), done: text(record.data.to).replace('T', ' '), ok: false, state: text(record.data.to) ? `Stopped ${hoursText(hours)}` : 'Still stopped', source: 'Typed', recordId: record.id, proof: proofText(record, kind) }; }),
       ...reports.map((record): Case => ({ ref: record.ref, title: MONTH_REPORT, due: '', done: to, ok: hasProof(record, kind), state: hasProof(record, kind) ? 'Report added' : NO_PROOF, source: 'Typed', recordId: record.id, proof: proofText(record, kind) })),
     ];
     const report = reports.filter(record => hasProof(record, kind)).at(-1);
-    if (!report) return empty(cases, [ended ? 'Add the monitoring report of the period to show the result.' : 'The result shows after the period ends and the monitoring report is added.']);
+    const unexplained = outages.filter(record => record.data.to && !text(record.data.cause)).length;
+    if (unexplained) notes.push(`Outages without a cause: ${unexplained}. Write the cause of each one.`);
+    if (!report) return empty(cases, [...notes, ended ? 'Add the monitoring report of the period to show the result.' : 'The result shows after the period ends and the monitoring report is added.']);
     const whole = Math.max(1, num(report.data.systems)) * (num(report.data.hours) || (end - start) / 3600000);
-    return settle(finish(Math.max(0, whole - lost), whole, cases));
+    return settle(finish(Math.max(0, whole - lost), whole, cases, { notes }));
   }
 
   if (kind.mode === 'ratio') {

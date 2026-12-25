@@ -214,6 +214,13 @@ function answers(cmd: ProjectCommand, kpi: PlanKpi, today: string): Row {
   return out;
 }
 
+/** Hands out the next numbers of a KPI's entries. Cancelled entries keep theirs, so it never comes back for other work. */
+export function refsOf(db: SqlJsDatabase, kpi: PlanKpi) {
+  const head = `E${String(kpi.no).padStart(2, '0')}-`;
+  let next = Math.max(0, ...sqlRows(db, 'SELECT kpiId, ref FROM it_plan_records').filter(row => row.kpiId === kpi.id).map(row => Number(text(row.ref).slice(head.length)) || 0));
+  return () => head + String(++next).padStart(3, '0');
+}
+
 function saveRecord(cmd: ProjectCommand, today: string): CommandResult {
   const kpi = kpiOf(cmd);
   const kind = KINDS[kpi.kind];
@@ -225,6 +232,8 @@ function saveRecord(cmd: ProjectCommand, today: string): CommandResult {
   const old = id ? all.find(record => record.id === id) || refuse('This entry was cancelled or removed. Refresh the page.', 404) : null;
   const others = all.filter(record => record !== old);
   const data = answers(cmd, kpi, today);
+  // An entry that Zabbix or an email made stays tied to it, so it is not added a second time.
+  for (const key of ['auto', 'mails']) if (old?.data[key]) data[key] = old.data[key];
   const files = typeof cmd.body.files === 'string' && cmd.body.files ? cmd.body.files : '[]';
   const proven = text(data.proofRef) || text(files).length > 4 || !!old?.files;
   let fixed = '';
@@ -293,19 +302,16 @@ function saveRecord(cmd: ProjectCommand, today: string): CommandResult {
   if (!fixed && at && Number(at.slice(0, 4)) !== kpi.year) refuse(`This plan is for ${kpi.year}. Choose a date in that year.`);
 
   if (old) {
-    cmd.db.run('UPDATE it_plan_records SET data = ? WHERE id = ?', [JSON.stringify(data), old.id]);
+    cmd.db.run('UPDATE it_plan_records SET data = ? WHERE id = ?', [JSON.stringify(data.auto ? { ...data, edited: true } : data), old.id]);
     const added = saveProof(cmd, files, old.proofId);
-    const changed = [...new Set([...Object.keys(data), ...Object.keys(old.data)])].filter(key => JSON.stringify(data[key] ?? '') !== JSON.stringify(old.data[key] ?? ''));
+    const changed = [...new Set([...Object.keys(data), ...Object.keys(old.data)])].filter(key => key !== 'edited' && JSON.stringify(data[key] ?? '') !== JSON.stringify(old.data[key] ?? ''));
     if (!changed.length && !added) refuse('Nothing was changed.');
     return done(old.id, `${old.ref} changed: ${changed.map(key => `${key} ${text(typeof old.data[key] === 'object' ? 'list' : old.data[key]) || 'empty'} → ${text(typeof data[key] === 'object' ? 'list' : data[key]) || 'empty'}`).join('; ') || 'proof added'}${added ? ` · ${added} new files` : ''}`, { message: `${old.ref} saved` });
   }
-  // Cancelled entries keep their number, so it never comes back for other work.
-  const head = `E${String(kpi.no).padStart(2, '0')}-`;
-  const used = sqlRows(cmd.db, 'SELECT kpiId, ref FROM it_plan_records').filter(row => row.kpiId === kpi.id).map(row => Number(text(row.ref).slice(head.length)) || 0);
-  let next = Math.max(0, ...used);
+  const newRef = refsOf(cmd.db, kpi);
   const first = randomUUID();
   const refs = days.map((date, i) => {
-    const ref = head + String(++next).padStart(3, '0');
+    const ref = newRef();
     cmd.db.run('INSERT INTO it_plan_records (id, ref, kpiId, kind, period, data, proofId, createdBy, createdAt) VALUES (?,?,?,?,?,?,?,?,?)',
       [i ? randomUUID() : first, ref, kpi.id, kpi.kind, fixed, JSON.stringify(date ? { ...data, date } : data), first, cmd.actorName, cmd.now]);
     return ref;

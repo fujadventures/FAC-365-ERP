@@ -7,6 +7,7 @@ import Icon from '@/components/proto-v2/icons';
 import { downloadReportTable } from '@/lib/report-export';
 import { useIt, useItSetting } from './shared';
 import type { ITSLAPolicy } from './shared';
+import PlanLinks from './PlanLinks';
 import SettingsView from './SettingsView';
 
 /*
@@ -158,6 +159,7 @@ export default function SettingsV2() {
           <button type="button" className="btn btn-secondary" disabled={!touched} onClick={() => { setValues(saved); setTouched(false); setError(''); setMessage('Changes discarded'); }}>Cancel</button>
           <button type="button" className="btn btn-primary" disabled={!it.isItAdmin || !loaded} title={!it.isItAdmin ? 'Only IT staff can change IT settings' : undefined} onClick={save}>Save changes</button>
         </div>
+        <PlanLinks />
       </ProtoV2>
       {showAll ? createPortal(
         <div className="modal-overlay" onClick={() => setShowAll(false)}>

@@ -1968,6 +1968,10 @@ export function ensureITSchema(db: SqlJsDatabase) {
       preparedBy TEXT, preparedName TEXT, createdAt TEXT, sentAt TEXT, approver TEXT, approverName TEXT, decidedBy TEXT, decidedAt TEXT, note TEXT, updatedAt TEXT, docx BLOB
     );`,
     `CREATE INDEX IF NOT EXISTS idx_itplan_reports ON it_plan_reports(period);`,
+    // Where results come from by themselves (Zabbix, backup emails). `secret` is encrypted; this table is never served by the data bridge.
+    `CREATE TABLE IF NOT EXISTS it_plan_links (
+      id TEXT PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}', secret TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT '{}', updatedAt TEXT, updatedBy TEXT
+    );`,
     // Pages of a proof as pictures, so the Word report can show them.
     `CREATE TABLE IF NOT EXISTS it_plan_pages (
       fileId TEXT NOT NULL, page INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, content BLOB NOT NULL, PRIMARY KEY (fileId, page)

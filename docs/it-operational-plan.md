@@ -44,6 +44,13 @@ IT · Reports → **Word reports**. Monthly, quarterly, half-year and yearly, on
 - The browser draws the first 3 pages of PDF and photo proofs for the Word file. A file that cannot be drawn is listed by name.
 - Code: `it-plan-report-server.ts` (rules), `it-plan-report-doc.ts` (content), `it-plan-report-sla.ts` (SLA and SWOT), `word-file.ts` (writes .docx), `PlanReportsV2.tsx` (page). Tables: `it_plan_reports`, `it_plan_pages`.
 
-## Not built yet
+## Results that arrive by themselves (IT Settings)
 
-- Zabbix and backup email connections: outages and backup results are typed by hand until then.
+- Runs 3 minutes after the ERP starts and then every hour; "Read now" does it at once. It only adds entries. A cancelled entry stays cancelled, a change made by a person is kept, and a month in a sent report is not touched.
+- Zabbix 5.4 or later, with a read-only API token. The token is encrypted with a key made from `TOKEN_SECRET`; if that secret changes, enter the token again. Over `http://` the token crosses the network openly, so use `https://` where Zabbix has it.
+- One alert for each device, so an outage is not counted twice. The ERP writes the stop and return times; a person writes the cause. Do not also type outages of these devices by hand.
+- The monitoring report of a finished period is added about 3 hours after it ends, with a Word file as proof, only if the first day to count is not later than the start of the period and Zabbix watched every device for at least 99% of the hours. Otherwise Settings says it must be added by hand.
+- Backup emails: `.eml` files in one local folder of the ERP computer (Power Automate or a person saves them there). Only Veeam job results from the given sender are read, of the last 62 days. The email is the proof.
+- One result for each job and day. A later run on the same day replaces the result and keeps the earlier one in the note. "Warning" counts as success, with a note.
+- A day without an email has no entry, so it counts as not done.
+- Code: `it-plan-links.ts` (rules, hourly run), `zabbix.ts`, `backup-mail.ts`, `PlanLinks.tsx`. Table: `it_plan_links`, never in the data bridge.

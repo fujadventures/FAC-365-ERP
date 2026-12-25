@@ -52,4 +52,10 @@ export async function register() {
   } catch (err) {
     console.error('[services] failed to start the daily checks:', err);
   }
+  try {
+    const { startPlanLinks } = await import('@/lib/it-plan-links');
+    startPlanLinks();
+  } catch (err) {
+    console.error('[it-plan] failed to start the automatic results:', err);
+  }
 }
