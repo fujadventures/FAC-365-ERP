@@ -87,6 +87,8 @@ export interface FormField {
   video?: boolean;
   /** A file field that also takes GPX tracks, or takes nothing else. */
   gpx?: boolean | 'only';
+  /** A file field that also takes a saved email (.eml, .msg). */
+  mail?: boolean;
   /** Draws the field itself (a record picker, a signature, a checklist). It still reads and writes one text value, under the usual label. */
   render?: (field: { id: string; value: string; onChange: (value: string) => void; values: Record<string, string> }) => ReactNode;
 }

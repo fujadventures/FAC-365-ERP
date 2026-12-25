@@ -42,7 +42,7 @@ describe('API auth coverage', () => {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       // The Projects, Marketing, Events, Destinations, Assets and Training registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services|plan)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }
@@ -54,6 +54,12 @@ describe('API auth coverage', () => {
     const src = fs.readFileSync(path.join(ROOT, 'src/lib/project-records.ts'), 'utf8');
     expect(src).toMatch(/function projectRead\([^\n]*\n\s*const auth = await authenticate\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
     expect(src).toMatch(/function projectCommand\([^\n]*\n\s*const auth = await authenticateCsrf\(req\);\s*if \(auth instanceof NextResponse\) return auth;/);
+  });
+
+  it('the IT plan helpers go through the Projects ones', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/lib/it-plan-server.ts'), 'utf8');
+    expect(src).toMatch(/function planRead\([^\n]*\n\s*return projectRead\(req,/);
+    expect(src).toMatch(/function planCommand\([^\n]*\n\s*return projectCommand\(req,/);
   });
 
   it('the Marketing helpers go through the Projects ones', () => {

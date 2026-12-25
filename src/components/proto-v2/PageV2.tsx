@@ -86,19 +86,19 @@ type PickedFile = { name: string; size: number; data: string };
 const pickedFiles = (value?: string): PickedFile[] => { try { const list = JSON.parse(value || '[]'); return Array.isArray(list) ? list : []; } catch { return []; } };
 
 /** What a file field takes, as words and for the browser's own file window. */
-const fileKinds = (video?: boolean, gpx?: boolean | 'only') => gpx === 'only' ? { words: 'GPX', accept: '.gpx' }
-  : { words: ['PDF, JPG, PNG', video && 'MP4', gpx && 'GPX'].filter(Boolean).join(', '), accept: ['.pdf,.jpg,.jpeg,.png', video && '.mp4', gpx && '.gpx'].filter(Boolean).join(',') };
+const fileKinds = (video?: boolean, gpx?: boolean | 'only', mail?: boolean) => gpx === 'only' ? { words: 'GPX', accept: '.gpx' }
+  : { words: ['PDF, JPG, PNG', video && 'MP4', gpx && 'GPX', mail && 'saved email'].filter(Boolean).join(', '), accept: ['.pdf,.jpg,.jpeg,.png', video && '.mp4', gpx && '.gpx', mail && '.eml,.msg'].filter(Boolean).join(',') };
 
 /** The design's drop area for the file fields of a form or a question window. */
-export function FileField({ id, value, video, gpx, onChange, onTooBig }: { id: string; value?: string; video?: boolean; gpx?: boolean | 'only'; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
+export function FileField({ id, value, video, gpx, mail, onChange, onTooBig }: { id: string; value?: string; video?: boolean; gpx?: boolean | 'only'; mail?: boolean; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
   const list = pickedFiles(value);
   return (
     <>
       <label className="drop" htmlFor={id}>
         <Icon name="upload" size={18} />
         <span>Drop files or <u>browse</u></span>
-        <small>{fileKinds(video, gpx).words} · up to 10 MB</small>
-        <input id={id} type="file" multiple hidden accept={fileKinds(video, gpx).accept}
+        <small>{fileKinds(video, gpx, mail).words} · up to 10 MB</small>
+        <input id={id} type="file" multiple hidden accept={fileKinds(video, gpx, mail).accept}
           onChange={async e => {
             const { files, tooBig } = await readFiles(e.target);
             if (tooBig.length) onTooBig(tooBig);
@@ -985,7 +985,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                           ) : field.kind === 'textarea' ? (
                             <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)} />
                           ) : field.kind === 'file' ? (
-                            <FileField id={id} value={values[field.name]} video={field.video} gpx={field.gpx} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                            <FileField id={id} value={values[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                           ) : (
                             <input
                               id={id}
@@ -1041,7 +1041,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       ) : field.kind === 'textarea' ? (
                         <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       ) : field.kind === 'file' ? (
-                        <FileField id={id} value={askVals[field.name]} video={field.video} gpx={field.gpx} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                        <FileField id={id} value={askVals[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
                       ) : (
                         <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       )}

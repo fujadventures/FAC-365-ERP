@@ -1946,6 +1946,22 @@ export function ensureITSchema(db: SqlJsDatabase) {
       user TEXT, date TEXT, details TEXT
     );`,
     `CREATE INDEX IF NOT EXISTS idx_itaudit_entity ON it_audit_log(entity, entityId);`,
+
+    /* ── Operational plan (Dec 2026): KPIs from the imported workbook, each piece of work, and its proof ── */
+    `CREATE TABLE IF NOT EXISTS it_plan_kpis (
+      id TEXT PRIMARY KEY, year INTEGER NOT NULL, no INTEGER NOT NULL, data TEXT NOT NULL DEFAULT '{}', updatedAt TEXT
+    );`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_itplan_no ON it_plan_kpis(year, no);`,
+    `CREATE TABLE IF NOT EXISTS it_plan_records (
+      id TEXT PRIMARY KEY, ref TEXT NOT NULL DEFAULT '', kpiId TEXT NOT NULL, kind TEXT NOT NULL, period TEXT NOT NULL DEFAULT '',
+      data TEXT NOT NULL DEFAULT '{}', proofId TEXT, createdBy TEXT, createdAt TEXT, voidedAt TEXT, voidReason TEXT
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itplan_records ON it_plan_records(kpiId);`,
+    `CREATE TABLE IF NOT EXISTS it_plan_files (
+      id TEXT PRIMARY KEY, recordId TEXT NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL DEFAULT 0,
+      uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itplan_files ON it_plan_files(recordId);`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] IT DDL failed:', e); }

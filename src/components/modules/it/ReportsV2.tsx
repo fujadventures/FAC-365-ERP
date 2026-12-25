@@ -8,6 +8,7 @@ import Icon from '@/components/proto-v2/icons';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import { apiFetch } from '@/lib/api-client';
 import { useIt, useItSetting, today } from './shared';
+import PlanV2 from './PlanV2';
 import ReportsView, { REPORT_GROUPS, type ReportId } from './ReportsView';
 
 /*
@@ -33,7 +34,14 @@ const ms = (s?: string) => (s ? Date.parse(s.length <= 10 ? `${s}T00:00:00Z` : `
 const shortDay = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const span = (s: Shift) => (s.from === s.to ? shortDay(s.from) : `${shortDay(s.from)} – ${shortDay(s.to)}`);
 
+/** IT staff see the operational plan first; the report centre is one button away. */
 export default function ReportsV2() {
+  const it = useIt();
+  const [centre, setCentre] = useState(false);
+  return it.isItAdmin && !centre ? <PlanV2 onReports={() => setCentre(true)} /> : <ReportCentre onPlan={it.isItAdmin ? () => setCentre(false) : undefined} />;
+}
+
+function ReportCentre({ onPlan }: { onPlan?: () => void }) {
   const it = useIt();
   const tickets = it.datasets.tickets.rows;
   const [runs, setRuns] = useState<Record<string, string>>({});
@@ -159,6 +167,7 @@ export default function ReportsV2() {
     tabs: ['Service', 'Assets', 'Security', 'Audit'].map(t => ({ label: t, match: (r: Rep) => r.tab === t })),
     filters: [{ key: 'group', label: 'Area', value: r => r.group }],
     extraButtons: [
+      ...(onPlan ? [{ label: 'Operational plan', icon: 'check' as const, run: onPlan }] : []),
       { label: 'On-call rota', icon: 'users' as const, ...(it.isItAdmin ? { run: () => setRotaOpen(true) } : { disabledReason: 'Only IT staff can change the rota.' }) },
       { label: 'New report', icon: 'plus' as const, disabledReason: 'New report types are added to the IT report centre by the developer. Ask IT for the report you need.' },
     ],
