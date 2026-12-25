@@ -35,7 +35,7 @@ const MAIL = JSON.stringify([{ name: 'note.eml', data: 'data:;base64,' + Buffer.
 const JPG = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 const id = (no: number) => `PLAN-${YEAR}-${String(no).padStart(2, '0')}`;
 const lines = [{ no: 1, kind: 'maintenance', frequency: 'Monthly' }, { no: 2, kind: 'coordination', frequency: 'Monthly' }, { no: 3, kind: 'count', frequency: 'Quarterly' }]
-  .map(line => ({ name: `Work ${line.no}`, nameAr: `عمل ${line.no}`, process: 'Area', processAr: 'مجال', kpi: `Measure ${line.no}`, kpiAr: `مؤشر ${line.no}`, formula: '', formulaAr: '', evidence: '', evidenceAr: '', owner: '', lower: false, target: 0.9, weight: 1, sub: 0.3, ...line }));
+  .map(line => ({ name: `Work ${line.no}`, nameAr: `عمل ${line.no}`, process: 'Area', processAr: 'مجال', kpi: `Measure ${line.no}`, kpiAr: `مؤشر ${line.no}`, formula: '', formulaAr: '', evidence: '', evidenceAr: '', owner: '', lower: false, target: 0.9, ...line }));
 
 type Handler = typeof POST;
 async function call(handler: Handler, who: string, body: Rec) {
@@ -176,7 +176,7 @@ describe('the lock', () => {
   it('keeps the approved figures when the plan or a register changes later', async () => {
     const report = await january();
     await ok('boss', send(report)); await ok('head', { action: 'approve', id: report });
-    await ok('boss', { action: 'change', kpiId: id(1), month: JAN, target: 0.5, weight: 0.4, sub: 0.3, reason: 'New weights approved' }, CHANGE);
+    await ok('boss', { action: 'change', kpiId: id(1), month: JAN, target: 0.5, reason: 'New target approved' }, CHANGE);
     expect((await list()).reports[0]).toMatchObject({ score: 1, status: 'Approved' });
     const { rows, closed } = await plan(JAN);
     expect(closed).toMatchObject({ ref: `IT-OP-${JAN}`, status: 'Approved' });

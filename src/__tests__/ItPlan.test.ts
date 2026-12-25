@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { GET, POST } from '@/app/api/it/plan/route';
 import { ensureITSchema, ensureProjectSchema, queryAll } from '@/lib/db';
 import { readPlan, type PlanLine } from '@/lib/it-plan-import';
-import { daysOf, formOf, guessKind, isWorkday, KINDS, measure, periodFor, planScore, type PlanKpi, type PlanRecord, type Rec, type Result } from '@/lib/it-plan-rules';
+import { daysOf, formOf, guessKind, isWorkday, KINDS, markOf, markText, measure, periodFor, planScore, type PlanKpi, type PlanRecord, type Rec, type Result } from '@/lib/it-plan-rules';
 
 /* The operational plan, with an invented plan: the real one is imported by the owner and is not kept in the code. */
 
@@ -23,7 +23,7 @@ vi.mock('@/app/api/sync/store', () => ({ bumpDataStamp: vi.fn() }));
 const db = () => state.db!;
 const YEAR = 2025; // a finished year, so every period is over
 const PDF = JSON.stringify([{ name: 'proof.pdf', data: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 x').toString('base64') }]);
-const line = (no: number, kind: string, more: Partial<PlanLine> = {}): PlanLine => ({ no, name: `Work ${no}`, nameAr: '', process: 'Area A', processAr: '', kpi: `Measure ${no}`, kpiAr: '', formula: '', formulaAr: '', evidence: '', evidenceAr: '', owner: '', lower: kind === 'incidents', target: kind === 'incidents' ? 0 : 0.95, frequency: 'Monthly', weight: 0.5, sub: 0.1, kind, ...more });
+const line = (no: number, kind: string, more: Partial<PlanLine> = {}): PlanLine => ({ no, name: `Work ${no}`, nameAr: '', process: 'Area A', processAr: '', kpi: `Measure ${no}`, kpiAr: '', formula: '', formulaAr: '', evidence: '', evidenceAr: '', owner: '', lower: kind === 'incidents', target: kind === 'incidents' ? 0 : 0.95, frequency: 'Monthly', kind, ...more });
 
 async function send(body: Rec) {
   const response = await POST(new NextRequest('http://localhost/api/it/plan', { method: 'POST', body: JSON.stringify({ operationId: randomUUID(), ...body }) }));
@@ -74,7 +74,7 @@ describe('reading the workbook', () => {
   });
   it('stops when the sheets disagree or there is no plan', () => {
     const wrong = ar.map((row, i) => i === 1 ? row.map(cell => cell === 0.99 ? 0.9 : cell) : row);
-    expect(readPlan([{ name: 'A', rows: wrong }, { name: 'E', rows: en }]).problems.join()).toMatch(/different targets or weights \(numbers 1\)/);
+    expect(readPlan([{ name: 'A', rows: wrong }, { name: 'E', rows: en }]).problems.join()).toMatch(/different targets \(numbers 1\)/);
     expect(readPlan([{ name: 'x', rows: [['a']] }]).problems.join()).toMatch(/not found/);
   });
 });
@@ -94,12 +94,11 @@ describe('access and import', () => {
     expect((await load(`${YEAR}-03`)).rows.map(row => [row.kpi.no, row.kpi.target])).toEqual([[1, 0.5]]);
     expect(queryAll(db(), 'it_plan_records')).toHaveLength(1);
   });
-  it('changes a weight for the whole process, with a reason', async () => {
-    await refused('boss', { action: 'change', kpiId: id(1), target: 0.9, weight: 0.4, sub: 0.1 }, 400, /reason/);
-    await ok('boss', { action: 'change', kpiId: id(1), target: 0.9, weight: 0.4, sub: 0.1, reason: 'Approved by the head' });
-    const rows = (await load(`${YEAR}-03`)).rows;
-    expect(new Set(rows.map(row => row.kpi.weight))).toEqual(new Set([0.4]));
-    expect(rows.filter(row => row.kpi.target === 0.9)).toHaveLength(1);
+  it('changes a target with a reason', async () => {
+    await refused('boss', { action: 'change', kpiId: id(1), target: 0.9 }, 400, /reason/);
+    await ok('boss', { action: 'change', kpiId: id(1), target: 0.9, reason: 'Approved by the head' });
+    await refused('boss', { action: 'change', kpiId: id(1), target: 0.9, reason: 'Again' }, 400, /Nothing was changed/);
+    expect((await load(`${YEAR}-03`)).rows.filter(row => row.kpi.target === 0.9)).toHaveLength(1);
   });
   it('writes one audit line and one history line, and replays nothing', async () => {
     const before = [queryAll(db(), 'admin_audit_logs').length, queryAll(db(), 'it_audit_log').length];
@@ -256,10 +255,14 @@ describe('results from the ERP registers', () => {
 
 describe('the plan score', () => {
   const kpi = (more: Partial<PlanKpi>): PlanKpi => ({ ...line(1, 'general'), id: 'x', year: YEAR, ...more });
-  const row = (target: number, actual: number | null, weight: number, status: Result['status']) => ({ kpi: kpi({ target, weight, sub: 1 }), result: { status, actual } as Result });
-  it('weighs measured KPIs only and never goes above 100%', () => {
-    expect(planScore([row(0.5, 1, 0.1, 'On target'), row(1, 0.5, 0.1, 'Below target'), row(1, null, 0.8, 'Missing')])).toBeCloseTo(0.75);
-    expect(planScore([row(1, null, 0.5, 'Missing')])).toBeNull();
+  const row = (target: number, actual: number | null, status: Result['status'], more: Partial<PlanKpi> = {}) => ({ kpi: kpi({ target, ...more }), result: { status, actual } as Result });
+  it('gives each KPI its own mark out of 100, and the average as the score', () => {
+    const rows = [row(0.5, 1, 'On target'), row(1, 0.5, 'Below target'), row(1, null, 'Missing')];
+    expect(rows.map(markOf)).toEqual([1, 0.5, null]);
+    expect(planScore(rows)).toBe(0.75);
+    expect(planScore([row(1, null, 'Missing')])).toBeNull();
+    expect([row(0, 0, 'On target', { kind: 'incidents', lower: true }), row(0, 1, 'Below target', { kind: 'incidents', lower: true })].map(markOf)).toEqual([1, 0]);
+    expect([markText(0.9167 / 0.95), markText(0.99999), markText(1), markText(null)]).toEqual(['96.49', '99.99', '100', '—']);
   });
   it('waits for the last month of a quarter, and for the future', () => {
     const quarter = kpi({ frequency: 'Quarterly' });

@@ -6,7 +6,7 @@ No new route or menu entry.
 ## How it works
 
 - **Import plan** (IT manager) reads the plan workbook, English and Arabic sheets together, and shows what it
-  found before saving. It stops when the two sheets disagree on a target or weight. The plan itself is never
+  found before saving. It stops when the two sheets disagree on a target. The plan itself is never
   written in the code: this repository is public.
 - A new import updates the KPIs by number. Entries and proofs stay.
 - Each kind of work has its own form (`src/lib/it-plan-rules.ts`, `KINDS`).
@@ -17,8 +17,8 @@ No new route or menu entry.
 - Critical incidents: zero counts only after the alert log is added.
 - Uptime needs the monitoring report of the period; daily checks and backups count missing days as not done.
 - A quarter, half-year or year is measured in its last month.
-- The plan score uses the weights in the plan. When they do not add up to 100% the page says so.
-- Entries are cancelled, not deleted. Target, weight, reason and cancel each write one `it_audit_log` line.
+- Each operation has its own mark out of 100: how much of its target was reached. The plan score is the average of the measured ones (owner's decision, 25 Dec 2026). The weight columns of the workbook are not read.
+- Entries are cancelled, not deleted. Target, reason and cancel each write one `it_audit_log` line.
 
 ## Data
 

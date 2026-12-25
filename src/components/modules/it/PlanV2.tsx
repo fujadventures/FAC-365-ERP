@@ -9,7 +9,7 @@ import { useERP } from '@/context/ERPContext';
 import { apiJson } from '@/lib/api-client';
 import { navigateTo } from '@/lib/erp-routes';
 import { readPlan, type PlanLine } from '@/lib/it-plan-import';
-import { formOf, hoursText, isWorkday, KINDS, planScore, type Fld, type PlanKpi, type PlanRecord, type Rec, type Result, type Status } from '@/lib/it-plan-rules';
+import { formOf, hoursText, isWorkday, KINDS, markOf, markText, planScore, type Fld, type PlanKpi, type PlanRecord, type Rec, type Result, type Status } from '@/lib/it-plan-rules';
 import { dayText, post, stampText, type Saved } from '../projects/shared';
 
 /*
@@ -100,10 +100,10 @@ function PlanFile({ id, value, onChange }: { id: string; value: string; onChange
       {plan?.lines.length ? (
         <div style={{ overflow: 'auto', maxHeight: 340, border: '1px solid var(--line)', borderRadius: 10, marginTop: 8 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead><tr>{['No.', 'Process', 'Measured', 'Target', 'Weight', 'Kind of work'].map(head => <th key={head} style={{ ...cell, borderTop: 0 }}>{head}</th>)}</tr></thead>
+            <thead><tr>{['No.', 'Process', 'Measured', 'Target', 'Kind of work'].map(head => <th key={head} style={{ ...cell, borderTop: 0 }}>{head}</th>)}</tr></thead>
             <tbody>{plan.lines.map((line, i) => (
               <tr key={i}>
-                <td style={cell}>{line.no}</td><td style={cell}>{line.name}</td><td style={cell}>{line.frequency}</td><td style={cell}>{KINDS[line.kind].mode === 'count' ? line.target : pct(line.target)}</td><td style={cell}>{pct(line.weight * line.sub)}</td>
+                <td style={cell}>{line.no}</td><td style={cell}>{line.name}</td><td style={cell}>{line.frequency}</td><td style={cell}>{KINDS[line.kind].mode === 'count' ? line.target : pct(line.target)}</td>
                 <td style={cell}><select aria-label={`Kind of work, number ${line.no}`} value={line.kind} onChange={e => onChange(JSON.stringify({ ...plan, lines: plan.lines.map((item, at) => at === i ? { ...item, kind: e.target.value } : item) }))}>{Object.entries(KINDS).map(([key, kind]) => <option key={key} value={key}>{kind.label}</option>)}</select></td>
               </tr>
             ))}</tbody>
@@ -203,7 +203,6 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
     };
 
     const missing = rows.filter(row => ['Missing', 'Open'].includes(row.result.status));
-    const weights = [...new Map(rows.map(row => [row.kpi.process, row.kpi.weight])).values()].reduce((sum, n) => sum + n, 0);
     // A month in a sent or approved report is locked; work of a longer period that is not due yet can still be added.
     const open = (row: Row) => !data.closed || row.result.status === 'Not due';
     const running = !!today && month === today.slice(0, 7);
@@ -214,11 +213,10 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
       listTitle: monthName(month) || 'Plan', listSub: running ? 'This month is still running: the results are up to today' : 'Click a KPI to see its evidence', emptyText: loading ? 'Loading…' : 'No plan yet. Use Import plan to bring it from Excel.',
       notes: [
         ...(data.closed ? [{ tone: 'in' as Tone, text: `${data.closed.ref} version ${data.closed.version} is ${data.closed.status === 'Approved' ? 'approved' : 'waiting for approval'}. This month is locked and shows the figures of the report.` }] : []),
-        ...(rows.length && Math.abs(weights - 1) > 0.0001 ? [{ tone: 'at' as Tone, text: `The main process weights in the plan add up to ${pct(weights)}, not 100%. The score is worked out from the weights that are there. The IT manager can correct them with Change target or weight.` }] : []),
       ],
       columns: [
         { key: 'name', label: 'Process', clamp: true, value: row => own(row.kpi, 'name') }, { key: 'no', label: 'No.', kind: 'ref', value: row => String(row.kpi.no) }, { key: 'frequency', label: 'Measured', value: row => row.kpi.frequency },
-        { key: 'target', label: 'Target', kind: 'num', value: row => targetText(row.kpi) }, { key: 'actual', label: 'Actual', kind: 'num', value: actualText }, { key: 'counted', label: 'Counted', value: row => countedText(row) || '—' },
+        { key: 'target', label: 'Target', kind: 'num', value: row => targetText(row.kpi) }, { key: 'actual', label: 'Actual', kind: 'num', value: actualText }, { key: 'mark', label: 'Mark /100', kind: 'num', value: row => markText(markOf(row)) }, { key: 'counted', label: 'Counted', value: row => countedText(row) || '—' },
         { key: 'from', label: 'Comes from', value: row => kindOf(row).register || 'Typed with proof' }, { key: 'status', label: 'Status', kind: 'status', value: row => row.result.status },
       ],
       kpis: list => {
@@ -229,7 +227,7 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
         const proven = cases.filter(item => item.proof).length;
         const auto = list.filter(row => kindOf(row).register).length;
         return [
-          { label: 'Plan score', value: score === null ? '—' : pct(score), note: measured ? `From ${measured} measured ${measured === 1 ? 'KPI' : 'KPIs'}` : 'Nothing measured yet', tone: score === null ? 'nu' : 'in', icon: 'chart' },
+          { label: 'Plan score', value: score === null ? '—' : pct(score), note: measured ? `Average of ${measured} measured ${measured === 1 ? 'KPI' : 'KPIs'}` : 'Nothing measured yet', tone: score === null ? 'nu' : 'in', icon: 'chart' },
           { label: 'On target', value: String(count('On target')), note: `Of ${list.length - count('Not due', 'Nothing due')} due this month`, tone: 'ok', icon: 'check', tab: 'On target' },
           { label: 'Below target', value: String(count('Below target')), note: count('Below target') ? 'Write the reason and the action' : 'None', tone: count('Below target') ? 'cr' : 'ok', icon: 'alert', tab: 'Below target' },
           { label: 'Missing', value: String(count('Missing', 'Open')), note: count('Open') ? 'This month is still open' : count('Missing') ? 'Not in the score until entered' : 'Everything is in', tone: count('Missing', 'Open') ? 'at' : 'ok', icon: 'clock', tab: 'To enter' },
@@ -242,7 +240,7 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
         return (
           <>
             <article className="pn">
-              <header className="ph"><span className="pic"><Icon name="chart" size={19} /></span><div><h3>Score by main process</h3><p>{`${monthName(month)} · by weight, 100% at most`}</p></div></header>
+              <header className="ph"><span className="pic"><Icon name="chart" size={19} /></span><div><h3>Score by main process</h3><p>{`${monthName(month)} · the average of its operations`}</p></div></header>
               {groups.length ? groups.map(group => <div className="hbar" key={group.name} style={{ gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr) 64px' }}><span title={group.name}>{group.name}</span><div>{group.score === null ? null : <i className={group.low ? 'at' : 'ok'} style={{ width: `${Math.round(group.score * 100)}%` }} />}</div><b>{group.score === null ? '—' : pct(group.score)}</b></div>) : <p className="muted">Import the plan to see its processes.</p>}
             </article>
             <article className="pn">
@@ -298,10 +296,10 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
         { label: 'Cancel an entry', show: row => open(row) && entriesOf(row).length > 0,
           ask: { title: 'Cancel an entry', submit: 'Cancel the entry', note: 'The entry stops counting. It stays in the records with your name and reason.', fields: row => [{ name: 'entry', label: 'Entry', kind: 'select', required: true, options: entriesOf(row).map(entryLabel) }, { name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
           run: (_row, values = {}) => save({ action: 'cancel', id: data.records.find(entry => entryLabel(entry) === values.entry)?.id || '', reason: values.reason }) },
-        { label: 'Change target or weight', show: () => manager,
-          ask: { title: 'Change target or weight', submit: 'Save', note: 'The main process weight changes for every KPI of that process.', fields: row => [{ name: 'target', label: isCount(row.kpi) ? 'Target (number)' : 'Target (%)', kind: 'number', required: true }, { name: 'weight', label: 'Main process weight (%)', kind: 'number', required: true }, { name: 'sub', label: 'Weight inside the process (%)', kind: 'number', required: true }, { name: 'reason', label: 'Reason, and who approved it', kind: 'textarea', required: true }],
-            initial: ({ kpi }) => ({ target: isCount(kpi) ? String(kpi.target) : pct(kpi.target).slice(0, -1), weight: pct(kpi.weight).slice(0, -1), sub: pct(kpi.sub).slice(0, -1) }) },
-          run: ({ kpi }, values = {}) => { const part = (value: string) => Math.round(Number(value) * 100) / 10000; return save({ action: 'change', kpiId: kpi.id, target: isCount(kpi) ? Number(values.target) : part(values.target), weight: part(values.weight), sub: part(values.sub), reason: values.reason }); } },
+        { label: 'Change target', show: () => manager,
+          ask: { title: 'Change target', submit: 'Save', fields: row => [{ name: 'target', label: isCount(row.kpi) ? 'Target (number)' : 'Target (%)', kind: 'number', required: true }, { name: 'reason', label: 'Reason, and who approved it', kind: 'textarea', required: true }],
+            initial: ({ kpi }) => ({ target: isCount(kpi) ? String(kpi.target) : pct(kpi.target).slice(0, -1) }) },
+          run: ({ kpi }, values = {}) => save({ action: 'change', kpiId: kpi.id, target: isCount(kpi) ? Number(values.target) : Math.round(Number(values.target) * 100) / 10000, reason: values.reason }) },
       ],
       canEdit: () => false, canDelete: () => false,
       documents: row => files(row).map(file => { const entry = data.records.find(item => item.proofId === file.recordId); return { name: file.name, meta: [entry?.ref, file.uploadedBy, stampText(file.uploadedAt)].filter(Boolean).join(' · '), href: `${PATH}?file=${encodeURIComponent(file.id)}` }; }),
@@ -311,7 +309,7 @@ export default function PlanV2({ onReports, onWord }: { onReports: () => void; o
         const kind = kindOf(row);
         const facts: [string, string][] = [
           ['Main process', own(kpi, 'process')], ['KPI', own(kpi, 'kpi')], ['Formula in the plan', own(kpi, 'formula')], ['What counts', kind.counts], ['Proof needed', kind.proof], ['Proof named in the plan', own(kpi, 'evidence')],
-          ['Weight in the plan', `${pct(kpi.weight * kpi.sub)} (${pct(kpi.weight)} × ${pct(kpi.sub)})`], ['Period', `${dayText(result.period.from)} – ${dayText(result.period.to)}`],
+          ['Mark out of 100', markText(markOf(row))], ['Period', `${dayText(result.period.from)} – ${dayText(result.period.to)}`],
           ...result.notes.map((note): [string, string] => ['Note', note]), ['Nothing due', result.nothing || ''],
           ['Reason', text(result.reason?.reason)], ['Corrective action', [result.reason?.action, result.reason?.who, result.reason?.due ? dayText(result.reason.due) : ''].map(text).filter(Boolean).join(' · ')],
         ];

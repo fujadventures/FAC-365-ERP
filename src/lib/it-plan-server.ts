@@ -345,7 +345,7 @@ function importPlan(cmd: ProjectCommand): CommandResult {
     if (!Number.isFinite(target) || target < 0 || (KINDS[kind].mode !== 'count' && target > 1)) refuse(`Number ${no}: the target is not valid.`);
     const words = Object.fromEntries(['name', 'nameAr', 'process', 'processAr', 'kpi', 'kpiAr', 'formula', 'formulaAr', 'evidence', 'evidenceAr', 'owner'].map(key => [key, clean(line[key], 1500)]));
     if (!words.name || !words.kpi || !words.process) refuse(`Number ${no}: the name, the main process or the KPI is empty.`);
-    return { no, data: { ...words, lower, target, kind, frequency: line.frequency, weight: share(line.weight, `Number ${no}: the weight`), sub: share(line.sub, `Number ${no}: the weight inside its process`) } as Row };
+    return { no, data: { ...words, lower, target, kind, frequency: line.frequency } as Row };
   });
   const stored = sqlRows(cmd.db, `SELECT id, no, data FROM it_plan_kpis WHERE year = ${year}`);
   const records = planRecords(cmd.db);
@@ -372,15 +372,9 @@ function changeKpi(cmd: ProjectCommand): CommandResult {
   const count = KINDS[kpi.kind].mode === 'count';
   const target = count ? Number(cmd.body.target) : share(cmd.body.target, 'The target');
   if (count && (!Number.isInteger(target) || target < 0 || text(cmd.body.target) === '')) refuse('The target must be a whole number.');
-  const next = { target, weight: share(cmd.body.weight, 'The main process weight'), sub: share(cmd.body.sub, 'The weight inside the process') };
-  const changed = (Object.keys(next) as (keyof typeof next)[]).filter(key => next[key] !== kpi[key]);
-  if (!changed.length) refuse('Nothing was changed.');
-  const group = changed.includes('weight') ? planKpis(cmd.db, kpi.year).filter(item => item.process === kpi.process) : [kpi];
-  for (const item of group) {
-    const data = parseData(queryById(cmd.db, 'it_plan_kpis', item.id)?.data);
-    cmd.db.run('UPDATE it_plan_kpis SET data = ?, updatedAt = ? WHERE id = ?', [JSON.stringify({ ...data, weight: next.weight, ...(item.id === kpi.id ? next : {}) }), cmd.now, item.id]);
-  }
-  return done(kpi.id, `KPI ${kpi.no} ${kpi.year}: ${changed.map(key => `${key} ${kpi[key]} → ${next[key]}`).join(', ')} · ${reason}`);
+  if (target === kpi.target) refuse('Nothing was changed.');
+  cmd.db.run('UPDATE it_plan_kpis SET data = ?, updatedAt = ? WHERE id = ?', [JSON.stringify({ ...parseData(queryById(cmd.db, 'it_plan_kpis', kpi.id)?.data), target }), cmd.now, kpi.id]);
+  return done(kpi.id, `KPI ${kpi.no} ${kpi.year}: target ${kpi.target} → ${target} · ${reason}`);
 }
 
 function cancelRecord(cmd: ProjectCommand): CommandResult {

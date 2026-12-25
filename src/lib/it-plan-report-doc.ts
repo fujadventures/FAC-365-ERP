@@ -1,5 +1,5 @@
 import { planWordAr } from '@/i18n/it-plan-ar';
-import { KINDS, periodFor, planScore, type Case, type Rec } from '@/lib/it-plan-rules';
+import { KINDS, markOf, markText, periodFor, planScore, type Case, type Rec } from '@/lib/it-plan-rules';
 import { periodName, typeOf } from '@/lib/it-plan-report';
 import type { KeptRecord, KeptRow } from '@/lib/it-plan-server';
 import { dayOf, hasSwot, swotWords, type Sla } from '@/lib/it-plan-report-sla';
@@ -129,7 +129,7 @@ function evidence(word: WordFile, row: KeptRow, input: ReportInput): string[] {
   const line = frame();
   const sides = { left: line!.left, right: line!.right };
   const small = (value: string, color = MUTE, bold = false) => value ? para(value, { size: 9.5, color, bold, after: 0, line: 270 }) : '';
-  const stat = (name: string, value: string, color?: string): Cell => ({ pad: [120, 60, 120, 60], border: { ...sides, bottom: line!.bottom }, inner: para(name, { size: 9, color: MUTE, center: true, after: 0, line: 260 }) + para(value, { size: 14, bold: true, center: true, after: 0, line: 270, color }) });
+  const stat = (name: string, value: string, color?: string): Cell => ({ pad: [120, 60, 120, 60], border: { ...sides, bottom: line!.bottom }, inner: para(name, { size: 9, color: MUTE, center: true, after: 0, line: 260 }) + para(value, { size: 13, bold: true, center: true, after: 0, line: 270, color }) });
   const proofs = result.cases.filter(item => item.proof).length;
   const level = serviceLevel(row, input.sla);
   const why = result.status === 'Below target' ? result.reason : undefined;
@@ -140,7 +140,7 @@ function evidence(word: WordFile, row: KeptRow, input: ReportInput): string[] {
     grid([[{ fill: TONES.ocean[1], pad: [110, 120, 110, 120], inner: grid([[
       { inner: icon(word, input, kpi.kind, 40) }, { inner: heading(`${kpi.no}. ${nameOf(row)}`, 2) + small(processOf(row)) }, label(STATUS[result.status], tone, { size: 10 }),
     ]], [760, 6300, 2250], whole - 260, { pad: [0, 60, 0, 60] }) }]], [1], whole, { pad: [0, 0, 0, 0] }) + gap(0)
-    + grid([[stat('الفعلي', actualOf(row), TONES[tone][0]), stat('المستهدف', targetOf(row)), stat(isHours(row) ? 'الساعات' : 'المنجز', countedOf(row).replace(' ساعة', '') || '—'), stat('الأعمال المثبتة بدليل', result.cases.length ? `${proofs} من ${result.cases.length}` : '—')]], [1, 1, 1, 1], whole, { pad: [0, 0, 0, 0] }) + gap(0)
+    + grid([[stat('الدرجة من 100', markText(markOf(row)), TONES[tone][0]), stat('الفعلي', actualOf(row)), stat('المستهدف', targetOf(row)), stat(isHours(row) ? 'الساعات' : 'المنجز', countedOf(row).replace(' ساعة', '') || '—'), stat('المثبت بدليل', result.cases.length ? `${proofs} من ${result.cases.length}` : '—')]], [1, 1, 1, 1, 1], whole, { pad: [0, 0, 0, 0] }) + gap(0)
     + grid([[{ pad: [150, 200, 150, 200], inner: (result.actual === null || isCount(row) ? '' : bar(result.actual, whole - 420, TONES[tone][0]) + gap(60))
       + small(level, SUN, true) + small(`المؤشر: ${kpiOf(row)}`) + small(`ما يُحتسب: ${say(kind.counts)}`) + small(`المصدر: ${kind.register ? say(kind.register) : 'إدخال بدليل'}، الدليل المطلوب: ${say(kind.proof)}`)
       + (why ? small(`السبب: ${text(why.reason)}. الإجراء: ${text(why.action)}، ${text(why.who)}، ${dateAr(why.due)}`, BAD) : '') + result.notes.map(note => small(say(note))).join('') }]], [1], whole, { pad: [0, 0, 0, 0] }) }]], [1], whole, { pad: [0, 0, 0, 0] }) + gap(100))];
@@ -244,18 +244,18 @@ export function buildReport(input: ReportInput): Uint8Array {
       ['TriangleAlert', below.length ? 'crit' : 'moss', 'دون المستهدف', String(below.length), below.length ? 'مع السبب والإجراء' : 'لا يوجد'], slaCard,
       ['ShieldCheck', critical ? 'crit' : 'moss', 'حوادث أمنية حرجة', incidents.length ? String(critical) : '—', incidents.length ? 'من سجل التنبيهات' : 'لم يُضف السجل'], ['Paperclip', proof.proven < proof.done ? 'crit' : 'ocean', 'أعمال مثبتة بدليل', proof.done ? `${proof.proven} من ${proof.done}` : '—', 'العمل بلا دليل لا يُحتسب'],
     ]),
-    para('تُحسب النتيجة من أوزان المؤشرات المقيسة خلال الفترة ونسبة تحقق كل منها، بحد أقصى 100% للمؤشر الواحد.', { size: 9.5, color: MUTE }),
+    para('لكل عملية درجة من 100 بحسب نسبة تحقق مستهدفها، والنتيجة هي متوسط درجات العمليات المقيسة خلال الفترة.', { size: 9.5, color: MUTE }),
     ...(type === 'Monthly' ? [] : [para(input.sources.length ? `مصدر الأرقام: التقارير الشهرية ${input.sources.join('، ')}${input.sources.length < Number({ Quarterly: 3, 'Semi-annual': 6, Annual: 12 }[type]) ? '، وسجلات النظام لبقية الأشهر' : ''}.` : 'مصدر الأرقام: سجلات النظام.', { size: 9.5, color: MUTE })]),
     sub('الأداء حسب العملية الرئيسية'),
-    table(['م', 'العملية الرئيسية', 'الوزن', '', 'النتيجة', 'الحالة'], [...Map.groupBy(rows, processOf).entries()].map(([process, group], i) => {
+    table(['م', 'العملية الرئيسية', 'المقيس', '', 'المتوسط', 'الحالة'], [...Map.groupBy(rows, processOf).entries()].map(([process, group], i) => {
       const got = planScore(group);
       const low = group.some(row => row.result.status === 'Below target');
-      return [mid(i + 1), process, mid(pct(group[0].kpi.weight)), { pad: [100, 60, 100, 60], inner: bar(got ?? 0, 2100, low ? SUN : OK) }, mid(got === null ? '—' : pct(got), { bold: true }),
+      return [mid(i + 1), process, mid(`${group.filter(row => markOf(row) !== null).length} من ${group.length}`), { pad: [100, 60, 100, 60], inner: bar(got ?? 0, 2100, low ? SUN : OK) }, mid(got === null ? '—' : pct(got), { bold: true }),
         got === null ? label(group.some(row => ['Missing', 'Open'].includes(row.result.status)) ? 'لم يكتمل الإدخال' : 'غير مستحقة', 'mute') : low ? label('تتطلب متابعة', 'crit') : label('ضمن المستهدف', 'moss')];
     }), [5, 34, 9, 25, 11, 18]),
 
     section('نتائج مؤشرات الأداء', 'results', { note: 'الانحراف بالنقاط المئوية، وللمؤشرات العددية بالعدد', newPage: true }),
-    table(['م', 'المؤشر', 'المستهدف', 'الفعلي', 'المحتسب', 'الانحراف', 'الحالة'], due.map(row => [mid(row.kpi.no), kpiOf(row), mid(targetOf(row)), mid(actualOf(row), { bold: true }), mid(countedOf(row) || '—'), mid(gapOf(row)), statusCell(row)]), [5, 33, 12, 11, 13, 10, 17]),
+    table(['م', 'المؤشر', 'المستهدف', 'الفعلي', 'المحتسب', 'الانحراف', 'الدرجة من 100', 'الحالة'], due.map(row => [mid(row.kpi.no), kpiOf(row), mid(targetOf(row)), mid(actualOf(row), { bold: true }), mid(countedOf(row) || '—'), mid(gapOf(row)), mid(markText(markOf(row)), { bold: true }), statusCell(row)]), [4, 26, 12, 9, 12, 10, 9, 18]),
     ...(type === 'Monthly' ? [] : [section(type === 'Annual' ? 'النتائج حسب الربع' : 'النتائج حسب الشهر', 'trend'), trend(due, period)]),
   ];
 

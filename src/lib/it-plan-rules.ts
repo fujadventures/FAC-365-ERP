@@ -1,6 +1,6 @@
 /*
  * IT operational plan: the kinds of work, the form each kind asks for, and how
- * its result is counted. The plan itself (names, targets, weights) is imported
+ * its result is counted. The plan itself (names, targets) is imported
  * from Excel into the database and is never written here.
  *
  * Counting rules:
@@ -206,7 +206,7 @@ export const guessKind = (words: string) => GUESS.find(([, shape]) => shape.test
 
 export interface PlanKpi {
   id: string; year: number; no: number; name: string; nameAr: string; process: string; processAr: string; kpi: string; kpiAr: string; formula: string; formulaAr: string;
-  lower: boolean; target: number; frequency: Frequency; weight: number; sub: number; evidence: string; evidenceAr: string; owner: string; kind: string;
+  lower: boolean; target: number; frequency: Frequency; evidence: string; evidenceAr: string; owner: string; kind: string;
 }
 export type Status = 'On target' | 'Below target' | 'Missing' | 'Open' | 'Nothing due' | 'Not due';
 export interface Result {
@@ -352,16 +352,17 @@ export function combine(list: { kpi: PlanKpi; result: Result }[]): { kpi: PlanKp
 
 export const hoursText = (hours: number) => `${Math.round(hours * 100) / 100} h`;
 
-/** The plan score: each measured KPI by its weight, never above 100%. KPIs not measured are left out and shown as missing. */
+/** The mark of one KPI out of 100, as 0 to 1: how much of its own target was reached, never above 100. Counts are all or nothing. */
+export function markOf({ kpi, result }: { kpi: PlanKpi; result: Result }): number | null {
+  if (result.actual === null || !['On target', 'Below target'].includes(result.status)) return null;
+  if (kpi.lower || KINDS[kpi.kind]?.mode === 'count') return result.status === 'On target' ? 1 : 0;
+  return kpi.target ? Math.min(1, result.actual / kpi.target) : 1;
+}
+/** A mark as text. Rounded down, so a KPI below its target never reads 100. */
+export const markText = (mark: number | null) => mark === null ? '—' : String(Math.floor(mark * 10000 + 1e-6) / 100);
+
+/** The plan score: the average mark, every measured KPI counting the same. KPIs not measured are left out and shown as missing. */
 export function planScore(list: { kpi: PlanKpi; result: Result }[]): number | null {
-  let got = 0;
-  let all = 0;
-  for (const { kpi, result } of list) {
-    if (result.actual === null || !['On target', 'Below target'].includes(result.status)) continue;
-    const weight = kpi.weight * kpi.sub;
-    const share = kpi.lower || KINDS[kpi.kind]?.mode === 'count' ? (result.status === 'On target' ? 1 : 0) : kpi.target ? Math.min(1, result.actual / kpi.target) : 1;
-    all += weight;
-    got += weight * share;
-  }
-  return all ? got / all : null;
+  const marks = list.map(markOf).filter(mark => mark !== null);
+  return marks.length ? marks.reduce((sum, mark) => sum + mark, 0) / marks.length : null;
 }

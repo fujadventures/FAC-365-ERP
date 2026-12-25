@@ -35,7 +35,8 @@ const show = (row: KeptRow, n: number) => KINDS[row.kpi.kind].mode === 'count' ?
 /** What the results say by themselves: the best supported strengths, and every weakness. */
 export function swotOf(rows: KeptRow[]): { strengths: string[]; weaknesses: string[] } {
   const name = (row: KeptRow) => row.kpi.kpiAr || row.kpi.kpi;
-  const good = rows.filter(row => row.result.status === 'On target').sort((a, b) => b.kpi.weight * b.kpi.sub - a.kpi.weight * a.kpi.sub || a.kpi.no - b.kpi.no).slice(0, 4);
+  // One from each main process, so the four show different sides of the work.
+  const good = [...Map.groupBy(rows.filter(row => row.result.status === 'On target'), row => row.kpi.process).values()].map(group => group[0]).slice(0, 4);
   const bad = rows.filter(row => row.result.status === 'Below target');
   const missing = rows.filter(row => ['Missing', 'Open'].includes(row.result.status));
   return {
