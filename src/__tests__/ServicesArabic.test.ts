@@ -3,7 +3,7 @@ import { PAGES_AR } from '@/i18n/pages-ar';
 import { COMMON_AR, shellAr } from '@/i18n/shell-ar';
 import { pageWordAr, SERVICES_AR, TEMPLATE_AR } from '@/i18n/services-ar';
 import { SERVICE_SIDEBAR_VIEWS } from '@/data/services-navigation';
-import { DOCUMENTS, PERMIT_FLOW, PERMIT_TYPES } from '@/lib/services-rules';
+import { CHECKLISTS, DOCUMENTS, PERMIT_FLOW, PERMIT_TYPES } from '@/lib/services-rules';
 
 const at = (path: string) => window.history.pushState({}, '', path);
 /** The words the frame and the older pages already had. */
@@ -17,6 +17,11 @@ describe('Arabic on the Services pages', () => {
     const words = [...SERVICE_SIDEBAR_VIEWS.map(view => view.label), ...PERMIT_TYPES, ...PERMIT_FLOW, ...Object.values(DOCUMENTS).flat()];
     expect(words.filter(word => !(pageWordAr(word, known) ?? known(word)))).toEqual([]);
   });
+  it('has a word for every point of every site check', () => {
+    at('/services/inspections');
+    const words = Object.entries(CHECKLISTS).flatMap(([name, points]) => [`${name} check`, ...points]);
+    expect(words.filter(word => !pageWordAr(word, known))).toEqual([]);
+  });
   it('holds only Arabic answers', () => {
     expect(Object.entries({ ...TEMPLATE_AR, ...SERVICES_AR }).filter(([, ar]) => !/[\u0600-\u06FF]/.test(ar))).toEqual([]);
   });
@@ -26,6 +31,9 @@ describe('Arabic on the Services pages', () => {
     expect(pageWordAr('Filming · Drone film')).toBe('تصوير · Drone film');
     expect(pageWordAr('2 holders')).toBe('أصحاب التصاريح: 2');
     expect(pageWordAr('Applied → Issued', known)).toBe('مُقدَّم ← صادر');
+    expect(pageWordAr('Event check · Race Makers', known)).toBe('تفتيش فعالية في الموقع · Race Makers');
+    expect(pageWordAr('2 violations in 12 months, Failed the last check', known)).toBe('المخالفات في 12 شهرًا: 2، لم ينجح في آخر تفتيش');
+    expect(pageWordAr('Permit is shown; Waste is collected', known)).toBe('التصريح معروض؛ النفايات مجموعة');
     expect(pageWordAr('Wadi A, Beach B')).toBeNull();
     expect(pageWordAr('Insurance, Beach B')).toBeNull();
   });

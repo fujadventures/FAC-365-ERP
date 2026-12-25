@@ -8,7 +8,7 @@
 export const TEMPLATE_AR: Record<string, string> = {
   'Permits & Licences': 'التصاريح والرخص', 'Inspections & Violations': 'التفتيش والمخالفات', 'Tourism Operators': 'المشغّلون السياحيون', 'Guide Licences': 'رخص المرشدين',
   'Fees & Payments': 'الرسوم والمدفوعات', 'Government Requests': 'الطلبات الحكومية', 'Complaints & Feedback': 'الشكاوى والملاحظات', 'Service Performance': 'أداء الخدمات',
-  'Daily work': 'العمل اليومي', 'Manage': 'الإدارة والمتابعة', 'Tools': 'الأدوات', 'Ask AI': 'اسأل AI', 'Find a page…': 'ابحث عن صفحة…', 'Official KPIs': 'المؤشرات الرسمية',
+  'Daily work': 'العمل اليومي', 'Manage': 'المتابعة', 'Tools': 'الأدوات', 'Ask AI': 'اسأل AI', 'Find a page…': 'ابحث عن صفحة…', 'Official KPIs': 'المؤشرات الرسمية',
   'Customise': 'تخصيص', 'Refreshing…': 'جارٍ التحديث…', 'Choose columns': 'اختر الأعمدة', 'Columns shown:': 'الأعمدة الظاهرة:', 'Last month': 'الشهر الماضي', 'This quarter': 'هذا الربع', 'All time': 'كل الفترات', 'All years': 'كل السنوات',
   'Show as': 'طريقة العرض', 'From date': 'من تاريخ', 'To date': 'إلى تاريخ', 'Reset all': 'إعادة ضبط الكل', 'Apply this saved view': 'طبّق طريقة العرض المحفوظة', 'Name this view': 'سمِّ طريقة العرض',
   'Name for the saved view': 'اسم طريقة العرض المحفوظة', 'Save view': 'احفظ طريقة العرض', 'Selected rows': 'الصفوف المحددة', 'Clear selection': 'ألغِ التحديد', 'Loading records…': 'جارٍ تحميل السجلات…',
@@ -112,7 +112,7 @@ export const SERVICES_AR: Record<string, string> = {
   'Website': 'الموقع الإلكتروني', 'Walk-in': 'حضور شخصي', 'Online portal': 'البوابة الإلكترونية', 'Front desk': 'مكتب الاستقبال',
 
   // Operators
-  'Tourism operators': 'المشغّلون السياحيون', 'Services · companies working on FAC sites, with their permits, guides, documents, compliance score and money owed': 'الخدمات · الشركات العاملة في مواقع المركز مع تصاريحها ومرشديها ومستنداتها ودرجة امتثالها والمبالغ المستحقة عليها', 'Operators': 'المشغّلون', 'No operator yet. Start with Add operator.': 'لا يوجد مشغّلون بعد. ابدأ من «أضف مشغّلًا».',
+  'Review': 'المراجعة', 'Tourism operators': 'المشغّلون السياحيون', 'Services · companies working on FAC sites, with their permits, guides, documents, compliance score and money owed': 'الخدمات · الشركات العاملة في مواقع المركز مع تصاريحها ومرشديها ومستنداتها ودرجة امتثالها والمبالغ المستحقة عليها', 'Operators': 'المشغّلون', 'No operator yet. Start with Add operator.': 'لا يوجد مشغّلون بعد. ابدأ من «أضف مشغّلًا».',
   'Compliance score = valid documents, inspection results and violations in the last 12 months. A blocked operator cannot apply for permits or book site slots.': 'درجة الامتثال = المستندات السارية ونتائج التفتيش والمخالفات في آخر 12 شهرًا. لا يمكن للمشغّل المحظور طلب تصاريح أو حجز مواعيد في المواقع.', 'Documents due': 'مستندات مستحقة', 'Valid': 'ساري', 'Licence expiry': 'انتهاء الرخصة', 'Insurance expiry': 'انتهاء التأمين', 'Licence until': 'الرخصة حتى', 'Insurance until': 'التأمين حتى',
   'Compliance': 'الامتثال', 'Last inspection': 'آخر تفتيش', 'Blocked': 'محظور', 'With an active permit': 'لديهم تصريح ساري', 'Licence and insurance': 'الرخصة والتأمين', 'Cannot book sites': 'لا يمكنهم حجز المواقع', 'Average compliance': 'متوسط الامتثال', 'Using the portal': 'يستخدمون البوابة', 'No portal yet': 'لا توجد بوابة بعد', 'No active permit': 'لا يوجد تصريح ساري',
   'Documents checked': 'دُقّقت المستندات', 'Registered': 'مسجَّل', 'Invite to portal': 'ادعُ إلى البوابة', 'The ERP has no portal for operators yet. Applications are entered by the Services team.': 'لا توجد في النظام بوابة للمشغّلين بعد. يُدخل فريق الخدمات الطلبات.', 'Add operator': 'أضف مشغّلًا', 'Edit operator': 'عدّل بيانات المشغّل', 'Operator deleted': 'حُذف المشغّل', 'An operator with permits or guides stays in the register.': 'المشغّل الذي لديه تصاريح أو مرشدون يبقى في السجل.',
@@ -149,7 +149,7 @@ export const SERVICES_AR: Record<string, string> = {
 
 /** Counted things are written "word: 3", which is right for every number in Arabic. */
 const COUNTED: Record<string, string> = {
-  holder: 'أصحاب التصاريح', day: 'الأيام', fine: 'الغرامات', invoice: 'الفواتير', 'paid invoice': 'الفواتير المدفوعة', visit: 'الزيارات', operator: 'المشغّلون', 'licensed guide': 'المرشدون المرخّصون', problem: 'المشكلات', answer: 'الإجابات', hour: 'الساعات', record: 'السجلات',
+  holder: 'أصحاب التصاريح', day: 'الأيام', fine: 'الغرامات', invoice: 'الفواتير', 'paid invoice': 'الفواتير المدفوعة', visit: 'الزيارات', operator: 'المشغّلون', 'licensed guide': 'المرشدون المرخّصون', problem: 'المشكلات', answer: 'الإجابات', hour: 'الساعات', record: 'السجلات', file: 'الملفات',
 };
 
 type Word = (text: string) => string;
@@ -201,6 +201,19 @@ const SERVICES: typeof SHARED = [
   [/^(\d+) working days?$/, m => `أيام العمل: ${m[1]}`],
   [/^(Rejected|Returned): (.+)$/, (m, ar) => `${ar(m[1])}: ${m[2]}`],
   [/^(AED [\d,.]+) · (Standard 5%|Zero rated|Exempt|Outside VAT)$/, (m, ar) => `${m[1]} · ${ar(m[2])}`],
+  [/^(Tour operator|Guided group|Camping|Diving|Filming|Event) check$/, (m, ar) => `تفتيش ${ar(m[1] === 'Event' ? 'Event on site' : m[1])}`],
+  [/^(Tour operator|Guided group|Camping|Diving|Filming|Event) check · (.+)$/, (m, ar) => `${ar(`${m[1]} check`)} · ${m[2]}`],
+  [/^(Serious|Minor) (warning|fine)$/, (m, ar) => `${m[2] === 'fine' ? 'غرامة' : 'إنذار'} · مخالفة ${ar(m[1])}`],
+  [/^2 serious violations in 12 months · since (.+)$/, m => `مخالفتان جسيمتان خلال 12 شهرًا · منذ ${m[1]}`],
+  [/^(.+) · since (\d.+)$/, m => `${m[1]} · منذ ${m[2]}`],
+  [/^Follow-up (\d.+)$/, m => `المتابعة في ${m[1]}`],
+  [/^2 serious violations in 12 months$/, () => 'مخالفتان جسيمتان خلال 12 شهرًا'],
+  [/^Suspend (.+)$/, m => `أوقف ${m[1]}`],
+  [/^Keep (.+) valid$/, m => `أبقِ ${m[1]} ساريًا`],
+  [/^(\d+) violations? in 12 months$/, m => `المخالفات في 12 شهرًا: ${m[1]}`],
+  [/^([A-Z]+-[\d-]+) · (Issued|Renewal due|Expired|Suspended|draft)$/, (m, ar) => `${m[1]} · ${ar(m[2] === 'draft' ? 'Draft' : m[2])}`],
+  [/^(Fixed|Not fixed) · (.+)$/, (m, ar) => `${ar(m[1])} · ${m[2]}`],
+  [/^(Guide|Operator): (.+)$/, (m, ar) => `${ar(m[1])}: ${m[2]}`],
   [/^Permit ends on (.+)$/, m => `ينتهي التصريح في ${m[1]}`],
 ];
 
@@ -218,9 +231,9 @@ export function pageWordAr(text: string, known: (word: string) => string | null 
     const counted = services ? t.match(/^(\d+) (.+?)s?$/) : null;
     if (counted && COUNTED[counted[2]]) return `${COUNTED[counted[2]]}: ${counted[1]}`;
     // A list or a row of steps, only when every part is a known word: site and company names stay as written.
-    for (const [mark, joined] of [[' → ', ' ← '], [', ', '، ']]) {
+    for (const [mark, joined] of [[' → ', ' ← '], ['; ', '؛ '], [', ', '، ']]) {
       const parts = t.split(mark);
-      if (services && parts.length > 1 && parts.every(part => word(part) ?? known(part))) return parts.map(ar).join(joined);
+      if (services && parts.length > 1 && parts.every(part => word(part) ?? known(part) ?? patterns(part))) return parts.map(ar).join(joined);
     }
     return null;
   };
