@@ -424,6 +424,7 @@ export function Sidebar() {
     toolLinks.push({ id: 'marketing-approvals', label: 'Marketing Approvals', href: '/marketing/approvals', icon: '', moduleId: 'marketing-approvals', children: [] });
   }
   if (!visible('assets')) toolLinks.push({ id: 'assets-fault', label: 'My Assets and Faults', href: '/assets/report-fault', icon: '', children: [] });
+  if (!visible('it') && titleDoors.includes('it-plan-reports')) toolLinks.push({ id: 'it-plan-reports', label: 'IT plan reports', href: '/it/reports', icon: '', children: [] });
   if (!visible('assets') && titleDoors.includes('assets-approvals')) toolLinks.push({ id: 'assets-approvals', label: 'Asset Approvals', href: '/assets/approvals', icon: '', children: [] });
   if (!departmentLinks.some(link => link.id === 'destination') && !visible('destination') && visible('destination-approvals')) toolLinks.push({ id: 'destination-approvals', label: 'Destinations Approvals', href: '/destination/approvals', icon: '', moduleId: 'destination-approvals', children: [] });
   if (!visible('exploration') && visible('exploration-approvals')) toolLinks.push({ id: 'exploration-approvals', label: 'Exploration Approvals', href: '/exploration/approvals', icon: '', moduleId: 'exploration-approvals', children: [] });

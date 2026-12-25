@@ -139,6 +139,8 @@ export interface PageConfig<T> {
   form?: PageForm;
   createLabel?: string;
   onCreate?: () => void;
+  /** Values the create form opens with. */
+  createPreset?: Record<string, string>;
   listTitle?: string;
   listSub?: string;
   emptyText?: string;

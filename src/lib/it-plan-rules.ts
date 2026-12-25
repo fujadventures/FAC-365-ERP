@@ -52,7 +52,7 @@ export interface Fld {
   /** Dates of finished work cannot be in the future. */
   past?: boolean;
 }
-export interface Case { ref: string; title: string; due: string; done: string; ok: boolean; state: string; source: 'ERP' | 'Typed'; recordId?: string; proof: string }
+export interface Case { ref: string; title: string; /** When it was asked for, if the register says so. */ from?: string; due: string; done: string; ok: boolean; state: string; source: 'ERP' | 'Typed'; recordId?: string; proof: string }
 export interface PlanRecord { id: string; ref: string; kpiId: string; kind: string; period: string; data: Rec; by: string; at: string; files: number }
 
 type Mode = 'cases' | 'hours' | 'ratio' | 'count' | 'daily' | 'backup' | 'verify';
@@ -333,6 +333,21 @@ export function measure({ kpi, month, today, records, erp = [], runs = [] }: Mea
     return quiet && ['Missing', 'Open'].includes(result.status) ? { ...result, status: 'Nothing due' } : result;
   }
   return settle(finish(counted.filter(item => item.ok).length, counted.length, all));
+}
+
+/** One result for a longer report: the same KPI over several periods, counted from its single pieces of work. */
+export function combine(list: { kpi: PlanKpi; result: Result }[]): { kpi: PlanKpi; result: Result } {
+  const { kpi } = list.at(-1)!;
+  const due = list.map(row => row.result).filter(result => result.status !== 'Not due');
+  if (due.length < 2) return { kpi, result: due[0] || list.at(-1)!.result };
+  const measured = due.filter(result => result.actual !== null);
+  const count = KINDS[kpi.kind]?.mode === 'count';
+  const add = (of: (result: Result) => number) => measured.reduce((sum, result) => sum + of(result), 0);
+  const [part, whole] = [add(result => result.part), add(result => result.whole)];
+  const actual = !measured.length ? null : count ? add(result => result.actual!) : whole > 0 ? part / whole : null;
+  const status: Status = actual === null ? (due.find(result => ['Missing', 'Open'].includes(result.status)) || due[0]).status
+    : count ? (measured.some(result => result.status === 'Below target') ? 'Below target' : 'On target') : actual + 1e-9 >= kpi.target ? 'On target' : 'Below target';
+  return { kpi, result: { status, part, whole, actual, period: { ...due.at(-1)!.period, from: due[0].period.from }, ended: due.every(result => result.ended), cases: due.flatMap(result => result.cases), notes: [...new Set(due.flatMap(result => result.notes))], reason: due.findLast(result => result.reason)?.reason } };
 }
 
 export const hoursText = (hours: number) => `${Math.round(hours * 100) / 100} h`;

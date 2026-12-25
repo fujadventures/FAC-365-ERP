@@ -4,6 +4,8 @@ import { USERS } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import { normalizeAccess } from '@/lib/access-policy';
 import { approvalRows, managersOf as assetManagers, type Account } from '@/lib/asset-server';
+import { reportRef } from '@/lib/it-plan-server';
+import { waitingReports } from '@/lib/it-plan-report-server';
 import { getAllRequests } from '@/app/api/sync/store';
 import type { WaitingItem } from '@/lib/approval-engine';
 
@@ -63,6 +65,8 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
       items.push({ key: `asset:${a.id}:${holder}`, escalationKey: `asset:${a.id}`, title: `Asset ${String(a.type).toLowerCase()}: ${String(a.title || a.recordRef)}`, holder, since: String(a.createdAt || ''), link: '/assets/approvals' });
     }
   }
+  /* IT plan reports wait on the person they were sent to. */
+  for (const r of waitingReports(db)) items.push({ key: `it-plan:${r.id}:${r.sentAt}`, title: `IT plan report ${reportRef(String(r.period))}`, holder: String(r.approver), since: String(r.sentAt || ''), link: '/it/reports' });
   /* Administration letters (16 Dec 2026): a letter in review waits on its assigned manager
      (or the Administration managers when none is named); a returned letter waits on its author.
      Signature stays with the signing authority and is not chased here. */

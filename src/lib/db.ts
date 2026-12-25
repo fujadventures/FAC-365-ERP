@@ -1962,6 +1962,16 @@ export function ensureITSchema(db: SqlJsDatabase) {
       uploadedBy TEXT, uploadedAt TEXT, content BLOB NOT NULL
     );`,
     `CREATE INDEX IF NOT EXISTS idx_itplan_files ON it_plan_files(recordId);`,
+    // The reports made from the plan. `data` is the frozen copy of the figures, `docx` the approved Word file.
+    `CREATE TABLE IF NOT EXISTS it_plan_reports (
+      id TEXT PRIMARY KEY, period TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL, words TEXT NOT NULL DEFAULT '{}', data TEXT,
+      preparedBy TEXT, preparedName TEXT, createdAt TEXT, sentAt TEXT, approver TEXT, approverName TEXT, decidedBy TEXT, decidedAt TEXT, note TEXT, updatedAt TEXT, docx BLOB
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_itplan_reports ON it_plan_reports(period);`,
+    // Pages of a proof as pictures, so the Word report can show them.
+    `CREATE TABLE IF NOT EXISTS it_plan_pages (
+      fileId TEXT NOT NULL, page INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, content BLOB NOT NULL, PRIMARY KEY (fileId, page)
+    );`,
   ];
   for (const sql of ddl) {
     try { db.run(sql); } catch (e) { console.error('[db] IT DDL failed:', e); }

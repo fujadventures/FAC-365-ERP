@@ -39,6 +39,8 @@ export function departmentApiDenial(user:AccessActor,path:string):string|null{
  // Finance signs Services money and the permit check is public; the routes check the person themselves.
  if(/^\/api\/services(?:\/|$)/.test(route))return null;
  if(['/api/events/purchases','/api/events/budget'].includes(route)&&inDepartment(user,'Finance','Accounting'))return null;
+ // The person who approves an IT plan report may sit in another department; the route shows only the reports sent to them.
+ if(route==='/api/it/plan/reports')return null;
  // Anybody may report a fault and a line manager may decide a request; these check the person and the row themselves.
  if(route==='/api/assets/pages'||route.startsWith('/api/assets/command/')||route==='/api/assets/jobs/daily')return null;
  const rules:[RegExp,string[]][]=[

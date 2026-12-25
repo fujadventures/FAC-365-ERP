@@ -635,7 +635,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
             </button>
           ))}
           {config.onCreate ? (
-            <button className="btn btn-primary btn-xs" onClick={() => { config.onCreate?.(); openForm(); }}>
+            <button className="btn btn-primary btn-xs" onClick={() => { config.onCreate?.(); openForm(config.createPreset); }}>
               <Icon name="plus" size={15} />{config.createLabel || 'New'}
             </button>
           ) : null}

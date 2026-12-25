@@ -8,7 +8,9 @@ import Icon from '@/components/proto-v2/icons';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
 import { apiFetch } from '@/lib/api-client';
 import { useIt, useItSetting, today } from './shared';
+import type { ReportCard } from '@/lib/it-plan-report';
 import PlanV2 from './PlanV2';
+import PlanReportsV2, { REPORTS_PATH } from './PlanReportsV2';
 import ReportsView, { REPORT_GROUPS, type ReportId } from './ReportsView';
 
 /*
@@ -37,8 +39,20 @@ const span = (s: Shift) => (s.from === s.to ? shortDay(s.from) : `${shortDay(s.f
 /** IT staff see the operational plan first; the report centre is one button away. */
 export default function ReportsV2() {
   const it = useIt();
-  const [centre, setCentre] = useState(false);
-  return it.isItAdmin && !centre ? <PlanV2 onReports={() => setCentre(true)} /> : <ReportCentre onPlan={it.isItAdmin ? () => setCentre(false) : undefined} />;
+  const [view, setView] = useState<'plan' | 'word' | 'centre' | ''>(it.isItAdmin ? 'plan' : '');
+  // A plan report may wait for somebody outside IT: they see the reports sent to them.
+  useEffect(() => {
+    let on = true;
+    apiFetch(`${REPORTS_PATH}?mine`).then(r => (r.ok ? r.json() : null)).then((d: { me?: string; reports?: ReportCard[] } | null) => {
+      if (!on) return;
+      const sent = (d?.reports || []).filter(row => row.approver && row.approver.toLowerCase() === d?.me?.toLowerCase());
+      setView(now => (it.isItAdmin ? sent.some(row => row.status === 'Waiting approval') && now === 'plan' ? 'word' : now : sent.length ? 'word' : 'centre'));
+    }).catch(() => { if (on && !it.isItAdmin) setView('centre'); });
+    return () => { on = false; };
+  }, [it.isItAdmin]);
+  if (view === 'plan') return <PlanV2 onReports={() => setView('centre')} onWord={() => setView('word')} />;
+  if (view === 'word') return <PlanReportsV2 onPlan={it.isItAdmin ? () => setView('plan') : undefined} />;
+  return view ? <ReportCentre onPlan={it.isItAdmin ? () => setView('plan') : undefined} /> : null;
 }
 
 function ReportCentre({ onPlan }: { onPlan?: () => void }) {

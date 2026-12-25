@@ -45,7 +45,7 @@ export function erpCases(db: SqlJsDatabase, today: string): { cases: Record<stri
   for (const row of tickets) {
     if (row.status === 'Cancelled' || linked.has(text(row.id))) continue;
     const [due, done] = [ticketDue(row), ticketDone(row)];
-    add(SERVICE_TICKETS.includes(text(row.category)) ? 'requests' : 'tickets', { ref: text(row.id), title: text(row.title), due, done, ok: !!done && done <= due && row.slaStatus !== 'Breached' });
+    add(SERVICE_TICKETS.includes(text(row.category)) ? 'requests' : 'tickets', { ref: text(row.id), title: text(row.title), from: day(row.createdDate), due, done, ok: !!done && done <= due && row.slaStatus !== 'Breached' });
   }
   for (const row of requests) {
     if (['Rejected', 'Cancelled'].includes(text(row.status))) continue;
@@ -56,7 +56,7 @@ export function erpCases(db: SqlJsDatabase, today: string): { cases: Record<stri
     let steps: Row[] = [];
     try { const list = JSON.parse(text(row.checklist) || '[]'); if (Array.isArray(list)) steps = list; } catch { /* an old row without a checklist */ }
     const open = kind === 'starters' ? steps.filter(step => !step?.done).length : 0;
-    add(kind, { ref: text(row.requestNo) || text(row.id), title: text(row.requiredItem) || text(row.type), due, done, ok: !!done && done <= due && !open, ...(done && open ? { state: `Checklist not finished: ${open} left` } : {}) });
+    add(kind, { ref: text(row.requestNo) || text(row.id), title: text(row.requiredItem) || text(row.type), from: day(row.submittedDate) || day(row.createdDate), due, done, ok: !!done && done <= due && !open, ...(done && open ? { state: `Checklist not finished: ${open} left` } : {}) });
   }
   for (const row of queryAll(db, 'projects')) {
     if (row.isDeleted || !isItProject(row) || row.status === 'Cancelled') continue;
@@ -87,6 +87,45 @@ export function planMonth(db: SqlJsDatabase, year: number, months: string[], tod
   })]));
 }
 
+/* ── Closed months ─────────────────────────────────────────────────────── */
+
+/** What a report keeps of one KPI: its result, and the entries and proofs behind it. */
+export interface KeptRecord { id: string; ref: string; kind: string; data: Row; by: string; at: string; proofId: string }
+export interface KeptRow extends PlanRow { records: KeptRecord[]; parts?: { key: string; status: string; actual: number | null; part: number; whole: number }[] }
+export interface Closed { ref: string; version: number; status: string; at: string; rows: KeptRow[] | null }
+
+export const reportRef = (period: string) => `IT-OP-${period}`;
+/** Every report but the frozen copy and the file; the newest version of each period last. */
+export const reportRows = (db: SqlJsDatabase) => sqlRows(db, `SELECT id, period, version, status, words, preparedBy, preparedName, createdAt, sentAt, approver, approverName, decidedBy, decidedAt, note, updatedAt FROM it_plan_reports ORDER BY createdAt, rowid`);
+/** The months of a period key: 2027-01, 2027-Q1, 2027-H1 or 2027. */
+export function monthsOf(period: string): string[] {
+  const year = period.slice(0, 4);
+  const part = period.slice(5);
+  const [from, count] = !part ? [1, 12] : part[0] === 'Q' ? [Number(part[1]) * 3 - 2, 3] : part[0] === 'H' ? [Number(part[1]) * 6 - 5, 6] : [Number(part), 1];
+  return Array.from({ length: count }, (_, i) => `${year}-${String(from + i).padStart(2, '0')}`);
+}
+const HELD = ['Waiting approval', 'Approved'];
+/** Months whose report waits for approval or is approved. A month's own report speaks for it before a longer one does. */
+export function closedMonths(db: SqlJsDatabase): Map<string, Closed> {
+  const latest = new Map<string, Row>();
+  for (const row of reportRows(db)) if (!['Cancelled', 'Replaced'].includes(text(row.status))) latest.set(text(row.period), row);
+  const out = new Map<string, Closed>();
+  const own = new Set([...latest.keys()].filter(isMonth));
+  for (const [period, row] of latest) {
+    if (!HELD.includes(text(row.status))) continue;
+    const single = isMonth(period);
+    const closed: Closed = { ref: reportRef(period), version: Number(row.version), status: text(row.status), at: text(row.decidedAt) || text(row.sentAt), rows: single ? (parseData(queryById(db, 'it_plan_reports', text(row.id))?.data).rows as KeptRow[] || null) : null };
+    for (const month of monthsOf(period)) if (single || !own.has(month)) out.set(month, closed);
+  }
+  return out;
+}
+/** The figures of a month: the ones in its report once that is sent, otherwise the figures of now. */
+export function monthRows(live: PlanRow[], closed?: Closed): PlanRow[] {
+  if (!closed?.rows) return live;
+  const kept = new Map(closed.rows.map(row => [row.kpi.id, row]));
+  return live.map(row => { const old = kept.get(row.kpi.id); return old && old.result.status !== 'Not due' ? { kpi: old.kpi, result: old.result } : row; });
+}
+
 export async function planRead(req: NextRequest) {
   return projectRead(req, (db, { user }) => {
     if (!isItStaff(user)) return NextResponse.json({ error: 'IT access required.' }, { status: 403 });
@@ -103,12 +142,15 @@ export async function planRead(req: NextRequest) {
     const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
     const want = text(req.nextUrl.searchParams.get('month'));
     const month = isMonth(want) && months.includes(want) ? want : months.includes(today.slice(0, 7)) ? today.slice(0, 7) : months[year < thisYear ? 11 : 0];
-    const all = years.length ? planMonth(db, year, months, today) : {};
+    const closed = closedMonths(db);
+    const all = years.length ? Object.fromEntries(Object.entries(planMonth(db, year, months, today)).map(([key, rows]) => [key, monthRows(rows, closed.get(key))])) : {};
+    const shut = closed.get(month);
     const ids = new Set((all[month] || []).map(row => row.kpi.id));
     const records = planRecords(db).filter(record => ids.has(record.kpiId)) as (PlanRecord & { proofId: string })[];
     const proofs = new Set(records.map(record => record.proofId));
     return {
       today, year, years, month, manager: isManager(user), rows: all[month] || [], records,
+      closed: shut ? { ref: shut.ref, version: shut.version, status: shut.status, at: shut.at } : null,
       months: Object.entries(all).map(([key, rows]) => {
         const count = (status: string) => rows.filter(row => row.result.status === status).length;
         return { month: key, due: rows.length - count('Not due') - count('Nothing due'), ready: count('On target') + count('Below target'), missing: count('Missing'), open: count('Open'), score: planScore(rows) };
@@ -376,7 +418,17 @@ export async function planCommand(req: NextRequest) {
         default: return refuse('Unknown action.');
       }
     };
+    // A month in a sent or approved report stays as it was. Anything that would change its result is refused.
+    const closed = ['save', 'cancel', 'reason', 'nothing'].includes(cmd.action) ? closedMonths(cmd.db) : new Map<string, Closed>();
+    const look = () => {
+      const byYear = Map.groupBy(closed.keys(), month => month.slice(0, 4));
+      return Object.fromEntries([...byYear].flatMap(([year, months]) => Object.entries(planMonth(cmd.db, Number(year), months, today)).map(([month, rows]) => [month, JSON.stringify(rows.filter(row => row.result.status !== 'Not due').map(row => row.result))])));
+    };
+    const before = look();
     const result = run();
+    const after = closed.size ? look() : before;
+    const touched = Object.keys(before).find(month => before[month] !== after[month]);
+    if (touched) { const { ref, status } = closed.get(touched)!; refuse(`${ref} is ${status === 'Approved' ? 'approved' : 'waiting for approval'}, so ${touched} is locked. The IT manager can ${status === 'Approved' ? 'open a correction' : 'take the report back'} in Word reports.`, 409); }
     putRow(cmd.db, 'it_audit_log', { id: `ITAUD-${randomUUID()}`, action: `Plan ${cmd.action}`, entity: 'it_plan', entityId: result.target, user: cmd.actorName, date: cmd.now.slice(0, 16).replace('T', ' '), details: result.details.slice(0, 500) });
     return result;
   });

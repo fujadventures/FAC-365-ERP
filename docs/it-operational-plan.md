@@ -25,7 +25,21 @@ No new route or menu entry.
 Additive tables `it_plan_kpis`, `it_plan_records`, `it_plan_files`; own route `/api/it/plan`, IT staff only.
 They are not in the `/api/data` bridge on purpose.
 
+## Word reports
+
+IT · Reports → **Word reports**. Monthly, quarterly, half-year and yearly, only for a period that has ended.
+
+1. IT makes a draft. Figures and evidence come from the plan; the typed text is optional. A draft always shows the figures of now.
+2. The IT manager sends it to one manager. A KPI below target needs its reason first; a KPI without a result needs a clear yes. Sending freezes the figures.
+3. That person approves or returns it. They may be outside IT: the page and a menu link open for them, with only the reports sent to them. No signatures.
+4. Approval stores the Word file and locks the month. Entries, reasons and cancellations that would change it are refused (409).
+5. A correction opens a new version. The approved one stays valid until the new one is approved, then it is kept as Replaced.
+
+- Longer reports take their months from the monthly reports where those exist, and repeat no evidence of them.
+- "Word and evidence" is a zip: the Word file and every original proof, one folder for each KPI.
+- The browser draws the first 3 pages of PDF and photo proofs for the Word file. A file that cannot be drawn is listed by name.
+- Code: `it-plan-report-server.ts` (rules), `it-plan-report-doc.ts` (content), `word-file.ts` (writes .docx), `PlanReportsV2.tsx` (page). Tables: `it_plan_reports`, `it_plan_pages`.
+
 ## Not built yet
 
-- Word report, its approval and lock. The button is shown disabled with the reason.
 - Zabbix and backup email connections: outages and backup results are typed by hand until then.

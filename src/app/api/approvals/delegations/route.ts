@@ -1,3 +1,4 @@
+import { planReportDoors } from '@/lib/it-plan-report-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
 import { hasOrganizationAccess, isSystemAdministrator } from '@/lib/access-policy';
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     .filter(Boolean).map(p => ({ username: p!.username, name: String((p as { name?: string }).name || p!.username), role: String(p!.role || ''), dept: String(p!.dept || '') }));
   // Screens a person opens by job title or because something waits for them, not by department.
   const person = { ...auth.user, username: auth.username };
-  const doors = await getDb().then(async db => [...await assetDoors(db, person), ...explorationDoors(db, person, coveringFor), ...strategyDoors(db, person)]).catch(() => [] as string[]);
+  const doors = await getDb().then(async db => [...await assetDoors(db, person), ...explorationDoors(db, person, coveringFor), ...strategyDoors(db, person), ...planReportDoors(db, person.username || '')]).catch(() => [] as string[]);
   return NextResponse.json({
     doors,
     delegations: rows.map(d => ({ ...d, active: isActiveOn(d) })),

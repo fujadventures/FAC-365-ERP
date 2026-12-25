@@ -21,12 +21,12 @@ import { dayText, post, stampText, type Saved } from '../projects/shared';
 type Row = { kpi: PlanKpi; result: Result };
 type Entry = PlanRecord & { proofId: string };
 interface Data {
-  today: string; year: number; years: number[]; month: string; manager: boolean; rows: Row[]; records: Entry[];
+  today: string; year: number; years: number[]; month: string; closed: { ref: string; version: number; status: string; at: string } | null; manager: boolean; rows: Row[]; records: Entry[];
   months: { month: string; due: number; ready: number; missing: number; open: number; score: number | null }[];
   files: { id: string; recordId: string; name: string; size: number; uploadedBy: string; uploadedAt: string }[];
   licences: { name: string; due: string; supplier: string }[]; systems: string[];
 }
-const EMPTY: Data = { today: '', year: 0, years: [], month: '', manager: false, rows: [], records: [], months: [], files: [], licences: [], systems: [] };
+const EMPTY: Data = { today: '', year: 0, years: [], month: '', closed: null, manager: false, rows: [], records: [], months: [], files: [], licences: [], systems: [] };
 const PATH = '/api/it/plan';
 const TONE: Record<Status, Tone> = { 'On target': 'ok', 'Below target': 'cr', Missing: 'at', Open: 'in', 'Nothing due': 'nu', 'Not due': 'nu' };
 const ORDER: Status[] = ['Below target', 'Missing', 'Open', 'On target', 'Nothing due', 'Not due'];
@@ -114,7 +114,7 @@ function PlanFile({ id, value, onChange }: { id: string; value: string; onChange
   );
 }
 
-export default function PlanV2({ onReports }: { onReports: () => void }) {
+export default function PlanV2({ onReports, onWord }: { onReports: () => void; onWord: () => void }) {
   const { lang } = useERP();
   const [data, setData] = useState<Data>(EMPTY);
   const [want, setWant] = useState<{ year?: number; month?: string }>({});
@@ -169,7 +169,7 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
 
     // One button for each kind of work, each with its own form.
     const entryActions = Object.entries(KINDS).filter(([, kind]) => kind.fields.length).map(([key, kind]): RowAction<Row> => ({
-      label: kind.button, tone: 'primary', show: row => row.kpi.kind === key && !!today && row.result.period.from <= today,
+      label: kind.button, tone: 'primary', show: row => row.kpi.kind === key && open(row) && !!today && row.result.period.from <= today,
       ask: {
         title: kind.button, submit: 'Save', note: `Counts: ${kind.counts}`,
         fields: row => [
@@ -204,6 +204,8 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
 
     const missing = rows.filter(row => ['Missing', 'Open'].includes(row.result.status));
     const weights = [...new Map(rows.map(row => [row.kpi.process, row.kpi.weight])).values()].reduce((sum, n) => sum + n, 0);
+    // A month in a sent or approved report is locked; work of a longer period that is not due yet can still be added.
+    const open = (row: Row) => !data.closed || row.result.status === 'Not due';
     const running = !!today && month === today.slice(0, 7);
     return {
       title: `Operational plan${data.year ? ` ${data.year}` : ''}`, purpose: 'IT · every KPI of the plan, its result and the proof behind it', titleFirst: true, crumb: 'Reports', home: { label: 'IT', href: '/it' }, icon: 'chart', onRefresh: reload,
@@ -211,6 +213,7 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
       searchText: row => [row.kpi.no, row.kpi.name, row.kpi.nameAr, row.kpi.kpi, row.kpi.kpiAr, row.kpi.process, row.kpi.processAr].join(' '),
       listTitle: monthName(month) || 'Plan', listSub: running ? 'This month is still running: the results are up to today' : 'Click a KPI to see its evidence', emptyText: loading ? 'Loading…' : 'No plan yet. Use Import plan to bring it from Excel.',
       notes: [
+        ...(data.closed ? [{ tone: 'in' as Tone, text: `${data.closed.ref} version ${data.closed.version} is ${data.closed.status === 'Approved' ? 'approved' : 'waiting for approval'}. This month is locked and shows the figures of the report.` }] : []),
         ...(rows.length && Math.abs(weights - 1) > 0.0001 ? [{ tone: 'at' as Tone, text: `The main process weights in the plan add up to ${pct(weights)}, not 100%. The score is worked out from the weights that are there. The IT manager can correct them with Change target or weight.` }] : []),
       ],
       columns: [
@@ -265,7 +268,7 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
       filters: [{ key: 'process', label: 'Main process', value: row => own(row.kpi, 'process') }, { key: 'frequency', label: 'Measured', value: row => row.kpi.frequency }, { key: 'from', label: 'Comes from', value: row => kindOf(row).register || 'Typed with proof' }],
       extraButtons: [
         { label: 'All IT reports', icon: 'chart', run: onReports },
-        { label: 'Word report', icon: 'file', disabledReason: 'The monthly Word report is the next step of this page. It is not ready yet.' },
+        { label: 'Word reports', icon: 'file', run: onWord },
         manager ? { label: 'Import plan', icon: 'upload', form: {
           title: 'Import the operational plan', submit: 'Save plan', flowNote: 'A plan that is already here is updated by its numbers. Its entries and proofs stay.',
           sections: [{ legend: 'Plan', fields: [
@@ -285,14 +288,14 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
         ...entryActions,
         { label: 'Open the register', show: row => !!kindOf(row).href, run: row => navigateTo(kindOf(row).href!) },
         { label: 'Evidence list', show: row => row.result.cases.length > 0, run: download },
-        { label: 'Reason and action', show: row => row.result.status === 'Below target',
+        { label: 'Reason and action', show: row => row.result.status === 'Below target' && open(row),
           ask: { title: 'Why it is below target', submit: 'Save', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }, { name: 'fix', label: 'What will be done', kind: 'textarea', required: true }, { name: 'who', label: 'Who will do it', required: true }, { name: 'due', label: 'Finish by', kind: 'date', required: true }],
             initial: row => ({ reason: text(row.result.reason?.reason), fix: text(row.result.reason?.action), who: text(row.result.reason?.who), due: text(row.result.reason?.due) }) },
           run: (row, values) => save({ action: 'reason', kpiId: row.kpi.id, ...values }) },
-        { label: 'Nothing was due', show: row => row.result.status === 'Missing' && !row.result.cases.length && ['cases', 'ratio'].includes(kindOf(row).mode),
+        { label: 'Nothing was due', show: row => open(row) && row.result.status === 'Missing' && !row.result.cases.length && ['cases', 'ratio'].includes(kindOf(row).mode),
           ask: { title: 'Nothing was due in this period', submit: 'Save', note: 'Use this only when there really was no work of this kind.', fields: [{ name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
           run: (row, values) => save({ action: 'nothing', kpiId: row.kpi.id, ...values }) },
-        { label: 'Cancel an entry', show: row => entriesOf(row).length > 0,
+        { label: 'Cancel an entry', show: row => open(row) && entriesOf(row).length > 0,
           ask: { title: 'Cancel an entry', submit: 'Cancel the entry', note: 'The entry stops counting. It stays in the records with your name and reason.', fields: row => [{ name: 'entry', label: 'Entry', kind: 'select', required: true, options: entriesOf(row).map(entryLabel) }, { name: 'reason', label: 'Reason', kind: 'textarea', required: true }] },
           run: (_row, values = {}) => save({ action: 'cancel', id: data.records.find(entry => entryLabel(entry) === values.entry)?.id || '', reason: values.reason }) },
         { label: 'Change target or weight', show: () => manager,
@@ -317,7 +320,7 @@ export default function PlanV2({ onReports }: { onReports: () => void }) {
         return [...facts, ...work, ...(result.cases.length > 60 ? [['More', `${result.cases.length - 60} more in the Evidence list`] as [string, string]] : [])].filter(([, value]) => value);
       },
     };
-  }, [data, rows, lang, loading, reload, onReports]);
+  }, [data, rows, lang, loading, reload, onReports, onWord]);
 
   return <ProtoV2 label="IT operational plan"><PageV2 config={config} rows={rows} loading={loading} error={error || undefined} /></ProtoV2>;
 }
