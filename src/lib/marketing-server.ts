@@ -199,7 +199,7 @@ export async function marketingCommand(req: NextRequest, area: string, run: (cmd
     // Out of office: someone covering for the absent approver decides in that seat.
     for (const [key, holds] of [['manager', managerSeat], ['finance', financeSeat]] as const) {
       if (seats[key]) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Marketing', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats[key] = true;
       seats.covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

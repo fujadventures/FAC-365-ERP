@@ -73,7 +73,8 @@ export function DepartmentArea({ departments, selected, org, tag, ownDept, compa
     );
   }
 
-  if (org) return <OrgGrid departments={departments} selected={selected} tag={tag} onChoose={onChoose} homeButton={homeButton} />;
+  // Somebody covering for the organization manager opens every department too; named buttons only fit a few.
+  if (org || departments.length > 4) return <OrgGrid departments={departments} selected={selected} tag={tag} onChoose={onChoose} homeButton={homeButton} />;
 
   const own = departments.find(d => d.id === DEPT_TO_MODULE[ownDept]) || departments[0];
   return (

@@ -595,6 +595,9 @@ export type ModuleId =
   | 'vat'
   | 'notifications-center'
   | 'approvals-inbox'
+  | 'delegations'
+  | 'services-catalogue'
+  | 'department-status'
   /* HRMS sub-navigation */
   | 'hr-dashboard'
   | 'hr-employees'

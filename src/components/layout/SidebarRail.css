@@ -180,7 +180,9 @@
 #sidebar.department-shell .rail-context-section {
   padding: 10px 10px 4px; font-size: 12px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--sand-muted);
 }
-#sidebar.department-shell .rail-event-group > summary { cursor: pointer; list-style: none; }
+#sidebar.department-shell .rail-event-group > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+#sidebar.department-shell .rail-event-group > summary::after { content: ''; width: 6px; height: 6px; margin-right: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#sidebar.department-shell .rail-event-group[open] > summary::after { transform: rotate(-135deg); }
 #sidebar.department-shell .rail-event-group > .rail-page-link { margin-inline-start: 8px; width: calc(100% - 8px); }
 #sidebar.department-shell .rail-empty { padding: 12px 10px; color: var(--sand-muted); font-size: 12px; }
 

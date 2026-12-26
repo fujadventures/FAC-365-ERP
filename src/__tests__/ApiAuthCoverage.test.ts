@@ -42,7 +42,7 @@ describe('API auth coverage', () => {
       if (PUBLIC_ALLOWLIST.has(rel)) continue;
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       // The Projects, Marketing, Events, Destinations, Assets and Training registers log in through these helpers (checked below).
-      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
+      if (!/authenticate(Csrf|Finance|FinanceCsrf)?\s*\(|authenticateRequest\s*\(|(project|marketing|events|destination|asset|training|exploration|strategy|services|org)(Read|Command)\(req[,)]|await assetWriter\(req\);|^export const (POST|PUT|PATCH|DELETE) = closedWrite;$/m.test(src)) {
         missing.push(rel);
       }
     }

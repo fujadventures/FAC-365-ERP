@@ -56,7 +56,7 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' :
 /* ── Saving ──────────────────────────────────────────────────────────── */
 
 /** A UUID that also works on plain http, where crypto.randomUUID does not exist. */
-function operationId() {
+export function operationId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64;
   bytes[8] = (bytes[8] & 63) | 128;

@@ -205,7 +205,7 @@ export async function eventsCommand(req: NextRequest, area: string, run: (cmd: E
     for (const [seat, holds] of HOLDS) {
       if (holds(me)) { seats.push(seat); continue; }
       if (!DECISIONS.includes(cmd.action)) continue;
-      const pick = await pickApprover(me, holds);
+      const pick = await pickApprover(me, holds, [], { module: 'Events', id: cmd.body.id });
       if (!pick?.onBehalfOf) continue;
       seats.push(seat);
       covering.push(pick.onBehalfOf, String(pick.profile.name || ''));

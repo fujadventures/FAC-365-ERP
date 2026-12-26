@@ -14,7 +14,7 @@ vi.mock('@/lib/user-store', () => ({
 }));
 
 import {
-  activeDelegateOf, activeDelegatorsFor, createDelegation, DelegationError, getSettings,
+  acceptDelegation, activeDelegateOf, activeDelegatorsFor, createDelegation, DelegationError, getSettings,
   listDelegations, meetsApproverRole, revokeDelegation, runSlaSweep, saveSettings, workingDaysBetween,
 } from '@/lib/approval-engine';
 import { listNotifications } from '@/lib/notification-store';
@@ -32,6 +32,13 @@ const managers = USERS.filter(u => u.role === 'Manager' && u.status !== 'Inactiv
 const a = USERS.find(u => u.username === 'asma')!;
 const b = USERS.find(u => u.username === 'ramy')!;
 const staff = USERS.find(u => u.username === 'arshed')!;
+
+/** Since the Organization rebuild a delegate has to say yes before the cover starts. */
+async function cover(input: Parameters<typeof createDelegation>[0]) {
+  const record = await createDelegation(input, input.delegator);
+  await acceptDelegation(record.id, input.delegate);
+  return record;
+}
 
 describe('approval rules (B4, Dec 2026)', () => {
   it('starts a new installation with the reminder rules Ramy approved, and no amount limits', async () => {
@@ -66,7 +73,9 @@ describe('approval rules (B4, Dec 2026)', () => {
 
 describe('out of office (delegation)', () => {
   it('is active only between its dates and ends by itself', async () => {
-    await createDelegation({ delegator: a.username, delegate: b.username, startDate: '2026-12-20', endDate: '2026-12-24' }, a.username);
+    await createDelegation({ delegator: a.username, delegate: b.username, startDate: '2026-11-20', endDate: '2026-11-24' }, a.username);
+    expect(await activeDelegatorsFor(b.username, '2026-11-22')).toEqual([]); // not accepted yet
+    await cover({ delegator: a.username, delegate: b.username, startDate: '2026-12-20', endDate: '2026-12-24' });
     expect(await activeDelegatorsFor(b.username, '2026-12-19')).toEqual([]);
     expect(await activeDelegatorsFor(b.username, '2026-12-22')).toEqual([a.username]);
     expect(await activeDelegateOf(a.username, '2026-12-24')).toBe(b.username);
@@ -76,7 +85,7 @@ describe('out of office (delegation)', () => {
   it('tells the delegate', async () => {
     await createDelegation({ delegator: a.username, delegate: b.username, startDate: '2026-12-20', endDate: '2026-12-24' }, a.username);
     const n = await listNotifications(b.username, false);
-    expect(n[0].message).toContain(`You cover approvals for ${a.name}`);
+    expect(n[0].message).toContain(`you are asked to cover approvals for ${a.name}`);
   });
 
   it('refuses self-delegation, reversed dates, unknown people and chains', async () => {
@@ -87,9 +96,9 @@ describe('out of office (delegation)', () => {
     await expect(createDelegation({ delegator: a.username, delegate: b.username, startDate: '2026-12-21', endDate: '2026-12-23' }, a.username)).rejects.toThrow(/away in the same period/);
   });
 
-  it('can be ended early, only by the person away or an administrator', async () => {
-    const d = await createDelegation({ delegator: a.username, delegate: b.username, startDate: '2026-12-20', endDate: '2026-12-24' }, a.username);
-    await expect(revokeDelegation(d.id, b.username, false)).rejects.toBeInstanceOf(DelegationError);
+  it('can be ended early by the two people in it or an administrator, nobody else', async () => {
+    const d = await cover({ delegator: a.username, delegate: b.username, startDate: '2026-12-20', endDate: '2026-12-24' });
+    await expect(revokeDelegation(d.id, staff.username, false)).rejects.toBeInstanceOf(DelegationError);
     expect(await revokeDelegation(d.id, a.username, false)).toBe(true);
     expect(await activeDelegatorsFor(b.username, '2026-12-22')).toEqual([]);
     expect((await listDelegations({ username: a.username }))[0].revokedBy).toBe(a.username);
@@ -113,7 +122,7 @@ describe('no self-approval and acting on behalf', () => {
     const r = request(staff, a.dept);
     const before = await requestDecisionCheck({ ...b }, { ...r, deptHeadApproval: 'Approved' }, r);
     expect(before.denial).not.toBeNull();
-    await createDelegation({ delegator: a.username, delegate: b.username, startDate: today, endDate: today }, a.username);
+    await cover({ delegator: a.username, delegate: b.username, startDate: today, endDate: today });
     const after = await requestDecisionCheck({ ...b }, { ...r, deptHeadApproval: 'Approved' }, r);
     expect(after).toEqual({ denial: null, onBehalfOf: a.username });
   });
@@ -132,8 +141,8 @@ describe('reminder job', () => {
   it('reminds the holder and their delegate once, and escalates once', async () => {
     await saveSettings({ reminderDays: 2, escalationDays: 5, escalateTo: b.username, workingDays: false }, 'admin');
     const today = new Date().toISOString().slice(0, 10);
-    const cover = managers.find(m => ![a.username, b.username].includes(m.username) && m.dept !== 'Management')!;
-    await createDelegation({ delegator: a.username, delegate: cover.username, startDate: today, endDate: today }, a.username);
+    const stand = managers.find(m => ![a.username, b.username].includes(m.username) && m.dept !== 'Management')!;
+    await cover({ delegator: a.username, delegate: stand.username, startDate: today, endDate: today });
     const now = new Date(Date.parse(item.since) + 6 * 86400000);
     const first = await runSlaSweep([{ ...item, holder: a.username }], now);
     expect(first).toMatchObject({ reminders: 2, escalations: 1 });

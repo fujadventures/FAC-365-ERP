@@ -1,0 +1,54 @@
+# Organization department (V2)
+
+Date: 2026-12-24 · Branch: pc-backup · Status: **built and checked on a copy, not committed, not live**
+
+Designs: folder `01-Organization` of the approved "erp design" folder. The 7 inner pages run on `PageV2`.
+Pages live in `src/components/modules/organization/*V2.tsx`; what they share is in `useOrganization.tsx`.
+
+| Page | Route | Who | Changes go to |
+|---|---|---|---|
+| Approvals Inbox | `/approvals-inbox` | Everybody, own items | The owning module's own API; `/api/org/reassign`, `/api/org/leave` |
+| Out of Office & Delegation | `/delegations` | Everybody | `/api/approvals/delegations` |
+| Service Catalogue | `/services-catalogue` | Everybody | `/api/org/services` |
+| Requests | `/requests` | Everybody, own and own department | `/api/org/requests` |
+| Budget Control | `/budget-management` | Managers | `/api/org/transfers` |
+| Department Status | `/department-status` | Managers, own department | read only |
+| Reports | `/reports` | Managers, own department | `/api/org/reports` |
+
+`GET /api/org/pages?page=` loads one page. Rules are in `src/lib/org-rules.ts`, reading in `org-server.ts`, changes in `org-commands.ts`,
+the list of everything waiting in `approval-inbox.ts`, its history in `org-ledger.ts`, reports in `org-reports.ts`, daily work in `org-jobs.ts`.
+New tables and columns are additive. No table and no record was removed.
+
+Older addresses: `/kpi` opens Department Status (staff: My job), `/official-letters` opens Administration, Outgoing.
+Requests made before the catalogue, and finance forms, stay in the old screen: `/requests?legacy=1&open=<id>`.
+
+## Rules
+
+- A decision is always made by the module that owns the record. The inbox only calls it. Nobody decides their own record.
+- A delegate must accept first. A delegation can cover everything, money up to a limit, or leave only. Above the limit it goes to the next person.
+- An item with no decision for 5 working days (the saved reminder rule; the design note says 3) moves up to the next person.
+- "Approve selected" takes one type at a time, each under AED 5,000. The amount is a setting.
+- A budget transfer inside one department up to AED 20,000 needs Finance only. Anything else needs Finance and the General Manager.
+- A purchase is warned at 90 % and stopped at 100 % of its budget.
+- A new service and a new service level need the department head, then Strategy.
+- Department status is worked out: at risk when over budget or under half of the KPIs on target, watch above 80 % or with late requests.
+
+## Also changed outside Organization
+
+- **Sidebar:** the organization pages come first on Home; departments are in a group below. Somebody who covers for the organization manager gets the icon grid (12 buttons used to overlap).
+- **All department approvals:** delegation limits and acceptance are checked in the approval engine, so they also hold on each department's own page.
+- **Finance:** the 100 % stop is also checked where an LPO is made.
+- **Every PageV2 page:** a bulk action now shows its real result; a link can open one record or the new-record form.
+- **New request buttons** open the new form. The old out-of-office window is replaced by the page.
+- **Old Requests screen:** a leftover "Debug" box is gone.
+
+## Open points for the owner
+
+| Point | Effect until it is decided |
+|---|---|
+| The 85 services came from the old request form | All are "Manager, then department head" and have no service level; heads set them |
+| 5 days before an item moves up, the design says 3 | 5 days are used |
+| Leave without an entitlement record | HR's rule refuses approve and also reject until HR records the entitlement |
+| Several departments have no manager login | The organization manager decides for them |
+| No KPI readings and few budgets yet | Status shows "—" and "On track" for these departments |
+| Decision history starts on the day it goes live | Average decision time and approval reports start empty |

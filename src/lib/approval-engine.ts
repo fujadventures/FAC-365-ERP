@@ -4,6 +4,7 @@ import { USERS } from '@/data/users';
 import { hasOrganizationAccess, normalizeAccess, type AccessActor } from '@/lib/access-policy';
 import { addNotification } from '@/lib/notification-store';
 import { markOnBehalfOf } from '@/lib/change-log';
+import { COVER_ALL, COVER_LEAVE, COVER_MONEY, COVERS, covered, coversEverything, type CoverItem, type CoverScope } from '@/lib/org-rules';
 
 /**
  * Shared approval engine (Dec 2026, batch B4).
@@ -81,6 +82,15 @@ export interface Delegation {
   createdAt: string;
   revokedAt?: string | null;
   revokedBy?: string | null;
+  /** What the delegate may decide, and up to which amount (null = no limit). */
+  covers: string;
+  limit: number | null;
+  kind: string;
+  /** Shown to people whose request waits while the person is away. */
+  message: string;
+  leaveId: string;
+  /** The delegation starts to work once the delegate says yes. */
+  acceptedAt: string | null;
 }
 
 function ensure(db: Db) {
@@ -89,6 +99,14 @@ function ensure(db: Db) {
     id TEXT PRIMARY KEY, delegator TEXT NOT NULL, delegate TEXT NOT NULL,
     start_date TEXT NOT NULL, end_date TEXT NOT NULL, scope TEXT NOT NULL DEFAULT 'approvals',
     reason TEXT, created_by TEXT, created_at TEXT, revoked_at TEXT, revoked_by TEXT)`);
+  const columns = new Set(all(db, 'PRAGMA table_info(approval_delegations)').map(column => String(column.name)));
+  if (!columns.has('accepted_at')) {
+    for (const column of ['covers TEXT', 'amount_limit REAL', 'kind TEXT', 'message TEXT', 'leave_id TEXT', 'accepted_at TEXT']) db.run(`ALTER TABLE approval_delegations ADD COLUMN ${column}`);
+    // Periods made before acceptance existed were agreed already.
+    db.run('UPDATE approval_delegations SET accepted_at = created_at');
+  }
+  // One item given to somebody else to decide, with the authority of the person it waited for.
+  db.run(`CREATE TABLE IF NOT EXISTS approval_item_grants (id TEXT PRIMARY KEY, item_key TEXT NOT NULL, from_user TEXT NOT NULL, to_user TEXT NOT NULL, reason TEXT, created_at TEXT, ended_at TEXT)`);
   db.run(`CREATE INDEX IF NOT EXISTS idx_approval_delegations_delegate ON approval_delegations(delegate)`);
   db.run(`CREATE TABLE IF NOT EXISTS approval_sla_runs (id TEXT PRIMARY KEY, ran_at TEXT, checked INTEGER, reminders INTEGER, escalations INTEGER, note TEXT)`);
 }
@@ -102,7 +120,8 @@ function all(db: Db, sql: string, params: unknown[] = []): Row[] {
   return out;
 }
 
-const today = (d = new Date()) => d.toISOString().slice(0, 10);
+/** The day in Dubai: the period a screen shows is the period that counts. */
+const today = (d = new Date()) => new Date(d.getTime() + 4 * 3600000).toISOString().slice(0, 10);
 
 /* ── Settings ─────────────────────────────────────────────────────────── */
 
@@ -164,9 +183,11 @@ const toDelegation = (r: Row): Delegation => ({
   startDate: String(r.start_date), endDate: String(r.end_date), scope: String(r.scope || 'approvals'),
   reason: String(r.reason || ''), createdBy: String(r.created_by || ''), createdAt: String(r.created_at || ''),
   revokedAt: r.revoked_at ? String(r.revoked_at) : null, revokedBy: r.revoked_by ? String(r.revoked_by) : null,
+  covers: COVERS.includes(String(r.covers)) ? String(r.covers) : COVER_ALL, limit: r.amount_limit === null || r.amount_limit === undefined ? null : Number(r.amount_limit),
+  kind: String(r.kind || ''), message: String(r.message || ''), leaveId: String(r.leave_id || ''), acceptedAt: r.accepted_at ? String(r.accepted_at) : null,
 });
 
-export const isActiveOn = (d: Delegation, day = today()) => !d.revokedAt && d.startDate <= day && day <= d.endDate;
+export const isActiveOn = (d: Delegation, day = today()) => !d.revokedAt && !!d.acceptedAt && d.startDate <= day && day <= d.endDate;
 
 export async function listDelegations(filter: { username?: string; all?: boolean } = {}): Promise<Delegation[]> {
   const db = await getDb();
@@ -179,7 +200,7 @@ export async function listDelegations(filter: { username?: string; all?: boolean
 
 export class DelegationError extends Error {}
 
-export async function createDelegation(input: { delegator: string; delegate: string; startDate: string; endDate: string; reason?: string }, by: string): Promise<Delegation> {
+export async function createDelegation(input: { delegator: string; delegate: string; startDate: string; endDate: string; reason?: string; covers?: string; limit?: number | null; kind?: string; message?: string; leaveId?: string; /** An earlier period this one takes the place of. */ replaces?: string }, by: string): Promise<Delegation> {
   const dateOk = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
   const delegator = String(input.delegator || '').trim();
   const delegate = String(input.delegate || '').trim();
@@ -188,27 +209,52 @@ export async function createDelegation(input: { delegator: string; delegate: str
   if (!dateOk(input.startDate) || !dateOk(input.endDate)) throw new DelegationError('Enter the start and end dates.');
   if (input.endDate < input.startDate) throw new DelegationError('The end date is before the start date.');
   if (!(await findProfile(delegate))) throw new DelegationError('The delegate is not a known ERP user.');
+  const covers = COVERS.includes(String(input.covers)) ? String(input.covers) : COVER_ALL;
+  const asked = input.limit === null || input.limit === undefined || String(input.limit) === '' ? null : Number(input.limit);
+  if (asked !== null && (!Number.isFinite(asked) || asked <= 0)) throw new DelegationError('Enter a valid limit.');
+  if (covers === COVER_MONEY && asked === null) throw new DelegationError('Enter the limit for money items.');
+  const limit = covers === COVER_ALL || covers === COVER_MONEY ? asked : null;
   const db = await getDb();
   ensure(db);
   // No chains: the delegate must not be away themselves in the same period.
   const overlap = all(db, `SELECT * FROM approval_delegations WHERE delegator = ? AND revoked_at IS NULL AND NOT (end_date < ? OR start_date > ?)`, [delegate, input.startDate, input.endDate]);
   if (overlap.length) throw new DelegationError('The delegate is away in the same period. Choose someone else.');
-  const own = all(db, `SELECT * FROM approval_delegations WHERE delegator = ? AND revoked_at IS NULL AND NOT (end_date < ? OR start_date > ?)`, [delegator, input.startDate, input.endDate]);
+  const own = all(db, `SELECT * FROM approval_delegations WHERE delegator = ? AND revoked_at IS NULL AND NOT (end_date < ? OR start_date > ?) AND id <> ?`, [delegator, input.startDate, input.endDate, String(input.replaces || '')]);
   if (own.length) throw new DelegationError('There is already an out-of-office period for these dates. End it first.');
   const record: Delegation = {
     id: `DLG-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     delegator, delegate, startDate: input.startDate, endDate: input.endDate, scope: 'approvals',
     reason: String(input.reason || '').slice(0, 300), createdBy: by, createdAt: new Date().toISOString(),
+    covers, limit, kind: String(input.kind || '').slice(0, 60), message: String(input.message || '').slice(0, 300), leaveId: String(input.leaveId || '').slice(0, 80), acceptedAt: null,
   };
-  db.run(`INSERT INTO approval_delegations (id, delegator, delegate, start_date, end_date, scope, reason, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
-    [record.id, delegator, delegate, record.startDate, record.endDate, record.scope, record.reason, by, record.createdAt]);
+  if (input.replaces) db.run('UPDATE approval_delegations SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL', [record.createdAt, by, input.replaces]);
+  db.run(`INSERT INTO approval_delegations (id, delegator, delegate, start_date, end_date, scope, reason, created_by, created_at, covers, amount_limit, kind, message, leave_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [record.id, delegator, delegate, record.startDate, record.endDate, record.scope, record.reason, by, record.createdAt, covers, limit, record.kind, record.message, record.leaveId]);
   logAudit(db, by, 'Delegation created', `${delegator} → ${delegate}, ${record.startDate} to ${record.endDate}`);
   saveDb();
   await addNotification({
     id: `NOTIF-${record.id}`, user: delegate, read: false, date: record.createdAt, type: 'delegation',
-    message: `You cover approvals for ${String((await findProfile(delegator) as { name?: string } | null)?.name || delegator)} from ${record.startDate} to ${record.endDate}.`,
+    link: '/delegations', message: `Please accept: you are asked to cover approvals for ${String((await findProfile(delegator) as { name?: string } | null)?.name || delegator)} from ${record.startDate} to ${record.endDate}.`,
   }, by);
   return record;
+}
+
+/** The delegate agrees. Only that person can, so nobody is made responsible without knowing. */
+export async function acceptDelegation(id: string, by: string): Promise<Delegation> {
+  const db = await getDb();
+  ensure(db);
+  const row = all(db, 'SELECT * FROM approval_delegations WHERE id = ?', [id])[0];
+  if (!row) throw new DelegationError('This delegation was not found.');
+  const d = toDelegation(row);
+  if (normalizeAccess(d.delegate) !== normalizeAccess(by)) throw new DelegationError('Only the delegate can accept.');
+  if (d.revokedAt || d.endDate < today()) throw new DelegationError('This delegation has ended.');
+  if (d.acceptedAt) return d;
+  const now = new Date().toISOString();
+  db.run('UPDATE approval_delegations SET accepted_at = ? WHERE id = ?', [now, id]);
+  logAudit(db, by, 'Delegation accepted', `${d.delegator} → ${d.delegate}`);
+  saveDb();
+  await addNotification({ id: `NOTIF-ACC-${d.id}`, user: d.delegator, read: false, date: now, type: 'delegation', link: '/delegations', message: `${String((await findProfile(d.delegate) as { name?: string } | null)?.name || d.delegate)} accepted to cover your approvals from ${d.startDate} to ${d.endDate}.` }, by);
+  return { ...d, acceptedAt: now };
 }
 
 export async function revokeDelegation(id: string, by: string, isAdmin: boolean): Promise<boolean> {
@@ -217,8 +263,8 @@ export async function revokeDelegation(id: string, by: string, isAdmin: boolean)
   const row = all(db, `SELECT * FROM approval_delegations WHERE id = ?`, [id])[0];
   if (!row) return false;
   const d = toDelegation(row);
-  if (!isAdmin && normalizeAccess(d.delegator) !== normalizeAccess(by) && normalizeAccess(d.createdBy) !== normalizeAccess(by)) {
-    throw new DelegationError('Only the person who is away, or an administrator, can end this delegation.');
+  if (!isAdmin && normalizeAccess(d.delegator) !== normalizeAccess(by) && normalizeAccess(d.createdBy) !== normalizeAccess(by) && normalizeAccess(d.delegate) !== normalizeAccess(by)) {
+    throw new DelegationError('Only the person who is away, the delegate or an administrator can end this delegation.');
   }
   db.run(`UPDATE approval_delegations SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL`, [new Date().toISOString(), by, id]);
   logAudit(db, by, 'Delegation ended', `${d.delegator} → ${d.delegate}`);
@@ -226,17 +272,46 @@ export async function revokeDelegation(id: string, by: string, isAdmin: boolean)
   return true;
 }
 
-/** People whose approvals `username` currently covers. */
-export async function activeDelegatorsFor(username: string, day = today()): Promise<string[]> {
+export interface ActiveGrant extends CoverScope { delegator: string }
+/** The people `username` covers for today and what is covered. */
+export async function activeGrants(username: string, day = today()): Promise<ActiveGrant[]> {
   // Called on many hot paths; never let a delegation lookup break the caller.
   try {
     const db = await getDb();
     ensure(db);
-    return all(db, `SELECT * FROM approval_delegations WHERE delegate = ? AND revoked_at IS NULL AND start_date <= ? AND end_date >= ?`, [username, day, day])
-      .map(r => String(r.delegator));
+    return all(db, `SELECT * FROM approval_delegations WHERE delegate = ? AND revoked_at IS NULL AND accepted_at IS NOT NULL AND start_date <= ? AND end_date >= ?`, [username, day, day])
+      .map(toDelegation).map(d => ({ delegator: d.delegator, covers: d.covers, limit: d.limit }));
   } catch {
     return [];
   }
+}
+/** People whose approvals `username` currently covers. Someone covering leave only gets no other department's data. */
+export async function activeDelegatorsFor(username: string, day = today()): Promise<string[]> {
+  return (await activeGrants(username, day)).filter(grant => grant.covers !== COVER_LEAVE).map(grant => grant.delegator);
+}
+
+/* ── One item given to somebody else ──────────────────────────────────── */
+
+export const itemKey = (module: string, kind: string, id: unknown) => `${module}|${kind}|${String(id)}`;
+export interface ItemGrant { id: string; key: string; from: string; to: string; reason: string; createdAt: string }
+export async function itemGrants(): Promise<ItemGrant[]> {
+  try {
+    const db = await getDb();
+    ensure(db);
+    return all(db, 'SELECT * FROM approval_item_grants WHERE ended_at IS NULL ORDER BY created_at').map(r => ({ id: String(r.id), key: String(r.item_key), from: String(r.from_user), to: String(r.to_user), reason: String(r.reason || ''), createdAt: String(r.created_at) }));
+  } catch { return []; }
+}
+export const itemGrantsFor = async (username: string) => (await itemGrants()).filter(grant => normalizeAccess(grant.to) === normalizeAccess(username));
+/** Writes the grant. The caller has checked that the item waits for `from` and that `to` may have it. */
+export async function giveItem(grant: { key: string; from: string; to: string; reason: string; title: string }, by: string): Promise<void> {
+  const db = await getDb();
+  ensure(db);
+  const now = new Date().toISOString();
+  db.run('UPDATE approval_item_grants SET ended_at = ? WHERE item_key = ? AND from_user = ? AND ended_at IS NULL', [now, grant.key, grant.from]);
+  db.run('INSERT INTO approval_item_grants (id, item_key, from_user, to_user, reason, created_at) VALUES (?,?,?,?,?,?)', [`GRT-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, grant.key, grant.from, grant.to, grant.reason, now]);
+  logAudit(db, by, 'Approval reassigned', `${grant.key}: ${grant.from} → ${grant.to}${grant.reason ? `, ${grant.reason}` : ''}`);
+  saveDb();
+  await addNotification({ user: grant.to, read: false, date: now, type: 'delegation', link: '/approvals-inbox', message: `An approval was given to you: "${grant.title}".` }, by);
 }
 
 /** Who covers for `username` today, if anyone. */
@@ -244,7 +319,7 @@ export async function activeDelegateOf(username: string, day = today()): Promise
   try {
     const db = await getDb();
     ensure(db);
-    const r = all(db, `SELECT delegate FROM approval_delegations WHERE delegator = ? AND revoked_at IS NULL AND start_date <= ? AND end_date >= ? LIMIT 1`, [username, day, day])[0];
+    const r = all(db, `SELECT delegate FROM approval_delegations WHERE delegator = ? AND revoked_at IS NULL AND accepted_at IS NOT NULL AND start_date <= ? AND end_date >= ? LIMIT 1`, [username, day, day])[0];
     return r ? String(r.delegate) : null;
   } catch {
     return null;
@@ -258,11 +333,12 @@ export async function findProfile(username: string): Promise<(AccessActor & { us
   return seed ? { ...seed } : null;
 }
 
-/** The actor plus everyone they cover for today (for permission checks). */
-export async function actingProfiles(actor: AccessActor & { username: string }): Promise<{ actor: AccessActor & { username: string }; onBehalfOf: string | null }[]> {
+/** The actor plus everyone they cover for today (for permission checks). With `item`, only the people whose delegation covers it. */
+export async function actingProfiles(actor: AccessActor & { username: string }, item?: CoverItem): Promise<{ actor: AccessActor & { username: string }; onBehalfOf: string | null }[]> {
   const out: { actor: AccessActor & { username: string }; onBehalfOf: string | null }[] = [{ actor, onBehalfOf: null }];
-  for (const name of await activeDelegatorsFor(actor.username)) {
-    const p = await findProfile(name);
+  for (const grant of await activeGrants(actor.username)) {
+    if (item ? !covered(grant, item) : grant.covers === COVER_LEAVE) continue;
+    const p = await findProfile(grant.delegator);
     if (p) out.push({ actor: { ...p, username: p.username }, onBehalfOf: p.username });
   }
   return out;
@@ -312,7 +388,7 @@ export function workingDaysBetween(fromIso: string, now: Date): number {
   return count;
 }
 
-async function escalationTarget(holder: string, rule: string): Promise<string | null> {
+export async function escalationTarget(holder: string, rule: string): Promise<string | null> {
   if (rule && rule !== 'manager' && rule !== 'director') return rule;
   const profile = await findProfile(holder);
   if (rule === 'manager' && profile?.managerUsername && normalizeAccess(profile.managerUsername) !== normalizeAccess(holder)) return profile.managerUsername;
@@ -388,28 +464,59 @@ export function meetsApproverRole(actor: AccessActor | null | undefined, approve
   return normalizeAccess(actor.role) === want || hasOrganizationAccess(actor);
 }
 
+/** The record a decision is about. With no amount or type given, the engine looks the record up where it waits. */
+export interface DecisionItem { module: string; id: unknown; kind?: string; money?: boolean; amount?: number | null; leave?: boolean }
+
+async function waitingFor(username: string, item: DecisionItem) {
+  // Loaded only when needed: the departments' own servers import this file.
+  const { buildInbox, coverItem } = await import('@/lib/approval-inbox');
+  const p = await findProfile(username);
+  if (!p) return [];
+  const list = await buildInbox({ username: p.username, name: String((p as { name?: string }).name || ''), role: String(p.role || ''), dept: String(p.dept || '') });
+  return list.filter(entry => entry.module === item.module && entry.id === String(item.id ?? '') && (!item.kind || entry.kind === item.kind) && !entry.preparedByMe).map(entry => ({ key: entry.key || '', ...coverItem(entry) }));
+}
+
 /**
  * Out of office for any approval check (B4b). Returns the profile whose
  * authority allows the action: the actor's own first, then (if the actor is
  * covering) the absent approver's. Never lets the delegate decide the absent
  * person's own record. When the authority is borrowed, the change history
  * records "on behalf of" for every field written in this request.
+ *
+ * A delegation may be limited (type, amount). It is then used only for an item
+ * it covers: pass the record, or 'reading' when nothing is decided. A limited
+ * delegation with no item, or with one that cannot be found, is refused.
  */
 export async function pickApprover<P extends AccessActor & { username: string; name?: string }>(
   actor: P,
   allowed: (profile: P) => boolean,
   recordOwners: unknown[] = [],
+  item?: DecisionItem | 'reading',
 ): Promise<{ profile: P; onBehalfOf: string | null } | null> {
   if (allowed(actor)) return { profile: actor, onBehalfOf: null };
   const owners = recordOwners.map(normalizeAccess).filter(Boolean);
-  for (const name of await activeDelegatorsFor(actor.username)) {
+  const borrow = async (name: string): Promise<P | null> => {
     const p = await findProfile(name);
-    if (!p) continue;
-    if (owners.includes(normalizeAccess(p.username)) || owners.includes(normalizeAccess((p as { name?: string }).name))) continue;
+    if (!p) return null;
+    if (owners.includes(normalizeAccess(p.username)) || owners.includes(normalizeAccess((p as { name?: string }).name))) return null;
     const profile = { ...actor, ...p, username: p.username } as P;
-    if (allowed(profile)) {
-      markOnBehalfOf(p.username);
-      return { profile, onBehalfOf: p.username };
+    return allowed(profile) ? profile : null;
+  };
+  const use = (profile: P) => { markOnBehalfOf(profile.username); return { profile, onBehalfOf: profile.username }; };
+  for (const grant of await activeGrants(actor.username)) {
+    const profile = await borrow(grant.delegator);
+    if (!profile) continue;
+    if (coversEverything(grant) || item === 'reading') return use(profile);
+    if (!item) continue;
+    const known: CoverItem[] = item.money !== undefined ? [{ money: item.money, amount: item.amount ?? null, leave: item.leave }] : await waitingFor(profile.username, item);
+    if (known.length && known.every(entry => covered(grant, entry))) return use(profile);
+  }
+  // A single item given by the person it waited for. It must still wait for that person.
+  if (item && item !== 'reading') {
+    for (const grant of await itemGrantsFor(actor.username)) {
+      if (!grant.key.startsWith(item.module + '|') || !grant.key.endsWith('|' + String(item.id ?? ''))) continue;
+      const profile = await borrow(grant.from);
+      if (profile && (await waitingFor(profile.username, item)).some(entry => entry.key === grant.key)) return use(profile);
     }
   }
   return null;

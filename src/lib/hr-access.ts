@@ -406,10 +406,14 @@ export const DELEGABLE_HR_TABLES = ['leave_requests', 'hr_service_requests', 'hr
 const OPEN_STAGES = ['Pending', 'Submitted', 'Manager Approved', 'HR Review', 'Manager Approval'];
 
 /** The HR scopes of the people `username` covers for today. */
-export async function coverHrScopes(username: string): Promise<{ name: string; scope: HrScope }[]> {
-  const { activeDelegatorsFor, findProfile } = await import('@/lib/approval-engine');
+export async function coverHrScopes(username: string, table = 'leave_requests'): Promise<{ name: string; scope: HrScope }[]> {
+  const { activeGrants, findProfile } = await import('@/lib/approval-engine');
+  const { covered } = await import('@/lib/org-rules');
   const out: { name: string; scope: HrScope }[] = [];
-  for (const name of await activeDelegatorsFor(username)) {
+  for (const grant of await activeGrants(username)) {
+    // Some delegations cover leave only, or money only.
+    if (!covered(grant, { money: false, amount: null, leave: table === 'leave_requests' })) continue;
+    const name = grant.delegator;
     const p = await findProfile(name);
     if (p) out.push({ name, scope: await resolveHrScope({ ...p, username: p.username } as HrActor) });
   }

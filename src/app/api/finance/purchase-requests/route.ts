@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const needsProcessor = status === 'Ordered' || status === 'Received';
   const me = { ...auth.user, username: auth.username };
   const pick = needsApprover || needsProcessor
-    ? await pickApprover(me, p => needsApprover ? canApprovePurchase(p) : canProcessPurchase(p))
+    ? await pickApprover(me, p => needsApprover ? canApprovePurchase(p) : canProcessPurchase(p), [], { module: 'Procurement', id })
     : { profile: me, onBehalfOf: null };
   if (!pick) return NextResponse.json({ error: 'Your role cannot perform this purchase action.' }, { status: 403 });
 
