@@ -70,7 +70,7 @@ export const DEPT_HOME: Record<string, { actions: QuickAction[]; requestDepts: s
       { label: L('Gantt', 'مخطط جانت'), icon: 'list', go: '/projects/gantt' },
       { label: L('Approvals', 'الاعتمادات'), icon: 'inbox', go: 'projects-approvals' },
       { label: L('Project budget', 'ميزانية المشاريع'), icon: 'cash', go: 'projects-budget' },
-      { label: L('Calendar', 'التقويم'), icon: 'cal', go: 'calendar' },
+      { label: L('Risks', 'المخاطر'), icon: 'alert', go: '/projects/risks' },
     ],
   },
   it: {

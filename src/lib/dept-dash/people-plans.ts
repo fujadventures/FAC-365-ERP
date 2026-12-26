@@ -1,6 +1,6 @@
 import {
   L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, sortDecisions, REVIEW,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, sortDecisions, REVIEW, unpack,
 } from './core';
 import { GM, goalStage, initiativeStage, type KpiFace, measure, OWNER, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
 
@@ -71,6 +71,8 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
   };
 }
 
+const RESULT_AR: Record<string, string> = { Passed: 'ناجح', Resit: 'إعادة', Failed: 'راسب' };
+
 export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
   const { today, fiscalYear } = ctx;
   const courses = read('training_courses', ['id', 'code', 'name', 'category', 'status', 'startDate', 'endDate', 'trainerName', 'softDeleted']).filter(live);
@@ -87,6 +89,10 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
   const budgets = read('training_budgets', ['id', 'fiscalYear', 'planned', 'actual']).filter(b => num(b.fiscalYear) === fiscalYear);
   const planned = budgets.reduce((s, b) => s + num(b.planned), 0), actual = budgets.reduce((s, b) => s + num(b.actual), 0);
   const pending = enr.filter(e => is(e.status, /^(requested|manager approved)$/i) && !is(e.waitingFor, /^payment$/i));
+  const results = unpack(read('training_assessment_results', ['id', 'studentName', 'status', 'date', 'marks', 'data'])).filter(r => day(r.date).startsWith(str(fiscalYear)));
+  const byResult = (['Passed', 'Resit', 'Failed'] as const).map(name => [name, results.filter(r => r.status === name).length] as [string, number]).filter(([, n]) => n);
+  const signing = results.filter(r => is(r.status, /waiting|pending|sign/i));
+
   const decisions: DeptDecision[] = pending.map(e => ({ key: 'en' + e.id, title: L(`Enrolment · ${str(e.courseName)}`, `تسجيل · ${str(e.courseName)}`), meta: [str(e.studentName), day(e.enrollDate)].filter(Boolean).join(' · '), date: day(e.enrollDate), late: false, go: 'training', action: REVIEW, tone: 'amb' as const }));
   return {
     dept: 'training', today, fiscalYear,
@@ -110,6 +116,7 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'list', key: 'certs', title: L('Certificates expiring', 'شهادات قاربت الانتهاء'), sub: L('Earliest expiry first', 'الأقرب انتهاءً أولًا'), empty: L('No certificates expire in the next 60 days.', 'لا شهادات تنتهي خلال 60 يومًا.'),
         items: expiring.sort((a, b) => day(a.expiryDate).localeCompare(day(b.expiryDate))).slice(0, 5).map(c => ({ key: str(c.id), title: str(c.studentName), meta: [str(c.courseName), str(c.number)].filter(Boolean).join(' · '), pill: L(day(c.expiryDate), day(c.expiryDate)), tone: 'amb' as const })) },
       { kind: 'cols', key: 'enr-month', title: L('Enrolments by month', 'التسجيلات حسب الشهر'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No enrolments in the last 6 months.', 'لا تسجيلات في آخر 6 أشهر.'), legend: [L('Enrolments', 'تسجيلات')], cols: monthly(enr, today, 6, r => day(r.enrollDate)) },
+      { kind: 'bars', key: 'results', title: L('Assessment results', 'نتائج التقييم'), sub: L(`${fiscalYear} · ${signing.length} waiting for signature`, `${fiscalYear} · ${signing.length} بانتظار التوقيع`), empty: L('No assessment result this year.', 'لا نتائج تقييم هذه السنة.'), go: '/training/assessments', rows: bars(byResult, String, k => RESULT_AR[k] || k).map(r => ({ ...r, tone: r.label.en === 'Failed' ? 'red' as const : undefined })) },
     ],
     deadlines: upcoming([
       ...batches.map(b => ({ date: day(b.startDate), title: str(b.courseName), source: L('Session starts', 'بدء جلسة') })),

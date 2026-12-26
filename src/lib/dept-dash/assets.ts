@@ -1,6 +1,7 @@
+import { countOpen, inspectionWaiting, lineStage } from '@/lib/asset-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
 
 const GONE = /dispos|retir|written|lost|stolen|sold|scrap|^draft$/i;
@@ -8,6 +9,8 @@ const REPAIR = /repair|maint|service due|out of service|broken|quarantin/i;
 const STORE = /stor|stock|spare|warehouse|unassigned/i;
 const CAT_AR: Record<string, string> = { 'Furniture & Fixtures': 'الأثاث والتجهيزات', 'Tools & Equipment': 'الأدوات والمعدات', 'IT Equipment': 'معدات تقنية المعلومات', 'Life-safety gear': 'معدات السلامة', Vehicles: 'المركبات' };
 const ST_AR: Record<string, string> = { Active: 'في الخدمة', 'Under repair': 'قيد الإصلاح', 'In Storage': 'في المخزن', Disposed: 'مستبعد' };
+
+const COUNT_AR: Record<string, string> = { Found: 'موجود', Missing: 'مفقود', 'Wrong place': 'في مكان آخر', 'No tag': 'بلا ملصق', 'Not counted': 'لم يُعد بعد' };
 
 export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
   const { today } = ctx;
@@ -29,6 +32,11 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
   const disposals = read('asset_disposals', ['id', 'assetId', 'reason', 'status', 'stage', 'requestedBy', 'createdAt']).filter(d => !is(d.status, /^(approved|rejected|disposed|completed|cancel+ed)$/i));
 
   // ---------- decisions ----------
+  const counts = unpack(read('asset_stock_counts', ['id', 'sites', 'startDate', 'finishBy', 'status', 'createdAt', 'data'])).sort((a, b) => str(b.createdAt || b.startDate).localeCompare(str(a.createdAt || a.startDate)));
+  const count = counts.find(countOpen) || counts[0];
+  const counted = count ? countBy(unpack(read('asset_stock_count_lines', ['id', 'countId', 'status', 'data'])).filter(l => l.countId === count.id), l => lineStage(l, count)) : [];
+  const checks = unpack(read('asset_inspections', ['id', 'assetName', 'inspector', 'date', 'status', 'data'])).filter(inspectionWaiting).sort((a, b) => day(a.date).localeCompare(day(b.date)));
+
   const decisions: DeptDecision[] = [
     ...waitingReq.map(r => ({ key: 'ar' + r.id, title: L(`Asset request · ${str(r.assetType || r.assetCat) || 'equipment'}`, `طلب أصل · ${str(r.assetType || r.assetCat) || 'معدات'}`), meta: [str(r.empName), str(r.dept), `${ageDays(str(r.submittedDate), today)} d`].filter(Boolean).join(' · '), date: day(r.submittedDate), late: isDate(day(r.requiredDate)) && day(r.requiredDate) < today, go: '/assets/approvals', action: APPROVE, tone: 'amb' as const })),
     ...disposals.map(d => ({ key: 'ad' + d.id, title: L('Disposal request', 'طلب استبعاد أصل'), meta: [str(d.reason), str(d.requestedBy)].filter(Boolean).join(' · '), date: day(d.createdAt), late: false, go: '/assets/disposal', action: REVIEW, tone: 'gry' as const })),
@@ -87,6 +95,9 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'table', key: 'log', title: L('Recent asset activity', 'آخر حركات الأصول'), sub: L('Latest entries in the asset audit log', 'أحدث القيود في سجل تدقيق الأصول'), empty: L('No activity recorded.', 'لا حركات مسجلة.'), go: '/assets/reports',
         head: [L('Date', 'التاريخ'), L('Action', 'الإجراء'), L('Asset', 'الأصل'), L('By', 'بواسطة')],
         rows: log.slice(0, 6).map(r => [day(r.createdAt), str(r.action), str(r.assetNo || r.entityId || r.entity) || '—', str(r.actor) || '—']) },
+      { kind: 'bars', key: 'count', title: L('Stock count', 'الجرد'), sub: count ? L(`${countOpen(count) ? 'Running now' : 'Last count'} · started ${day(count.startDate)}`, `${countOpen(count) ? 'جارٍ الآن' : 'آخر جرد'} · بدأ ${day(count.startDate)}`) : L('Found, missing and in the wrong place', 'الموجود والمفقود وغير المكان'), empty: L('No stock count yet.', 'لا جرد بعد.'), go: '/assets/stock-count', rows: bars(counted, String, k => COUNT_AR[k] || k) },
+      { kind: 'list', key: 'checks', title: L('Safety checks due', 'فحوص السلامة المستحقة'), sub: L('Planned checks, earliest first', 'الفحوص المخططة، الأقرب أولًا'), empty: L('No check is planned.', 'لا فحص مخطط.'), go: '/assets/inspections',
+        items: checks.slice(0, 5).map(c => ({ key: str(c.id), title: str(c.assetName), meta: str(c.inspector), pill: L(day(c.date) || '—', day(c.date) || '—'), tone: isDate(day(c.date)) && day(c.date) < today ? 'red' as const : 'amb' as const })) },
     ],
     deadlines,
     note: null,

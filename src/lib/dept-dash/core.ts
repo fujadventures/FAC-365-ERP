@@ -7,6 +7,7 @@
  * figure that looks measured.
  */
 
+import type { ItPlanGlance } from '@/lib/it-plan-server';
 import type { StrategyRows } from '@/lib/strategy-server';
 
 export type Row = Record<string, unknown>;
@@ -25,6 +26,8 @@ export interface DeptCtx {
   centre: boolean;
   /** The Strategy registers, read once by the route for the Strategy dashboard. */
   plan?: StrategyRows & { changes: Row[] };
+  /** The IT operational plan and its automatic results, read once by the route for the IT dashboard. */
+  itPlan?: ItPlanGlance;
 }
 
 export interface DeptKpi {
@@ -53,11 +56,11 @@ export interface DeptDecision {
 
 export interface BarRow { label: L; value: number; display: string; note?: L; tone?: 'red' | 'amb' | 'grn' }
 export interface ColItem { label: L; a: number; b?: number }
-export interface ListItem { key: string; title: string; meta: string; pill?: L; tone?: 'red' | 'amb' | 'grn' | 'gry' | 'blu' }
+export interface ListItem { key: string; /** Text in both languages only when the page writes it; names from records stay as saved. */ title: string | L; meta: string | L; pill?: L; tone?: 'red' | 'amb' | 'grn' | 'gry' | 'blu' }
 
 interface PanelBase { key: string; title: L; sub: L; empty: L; note?: L; go?: string }
 export type DeptPanel =
-  | (PanelBase & { kind: 'bars'; rows: BarRow[]; extra?: { title: L; rows: BarRow[] } })
+  | (PanelBase & { kind: 'bars'; /** The value of a full bar. Without it the longest bar is full. */ max?: number; rows: BarRow[]; extra?: { title: L; rows: BarRow[] } })
   | (PanelBase & { kind: 'cols'; cols: ColItem[]; legend: [L] | [L, L] })
   | (PanelBase & { kind: 'list'; items: ListItem[] })
   | (PanelBase & { kind: 'table'; head: L[]; rows: string[][] });
@@ -150,6 +153,9 @@ export const ageDays = (date: string, today: string) => (isDate(day(date)) ? Mat
 export function sortDecisions(d: DeptDecision[]): DeptDecision[] {
   return d.sort((a, b) => Number(b.late) - Number(a.late) || a.date.localeCompare(b.date));
 }
+
+/** Rows with their `data` JSON opened over the columns. */
+export const unpack = (rows: Row[]): Row[] => rows.map((r): Row => { let more: Row = {}; try { more = JSON.parse(str(r.data) || '{}') || {}; } catch { /* the columns still count */ } return { ...r, ...more, id: r.id }; });
 
 export const REVIEW = L('Review', 'مراجعة');
 export const APPROVE = L('Approve', 'اعتماد');

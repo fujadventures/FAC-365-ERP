@@ -6,6 +6,7 @@ import { explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
 import type { DeptCtx, Row } from '@/lib/dept-dash/core';
 import { buildBudgetSnapshot } from '@/lib/dept-dash/budget';
+import { planGlance } from '@/lib/it-plan-server';
 import { stRecords, strategyRows } from '@/lib/strategy-server';
 
 /**
@@ -41,6 +42,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
       user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
     };
     if (dept === 'strategy') ctx.plan = { ...strategyRows(db, today), changes: stRecords(db, 'change') };
+    if (dept === 'it') ctx.itPlan = planGlance(db, today);
     const data = entry.build(read, ctx);
     data.budget = buildBudgetSnapshot(read, ctx, entry.budgetDepts, data.title, dept === 'finance' ? '/finance/budget' : 'my-budget');
     return NextResponse.json(data, { headers });

@@ -24,6 +24,13 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
   const costsWaiting = costs.filter(c => is(c.approvalStatus, /^(submitted|pending)$/i));
   const nm = (p?: Record<string, unknown>) => str(p?.name || p?.code || p?.id);
 
+  const planned = (m: Record<string, unknown>) => day(m.actualDate || m.forecastDate || m.baselineDate);
+  const milestones = read('project_milestones', ['id', 'projectId', 'name', 'baselineDate', 'forecastDate', 'actualDate', 'status', 'isDeleted'])
+    .filter(live).filter(m => byId.has(str(m.projectId)) && !is(m.status, /^done$/i) && isDate(planned(m))).sort((a, b) => planned(a).localeCompare(planned(b)));
+  const lateMiles = milestones.filter(m => planned(m) < today);
+  const risks = read('project_risks', ['id', 'projectId', 'type', 'title', 'score', 'owner', 'reviewDate', 'status', 'isDeleted'])
+    .filter(live).filter(r => byId.has(str(r.projectId)) && !is(r.status, /^closed$/i) && !is(r.type, /decision/i)).sort((a, b) => num(b.score) - num(a.score));
+
   const decisions: DeptDecision[] = [
     ...awaiting.map(p => ({ key: 'pj' + p.id, title: L(`Project approval · ${nm(p)}`, `اعتماد مشروع · ${nm(p)}`), meta: [str(p.workflowStage || p.approvalStatus), str(p.currentApprover)].filter(Boolean).join(' · '), date: day(p.submittedAt || p.startDate), late: false, go: 'projects-approvals', action: APPROVE, tone: 'amb' as const })),
     ...changes.map(c => ({ key: 'cr' + c.id, title: L(`Change request · ${str(c.title || c.type)}`, `طلب تغيير · ${str(c.title || c.type)}`), meta: [nm(byId.get(str(c.projectId))), str(c.requestedBy)].filter(Boolean).join(' · '), date: day(c.requestedAt), late: ageDays(str(c.requestedAt), today) > 5, go: 'projects-approvals', action: REVIEW, tone: 'amb' as const })),
@@ -32,6 +39,7 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
 
   const alertEn: string[] = [], alertAr: string[] = [];
   if (lateTasks.length) { alertEn.push(`${lateTasks.length} project ${lateTasks.length === 1 ? 'task is' : 'tasks are'} overdue`); alertAr.push(`${lateTasks.length} مهمة مشروع متأخرة`); }
+  if (lateMiles.length) { alertEn.push(`${lateMiles.length} ${lateMiles.length === 1 ? 'milestone is' : 'milestones are'} late`); alertAr.push(`${lateMiles.length} مرحلة رئيسية متأخرة`); }
   const lateProj = active.filter(p => isDate(day(p.endDate)) && day(p.endDate) < today && num(p.progress) < 100);
   if (lateProj.length) { alertEn.push(`${lateProj.length} ${lateProj.length === 1 ? 'project is' : 'projects are'} past the end date`); alertAr.push(`${lateProj.length} مشروع تجاوز تاريخ الانتهاء`); }
 
@@ -58,8 +66,13 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
         items: openTasks.filter(t => isDate(due(t))).sort((a, b) => due(a).localeCompare(due(b))).slice(0, 5).map(t => ({ key: str(t.id), title: str(t.title || t.name || t.task), meta: [nm(byId.get(str(t.projectId))), str(t.assignee)].filter(Boolean).join(' · '), pill: L(due(t), due(t)), tone: due(t) < today ? 'red' as const : 'amb' as const })) },
       { kind: 'cols', key: 'costs', title: L('Project costs by month', 'تكاليف المشاريع حسب الشهر'), sub: L('Recorded cost, AED, last 6 months', 'التكلفة المسجلة بالدرهم، آخر 6 أشهر'), empty: L('No project costs in the last 6 months.', 'لا تكاليف في آخر 6 أشهر.'), legend: [L('AED', 'درهم')],
         cols: monthly(costs, today, 6, r => day(r.expenseDate || r.createdAt), undefined, r => num(r.total)) },
+      { kind: 'list', key: 'milestones', title: L('Milestones', 'المراحل الرئيسية'), sub: L('Not reached yet, earliest first', 'لم تُنجز بعد، الأقرب أولًا'), empty: L('No open milestones.', 'لا مراحل رئيسية مفتوحة.'), go: '/projects/gantt',
+        items: milestones.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.name), meta: nm(byId.get(str(m.projectId))), pill: L(planned(m), planned(m)), tone: planned(m) < today ? 'red' as const : 'amb' as const })) },
+      { kind: 'list', key: 'risks', title: L('Top risks', 'أعلى المخاطر'), sub: L('Open risks and issues, highest score first', 'المخاطر والمشكلات المفتوحة، الأعلى درجة أولًا'), empty: L('No open risks.', 'لا مخاطر مفتوحة.'), go: '/projects/risks',
+        items: risks.slice(0, 5).map(r => ({ key: str(r.id), title: str(r.title), meta: nm(byId.get(str(r.projectId))), pill: L(`Score ${num(r.score)}`, `الدرجة ${num(r.score)}`), tone: num(r.score) >= 15 ? 'red' as const : num(r.score) >= 9 ? 'amb' as const : 'grn' as const })) },
     ],
     deadlines: upcoming([
+      ...milestones.map(m => ({ date: planned(m), title: str(m.name), source: L(`Milestone · ${nm(byId.get(str(m.projectId)))}`, `مرحلة · ${nm(byId.get(str(m.projectId)))}`) })),
       ...openTasks.map(t => ({ date: due(t), title: str(t.title || t.name || t.task), source: L(`Task · ${nm(byId.get(str(t.projectId)))}`, `مهمة · ${nm(byId.get(str(t.projectId)))}`) })),
       ...projects.filter(p => num(p.progress) < 100).map(p => ({ date: day(p.endDate), title: nm(p), source: L('Project end date', 'تاريخ انتهاء المشروع') })),
     ], today),

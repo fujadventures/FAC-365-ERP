@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import type { HomeData } from '@/lib/home-dashboard';
+import { navigateTo } from '@/lib/erp-routes';
+import { CALENDARS, canOpen } from '@/lib/can-open';
+import { DEPT_HOME } from './DeptHome';
+import { ICONS } from './DeptDashboard';
+import { keepNames } from '@/i18n/sentence-case';
 import { reqGroup, isOverdue, holderOf, lastTouch, fmtAge, STATUS_LABEL, deptName, catName, type ReqGroup } from './requestModel';
 
 /**
@@ -52,6 +57,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const t = (en: string, a: string) => (ar ? a : en);
   const me = currentUser?.username || '';
   const myName = currentUser?.name || '';
+  useMemo(() => keepNames([myName]), [myName]); // a person's name keeps its capitals in headings
   const myDept = currentUser?.dept || '';
 
   const [now, setNow] = useState(() => new Date());
@@ -174,7 +180,20 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
   const openMine = v.mine.filter(r => reqGroup(r) !== 'done');
   const returnedMine = openMine.filter(r => reqGroup(r) === 'returned').length;
   const stLabel = (g: ReqGroup) => (ar ? STATUS_LABEL[g].ar : STATUS_LABEL[g].en);
-  const go = (m: string) => setActiveModule(m);
+  const go = (m: string) => { if (m.startsWith('/')) navigateTo(m); else setActiveModule(m); };
+  /* Quick actions: only pages this person can open, topped up to six from their own department. */
+  const deptIds = Object.keys(DEPT_HOME).filter(id => canOpen(currentUser, id));
+  const myUnit = canSeeCentre ? undefined : deptIds[0];
+  const calendarGo = canSeeCentre ? CALENDARS.administration : myUnit && CALENDARS[myUnit];
+  const quick = [
+    { en: 'New request', ar: 'طلب جديد', go: 'requests', icon: I.plus },
+    { en: 'Approvals', ar: 'الاعتمادات', go: 'approvals-inbox', icon: I.inbox },
+    { en: 'Official letter', ar: 'خطاب رسمي', go: 'official-letters', icon: I.mail },
+    { en: 'Budget transfer', ar: 'مناقلة ميزانية', go: 'budget-management', icon: I.swap },
+    { en: 'Reports', ar: 'التقارير', go: 'reports', icon: I.chart },
+    ...(calendarGo ? [{ en: 'Calendar', ar: 'التقويم', go: calendarGo, icon: I.cal }] : []),
+    ...(myUnit ? DEPT_HOME[myUnit].actions.map(a => ({ en: a.label.en, ar: a.label.ar, go: a.go, icon: ICONS[a.icon] })) : []),
+  ].filter((q, i, all) => canOpen(currentUser, q.go) && all.findIndex(x => x.go === q.go) === i).slice(0, 6);
   const toTable = (f: ReqGroup | 'late' | null) => { setFilter(f); document.getElementById('home-oldest')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
   // Departments at a glance: open / overdue requests per unit + budget.
@@ -301,7 +320,7 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         </div>
 
         <article className="h-card">
-          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${decisions.length} مفتوح` : `${decisions.length} open`}</span><button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button></header>
+          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${decisions.length} مفتوح` : `${decisions.length} open`}</span>{canOpen(currentUser, 'approvals-inbox') && <button type="button" className="h-link" onClick={() => go('approvals-inbox')}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
           {decisions.length === 0 ? <p className="h-mute">{t('Nothing is waiting for a decision.', 'لا يوجد ما ينتظر قرارًا.')}</p> : (
             <ul className="h-dl">{decisions.slice(0, 5).map(d => (
               <li key={d.key}><span className={`h-dot h-d-${d.tone}`} aria-hidden="true" /><div><b>{d.title}</b><em>{d.meta}</em></div><button type="button" className="h-wb" onClick={() => go(d.go)}>{d.action}</button></li>
@@ -312,12 +331,9 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
         <article className="h-card">
           <h2 className="h-h2">{t('Quick actions', 'إجراءات سريعة')}</h2>
           <div className="h-qa">
-            <button type="button" onClick={() => go('requests')}><span><Icon d={I.plus} /></span>{t('New request', 'طلب جديد')}</button>
-            <button type="button" onClick={() => go('approvals-inbox')}><span><Icon d={I.inbox} /></span>{t('Approvals', 'الاعتمادات')}{decisions.length > 0 && <em className="h-pill h-amb">{decisions.length}</em>}</button>
-            <button type="button" onClick={() => go('official-letters')}><span><Icon d={I.mail} /></span>{t('Official letter', 'خطاب رسمي')}</button>
-            <button type="button" onClick={() => go('budget-management')}><span><Icon d={I.swap} /></span>{t('Budget transfer', 'مناقلة ميزانية')}</button>
-            <button type="button" onClick={() => go('reports')}><span><Icon d={I.chart} /></span>{t('Reports', 'التقارير')}</button>
-            <button type="button" onClick={() => go('calendar')}><span><Icon d={I.cal} /></span>{t('Calendar', 'التقويم')}</button>
+            {quick.map(q => (
+              <button type="button" key={q.go} onClick={() => go(q.go)}><span><Icon d={q.icon} /></span>{t(q.en, q.ar)}{q.go === 'approvals-inbox' && decisions.length > 0 && <em className="h-pill h-amb">{decisions.length}</em>}</button>
+            ))}
           </div>
         </article>
       </section>
@@ -398,13 +414,13 @@ export default function HomeDashboard({ canSeeCentre }: { canSeeCentre: boolean 
           <header className="h-ch"><div><h2>{t('Budget by department', 'الميزانية حسب الوحدة')}</h2><p>{t('Allocated · used', 'المخصص · المستخدم')}</p></div></header>
           {!budget || budget.byDept.length === 0 ? <p className="h-mute">{t('No budget lines for this fiscal year.', 'لا توجد بنود ميزانية لهذه السنة.')}</p> : (
             <ul className="h-bl2">{budget.byDept.slice(0, 5).map(b => (
-              <li key={b.dept}><div><span>{unitName(b.dept, ar)}</span><b>AED {money(b.allocated)}</b></div><span className="h-track"><i style={{ width: `${Math.max(1, pct(b.allocated, budget.byDept[0].allocated))}%` }} /></span><em>{pctLabel(b.spent, b.allocated)} {t('used', 'مستخدم')}</em></li>
+              <li key={b.dept}><div><span>{unitName(b.dept, ar)}</span><b>AED {money(b.allocated)}</b></div><span className="h-track"><i style={{ width: `${Math.min(100, Math.max(0, pct(b.spent, b.allocated)))}%`, ...(b.spent > b.allocated ? { background: 'var(--crit)' } : {}) }} /></span><em>{pctLabel(b.spent, b.allocated)} {t('used', 'مستخدم')}</em></li>
             ))}</ul>
           )}
           {budget && <p className="h-def">{t(`Total AED ${money(budget.total)} across ${budget.lines} budget lines.`, `الإجمالي ${money(budget.total)} درهم في ${budget.lines} بنود.`)}</p>}
         </article>
         <article className="h-card">
-          <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 14 days · calendar for 3 weeks', 'الأيام الـ14 القادمة · تقويم 3 أسابيع')}</p></div><button type="button" className="h-link" onClick={() => go('calendar')}>{t('Calendar', 'التقويم')}</button></header>
+          <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 14 days · calendar for 3 weeks', 'الأيام الـ14 القادمة · تقويم 3 أسابيع')}</p></div>{calendarGo && <button type="button" className="h-link" onClick={() => go(calendarGo)}>{t('Calendar', 'التقويم')}</button>}</header>
           <div className="h-cal">
             {(ar ? ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(d => <span key={d} className="h-cw">{d}</span>)}
             {calDays.map(c => <span key={c.iso} className={`h-cd ${c.today ? 'h-ctoday' : ''} ${c.mark ? (c.mark.kind === 'finance' ? 'h-cfin' : c.mark.count > 1 ? 'h-chot' : 'h-cone') : ''}`} title={c.mark ? `${c.mark.count}` : undefined}>{c.d.getDate()}{c.mark && c.mark.kind === 'deadline' && <em>{c.mark.count}</em>}</span>)}

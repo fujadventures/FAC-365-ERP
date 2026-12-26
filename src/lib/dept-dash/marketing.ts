@@ -1,7 +1,10 @@
+import { leadStage } from '@/lib/marketing-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
+
+const LEAD_AR: Record<string, string> = { New: 'جديد', Contacted: 'تم التواصل', 'Quote sent': 'أُرسل العرض', Won: 'مكسوب' };
 
 export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
   const { today } = ctx;
@@ -19,6 +22,10 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
   const posts = read('social_posts', ['id', 'title', 'platform', 'status', 'scheduledDate', 'postedDate', 'campaignName']);
   const scheduled = posts.filter(p => is(p.status, /scheduled|approved/i) && day(p.scheduledDate) >= today);
   const appr = read('marketing_approvals', ['id', 'refType', 'refTitle', 'requester', 'amount', 'stage', 'decision', 'actor', 'date']).sort((a, b) => day(b.date).localeCompare(day(a.date)));
+
+  const leads = unpack(read('crm_leads', ['id', 'leadNo', 'firstName', 'lastName', 'company', 'status', 'estimatedValue', 'createdAt', 'data']));
+  const leadsOpen = leads.filter(l => !['Won', 'Lost'].includes(leadStage(l)));
+  const leadBars = ['New', 'Contacted', 'Quote sent', 'Won'].map(name => ({ name, rows: leads.filter(l => leadStage(l) === name && (name !== 'Won' || day(l.wonAt || l.updatedAt || l.createdAt).startsWith(str(ctx.fiscalYear)))) })).filter(x => x.rows.length);
 
   const decisions: DeptDecision[] = [
     ...pending.map(c => ({ key: 'cp' + c.id, title: L(`Campaign approval · ${str(c.name)}`, `اعتماد حملة · ${str(c.name)}`), meta: [budgetOf(c) ? `AED ${money(budgetOf(c))}` : '', str(c.owner), day(c.startDate)].filter(Boolean).join(' · '), date: day(c.updatedAt || c.startDate), late: isDate(day(c.startDate)) && day(c.startDate) < today, go: 'marketing-approvals', action: APPROVE, tone: 'amb' as const })),
@@ -56,6 +63,10 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'table', key: 'approvals', title: L('Approval history', 'سجل الاعتمادات'), sub: L('Latest marketing decisions', 'أحدث قرارات التسويق'), empty: L('No marketing approvals recorded.', 'لا اعتمادات تسويق مسجلة.'), go: 'marketing-approvals',
         head: [L('Date', 'التاريخ'), L('Item', 'العنصر'), L('Stage', 'المرحلة'), L('Decision', 'القرار'), L('AED', 'درهم')],
         rows: appr.slice(0, 6).map(a => [day(a.date), str(a.refTitle || a.refType), str(a.stage), str(a.decision), money(num(a.amount))]) },
+      { kind: 'bars', key: 'leads', title: L('Leads', 'العملاء المحتملون'), sub: L(`${leadsOpen.length} open · won this year`, `${leadsOpen.length} مفتوحة · المكسوبة هذه السنة`), empty: L('No leads recorded yet.', 'لا عملاء محتملين مسجلين بعد.'), go: '/marketing/leads',
+        rows: leadBars.map(x => { const worth = x.rows.reduce((sum, l) => sum + num(l.estimatedValue), 0); return { label: L(x.name, LEAD_AR[x.name]), value: x.rows.length, display: String(x.rows.length), note: worth ? L(`AED ${money(worth)}`, `${money(worth)} درهم`) : undefined }; }) },
+      { kind: 'bars', key: 'results', title: L('Leads by campaign', 'العملاء المحتملون حسب الحملة'), sub: L('Which campaign brings people in', 'أي حملة تجذب الناس'), empty: L('No lead is linked to a campaign yet.', 'لا عميل محتمل مرتبط بحملة بعد.'), go: '/marketing/campaigns',
+        rows: bars(countBy(leads.filter(l => str(l.campaignId) || str(l.campaign)), l => str(camps.find(c => c.id === (l.campaignId || l.campaign))?.name) || str(l.campaign) || '—')) },
     ],
     deadlines: upcoming([
       ...camps.map(c => ({ date: day(c.startDate), title: str(c.name), source: L('Campaign starts', 'بدء حملة') })),

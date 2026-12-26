@@ -5,7 +5,7 @@ import { queryAll, queryById } from '@/lib/db';
 import { isItProject, isItStaff } from '@/lib/it-workflow';
 import { dubaiToday, fileResponse, parseData, sqlRows } from '@/lib/marketing-server';
 import { checkedFiles, clean, dateField, isManager, projectCommand, projectRead, putRow, refuse, type CommandResult, type ProjectCommand, type Row } from '@/lib/project-records';
-import { caseKey, daysOf, formOf, FREQUENCIES, isMonth, KINDS, measure, MONTH_REPORT, NOTHING, OUTAGE, periodFor, planScore, REASON, type Case, type Frequency, type PlanKpi, type PlanRecord, type Result } from '@/lib/it-plan-rules';
+import { caseKey, daysOf, formOf, FREQUENCIES, isMonth, KINDS, markOf, measure, MONTH_REPORT, NOTHING, OUTAGE, periodFor, planScore, REASON, type Case, type Frequency, type PlanKpi, type PlanRecord, type Result } from '@/lib/it-plan-rules';
 
 /* The IT operational plan on the server: what each result is made of, and every change to it. */
 
@@ -85,6 +85,38 @@ export function planMonth(db: SqlJsDatabase, year: number, months: string[], tod
     if (without) result.notes.push(`${without} ${without === 1 ? 'record has' : 'records have'} no due date in ${KINDS[kpi.kind].register}, so the result does not count ${without === 1 ? 'it' : 'them'}.`);
     return { kpi, result };
   })]));
+}
+
+export interface ItPlanGlance {
+  /** The last finished month of this year's plan; in January, the running one. */
+  month: string; count: number; score: number | null; marks: { name: string; nameAr: string; mark: number; ok: boolean }[];
+  down: { what: string; from: string }[];
+  backups: { system: string; date: string; ok: boolean }[];
+  links: { zabbix?: { read: string; error: string }; backup?: { read: string; error: string } };
+}
+/** What the IT dashboard shows of the plan. The token of a connection is never read here. */
+export function planGlance(db: SqlJsDatabase, today: string): ItPlanGlance {
+  const [year, now] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
+  const month = `${year}-${String(Math.max(1, now - 1)).padStart(2, '0')}`;
+  const rows = planKpis(db, year).length ? planMonth(db, year, [month], today)[month] : [];
+  const marks = rows.flatMap(row => { const mark = markOf(row); return mark === null ? [] : [{ name: row.kpi.name, nameAr: row.kpi.nameAr || row.kpi.name, mark, ok: row.result.status === 'On target' }]; });
+  const live = new Set(planKpis(db).map(kpi => kpi.id));
+  const records = planRecords(db).filter(record => live.has(record.kpiId));
+  const last = new Map<string, { system: string; date: string; start: string; ok: boolean }>();
+  for (const { kind, data } of records) {
+    if (kind !== 'backup' || !data.date) continue;
+    const item = { system: text(data.system), date: text(data.until) || text(data.date), start: text(data.start), ok: data.result === 'Success' };
+    const key = caseKey(item.system, '');
+    const old = last.get(key);
+    if (!old || `${old.date}${old.start}` <= `${item.date}${item.start}`) last.set(key, item);
+  }
+  const links = Object.fromEntries(sqlRows(db, 'SELECT id, state FROM it_plan_links').map(row => { const state = parseData(row.state); return [text(row.id), { read: text(state.read), error: text(state.error) }]; }));
+  return {
+    month, count: rows.length, score: planScore(rows), marks: marks.sort((a, b) => a.mark - b.mark),
+    down: records.filter(({ data }) => data.entry === OUTAGE && !data.to).map(({ data }) => ({ what: text(data.what), from: text(data.from) })),
+    backups: [...last.values()].sort((a, b) => Number(a.ok) - Number(b.ok) || a.date.localeCompare(b.date)),
+    links,
+  };
 }
 
 /* ── Closed months ─────────────────────────────────────────────────────── */

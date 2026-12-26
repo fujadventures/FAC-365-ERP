@@ -1,8 +1,9 @@
+import { safeCapacity, visitorsBetween, visitorsOn } from '@/lib/destination-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW,
+  str, num, live, day, is, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
-import { checkOn, debriefDue, fixesOf, missionLive, routeStage, teamStage, WAITING } from '@/lib/exploration-rules';
+import { checkOn, debriefDue, fixesOf, kitStage, missionLive, notCleared, routeStage, teamStage, WAITING } from '@/lib/exploration-rules';
 
 const CLOSED = /^(closed|resolved|completed?|done|checked|rejected|returned|cancel+ed|paid|waived)$/i;
 const SEV_AR: Record<string, string> = { Critical: 'حرجة', High: 'عالية', Medium: 'متوسطة', Low: 'منخفضة' };
@@ -28,6 +29,12 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   const warn = read('warnings', ['id', 'warningNo', 'destName', 'riskDescription', 'severity', 'status', 'dateIdentified', 'reviewDate']);
   const openWarn = warn.filter(w => !CLOSED.test(str(w.status)));
 
+  const counts = unpack(read('destination_records', ['id', 'kind', 'data']).filter(r => r.kind === 'count'));
+  const limits = unpack(read('destinations', ['id', 'visitorCapacity', 'data']));
+  const cameToday = visitorsBetween(counts, today, today);
+  const crowd = sites.map(site => ({ site, v: visitorsOn(counts, site.id, today), room: safeCapacity(limits.find(l => l.id === site.id) || {}).people })).filter(x => x.v.today > 0).sort((x, y) => y.v.now - x.v.now);
+  const full = crowd.filter(x => x.room && x.v.now / x.room >= 0.85);
+
   const decisions: DeptDecision[] = [
     ...openInc.filter(i => is(i.status, /reported|new|pending|review/i)).map(i => ({ key: 'in' + i.id, title: L(`Incident · ${str(i.type)}`, `حادث · ${str(i.type)}`), meta: [str(i.destName), str(i.severity), `${ageDays(str(i.dateTime), today)} d`].filter(Boolean).join(' · '), date: day(i.dateTime), late: is(i.severity, /critical|high/i), go: 'destination-incidents', action: REVIEW, tone: (is(i.severity, /critical|high/i) ? 'red' : 'amb') as 'red' | 'amb' })),
     ...openWo.filter(w => is(w.status, /pending|submitted|approval|requested/i)).map(w => ({ key: 'dw' + w.id, title: L(`Site work order ${str(w.workOrderNo)}`, `أمر عمل موقع ${str(w.workOrderNo)}`), meta: [str(w.destName), str(w.scopeOfWork).slice(0, 50)].filter(Boolean).join(' · '), date: day(w.createdDate), late: false, go: 'destination-maintenance', action: REVIEW, tone: 'gry' as const })),
@@ -46,7 +53,9 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'wo', label: L('Site work orders', 'أوامر عمل المواقع'), value: openWo.length, meta: L('Open maintenance work', 'أعمال صيانة مفتوحة'), color: '#4B471A' },
       { key: 'warn', label: L('Open warnings', 'تحذيرات مفتوحة'), value: openWarn.length, meta: L('Risks identified on site', 'مخاطر محددة في المواقع'), color: '#5A5750' },
     ],
-    alert: highInc.length ? L(`${highInc.length} high or critical ${highInc.length === 1 ? 'incident is' : 'incidents are'} open`, `${highInc.length} حادث عالي الخطورة مفتوح`) : null,
+    alert: highInc.length || full.length ? L(
+      [highInc.length ? `${highInc.length} high or critical ${highInc.length === 1 ? 'incident is' : 'incidents are'} open` : '', full.length ? `${full.length} ${full.length === 1 ? 'site is' : 'sites are'} near safe capacity` : ''].filter(Boolean).join(' · '),
+      [highInc.length ? `${highInc.length} حادث عالي الخطورة مفتوح` : '', full.length ? `${full.length} موقع قارب السعة الآمنة` : ''].filter(Boolean).join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
       { kind: 'list', key: 'sites', title: L('Sites', 'المواقع'), sub: L('Status · condition', 'الحالة · الوضع'), empty: L('No destination sites are recorded yet.', 'لا مواقع وجهات مسجلة بعد.'), go: 'destination-sites',
@@ -56,6 +65,9 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
         cols: monthly(insp, today, 6, r => day(r.inspectionDate), { rows: inc, dateOf: r => day(r.dateTime) }) },
       { kind: 'list', key: 'rangers', title: L('Rangers', 'الحراس'), sub: L('Registered rangers', 'الحراس المسجلون'), empty: L('No rangers are registered yet.', 'لا حراس مسجلون بعد.'), go: 'destination-rangers',
         items: rangers.slice(0, 5).map(r => ({ key: str(r.id), title: str(r.name), meta: str(r.region), pill: L(str(r.status) || '—', str(r.status) || '—'), tone: 'blu' as const })) },
+      { kind: 'bars', key: 'visitors', title: L('Visitors today', 'الزوار اليوم'), sub: L(`${cameToday.toLocaleString('en-US')} came in · on site now`, `دخل ${cameToday.toLocaleString('en-US')} · الموجودون الآن`), empty: L('No visitors counted today.', 'لم يُسجل زوار اليوم.'), go: '/destination/sites',
+        rows: crowd.slice(0, 6).map(x => ({ label: L(str(x.site.name), str(x.site.name)), value: x.v.now, display: String(x.v.now), note: x.room ? L(`of ${x.room} safe`, `من ${x.room} آمن`) : undefined, tone: full.includes(x) ? 'red' as const : undefined })) },
+      { kind: 'cols', key: 'visitors-month', title: L('Visitors by month', 'الزوار حسب الشهر'), sub: L('Counted at the gates, last 6 months', 'حسب عد البوابات، آخر 6 أشهر'), empty: L('No visitors counted in the last 6 months.', 'لا زوار مسجلين في آخر 6 أشهر.'), legend: [L('Visitors', 'الزوار')], go: '/destination/sites', cols: monthly(counts, today, 6, r => day(r.date), undefined, r => num(r.in)) },
     ],
     deadlines: upcoming([
       ...insp.map(i => ({ date: day(i.nextInspectionDate), title: str(i.destName), source: L('Inspection due', 'موعد تفتيش') })),
@@ -66,6 +78,8 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
     note: sites.length || inc.length || insp.length ? null : L('No destination records are in the system yet (sites, rangers, inspections, incidents). The figures appear here as soon as they are entered.', 'لا سجلات وجهات في النظام بعد (مواقع، حراس، تفتيش، حوادث). تظهر الأرقام هنا فور إدخالها.'),
   };
 }
+
+const KIT_AR: Record<string, string> = { Ready: 'جاهزة', 'Out on mission': 'في مهمة', 'Check due': 'تحتاج فحصًا' };
 
 /** Exploration: missions, teams in the field, routes, heritage finds and safety. The exact place of a find is never read here. */
 export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
@@ -93,6 +107,10 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
   const waits = (kind: string) => of(kind).filter(r => r.status === WAITING);
   const cost = (r: Row) => num(r.amount) ? `AED ${num(r.amount).toLocaleString('en-US')}` : '';
   const reports = open(read('exploration_reports', ['id', 'missionId', 'status', 'data'])).filter(r => r.status === 'Submitted');
+  const kit = of('kit').map(k => ({ k, at: kitStage(k, today) }));
+  const kitNow = (['Ready', 'Out on mission', 'Check due'] as const).map(at => [at, kit.filter(x => x.at === at).length] as [string, number]).filter(([, n]) => n);
+  const team = open(read('exploration_team', ['id', 'name', 'role', 'active', 'certs', 'data'])).filter(m => m.active === undefined || m.active === null || num(m.active) || m.active === true);
+  const blocked = team.filter(m => notCleared(m, today));
   const decisions: DeptDecision[] = [...waiting.map(m => ({ key: 'xm' + m.id, title: L(`Mission plan · ${str(m.title)}`, `خطة مهمة · ${str(m.title)}`), meta: [str(m.targetArea), day(m.startDate)].filter(Boolean).join(' · '), date: day(m.waitingSince), late: day(m.startDate) <= today, go: '/exploration/approvals', action: REVIEW, tone: 'amb' as const })),
     ...asked(waits('equipment'), 'xe', 'Equipment', 'معدات', r => str(r.name), cost),
     ...asked(waits('reroute'), 'xr', 'Re-route', 'تغيير المسار', r => str(r.missionName) || str(r.missionId), r => `${str(r.fromName)} to ${str(r.siteName)}`),
@@ -123,6 +141,9 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'bars', key: 'inc-kind', title: L('Incidents by type', 'الحوادث حسب النوع'), sub: L('All recorded incidents', 'كل الحوادث المسجلة'), empty: L('No incidents are recorded.', 'لا حوادث مسجلة.'), go: '/exploration/incidents', rows: bars(countBy(incidents, i => str(i.kind))) },
       { kind: 'cols', key: 'mis-month', title: L('Missions by month', 'المهام حسب الشهر'), sub: L('Last 6 months, by start date', 'آخر 6 أشهر حسب تاريخ البدء'), empty: L('No missions in the last 6 months.', 'لا مهام في آخر 6 أشهر.'), legend: [L('Missions', 'مهام')],
         cols: monthly(missions.filter(m => m.status !== 'Cancelled'), today, 6, r => day(r.startDate)) },
+      { kind: 'bars', key: 'kit', title: L('Kit readiness', 'جاهزية المعدات'), sub: L('Can it go on a mission today?', 'هل يمكن أن تخرج في مهمة اليوم؟'), empty: L('No kit recorded yet.', 'لا معدات مسجلة بعد.'), go: '/exploration/kit', rows: bars(kitNow, String, k => KIT_AR[k] || k).map(r => ({ ...r, tone: r.label.en === 'Check due' ? 'red' as const : undefined })) },
+      { kind: 'list', key: 'team', title: L('Team not cleared', 'أعضاء غير مصرح لهم'), sub: L(`${team.length - blocked.length} of ${team.length} cleared for the field`, `${team.length - blocked.length} من ${team.length} مصرح لهم ميدانيًا`), empty: team.length ? L('Everybody is cleared.', 'الجميع مصرح لهم.') : L('No team member recorded yet.', 'لا أعضاء مسجلين بعد.'), go: '/exploration/team',
+        items: blocked.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.name), meta: str(m.role), pill: L('Not cleared', 'غير مصرح'), tone: 'red' as const })) },
     ],
     deadlines: upcoming([
       ...missions.filter(m => ['In approval', 'Approved'].includes(str(m.status))).map(m => ({ date: day(m.startDate), title: str(m.title), source: L('Mission starts', 'بدء مهمة') })),

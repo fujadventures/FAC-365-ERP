@@ -261,6 +261,8 @@ body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select):hover{background:
 .h360 .h-dnote{display:flex;gap:12px;align-items:center}
 @media (max-width:900px){.h360 .h-r2{grid-template-columns:1fr}}
 .h360 .h-brow4>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* On a phone each panel takes the full width, so its bars and notes stay on the screen. */
+@media (max-width:560px){.h360 .h-r3{grid-template-columns:minmax(0,1fr)}}
 /* The department dashboard carries its own title: hide the module's duplicate heading above it. */
 body:has(.h360[data-dept]) .fac-module-heading{display:none!important}
 /* Empty "Needs your decision": an all-clear state plus what is coming next, so the card never sits blank. */

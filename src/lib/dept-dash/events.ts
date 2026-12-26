@@ -1,10 +1,12 @@
+import { placesTaken } from '@/lib/events-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, monthly, upcoming, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, monthly, upcoming, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
 
 /** Event finance tables store amounts in fils (1/100 AED). */
 const aed = (fils: unknown) => num(fils) / 100;
+const PERMIT_AR: Record<string, string> = { 'Not Applied': 'لم يُقدّم', Applied: 'مُقدّم', Pending: 'قيد الانتظار', Rejected: 'مرفوض', Waiting: 'بالانتظار' };
 const DEAD = /cancel+ed|rejected|archived/i;
 const DONE = /completed?|closed/i;
 
@@ -35,6 +37,13 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
 
   const advWaiting = advances.filter(a => is(a.status, /^(requested|pending|submitted)$/i));
   const billsWaiting = bills.filter(b => is(b.status, /^(pending|submitted|uploaded)$/i) && (!str(b.advanceId) || advIds.has(str(b.advanceId))));
+  const guests = unpack(read('event_attendees', ['id', 'eventId', 'registrationStatus', 'attendanceStatus', 'checkInTime', 'data']));
+  const seats = read('events', ['id', 'maxCapacity', 'expectedCapacity']);
+  const placesOf = (id: unknown) => { const row = seats.find(e => e.id === id); return num(row?.maxCapacity) || num(row?.expectedCapacity); };
+  const permits = unpack(read('event_permits', ['id', 'permitNo', 'eventId', 'eventTitle', 'permitType', 'issuingAuthority', 'approvalStatus', 'expiryDate', 'data'])).filter(p => byId.has(str(p.eventId)) && !is(p.approvalStatus, /cancel/i))
+    .map(p => ({ id: str(p.id), type: str(p.permitType) || 'Permit', event: str(byId.get(str(p.eventId))?.title), start: day(byId.get(str(p.eventId))?.startDate), end: day(byId.get(str(p.eventId))?.endDate || byId.get(str(p.eventId))?.startDate), ok: is(p.approvalStatus, /approved|granted|issued/i), status: str(p.approvalStatus) || 'Waiting' }))
+    .filter(p => !isDate(p.end) || p.end >= today).sort((a, b) => Number(a.ok) - Number(b.ok) || a.start.localeCompare(b.start));
+
   const decisions: DeptDecision[] = [
     ...waiting.map(e => ({ key: 'ev' + e.id, title: L(`Event approval · ${str(e.title)}`, `اعتماد فعالية · ${str(e.title)}`), meta: [str(e.approvalStage || e.approvalStatus), day(e.startDate)].filter(Boolean).join(' · '), date: day(e.startDate), late: day(e.startDate) < today, go: '/events/approvals', action: APPROVE, tone: 'amb' as const })),
     ...advWaiting.map(a => ({ key: 'adv' + a.id, title: L(`Cash advance · AED ${money(aed(a.amount))}`, `سلفة نقدية · ${money(aed(a.amount))} درهم`), meta: [str(byId.get(str(a.eventId))?.title), str(a.requester)].filter(Boolean).join(' · '), date: day(a.date), late: false, go: '/finance/event-finance', action: REVIEW, tone: 'amb' as const })),
@@ -83,6 +92,11 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'table', key: 'advances', title: L('Cash advances', 'السلف النقدية'), sub: L('Event advances and what was returned', 'سلف الفعاليات والمبالغ المعادة'), empty: L('No cash advances recorded.', 'لا سلف مسجلة.'), go: '/finance/event-finance',
         head: [L('Event', 'الفعالية'), L('Amount AED', 'المبلغ بالدرهم'), L('Returned AED', 'المُعاد بالدرهم'), L('Status', 'الحالة'), L('Requested by', 'مقدم الطلب')],
         rows: advances.slice(0, 6).map((a: Row) => [str(byId.get(str(a.eventId))?.title) || str(a.eventId), money(aed(a.amount)), money(aed(a.returned)), str(a.status), str(a.requester) || '—']) },
+      { kind: 'bars', key: 'registrations', max: 100, title: L('Registrations', 'التسجيلات'), sub: L('Coming events · people registered', 'الفعاليات القادمة · عدد المسجلين'), empty: L('Nobody is registered for a coming event yet.', 'لا مسجلين في فعالية قادمة بعد.'), go: '/events/registrations',
+        rows: upcomingEv.map(e => { const taken = placesTaken(guests.filter(g => g.eventId === e.id)); const room = placesOf(e.id); return { taken, room, e }; }).filter(x => x.taken > 0).slice(0, 6)
+          .map(({ taken, room, e }) => ({ label: L(str(e.title), str(e.title)), value: room ? Math.min(100, (taken / room) * 100) : 0, display: String(taken), note: room ? L(`of ${room}`, `من ${room}`) : L('No limit set', 'بلا حد') })) },
+      { kind: 'list', key: 'permits', title: L('Event permits', 'تصاريح الفعاليات'), sub: L('Coming events, missing approvals first', 'الفعاليات القادمة، غير المعتمد أولًا'), empty: L('No permits recorded for coming events.', 'لا تصاريح مسجلة لفعاليات قادمة.'), go: '/events/safety',
+        items: permits.slice(0, 5).map(p => { const soon = isDate(p.start) && daysBetween(today, p.start) <= 14; return { key: p.id, title: `${p.type} · ${p.event}`, meta: p.start, pill: p.ok ? L('Approved', 'معتمد') : L(p.status, PERMIT_AR[p.status] || p.status), tone: p.ok ? 'grn' as const : soon || is(p.status, /reject/i) ? 'red' as const : 'amb' as const }; }) },
     ],
     deadlines: upcoming([
       ...miles.map(m => ({ date: day(m.dueDate), title: str(m.title), source: L(`Milestone · ${str(byId.get(str(m.eventId))?.title)}`, `مرحلة · ${str(byId.get(str(m.eventId))?.title)}`) })),

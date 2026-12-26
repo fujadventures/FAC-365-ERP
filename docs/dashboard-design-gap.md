@@ -19,6 +19,30 @@ The **Data** column says whether the ERP already holds the records the section n
 - **Partly:** some of the records exist.
 - **No:** a new register is needed before the panel can show real figures.
 
+## Update, 26 Dec 2026: what was added
+
+The tables further down are the check of 20 Dec and are kept for reference. These figures were added since, all from records already in the ERP. A panel says so when there is nothing recorded.
+
+| Dashboard | Added |
+|---|---|
+| All | Budget snapshot, an alert bar with the department's own warnings, "Open" links that lead to the right page |
+| IT | Operational plan score and lowest operations, Systems and backups, IT requests, expired licences |
+| Finance | Customers owe us, late customer invoices |
+| Projects | Milestones, Top risks |
+| HR | New joiners, Letters and certificates asked |
+| Events | Registrations, Event permits |
+| Marketing | Leads by stage, Leads by campaign |
+| Assets | Stock count, Safety checks due |
+| Services | Inspections planned, Guide licences, Government requests open |
+| Destinations | Visitors today against safe capacity, Visitors by month |
+| Exploration | Kit readiness, Team not cleared |
+| Training | Assessment results |
+| Administration | Incoming letters open, Records due for review |
+
+Buttons on Home and on the department dashboards are shown only when the person can open the page (`src/lib/can-open.ts`). A department without a calendar page has no Calendar button.
+
+Still open: month-end close (Finance), Team on duty today, maps, marketing reach and channels, Strategy balanced scorecard, skills coverage (Training).
+
 ## Missing on every dashboard
 
 | Section | Where in the design | Data |

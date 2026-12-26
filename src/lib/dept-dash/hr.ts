@@ -29,6 +29,10 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
   const reviews = read('performance_reviews', ['id', 'empName', 'rating', 'status', 'year', 'month', 'reviewDate']);
   const reviewsFy = reviews.filter(r => num(r.year) === ctx.fiscalYear || day(r.reviewDate).startsWith(String(ctx.fiscalYear)));
 
+  const papers = read('hr_doc_requests', ['id', 'reqNo', 'empName', 'dept', 'type', 'status', 'submittedDate', 'requiredDate']).filter(p => str(p.status) && !is(p.status, /draft|completed?|closed|reject|cancel|issued|delivered|^approved$/i))
+    .sort((a, b) => day(a.submittedDate).localeCompare(day(b.submittedDate)));
+  const joiners = emps.filter(e => isDate(day(e.joinDate)) && daysBetween(day(e.joinDate), today) < 90).sort((a, b) => day(b.joinDate).localeCompare(day(a.joinDate)));
+
   const decisions: DeptDecision[] = [
     ...leaveWaiting.map(l => ({ key: 'lv' + l.id, title: L(`${str(l.type) || 'Leave'} · ${num(l.days) || '—'} days`, `${LEAVE_AR[str(l.type)] || str(l.type) || 'إجازة'} · ${num(l.days) || '—'} يوم`), meta: [str(l.empName), str(l.dept), is(l.status, /manager approved/i) ? 'HR review' : 'Manager'].filter(Boolean).join(' · '), date: day(l.appliedDate || l.submittedDate), late: isDate(start(l)) && start(l) < today, go: '/hr/leave', action: APPROVE, tone: 'amb' as const })),
     ...svcWaiting.map(s => ({ key: 'sv' + s.id, title: L(`HR service · ${str(s.type)}`, `خدمة موارد بشرية · ${str(s.type)}`), meta: [str(s.empName), str(s.dept), `${ageDays(str(s.submittedDate), today)} d`].filter(Boolean).join(' · '), date: day(s.submittedDate), late: ageDays(str(s.submittedDate), today) > 5, go: '/hr/requests', action: REVIEW, tone: 'gry' as const })),
@@ -66,8 +70,13 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
         items: leave.slice().sort((a, b) => day(b.appliedDate || b.submittedDate).localeCompare(day(a.appliedDate || a.submittedDate))).slice(0, 5).map(l => ({ key: str(l.id), title: `${str(l.empName)} · ${str(l.type)}`, meta: [str(l.dept), `${num(l.days)} d`].filter(Boolean).join(' · '), pill: L(str(l.status), ST_AR[str(l.status)] || str(l.status)), tone: is(l.status, /approved|reviewed/i) ? 'grn' as const : is(l.status, /reject/i) ? 'red' as const : 'amb' as const })) },
       { kind: 'list', key: 'jobs', title: L('Open vacancies', 'الشواغر المفتوحة'), sub: L('Job postings accepting applications', 'إعلانات تستقبل الطلبات'), empty: L('No open job postings.', 'لا إعلانات وظيفية مفتوحة.'), go: '/hr/recruitment',
         items: jobs.slice(0, 5).map(j => ({ key: str(j.id), title: str(j.title), meta: [str(j.dept || j.department), day(j.closingDate) ? `closes ${day(j.closingDate)}` : ''].filter(Boolean).join(' · '), pill: L(`${num(j.openings) || 1} open`, `${num(j.openings) || 1} شاغر`), tone: 'blu' as const })) },
+      { kind: 'list', key: 'joiners', title: L('New joiners', 'الموظفون الجدد'), sub: L('Joined in the last 90 days, or starting soon', 'انضموا خلال 90 يومًا أو سيبدؤون قريبًا'), empty: L('Nobody joined in the last 90 days.', 'لم ينضم أحد خلال 90 يومًا.'), go: '/hr/onboarding',
+        items: joiners.slice(0, 5).map(e => ({ key: str(e.id), title: str(e.name), meta: str(e.dept), pill: L(day(e.joinDate), day(e.joinDate)), tone: day(e.joinDate) > today ? 'amb' as const : 'blu' as const })) },
+      { kind: 'list', key: 'papers', title: L('Letters and certificates asked', 'طلبات الخطابات والشهادات'), sub: L('Not finished yet, oldest first', 'لم تكتمل بعد، الأقدم أولًا'), empty: L('No open document requests.', 'لا طلبات وثائق مفتوحة.'), go: '/hr/requests',
+        items: papers.slice(0, 5).map(p => { const late = isDate(day(p.requiredDate)) && day(p.requiredDate) < today; return { key: str(p.id), title: `${str(p.empName)} · ${str(p.type)}`, meta: [str(p.reqNo), day(p.submittedDate)].filter(Boolean).join(' · '), pill: late ? L('Late', 'متأخر') : L(str(p.status), ST_AR[str(p.status)] || str(p.status)), tone: late ? 'red' as const : 'amb' as const }; }) },
     ],
     deadlines: upcoming([
+      ...papers.map(p => ({ date: day(p.requiredDate), title: `${str(p.empName)} · ${str(p.type)}`, source: L('Document request due', 'موعد طلب وثيقة') })),
       ...docs.map(d => ({ date: day(d.expiryDate), title: `${str(d.employeeName || d.empId)} · ${str(d.name || d.category)}`, source: L('Document expires', 'انتهاء وثيقة') })),
       ...jobs.map(j => ({ date: day(j.closingDate), title: str(j.title), source: L('Job posting closes', 'إغلاق إعلان وظيفي') })),
       ...emps.map(e => ({ date: day(e.probationEnd), title: str(e.name), source: L('Probation ends', 'انتهاء فترة التجربة') })),

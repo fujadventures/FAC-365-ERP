@@ -1,4 +1,4 @@
-import { feedbackStage, kindOf, permitActive, permitOpen, permitRef, permitStage, permitTitle, type Rec } from '@/lib/services-rules';
+import { feedbackStage, guideStage, kindOf, permitActive, permitOpen, permitRef, permitStage, permitTitle, type Rec } from '@/lib/services-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   str, num, day, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW,
@@ -18,6 +18,10 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
   const revenue = permits.filter(p => day(p.paymentDate || p.issuedDate).startsWith(String(fiscalYear))).reduce((s, p) => s + num(p.revenue), 0);
   const complaints = open(read('service_complaints', ['id', 'status', 'category', 'data'])).filter(c => kindOf(c) === 'Complaint' && feedbackStage(c, today) !== 'Closed');
   const events = permits.filter(p => p.type === 'Event on site');
+
+  const visits = open(read('services_records', ['id', 'kind', 'data']).filter(r => r.kind === 'inspection')).filter(v => !v.doneAt && !/cancel/i.test(str(v.status))).sort((a, b) => day(a.date).localeCompare(day(b.date)));
+  const guides = open(read('service_guides', ['id', 'name', 'status', 'expiryDate', 'data'])).filter(g => ['Licensed', 'Renewal due', 'Suspended'].includes(guideStage(g, today))).sort((a, b) => (day(a.expiryDate) || '9999').localeCompare(day(b.expiryDate) || '9999'));
+  const letters = open(read('service_gov_requests', ['id', 'entity', 'requestType', 'status', 'submittedDate', 'data'])).filter(g => !/answered|closed|completed|reject|cancel|sent/i.test(str(g.status)));
 
   const decisions: DeptDecision[] = review.map(p => ({ key: 'pm' + p.id, title: L(`${permitTitle(p)} · ${str(p.company)}`, `${permitTitle(p)} · ${str(p.company)}`), meta: `${ageDays(str(p.submittedDate), today)} d`, date: day(p.submittedDate), late: ageDays(str(p.submittedDate), today) > 5, go: '/services/permits', action: REVIEW, tone: 'amb' as const }));
   return {
@@ -44,8 +48,16 @@ export function buildServices(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'table', key: 'latest', title: L('Latest applications', 'أحدث الطلبات'), sub: L('Newest first', 'الأحدث أولًا'), empty: L('No permit applications recorded yet.', 'لا طلبات تصاريح مسجلة بعد.'), go: '/services/permits',
         head: [L('Date', 'التاريخ'), L('Company', 'الشركة'), L('Type', 'النوع'), L('Status', 'الحالة')],
         rows: permits.slice().sort((a, b) => day(b.submittedDate).localeCompare(day(a.submittedDate))).slice(0, 6).map(p => [day(p.submittedDate) || '—', str(p.company), permitTitle(p), permitStage(p, today)]) },
+      { kind: 'list', key: 'visits', title: L('Inspections planned', 'عمليات التفتيش المخططة'), sub: L('Not done yet, earliest first', 'لم تُنفذ بعد، الأقرب أولًا'), empty: L('No inspection is planned.', 'لا تفتيش مخطط.'), go: '/services/inspections',
+        items: visits.slice(0, 5).map(v => ({ key: str(v.id), title: str(v.holder) || str(v.site), meta: [str(v.checklist), str(v.site)].filter(Boolean).join(' · '), pill: L(day(v.date) || '—', day(v.date) || '—'), tone: isDate(day(v.date)) && day(v.date) < today ? 'red' as const : 'amb' as const })) },
+      { kind: 'list', key: 'guides', title: L('Guide licences', 'رخص المرشدين'), sub: L('Earliest expiry first', 'الأقرب انتهاءً أولًا'), empty: L('No licensed guide yet.', 'لا مرشد مرخّص بعد.'), go: '/services/guides',
+        items: guides.slice(0, 5).map(g => { const at = guideStage(g, today); return { key: str(g.id), title: str(g.name), meta: day(g.expiryDate), pill: at === 'Licensed' ? L('Licensed', 'مرخّص') : at === 'Suspended' ? L('Suspended', 'موقوف') : L('Renewal due', 'يحتاج تجديدًا'), tone: at === 'Licensed' ? 'grn' as const : at === 'Suspended' ? 'red' as const : 'amb' as const }; }) },
+      { kind: 'list', key: 'gov', title: L('Government requests open', 'طلبات حكومية مفتوحة'), sub: L('Waiting for our answer, oldest first', 'بانتظار ردنا، الأقدم أولًا'), empty: L('Every government request is answered.', 'تم الرد على كل الطلبات الحكومية.'), go: '/services/government',
+        items: letters.sort((a, b) => day(a.submittedDate).localeCompare(day(b.submittedDate))).slice(0, 5).map(g => ({ key: str(g.id), title: str(g.entity), meta: [str(g.requestType), day(g.submittedDate)].filter(Boolean).join(' · '), pill: L(str(g.status) || 'New', str(g.status) || 'جديد'), tone: ageDays(str(g.submittedDate), today) > 5 ? 'red' as const : 'amb' as const })) },
     ],
     deadlines: upcoming([
+      ...visits.map(v => ({ date: day(v.date), title: str(v.holder) || str(v.site), source: L('Inspection planned', 'تفتيش مخطط') })),
+      ...guides.map(g => ({ date: day(g.expiryDate), title: str(g.name), source: L('Guide licence expires', 'انتهاء رخصة مرشد') })),
       ...issued.map(p => ({ date: day(p.expiryDate), title: str(p.company), source: L('Permit expires', 'انتهاء تصريح') })),
       ...events.filter(p => p.status !== 'Rejected').map(p => ({ date: day(p.startDate), title: str(p.subject) || str(p.company), source: L('Permitted event day', 'يوم فعالية مصرّح بها') })),
     ], today),

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { navigateTo } from '@/lib/erp-routes';
+import { CALENDARS, canOpen } from '@/lib/can-open';
 import { money, type DeptData, type DeptPanel, type L } from '@/lib/dept-dash/core';
+import { keepNames } from '@/i18n/sentence-case';
 import { reqGroup, isOverdue, lastTouch, holderOf, catName } from './requestModel';
 
 /**
@@ -74,6 +76,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
   const me = currentUser?.username || '';
   const myName = currentUser?.name || '';
+  useMemo(() => keepNames([myName]), [myName]); // a person's name keeps its capitals in headings
 
   const [now, setNow] = useState(() => new Date());
   const [data, setData] = useState<DeptData | null>(null);
@@ -153,14 +156,15 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const flow = (data?.panels || []).filter(p => p.kind !== 'table');
   const tables = (data?.panels || []).filter(p => p.kind === 'table');
   const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />);
-  cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} />);
-  if (data?.budget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} />);
+  cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} calendarGo={CALENDARS[dept]} />);
+  if (data?.budget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} canOpenBudget={canOpen(currentUser, data.budget.go, dept)} />);
   // Rows of three; a lone last card would leave a wide empty row, so the last four split 2 + 2.
   const rows: React.ReactNode[][] = [];
   const cut = cards.length % 3 === 1 && cards.length >= 4 ? cards.length - 4 : cards.length;
   for (let i = 0; i < cut; i += 3) rows.push(cards.slice(i, i + 3));
   if (cut < cards.length) rows.push(cards.slice(cut, cut + 2), cards.slice(cut + 2));
 
+  const either = (x: string | L) => typeof x === 'string' ? x : tl(x);
   const exportCsv = () => {
     if (!data) return;
     const q = (c: unknown) => `"${String(c ?? '').replace(/"/g, '""')}"`;
@@ -171,7 +175,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       if (p.kind === 'table') { lines.push(p.head.map(h => q(tl(h))).join(',')); for (const r of p.rows) lines.push(r.map(q).join(',')); }
       if (p.kind === 'bars') for (const r of p.rows) lines.push([tl(r.label), r.display, tl(r.note)].map(q).join(','));
       if (p.kind === 'cols') for (const c of p.cols) lines.push([tl(c.label), c.a, c.b ?? ''].map(q).join(','));
-      if (p.kind === 'list') for (const it of p.items) lines.push([it.title, it.meta, tl(it.pill)].map(q).join(','));
+      if (p.kind === 'list') for (const it of p.items) lines.push([either(it.title), either(it.meta), tl(it.pill)].map(q).join(','));
     }
     const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${dept}-dashboard-${now.toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
@@ -241,7 +245,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
         </div>
 
         <article className="h-card" id={`dd-${dept}-dec`}>
-          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span><button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button></header>
+          <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span>{canOpen(currentUser, approvalsGo, dept) && <button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
           {nDec === 0 ? (!data ? <p className="h-mute">{t('Loading…', 'جارٍ التحميل…')}</p> : (
             <div className="h-clear">
               <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing is waiting for a decision in this department.', 'لا يوجد ما ينتظر قرارًا في هذه الإدارة.')}</em></div></div>
@@ -275,6 +279,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
 }
 
 function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) => void }) {
+  const either = (x: string | L) => typeof x === 'string' ? x : ar ? x.ar : x.en;
   const tl = (x: L | null | undefined) => (x ? (ar ? x.ar : x.en) : '');
   const t = (en: string, a: string) => (ar ? a : en);
   const head = (
@@ -282,7 +287,7 @@ function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) 
   );
   let body: React.ReactNode = null;
   if (p.kind === 'bars') {
-    const rowsOf = (rows: typeof p.rows) => { const max = Math.max(1, ...rows.map(r => r.value)); return rows.map(r => (
+    const rowsOf = (rows: typeof p.rows) => { const max = p.max || Math.max(1, ...rows.map(r => r.value)); return rows.map(r => (
       <div key={r.label.en} className="h-brow h-brow4"><span title={tl(r.label)}>{tl(r.label)}</span><span className="h-track"><i style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, ...(r.tone === 'red' ? { background: 'var(--crit)' } : {}) }} /></span><b>{r.display}</b><em className="h-mute">{tl(r.note)}</em></div>
     )); };
     body = p.rows.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (<>{rowsOf(p.rows)}{p.extra && p.extra.rows.length > 0 && <><h2 className="h-h2 h-mt">{tl(p.extra.title)}</h2>{rowsOf(p.extra.rows)}</>}</>);
@@ -304,7 +309,7 @@ function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) 
   } else if (p.kind === 'list') {
     body = p.items.length === 0 ? <p className="h-mute">{tl(p.empty)}</p> : (
       <ul className="h-dl">{p.items.slice(0, 5).map(it => (
-        <li key={it.key}><span className={`h-dot h-d-${it.tone === 'red' ? 'red' : it.tone === 'amb' ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{it.title}</b><em>{it.meta}</em></div>{it.pill && <span className={`h-pill h-${it.tone === 'red' ? 'redp' : it.tone === 'grn' ? 'ok' : it.tone === 'blu' ? 'blu' : it.tone === 'amb' ? 'amb' : 'gry'}`}>{tl(it.pill)}</span>}</li>
+        <li key={it.key}><span className={`h-dot h-d-${it.tone === 'red' ? 'red' : it.tone === 'amb' ? 'amb' : 'gry'}`} aria-hidden="true" /><div><b>{either(it.title)}</b><em>{either(it.meta)}</em></div>{it.pill && <span className={`h-pill h-${it.tone === 'red' ? 'redp' : it.tone === 'grn' ? 'ok' : it.tone === 'blu' ? 'blu' : it.tone === 'amb' ? 'amb' : 'gry'}`}>{tl(it.pill)}</span>}</li>
       ))}</ul>
     );
   } else if (p.kind === 'table') {
@@ -318,7 +323,7 @@ function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) 
   return <article className="h-card" data-panel={p.key}>{head}{body}{p.note && <p className="h-def">{tl(p.note)}</p>}</article>;
 }
 
-function DeadlinesCard({ deadlines, now, ar, go }: { deadlines: DeptData['deadlines']; now: Date; ar: boolean; go: (to: string) => void }) {
+function DeadlinesCard({ deadlines, now, ar, go, calendarGo }: { deadlines: DeptData['deadlines']; now: Date; ar: boolean; go: (to: string) => void; calendarGo?: string }) {
   const t = (en: string, a: string) => (ar ? a : en);
   const marks = new Map<string, number>();
   for (const d of deadlines) marks.set(d.date, (marks.get(d.date) || 0) + 1);
@@ -326,7 +331,7 @@ function DeadlinesCard({ deadlines, now, ar, go }: { deadlines: DeptData['deadli
   const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + i); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return { d, iso, n: marks.get(iso) || 0, today: d.toDateString() === now.toDateString() }; });
   return (
     <article className="h-card">
-      <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 30 days · calendar for 3 weeks', 'الأيام الـ30 القادمة · تقويم 3 أسابيع')}</p></div><button type="button" className="h-link" onClick={() => go('calendar')}>{t('Calendar', 'التقويم')}</button></header>
+      <header className="h-ch"><div><h2>{t('Upcoming deadlines', 'المواعيد القادمة')}</h2><p>{t('Next 30 days · calendar for 3 weeks', 'الأيام الـ30 القادمة · تقويم 3 أسابيع')}</p></div>{calendarGo && <button type="button" className="h-link" onClick={() => go(calendarGo)}>{t('Calendar', 'التقويم')}</button>}</header>
       <div className="h-cal">
         {(ar ? ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']).map(d => <span key={d} className="h-cw">{d}</span>)}
         {days.map(c => <span key={c.iso} className={`h-cd ${c.today ? 'h-ctoday' : ''} ${c.n ? (c.n > 1 ? 'h-chot' : 'h-cone') : ''}`}>{c.d.getDate()}{c.n > 0 && <em>{c.n}</em>}</span>)}
@@ -340,7 +345,7 @@ function DeadlinesCard({ deadlines, now, ar, go }: { deadlines: DeptData['deadli
   );
 }
 
-function BudgetCard({ b, ar, go }: { b: NonNullable<DeptData['budget']>; ar: boolean; go: (to: string) => void }) {
+function BudgetCard({ b, ar, go, canOpenBudget }: { b: NonNullable<DeptData['budget']>; ar: boolean; go: (to: string) => void; canOpenBudget: boolean }) {
   const t = (en: string, a: string) => (ar ? a : en);
   const aed = (n: number) => `${t('AED', 'د.إ')} ${n < 0 ? '−' : ''}${money(Math.abs(n))}`;
   const pill = b.status === 'over' ? <span className="h-pill h-redp">{t('Over budget', 'تجاوز الميزانية')}</span>
@@ -353,7 +358,7 @@ function BudgetCard({ b, ar, go }: { b: NonNullable<DeptData['budget']>; ar: boo
     return (
       <article className="h-card" data-panel="budget-snapshot">{head}
         <p className="h-mute">{t('No approved budget line for this fiscal year yet. Figures appear here once Finance approves the budget.', 'لا يوجد بند ميزانية معتمد لهذه السنة المالية بعد. تظهر الأرقام هنا بعد اعتماد المالية للميزانية.')}</p>
-        <div className="h-bs-ft"><span /><button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button></div>
+        <div className="h-bs-ft"><span />{canOpenBudget && <button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button>}</div>
       </article>
     );
   }
@@ -376,7 +381,7 @@ function BudgetCard({ b, ar, go }: { b: NonNullable<DeptData['budget']>; ar: boo
       ))}</ul>}
       <div className="h-bs-ft">
         <span>{t(`${b.lines} approved budget ${b.lines === 1 ? 'line' : 'lines'}`, `${b.lines} بند ميزانية معتمد`)}</span>
-        <button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button>
+        {canOpenBudget && <button type="button" className="h-link" onClick={() => go(b.go)}>{t('Open budget', 'افتح الميزانية')}</button>}
       </div>
     </article>
   );
