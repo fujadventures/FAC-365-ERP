@@ -64,6 +64,14 @@ export function bidiRuns(line: string): { text: string; rtl: boolean }[] {
   if (last < line.length) runs.push({ text: line.slice(last), rtl: true });
   return runs.filter(r => r.text.length);
 }
+/**
+ * An Arabic run in three parts, in reading order. jsPDF puts the spaces and dots
+ * at the ends of a run on the wrong side, so they are drawn on their own.
+ */
+export function rtlParts(text: string): string[] {
+  const m = /^([\s·•—–\-:،,.|/]*)([\s\S]*?)([\s·•—–\-:،,.|/]*)$/.exec(text)!;
+  return [[...m[1]].reverse().join(''), m[2], [...m[3]].reverse().join('')].filter(Boolean);
+}
 /** A line whose first strong letter is Arabic reads right to left. */
 export const startsRtl = (line: string) => {
   const m = /[A-Za-zÀ-ɏ]|[؀-ۿﭐ-﷿ﹰ-﻿]/.exec(line);
@@ -91,6 +99,10 @@ export async function exportToPdf(options: {
   summary?: PdfMeta[];
   notes?: string[];
   signatures?: string[];
+  /** More tables after the first one, each under its own heading. */
+  sections?: { title: string; subtitle?: string; columns: PdfColumn[]; rows: Record<string, unknown>[] }[];
+  /** Heading of the first table; with it, the "Exported records" card is left out. */
+  tableTitle?: string;
   orientation?: 'portrait' | 'landscape';
   generatedBy?: string;
   section?: string;
@@ -104,11 +116,12 @@ export async function exportToPdf(options: {
   const { title, subtitle, rows, totals, meta, summary, notes, signatures } = options;
   const arabic = options.language === 'ar';
   /* Arabic reports read right to left: first column on the right, text right-aligned. */
-  const columns = arabic ? [...options.columns].reverse().map(c => ({ ...c, align: c.align === 'left' || !c.align ? 'right' as const : c.align })) : options.columns;
+  const ordered = (list: PdfColumn[]) => arabic ? [...list].reverse().map(c => ({ ...c, align: c.align === 'left' || !c.align ? 'right' as const : c.align })) : list;
+  let columns = ordered(options.columns);
   const dashboardTitle = arabic ? 'ملخص التقرير' : 'Summary';
   const recordLabel = arabic ? 'السجلات المصدرة' : 'Exported records';
   const cards = [
-    { label: recordLabel, value: rows.length.toLocaleString('en-AE') },
+    ...(options.tableTitle ? [] : [{ label: recordLabel, value: rows.length.toLocaleString('en-AE') }]),
     ...(summary ?? []),
   ];
   const statusColumn = columns.find(column => /^(status|الحالة)$/i.test(column.header.trim()));
@@ -192,16 +205,21 @@ export async function exportToPdf(options: {
     /* Arabic text in a left-aligned cell reads from the right edge of that cell. */
     if (align === 'left' && startsRtl(line)) align = 'right';
     /* Mixed Arabic / Latin: place each run in reading order ourselves; jsPDF shapes each Arabic run. */
+    const drawRun = (r: { text: string; rtl: boolean }, at: number, wide: number) => {
+      if (!r.rtl) { doc.text(r.text, at, yPos); return; }
+      let edge = at + wide;
+      for (const part of rtlParts(r.text)) { edge -= doc.getTextWidth(part); if (part.trim()) doc.text(part, edge, yPos); }
+    };
     const runs = bidiRuns(line);
     const widthsOf = runs.map(r => doc.getTextWidth(r.text));
     const total = widthsOf.reduce((a, b) => a + b, 0);
     const left = align === 'right' ? x + width - total : align === 'center' ? x + (width - total) / 2 : x;
     if (startsRtl(line)) {
       let cursor = left + total;
-      runs.forEach((r, i) => { cursor -= widthsOf[i]; doc.text(r.text, cursor, yPos); });
+      runs.forEach((r, i) => { cursor -= widthsOf[i]; drawRun(r, cursor, widthsOf[i]); });
     } else {
       let cursor = left;
-      runs.forEach((r, i) => { doc.text(r.text, cursor, yPos); cursor += widthsOf[i]; });
+      runs.forEach((r, i) => { drawRun(r, cursor, widthsOf[i]); cursor += widthsOf[i]; });
     }
   };
 
@@ -212,13 +230,15 @@ export async function exportToPdf(options: {
     doc.rect(0, 0, pageWidth, height, 'F');
     let textX = margin;
     if (logo && !compact) { try { doc.addImage(logo, 'PNG', margin, 7, 87, 38); textX = margin + 100; } catch { /* logo optional */ } }
+    // On an upright page the name must stop before the reference on the other side.
+    const nameWidth = Math.min(300, pageWidth - margin - 180 - textX);
     font('bold');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(compact ? 11 : 13);
-    write(arabic ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre', textX, compact ? 19 : 25, 300, 'left', COLORS.white);
+    write(arabic ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre', textX, compact ? 14 : 25, nameWidth, 'left', COLORS.white);
     font('normal');
     doc.setFontSize(compact ? 7 : 8);
-    write(compact ? title : (arabic ? 'نظام تخطيط الموارد · ' : 'Enterprise Resource Planning · ') + (options.section || 'Finance'), textX, compact ? 26 : 39, 320, 'left', [216, 232, 238]);
+    write(compact ? title : (arabic ? 'نظام تخطيط الموارد · ' : 'Enterprise Resource Planning · ') + (options.section || 'Finance'), textX, compact ? 24 : 39, compact ? 320 : nameWidth, 'left', [216, 232, 238]);
     if (!compact) {
       write((arabic ? 'المرجع ' : 'Reference ') + reference, pageWidth - margin - 260, 18, 260, 'right', [216, 232, 238]);
       write((arabic ? 'تاريخ الإنشاء ' : 'Generated ') + generated, pageWidth - margin - 260, 30, 260, 'right', [216, 232, 238]);
@@ -280,7 +300,7 @@ export async function exportToPdf(options: {
     const boxWidth = (contentWidth - gap * (group.length - 1)) / group.length;
     ensureDashboardSpace(48);
     group.forEach((item, index) => {
-      const x = margin + index * (boxWidth + gap);
+      const x = margin + (arabic ? group.length - 1 - index : index) * (boxWidth + gap);
       const textWidth = boxWidth - 16;
       doc.setFillColor(...COLORS.sand);
       doc.setDrawColor(...COLORS.sandDark);
@@ -290,7 +310,7 @@ export async function exportToPdf(options: {
       write(split(item.label, textWidth)[0], x + 8, y + 13, textWidth, 'left', COLORS.muted);
       doc.setFontSize(11);
       const valueLines = split(item.value || '—', textWidth).slice(0, 2);
-      valueLines.forEach((line, i) => write(line, x + 8, y + 25 + i * 10, textWidth, 'left'));
+      valueLines.forEach((line, i) => write(line, x + 8, y + 25 + i * 10, textWidth, arabic ? 'right' : 'left'));
     });
     y += 46;
   }
@@ -320,9 +340,8 @@ export async function exportToPdf(options: {
   }
 
   /* ── Table geometry ────────────────────────────────────────────────── */
-  const widths = columns.map(c => c.width || 10);
-  const sumW = widths.reduce((a, b) => a + b, 0) || 1;
-  const scaledWidths = widths.map(w => (w / sumW) * contentWidth);
+  const scale = (list: PdfColumn[]) => { const sum = list.reduce((a, c) => a + (c.width || 10), 0) || 1; return list.map(c => ((c.width || 10) / sum) * contentWidth); };
+  let scaledWidths = scale(columns);
   const headerHeight = 18;
   const lineHeight = 10;
   const cellPad = 4;
@@ -351,10 +370,25 @@ export async function exportToPdf(options: {
     drawTableHeader();
   };
 
-  ensureDashboardSpace(headerHeight + 24);
+  const heading = (name: string, sub?: string) => {
+    ensureDashboardSpace(headerHeight + 60);
+    y += 8;
+    font('bold');
+    doc.setFontSize(12);
+    write(name, margin, y, contentWidth, arabic ? 'right' : 'left', COLORS.ocean);
+    y += 5;
+    if (sub) {
+      font('normal');
+      doc.setFontSize(8);
+      write(split(sub, contentWidth)[0], margin, y + 7, contentWidth, arabic ? 'right' : 'left', COLORS.muted);
+      y += 11;
+    }
+    y += 5;
+  };
+  if (options.tableTitle) heading(options.tableTitle); else ensureDashboardSpace(headerHeight + 24);
   drawTableHeader();
 
-  rows.forEach((row, index) => {
+  const drawRow = (row: Record<string, unknown>, index: number) => {
     const cells = columns.map((column, i) => {
       const raw = String(row[column.key] ?? '');
       return raw ? split(raw, scaledWidths[i] - cellPad * 2) : [''];
@@ -380,7 +414,8 @@ export async function exportToPdf(options: {
     doc.setDrawColor(COLORS.sandDark[0], COLORS.sandDark[1], COLORS.sandDark[2]);
     doc.setLineWidth(0.4);
     doc.line(margin, y, pageWidth - margin, y);
-  });
+  };
+  rows.forEach(drawRow);
 
   if (!rows.length) {
     font('italic');
@@ -407,9 +442,20 @@ export async function exportToPdf(options: {
     y += 26;
   }
 
+  for (const part of options.sections ?? []) {
+    columns = ordered(part.columns);
+    scaledWidths = scale(columns);
+    y += 12;
+    heading(part.title, part.subtitle);
+    drawTableHeader();
+    part.rows.forEach(drawRow);
+  }
+  if (options.sections?.length) y += 16;
+  const room = options.sections?.length ? ensureDashboardSpace : ensure;
+
   /* ── Notes ─────────────────────────────────────────────────────────── */
   if (notes?.length) {
-    ensure(30);
+    room(30);
     font('bold');
     doc.setFontSize(7.4);
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
@@ -420,7 +466,7 @@ export async function exportToPdf(options: {
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
     for (const note of notes) {
       const lines = split('• ' + note, contentWidth) as string[];
-      ensure(lines.length * 10 + 4);
+      room(lines.length * 10 + 4);
       lines.forEach((line, i) => write(line, margin, y + i * 10, contentWidth, arabic ? 'right' : 'left', COLORS.muted));
       y += lines.length * 10 + 2;
     }
@@ -458,7 +504,8 @@ export async function exportToPdf(options: {
     doc.setTextColor(COLORS.muted[0], COLORS.muted[1], COLORS.muted[2]);
     write(`${classification} — ${arabic ? 'مركز الفجيرة للمغامرات' : 'Fujairah Adventures Centre'} · ${reference}`, margin, pageHeight - 18, contentWidth / 2, 'left', COLORS.muted);
     write(arabic ? `صفحة ${i} من ${pageCount}` : `Page ${i} of ${pageCount}`, pageWidth - margin - 120, pageHeight - 18, 120, 'right', COLORS.muted);
-    write((arabic ? 'المصدر: ' : 'Source: ') + (options.section || 'Finance'), pageWidth / 2 - 100, pageHeight - 18, 200, 'center', COLORS.muted);
+    // An upright page has no room for the source here; its header names it already.
+    if (pageWidth > pageHeight) write((arabic ? 'المصدر: ' : 'Source: ') + (options.section || 'Finance'), pageWidth / 2 - 100, pageHeight - 18, 200, 'center', COLORS.muted);
   }
 
   doc.save(options.filename || `${title.replace(/\s+/g, '-').toLowerCase()}.pdf`);

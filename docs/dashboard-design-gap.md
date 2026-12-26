@@ -43,6 +43,21 @@ Buttons on Home and on the department dashboards are shown only when the person 
 
 Still open: month-end close (Finance), Team on duty today, maps, marketing reach and channels, Strategy balanced scorecard, skills coverage (Training).
 
+## Update, 27 Dec 2026: period, comparison and report (all 13 dashboards)
+
+- **Month / Quarter / Year** with a list of recent periods (`src/lib/dept-dash/period.ts`; `GET /api/dashboard/dept/<id>?period=2026-11 | 2026-Q4 | 2026`; anything else or a future period answers 400). Without a choice the running month is shown. Charts by month follow the period.
+- **Comparison and small trend** on a card, by two rules only:
+  - *flow* (what happened in the period): tickets resolved, permits issued, permit revenue, fines, letters, meetings, events. A running period is compared with the same days of the period before.
+  - *level* (open at the end of the period): open tickets, permit applications, complaints, asset work orders, destination and exploration incidents. Only when every closed record has a closing date; otherwise no comparison is shown.
+  - The IT plan score uses the monthly results of the plan.
+  - Every other card is known for today only. In a past period it carries the mark "Today". HR, Finance, Projects, Marketing, Training and Strategy have no comparison yet, because their records do not keep the past position.
+- **Bar** under a figure that is part of a whole or spent of approved; red when a budget is passed.
+- Every card opens its page (when the person may open it).
+- **Monthly / Quarterly / Yearly report**: one click, PDF in the language on screen (`src/lib/dept-dash/report.ts`). No signatures.
+- Panels without records are gathered in "Nothing to show yet" at the end.
+- Fines and permit revenue now count the period on screen, not the fiscal year.
+- `src/lib/pdf-export.ts`: several tables in one report; in Arabic the spaces beside numbers are kept and the header no longer overlaps on an upright page.
+
 ## Missing on every dashboard
 
 | Section | Where in the design | Data |

@@ -1,7 +1,8 @@
 import {
   L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, sortDecisions, REVIEW, unpack,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, upcoming, sortDecisions, REVIEW, unpack,
 } from './core';
+import { enrich, monthly } from './period';
 import { GM, goalStage, initiativeStage, type KpiFace, measure, OWNER, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
 
 export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
@@ -42,7 +43,7 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
     dept: 'strategy', today, fiscalYear: ctx.fiscalYear,
     title: L('Strategy and Performance', 'الاستراتيجية والأداء'),
     subtitle: L('Strategic goals, initiatives and performance indicators', 'الأهداف الاستراتيجية والمبادرات ومؤشرات الأداء'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'goals', label: L('Strategic goals', 'الأهداف الاستراتيجية'), value: goals.filter(g => g.level === 'Strategic').length, meta: L('Approved and in force', 'الأهداف المسجلة'), color: '#005172' },
       { key: 'inits', label: L('Initiatives', 'المبادرات'), value: inits.length, meta: L(`${goals.length} goals`, `${goals.length} أهداف`), color: '#4B471A' },
       { key: 'on', label: L('On track', 'على المسار'), value: on.length, meta: L(`${pctLabel(on.length, inits.length)} of initiatives`, `${pctLabel(on.length, inits.length)} من المبادرات`), color: '#2F6B3A' },
@@ -50,7 +51,15 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
       { key: 'behind', label: L('Behind', 'متأخرة'), value: behind.length, meta: L('Goals and initiatives', 'أهداف ومبادرات'), color: '#8E2A22', tone: behind.length ? 'red' : undefined },
       { key: 'updated', label: L('KPIs updated', 'مؤشرات محدّثة'), value: updated.length, meta: L(`of ${kpis.length} indicators`, `من ${kpis.length} مؤشرًا`), color: '#5A5750' },
       { key: 'perf', label: L('Average achievement', 'متوسط الإنجاز'), value: avg === null ? null : `${Math.round(avg)}%`, meta: L('Across updated indicators', 'للمؤشرات المحدّثة'), color: '#A85622' },
-    ],
+    ], {
+      goals: { go: '/strategy/goals' },
+      inits: { go: '/strategy/initiatives' },
+      on: { go: '/strategy/initiatives', of: { part: on.length, whole: inits.length } },
+      risk: { go: '/strategy/risks' },
+      behind: { go: '/strategy/initiatives' },
+      updated: { go: '/strategy/kpis-enter-readings', of: { part: updated.length, whole: kpis.length } },
+      perf: { go: '/strategy/kpis-strategic', of: { part: avg ?? 0, whole: avg === null ? 0 : 100 } },
+    }),
     alert: behind.length ? L(`${behind.length} ${behind.length === 1 ? 'goal or initiative is' : 'goals and initiatives are'} behind plan`, `${behind.length} من الأهداف والمبادرات متأخرة عن الخطة`) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -98,7 +107,7 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'training', today, fiscalYear,
     title: L('Technical Training', 'التدريب الفني'),
     subtitle: L('Courses, sessions, trainees and certificates', 'الدورات والجلسات والمتدربون والشهادات'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'courses', label: L('Courses', 'الدورات'), value: activeCourses.length, meta: L(`${courses.length} courses on record`, `${courses.length} دورة مسجلة`), color: '#005172' },
       { key: 'batches', label: L('Sessions running', 'جلسات جارية'), value: running.length, meta: L(`${batches.length} ${batches.length === 1 ? 'session' : 'sessions'} in total`, `${batches.length} جلسة إجمالًا`), color: '#4B471A' },
       { key: 'students', label: L('Trainees', 'المتدربون'), value: trainees.size, meta: L(`${enr.length} enrolments`, `${enr.length} تسجيلًا`), color: '#A85622' },
@@ -106,7 +115,15 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'certs', label: L('Certificates expiring', 'شهادات قاربت الانتهاء'), value: expiring.length, meta: L('Within the next 60 days', 'خلال 60 يومًا'), color: '#8E2A22' },
       { key: 'sessions', label: L('Sessions this week', 'جلسات هذا الأسبوع'), value: week.length, meta: L('Starting in the next 7 days', 'تبدأ خلال 7 أيام'), color: '#9A6B0F' },
       { key: 'budget', label: L('Training budget used', 'ميزانية التدريب المستخدمة'), value: planned ? pctLabel(actual, planned) : null, meta: planned ? L(`AED ${money(actual)} of ${money(planned)}`, `${money(actual)} من ${money(planned)} درهم`) : L('No training budget set', 'لا ميزانية تدريب محددة'), color: '#5A5750' },
-    ],
+    ], {
+      courses: { go: '/training/courses' },
+      batches: { go: '/training/batches' },
+      students: { go: '/training/students' },
+      completion: { go: '/training/enrollments', of: { part: completed.length, whole: enr.length } },
+      certs: { go: '/training/certificates' },
+      sessions: { go: '/training/batches' },
+      budget: { go: 'training-budget', of: { part: actual, whole: planned, limit: true } },
+    }),
     alert: expiring.length ? L(`${expiring.length} ${expiring.length === 1 ? 'certificate expires' : 'certificates expire'} within 60 days`, `${expiring.length} شهادة تنتهي خلال 60 يومًا`) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -115,7 +132,7 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
         items: week.sort((a, b) => day(a.startDate).localeCompare(day(b.startDate))).slice(0, 5).map(s => ({ key: str(s.id), title: str(s.courseName), meta: [str(s.code), str(s.startTime), str(s.trainerName)].filter(Boolean).join(' · '), pill: L(day(s.startDate), day(s.startDate)), tone: 'blu' as const })) },
       { kind: 'list', key: 'certs', title: L('Certificates expiring', 'شهادات قاربت الانتهاء'), sub: L('Earliest expiry first', 'الأقرب انتهاءً أولًا'), empty: L('No certificates expire in the next 60 days.', 'لا شهادات تنتهي خلال 60 يومًا.'),
         items: expiring.sort((a, b) => day(a.expiryDate).localeCompare(day(b.expiryDate))).slice(0, 5).map(c => ({ key: str(c.id), title: str(c.studentName), meta: [str(c.courseName), str(c.number)].filter(Boolean).join(' · '), pill: L(day(c.expiryDate), day(c.expiryDate)), tone: 'amb' as const })) },
-      { kind: 'cols', key: 'enr-month', title: L('Enrolments by month', 'التسجيلات حسب الشهر'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No enrolments in the last 6 months.', 'لا تسجيلات في آخر 6 أشهر.'), legend: [L('Enrolments', 'تسجيلات')], cols: monthly(enr, today, 6, r => day(r.enrollDate)) },
+      { kind: 'cols', key: 'enr-month', title: L('Enrolments by month', 'التسجيلات حسب الشهر'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No enrolments in the last 6 months.', 'لا تسجيلات في آخر 6 أشهر.'), legend: [L('Enrolments', 'تسجيلات')], cols: monthly(enr, ctx, r => day(r.enrollDate)) },
       { kind: 'bars', key: 'results', title: L('Assessment results', 'نتائج التقييم'), sub: L(`${fiscalYear} · ${signing.length} waiting for signature`, `${fiscalYear} · ${signing.length} بانتظار التوقيع`), empty: L('No assessment result this year.', 'لا نتائج تقييم هذه السنة.'), go: '/training/assessments', rows: bars(byResult, String, k => RESULT_AR[k] || k).map(r => ({ ...r, tone: r.label.en === 'Failed' ? 'red' as const : undefined })) },
     ],
     deadlines: upcoming([

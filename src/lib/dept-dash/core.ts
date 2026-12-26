@@ -22,6 +22,8 @@ export interface DeptCtx {
   today: string;
   fiscalYear: number;
   user: { username: string; name: string; dept: string; role: string };
+  /** The month, quarter or year on screen. Without it, the running month. */
+  period?: import('./period').Period;
   /** Organisation-wide account (Super Admin / organisation manager). */
   centre: boolean;
   /** The Strategy registers, read once by the route for the Strategy dashboard. */
@@ -40,6 +42,16 @@ export interface DeptKpi {
   meta: L;
   color: string;
   tone?: 'red' | 'grn';
+  /** The page behind the card. */
+  go?: string;
+  /** The same figure in the periods before, oldest first. Only when the records can tell. */
+  trend?: { label: L; value: number }[];
+  /** Change since the period before. `good` is null when it is neither good nor bad news. */
+  delta?: { dir: 'up' | 'down' | 'same'; text: string; good: boolean | null; vs: L };
+  /** Part of a whole, or spent of approved, in percent. */
+  bar?: { pct: number; over: boolean };
+  /** The figure is today's although an older period is on screen. */
+  now?: boolean;
 }
 
 export interface DeptDecision {
@@ -80,6 +92,8 @@ export interface DeptData {
   deadlines: DeptDeadline[];
   /** Plain statement shown when the department has no records yet. */
   note: L | null;
+  /** The period on screen and the ones that can be chosen (added by the route). */
+  period?: { key: string; grain: 'month' | 'quarter' | 'year'; name: L; running: boolean; choices: { key: string; name: L }[] };
   /** The department's own budget for the fiscal year (added by the route for every dashboard). */
   budget?: import('./budget').DeptBudget | null;
 }
@@ -129,15 +143,6 @@ export function lastMonths(today: string, n: number): { ym: string; label: L }[]
     return { ym: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`, label: L(MON_EN[d.getUTCMonth()], MON_AR[d.getUTCMonth()]) };
   });
 }
-/** Monthly columns: count (or sum) of rows per month for the last `n` months. */
-export function monthly(rows: Row[], today: string, n: number, dateOf: (r: Row) => string, b?: { rows: Row[]; dateOf: (r: Row) => string }, val: (r: Row) => number = () => 1): ColItem[] {
-  return lastMonths(today, n).map(({ ym, label }) => ({
-    label,
-    a: rows.filter(r => dateOf(r).startsWith(ym)).reduce((s, r) => s + val(r), 0),
-    ...(b ? { b: b.rows.filter(r => b.dateOf(r).startsWith(ym)).length } : {}),
-  }));
-}
-
 /** Open items with a date between today and `ahead` days ahead. */
 export function upcoming(items: { date: string; title: string; source: L }[], today: string, ahead = 30): DeptDeadline[] {
   return items

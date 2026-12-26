@@ -261,6 +261,26 @@ body:has(.h360) #app header.topbar :is(.icon-btn,.lang-select):hover{background:
 .h360 .h-dnote{display:flex;gap:12px;align-items:center}
 @media (max-width:900px){.h360 .h-r2{grid-template-columns:1fr}}
 .h360 .h-brow4>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Key figures: the card opens its page; under the figure its change, a small trend or a bar. */
+.h360 .h-kpi{min-height:126px}
+#app #content .h360 .h-kgo,.h360 .h-kgo{border:0;text-align:start;align-items:stretch;border-radius:18px!important;background:#fff;height:auto;white-space:normal;justify-content:flex-start}
+.h360 .h-kd{display:flex;flex-wrap:wrap;gap:2px 5px;align-items:baseline;font-size:12px;color:var(--mute)}
+.h360 .h-kd b{display:inline-flex;gap:4px;align-items:center;font-weight:700;color:var(--ink)}
+.h360 .h-kd em{font-style:normal}
+.h360 .h-kgood b{color:#2F6B3A}.h360 .h-kbad b{color:var(--crit)}
+.h360 .h-ktr{display:flex;align-items:flex-end;gap:3px;height:22px;margin-block-start:auto}
+.h360 .h-ktr i{flex:1;border-radius:2px;background:#C9C0A3}.h360 .h-ktr i:last-child{background:var(--ocean)}
+.h360 .h-kbar{display:block;height:6px;border-radius:999px;background:#ECE9E1;overflow:hidden;margin-block-start:auto}
+.h360 .h-kbar i{display:block;height:100%;border-radius:999px;background:var(--ocean)}.h360 .h-kbar .h-kover{background:var(--crit)}
+#app #content .h360 .h-report,.h360 .h-report{background:var(--sun);border-color:var(--sun);color:#fff}
+.h360 .h-report:hover{background:#8F481C}.h360 .h-btn:disabled{opacity:.55;cursor:default}
+.h360 .h-past{margin:0;padding:9px 14px;border-radius:12px;background:#E3EEF3;color:var(--ocean);font-size:13px;font-weight:600}
+.h360 .h-bare ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.h360 .h-bare li{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border-radius:12px;background:var(--fill);font-size:12px;color:var(--mute)}
+.h360 .h-bare li b{font-size:13px;color:var(--ink)}
+@media print{.h360 .h-kpis{grid-template-columns:repeat(4,1fr)}}
+.h360 .h-ctl>.h-sub{flex:0 1 auto;min-width:0;max-width:230px}
+#app #content .h360 .h-bare .h-link,.h360 .h-bare .h-link{padding:0;min-height:0;height:auto}
 /* On a phone each panel takes the full width, so its bars and notes stay on the screen. */
 @media (max-width:560px){.h360 .h-r3{grid-template-columns:minmax(0,1fr)}}
 /* The department dashboard carries its own title: hide the module's duplicate heading above it. */

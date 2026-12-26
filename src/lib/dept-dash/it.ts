@@ -3,6 +3,7 @@ import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   str, live, day, is, isDate, daysBetween, pctLabel, countBy, bars, lastMonths, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
+import { enrich, periodFor, within } from './period';
 
 const CLOSED_T = /^(resolved|closed|cancel+ed|done|completed?)$/i;
 const PRI_AR: Record<string, string> = { Critical: 'حرجة', High: 'عالية', Medium: 'متوسطة', Low: 'منخفضة' };
@@ -45,7 +46,7 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
     ...accessWaiting.map(a => ({ key: 'acc' + a.id, title: L(`Access request · ${str(a.system)}`, `طلب صلاحية · ${str(a.system)}`), meta: [str(a.userName), str(a.requestedRole), `${ageDays(str(a.createdDate), today)} d`].filter(Boolean).join(' · '), date: day(a.createdDate), late: ageDays(str(a.createdDate), today) > 2, go: 'it-security', action: APPROVE, tone: 'amb' as const })),
     ...open.filter(t => !str(t.assignee)).map(t => ({ key: 'tk' + t.id, title: L(`Ticket not assigned · ${str(t.title).slice(0, 50)}`, `تذكرة غير مُسندة · ${str(t.title).slice(0, 50)}`), meta: [str(t.priority), str(t.requester)].filter(Boolean).join(' · '), date: opened(t), late: breached.includes(t), go: 'it-tickets', action: REVIEW, tone: (breached.includes(t) ? 'red' : 'gry') as 'red' | 'gry' })),
   ];
-  const months = lastMonths(today, 6);
+  const months = periodFor(ctx).spans;
   const alertEn: string[] = [], alertAr: string[] = [];
   if (breached.length) { alertEn.push(`${breached.length} ${breached.length === 1 ? 'ticket is' : 'tickets are'} past the SLA`); alertAr.push(`${breached.length} تذكرة تجاوزت مستوى الخدمة`); }
 
@@ -56,11 +57,13 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
   say(incidents, incidents === 1 ? 'security incident is open' : 'security incidents are open', 'حوادث أمنية مفتوحة');
   for (const name of linkErrors) { alertEn.push(`${name.en} could not be read`); alertAr.push(`تعذّرت قراءة ${name.ar}`); }
 
+  const scored = (plan?.history || []).filter(h => h.score !== null).map(h => ({ label: lastMonths(`${h.month}-01`, 1)[0].label, value: Number(markText(h.score)) }));
+  const planTrend = plan?.score != null && scored.length > 1 ? (() => { const before = scored[scored.length - 2]; const diff = Math.round((scored[scored.length - 1].value - before.value) * 100) / 100; return { trend: scored, delta: { dir: diff > 0 ? 'up' as const : diff < 0 ? 'down' as const : 'same' as const, text: String(Math.abs(diff)), good: diff ? diff > 0 : null, vs: L(`vs ${before.label.en}`, `مقارنة بـ${before.label.ar}`) } }; })() : {};
   return {
     dept: 'it', today, fiscalYear: ctx.fiscalYear,
     title: L('Information Technology', 'تقنية المعلومات'),
     subtitle: L('Tickets, requests, systems and the operational plan', 'التذاكر والطلبات والأنظمة والخطة التشغيلية'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'open', label: L('Open tickets', 'تذاكر مفتوحة'), value: open.length, meta: L(`${tickets.length} tickets on record`, `${tickets.length} تذكرة مسجلة`), color: '#005172' },
       { key: 'breach', label: L('Past SLA', 'تجاوزت مستوى الخدمة'), value: breached.length, meta: L('Resolution time passed', 'تجاوز زمن الحل'), color: '#8E2A22', tone: breached.length ? 'red' : undefined },
       { key: 'today', label: L('Due today', 'مستحقة اليوم'), value: dueToday.length, meta: L('Resolution due today', 'موعد الحل اليوم'), color: '#9A6B0F' },
@@ -68,12 +71,21 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'requests', label: L('IT requests open', 'طلبات تقنية مفتوحة'), value: requests.length + accessWaiting.length, meta: L(`${requestsWaiting.length + accessWaiting.length} waiting for a decision`, `${requestsWaiting.length + accessWaiting.length} بانتظار القرار`), color: '#A85622' },
       { key: 'assets', label: L('IT equipment', 'المعدات التقنية'), value: itAssets.length, meta: itAssets.length ? L(`${pctLabel(assigned, itAssets.length)} held by a named person`, `${pctLabel(assigned, itAssets.length)} بعهدة موظف`) : L('In the asset register', 'في سجل الأصول'), color: '#4B471A' },
       { key: 'plan', label: L('Plan score /100', 'درجة الخطة من 100'), value: plan && plan.score !== null ? markText(plan.score) : null, meta: plan?.count ? L(`${monthName.en} · ${plan.marks.length} of ${plan.count} measured`, `${monthName.ar} · قيس ${plan.marks.length} من ${plan.count}`) : L(`No plan for ${today.slice(0, 4)} yet`, `لا خطة لسنة ${today.slice(0, 4)} بعد`), color: '#5A5750' },
-    ],
+    ], {
+      // A cancelled ticket keeps no closing date, so it is not counted in the past either.
+      open: { go: '/it/tickets', better: 'down', level: { rows: tickets.filter(t => !is(t.status, /^cancel+ed$/i)), from: opened, open: t => !CLOSED_T.test(str(t.status)), to: t => day(t.resolvedDate || t.closedDate) } },
+      breach: { go: '/it/tickets', of: { part: breached.length, whole: open.length } },
+      today: { go: '/it/tickets' },
+      resolved: { go: '/it/tickets', better: 'up', label: L('Tickets resolved', 'تذاكر محلولة'), flow: { rows: tickets, date: t => day(t.resolvedDate || t.closedDate) } },
+      requests: { go: '/it/requests' },
+      assets: { go: '/it/assets', of: { part: assigned, whole: itAssets.length } },
+      plan: { go: '/it/reports', of: { part: plan?.score ?? 0, whole: plan && plan.score !== null ? 1 : 0 } },
+    }).map(k => (k.key === 'plan' ? { ...k, ...planTrend, now: undefined } : k)),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
       { kind: 'cols', key: 'flow', title: L('Tickets opened and resolved', 'التذاكر المفتوحة والمحلولة'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No tickets recorded in the last 6 months.', 'لا تذاكر مسجلة في آخر 6 أشهر.'), legend: [L('Resolved', 'محلولة'), L('Opened', 'مفتوحة')], go: 'it-tickets',
-        cols: months.map(m => ({ label: m.label, a: tickets.filter(t => day(t.resolvedDate || t.closedDate).startsWith(m.ym)).length, b: tickets.filter(t => opened(t).startsWith(m.ym)).length })) },
+        cols: months.map(m => ({ label: m.label, a: tickets.filter(t => within(day(t.resolvedDate || t.closedDate), m)).length, b: tickets.filter(t => within(opened(t), m)).length })) },
       { kind: 'bars', key: 'priority', title: L('Open tickets by priority', 'التذاكر المفتوحة حسب الأولوية'), sub: L('Not yet resolved', 'غير محلولة بعد'), empty: L('No open tickets.', 'لا تذاكر مفتوحة.'), rows: bars(countBy(open, t => str(t.priority)), String, k => PRI_AR[k] || k) },
       { kind: 'list', key: 'breach', title: L('Closest to the SLA', 'الأقرب لتجاوز مستوى الخدمة'), sub: L('Open tickets by resolution due time', 'التذاكر المفتوحة حسب موعد الحل'), empty: L('No open tickets with a due time.', 'لا تذاكر مفتوحة بموعد حل.'), go: 'it-tickets',
         items: open.filter(t => isDate(dueOf(t))).sort((a, b) => dueOf(a).localeCompare(dueOf(b))).slice(0, 5).map(t => ({ key: str(t.id), title: str(t.title), meta: [str(t.priority), str(t.assignee) || '—'].join(' · '), pill: L(dueOf(t), dueOf(t)), tone: dueOf(t) < today ? 'red' as const : 'amb' as const })) },

@@ -1,8 +1,9 @@
 import { safeCapacity, visitorsBetween, visitorsOn } from '@/lib/destination-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, unpack,
+  str, num, live, day, is, isDate, daysBetween, money, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
+import { enrich, monthly, periodFor, within } from './period';
 import { checkOn, debriefDue, fixesOf, kitStage, missionLive, notCleared, routeStage, teamStage, WAITING } from '@/lib/exploration-rules';
 
 const CLOSED = /^(closed|resolved|completed?|done|checked|rejected|returned|cancel+ed|paid|waived)$/i;
@@ -21,9 +22,11 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
   const insp = read('inspections', ['id', 'inspectionNo', 'destName', 'inspectionType', 'inspectionDate', 'nextInspectionDate', 'result', 'severity', 'status']);
   const inspDue = insp.filter(i => isDate(day(i.nextInspectionDate)) && daysBetween(today, day(i.nextInspectionDate)) <= 14);
   const inc = read('incidents', ['id', 'incidentNo', 'destName', 'type', 'severity', 'dateTime', 'status', 'reportedBy']);
+  const incMore = new Map(unpack(read('incidents', ['id', 'data'])).map(i => [str(i.id), i]));
+  const closedOn = (i: Row) => day(incMore.get(str(i.id))?.closedAt);
   const openInc = inc.filter(i => !CLOSED.test(str(i.status)));
   const fines = read('fines', ['id', 'fineNo', 'destName', 'violationCategory', 'dateTime', 'amount', 'status', 'paymentStatus', 'createdDate']);
-  const finesFy = fines.filter(f => day(f.dateTime || f.createdDate).startsWith(String(fiscalYear)));
+  const finesNow = fines.filter(f => within(day(f.dateTime || f.createdDate), periodFor(ctx)));
   const wos = read('destination_work_orders', ['id', 'workOrderNo', 'destName', 'scopeOfWork', 'priority', 'status', 'scheduledEnd', 'createdDate', 'softDeleted']).filter(live);
   const openWo = wos.filter(w => !CLOSED.test(str(w.status)));
   const warn = read('warnings', ['id', 'warningNo', 'destName', 'riskDescription', 'severity', 'status', 'dateIdentified', 'reviewDate']);
@@ -44,15 +47,23 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'destination', today, fiscalYear,
     title: L('Destinations', 'الوجهات'),
     subtitle: L('Sites, rangers, inspections, incidents and fines', 'المواقع والحراس والتفتيش والحوادث والمخالفات'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'sites', label: L('Sites open', 'مواقع مفتوحة'), value: openSites.length, meta: L(`${sites.length} sites on record`, `${sites.length} موقعًا مسجلًا`), color: '#005172' },
       { key: 'insp', label: L('Inspections due', 'تفتيش مستحق'), value: inspDue.length, meta: L('Next 14 days or overdue', 'خلال 14 يومًا أو متأخر'), color: '#9A6B0F' },
       { key: 'inc', label: L('Open incidents', 'حوادث مفتوحة'), value: openInc.length, meta: L(`${highInc.length} high or critical`, `${highInc.length} عالية أو حرجة`), color: '#8E2A22', tone: highInc.length ? 'red' : undefined },
-      { key: 'fines', label: L('Fines issued', 'مخالفات صادرة'), value: finesFy.length, meta: L(`AED ${money(finesFy.reduce((s, f) => s + num(f.amount), 0))} · FY ${fiscalYear}`, `${money(finesFy.reduce((s, f) => s + num(f.amount), 0))} درهم · ${fiscalYear}`), color: '#A85622' },
+      { key: 'fines', label: L('Fines issued', 'مخالفات صادرة'), value: finesNow.length, meta: L(`AED ${money(finesNow.reduce((s, f) => s + num(f.amount), 0))} · ${periodFor(ctx).name.en}`, `${money(finesNow.reduce((s, f) => s + num(f.amount), 0))} درهم · ${periodFor(ctx).name.ar}`), color: '#A85622' },
       { key: 'rangers', label: L('Rangers on duty', 'حراس في الخدمة'), value: onDuty.length, meta: L(`${rangers.length} rangers registered`, `${rangers.length} حارسًا مسجلًا`), color: '#2F6B3A' },
       { key: 'wo', label: L('Site work orders', 'أوامر عمل المواقع'), value: openWo.length, meta: L('Open maintenance work', 'أعمال صيانة مفتوحة'), color: '#4B471A' },
       { key: 'warn', label: L('Open warnings', 'تحذيرات مفتوحة'), value: openWarn.length, meta: L('Risks identified on site', 'مخاطر محددة في المواقع'), color: '#5A5750' },
-    ],
+    ], {
+      sites: { go: '/destination/sites', of: { part: openSites.length, whole: sites.length } },
+      insp: { go: 'destination-inspections' },
+      inc: { go: 'destination-incidents', better: 'down', level: { rows: inc, from: i => day(i.dateTime), open: i => openInc.includes(i), to: i => closedOn(i) } },
+      fines: { go: 'destination-fines', flow: { rows: fines, date: f => day(f.dateTime || f.createdDate) } },
+      rangers: { go: 'destination-rangers', of: { part: onDuty.length, whole: rangers.length } },
+      wo: { go: 'destination-maintenance' },
+      warn: { go: '/destination/sites' },
+    }),
     alert: highInc.length || full.length ? L(
       [highInc.length ? `${highInc.length} high or critical ${highInc.length === 1 ? 'incident is' : 'incidents are'} open` : '', full.length ? `${full.length} ${full.length === 1 ? 'site is' : 'sites are'} near safe capacity` : ''].filter(Boolean).join(' · '),
       [highInc.length ? `${highInc.length} حادث عالي الخطورة مفتوح` : '', full.length ? `${full.length} موقع قارب السعة الآمنة` : ''].filter(Boolean).join(' · ')) : null,
@@ -62,12 +73,12 @@ export function buildDestination(read: Reader, ctx: DeptCtx): DeptData {
         items: sites.slice(0, 5).map(s => ({ key: str(s.id), title: str(s.name), meta: [str(s.region), str(s.condition)].filter(Boolean).join(' · '), pill: L(str(s.status) || '—', str(s.status) || '—'), tone: is(s.status, /^(open|active)$/i) ? 'grn' as const : 'amb' as const })) },
       { kind: 'bars', key: 'severity', title: L('Open incidents by severity', 'الحوادث المفتوحة حسب الخطورة'), sub: L('Not yet closed', 'لم تُغلق بعد'), empty: L('No open incidents.', 'لا حوادث مفتوحة.'), go: 'destination-incidents', rows: bars(countBy(openInc, i => str(i.severity)), String, k => SEV_AR[k] || k).map(r => ({ ...r, tone: /critical|high/i.test(r.label.en) ? 'red' as const : undefined })) },
       { kind: 'cols', key: 'inc-month', title: L('Incidents and inspections', 'الحوادث وعمليات التفتيش'), sub: L('Last 6 months', 'آخر 6 أشهر'), empty: L('No incidents or inspections in the last 6 months.', 'لا حوادث أو تفتيش في آخر 6 أشهر.'), legend: [L('Inspections', 'تفتيش'), L('Incidents', 'حوادث')],
-        cols: monthly(insp, today, 6, r => day(r.inspectionDate), { rows: inc, dateOf: r => day(r.dateTime) }) },
+        cols: monthly(insp, ctx, r => day(r.inspectionDate), { rows: inc, dateOf: r => day(r.dateTime) }) },
       { kind: 'list', key: 'rangers', title: L('Rangers', 'الحراس'), sub: L('Registered rangers', 'الحراس المسجلون'), empty: L('No rangers are registered yet.', 'لا حراس مسجلون بعد.'), go: 'destination-rangers',
         items: rangers.slice(0, 5).map(r => ({ key: str(r.id), title: str(r.name), meta: str(r.region), pill: L(str(r.status) || '—', str(r.status) || '—'), tone: 'blu' as const })) },
       { kind: 'bars', key: 'visitors', title: L('Visitors today', 'الزوار اليوم'), sub: L(`${cameToday.toLocaleString('en-US')} came in · on site now`, `دخل ${cameToday.toLocaleString('en-US')} · الموجودون الآن`), empty: L('No visitors counted today.', 'لم يُسجل زوار اليوم.'), go: '/destination/sites',
         rows: crowd.slice(0, 6).map(x => ({ label: L(str(x.site.name), str(x.site.name)), value: x.v.now, display: String(x.v.now), note: x.room ? L(`of ${x.room} safe`, `من ${x.room} آمن`) : undefined, tone: full.includes(x) ? 'red' as const : undefined })) },
-      { kind: 'cols', key: 'visitors-month', title: L('Visitors by month', 'الزوار حسب الشهر'), sub: L('Counted at the gates, last 6 months', 'حسب عد البوابات، آخر 6 أشهر'), empty: L('No visitors counted in the last 6 months.', 'لا زوار مسجلين في آخر 6 أشهر.'), legend: [L('Visitors', 'الزوار')], go: '/destination/sites', cols: monthly(counts, today, 6, r => day(r.date), undefined, r => num(r.in)) },
+      { kind: 'cols', key: 'visitors-month', title: L('Visitors by month', 'الزوار حسب الشهر'), sub: L('Counted at the gates, last 6 months', 'حسب عد البوابات، آخر 6 أشهر'), empty: L('No visitors counted in the last 6 months.', 'لا زوار مسجلين في آخر 6 أشهر.'), legend: [L('Visitors', 'الزوار')], go: '/destination/sites', cols: monthly(counts, ctx, r => day(r.date), undefined, r => num(r.in)) },
     ],
     deadlines: upcoming([
       ...insp.map(i => ({ date: day(i.nextInspectionDate), title: str(i.destName), source: L('Inspection due', 'موعد تفتيش') })),
@@ -122,7 +133,7 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'exploration', today, fiscalYear,
     title: L('Exploration', 'الاستكشاف'),
     subtitle: L('Missions, routes, heritage finds and safety in the field', 'المهام والمسارات والمكتشفات التراثية والسلامة الميدانية'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'field', label: L('In the field', 'في الميدان'), value: field.length, meta: L(`${live_.length} running or coming`, `${live_.length} جارية أو قادمة`), color: '#005172' },
       { key: 'next', label: L('Starting in 30 days', 'تبدأ خلال 30 يومًا'), value: next30.length, meta: L(`${waiting.length} waiting for approval`, `${waiting.length} بانتظار الموافقة`), color: '#9A6B0F' },
       { key: 'late', label: L('Late check-ins', 'تسجيل وصول متأخر'), value: late.length, meta: L(`${teams.length} ${teams.length === 1 ? 'team' : 'teams'} out now`, `${teams.length} فريق في الخارج الآن`), color: '#8E2A22', tone: late.length ? 'red' : undefined },
@@ -130,7 +141,15 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'closed', label: L('Routes closed', 'مسارات مغلقة'), value: closed.length, meta: L(`${caution.length} with caution`, `${caution.length} بحذر`), color: '#A85622' },
       { key: 'finds', label: L('Heritage finds', 'المكتشفات التراثية'), value: finds.length, meta: L(`${danger.length} need protection`, `${danger.length} تحتاج حماية`), color: '#4B471A' },
       { key: 'inc', label: L('Open incidents', 'حوادث مفتوحة'), value: openInc.length, meta: L('Not yet closed', 'لم تُغلق بعد'), color: '#5A5750', tone: openInc.some(i => i.severity === 'Major') ? 'red' : undefined },
-    ],
+    ], {
+      field: { go: '/exploration/missions' },
+      next: { go: '/exploration/missions' },
+      late: { go: '/exploration/tracking' },
+      routes: { go: '/exploration/sites' },
+      closed: { go: '/exploration/warnings', of: { part: closed.length, whole: sites.length } },
+      finds: { go: '/exploration/petroglyphs' },
+      inc: { go: '/exploration/incidents', better: 'down', level: { rows: incidents, from: i => day(i.date || i.createdAt), open: i => i.status !== 'Closed', to: i => day(i.closedAt) } },
+    }),
     alert: late.length ? L(`${late.length} ${late.length === 1 ? 'team is' : 'teams are'} late or asking for help`, `${late.length} فريق متأخر أو يطلب المساعدة`) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -140,7 +159,7 @@ export function buildExploration(read: Reader, ctx: DeptCtx): DeptData {
         items: [...closed, ...caution].slice(0, 5).map(s => ({ key: str(s.id), title: str(s.name), meta: [str(s.type), str(s.difficulty)].filter(Boolean).join(' · '), pill: pill(stage(s)), tone: closed.includes(s) ? 'red' as const : 'amb' as const })) },
       { kind: 'bars', key: 'inc-kind', title: L('Incidents by type', 'الحوادث حسب النوع'), sub: L('All recorded incidents', 'كل الحوادث المسجلة'), empty: L('No incidents are recorded.', 'لا حوادث مسجلة.'), go: '/exploration/incidents', rows: bars(countBy(incidents, i => str(i.kind))) },
       { kind: 'cols', key: 'mis-month', title: L('Missions by month', 'المهام حسب الشهر'), sub: L('Last 6 months, by start date', 'آخر 6 أشهر حسب تاريخ البدء'), empty: L('No missions in the last 6 months.', 'لا مهام في آخر 6 أشهر.'), legend: [L('Missions', 'مهام')],
-        cols: monthly(missions.filter(m => m.status !== 'Cancelled'), today, 6, r => day(r.startDate)) },
+        cols: monthly(missions.filter(m => m.status !== 'Cancelled'), ctx, r => day(r.startDate)) },
       { kind: 'bars', key: 'kit', title: L('Kit readiness', 'جاهزية المعدات'), sub: L('Can it go on a mission today?', 'هل يمكن أن تخرج في مهمة اليوم؟'), empty: L('No kit recorded yet.', 'لا معدات مسجلة بعد.'), go: '/exploration/kit', rows: bars(kitNow, String, k => KIT_AR[k] || k).map(r => ({ ...r, tone: r.label.en === 'Check due' ? 'red' as const : undefined })) },
       { kind: 'list', key: 'team', title: L('Team not cleared', 'أعضاء غير مصرح لهم'), sub: L(`${team.length - blocked.length} of ${team.length} cleared for the field`, `${team.length - blocked.length} من ${team.length} مصرح لهم ميدانيًا`), empty: team.length ? L('Everybody is cleared.', 'الجميع مصرح لهم.') : L('No team member recorded yet.', 'لا أعضاء مسجلين بعد.'), go: '/exploration/team',
         items: blocked.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.name), meta: str(m.role), pill: L('Not cleared', 'غير مصرح'), tone: 'red' as const })) },

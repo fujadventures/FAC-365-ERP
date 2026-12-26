@@ -89,32 +89,36 @@ export function planMonth(db: SqlJsDatabase, year: number, months: string[], tod
 
 export interface ItPlanGlance {
   /** The last finished month of this year's plan; in January, the running one. */
-  month: string; count: number; score: number | null; marks: { name: string; nameAr: string; mark: number; ok: boolean }[];
+  month: string; count: number; score: number | null; /** The score of each finished month up to that one, oldest first, this year only. */ history: { month: string; score: number | null }[]; marks: { name: string; nameAr: string; mark: number; ok: boolean }[];
   down: { what: string; from: string }[];
   backups: { system: string; date: string; ok: boolean }[];
   links: { zabbix?: { read: string; error: string }; backup?: { read: string; error: string } };
 }
 /** What the IT dashboard shows of the plan. The token of a connection is never read here. */
-export function planGlance(db: SqlJsDatabase, today: string): ItPlanGlance {
-  const [year, now] = [Number(today.slice(0, 4)), Number(today.slice(5, 7))];
-  const month = `${year}-${String(Math.max(1, now - 1)).padStart(2, '0')}`;
-  const rows = planKpis(db, year).length ? planMonth(db, year, [month], today)[month] : [];
+export function planGlance(db: SqlJsDatabase, today: string, until = today): ItPlanGlance {
+  // `until` is the last day of the period on screen. A finished one speaks for its last month, a running one for the month before today.
+  const year = Number(until.slice(0, 4));
+  const last = until < today ? Number(until.slice(5, 7)) : Math.max(1, Number(today.slice(5, 7)) - 1);
+  const months = Array.from({ length: Math.min(6, last) }, (_, i) => `${year}-${String(last - Math.min(6, last) + 1 + i).padStart(2, '0')}`);
+  const month = months[months.length - 1];
+  const measured = planKpis(db, year).length ? planMonth(db, year, months, today) : {};
+  const rows = measured[month] || [];
   const marks = rows.flatMap(row => { const mark = markOf(row); return mark === null ? [] : [{ name: row.kpi.name, nameAr: row.kpi.nameAr || row.kpi.name, mark, ok: row.result.status === 'On target' }]; });
   const live = new Set(planKpis(db).map(kpi => kpi.id));
   const records = planRecords(db).filter(record => live.has(record.kpiId));
-  const last = new Map<string, { system: string; date: string; start: string; ok: boolean }>();
+  const lastRun = new Map<string, { system: string; date: string; start: string; ok: boolean }>();
   for (const { kind, data } of records) {
     if (kind !== 'backup' || !data.date) continue;
     const item = { system: text(data.system), date: text(data.until) || text(data.date), start: text(data.start), ok: data.result === 'Success' };
     const key = caseKey(item.system, '');
-    const old = last.get(key);
-    if (!old || `${old.date}${old.start}` <= `${item.date}${item.start}`) last.set(key, item);
+    const old = lastRun.get(key);
+    if (!old || `${old.date}${old.start}` <= `${item.date}${item.start}`) lastRun.set(key, item);
   }
   const links = Object.fromEntries(sqlRows(db, 'SELECT id, state FROM it_plan_links').map(row => { const state = parseData(row.state); return [text(row.id), { read: text(state.read), error: text(state.error) }]; }));
   return {
-    month, count: rows.length, score: planScore(rows), marks: marks.sort((a, b) => a.mark - b.mark),
+    month, count: rows.length, score: planScore(rows), history: months.map(m => ({ month: m, score: planScore(measured[m] || []) })), marks: marks.sort((a, b) => a.mark - b.mark),
     down: records.filter(({ data }) => data.entry === OUTAGE && !data.to).map(({ data }) => ({ what: text(data.what), from: text(data.from) })),
-    backups: [...last.values()].sort((a, b) => Number(a.ok) - Number(b.ok) || a.date.localeCompare(b.date)),
+    backups: [...lastRun.values()].sort((a, b) => Number(a.ok) - Number(b.ok) || a.date.localeCompare(b.date)),
     links,
   };
 }

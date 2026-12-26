@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useERP } from '@/context/ERPContext';
 import { navigateTo } from '@/lib/erp-routes';
 import { CALENDARS, canOpen } from '@/lib/can-open';
-import { money, type DeptData, type DeptPanel, type L } from '@/lib/dept-dash/core';
+import { periodKey } from '@/lib/dept-dash/period';
+import { deltaText, deptReport, reportTitle } from '@/lib/dept-dash/report';
+import { money, type DeptData, type DeptKpi, type DeptPanel, type L } from '@/lib/dept-dash/core';
 import { keepNames } from '@/i18n/sentence-case';
 import { reqGroup, isOverdue, lastTouch, holderOf, catName } from './requestModel';
 
@@ -83,18 +85,21 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [alertOpen, setAlertOpen] = useState(true);
+  /** '' = the running month; otherwise '2026-11', '2026-Q4' or '2026'. */
+  const [period, setPeriod] = useState('');
+  const [making, setMaking] = useState(false);
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(id); }, []);
   useEffect(() => {
     let alive = true;
     setError('');
-    fetch(`/api/dashboard/dept/${encodeURIComponent(dept)}`, { credentials: 'same-origin', cache: 'no-store' })
+    fetch(`/api/dashboard/dept/${encodeURIComponent(dept)}${period ? `?period=${period}` : ''}`, { credentials: 'same-origin', cache: 'no-store' })
       .then(async r => (r.ok ? r.json() : Promise.reject((await r.json().catch(() => ({})))?.error || r.status)))
       .then(d => { if (alive) setData(d); })
       .catch(e => { if (alive) setError(typeof e === 'string' ? e : t('Dashboard figures could not be loaded.', 'تعذّر تحميل أرقام لوحة المتابعة.')); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dept, reload]);
+  }, [dept, reload, period]);
   const refresh = useCallback(() => { setNow(new Date()); setReload(x => x + 1); }, []);
   const go = (to: string) => { if (to.startsWith('/')) navigateTo(to); else setActiveModule(to); };
 
@@ -153,11 +158,17 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const alertCount = alertText.join(' · ').split(' · ').length;
 
   // Panels: charts and lists in rows of three; tables full width below.
-  const flow = (data?.panels || []).filter(p => p.kind !== 'table');
-  const tables = (data?.panels || []).filter(p => p.kind === 'table');
+  // A panel with nothing to show is named in one line at the end instead of taking an empty card.
+  const isEmpty = (p: DeptPanel) => (p.kind === 'list' ? !p.items.length : p.kind === 'cols' ? p.cols.every(c => !c.a && !c.b) : !p.rows.length);
+  const bare = (data?.panels || []).filter(isEmpty);
+  // Panels of a similar height share a row, so no card is left with a large blank area.
+  const tall = (p: DeptPanel) => (p.kind === 'cols' ? 4 : p.kind === 'bars' ? (p.rows.length + (p.extra?.rows.length ? p.extra.rows.length + 1 : 0)) / 2 : p.kind === 'list' ? Math.min(5, p.items.length) : 0);
+  const flow = (data?.panels || []).filter(p => p.kind !== 'table' && !isEmpty(p)).sort((a, b) => tall(b) - tall(a));
+  const tables = (data?.panels || []).filter(p => p.kind === 'table' && !isEmpty(p));
   const cards: React.ReactNode[] = flow.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />);
   cards.push(<DeadlinesCard key="deadlines" deadlines={deadlines} now={now} ar={ar} go={go} calendarGo={CALENDARS[dept]} />);
-  if (data?.budget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} canOpenBudget={canOpen(currentUser, data.budget.go, dept)} />);
+  const noBudget = data?.budget?.status === 'none';
+  if (data?.budget && !noBudget) cards.push(<BudgetCard key="budget" b={data.budget} ar={ar} go={go} canOpenBudget={canOpen(currentUser, data.budget.go, dept)} />);
   // Rows of three; a lone last card would leave a wide empty row, so the last four split 2 + 2.
   const rows: React.ReactNode[][] = [];
   const cut = cards.length % 3 === 1 && cards.length >= 4 ? cards.length - 4 : cards.length;
@@ -165,11 +176,24 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   if (cut < cards.length) rows.push(cards.slice(cut, cut + 2), cards.slice(cut + 2));
 
   const either = (x: string | L) => typeof x === 'string' ? x : tl(x);
+  const today = data?.today || '';
+  const shown = data?.period;
+  const pickGrain = (grain: 'month' | 'quarter' | 'year') => setPeriod(grain === 'month' ? '' : periodKey(grain, today));
+  const report = async () => {
+    if (!data?.period || making) return;
+    setMaking(true); setError('');
+    try {
+      const { exportToPdf } = await import('@/lib/pdf-export');
+      await exportToPdf(deptReport(data, ar, myName || me, decisions.map(d => ({ title: d.title, meta: d.meta }))));
+    } catch { setError(t('The report could not be made. Please try again.', 'تعذّر إنشاء التقرير. حاول مرة أخرى.')); }
+    setMaking(false);
+  };
   const exportCsv = () => {
     if (!data) return;
     const q = (c: unknown) => `"${String(c ?? '').replace(/"/g, '""')}"`;
-    const lines = [[t('Figure', 'المؤشر'), t('Value', 'القيمة'), t('Detail', 'التفاصيل')].map(q).join(',')];
-    for (const k of data.kpis) lines.push([tl(k.label), `${k.unit ? k.unit + ' ' : ''}${k.value ?? '—'}`, tl(k.meta)].map(q).join(','));
+    const lines = [[t('Figure', 'المؤشر'), t('Value', 'القيمة'), t('Detail', 'التفاصيل'), t('Change', 'التغيير')].map(q).join(',')];
+    if (data.period) lines.unshift([t('Period', 'الفترة'), tl(data.period.name)].map(q).join(','));
+    for (const k of data.kpis) lines.push([tl(k.label), `${k.unit ? k.unit + ' ' : ''}${k.value ?? '—'}`, tl(k.meta), deltaText(k, ar)].map(q).join(','));
     for (const p of data.panels) {
       lines.push('', q(tl(p.title)));
       if (p.kind === 'table') { lines.push(p.head.map(h => q(tl(h))).join(',')); for (const r of p.rows) lines.push(r.map(q).join(',')); }
@@ -192,11 +216,15 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       </header>
       <div className="h-ctl" role="toolbar" aria-label={t('Dashboard actions', 'إجراءات لوحة المتابعة')}>
         {data && <span className="h-sub h-dsub">{tl(data.subtitle)}</span>}
-        <label className="h-fld"><span>{t('Fiscal year', 'السنة المالية')}</span><span className="h-btn h-static"><Icon name="layers" />{data?.fiscalYear || now.getFullYear()}</span></label>
+        <div className="h-seg" role="group" aria-label={t('Period', 'الفترة')}>
+          {(['month', 'quarter', 'year'] as const).map(g => <button type="button" key={g} aria-pressed={(shown?.grain || 'month') === g} disabled={!data} onClick={() => pickGrain(g)}>{g === 'month' ? t('Month', 'شهر') : g === 'quarter' ? t('Quarter', 'ربع') : t('Year', 'سنة')}</button>)}
+        </div>
+        {shown && <select className="h-btn" aria-label={t('Choose the period', 'اختر الفترة')} value={shown.key} onChange={ev => setPeriod(ev.target.value)}>{shown.choices.map(c => <option key={c.key} value={c.key}>{tl(c.name)}</option>)}</select>}
         <span className="h-grow" />
         <button type="button" className="h-btn" onClick={refresh}><Icon name="refresh" />{t('Refresh', 'تحديث')}</button>
         <button type="button" className="h-btn h-xls" onClick={exportCsv} disabled={!data}><Icon name="file" />Excel</button>
         <button type="button" className="h-btn h-pdf" onClick={() => window.print()}><Icon name="file" />PDF</button>
+        <button type="button" className="h-btn h-report" onClick={report} disabled={!shown || making}><Icon name="file" />{making ? t('Preparing…', 'جارٍ الإعداد…') : tl(reportTitle(shown?.grain || 'month'))}</button>
       </div>
 
       {alertText.length > 0 && alertOpen && (
@@ -208,13 +236,12 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
         </div>
       )}
       {error && <p className="h-err" role="alert">{error} <button type="button" className="h-link" onClick={refresh}>{t('Retry', 'إعادة المحاولة')}</button></p>}
+      {shown && !shown.running && <p className="h-past" role="status">{t(`Showing ${shown.name.en}. Cards marked Today, the lists, deadlines and budget show today's position.`, `تعرض ${shown.name.ar}. البطاقات المشار إليها بـ«اليوم» والقوائم والمواعيد والميزانية تعرض وضع اليوم.`)}</p>}
       {data?.note && <div className="h-card h-note h-dnote"><span className="h-nic"><Icon name="info" size={22} /></span><p className="h-def">{tl(data.note)}</p></div>}
 
       <section className="h-kpis" aria-label={t('Key figures', 'الأرقام الرئيسية')}>
         {(data?.kpis || Array.from({ length: 7 }, (_, i) => null)).map((k, i) => k ? (
-          <div className="h-kpi" key={k.key}><span className="h-kl"><i style={{ background: k.color }} />{tl(k.label)}</span>
-            <b className={`h-kv ${k.tone === 'red' ? 'h-red' : k.tone === 'grn' ? 'h-grn' : ''}`}>{k.unit && k.value !== null && <small>{k.unit}</small>}{k.unit && k.value !== null ? ' ' : ''}{k.value === null ? '—' : k.value}</b>
-            <span className="h-km">{tl(k.meta)}</span></div>
+          <KpiCard key={k.key} k={k} ar={ar} open={k.go && canOpen(currentUser, k.go, dept) ? () => go(k.go!) : undefined} />
         ) : <div className="h-kpi" key={i} aria-hidden="true"><span className="h-kl">&nbsp;</span><b className="h-kv">—</b><span className="h-km">{t('Loading…', 'جارٍ التحميل…')}</span></div>)}
       </section>
 
@@ -274,8 +301,32 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
       <h2 className="h-sec">{data ? (ar ? `نظرة على ${data.title.ar}` : `${data.title.en} overview`) : '\u00a0'} <small>{t('Every figure from department records', 'كل رقم من سجلات الوحدة')}</small></h2>
       {rows.map((r, i) => <section key={i} className={r.length === 3 ? 'h-r3' : r.length === 2 ? 'h-r2' : 'h-r1'}>{r}</section>)}
       {tables.map(p => <PanelCard key={p.key} p={p} ar={ar} go={go} />)}
+      {data && (bare.length > 0 || noBudget) && (
+        <article className="h-card h-bare">
+          <h2 className="h-h2">{t('Nothing to show yet', 'لا شيء لعرضه بعد')}</h2>
+          <ul>{bare.map(p => <li key={p.key} data-panel={p.key}>{p.go ? <button type="button" className="h-link" onClick={() => go(p.go!)}>{tl(p.title)}</button> : <b>{tl(p.title)}</b>}<span>{tl(p.empty)}</span></li>)}
+            {noBudget && <li data-panel="budget"><b>{t('Budget snapshot', 'لمحة الميزانية')}</b><span>{t('No approved budget line for this fiscal year yet.', 'لا يوجد بند ميزانية معتمد لهذه السنة المالية بعد.')}</span></li>}</ul>
+        </article>
+      )}
     </div>
   );
+}
+
+/** One figure: a button to its page when there is one, with the change, a small trend and a bar when the records allow them. */
+function KpiCard({ k, ar, open }: { k: DeptKpi; ar: boolean; open?: () => void }) {
+  const tl = (x: L) => (ar ? x.ar : x.en);
+  const t = (en: string, a: string) => (ar ? a : en);
+  const max = k.trend ? Math.max(1, ...k.trend.map(x => x.value)) : 1;
+  const inside = (<>
+    <span className="h-kl"><i style={{ background: k.color }} />{tl(k.label)}</span>
+    <b className={`h-kv ${k.tone === 'red' ? 'h-red' : k.tone === 'grn' ? 'h-grn' : ''}`}>{k.unit && k.value !== null && <small>{k.unit}</small>}{k.unit && k.value !== null ? ' ' : ''}{k.value === null ? '—' : k.value}{k.now && <em className="h-pill h-gry">{t('Today', 'اليوم')}</em>}</b>
+    <span className="h-km">{tl(k.meta)}</span>
+    {k.delta && <span className={`h-kd ${k.delta.good === true ? 'h-kgood' : k.delta.good === false ? 'h-kbad' : ''}`}>
+      {k.delta.dir === 'same' ? <b>{t('No change', 'بلا تغيير')}</b> : <b><svg width="9" height="8" viewBox="0 0 9 8" role="img" aria-label={k.delta.dir === 'up' ? t('Up', 'زيادة') : t('Down', 'انخفاض')}><path d={k.delta.dir === 'up' ? 'M4.5 0 9 8H0z' : 'M4.5 8 0 0h9z'} fill="currentColor" /></svg>{k.delta.text}</b>} <em>{tl(k.delta.vs)}</em></span>}
+    {k.trend ? <span className="h-ktr" role="img" aria-label={k.trend.map(x => `${tl(x.label)} ${x.value.toLocaleString('en-US')}`).join(', ')}>{k.trend.map((x, i) => <i key={i} title={`${tl(x.label)}: ${x.value.toLocaleString('en-US')}`} style={{ height: `${Math.max(8, (x.value / max) * 100)}%` }} />)}</span>
+      : k.bar ? <span className="h-kbar" role="img" aria-label={`${Math.round(k.bar.pct)}%`}><i className={k.bar.over ? 'h-kover' : ''} style={{ width: `${Math.min(100, k.bar.pct)}%` }} /></span> : null}
+  </>);
+  return open ? <button type="button" className="h-kpi h-kgo" data-kpi={k.key} onClick={open}>{inside}</button> : <div className="h-kpi" data-kpi={k.key}>{inside}</div>;
 }
 
 function PanelCard({ p, ar, go }: { p: DeptPanel; ar: boolean; go: (to: string) => void }) {

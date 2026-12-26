@@ -1,7 +1,8 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, money, pctLabel, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, money, pctLabel, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
+import { enrich, monthly } from './period';
 
 const OPEN_T = /^(done|completed?|closed|cancel+ed)$/i;
 
@@ -47,7 +48,7 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'projects', today, fiscalYear: ctx.fiscalYear,
     title: L('Projects', 'المشاريع'),
     subtitle: L('Projects, tasks, costs and approvals', 'المشاريع والمهام والتكاليف والاعتمادات'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'active', label: L('Active projects', 'مشاريع نشطة'), value: active.length, meta: L(`${projects.length} projects on record`, `${projects.length} مشروعًا مسجلًا`), color: '#005172' },
       { key: 'done', label: L('Tasks done', 'مهام منجزة'), value: tasks.length ? pctLabel(done.length, tasks.length) : null, meta: L(`${done.length} of ${tasks.length} tasks`, `${done.length} من ${tasks.length} مهمة`), color: '#2F6B3A' },
       { key: 'late', label: L('Overdue tasks', 'مهام متأخرة'), value: lateTasks.length, meta: L('Past the due date, not done', 'تجاوزت الموعد ولم تُنجز'), color: '#8E2A22', tone: lateTasks.length ? 'red' : undefined },
@@ -55,7 +56,15 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'budget', label: L('Project budget', 'ميزانية المشاريع'), value: money(budget), unit: 'AED', meta: L(`${pctLabel(spent, budget)} spent`, `${pctLabel(spent, budget)} مصروف`), color: '#A85622' },
       { key: 'changes', label: L('Change requests', 'طلبات التغيير'), value: changes.length, meta: L('Waiting for a decision', 'بانتظار القرار'), color: '#9A6B0F' },
       { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: awaiting.length + costsWaiting.length, meta: L('Projects and costs', 'مشاريع وتكاليف'), color: '#5A5750' },
-    ],
+    ], {
+      active: { go: '/projects/projects' },
+      done: { go: '/projects/tasks', of: { part: done.length, whole: tasks.length } },
+      late: { go: '/projects/tasks', of: { part: lateTasks.length, whole: openTasks.length } },
+      open: { go: '/projects/tasks' },
+      budget: { go: '/projects/budget', of: { part: spent, whole: budget, limit: true } },
+      changes: { go: '/projects/changes' },
+      approvals: { go: '/projects/approvals' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -65,7 +74,7 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'list', key: 'next-tasks', title: L('Next tasks due', 'المهام القادمة'), sub: L('Open tasks, earliest due date first', 'المهام المفتوحة، الأقرب أولًا'), empty: L('No open tasks with a due date.', 'لا مهام مفتوحة بموعد.'), go: 'projects-mytasks',
         items: openTasks.filter(t => isDate(due(t))).sort((a, b) => due(a).localeCompare(due(b))).slice(0, 5).map(t => ({ key: str(t.id), title: str(t.title || t.name || t.task), meta: [nm(byId.get(str(t.projectId))), str(t.assignee)].filter(Boolean).join(' · '), pill: L(due(t), due(t)), tone: due(t) < today ? 'red' as const : 'amb' as const })) },
       { kind: 'cols', key: 'costs', title: L('Project costs by month', 'تكاليف المشاريع حسب الشهر'), sub: L('Recorded cost, AED, last 6 months', 'التكلفة المسجلة بالدرهم، آخر 6 أشهر'), empty: L('No project costs in the last 6 months.', 'لا تكاليف في آخر 6 أشهر.'), legend: [L('AED', 'درهم')],
-        cols: monthly(costs, today, 6, r => day(r.expenseDate || r.createdAt), undefined, r => num(r.total)) },
+        cols: monthly(costs, ctx, r => day(r.expenseDate || r.createdAt), undefined, r => num(r.total)) },
       { kind: 'list', key: 'milestones', title: L('Milestones', 'المراحل الرئيسية'), sub: L('Not reached yet, earliest first', 'لم تُنجز بعد، الأقرب أولًا'), empty: L('No open milestones.', 'لا مراحل رئيسية مفتوحة.'), go: '/projects/gantt',
         items: milestones.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.name), meta: nm(byId.get(str(m.projectId))), pill: L(planned(m), planned(m)), tone: planned(m) < today ? 'red' as const : 'amb' as const })) },
       { kind: 'list', key: 'risks', title: L('Top risks', 'أعلى المخاطر'), sub: L('Open risks and issues, highest score first', 'المخاطر والمشكلات المفتوحة، الأعلى درجة أولًا'), empty: L('No open risks.', 'لا مخاطر مفتوحة.'), go: '/projects/risks',

@@ -1,8 +1,9 @@
 import { leadStage } from '@/lib/marketing-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
+import { enrich, monthly } from './period';
 
 const LEAD_AR: Record<string, string> = { New: 'جديد', Contacted: 'تم التواصل', 'Quote sent': 'أُرسل العرض', Won: 'مكسوب' };
 
@@ -41,7 +42,7 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'marketing', today, fiscalYear: ctx.fiscalYear,
     title: L('Marketing', 'التسويق'),
     subtitle: L('Campaigns, content requests, social posts and approvals', 'الحملات وطلبات المحتوى والمنشورات والاعتمادات'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'active', label: L('Active campaigns', 'حملات نشطة'), value: active.length, meta: L(`${camps.length} campaigns on record`, `${camps.length} حملة مسجلة`), color: '#005172' },
       { key: 'budget', label: L('Campaign budget', 'ميزانية الحملات'), value: money(budget), unit: 'AED', meta: L('Approved or planned', 'المعتمد أو المخطط'), color: '#4B471A' },
       { key: 'spent', label: L('Campaign spend', 'صرف الحملات'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, budget)} of budget`, `${pctLabel(spent, budget)} من الميزانية`), color: '#A85622' },
@@ -49,7 +50,15 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'requests', label: L('Content requests', 'طلبات المحتوى'), value: openReq.length, meta: L('Open design and content work', 'أعمال تصميم ومحتوى مفتوحة'), color: '#5A5750' },
       { key: 'posts', label: L('Posts scheduled', 'منشورات مجدولة'), value: scheduled.length, meta: L('From today onward', 'من اليوم فصاعدًا'), color: '#2F6B3A' },
       { key: 'ending', label: L('Ending in 14 days', 'تنتهي خلال 14 يومًا'), value: ending.length, meta: L('Campaigns reaching the end date', 'حملات تقترب من نهايتها'), color: '#8E2A22' },
-    ],
+    ], {
+      active: { go: 'marketing-campaigns' },
+      budget: { go: 'marketing-campaigns' },
+      spent: { go: 'marketing-expenses', of: { part: spent, whole: budget, limit: true } },
+      approvals: { go: 'marketing-approvals' },
+      requests: { go: 'marketing-requests' },
+      posts: { go: 'marketing-social' },
+      ending: { go: 'marketing-campaigns' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -59,7 +68,7 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
         rows: camps.filter(c => budgetOf(c) > 0).sort((a, b) => budgetOf(b) - budgetOf(a)).slice(0, 5).map(c => ({ label: L(str(c.name), str(c.name)), value: budgetOf(c), display: money(budgetOf(c)), note: L(`${pctLabel(num(c.spent), budgetOf(c))} spent`, `${pctLabel(num(c.spent), budgetOf(c))} مصروف`) })) },
       { kind: 'bars', key: 'pipeline', title: L('Content pipeline', 'مسار المحتوى'), sub: L('Requests by status', 'الطلبات حسب الحالة'), empty: L('No content requests yet.', 'لا طلبات محتوى بعد.'), go: 'marketing-requests', rows: bars(countBy(reqs, r => str(r.status))) },
       { kind: 'cols', key: 'posts', title: L('Social posts by month', 'المنشورات حسب الشهر'), sub: L('Posted, last 6 months', 'المنشورة، آخر 6 أشهر'), empty: L('No social posts recorded.', 'لا منشورات مسجلة.'), legend: [L('Posts', 'منشورات')], go: 'marketing-social',
-        cols: monthly(posts, today, 6, r => day(r.postedDate || r.scheduledDate)) },
+        cols: monthly(posts, ctx, r => day(r.postedDate || r.scheduledDate)) },
       { kind: 'table', key: 'approvals', title: L('Approval history', 'سجل الاعتمادات'), sub: L('Latest marketing decisions', 'أحدث قرارات التسويق'), empty: L('No marketing approvals recorded.', 'لا اعتمادات تسويق مسجلة.'), go: 'marketing-approvals',
         head: [L('Date', 'التاريخ'), L('Item', 'العنصر'), L('Stage', 'المرحلة'), L('Decision', 'القرار'), L('AED', 'درهم')],
         rows: appr.slice(0, 6).map(a => [day(a.date), str(a.refTitle || a.refType), str(a.stage), str(a.decision), money(num(a.amount))]) },

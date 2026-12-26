@@ -1,8 +1,9 @@
 import { countOpen, inspectionWaiting, lineStage } from '@/lib/asset-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
+  str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
+import { enrich, monthly } from './period';
 
 const GONE = /dispos|retir|written|lost|stolen|sold|scrap|^draft$/i;
 const REPAIR = /repair|maint|service due|out of service|broken|quarantin/i;
@@ -23,7 +24,7 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
   // assignedEmp is a yes/no flag in the imported register, not a person: count named holders only.
   const assigned = assets.filter(a => str(a.assignedTo).trim() || str(a.custodian).trim()).length;
 
-  const wos = read('work_orders', ['id', 'woNo', 'assetName', 'assetTag', 'title', 'status', 'priority', 'assignedTo', 'dueDate', 'requestedDate', 'createdAt']);
+  const wos = read('work_orders', ['id', 'woNo', 'assetName', 'assetTag', 'title', 'status', 'priority', 'assignedTo', 'dueDate', 'requestedDate', 'completedDate', 'createdAt']);
   const openWo = wos.filter(w => !is(w.status, /^(completed?|closed|cancel+ed|done|resolved|rejected)$/i));
   const lateWo = openWo.filter(w => isDate(day(w.dueDate)) && day(w.dueDate) < today);
 
@@ -72,7 +73,7 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'assets', today, fiscalYear: ctx.fiscalYear,
     title: L('Asset Management', 'إدارة الأصول'),
     subtitle: L('Register, requests, work orders and maintenance', 'السجل والطلبات وأوامر العمل والصيانة'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'total', label: L('Total assets', 'إجمالي الأصول'), value: assets.length, meta: L(`AED ${money(totalVal)} recorded value`, `${money(totalVal)} درهم القيمة المسجلة`), color: '#005172' },
       { key: 'service', label: L('In service', 'في الخدمة'), value: inService, meta: L(`${pctLabel(inService, assets.length)} of all assets`, `${pctLabel(inService, assets.length)} من الأصول`), color: '#2F6B3A' },
       { key: 'repair', label: L('Under maintenance', 'قيد الصيانة'), value: repair.length, meta: L('Under repair or on hold', 'قيد الإصلاح أو موقوفة'), color: '#A85622', tone: repair.length ? 'red' : undefined },
@@ -80,7 +81,15 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'util', label: L('Assigned', 'مُسندة'), value: assets.length ? pctLabel(assigned, assets.length) : null, meta: L(`${assigned} assigned to a person`, `${assigned} مُسندة لموظف`), color: '#4B471A' },
       { key: 'wo', label: L('Open work orders', 'أوامر عمل مفتوحة'), value: openWo.length, meta: L(`${lateWo.length} past due date`, `${lateWo.length} تجاوزت الموعد`), color: '#8E2A22', tone: lateWo.length ? 'red' : undefined },
       { key: 'req', label: L('Requests waiting', 'طلبات بالانتظار'), value: waitingReq.length + disposals.length, meta: L('Asset requests and disposals', 'طلبات الأصول والاستبعاد'), color: '#9A6B0F' },
-    ],
+    ], {
+      total: { go: '/assets/assets' },
+      service: { go: '/assets/assets', of: { part: inService, whole: assets.length } },
+      repair: { go: '/assets/maintenance' },
+      store: { go: '/assets/assets', of: { part: store.length, whole: assets.length } },
+      util: { go: '/assets/assets', of: { part: assigned, whole: assets.length } },
+      wo: { go: '/assets/work-orders', better: 'down', level: { rows: wos.filter(w => !is(w.status, /^(cancel+ed|rejected)$/i)), from: w => day(w.requestedDate || w.createdAt), open: w => openWo.includes(w), to: w => day(w.completedDate) } },
+      req: { go: '/assets/approvals' },
+    }),
     alert: alertBits.length ? L(alertBits.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -91,7 +100,7 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
         extra: { title: L('Top locations', 'أكثر المواقع'), rows: bars(countBy(assets.filter(a => str(a.location).trim()), a => str(a.location)), String, undefined, 4) } },
       { kind: 'list', key: 'maint', title: L('Maintenance schedule', 'جدول الصيانة'), sub: L('Next service date on each asset', 'موعد الصيانة التالي لكل أصل'), empty: L('No maintenance dates are set on any asset yet.', 'لم تُحدد مواعيد صيانة لأي أصل بعد.'), go: '/assets/maintenance', items: maint },
       { kind: 'cols', key: 'activity', title: L('Register changes', 'تغييرات السجل'), sub: L('Recorded changes per month, last 6 months', 'التغييرات المسجلة شهريًا، آخر 6 أشهر'), empty: L('No changes recorded.', 'لا تغييرات مسجلة.'), legend: [L('Changes', 'تغييرات')],
-        cols: monthly(log, today, 6, r => day(r.createdAt)) },
+        cols: monthly(log, ctx, r => day(r.createdAt)) },
       { kind: 'table', key: 'log', title: L('Recent asset activity', 'آخر حركات الأصول'), sub: L('Latest entries in the asset audit log', 'أحدث القيود في سجل تدقيق الأصول'), empty: L('No activity recorded.', 'لا حركات مسجلة.'), go: '/assets/reports',
         head: [L('Date', 'التاريخ'), L('Action', 'الإجراء'), L('Asset', 'الأصل'), L('By', 'بواسطة')],
         rows: log.slice(0, 6).map(r => [day(r.createdAt), str(r.action), str(r.assetNo || r.entityId || r.entity) || '—', str(r.actor) || '—']) },

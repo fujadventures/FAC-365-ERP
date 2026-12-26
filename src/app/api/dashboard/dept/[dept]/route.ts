@@ -6,6 +6,7 @@ import { explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
 import type { DeptCtx, Row } from '@/lib/dept-dash/core';
 import { buildBudgetSnapshot } from '@/lib/dept-dash/budget';
+import { choices, periodKey, periodOf, periodWords } from '@/lib/dept-dash/period';
 import { planGlance } from '@/lib/it-plan-server';
 import { stRecords, strategyRows } from '@/lib/strategy-server';
 
@@ -37,13 +38,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
     let fiscalYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric' }).format(new Date()));
     try { const fy = Number(db.exec("SELECT value FROM erp_settings WHERE key='fiscalYear'")[0]?.values?.[0]?.[0]); if (fy > 2000 && fy < 2100) fiscalYear = fy; } catch { /* default year */ }
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const period = periodOf(req.nextUrl.searchParams.get('period') || periodKey('month', today), today);
+    if (!period) return NextResponse.json({ error: 'Choose a month, quarter or year that has started.' }, { status: 400, headers });
     const ctx: DeptCtx = {
-      today, fiscalYear, centre: hasOrganizationAccess(user),
+      today, period, fiscalYear, centre: hasOrganizationAccess(user),
       user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
     };
     if (dept === 'strategy') ctx.plan = { ...strategyRows(db, today), changes: stRecords(db, 'change') };
-    if (dept === 'it') ctx.itPlan = planGlance(db, today);
-    const data = entry.build(read, ctx);
+    if (dept === 'it') ctx.itPlan = planGlance(db, today, period.running ? today : period.to);
+    const data = periodWords(entry.build(read, ctx), period);
+    data.period = { key: period.key, grain: period.grain, name: period.name, running: period.running, choices: choices(period.grain, today).map(({ key, name }) => ({ key, name })) };
     data.budget = buildBudgetSnapshot(read, ctx, entry.budgetDepts, data.title, dept === 'finance' ? '/finance/budget' : 'my-budget');
     return NextResponse.json(data, { headers });
   } catch (e) {

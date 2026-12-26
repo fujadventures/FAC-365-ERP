@@ -1,7 +1,8 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, monthly, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
+import { enrich, monthly } from './period';
 
 export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
   const { today, fiscalYear } = ctx;
@@ -66,7 +67,7 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'finance', today, fiscalYear,
     title: L('Finance', 'المالية'),
     subtitle: L(`Budget, purchasing, payables and cash · FY ${fiscalYear}`, `الميزانية والمشتريات والدائنون والنقد · ${fiscalYear}`),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'budget', label: L('Approved budget', 'الميزانية المعتمدة'), value: money(allocated), unit: 'AED', meta: L(`${budgets.length} budget lines · FY ${fiscalYear}`, `${budgets.length} بنود · ${fiscalYear}`), color: '#005172' },
       { key: 'commit', label: L('Open commitments', 'الالتزامات المفتوحة'), value: money(committed), unit: 'AED', meta: L('Purchase orders not yet paid', 'أوامر شراء غير مدفوعة'), color: '#9A6B0F' },
       { key: 'actual', label: L('Actual spending', 'الصرف الفعلي'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, allocated)} of budget used`, `${pctLabel(spent, allocated)} من الميزانية`), color: '#A85622' },
@@ -74,14 +75,22 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'cash', label: L('Cash position', 'الوضع النقدي'), value: banks.length ? money(cash) : null, unit: 'AED', meta: banks.length ? L(`${banks.length} bank ${banks.length === 1 ? 'account' : 'accounts'}`, `${banks.length} حسابات بنكية`) : L('No bank account recorded', 'لا حساب بنكي مسجل'), color: '#4B471A' },
       { key: 'payable', label: L('Payables due', 'المستحق للموردين'), value: money(payable), unit: 'AED', meta: L(`${unpaid.length} unpaid · ${overdueInv.length} past due`, `${unpaid.length} غير مدفوعة · ${overdueInv.length} متأخرة`), color: '#8E2A22', tone: overdueInv.length ? 'red' : undefined },
       { key: 'pr', label: L('Requests waiting', 'طلبات بالانتظار'), value: prWaiting.length + lpoWaiting.length + invWaiting.length + payWaiting.length, meta: L('Purchases, orders, invoices, payments', 'مشتريات وأوامر وفواتير ودفعات'), color: '#5A5750' },
-    ],
+    ], {
+      budget: { go: '/finance/budget' },
+      commit: { go: '/finance/lpos', of: { part: committed, whole: allocated, limit: true } },
+      actual: { go: '/finance/budget', of: { part: spent, whole: allocated, limit: true } },
+      avail: { go: '/finance/budget', of: { part: available, whole: allocated } },
+      cash: { go: '/finance/banking' },
+      payable: { go: '/finance/payables' },
+      pr: { go: '/finance/approvals' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
       { kind: 'bars', key: 'by-dept', title: L('Budget by department', 'الميزانية حسب الوحدة'), sub: L('Allocated AED · share used', 'المخصص بالدرهم · نسبة الاستخدام'), empty: L('No budget lines for this fiscal year.', 'لا بنود ميزانية لهذه السنة.'), go: '/finance/budget',
         rows: byDept.slice(0, 6).map(([k, n]) => ({ label: L(k, k), value: n, display: money(n), note: L(`${pctLabel(spentDept.get(k) || 0, n)} used`, `${pctLabel(spentDept.get(k) || 0, n)} مستخدم`), tone: (spentDept.get(k) || 0) > n ? 'red' as const : undefined })) },
       { kind: 'cols', key: 'po-month', title: L('Purchase orders by month', 'أوامر الشراء حسب الشهر'), sub: L('Value issued, AED, last 6 months', 'القيمة الصادرة بالدرهم، آخر 6 أشهر'), empty: L('No purchase orders in the last 6 months.', 'لا أوامر شراء في آخر 6 أشهر.'), legend: [L('AED issued', 'درهم صادر')], go: '/finance/lpos',
-        cols: monthly(lpos, today, 6, r => day(r.date), undefined, r => num(r.amount)) },
+        cols: monthly(lpos, ctx, r => day(r.date), undefined, r => num(r.amount)) },
       { kind: 'bars', key: 'aging', title: L('Payables aging', 'أعمار الدائنين'), sub: L('Unpaid supplier invoices by days past due', 'فواتير الموردين غير المدفوعة حسب التأخير'), empty: L('No unpaid supplier invoices.', 'لا فواتير موردين غير مدفوعة.'), go: '/finance/payables', rows: aging },
       { kind: 'list', key: 'owed', title: L('Customers owe us', 'المستحق من العملاء'), sub: L(`AED ${money(owed.reduce((sum, i) => sum + i.left, 0))} unpaid, oldest due first`, `${money(owed.reduce((sum, i) => sum + i.left, 0))} درهم غير محصّل، الأقدم أولًا`), empty: L('Customers owe nothing.', 'لا مبالغ مستحقة على العملاء.'), go: '/finance/receivables',
         items: owed.slice(0, 5).map(i => ({ key: i.id, title: i.who, meta: [i.no, i.due].filter(Boolean).join(' · '), pill: L(`AED ${money(i.left)}`, `${money(i.left)} درهم`), tone: isDate(i.due) && i.due < today ? 'red' as const : 'amb' as const })) },

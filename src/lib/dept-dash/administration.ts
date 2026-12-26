@@ -1,7 +1,8 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, day, is, isDate, countBy, bars, monthly, upcoming, ageDays, sortDecisions, REVIEW, unpack,
+  str, num, day, is, isDate, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, unpack,
 } from './core';
+import { enrich, monthly } from './period';
 
 const LST_AR: Record<string, string> = { Approved: 'معتمد', Draft: 'مسودة', Pending: 'بانتظار الاعتماد', Signed: 'موقّع', Sent: 'مُرسل', Rejected: 'مرفوض', Received: 'مُستلَم' };
 
@@ -46,7 +47,7 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'administration', today, fiscalYear: ctx.fiscalYear,
     title: L('Administration', 'الشؤون الإدارية'),
     subtitle: L('Official letters, meetings, users and system activity', 'الخطابات الرسمية والاجتماعات والمستخدمون ونشاط النظام'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'users', label: L('Active users', 'المستخدمون النشطون'), value: active.length, meta: L(`${users.length} accounts in total`, `${users.length} حسابًا إجمالًا`), color: '#005172' },
       { key: 'roles', label: L('Roles', 'الأدوار'), value: roles.length, meta: L('Permission sets in use', 'مجموعات الصلاحيات'), color: '#4B471A' },
       { key: 'letters', label: L('Letters this month', 'خطابات هذا الشهر'), value: lettersMonth.length, meta: L(`${letters.length} letters on record`, `${letters.length} خطابًا مسجلًا`), color: '#A85622' },
@@ -54,12 +55,20 @@ export function buildAdministration(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'meet', label: L('Meetings this month', 'اجتماعات هذا الشهر'), value: meetMonth.length, meta: nextMeet[0] ? L(`Next: ${day(nextMeet[0].date)}`, `التالي: ${day(nextMeet[0].date)}`) : L('None scheduled ahead', 'لا اجتماعات قادمة'), color: '#2F6B3A' },
       { key: 'actions', label: L('Open action items', 'إجراءات مفتوحة'), value: openActions.length, meta: L(`${lateActions.length} overdue`, `${lateActions.length} متأخرة`), color: '#8E2A22', tone: lateActions.length ? 'red' : undefined },
       { key: 'inactive', label: L('Inactive accounts', 'حسابات غير نشطة'), value: inactive, meta: L('Locked, suspended or disabled', 'مقفلة أو موقوفة أو معطلة'), color: '#5A5750' },
-    ],
+    ], {
+      users: { go: '/administration/access', of: { part: active.length, whole: users.length } },
+      roles: { go: '/administration/access' },
+      letters: { go: '/administration/outgoing', label: L('Letters', 'الخطابات'), flow: { rows: letters, date: l => day(l.date) } },
+      sign: { go: '/administration/outgoing' },
+      meet: { go: '/administration/meetings', label: L('Meetings', 'الاجتماعات'), flow: { rows: meetings.filter(m => !is(m.status, /cancel/i)), date: m => day(m.date) } },
+      actions: { go: '/administration/meetings' },
+      inactive: { go: '/administration/access' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
       { kind: 'cols', key: 'letters-month', title: L('Letters handled', 'الخطابات المنجزة'), sub: L('Letters dated in each month, last 6 months', 'الخطابات حسب الشهر، آخر 6 أشهر'), empty: L('No letters in the last 6 months.', 'لا خطابات في آخر 6 أشهر.'), legend: [L('Letters', 'خطابات')], go: '/administration/outgoing-letters',
-        cols: monthly(letters, today, 6, r => day(r.date)) },
+        cols: monthly(letters, ctx, r => day(r.date)) },
       { kind: 'bars', key: 'letter-status', title: L('Letters by status', 'الخطابات حسب الحالة'), sub: L('All letters on record', 'كل الخطابات المسجلة'), empty: L('No letters recorded.', 'لا خطابات مسجلة.'), rows: bars(countBy(letters, l => str(l.status)), String, k => LST_AR[k] || k) },
       { kind: 'list', key: 'meetings', title: L('Upcoming meetings', 'الاجتماعات القادمة'), sub: L('Scheduled from today', 'المجدولة من اليوم'), empty: L('No meetings scheduled from today.', 'لا اجتماعات مجدولة من اليوم.'), go: '/administration/meetings',
         items: nextMeet.slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [day(m.date), str(m.time), str(m.location)].filter(Boolean).join(' · '), pill: L(str(m.status), str(m.status)), tone: 'blu' as const })) },

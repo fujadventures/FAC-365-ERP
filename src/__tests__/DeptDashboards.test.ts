@@ -102,7 +102,7 @@ describe('IT dashboard', () => {
     expect(build(tables, { centre: false, user: { ...ctx.user, dept: 'IT', role: 'Employee' } }).alert!.en).not.toContain('incident');
   });
   it('shows the plan, stopped systems and the last backups', () => {
-    const d = build({}, { itPlan: { month: '2026-11', count: 3, score: 0.75, marks: [{ name: 'Backups', nameAr: 'النسخ', mark: 0.5, ok: false }, { name: 'Faults', nameAr: 'الأعطال', mark: 1, ok: true }],
+    const d = build({}, { itPlan: { month: '2026-11', count: 3, score: 0.75, history: [{ month: '2026-10', score: 0.7 }, { month: '2026-11', score: 0.75 }], marks: [{ name: 'Backups', nameAr: 'النسخ', mark: 0.5, ok: false }, { name: 'Faults', nameAr: 'الأعطال', mark: 1, ok: true }],
       down: [{ what: 'Main firewall', from: '2026-12-19T08:00' }], backups: [{ system: 'Files', date: '2026-12-18', ok: false }, { system: 'Mail', date: '2026-12-10', ok: true }, { system: 'Web', date: '2026-12-18', ok: true }],
       links: { zabbix: { read: '', error: 'no answer' } } } });
     expect(kpi(d, 'plan')).toMatchObject({ value: '75', meta: { en: 'Nov · 2 of 3 measured' } });

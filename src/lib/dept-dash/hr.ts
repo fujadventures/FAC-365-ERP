@@ -1,7 +1,8 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, countBy, sumBy, bars, lastMonths, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, daysBetween, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
+import { enrich, periodFor, within } from './period';
 
 const LEAVE_AR: Record<string, string> = { 'Annual Leave': 'إجازة سنوية', 'Sick Leave': 'إجازة مرضية', 'Emergency Leave': 'إجازة طارئة', 'Maternity Leave': 'إجازة أمومة', 'Unpaid Leave': 'إجازة بدون راتب' };
 const ST_AR: Record<string, string> = { Pending: 'بانتظار المدير', 'Manager Approved': 'بانتظار الموارد البشرية', 'HR Reviewed': 'روجعت', Approved: 'معتمدة', Rejected: 'مرفوضة' };
@@ -38,8 +39,8 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
     ...svcWaiting.map(s => ({ key: 'sv' + s.id, title: L(`HR service · ${str(s.type)}`, `خدمة موارد بشرية · ${str(s.type)}`), meta: [str(s.empName), str(s.dept), `${ageDays(str(s.submittedDate), today)} d`].filter(Boolean).join(' · '), date: day(s.submittedDate), late: ageDays(str(s.submittedDate), today) > 5, go: '/hr/requests', action: REVIEW, tone: 'gry' as const })),
   ];
 
-  const months = lastMonths(today, 6);
-  const attCols = months.map(m => ({ label: m.label, a: att.filter(a => day(a.date).startsWith(m.ym) && is(a.status, /present|remote|wfh/i)).length, b: att.filter(a => day(a.date).startsWith(m.ym) && is(a.status, /late/i)).length }));
+  const months = periodFor(ctx).spans;
+  const attCols = months.map(m => ({ label: m.label, a: att.filter(a => within(day(a.date), m) && is(a.status, /present|remote|wfh/i)).length, b: att.filter(a => within(day(a.date), m) && is(a.status, /late/i)).length }));
   const leaveDays = sumBy(approved, l => str(l.type), l => num(l.days));
 
   const alertEn: string[] = [], alertAr: string[] = [];
@@ -51,7 +52,7 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'hr', today, fiscalYear: ctx.fiscalYear,
     title: L('Human Resources', 'الموارد البشرية'),
     subtitle: L('People, attendance, leave and recruitment', 'الموظفون والحضور والإجازات والتوظيف'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'emp', label: L('Employees', 'الموظفون'), value: emps.length, meta: L(`${countBy(emps, e => str(e.dept)).length} departments`, `${countBy(emps, e => str(e.dept)).length} وحدات`), color: '#005172' },
       { key: 'present', label: L('Present today', 'الحاضرون اليوم'), value: attToday.length ? present : null, meta: attToday.length ? L(`of ${emps.length} employees`, `من ${emps.length} موظفًا`) : L('No attendance recorded today', 'لا حضور مسجل اليوم'), color: '#2F6B3A' },
       { key: 'leave', label: L('On leave today', 'في إجازة اليوم'), value: onLeave.length, meta: L('Approved leave covering today', 'إجازات معتمدة تشمل اليوم'), color: '#4B471A' },
@@ -59,7 +60,15 @@ export function buildHr(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'wait', label: L('Requests waiting', 'طلبات بالانتظار'), value: leaveWaiting.length + svcWaiting.length, meta: L('Leave and HR services', 'إجازات وخدمات الموارد البشرية'), color: '#9A6B0F' },
       { key: 'docs', label: L('Documents expiring', 'وثائق قاربت الانتهاء'), value: expiring.length, meta: L('Within the next 60 days', 'خلال 60 يومًا القادمة'), color: '#8E2A22', tone: expiringNow.length ? 'red' : undefined },
       { key: 'reviews', label: L('Performance reviews', 'تقييمات الأداء'), value: reviewsFy.length, meta: L(`Recorded in ${ctx.fiscalYear}`, `مسجلة في ${ctx.fiscalYear}`), color: '#5A5750' },
-    ],
+    ], {
+      emp: { go: '/hr/employees' },
+      present: { go: '/hr/attendance', of: { part: attToday.length ? present : 0, whole: attToday.length ? emps.length : 0 } },
+      leave: { go: '/hr/leave' },
+      vac: { go: '/hr/recruitment' },
+      wait: { go: '/hr/approvals' },
+      docs: { go: '/hr/documents' },
+      reviews: { go: '/hr/performance' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [

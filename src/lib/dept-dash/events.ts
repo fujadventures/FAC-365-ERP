@@ -1,8 +1,9 @@
 import { placesTaken } from '@/lib/events-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, monthly, upcoming, sortDecisions, REVIEW, APPROVE, unpack,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, upcoming, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
+import { enrich, monthly } from './period';
 
 /** Event finance tables store amounts in fils (1/100 AED). */
 const aed = (fils: unknown) => num(fils) / 100;
@@ -70,7 +71,7 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
     dept: 'events', today, fiscalYear: ctx.fiscalYear,
     title: L('Events', 'الفعاليات'),
     subtitle: L('Events, milestones, approvals and event finance', 'الفعاليات والمراحل والاعتمادات ومالية الفعاليات'),
-    kpis: [
+    kpis: enrich(ctx, [
       { key: 'upcoming', label: L('Upcoming events', 'فعاليات قادمة'), value: upcomingEv.length, meta: next ? L(`Next: ${str(next.title)} · ${day(next.startDate)}`, `التالية: ${str(next.title)} · ${day(next.startDate)}`) : L('None scheduled', 'لا فعاليات مجدولة'), color: '#005172' },
       { key: 'month', label: L('Events this month', 'فعاليات هذا الشهر'), value: thisMonth.length, meta: L(`${events.length} active events in total`, `${events.length} فعالية نشطة إجمالًا`), color: '#4B471A' },
       { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: waiting.length + advWaiting.length + billsWaiting.length, meta: L('Events, advances and bills', 'فعاليات وسلف وفواتير'), color: '#9A6B0F' },
@@ -78,7 +79,15 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'spent', label: L('Spent', 'المصروف'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, approvedBudget)} of approved budget`, `${pctLabel(spent, approvedBudget)} من المعتمد`), color: '#A85622' },
       { key: 'miles', label: L('Milestones due', 'مراحل مستحقة'), value: dueSoon.length + lateMiles.length, meta: L(`${lateMiles.length} overdue · next 14 days`, `${lateMiles.length} متأخرة · 14 يومًا`), color: '#8E2A22', tone: lateMiles.length ? 'red' : undefined },
       { key: 'review', label: L('Post-event reviews', 'مراجعات ما بعد الفعالية'), value: reviewDue.length, meta: L('Waiting for the evaluation report', 'بانتظار تقرير التقييم'), color: '#5A5750' },
-    ],
+    ], {
+      upcoming: { go: '/events/all' },
+      month: { go: '/events/all?view=calendar', label: L('Events', 'الفعاليات'), flow: { rows: events, date: e => day(e.startDate) } },
+      approvals: { go: '/events/approvals' },
+      budget: { go: '/events/workspace' },
+      spent: { go: '/events/workspace', of: { part: spent, whole: approvedBudget, limit: true } },
+      miles: { go: '/events/workspace' },
+      review: { go: '/events/reports' },
+    }),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),
     panels: [
@@ -88,7 +97,7 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
       { kind: 'list', key: 'miles', title: L('Milestones due', 'المراحل المستحقة'), sub: L('Open milestones, earliest first', 'المراحل المفتوحة، الأقرب أولًا'), empty: L('No open milestones.', 'لا مراحل مفتوحة.'), go: '/events/workspace',
         items: miles.filter(m => isDate(day(m.dueDate))).sort((a, b) => day(a.dueDate).localeCompare(day(b.dueDate))).slice(0, 5).map(m => ({ key: str(m.id), title: str(m.title), meta: [str(byId.get(str(m.eventId))?.title), str(m.owner)].filter(Boolean).join(' · '), pill: L(day(m.dueDate), day(m.dueDate)), tone: day(m.dueDate) < today ? 'red' as const : 'amb' as const })) },
       { kind: 'cols', key: 'per-month', title: L('Events by month', 'الفعاليات حسب الشهر'), sub: L('By start date, last 6 months', 'حسب تاريخ البدء، آخر 6 أشهر'), empty: L('No events in the last 6 months.', 'لا فعاليات في آخر 6 أشهر.'), legend: [L('Events', 'فعاليات')],
-        cols: monthly(events, today, 6, r => day(r.startDate)) },
+        cols: monthly(events, ctx, r => day(r.startDate)) },
       { kind: 'table', key: 'advances', title: L('Cash advances', 'السلف النقدية'), sub: L('Event advances and what was returned', 'سلف الفعاليات والمبالغ المعادة'), empty: L('No cash advances recorded.', 'لا سلف مسجلة.'), go: '/finance/event-finance',
         head: [L('Event', 'الفعالية'), L('Amount AED', 'المبلغ بالدرهم'), L('Returned AED', 'المُعاد بالدرهم'), L('Status', 'الحالة'), L('Requested by', 'مقدم الطلب')],
         rows: advances.slice(0, 6).map((a: Row) => [str(byId.get(str(a.eventId))?.title) || str(a.eventId), money(aed(a.amount)), money(aed(a.returned)), str(a.status), str(a.requester) || '—']) },
