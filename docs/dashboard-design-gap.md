@@ -50,13 +50,22 @@ Still open: month-end close (Finance), Team on duty today, maps, marketing reach
   - *flow* (what happened in the period): tickets resolved, permits issued, permit revenue, fines, letters, meetings, events. A running period is compared with the same days of the period before.
   - *level* (open at the end of the period): open tickets, permit applications, complaints, asset work orders, destination and exploration incidents. Only when every closed record has a closing date; otherwise no comparison is shown.
   - The IT plan score uses the monthly results of the plan.
-  - Every other card is known for today only. In a past period it carries the mark "Today". HR, Finance, Projects, Marketing, Training and Strategy have no comparison yet, because their records do not keep the past position.
+  - Every other card is known for today only. In a past period it carries the mark "Today". Since the daily figures below, those cards are compared too, from the first day kept.
 - **Bar** under a figure that is part of a whole or spent of approved; red when a budget is passed.
 - Every card opens its page (when the person may open it).
 - **Monthly / Quarterly / Yearly report**: one click, PDF in the language on screen (`src/lib/dept-dash/report.ts`). No signatures.
 - Panels without records are gathered in "Nothing to show yet" at the end.
 - Fines and permit revenue now count the period on screen, not the fiscal year.
 - `src/lib/pdf-export.ts`: several tables in one report; in Arabic the spaces beside numbers are kept and the header no longer overlaps on an upright page.
+
+### Daily figures (`src/lib/dept-dash/daily.ts`, table `dept_daily_figures`)
+
+- The ERP server keeps the cards of all 13 departments by itself: one row a department a day, renewed each hour, so the row holds the last known position of the day. No one has to press anything.
+- Only today's row is written. Earlier days are never changed, and days before the first run are never filled in.
+- A card is compared with the last day kept in the period before. If that is not the last day of the period, the card names the day ("vs 27 Dec").
+- Figures that start again each fiscal year (budgets, spending, reviews) are compared inside one fiscal year only.
+- Not kept, because they mean something on the day itself only: present today, on leave today, due today, rangers on duty, teams in the field, late check-ins.
+- The table is read only through the dashboard route, with the same access rule; it is not in the `/api/data` bridge.
 
 ## Missing on every dashboard
 

@@ -1,6 +1,6 @@
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, money, pctLabel, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
+  str, num, live, day, is, isDate, money, pctLabel, share, countBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
 import { enrich, monthly } from './period';
 
@@ -58,10 +58,10 @@ export function buildProjects(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: awaiting.length + costsWaiting.length, meta: L('Projects and costs', 'مشاريع وتكاليف'), color: '#5A5750' },
     ], {
       active: { go: '/projects/projects' },
-      done: { go: '/projects/tasks', of: { part: done.length, whole: tasks.length } },
-      late: { go: '/projects/tasks', of: { part: lateTasks.length, whole: openTasks.length } },
+      done: { go: '/projects/tasks', better: 'up', raw: tasks.length ? share(done.length, tasks.length) : null, of: { part: done.length, whole: tasks.length } },
+      late: { go: '/projects/tasks', better: 'down', of: { part: lateTasks.length, whole: openTasks.length } },
       open: { go: '/projects/tasks' },
-      budget: { go: '/projects/budget', of: { part: spent, whole: budget, limit: true } },
+      budget: { go: '/projects/budget', raw: budget, of: { part: spent, whole: budget, limit: true } },
       changes: { go: '/projects/changes' },
       approvals: { go: '/projects/approvals' },
     }),

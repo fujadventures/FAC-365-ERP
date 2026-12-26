@@ -74,12 +74,12 @@ export function buildIt(read: Reader, ctx: DeptCtx): DeptData {
     ], {
       // A cancelled ticket keeps no closing date, so it is not counted in the past either.
       open: { go: '/it/tickets', better: 'down', level: { rows: tickets.filter(t => !is(t.status, /^cancel+ed$/i)), from: opened, open: t => !CLOSED_T.test(str(t.status)), to: t => day(t.resolvedDate || t.closedDate) } },
-      breach: { go: '/it/tickets', of: { part: breached.length, whole: open.length } },
-      today: { go: '/it/tickets' },
+      breach: { go: '/it/tickets', better: 'down', of: { part: breached.length, whole: open.length } },
+      today: { go: '/it/tickets', dayOnly: true },
       resolved: { go: '/it/tickets', better: 'up', label: L('Tickets resolved', 'تذاكر محلولة'), flow: { rows: tickets, date: t => day(t.resolvedDate || t.closedDate) } },
       requests: { go: '/it/requests' },
       assets: { go: '/it/assets', of: { part: assigned, whole: itAssets.length } },
-      plan: { go: '/it/reports', of: { part: plan?.score ?? 0, whole: plan && plan.score !== null ? 1 : 0 } },
+      plan: { go: '/it/reports', dayOnly: true, of: { part: plan?.score ?? 0, whole: plan && plan.score !== null ? 1 : 0 } },
     }).map(k => (k.key === 'plan' ? { ...k, ...planTrend, now: undefined } : k)),
     alert: alertEn.length ? L(alertEn.join(' · '), alertAr.join(' · ')) : null,
     decisions: sortDecisions(decisions),

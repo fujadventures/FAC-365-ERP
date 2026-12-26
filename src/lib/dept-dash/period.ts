@@ -7,7 +7,9 @@
  *    A running period is compared with the same number of days of the one before.
  *  - level: how many were open at the end of the period. It is worked out from
  *    opening and closing dates, and only when every closed record has one.
- * Anything else is known for today only, and the card says so.
+ *  - kept: any other figure, from the daily figures the ERP keeps (daily.ts).
+ *    Never earlier than the first day it kept them.
+ * Without any of these a card is known for today only, and says so.
  */
 import { L, isDate, money, type ColItem, type DeptCtx, type DeptData, type DeptKpi, type Row } from './core';
 
@@ -56,6 +58,10 @@ export function monthly(rows: Row[], ctx: Pick<DeptCtx, 'today' | 'period'>, dat
 }
 
 // ---------- cards ----------
+const dateName = (d: string, year = false): L => { const [y, m, n] = d.split('-').map(Number); return L(`${n} ${MON_EN[m - 1]}${year ? ` ${y}` : ''}`, `${n} ${MON_AR[m - 1]}${year ? ` ${y}` : ''}`); };
+const signed = (n: number) => (n < 0 ? `−${money(-n)}` : money(n));
+/** A kept number written the way its card writes it. */
+const written = (kpi: DeptKpi, n: number) => (kpi.unit ? signed(n) : typeof kpi.value === 'string' ? `${n > 0 && n < 10 ? n.toFixed(1) : Math.round(n)}%` : Math.round(n * 100) / 100);
 export interface KpiMore {
   /** The page behind the card. */
   go?: string;
@@ -63,6 +69,12 @@ export interface KpiMore {
   better?: 'up' | 'down';
   flow?: { rows: Row[]; date: (r: Row) => string; val?: (r: Row) => number };
   level?: { rows: Row[]; from: (r: Row) => string; open: (r: Row) => boolean; to: (r: Row) => string };
+  /** The figure as a number, when the card shows it as text (money, percent). */
+  raw?: number | null;
+  /** The figure starts again each fiscal year, so it is compared inside one year only. */
+  yearly?: boolean;
+  /** Means something on the day itself only (present today): never kept or compared. */
+  dayOnly?: boolean;
   /** The card's name for a period other than the running month. */
   label?: L;
   /** Part of a whole, or spent of approved. `limit`: going over it is bad. */
@@ -111,7 +123,23 @@ export function enrich(ctx: DeptCtx, kpis: DeptKpi[], more: Record<string, KpiMo
         return out;
       }
     }
-    if (!p.running) out.now = true;
+    const raw = m.dayOnly ? null : m.raw !== undefined ? m.raw : typeof kpi.value === 'number' ? kpi.value : null;
+    if (raw !== null && Number.isFinite(raw)) out.raw = raw;
+    const past = m.dayOnly ? [] : (ctx.history || []).filter(h => h.date < ctx.today && typeof h.figures[kpi.key] === 'number');
+    /* The last day kept inside each period. */
+    const last = p.spans.map((s, i) => (i === p.spans.length - 1 && p.running
+      ? (out.raw === undefined ? undefined : { date: ctx.today, fiscalYear: ctx.fiscalYear, value: out.raw })
+      : past.filter(h => within(h.date, s)).map(h => ({ date: h.date, fiscalYear: h.fiscalYear, value: h.figures[kpi.key] })).pop()));
+    const here = last[last.length - 1];
+    if (!here) { if (!p.running) out.now = true; return out; }
+    if (!p.running) { out.value = written(kpi, here.value); out.meta = L(`On ${dateName(here.date, true).en}`, `في ${dateName(here.date, true).ar}`); out.tone = undefined; out.bar = undefined; }
+    const before = last[last.length - 2];
+    if (before && (!m.yearly || before.fiscalYear === here.fiscalYear)) {
+      const whole = before.date === prev.to;
+      compare([], here.value, before.value, whole ? L(`vs end of ${prev.label.en}`, `مقارنة بنهاية ${prev.label.ar}`) : L(`vs ${dateName(before.date).en}`, `مقارنة بـ${dateName(before.date).ar}`));
+      out.trend = p.spans.flatMap((s, i) => (last[i] && (!m.yearly || last[i]!.fiscalYear === here.fiscalYear) ? [{ label: s.label, value: last[i]!.value }] : []));
+      if (out.trend.some(x => x.value < 0)) out.trend = undefined;
+    }
     return out;
   });
 }

@@ -58,4 +58,10 @@ export async function register() {
   } catch (err) {
     console.error('[it-plan] failed to start the automatic results:', err);
   }
+  try {
+    const { startDailyFigures } = await import('@/lib/dept-dash/daily');
+    startDailyFigures();
+  } catch (err) {
+    console.error('[dashboards] failed to start keeping the daily figures:', err);
+  }
 }

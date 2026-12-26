@@ -17,6 +17,9 @@ export type Reader = (table: string, fields: string[]) => Row[];
 export interface L { en: string; ar: string }
 export const L = (en: string, ar: string): L => ({ en, ar });
 
+/** The cards of one department on one day, as numbers. */
+export interface DayFigures { date: string; fiscalYear: number; figures: Record<string, number> }
+
 export interface DeptCtx {
   /** YYYY-MM-DD, Asia/Dubai. */
   today: string;
@@ -24,6 +27,8 @@ export interface DeptCtx {
   user: { username: string; name: string; dept: string; role: string };
   /** The month, quarter or year on screen. Without it, the running month. */
   period?: import('./period').Period;
+  /** Figures the ERP kept at the end of earlier days, oldest first. */
+  history?: DayFigures[];
   /** Organisation-wide account (Super Admin / organisation manager). */
   centre: boolean;
   /** The Strategy registers, read once by the route for the Strategy dashboard. */
@@ -50,6 +55,8 @@ export interface DeptKpi {
   delta?: { dir: 'up' | 'down' | 'same'; text: string; good: boolean | null; vs: L };
   /** Part of a whole, or spent of approved, in percent. */
   bar?: { pct: number; over: boolean };
+  /** The figure as a number, for the ERP to keep each day. Not set when the records can tell the past, or when it only means something on the day itself. */
+  raw?: number;
   /** The figure is today's although an older period is on screen. */
   now?: boolean;
 }
@@ -111,6 +118,8 @@ export const is = (v: unknown, re: RegExp) => re.test(str(v).trim());
 
 export const money = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : Math.round(n).toLocaleString('en-US'));
 export const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);
+/** The same share as a number with one decimal. */
+export const share = (a: number, b: number) => Math.round(pct(a, b) * 10) / 10;
 export const pctLabel = (a: number, b: number) => {
   if (b <= 0) return '—';
   const p = pct(a, b);

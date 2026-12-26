@@ -1,6 +1,6 @@
 import {
   L, type Row, type Reader, type DeptCtx, type DeptData, type DeptDecision,
-  str, num, live, day, is, isDate, daysBetween, money, pctLabel, countBy, bars, upcoming, sortDecisions, REVIEW, unpack,
+  str, num, live, day, is, isDate, daysBetween, money, pctLabel, share, countBy, bars, upcoming, sortDecisions, REVIEW, unpack,
 } from './core';
 import { enrich, monthly } from './period';
 import { GM, goalStage, initiativeStage, type KpiFace, measure, OWNER, RUNNING, STRATEGY, targetText, unitText, updateRows, WAITING } from '@/lib/strategy-rules';
@@ -54,11 +54,11 @@ export function buildStrategy(_read: Reader, ctx: DeptCtx): DeptData {
     ], {
       goals: { go: '/strategy/goals' },
       inits: { go: '/strategy/initiatives' },
-      on: { go: '/strategy/initiatives', of: { part: on.length, whole: inits.length } },
-      risk: { go: '/strategy/risks' },
-      behind: { go: '/strategy/initiatives' },
-      updated: { go: '/strategy/kpis-enter-readings', of: { part: updated.length, whole: kpis.length } },
-      perf: { go: '/strategy/kpis-strategic', of: { part: avg ?? 0, whole: avg === null ? 0 : 100 } },
+      on: { go: '/strategy/initiatives', better: 'up', of: { part: on.length, whole: inits.length } },
+      risk: { go: '/strategy/risks', better: 'down' },
+      behind: { go: '/strategy/initiatives', better: 'down' },
+      updated: { go: '/strategy/kpis-enter-readings', better: 'up', of: { part: updated.length, whole: kpis.length } },
+      perf: { go: '/strategy/kpis-strategic', better: 'up', raw: avg, of: { part: avg ?? 0, whole: avg === null ? 0 : 100 } },
     }),
     alert: behind.length ? L(`${behind.length} ${behind.length === 1 ? 'goal or initiative is' : 'goals and initiatives are'} behind plan`, `${behind.length} من الأهداف والمبادرات متأخرة عن الخطة`) : null,
     decisions: sortDecisions(decisions),
@@ -119,10 +119,10 @@ export function buildTraining(read: Reader, ctx: DeptCtx): DeptData {
       courses: { go: '/training/courses' },
       batches: { go: '/training/batches' },
       students: { go: '/training/students' },
-      completion: { go: '/training/enrollments', of: { part: completed.length, whole: enr.length } },
+      completion: { go: '/training/enrollments', better: 'up', raw: enr.length ? share(completed.length, enr.length) : null, of: { part: completed.length, whole: enr.length } },
       certs: { go: '/training/certificates' },
       sessions: { go: '/training/batches' },
-      budget: { go: 'training-budget', of: { part: actual, whole: planned, limit: true } },
+      budget: { go: 'training-budget', raw: planned ? share(actual, planned) : null, yearly: true, of: { part: actual, whole: planned, limit: true } },
     }),
     alert: expiring.length ? L(`${expiring.length} ${expiring.length === 1 ? 'certificate expires' : 'certificates expire'} within 60 days`, `${expiring.length} شهادة تنتهي خلال 60 يومًا`) : null,
     decisions: sortDecisions(decisions),

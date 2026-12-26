@@ -1,7 +1,7 @@
 import { countOpen, inspectionWaiting, lineStage } from '@/lib/asset-rules';
 import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision, type Row,
-  str, num, live, day, is, isDate, money, pctLabel, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
+  str, num, live, day, is, isDate, money, pctLabel, share, countBy, sumBy, bars, upcoming, ageDays, sortDecisions, REVIEW, APPROVE, unpack,
 } from './core';
 import { enrich, monthly } from './period';
 
@@ -84,9 +84,9 @@ export function buildAssets(read: Reader, ctx: DeptCtx): DeptData {
     ], {
       total: { go: '/assets/assets' },
       service: { go: '/assets/assets', of: { part: inService, whole: assets.length } },
-      repair: { go: '/assets/maintenance' },
+      repair: { go: '/assets/maintenance', better: 'down' },
       store: { go: '/assets/assets', of: { part: store.length, whole: assets.length } },
-      util: { go: '/assets/assets', of: { part: assigned, whole: assets.length } },
+      util: { go: '/assets/assets', raw: assets.length ? share(assigned, assets.length) : null, of: { part: assigned, whole: assets.length } },
       wo: { go: '/assets/work-orders', better: 'down', level: { rows: wos.filter(w => !is(w.status, /^(cancel+ed|rejected)$/i)), from: w => day(w.requestedDate || w.createdAt), open: w => openWo.includes(w), to: w => day(w.completedDate) } },
       req: { go: '/assets/approvals' },
     }),

@@ -597,6 +597,10 @@ export function ensureExplorationSchema(db: SqlJsDatabase) {
 }
 
 export function ensureProjectSchema(db: SqlJsDatabase) {
+  // The dashboard cards of each department at the end of each day (lib/dept-dash/daily.ts).
+  db.run(`CREATE TABLE IF NOT EXISTS dept_daily_figures (
+    date TEXT NOT NULL, dept TEXT NOT NULL, fiscalYear INTEGER NOT NULL, figures TEXT NOT NULL, updatedAt TEXT NOT NULL, PRIMARY KEY (date, dept)
+  )`);
   db.run(`CREATE TABLE IF NOT EXISTS project_workspace_records (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, recordId TEXT NOT NULL, projectId TEXT NOT NULL, data TEXT NOT NULL, version INTEGER NOT NULL
   )`);

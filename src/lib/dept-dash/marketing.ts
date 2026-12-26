@@ -52,8 +52,8 @@ export function buildMarketing(read: Reader, ctx: DeptCtx): DeptData {
       { key: 'ending', label: L('Ending in 14 days', 'تنتهي خلال 14 يومًا'), value: ending.length, meta: L('Campaigns reaching the end date', 'حملات تقترب من نهايتها'), color: '#8E2A22' },
     ], {
       active: { go: 'marketing-campaigns' },
-      budget: { go: 'marketing-campaigns' },
-      spent: { go: 'marketing-expenses', of: { part: spent, whole: budget, limit: true } },
+      budget: { go: 'marketing-campaigns', raw: budget },
+      spent: { go: 'marketing-expenses', raw: spent, of: { part: spent, whole: budget, limit: true } },
       approvals: { go: 'marketing-approvals' },
       requests: { go: 'marketing-requests' },
       posts: { go: 'marketing-social' },
