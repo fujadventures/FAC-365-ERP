@@ -1,6 +1,9 @@
 import { hasOrganizationAccess } from '@/lib/access-policy';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticate, authenticateCsrf } from '@/lib/auth';
+import { getDb } from '@/lib/db';
+import { alertSettings } from '@/lib/workspace-records';
+import { alertMuted } from '@/lib/workspace-rules';
 import { addNotification, listNotifications, markNotificationsRead } from '@/lib/notification-store';
 
 /* Notifications are stored in the database (they used to live in server memory
@@ -9,7 +12,10 @@ import { addNotification, listNotifications, markNotificationsRead } from '@/lib
 export async function GET(req: NextRequest) {
   const auth = await authenticate(req);
   if (auth instanceof NextResponse) return auth;
-  return NextResponse.json(await listNotifications(auth.username, hasOrganizationAccess(auth.user)));
+  const rows = await listNotifications(auth.username, hasOrganizationAccess(auth.user));
+  // A source the person muted stays on Announcements & Alerts but does not ring the bell.
+  const { muted } = alertSettings(await getDb(), auth.username);
+  return NextResponse.json(muted.length ? rows.map(row => row.user === auth.username && alertMuted(row, muted) ? { ...row, muted: true } : row) : rows);
 }
 
 export async function POST(req: NextRequest) {

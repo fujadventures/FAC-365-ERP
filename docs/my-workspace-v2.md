@@ -1,6 +1,6 @@
 # My workspace
 
-Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stages 1 (My Tasks, My Requests) and 2 (My HR & Pay, My Work Reports) are built.
+Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stages 1 (My Tasks, My Requests), 2 (My HR & Pay, My Work Reports) and 3 (My Calendar, Announcements & Alerts) are built.
 They were made from the page registry; the look still has to be compared with the files in `02-My-workspace`.
 
 | Page | Route | File |
@@ -9,6 +9,8 @@ They were made from the page registry; the look still has to be compared with th
 | My Requests | `/requests?mine=1` | `RequestsV2` of Organization with `mine` |
 | My HR & Pay | `/hr/self-service` | `src/components/modules/workspace/MyHrV2.tsx` |
 | My Work Reports | `/my-work-reports` | `src/components/modules/workspace/WorkReportsV2.tsx` |
+| My Calendar | `/calendar` | `src/components/modules/workspace/CalendarV2.tsx` |
+| Announcements & Alerts | `/notifications` | `src/components/modules/workspace/UpdatesV2.tsx` |
 | Review of other people's reports (older screen) | `/my-work-reports?legacy=1` | `MyWorkReports.tsx` |
 | Daily report, notes, team list (older screen) | `/planner?legacy=1` | `MyTasksDailyWork.tsx` |
 
@@ -57,4 +59,24 @@ Every employee can open the page (before 27 December 2026 only people with HR ac
 - Internal notes of Administration are not shown to the person.
 - Administration and managers review on the older screen, with "Review reports".
 
-Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `HrEmployeeProfile.test.ts`, `OrganizationArabic.test.ts`.
+## My Calendar
+
+`GET /api/workspace/pages?page=calendar` (`src/lib/workspace-calendar.ts`) puts together what other departments already hold. The Assets calendar stays at `/assets/calendar`.
+
+- Meetings the person is invited to, training (as trainee or trainer), Services inspections, Exploration trips, own approved leave and own entries.
+- Colleagues of the same department on approved leave: name and days only, never the kind or the reason. They do not count as a clash or as an item of today.
+- Two items at the same time are a clash. A meeting without an end time counts as one hour; the drawer says so.
+- Own entries are private: only the person sees them, and the audit log does not hold their titles.
+- "Sync with Outlook" is off: the ERP has no connection to Outlook yet.
+
+## Announcements & Alerts
+
+`GET /api/workspace/pages?page=updates` (`src/lib/workspace-updates.ts`) shows published HR notices and the person's own alerts. The bell links to it.
+
+- HR can choose the category "Safety Notice". A notice that must be confirmed uses the existing receipts of HR announcements.
+- Muting a source stops its alerts from ringing the bell; they stay on the page. Announcements and safety alerts cannot be muted. A safety alert from a department is recognised by its title.
+- The daily email is off until the person turns it on, and needs the mail server of the ERP. It is sent once a day after 07:00 (`src/lib/workspace-jobs.ts`).
+
+Own entries and choices are in `workspace_records`, the actions in `workspace_audit_log`; both are written by `POST /api/workspace/records`.
+
+Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `WorkspaceRules.test.ts`, `HrEmployeeProfile.test.ts`, `OrganizationArabic.test.ts`.

@@ -561,6 +561,17 @@ export function ensureOrgSchema(db: SqlJsDatabase) {
   );`);
 }
 
+/** My workspace: a person's own calendar entries and alert settings. The work itself stays in the registers. */
+export function ensureWorkspaceSchema(db: SqlJsDatabase) {
+  db.run(`CREATE TABLE IF NOT EXISTS workspace_records (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, owner TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', createdAt TEXT NOT NULL DEFAULT ''
+  );`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_workspace_records_owner ON workspace_records(owner, kind);');
+  db.run(`CREATE TABLE IF NOT EXISTS workspace_audit_log (
+    id TEXT PRIMARY KEY, action TEXT, entity TEXT, entityId TEXT, user TEXT, date TEXT, details TEXT
+  );`);
+}
+
 export function ensureExplorationSchema(db: SqlJsDatabase) {
   db.run(`CREATE TABLE IF NOT EXISTS exploration_missions (
     id TEXT PRIMARY KEY, title TEXT, type TEXT, teamLead TEXT, teamMembers TEXT,
@@ -1244,6 +1255,7 @@ function runMigrations(db: SqlJsDatabase) {
   // Exploration Unit registers (same history as the Services ones above).
   ensureExplorationSchema(db);
   ensureOrgSchema(db);
+  ensureWorkspaceSchema(db);
 
   // Administration
   db.run(`CREATE TABLE IF NOT EXISTS admin_letters (

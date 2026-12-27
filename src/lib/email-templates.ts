@@ -1050,3 +1050,20 @@ export const TEMPLATES = {
   taskComment,
   dailyReportDecision,
 };
+
+// ──────────────────────────────────────────────────────────
+// My workspace: the daily summary a person turned on
+// ──────────────────────────────────────────────────────────
+const plainHtml = (value: string) => value.replace(/[&<>"']/g, mark => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[mark]!);
+
+export function dailyUpdates(name: string, rows: { from: string; title: string; confirm: boolean }[], more: number): string {
+  return wrap(`
+    <p class="category-label">Announcements &amp; Alerts</p>
+    <h2>Your updates today</h2>
+    <p>Dear <strong>${plainHtml(name)}</strong>,</p>
+    <p>These wait for you in the ERP.</p>
+    ${detailTable(rows.map(row => ({ label: plainHtml(row.from), value: plainHtml(row.title) + (row.confirm ? ' <strong>(confirm as read)</strong>' : '') })))}
+    ${more > 0 ? `<p>And ${more} more.</p>` : ''}
+    <p>Open the ERP and choose Announcements &amp; Alerts. You can turn this email off on the same page.</p>
+  `);
+}

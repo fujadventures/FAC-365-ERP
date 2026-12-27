@@ -283,7 +283,7 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'my-work-reports', 'hr-self-service', 'my-training', 'assets-fault'] },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'calendar', 'notifications', 'my-work-reports', 'hr-self-service', 'my-training', 'assets-fault'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'department-status', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },

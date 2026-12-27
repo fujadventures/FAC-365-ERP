@@ -150,6 +150,14 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
   [/^(Approve|Return|Reject|Withdraw|Edit|Delete) (BT-\S+|TR-\S+|T-\S+)$/, (m, ar) => `${m[1] === 'Edit' ? 'عدّل' : ar(m[1])} ${m[2]}`], [new RegExp(`^Only (${AED}) is free in (.+)$`), (m, ar) => `المتاح ${m[1]} فقط في ${ar(m[2].replace(/\.$/, ''))}.`],
   // My Tasks
   [/^(Today) · ((?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d{1,2} \w{3})$/, (m, ar) => `${ar(m[1])} · ${m[2].replace(/^\w+/, name => ar(name))}`],
+  // My Calendar and Announcements & Alerts
+  // A date with nothing Arabic in it: kept left to right, or its day jumps to the other end.
+  [/^\d{1,2} \w{3,4} \d{4}(?: → \d{1,2} \w{3,4} \d{4})?(?:(?: · |, )\d\d:\d\d(?:–\d\d:\d\d)?)?$/, m => `\u2066${m[0]}\u2069`],
+  [/^(View|Select) (Team away|Site visit|Field trip|Focus time|My Tasks|Work report|Customer Experience)$/, (m, ar) => `${m[1] === 'View' ? 'عرض' : 'تحديد'} ${ar(m[2])}`],
+  [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2} \w{3,4})$/, m => `${({ Mon: 'الاثنين', Tue: 'الثلاثاء', Wed: 'الأربعاء', Thu: 'الخميس', Fri: 'الجمعة', Sat: 'السبت', Sun: 'الأحد' } as Record<string, string>)[m[1]]} ${m[2]}`],
+  [/^of ([\d.]+) working hours left$/, m => `من ${m[1]} ساعة عمل متبقية`], [/^Next: (.+)$/, m => `التالي: ${m[1]}`], [/^(\d+) not read$/, m => `غير المقروء: ${m[1]}`],
+  [/^(.+) · (\d\d:\d\d–\d\d:\d\d|All day)$/, (m, ar) => `${ar(m[1])} · ${ar(m[2])}`], [/^(\d\d:\d\d|All day) · (.+) · ([^·]+)$/, (m, ar) => `${ar(m[1])} · ${ar(m[2])} · ${ar(m[3])}`], [/^(.+) · away$/, m => `${m[1]} · في إجازة`],
+  [/^([A-Z][\w ]+) alerts are (muted|on again)$/, (m, ar) => m[2] === 'muted' ? `كُتمت تنبيهات ${ar(m[1])}` : `عادت تنبيهات ${ar(m[1])}`],
   // My HR & Pay and My Work Reports
   [/^(View|Select) My details$/, m => m[1] === 'View' ? 'عرض بياناتي' : 'تحديد بياناتي'], [/^Returned to Employee · (.+)$/, m => `أُعيد إلى الموظف · ${m[1]}`], [/^Returned by Manager · (.+)$/, m => `أعاده المدير · ${m[1]}`],
   [/^Leave balance (\d{4})$/, m => `رصيد الإجازات ${m[1]}`], [/^Of (\d+) days?$/, m => `من أصل: ${m[1]}`], [/^Until (\d{1,2} \w{3,4} \d{4})$/, m => `حتى ${m[1]}`], [/^(\d+) letters? in progress$/, m => `خطابات قيد التنفيذ: ${m[1]}`],
@@ -165,7 +173,7 @@ const SHAPES: [RegExp, (m: RegExpMatchArray, ar: Word) => string][] = [
 
 /** Service names were typed with small or capital letters over the years. */
 const ANY_CASE = new Map(Object.entries(ORGANIZATION_AR).map(([key, ar]) => [key.toLowerCase(), ar]));
-const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports|planner|my-work-reports|hr\/self-service)\/?$/;
+const VIEWS = /^\/(approvals-inbox|delegations|services-catalogue|requests|budget-management|department-status|reports|planner|my-work-reports|calendar|notifications|hr\/self-service)\/?$/;
 const onOrganization = () => typeof window !== 'undefined' && VIEWS.test(window.location.pathname) && !new URLSearchParams(window.location.search).has('legacy');
 
 /** The Arabic for one label, or null. `known` is the lookup of the other dictionaries. */

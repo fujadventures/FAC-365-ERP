@@ -110,6 +110,36 @@ export function teamAway(leaves: { username: string; name: string; from: string;
     .map(leave => ({ name: leave.name, from: leave.from, to: leave.to })).sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
 }
 
+/** Colleagues away share the calendar but never clash with the person's own items. */
+export const TEAM_AWAY = 'Team away';
+/** What a person can add. The other kinds come from the registers. */
+export const OWN_KINDS = ['Appointment', 'Site visit', 'Focus time', 'Travel', 'Reminder'];
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+/** "9:30" as "09:30", and empty for anything that is not a time. */
+export function clock(value: string): string {
+  const m = /^(\d{1,2}):([0-5]\d)(?!\d)\s*(am|pm)?/i.exec(value.trim());
+  if (!m) return '';
+  const hour = Number(m[1]) % (m[3] ? 12 : 24) + (/pm/i.test(m[3] || '') ? 12 : 0);
+  return Number(m[1]) > 23 ? '' : `${String(hour).padStart(2, '0')}:${m[2]}`;
+}
+/** A meeting without an end time counts as one hour. */
+export const hourAfter = (start: string) => { if (!start) return ''; const end = Math.min(minutes(start) + 60, 23 * 60 + 59); return `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`; };
+
+export interface WorkDay { date: string; start: string; end: string }
+/** Working minutes with nothing in them. Leave, training and trips take the whole day; another item without a time takes none. */
+export function freeMinutes<T extends CalendarItem>(days: WorkDay[], items: T[], wholeDay: (item: T) => boolean): number {
+  return days.reduce((sum, { date, start, end }) => {
+    const here = items.filter(item => item.from <= date && item.to >= date);
+    if (here.some(wholeDay)) return sum;
+    let [free, at] = [Math.max(0, minutes(end) - minutes(start)), minutes(start)];
+    for (const [a, b] of here.filter(item => item.start && item.end).map(item => [minutes(item.start), minutes(item.end)]).sort((x, y) => x[0] - y[0])) {
+      const from = Math.max(a, at), to = Math.min(b, minutes(end));
+      if (to > from) { free -= to - from; at = to; }
+    }
+    return sum + free;
+  }, 0);
+}
+
 /* ── My Journeys ──────────────────────────────────────────────────────── */
 
 export interface JourneyStep { id: string; title: string; url: string; required: boolean; due: string; doneOn: string; skipped?: boolean }
@@ -127,6 +157,22 @@ export function journeyState(steps: JourneyStep[], today: string) {
 /* ── Announcements & Alerts, My Work Reports ──────────────────────────── */
 
 export const canMute = (kind: string) => kind !== 'Safety';
+
+export type UpdateKind = 'Announcement' | 'Alert' | 'Safety';
+const SOURCES: Record<string, string> = {
+  assets: 'Assets', 'work-order': 'Assets', disposal: 'Assets', claim: 'Assets', delegation: 'Approvals', escalation: 'Approvals', destination: 'Destinations', exploration: 'Exploration', organization: 'Organization',
+  services: 'Services', strategy: 'Strategy', training: 'Training', marketing: 'Marketing', events: 'Events', projects: 'Projects', it: 'IT', hr: 'HR', finance: 'Finance', letters: 'Letters', survey: 'Customer Experience',
+};
+/** The part of the ERP that sent an alert. Older alerts carry no type, only a message about a request. */
+export function alertSource(alert: { type?: unknown; module?: unknown; message?: unknown; requestId?: unknown }): string {
+  const message = String(alert.message ?? '');
+  return SOURCES[String(alert.type ?? '').toLowerCase()] || SOURCES[String(alert.module ?? '').toLowerCase()]
+    || (/^\[/.test(message) ? 'My Tasks' : /work report/i.test(message) ? 'Work report' : /^Task "/.test(message) ? 'Projects' : alert.requestId ? 'Requests' : 'ERP');
+}
+const SAFETY = /\bSOS\b|\b999\b|need help|team needs you|search and rescue|did not check in|safety|\bincident\b|route is closed|(weather|heat|rockfall|flood|closure) warning|stopped by the weather|weather check|please go and check/i;
+/** Read from the alert's title only: the message can hold a name or a comment somebody typed. */
+export const isSafetyAlert = (alert: { title?: unknown }) => SAFETY.test(String(alert.title ?? ''));
+export const alertMuted = (alert: Parameters<typeof alertSource>[0] & { title?: unknown }, muted: string[]) => canMute(isSafetyAlert(alert) ? 'Safety' : 'Alert') && muted.includes(alertSource(alert));
 
 /** Hours of a period from approved timesheets only. Null when there is none, so the page shows a dash and not 0. */
 export function approvedHours(sheets: { person: string; weekStart: string; hours: number; status: string }[], person: string, from: string, to: string): number | null {

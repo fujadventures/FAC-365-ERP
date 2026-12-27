@@ -1127,6 +1127,14 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
   const saveLocalNotifs = (n: NotificationRecord[]) => { try { localStorage.setItem(NOTIF_KEY, JSON.stringify(n)); } catch {} };
   const saveLocalAudit = (a: AuditLog[]) => { try { localStorage.setItem(AUDIT_KEY, JSON.stringify(a)); } catch {} };
 
+  // Muting on Announcements & Alerts changes what the bell shows.
+  const [notifTurn, setNotifTurn] = useState(0);
+  useEffect(() => {
+    const again = () => setNotifTurn(n => n + 1);
+    window.addEventListener('erp:reload-notifications', again);
+    return () => window.removeEventListener('erp:reload-notifications', again);
+  }, []);
+
   // Load notifications from sync API, fall back to localStorage
   useEffect(() => {
     if (!getApiToken()) return;
@@ -1135,7 +1143,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
       .then(data => {
         if (data && data.length) {
           // Newest first, the same order new notifications are added in this session.
-          const sorted = [...data].sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
+          const sorted = data.filter((x: any) => !x.muted).sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
           setState(s => ({ ...s, notifications: sorted }));
           saveLocalNotifs(sorted);
         } else {
@@ -1153,7 +1161,7 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
           if (n) setState(s => ({ ...s, notifications: JSON.parse(n) }));
         } catch {}
       });
-  }, [state.loggedIn]);
+  }, [state.loggedIn, notifTurn]);
 
   const addNotification = useCallback((n: Omit<NotificationRecord, 'id'>) => {
     const id = `NOTIF-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;

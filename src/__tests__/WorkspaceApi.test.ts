@@ -16,13 +16,18 @@ vi.mock('@/lib/auth', () => {
   const authenticate = async () => ({ username: state.username, user: { username: state.username, ...PEOPLE[state.username] } });
   return { authenticate, authenticateCsrf: authenticate };
 });
-vi.mock('@/lib/user-auth', async load => ({ ...await load<object>(), listResolvedUsernames: async () => Object.keys(PEOPLE), resolveSystemUser: async (username: string) => ({ username, status: 'Active', ...PEOPLE[username] }) }));
+vi.mock('@/lib/user-auth', async load => ({ ...await load<object>(), listResolvedUsernames: async () => Object.keys(PEOPLE), resolveSystemUser: async (username: string) => ({ username, status: 'Active', email: `${username}@example.test`, ...PEOPLE[username] }) }));
 
+import { POST as NOTICE } from '@/app/api/hr/announcements/route';
+import { GET as BELL } from '@/app/api/sync/notifs/route';
+import { POST } from '@/app/api/workspace/records/route';
 import { GET } from '@/app/api/workspace/pages/route';
 import { PATCH } from '@/app/api/my-tasks/[id]/route';
 import { GET as REMIND } from '@/app/api/my-tasks/reminders/route';
 import { addNotification } from '@/lib/notification-store';
 import { getDb } from '@/lib/db';
+import { ensureHrRelations } from '@/lib/hr-relations-store';
+import { sendDailyUpdates } from '@/lib/workspace-jobs';
 import { recordNotification, saveTask } from '@/lib/my-task-store';
 import { emptyExtension } from '@/lib/my-tasks';
 import type { MyTask } from '@/types/my-tasks';
@@ -153,4 +158,111 @@ describe('My HR & Pay', () => {
     expect(JSON.stringify(body)).not.toMatch(/8123|7100|E902/);
   });
   it('knows no other page', async () => { expect((await read('emp', 'constructor')).status).toBe(400); });
+});
+
+/** One change in My workspace. */
+async function change(who: string, body: object) {
+  state.username = who;
+  const response = await POST(new NextRequest('http://localhost/api/workspace/records', { method: 'POST', body: JSON.stringify({ operationId: crypto.randomUUID(), ...body }) }));
+  return { status: response.status, body: await response.json() };
+}
+
+describe('My Calendar', () => {
+  const entry = { action: 'entry-add', title: 'Dentist', kind: 'Appointment', from: today, to: today, start: '10:30', end: '11:30', notes: 'private words' };
+  beforeAll(() => {
+    db.run("INSERT INTO employees (id, name, dept, email, status) VALUES ('E3','Ida Far','IT','ida@example.test','Active')");
+    db.run('CREATE TABLE IF NOT EXISTS erp_users (id TEXT PRIMARY KEY, username TEXT, email TEXT)');
+    const leave = (id: string, emp: string, name: string, status: string, from: string) => db.run('INSERT INTO leave_requests (id, empId, empName, type, reason, status, startDate, endDate) VALUES (?,?,?,?,?,?,?,?)', [id, emp, name, 'Sick Leave', 'secret reason', status, from, from]);
+    leave('L1', 'E902', 'Bob Other', 'Approved', today); leave('L2', 'E3', 'Ida Far', 'Approved', today); leave('L3', 'E902', 'Bob Other', 'Pending', days(3));
+    db.run("INSERT INTO admin_meetings (id, title, date, time, organizer, status, data) VALUES ('M3','Planning','" + days(1) + "','09:00','Sam Head','Scheduled','" + JSON.stringify({ participants: ['Emma Staff'], endTime: '09:20' }) + "'), ('M4','Dropped','" + days(1) + "','09:00','Emma Staff','Cancelled',NULL)");
+    db.run("INSERT INTO services_records (id, kind, data, createdAt) VALUES ('INS-1','inspection','" + JSON.stringify({ inspector: 'Emma Staff', holder: 'Trail Co', site: 'Wadi A', date: days(2), status: 'Scheduled' }) + "',''), ('INS-2','inspection','" + JSON.stringify({ inspector: 'Bob Other', holder: 'Other Co', date: days(2) }) + "','')");
+  });
+  it('shows the own items from every register, and a colleague only as away', async () => {
+    const { body, items } = await read('emp', 'calendar');
+    expect(items.filter(i => i.kind !== 'Team away').map(i => i.id).sort()).toEqual(['inspection:INS-1', 'meeting:M1', 'meeting:M3']);
+    expect(items.find(i => i.id === 'meeting:M1')).toMatchObject({ start: '10:00', end: '11:00', assumed: true, people: 'Sam Head, Bob Other', status: 'Today' });
+    expect(items.find(i => i.id === 'meeting:M3')).toMatchObject({ end: '09:20', assumed: false });
+    expect(items.filter(i => i.kind === 'Team away').map(i => i.title)).toEqual(['Bob Other']);
+    expect(JSON.stringify(body)).not.toMatch(/Sick|secret reason|Other Co|Ida Far/);
+  });
+  it('keeps an own entry private and marks the clash', async () => {
+    const added = await change('emp', entry);
+    expect(added.status).toBe(200);
+    const { items } = await read('emp', 'calendar');
+    expect(items.find(i => i.id === added.body.id)).toMatchObject({ own: true, status: 'Clash', clashes: ['Weekly'] });
+    for (const who of ['bob', 'sam']) expect(JSON.stringify((await read(who, 'calendar')).body)).not.toMatch(/Dentist|private words/);
+    expect(JSON.stringify(db.exec("SELECT * FROM workspace_audit_log UNION ALL SELECT id, action, module, target, actor, details, '' FROM admin_audit_logs WHERE module = 'my-workspace'"))).not.toMatch(/Dentist|private words/);
+    // Nobody else can change or delete it, and nobody can write under another name.
+    expect((await change('bob', { ...entry, action: 'entry-edit', id: added.body.id, title: 'Taken' })).status).toBe(404);
+    expect((await change('sam', { action: 'entry-delete', id: added.body.id })).status).toBe(404);
+    await change('bob', { ...entry, title: 'Bob entry', owner: 'emp', username: 'emp' });
+    expect(JSON.stringify((await read('emp', 'calendar')).body)).not.toContain('Bob entry');
+    expect((await change('emp', { ...entry, action: 'entry-edit', id: added.body.id, start: '12:00', end: '13:00' })).status).toBe(200);
+    expect((await read('emp', 'calendar')).items.find(i => i.id === added.body.id)).toMatchObject({ status: 'Today', clashes: [] });
+    expect((await change('emp', { action: 'entry-delete', id: added.body.id })).status).toBe(200);
+    expect((await read('emp', 'calendar')).items.some(i => i.own)).toBe(false);
+  });
+  it('saves one press once and refuses times that make no sense', async () => {
+    const operationId = crypto.randomUUID();
+    await change('emp', { ...entry, operationId, title: 'Once' }); await change('emp', { ...entry, operationId, title: 'Once' });
+    expect((await read('emp', 'calendar')).items.filter(i => i.title === 'Once')).toHaveLength(1);
+    for (const bad of [{ title: '' }, { kind: 'Leave' }, { from: '2026-02-30' }, { to: days(-1) }, { end: '' }, { end: '09:00' }, { to: days(200) }]) expect((await change('emp', { ...entry, ...bad })).status, JSON.stringify(bad)).toBe(400);
+  });
+});
+
+describe('Announcements & Alerts', () => {
+  const notice = (id: string, more: object = {}) => db.run('INSERT INTO hr_announcements (id, data, version) VALUES (?,?,1)', [id, JSON.stringify({ id, reference: id, version: 1, author: 'hr1', authorName: 'Hana HR', title: id, body: 'text', category: 'Circular', status: 'Published', audience: 'All Employees', departments: [], priority: 'Normal', requiresAcknowledgement: false, publishAt: '', expiresAt: '', reviewer: '', reviewedBy: '', reviewNote: 'inner note', replacesId: '', history: [], createdAt: today, updatedAt: today, publishedAt: today + 'T05:00:00.000Z', ...more })]);
+  const status = async (who: string, id: string) => (await read(who, 'updates')).items.find(i => i.id === id)?.status;
+  const bell = async (who: string) => { state.username = who; return ((await (await BELL(new NextRequest('http://localhost/api/sync/notifs'))).json()) as Item[]).filter(n => !n.muted).map(n => n.id); };
+  beforeAll(async () => {
+    ensureHrRelations(db);
+    notice('N-plain'); notice('N-must', { requiresAcknowledgement: true }); notice('N-safe', { category: 'Safety Notice' });
+    notice('N-draft', { status: 'Draft' }); notice('N-it', { audience: 'Departments', departments: ['IT'] }); notice('N-old', { expiresAt: '2020-01-01T00:00:00.000Z' });
+    await addNotification({ id: 'A-exp', user: 'emp', type: 'exploration', title: 'Debrief is due', message: 'Debrief is due: M1' }, 'system');
+    await addNotification({ id: 'A-safe', user: 'emp', type: 'exploration', title: 'Team needs you', message: 'Team needs you: M1' }, 'system');
+    await addNotification({ id: 'A-bob', user: 'bob', type: 'services', title: 'Permit issued', message: 'Permit issued: bob only' }, 'system');
+  });
+  it('lists the notices sent to the person and their own alerts', async () => {
+    const { body, items } = await read('emp', 'updates');
+    expect(items.map(i => i.id).sort()).toEqual(['A-exp', 'A-safe', 'notice:N-must', 'notice:N-plain', 'notice:N-safe']);
+    expect(items[0]).toMatchObject({ id: 'notice:N-must', status: 'Must confirm', needs: 'Confirm' });
+    expect(items.filter(i => i.kind === 'Safety').map(i => i.id).sort()).toEqual(['A-safe', 'notice:N-safe']);
+    expect(JSON.stringify(body)).not.toMatch(/bob only|inner note|example\.test/);
+  });
+  it('confirms a notice for the caller only', async () => {
+    state.username = 'emp';
+    const confirm = (id: string) => NOTICE(new NextRequest('http://localhost/api/hr/announcements', { method: 'POST', body: JSON.stringify({ action: 'acknowledge', id, username: 'bob', data: { username: 'bob' } }) }));
+    expect((await confirm('N-must')).status).toBe(200);
+    expect(await status('emp', 'notice:N-must')).toBe('Confirmed');
+    expect(await status('bob', 'notice:N-must')).toBe('Must confirm');
+    state.username = 'emp';
+    expect((await confirm('N-it')).status).toBe(409);
+  });
+  it('does not let "read" stand in for confirming, and keeps read marks apart', async () => {
+    expect((await change('bob', { action: 'read-notices', ids: ['N-must', 'N-it'] })).status).toBe(400);
+    expect((await change('bob', { action: 'read-notices', ids: ['N-plain', 'N-must'] })).status).toBe(200);
+    expect([await status('bob', 'notice:N-plain'), await status('bob', 'notice:N-must'), await status('emp', 'notice:N-plain')]).toEqual(['Read', 'Must confirm', 'Unread']);
+  });
+  it('takes a muted source out of the bell, never a safety alert', async () => {
+    expect((await change('emp', { action: 'mute', source: 'Safety' })).status).toBe(403);
+    expect((await change('emp', { action: 'mute', source: 'Exploration' })).status).toBe(200);
+    expect(await bell('emp')).toEqual(['A-safe']);
+    expect([await status('emp', 'A-exp'), await status('emp', 'A-safe')]).toEqual(['Muted', 'Unread']);
+    expect((await read('bob', 'updates')).body.muted).toEqual([]);
+    expect((await change('emp', { action: 'unmute', source: 'Exploration' })).status).toBe(200);
+    expect((await bell('emp')).sort()).toEqual(['A-exp', 'A-safe']);
+  });
+  it('sends the daily email only to people who asked, and once a day', async () => {
+    expect((await change('emp', { action: 'email', on: true })).status).toBe(409); // No mail server here.
+    const mails: { to: string[]; html: string }[] = [];
+    const send = async (mail: { to: string[]; html: string }) => { mails.push(mail); return { success: true }; };
+    expect(await sendDailyUpdates(today, send)).toBe(0);
+    db.run("INSERT INTO workspace_records (id, kind, owner, data, createdAt) VALUES ('alerts:bob','alerts','bob','{\"email\":true}','')");
+    expect(await sendDailyUpdates(today, send)).toBe(1);
+    expect(await sendDailyUpdates(today, send)).toBe(0);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toEqual(['bob@example.test']);
+    expect(mails[0].html).toContain('Permit issued: bob only');
+    expect(mails[0].html).not.toContain('Debrief');
+  });
 });

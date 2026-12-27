@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MyTask } from '@/types/my-tasks';
 import {
-  approvedHours, calendarStage, canMute, clashIds, fromMyTask, isClash, journeyState, sortWork, teamAway, weekStart, workCounts, workStage,
+  alertMuted, alertSource, approvedHours, calendarStage, clock, freeMinutes, hourAfter, isSafetyAlert, canMute, clashIds, fromMyTask, isClash, journeyState, sortWork, teamAway, weekStart, workCounts, workStage,
   type CalendarItem, type JourneyStep, type WorkItem,
 } from '@/lib/workspace-rules';
 
@@ -79,5 +79,28 @@ describe('My Journeys, alerts and hours', () => {
     const sheet = (person: string, status: string, hours = 8) => ({ person, status, hours, weekStart: '2026-12-21' });
     expect(approvedHours([sheet('a', 'Approved'), sheet('a', 'Submitted'), sheet('b', 'Approved')], 'a', '2026-12-01', '2026-12-31')).toBe(8);
     expect(approvedHours([sheet('b', 'Approved')], 'a', '2026-12-01', '2026-12-31')).toBeNull();
+  });
+});
+
+describe('My Calendar and Announcements & Alerts', () => {
+  it('reads the times people type', () => {
+    expect(['9:30', '14:00', '2 pm', '2:15 PM', '12:10 am', '25:00', 'noon'].map(clock)).toEqual(['09:30', '14:00', '', '14:15', '00:10', '', '']);
+    expect([hourAfter('09:30'), hourAfter('23:30'), hourAfter('')]).toEqual(['10:30', '23:59', '']);
+  });
+  it('counts working minutes that are free, and an overlap once', () => {
+    const item = (more: object) => ({ id: 'a', kind: 'Meeting', title: '', from: '2026-12-28', to: '2026-12-28', start: '', end: '', ...more });
+    const days = [{ date: '2026-12-28', start: '08:00', end: '16:00' }, { date: '2026-12-29', start: '08:00', end: '16:00' }];
+    const whole = (row: { kind: string }) => row.kind === 'Training';
+    expect(freeMinutes(days, [], whole)).toBe(960);
+    expect(freeMinutes(days, [item({ start: '09:00', end: '11:00' }), item({ start: '10:00', end: '12:00' }), item({ start: '07:00', end: '08:30' }), item({})], whole)).toBe(960 - 180 - 30);
+    expect(freeMinutes(days, [item({ kind: 'Training' })], whole)).toBe(480);
+  });
+  it('knows where an alert came from, and never mutes safety', () => {
+    expect([{ type: 'services' }, { type: 'work-order' }, { message: '[Overdue] Paint' }, { message: 'Anna submitted a work report', requestId: 'W1' }, { message: 'x', requestId: 'R1' }, {}].map(alertSource)).toEqual(['Services', 'Assets', 'My Tasks', 'Work report', 'Requests', 'ERP']);
+    expect(['Your route is closed today', 'Team needs you', 'Flood warning: Wadi A', 'Corrective action for you'].map(title => isSafetyAlert({ title }))).toEqual([true, true, true, false]);
+    // Words that somebody typed do not make an alert a safety notice.
+    expect(isSafetyAlert({ title: 'Permit approved', message: 'Safety Tours LLC' } as object)).toBe(false);
+    expect(alertMuted({ type: 'exploration', title: 'Debrief is due' }, ['Exploration'])).toBe(true);
+    expect(alertMuted({ type: 'exploration', title: 'Team needs you' }, ['Exploration'])).toBe(false);
   });
 });

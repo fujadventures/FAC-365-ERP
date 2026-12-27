@@ -21,7 +21,9 @@ import { activeGrants } from '@/lib/approval-engine';
 import { profileReach, profileSnapshot, WITHDRAWN } from '@/lib/hr-profile';
 import { getAllReports, getWrConfig } from '@/lib/work-report-store';
 import { isWorkReportAdmin, isWorkReportManager, periodDeadline, periodFor } from '@/lib/work-reports';
+import { calendarOf, meetingsOf } from '@/lib/workspace-calendar';
 import { hrPage } from '@/lib/workspace-hr';
+import { updatesOf } from '@/lib/workspace-updates';
 import { approvedHours, fromMyTask, namedIn, periodWork, reportStage, sortWork, type WorkItem, type WorkState } from '@/lib/workspace-rules';
 import type { AccessActor } from '@/lib/access-policy';
 import type { SystemUser } from '@/types';
@@ -158,9 +160,7 @@ export async function workFeed(db: SqlJsDatabase, me: Me, since = back(dubaiToda
 
 /** The person's meetings of one day. */
 export function meetingsOn(db: SqlJsDatabase, me: Me, date: string): Row[] {
-  const invited = (value: unknown) => text(value).replace(/[[\]"]/g, '').split(/[,;\n]/).some(name => isPerson(me, name.trim()));
-  return queryAll(db, 'admin_meetings').filter(row => !gone(row) && day(row.date) === date && !cancelled(row.status) && (isPerson(me, row.organizer) || invited(row.attendees)))
-    .map((row): Row => ({ id: row.id, title: row.title, time: row.time, location: row.location })).sort((a, b) => text(a.time).localeCompare(text(b.time)));
+  return meetingsOf(db, me).filter(row => day(row.date) === date).map((row): Row => ({ id: row.id, title: row.title, time: row.time, location: row.location })).sort((a, b) => text(a.time).localeCompare(text(b.time)));
 }
 
 /** My HR & Pay: the person's own employee record and no other. The id comes from the account, never from the address. */
@@ -229,9 +229,11 @@ const PAGES: Record<string, (db: SqlJsDatabase, me: Me) => Promise<Row>> = {
   planner: async (db, me) => { const today = dubaiToday(); return { today, items: await workFeed(db, me) as unknown as Row[], meetings: meetingsOn(db, me, today) }; },
   hr: hrOf,
   reports: reportsOf,
+  calendar: calendarOf,
+  updates: updatesOf,
 };
 
-/** GET /api/workspace/pages?page=planner|hr|reports. A person gets their own work and nobody else's. */
+/** GET /api/workspace/pages?page=planner|hr|reports|calendar|updates. A person gets their own work and nobody else's. */
 export async function workspaceRead(req: NextRequest) {
   return projectRead(req, async (db, { user, username }) => {
     const page = req.nextUrl.searchParams.get('page') || '';

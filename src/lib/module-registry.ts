@@ -43,6 +43,8 @@ const COMPONENT_MAP: Record<string, string> = {
   'services-catalogue': 'Organization',
   'department-status': 'Organization',
   planner: 'My Tasks & Daily Work',
+  calendar: 'MyCalendarPage',
+  notifications: 'UpdatesPage',
   procurement: 'Procurement',
   accounting: 'Accounting',
   'lpo-system': 'LPOSystem',

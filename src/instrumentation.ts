@@ -53,6 +53,12 @@ export async function register() {
     console.error('[organization] failed to start the checks:', err);
   }
   try {
+    const { startWorkspaceJobs } = await import('@/lib/workspace-jobs');
+    startWorkspaceJobs();
+  } catch (err) {
+    console.error('[workspace] failed to start the daily emails:', err);
+  }
+  try {
     const { startServicesJobs } = await import('@/lib/services-jobs');
     startServicesJobs();
   } catch (err) {

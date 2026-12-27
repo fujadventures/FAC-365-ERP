@@ -79,7 +79,7 @@ import Administration from '@/components/modules/Administration';
 
 import StrategyPlatform from '@/components/modules/StrategyPlatform';
 
-import MyWorkspace, { MyHrPage, MyWorkReportsPage } from '@/components/modules/MyWorkspace';
+import MyWorkspace, { MyCalendarPage, MyHrPage, MyWorkReportsPage, UpdatesPage } from '@/components/modules/MyWorkspace';
 
 import Designers from '@/components/modules/Designers';
 
@@ -318,7 +318,7 @@ function ModuleContent({ module }: { module: string }) {
     // Out of office (B4b): the screens of the people being covered for stay reachable.
     if (loggedIn && financeManager && !coveringLoaded) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
-    if (loggedIn && financeManager && !['finance','planner','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
+    if (loggedIn && financeManager && !['finance','planner','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
 
       setActiveModule('finance');
 
@@ -487,7 +487,9 @@ function ModuleContent({ module }: { module: string }) {
 
     case 'work-orders': return <Assets />;
 
-    case 'calendar': return <Assets />;
+    case 'calendar': return <MyCalendarPage />;
+
+    case 'notifications': return <UpdatesPage />;
 
     case 'warranties': return <Assets />;
 

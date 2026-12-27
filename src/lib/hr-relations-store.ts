@@ -3,7 +3,7 @@ import type {Database} from 'sql.js';
 import {queryAll,queryById,upsert} from '@/lib/db';
 import {inDepartment,hasOrganizationAccess} from '@/lib/access-policy';
 import {validVATDate as validDate} from '@/lib/vat-codes';
-import {GRIEVANCE_CATEGORIES,type HrRelationActor as Actor,type Grievance,type Announcement,type HrRelationKind,type RelationEvent} from '@/lib/hr-relations-types';
+import {ANNOUNCEMENT_CATEGORIES,GRIEVANCE_CATEGORIES,type HrRelationActor as Actor,type Grievance,type Announcement,type HrRelationKind,type RelationEvent} from '@/lib/hr-relations-types';
 export function ensureHrRelations(db:Database){
  for(const table of ['hr_grievance_cases','hr_announcements'])db.run(`CREATE TABLE IF NOT EXISTS ${table}(id TEXT PRIMARY KEY,data TEXT NOT NULL,version INTEGER NOT NULL)`);
  db.run('CREATE TABLE IF NOT EXISTS hr_announcement_receipts(id TEXT PRIMARY KEY,announcementId TEXT,username TEXT,acknowledgedAt TEXT)');
@@ -120,7 +120,7 @@ export function changeAnnouncement(db:Database,actor:Actor,cmd:RelationCommand,p
   if(r.status!=='Draft')throw new Error('Only a draft can be edited. Revise a published notice through a new draft.');
   r.author=actor.username;r.authorName=actor.name;
   r.title=text(data.title,'Notice title',180);r.body=text(data.body,'Notice content',20000);
-  if(!['Circular','Policy','Internal Notice'].includes(String(data.category)))throw new Error('Choose a notice type.');r.category=data.category as Announcement['category'];
+  if(!ANNOUNCEMENT_CATEGORIES.includes(String(data.category)))throw new Error('Choose a notice type.');r.category=data.category as Announcement['category'];
   if(!['All Employees','Departments'].includes(String(data.audience)))throw new Error('Choose an audience.');r.audience=data.audience as Announcement['audience'];
   const departments=[...new Set((Array.isArray(data.departments)?data.departments:[]).map(String))];
   const known=new Set(active(people).map(p=>p.dept));if(r.audience==='Departments'&&(!departments.length||departments.some(d=>!known.has(d))))throw new Error('Choose at least one existing department.');r.departments=r.audience==='Departments'?departments:[];

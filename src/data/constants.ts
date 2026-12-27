@@ -139,6 +139,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'employee-grievances', label: 'Employee Grievances', labelAr: 'تظلمات الموظفين', icon: S.requests, color: '#005172', group: 'system' },
   { id: 'hr-announcements', label: 'HR Announcements', labelAr: 'إعلانات الموارد البشرية', icon: S.report, color: '#005172', group: 'system' },
   { id: 'planner', label: 'My Tasks & Daily Work', labelAr: 'مهامي والعمل اليومي', icon: S.planner, color: '#005172', group: 'system' },
+  { id: 'calendar', label: 'My Calendar', labelAr: 'تقويمي', icon: S.planner, color: '#005172', group: 'system' },
+  { id: 'notifications', label: 'Announcements & Alerts', labelAr: 'الإعلانات والتنبيهات', icon: S.report, color: '#005172', group: 'system' },
   { id: 'procurement', label: 'Procurement', labelAr: 'المشتريات', icon: S.finance, color: '#A85622', group: 'system' },
   { id: 'accounting', label: 'Accounting', labelAr: 'المحاسبة', icon: S.finance, color: '#1F6E43', group: 'system' },
   { id: 'lpo-system', label: 'LPO System', labelAr: 'نظام أمر الشراء', icon: S.finance, color: '#A85622', group: 'system' },
@@ -235,7 +237,7 @@ export const DEPT_TO_MODULE: Record<string, string> = {
 // with Manager / Super Admin.
 const EMPLOYEE_BASE_MODULES = [
   'dashboard', 'requests', 'employee-strategy', 'kpi',
-  'my-work-reports', 'my-job', 'planner', 'my-budget', 'employee-grievances', 'hr-announcements',
+  'my-work-reports', 'my-job', 'planner', 'calendar', 'notifications', 'my-budget', 'employee-grievances', 'hr-announcements',
   'hr-self-service', // My HR & Pay: the person's own record only.
   'my-training', // Own courses and certificates, and the answers managers and trainers give.
   'events-requests', // Every department may propose an event.
@@ -268,7 +270,7 @@ export function getAllowedModules(dept: string, role: string): string[] {
   // organisation dashboard or another department's screens.
   const financeManager = role === 'Manager' && dept === 'Finance';
   const modules = financeManager
-    ? ['finance', 'planner', 'my-work-reports', 'hr-self-service', 'my-job', 'employee-grievances', 'hr-announcements', ...ORGANIZATION_EVERYBODY, 'my-training', 'events-requests']
+    ? ['finance', 'planner', 'calendar', 'notifications', 'my-work-reports', 'hr-self-service', 'my-job', 'employee-grievances', 'hr-announcements', ...ORGANIZATION_EVERYBODY, 'my-training', 'events-requests']
     : getDepartmentModules(dept);
   // Department managers see the budgets, status and reports of their own department; the server decides which rows.
   if (role === 'Manager') modules.push(...ORGANIZATION_MANAGERS);
@@ -332,6 +334,8 @@ export const MODULE_LABELS: Record<string, string> = {
   'employee-strategy': 'My Strategy',
   kpi: 'KPI Management',
   planner: 'My Tasks & Daily Work',
+  calendar: 'My Calendar',
+  notifications: 'Announcements & Alerts',
   'my-work-reports': 'My Work Reports',
   'my-job': 'My Job & KPIs',
   'my-training': 'My Training',

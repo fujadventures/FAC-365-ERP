@@ -60,6 +60,7 @@ export function Header() {
                   </div>
                 ))}
               </div>
+              <button type="button" onClick={() => { setNotifOpen(false); navigateTo('/notifications'); }} style={{ flexShrink: 0, padding: '12px 16px', border: 0, borderRadius: 0, borderTop: '1px solid var(--border)', background: 'transparent', color: 'var(--text-main)', font: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>All announcements and alerts</button>
             </div>
           </>
         )}

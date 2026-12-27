@@ -497,6 +497,7 @@ export type ModuleId =
   | 'tags'
   | 'permits'
   | 'calendar'
+  | 'notifications'
   | 'maintenance'
   | 'all-assets'
   | 'asset-categories'

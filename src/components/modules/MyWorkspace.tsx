@@ -4,8 +4,10 @@ import { ReportScopeGuard } from '@/components/reports/FinanceReportDownloads';
 import { useRouteSegment } from '@/lib/use-module-view';
 import MyTasksDailyWork from './MyTasksDailyWork';
 import MyWorkReports from './MyWorkReports';
+import CalendarV2 from './workspace/CalendarV2';
 import MyHrV2 from './workspace/MyHrV2';
 import PlannerV2 from './workspace/PlannerV2';
+import UpdatesV2 from './workspace/UpdatesV2';
 import WorkReportsV2 from './workspace/WorkReportsV2';
 
 /* My workspace: the person's own pages. The daily report, the notes and the team list stay in the older screen (?legacy=1). */
@@ -22,4 +24,6 @@ export function MyWorkReportsPage() {
   return <div className="module-content"><WorkReportsV2 /></div>;
 }
 
+export const MyCalendarPage = () => <div className="module-content"><CalendarV2 /></div>;
+export const UpdatesPage = () => <div className="module-content"><UpdatesV2 /></div>;
 export const MyHrPage = () => <div className="module-content"><MyHrV2 /></div>;
