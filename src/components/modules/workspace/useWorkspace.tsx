@@ -8,7 +8,7 @@ import { operationId, type Rec, type Saved } from '../projects/shared';
 
 /* What the My workspace pages share: the person's own snapshot from /api/workspace/pages, and saving. */
 
-export const HOME = { label: 'My workspace', href: '/' };
+export const HOME = { label: 'My workspace', href: '/my-work' };
 
 export function useWorkspace<T extends object>(page: string, empty: T) {
   const [data, setData] = useState<T>(empty);

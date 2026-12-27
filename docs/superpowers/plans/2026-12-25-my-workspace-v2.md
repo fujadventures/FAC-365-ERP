@@ -68,3 +68,4 @@ Another person's payslip, leave reason, task or calendar entry; a bank change wi
 - 2026-12-27: stage 2 built (My HR & Pay, My Work Reports, with Arabic). HR approves detail changes on the employee profile. The page registry has to be rebuilt on the PC.
 - 2026-12-27: stage 3 built (My Calendar, Announcements & Alerts, with Arabic). The daily email needs the mail server settings.
 - 2026-12-27: stage 4 built (My Journeys and HR's templates, with Arabic). The list is empty until HR writes the first journey.
+- 2026-12-27: stage 5 built (menu, older addresses, search, table access). Left: comparing the look with the design files, and the page registry on the PC.

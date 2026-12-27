@@ -1,10 +1,11 @@
 # My workspace
 
-Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stages 1 (My Tasks, My Requests), 2 (My HR & Pay, My Work Reports), 3 (My Calendar, Announcements & Alerts) and 4 (My Journeys) are built.
+Plan: `docs/superpowers/plans/2026-12-25-my-workspace-v2.md`. Stages 1 (My Tasks, My Requests), 2 (My HR & Pay, My Work Reports), 3 (My Calendar, Announcements & Alerts), 4 (My Journeys) and 5 (menu, addresses, search) are built.
 They were made from the page registry; the look still has to be compared with the files in `02-My-workspace`.
 
 | Page | Route | File |
 |---|---|---|
+| My Work (the dashboard) | `/my-work` | `src/components/ui/MyWorkHome.tsx` |
 | My Tasks | `/planner` | `src/components/modules/workspace/PlannerV2.tsx` |
 | My Requests | `/requests?mine=1` | `RequestsV2` of Organization with `mine` |
 | My HR & Pay | `/hr/self-service` | `src/components/modules/workspace/MyHrV2.tsx` |
@@ -91,6 +92,14 @@ Every employee can open the page (before 27 December 2026 only people with HR ac
 - A late step gives one alert.
 - HR sees the progress of everybody. The person who started a journey, or HR, can stop it; the record stays in the database.
 
+## Menu, addresses and search
+
+- "My workspace" is the first group under Tools for every person, with the same eight pages (`src/data/workspace-navigation.ts`). HR Announcements has no door of its own there: everybody reads them in Announcements & Alerts, and HR writes them in the HR menu.
+- Older addresses go to the right page (`WORKSPACE_OLD_PATHS`). The approval inbox now opens the screen where work reports are reviewed; its old link ended on the dashboard.
+- The search in the header (`src/lib/erp-search.ts`) finds pages, the person's own work, the requests they may see, and the registers of their department. Only the title, number and status are searched. Before this, it showed everybody the titles of all requests.
+- `?open=<id>` opens one record on any `PageV2` page.
+- `workspace_records` and `workspace_audit_log` are not served by `/api/data`, on purpose.
+
 Own entries and choices are in `workspace_records`, the actions in `workspace_audit_log`; both are written by `POST /api/workspace/records`.
 
-Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `WorkspaceRules.test.ts`, `HrEmployeeProfile.test.ts`, `OrganizationArabic.test.ts`.
+Arabic: `src/i18n/workspace-ar.ts`. Tests: `WorkspaceApi.test.ts`, `WorkspaceMenu.test.tsx`, `WorkspaceRules.test.ts`, `HrEmployeeProfile.test.ts`, `OrganizationArabic.test.ts`.

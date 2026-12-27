@@ -470,7 +470,7 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
   for (const report of queryAll(db, 'work_reports')) {
     if (!['Submitted', 'Pending Manager Approval'].includes(String(report.status || ''))) continue;
     if (!(org || normalizeAccess(report.managerUsername) === normalizeAccess(actor.username))) continue;
-    const item = row('Work Reports', 'Work report', report, '/work-report', {
+    const item = row('Work Reports', 'Work report', report, '/my-work-reports?legacy=1', {
       title: `${short(report.dept)} · ${short(report.periodKey)}`, status: 'Awaiting manager review', by: short(report.empId), at: short(report.forwardedAt || report.submittedAt),
     });
     item.preparedByMe = same(report.empId);

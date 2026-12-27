@@ -19,6 +19,8 @@ vi.mock('@/lib/auth', () => {
 vi.mock('@/lib/user-auth', async load => ({ ...await load<object>(), listResolvedUsernames: async () => Object.keys(PEOPLE), resolveSystemUser: async (username: string) => ({ username, status: 'Active', email: `${username}@example.test`, ...PEOPLE[username] }) }));
 
 import { POST as NOTICE } from '@/app/api/hr/announcements/route';
+import { GET as SEARCH } from '@/app/api/search/route';
+import { BRIDGE_TABLES } from '@/lib/table-access';
 import { GET as BELL } from '@/app/api/sync/notifs/route';
 import { POST } from '@/app/api/workspace/records/route';
 import { GET } from '@/app/api/workspace/pages/route';
@@ -353,5 +355,34 @@ describe('My Journeys', () => {
     // The next day the step of the first day is late: one message, not one each day.
     await dailyJourneys(days(1)); await dailyJourneys(days(2));
     expect((await alerts('bob')).filter(m => String(m).startsWith('A journey step is late'))).toEqual(['A journey step is late: First (Lead)']);
+  });
+});
+
+describe('Search in the header', () => {
+  const search = async (who: string, q: string) => { state.username = who; return (await (await SEARCH(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(q)))).json()).results as Item[]; };
+  const urls = async (who: string, q: string) => (await search(who, q)).map(row => row.url);
+
+  it('finds the own work and opens that record', async () => {
+    expect(await urls('emp', 'T-own')).toEqual(['/planner?open=T-own']);
+    expect(await urls('emp', 'r-answer')).toContain('/requests?mine=1&open=R-answer');
+    expect(await urls('emp', 'N-must')).toContain('/notifications?open=notice%3AN-must');
+  });
+  it('never finds the work of somebody else', async () => {
+    const other = { id: 'R-secret', title: 'Private salary matter', serviceId: 'S1', submittedBy: 'zed', submittedDept: 'Finance', targetDept: 'HR', status: 'In Progress', description: 'hiddenword' };
+    db.run('INSERT INTO requests (id, data) VALUES (?, ?)', [other.id, JSON.stringify(other)]);
+    expect(await search('emp', 'Private salary')).toEqual([]);
+    expect(await urls('hana', 'Private salary')).toEqual(['/requests?open=R-secret']); // It was sent to her department.
+    expect(await search('hana', 'hiddenword')).toEqual([]); // Only what the list shows is searched.
+    expect(await search('emp', 'T-bob')).toEqual([]);
+    expect(await search('bob', 'T-own')).toEqual([]);
+  });
+  it('finds the registers of the own department only', async () => {
+    expect((await search('hana', 'Sam Head')).some(row => row.type === 'employees')).toBe(true);
+    expect((await search('emp', 'Sam Head')).some(row => row.type === 'employees')).toBe(false);
+    expect((await search('emp', 'Trail signs')).some(row => row.type === 'projects')).toBe(false);
+  });
+  it('needs two letters', async () => { expect(await search('emp', ' r ')).toEqual([]); });
+  it('keeps the private tables out of the general data route', () => {
+    for (const table of ['workspace_records', 'workspace_audit_log', 'my_tasks', 'work_reports', 'sync_notifications', 'requests']) expect(BRIDGE_TABLES, table).not.toContain(table);
   });
 });

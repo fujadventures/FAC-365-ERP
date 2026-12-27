@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { inPeriod, PERIODS, refreshData, yearsOf, type PeriodId } from '@/lib/data-refresh';
+import { navigateTo, subscribeToNavigation } from '@/lib/erp-routes';
 import { downloadReportTable } from '@/lib/report-export';
 import Icon from './icons';
 import type { Column, FilterDef, FormField, PageConfig, RowAction, SaveResult, Tone } from './types';
@@ -157,6 +158,8 @@ export function compactTileValue(value: unknown): string {
   const short = Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : Math.round(n / 1e3) + 'K';
   return m[1] + ' ' + short;
 }
+
+const askedRecord = () => new URLSearchParams(window.location.search).get('open') || '';
 
 export default function PageV2<T>({ config, rows, loading, error }: {
   config: PageConfig<T>;
@@ -401,6 +404,16 @@ export default function PageV2<T>({ config, rows, loading, error }: {
     start.done?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startKey, loading]);
+  /* The search opens one record on any page: ?open=<id>. The id leaves the address, so the same record can be asked for again. */
+  const asked = useSyncExternalStore(subscribeToNavigation, askedRecord, () => '');
+  useEffect(() => {
+    if (!asked || loading) return;
+    if (rows.some(r => config.idOf(r) === asked)) { setOpenId(asked); setDrawerTab('d'); }
+    const params = new URLSearchParams(window.location.search);
+    params.delete('open');
+    navigateTo(window.location.pathname + (params.size ? '?' + params : ''), true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, loading]);
   /** What the design calls this record; the stored status may have another name. */
   const stageText = (row: T) => config.stageOf?.(row) ?? config.statusOf(row);
   const flow = open && config.flow ? typeof config.flow === 'function' ? config.flow(open) : config.flow : [];

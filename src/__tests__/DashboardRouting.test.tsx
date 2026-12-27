@@ -89,6 +89,21 @@ describe('ClientApp - Role-based Dashboard Routing', () => {
     expect(screen.queryByTestId('overview-unit')).toBeNull();
   });
 
+  it('opens My work on its own address, also for a manager', () => {
+    window.history.pushState({}, '', '/my-work');
+    for (const [currentUser, employee] of [[mockManagerUser, true], [{ ...mockManagerUser, dept: 'Finance' }, false]] as const) {
+      const context = createMockERPContext({ loggedIn: true, currentUser, activeModule: 'dashboard' });
+      (useERP as any).mockReturnValue(context);
+      render(<ClientApp />);
+      expect(screen.getByTestId('my-work')).toBeInTheDocument();
+      expect(screen.queryByTestId('overview-unit')).toBeNull();
+      expect(Boolean(screen.queryByTestId('employee-dash'))).toBe(employee);
+      expect(context.setActiveModule).not.toHaveBeenCalled();
+      cleanup();
+    }
+    window.history.pushState({}, '', '/');
+  });
+
   it('defaults to dashboard when activeModule is not allowed', () => {
     (useERP as any).mockReturnValue(createMockERPContext({
       loggedIn: true,

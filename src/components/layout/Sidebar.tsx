@@ -23,8 +23,9 @@ import { isItStaff } from '@/lib/it-workflow';
 import { TRAINING_SIDEBAR_VIEWS, trainingSidebarSection } from '@/data/training-navigation';
 import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { ADMINISTRATION_VIEWS } from '@/data/administration-navigation';
+import { WORKSPACE_SIDEBAR_VIEWS, workspaceModule } from '@/data/workspace-navigation';
 import { ORGANIZATION_SIDEBAR_VIEWS } from '@/data/organization-navigation';
-import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Home, Search, Send, Mail, PanelsTopLeft, ListTodo, Target, ChevronLeft, ChevronRight, Sparkles, Banknote, Building2, Calculator, Clock3, Inbox, Landmark, LayoutDashboard, Receipt, ScrollText, Settings2, ShoppingCart, TrendingUp, UserRound, Users, Wallet } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { DeptSwitcher } from './sidebar/DeptSwitcher';
 import { QuickBar, SegmentSwitch, pageSegment, type PageSegment, type QuickItem } from './sidebar/QuickBar';
@@ -236,7 +237,7 @@ const marketingPages: SidebarLink[] = (NAV_ITEMS.find(item => item.id === 'marke
   children: [],
 }));
 
-const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
+export const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
   marketing: [...marketingPages, eventManagementGroup],
   finance: FINANCE_VIEW_GROUPS.map(group => ({
     id: 'finance-group-' + group.id,
@@ -282,8 +283,10 @@ const departmentViews: Partial<Record<ModuleId, SidebarLink[]>> = {
 
 /** Tools & Services is grouped exactly like Finance: one collapsible heading
     per screen family, so the whole sidebar reads as the same control. */
+const WORKSPACE_IDS = WORKSPACE_SIDEBAR_VIEWS.map(view => view.id);
 const TOOL_GROUPS: { id: string; label: string; icon: keyof typeof GROUP_ICONS; ids: string[] }[] = [
-  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'planner', 'journeys', 'calendar', 'notifications', 'my-work-reports', 'hr-self-service', 'my-training', 'assets-fault'] },
+  { id: 'my-workspace', label: 'My workspace', icon: 'people', ids: WORKSPACE_IDS },
+  { id: 'requests-workflow', label: 'Requests & Workflow', icon: 'operations', ids: ['approvals-inbox', 'delegations', 'services-catalogue', 'requests', 'events-requests', 'projects-approvals', 'projects-mytasks', 'employee-grievances', 'hr-announcements', 'work-report', 'my-training', 'assets-fault'] },
   { id: 'planning-performance', label: 'Planning & Performance', icon: 'accounting', ids: ['employee-strategy', ...STRATEGY_SIDEBAR_VIEWS.map(page => 'strategy-' + page.id), 'department-status', 'reports', 'my-budget', 'budget-management'] },
   { id: 'creative-customer', label: 'Creative & Customer', icon: 'assets', ids: ['designers', 'photographers', 'client-experience'] },
   { id: 'systems-admin', label: 'Systems & Administration', icon: 'banking', ids: ['employee-management', 'device-management', 'help-desk', 'admin-panel', 'document-management', 'official-letters'] },
@@ -314,19 +317,18 @@ const DUPLICATE_MODULE_IDS = new Set([
   'kpi',
   'official-letters',
   'document-management',
+  'hr-announcements', // Everybody reads them in Announcements & Alerts; HR writes them in its own department.
 ]);
 
 // Hidden only when the user can open the department that contains them, so
 // roles without that department keep their own entry point.
 const DEPARTMENT_DUPLICATES: Record<string, string> = {
   'work-report': 'administration',
-  'my-work-reports': 'administration',
   'my-budget': 'administration',
   procurement: 'finance',
   accounting: 'finance',
   vat: 'finance',
   'employee-grievances': 'hr',
-  'hr-announcements': 'hr',
 };
 
 export function Sidebar() {
@@ -415,7 +417,7 @@ export function Sidebar() {
   const home=navItems.find(item=>item.id==='dashboard');
   // The organization's own pages are under Home for the people who run it; everybody else finds theirs in the tools.
   const orgPages: SidebarLink[] = hasOrganizationAccess(currentUser) ? ORGANIZATION_SIDEBAR_VIEWS.filter(page => visible(page.id)).map(page => ({ ...page, moduleId: page.id, href: modulePath(page.id), children: [] })) : [];
-  const toolLinks = navItems.filter(item => item.group === 'system' && !orgPages.some(page => page.id === item.id)).map(item => ({ ...toLink(item), ...ORGANIZATION_SIDEBAR_VIEWS.find(page => page.id === item.id) }));
+  const toolLinks = navItems.filter(item => item.group === 'system' && !orgPages.some(page => page.id === item.id) && !WORKSPACE_IDS.includes(item.id)).map(item => ({ ...toLink(item), ...ORGANIZATION_SIDEBAR_VIEWS.find(page => page.id === item.id) }));
   if (visible('projects-approvals') && !departmentLinks.some(link => link.id === 'projects')) {
     toolLinks.push({ id: 'projects-approvals', label: 'Project Approvals', href: '/projects/approvals', icon: '', moduleId: 'projects-approvals', children: [] });
   }
@@ -435,7 +437,8 @@ export function Sidebar() {
   if (!visible('strategy')) for (const page of STRATEGY_SIDEBAR_VIEWS) if (titleDoors.includes('strategy-' + page.id)) toolLinks.push({ id: 'strategy-' + page.id, label: page.label, href: '/strategy/' + page.id, icon: page.icon, children: [] });
   if (!visible('services') && visible('services-my-budget')) toolLinks.push({ id: 'services-my-budget', label: 'Services Budget', href: '/services/my-budget', icon: '', moduleId: 'services-my-budget', children: [] });
   if (!visible('training') && visible('training-budget')) toolLinks.push({ id: 'training-budget', label: 'Training Budget', href: '/training/budget', icon: '', moduleId: 'training-budget', children: [] });
-  if (!departmentLinks.some(link => link.id === 'hr') && visible('hr-self-service')) toolLinks.push({ id: 'hr-self-service', label: 'My HR & Pay', href: '/hr/self-service', icon: '', moduleId: 'hr-self-service', children: [] });
+  // My workspace is one group for everybody, whatever department they are in.
+  toolLinks.unshift(...WORKSPACE_SIDEBAR_VIEWS.filter(view => view.id === 'my-work' || visible(workspaceModule(view))).map(view => ({ ...view, children: [] })));
   if (!departmentLinks.some(link => link.id === 'events')) {
     if (visible('events-requests')) toolLinks.push({ id: 'events-requests', label: 'Event Requests', href: '/events/requests', icon: '', moduleId: 'events-requests', children: [] });
     if (visible('events-approvals')) toolLinks.push({ id: 'events-approvals', label: 'Event Approvals', href: '/events/approvals', icon: '', moduleId: 'events-approvals', children: [] });
@@ -445,14 +448,14 @@ export function Sidebar() {
   const unique=(links:SidebarLink[])=>links.filter((link,i)=>links.findIndex(other=>other.href===link.href)===i);
   const departmentOwner=departments.find(link=>routeMatches(link,pathname));
   const toolOwner=toolGroups.find(link=>routeMatches(link,pathname));
-  const selected=panelOverride||departmentOwner?.id||(orgPages.some(page=>page.href===pathname)?'home':toolOwner?.id)||'home';
+  const selected=panelOverride||departmentOwner?.id||(toolOwner?.id!=='tools-group-my-workspace'&&orgPages.some(page=>page.href===pathname)?'home':toolOwner?.id)||'home';
   useEffect(()=>{setPanelOverride(null);setMenuQuery('');},[locationKey,currentUser?.username,currentUser?.dept,currentUser?.role]);
   /* Staff have one department: on Home they see its pages straight away
      (with Home on top), instead of a list they must click through first. */
   const isOrgUser = currentUser ? hasOrganizationAccess(currentUser) : false;
   const staffHomeDepartment = !isOrgUser && selected === 'home' ? departments[0] : undefined;
   const currentDepartment=departments.find(d=>d.id===selected) || staffHomeDepartment;
-  const quickTools=toolGroups.filter(g=>['tools-group-requests-workflow','tools-group-planning-performance'].includes(g.id));
+  const quickTools=toolGroups.filter(g=>['tools-group-my-workspace','tools-group-requests-workflow','tools-group-planning-performance'].includes(g.id));
   const otherTools=toolGroups.filter(g=>!quickTools.includes(g));
   const chosenTool=toolGroups.find(g=>g.id===selected);
   const heading=currentDepartment?.label||chosenTool?.label||(selected==='departments'?'Departments':selected==='tools'?'Tools & Services':'Home');
@@ -534,7 +537,7 @@ export function Sidebar() {
   const chooseHome = () => choose('home', home ? toLink(home) : undefined);
   const collapseButton = <button type="button" className="rail-collapse" onClick={toggleSidebar} aria-label={sidebarOpen?'Collapse sidebar':'Expand sidebar'} title={sidebarOpen?'Collapse sidebar':'Expand sidebar'} aria-expanded={sidebarOpen}><ChevronLeft size={18} style={{transform:sidebarOpen?'none':'rotate(180deg)'}}/></button>;
   const quickToolButton = (g: SidebarLink, withText: boolean) => {
-    const Icon = g.id.endsWith('requests-workflow') ? ListTodo : Target;
+    const Icon = g.id.endsWith('my-workspace') ? UserRound : g.id.endsWith('requests-workflow') ? ListTodo : Target;
     return <button key={g.id} type="button" className={(withText?'sand-mini':'rail-destination')+(selected===g.id?' active':'')} aria-label={g.label} title={g.label} onClick={()=>choose(g.id)}><Icon size={withText?16:20} aria-hidden="true"/>{withText&&<span>{g.label}</span>}</button>;
   };
   const openModule = (id: ModuleId) => { setActiveModule(id); setMobileOpen(false); };

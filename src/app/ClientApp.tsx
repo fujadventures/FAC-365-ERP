@@ -67,6 +67,8 @@ import MyTraining from '@/components/modules/training/MyTraining';
 import Assets from '@/components/modules/Assets';
 import OfficialKpisPage, { officialKpisModule } from '@/components/modules/strategy/OfficialKpisPage';
 import { subscribeToNavigation } from '@/lib/erp-routes';
+import { useRouteSegment } from '@/lib/use-module-view';
+import { MY_WORK, WORKSPACE_OLD_PATHS } from '@/data/workspace-navigation';
 import { ORGANIZATION_SIDEBAR_VIEWS } from '@/data/organization-navigation';
 
 import { AssignedProjectApprovals } from '@/components/projects/ProjectWorkflowViews';
@@ -305,6 +307,10 @@ function ModuleContent({ module }: { module: string }) {
   // Out of office (B4b): the departments of the people this account covers for open too.
   const { list: coveringFor, loaded: coveringLoaded, doors } = useCoveringState(currentUser?.username);
 
+  // My work and the older addresses share the dashboard's module, so the address decides.
+  const { path } = useRouteSegment('');
+  const ownAddress = path === MY_WORK || Object.hasOwn(WORKSPACE_OLD_PATHS, path);
+
   const financeManager = currentUser?.role === 'Manager' && currentUser?.dept === 'Finance';
 
 
@@ -316,7 +322,7 @@ function ModuleContent({ module }: { module: string }) {
   useEffect(() => {
 
     // Out of office (B4b): the screens of the people being covered for stay reachable.
-    if (loggedIn && financeManager && !coveringLoaded) return;
+    if (loggedIn && financeManager && !coveringLoaded || ownAddress) return;
     const covered = coveringFor.flatMap(u => getAllowedModules(u.dept, u.role));
     if (loggedIn && financeManager && !['finance','planner','journeys','calendar','notifications','my-work-reports','hr-self-service','my-job','employee-grievances','hr-announcements',...ORGANIZATION_SIDEBAR_VIEWS.map(view => view.id),'projects-approvals','projects-budget','projects-mytasks','marketing-approvals','events-approvals','destination-approvals','training-budget','exploration-approvals','services-my-budget','my-training','events-requests', ...(doors.includes('exploration') ? ['exploration'] : []), ...(doors.some(id => id.startsWith('strategy-')) ? ['strategy'] : []), ...(doors.some(id => id.startsWith('assets')) || onFaultPage() ? ['assets'] : []), ...(doors.includes('it-plan-reports') ? ['it', 'it-reports'] : []), ...covered].includes(activeModule)) {
 
@@ -324,11 +330,13 @@ function ModuleContent({ module }: { module: string }) {
 
     }
 
-  }, [loggedIn, financeManager, activeModule, setActiveModule, coveringFor, coveringLoaded, doors]);
+  }, [loggedIn, financeManager, activeModule, setActiveModule, coveringFor, coveringLoaded, doors, ownAddress]);
 
 
 
   if (!loggedIn) return null;
+  if (path === MY_WORK) return <><MyWorkHome />{financeManager ? null : <EmployeeDashboard />}</>;
+  if (ownAddress) return <MovedTo path={WORKSPACE_OLD_PATHS[path]} />;
 
   const allowedIds = currentUser ? [...new Set([getAllowedModules(currentUser.dept, currentUser.role), ...coveringFor.map(u => getAllowedModules(u.dept, u.role)), doors.filter(id => id === 'assets' || id.startsWith('exploration')) as ReturnType<typeof getAllowedModules>].flat())] : [];
 
