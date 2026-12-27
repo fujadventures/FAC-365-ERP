@@ -77,17 +77,24 @@ function detailTable(rows: { label: string; value: string }[]): string {
   return `<div class="details"><table>${rows.map(r => `<tr><td>${r.label}</td><td>${r.value}</td></tr>`).join('')}</table></div>`;
 }
 
+/** The setting, or the address the person uses when the email is made in their browser. */
+function serverAddress(): string | undefined {
+  const set = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (set || typeof window === 'undefined') return set;
+  return /^(localhost|127\.|\[::1\])/.test(window.location.hostname) ? undefined : window.location.origin;
+}
+
 /**
  * A button that opens an ERP page. A mailbox needs the full address, so the
- * button is left out when the server address is not set (or is not a web address).
+ * button is left out when the server address is not known (or is not a web address).
  * `path` must be a route of the app: see EmailButtonLinks.test.ts.
  * `openId` names one record; pages built on PageV2 open it, others ignore it.
  */
 function btn(text: string, path: string, openId?: string): string {
   let url: URL;
-  try { url = new URL(path, process.env.NEXT_PUBLIC_APP_URL?.trim()); } catch { return ''; }
+  try { url = new URL(path, serverAddress()); } catch { return ''; }
   if (!/^https?:$/.test(url.protocol)) return '';
-  const href = url.href + (openId ? `?open=${encodeURIComponent(openId)}` : '');
+  const href = url.href + (openId ? `${url.search ? '&' : '?'}open=${encodeURIComponent(openId)}` : '');
   return `<div class="btn-block"><a class="btn" href="${href}">${text}</a></div>`;
 }
 
@@ -112,7 +119,7 @@ export function requestSubmitted(empName: string, reqId: string, reqType: string
       { label: 'Status', value: statusBadge(status) },
     ])}
     <p style="font-size:14px;color:${MUTED}">You will receive another notification once your request has been reviewed.</p>
-    ${btn('View Request', '/requests', reqId)}
+    ${btn('View Request', '/requests?mine=1', reqId)}
   `);
 }
 
@@ -155,7 +162,7 @@ export function requestApproved(empName: string, reqId: string, reqType: string,
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     ${infoCard('The next steps will be processed by the relevant department. You will be updated as your request progresses.')}
-    ${btn('View Request', '/requests', reqId)}
+    ${btn('View Request', '/requests?mine=1', reqId)}
   `);
 }
 
@@ -176,7 +183,7 @@ export function requestRejected(empName: string, reqId: string, reqType: string,
     ])}
     ${reason ? `<div class="details"><table><tr><td style="width:120px">REASON</td><td>${reason}</td></tr></table></div>` : ''}
     <p style="font-size:14px;color:${MUTED}">You may submit a new request after addressing the comments above, if applicable.</p>
-    ${btn('View Details', '/requests', reqId)}
+    ${btn('View Details', '/requests?mine=1', reqId)}
   `);
 }
 
@@ -197,7 +204,7 @@ export function requestCompleted(empName: string, reqId: string, reqType: string
       { label: 'Status', value: statusBadge('Completed') },
     ])}
     <p style="font-size:14px;color:${MUTED}">If you have any questions about the completed work, please contact the relevant department.</p>
-    ${btn('View Details', '/requests', reqId)}
+    ${btn('View Details', '/requests?mine=1', reqId)}
   `);
 }
 
@@ -297,7 +304,7 @@ export function systemMaintenance(empName: string, startTime: string, endTime: s
     ])}
     ${details ? infoCard(details) : ''}
     <p style="font-size:14px;color:#b83128;font-weight:600">The ERP system may be unavailable during this period. Please save your work before the maintenance window.</p>
-    ${btn('View Schedule', '/hr-announcements')}
+    ${btn('View Schedule', '/notifications')}
   `);
 }
 
@@ -376,7 +383,7 @@ export function salarySlipAvailable(empName: string, month: string, year: number
       { label: 'Period', value: `${month} ${year}` },
       { label: 'Status', value: statusBadge('Processed') },
     ])}
-    ${infoCard('You can download your salary slip from the HR &gt; Payroll section of the ERP portal.')}
+    ${infoCard('You can download your salary slip from the My HR &amp; Pay page of the ERP.')}
     ${btn('Download Salary Slip', '/hr/self-service')}
   `);
 }
@@ -455,7 +462,7 @@ export function announcement(title: string, bodyText: string, category: string, 
       { label: 'Category', value: category },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please check the ERP portal for more information.</p>
-    ${btn('View Full Announcement', '/hr-announcements')}
+    ${btn('View Full Announcement', '/notifications')}
   `);
 }
 
@@ -646,7 +653,7 @@ export function vehicleBookingConfirmed(empName: string, bookingId: string, vehi
       { label: 'Status', value: statusBadge('Booked') },
     ])}
     ${infoCard('Please ensure the vehicle is returned on time and in good condition. Report any issues immediately.')}
-    ${btn('View Booking', '/requests')}
+    ${btn('View Booking', '/requests?mine=1')}
   `);
 }
 
@@ -687,7 +694,7 @@ export function visitorApproved(empName: string, visitorName: string, company: s
       { label: 'Status', value: statusBadge('Approved') },
     ])}
     ${infoCard('Please inform your visitor to bring a valid ID for registration at the reception.')}
-    ${btn('Open Requests', '/requests')}
+    ${btn('Open Requests', '/requests?mine=1')}
   `);
 }
 
@@ -767,7 +774,7 @@ export function officeAnnouncement(title: string, bodyText: string, date: string
       { label: 'Date', value: date },
       { label: 'Department', value: category },
     ])}
-    ${btn('View Details', '/hr-announcements')}
+    ${btn('View Details', '/notifications')}
   `);
 }
 
@@ -805,7 +812,7 @@ export function workReportSubmitted(empName: string, reportNo: string, periodTyp
       { label: 'Status', value: statusBadge('Pending Administration Review') },
     ])}
     <p style="font-size:14px;color:${MUTED}">The report is awaiting review by the Administration Department. Please verify the content and forward it to the assigned Manager.</p>
-    ${btn('Open My Work Reports', '/my-work-reports')}
+    ${btn('Review the report', '/my-work-reports?legacy=1')}
   `);
 }
 
@@ -838,7 +845,7 @@ export function workReportForwarded(mgrName: string, empName: string, reportNo: 
       { label: 'Status', value: statusBadge('Pending Manager Approval') },
     ])}
     <p style="font-size:14px;color:${MUTED}">Please review the report and approve, reject, or return it for revision.</p>
-    ${btn('Open My Work Reports', '/my-work-reports')}
+    ${btn('Review the report', '/my-work-reports?legacy=1')}
   `);
 }
 
@@ -914,7 +921,7 @@ export function workReportDeadlineReminder(empName: string, periodType: string, 
 // My Tasks & Daily Work
 // ──────────────────────────────────────────────────────────
 
-export function taskAssigned(empName: string, taskTitle: string, givenBy: string, dueDate: string, priority: string, description: string): string {
+export function taskAssigned(empName: string, taskTitle: string, givenBy: string, dueDate: string, priority: string, description: string, taskId = ''): string {
   return wrap(`
     <p class="category-label">My Tasks &amp; Daily Work</p>
     <h2>New Task Assigned</h2>
@@ -927,11 +934,11 @@ export function taskAssigned(empName: string, taskTitle: string, givenBy: string
       { label: 'Priority', value: priority },
     ])}
     ${description ? `<div class="details"><p style="font-size:13px">${description}</p></div>` : ''}
-    ${btn('Open My Tasks & Daily Work', '/planner')}
+    ${btn('Open My Tasks', '/planner', taskId)}
   `);
 }
 
-export function taskDueSoon(empName: string, taskTitle: string, dueDate: string): string {
+export function taskDueSoon(empName: string, taskTitle: string, dueDate: string, taskId = ''): string {
   return wrap(`
     <p class="category-label">My Tasks &amp; Daily Work</p>
     <h2>Task Due Soon</h2>
@@ -941,11 +948,11 @@ export function taskDueSoon(empName: string, taskTitle: string, dueDate: string)
       { label: 'Task', value: taskTitle },
       { label: 'Due Date', value: dueDate },
     ])}
-    ${btn('Open My Tasks & Daily Work', '/planner')}
+    ${btn('Open My Tasks', '/planner', taskId)}
   `);
 }
 
-export function taskOverdue(empName: string, taskTitle: string, dueDate: string): string {
+export function taskOverdue(empName: string, taskTitle: string, dueDate: string, taskId = ''): string {
   return wrap(`
     <p class="category-label">My Tasks &amp; Daily Work</p>
     <h2>Task Overdue</h2>
@@ -956,7 +963,7 @@ export function taskOverdue(empName: string, taskTitle: string, dueDate: string)
       { label: 'Due Date', value: dueDate },
       { label: 'Status', value: 'Overdue' },
     ])}
-    ${btn('Open My Tasks & Daily Work', '/planner')}
+    ${btn('Open My Tasks', '/planner', taskId)}
   `);
 }
 
@@ -970,11 +977,11 @@ export function dailyReportMissing(empName: string, date: string): string {
       { label: 'Date', value: date },
       { label: 'Deadline', value: '23:00 same day' },
     ])}
-    ${btn('Write the daily report', '/planner')}
+    ${btn('Write the daily report', '/planner?legacy=1')}
   `);
 }
 
-export function taskComment(empName: string, fromName: string, taskTitle: string, text: string, date: string): string {
+export function taskComment(empName: string, fromName: string, taskTitle: string, text: string, date: string, taskId = ''): string {
   return wrap(`
     <p class="category-label">My Tasks &amp; Daily Work</p>
     <h2>New Comment on Your Task</h2>
@@ -986,7 +993,7 @@ export function taskComment(empName: string, fromName: string, taskTitle: string
       { label: 'Written By', value: fromName },
       { label: 'Date', value: date },
     ])}
-    ${btn('Open My Tasks & Daily Work', '/planner')}
+    ${btn('Open My Tasks', '/planner', taskId)}
   `);
 }
 
@@ -1005,7 +1012,7 @@ export function dailyReportDecision(empName: string, period: string, decision: '
       { label: 'Decided By', value: decidedBy },
     ])}
     ${comment ? `<div class="details"><table><tr><td style="width:120px">COMMENT</td><td>${comment}</td></tr></table></div>` : ''}
-    ${btn('Open My Tasks & Daily Work', '/planner')}
+    ${btn('Open my daily reports', '/planner?legacy=1')}
   `);
 }
 
@@ -1074,6 +1081,7 @@ export function dailyUpdates(name: string, rows: { from: string; title: string; 
     <p>These wait for you in the ERP.</p>
     ${detailTable(rows.map(row => ({ label: plainHtml(row.from), value: plainHtml(row.title) + (row.confirm ? ' <strong>(confirm as read)</strong>' : '') })))}
     ${more > 0 ? `<p>And ${more} more.</p>` : ''}
-    <p>Open the ERP and choose Announcements &amp; Alerts. You can turn this email off on the same page.</p>
+    ${btn('Open my updates', '/notifications')}
+    <p>You find them in the ERP under Announcements &amp; Alerts. You can turn this email off on the same page.</p>
   `);
 }

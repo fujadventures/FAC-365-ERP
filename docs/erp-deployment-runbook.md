@@ -55,7 +55,8 @@ Copy `.env.example` to `.env.local` and fill it in. Never commit `.env.local`, a
 | --- | --- | --- |
 | `TOKEN_SECRET` | Signs session tokens | `src/lib/auth.ts` warns and uses a **random ephemeral secret** — every restart logs everyone out and tokens from the previous process are invalid |
 | `CSRF_SECRET` | CSRF token signing | Same restart-invalidation problem |
-| `SMTP_HOST/PORT/USER/PASS/FROM` | Outgoing notification mail | Notifications are dropped |
+| `SMTP_HOST/PORT/USER/PASSWORD/FROM` | Outgoing notification mail | Notifications are dropped |
+| `NEXT_PUBLIC_APP_URL` | The address staff type to open the ERP, for the buttons in emails. Set it before the build | Emails sent by the server have no button |
 | `BIOCLOUD_*` | Attendance sync (`scripts/sync-biocloud-attendance.mjs`) | Attendance import is dead |
 | `ALLOW_SEED` / `ALLOW_SEED_FORCE` | Re-seeding | Leave **unset** in production |
 | `ERP_ADMIN_PASSWORD` | Admin bootstrap password | Falls back to the seeded default |

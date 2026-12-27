@@ -4,7 +4,8 @@ import { ASSET_VIEWS, assetViewHref } from '@/data/asset-navigation';
 import { NAV_ITEMS } from '@/data/constants';
 import { FINANCE_VIEWS, financeViewHref } from '@/data/finance-navigation';
 import { HR_VIEWS, hrViewHref } from '@/data/hr-navigation';
-import { TEMPLATES } from '@/lib/email-templates';
+import { WORKSPACE_SIDEBAR_VIEWS } from '@/data/workspace-navigation';
+import { dailyUpdates, TEMPLATES } from '@/lib/email-templates';
 import { modulePath } from '@/lib/erp-routes';
 import type { NavItemChild } from '@/types';
 
@@ -18,6 +19,7 @@ const KNOWN_ROUTES = new Set([
   ...FINANCE_VIEWS.map(view => financeViewHref(view.id)),
   ...HR_VIEWS.map(view => hrViewHref(view.id)),
   ...ASSET_VIEWS.map(view => assetViewHref(view.id)),
+  ...WORKSPACE_SIDEBAR_VIEWS.map(view => view.href.split('?')[0]),
   ...ADMINISTRATION_VIEWS.map(view => '/administration/' + view.id),
 ]);
 
@@ -62,11 +64,12 @@ describe('email buttons', () => {
 
   it('accepts a server address that ends with a slash', () => {
     vi.stubEnv('NEXT_PUBLIC_APP_URL', SERVER + '/');
-    expect(buttons(render('taskDueSoon'))).toEqual([SERVER + '/planner']);
+    expect(buttons(TEMPLATES.taskDueSoon('Sara', 'Count', '1 Jan', 'T 1'))).toEqual([SERVER + '/planner?open=T%201']);
+    expect(buttons(TEMPLATES.taskDueSoon('Sara', 'Count', '1 Jan'))).toEqual([SERVER + '/planner']);
   });
 
   it.each([
-    ['requestSubmitted', '/requests'],
+    ['requestSubmitted', '/requests?mine=1'],
     ['managerApprovalRequired', '/requests'],
     ['itTicketCreated', '/it/tickets'],
     ['expenseClaimSubmitted', '/finance/requests'],
@@ -74,7 +77,16 @@ describe('email buttons', () => {
   ] as const)('%s names its record in an escaped ?open=', (name, path) => {
     const id = 'R 1/2"><b>&x=1#y';
     const [href] = buttons(render(name, id));
-    expect(href).toBe(`${SERVER}${path}?open=${encodeURIComponent(id)}`);
-    expect([...new URL(href).searchParams]).toEqual([['open', id]]);
+    expect(href).toBe(`${SERVER}${path}${path.includes('?') ? '&' : '?'}open=${encodeURIComponent(id)}`);
+    expect(new URL(href).searchParams.getAll('open')).toEqual([id]);
+  });
+
+  it('sends the person who checks a report to the review screen, and its writer to their own page', () => {
+    expect(buttons(render('workReportSubmitted'))).toEqual([SERVER + '/my-work-reports?legacy=1']);
+    expect(buttons(render('workReportReturned'))).toEqual([SERVER + '/my-work-reports']);
+    expect(buttons(render('dailyReportMissing'))).toEqual([SERVER + '/planner?legacy=1']);
+  });
+  it('puts a button in the daily summary', () => {
+    expect(buttons(dailyUpdates('Sara', [{ from: 'HR', title: 'New policy', confirm: true }], 0))).toEqual([SERVER + '/notifications']);
   });
 });

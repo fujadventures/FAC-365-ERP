@@ -194,7 +194,7 @@ export function alertTaskAssigned(task: MyTask): Promise<AlertResult> {
     message: `${task.assignedByName || 'Your manager'} gave you "${task.title}". Due ${dateText(task.dueDate)}.`,
     html: TEMPLATES.taskAssigned(
       task.assignedToName || task.assignedTo, task.title, task.assignedByName || task.assignedBy,
-      task.dueDate, task.priority, task.description,
+      task.dueDate, task.priority, task.description, task.id,
     ),
     taskId: task.id,
   });
@@ -210,7 +210,7 @@ export function alertTaskComment(task: MyTask, comment: TaskComment, fromName: s
     username: recipient,
     subject: `Comment on "${task.title}"`,
     message: `${fromName} wrote: ${comment.text}`,
-    html: TEMPLATES.taskComment(recipient, fromName, task.title, comment.text, dateText(comment.date)),
+    html: TEMPLATES.taskComment(recipient, fromName, task.title, comment.text, dateText(comment.date), task.id),
     taskId: task.id,
   });
 }
@@ -221,10 +221,10 @@ export function alertReminder(reminder: TaskReminder, username: string, taskTitl
   let html = '';
   if (reminder.kind === 'task-overdue') {
     subject = `Task overdue: ${taskTitle}`;
-    html = TEMPLATES.taskOverdue(username, taskTitle, dateText(reminder.due));
+    html = TEMPLATES.taskOverdue(username, taskTitle, dateText(reminder.due), reminder.taskId);
   } else if (reminder.kind === 'task-due') {
     subject = `Task due soon: ${taskTitle}`;
-    html = TEMPLATES.taskDueSoon(username, taskTitle, dateText(reminder.due));
+    html = TEMPLATES.taskDueSoon(username, taskTitle, dateText(reminder.due), reminder.taskId);
   } else if (reminder.kind === 'report-missing') {
     subject = `Daily work report missing — ${dateText(date)}`;
     html = TEMPLATES.dailyReportMissing(username, dateText(date));
