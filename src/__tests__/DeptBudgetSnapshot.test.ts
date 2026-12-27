@@ -18,18 +18,14 @@ describe('buildBudgetSnapshot', () => {
         { id: 'b5', fiscalYear: '2026', dept: 'Finance', allocated: 60000000, spent: 0, status: 'Active' },
         { id: 'b6', fiscalYear: '2026', dept: 'Services', allocated: 5000, spent: 0, status: 'Active', isDeleted: 1 },
       ],
-      lpos: [
-        { id: 'p1', dept: 'Permits', amount: 15000, status: 'Generated', paymentStatus: 'Pending' },
-        { id: 'p2', dept: 'Permits', amount: 9000, status: 'Generated', paymentStatus: 'Paid' },
-        { id: 'p3', dept: 'Permits', amount: 4000, status: 'Cancelled', paymentStatus: 'Pending' },
-        { id: 'p4', dept: 'Events', amount: 60000, status: 'Generated', paymentStatus: 'Pending' },
-      ],
     });
-    const b = buildBudgetSnapshot(read, ctx, ['Services'], NAME, 'my-budget');
+    // Held on the first line; then orders no line knows about, open and paid, of this department and of another.
+    const money = { committed: new Map([['b1', 5000], ['b3', 777]]), outside: new Map([['Services', { open: 10000, paid: 9000 }], ['Events', { open: 60000, paid: 1 }]]) };
+    const b = buildBudgetSnapshot(read, { ...ctx, money }, ['Services'], NAME, 'my-budget');
     expect(b.approved).toBe(150000);
-    expect(b.spent).toBe(35000);
+    expect(b.spent).toBe(44000);
     expect(b.committed).toBe(15000);
-    expect(b.available).toBe(100000);
+    expect(b.available).toBe(91000);
     expect(b.status).toBe('ok');
     expect(b.lines).toBe(2);
     expect(b.topLines.map(l => [l.label, l.usedPct])).toEqual([['Services Portal', 30], ['Permits', 20]]);
@@ -44,10 +40,11 @@ describe('buildBudgetSnapshot', () => {
   });
 
   it('flags watch at 85% used and over past 100%, counting commitments', () => {
-    const line = (spent: number) => ({ finance_budgets: [{ id: 'a', fiscalYear: '2026', dept: 'HR', allocated: 1000, spent, status: 'Active' }], lpos: [{ id: 'p', dept: 'Human Resources', amount: 100, status: 'Generated', paymentStatus: 'Pending' }] });
-    expect(buildBudgetSnapshot(readerOf(line(700)), ctx, ['HR'], NAME, 'x').status).toBe('ok');
-    expect(buildBudgetSnapshot(readerOf(line(750)), ctx, ['HR'], NAME, 'x').status).toBe('watch');
-    const over = buildBudgetSnapshot(readerOf(line(950)), ctx, ['HR'], NAME, 'x');
+    const line = (spent: number) => ({ finance_budgets: [{ id: 'a', fiscalYear: '2026', dept: 'HR', allocated: 1000, spent, status: 'Active' }] });
+    const held = { ...ctx, money: { committed: new Map<string, number>(), outside: new Map([['Human Resources', { open: 100, paid: 0 }]]) } };
+    expect(buildBudgetSnapshot(readerOf(line(700)), held, ['HR'], NAME, 'x').status).toBe('ok');
+    expect(buildBudgetSnapshot(readerOf(line(750)), held, ['HR'], NAME, 'x').status).toBe('watch');
+    const over = buildBudgetSnapshot(readerOf(line(950)), held, ['HR'], NAME, 'x');
     expect(over.status).toBe('over');
     expect(over.available).toBe(-50);
   });

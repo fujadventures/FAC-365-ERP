@@ -33,6 +33,12 @@ export interface DeptCtx {
   centre: boolean;
   /** The Strategy registers, read once by the route for the Strategy dashboard. */
   plan?: StrategyRows & { changes: Row[] };
+  /** Finance's own committed figure of each budget line, and the purchase orders no line knows about, by department. */
+  money?: { committed: Map<string, number>; outside: Map<string, { open: number; paid: number }> };
+  /** Cash in the ledger, for the Finance dashboard. */
+  cash?: import('@/lib/finance-cash').CashPosition;
+  /** Released budget and spending of each event, as Event Finance shows them, in AED. */
+  eventMoney?: Map<string, { budget: number; spent: number }>;
   /** The IT operational plan and its automatic results, read once by the route for the IT dashboard. */
   itPlan?: ItPlanGlance;
 }
@@ -95,6 +101,8 @@ export interface DeptData {
   kpis: DeptKpi[];
   alert: L | null;
   decisions: DeptDecision[];
+  /** The reader manages this department or the organisation (added by the route). */
+  manages?: boolean;
   panels: DeptPanel[];
   deadlines: DeptDeadline[];
   /** Plain statement shown when the department has no records yet. */

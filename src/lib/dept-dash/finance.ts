@@ -2,29 +2,26 @@ import {
   L, type Reader, type DeptCtx, type DeptData, type DeptDecision,
   str, num, live, day, is, isDate, daysBetween, money, pctLabel, sumBy, upcoming, ageDays, sortDecisions, REVIEW, APPROVE,
 } from './core';
+import { approvedMoney } from './budget';
 import { enrich, monthly } from './period';
 
 export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
   const { today, fiscalYear } = ctx;
-  const budgets = read('finance_budgets', ['id', 'fiscalYear', 'dept', 'category', 'allocated', 'spent', 'status', 'isDeleted'])
-    .filter(live).filter(b => num(b.fiscalYear) === fiscalYear && !is(b.status, /closed|cancel/i));
-  const allocated = budgets.reduce((s, b) => s + num(b.allocated), 0);
-  const spent = budgets.reduce((s, b) => s + num(b.spent), 0);
+  const { lines: budgets, approved: allocated, spent, committed, available } = approvedMoney(read, ctx, 'all');
   const lpos = read('lpos', ['id', 'lpoNo', 'desc', 'supplier', 'amount', 'dept', 'date', 'status', 'managerApproval', 'paymentStatus', 'deliveryDate', 'isDeleted'])
     .filter(live).filter(p => !is(p.status, /cancel|reject|void/i));
-  const committed = lpos.filter(p => !is(p.paymentStatus, /^paid$/i) && !is(p.status, /closed|completed/i)).reduce((s, p) => s + num(p.amount), 0);
-  const banks = read('bank_accounts', ['id', 'name', 'currentBalance', 'isActive']).filter(b => num(b.isActive) || b.isActive === undefined);
-  const cash = banks.reduce((s, b) => s + num(b.currentBalance), 0);
+  const { cash, banks, unlinked } = ctx.cash ?? { cash: null, banks: 0, unlinked: 0 };
   const inv = read('supplier_invoices', ['id', 'invoiceNo', 'date', 'dueDate', 'totalAmount', 'paidAmount', 'status', 'supplierId']);
-  const unpaid = inv.filter(i => !is(i.status, /^(paid|cancel+ed|void)$/i) && num(i.totalAmount) - num(i.paidAmount) > 0);
+  // Owed from the day Finance approves the bill; a draft or a bill still waiting is not a debt yet.
+  const unpaid = inv.filter(i => !is(i.status, /^(draft|submitted|rejected|paid|cancel+ed|void)$/i) && num(i.totalAmount) - num(i.paidAmount) > 0);
   const payable = unpaid.reduce((s, i) => s + num(i.totalAmount) - num(i.paidAmount), 0);
   const overdueInv = unpaid.filter(i => isDate(day(i.dueDate)) && day(i.dueDate) < today);
   const prs = read('purchase_requests', ['id', 'item', 'desc', 'estCost', 'dept', 'requester', 'date', 'status', 'priority', 'isDeleted']).filter(live);
-  const prWaiting = prs.filter(p => is(p.status, /^(pending|submitted|under review|manager approved|new)$/i));
-  const pays = read('supplier_payments', ['id', 'paymentNo', 'amount', 'status', 'date']);
-  const payWaiting = pays.filter(p => is(p.status, /^(pending|submitted|draft)$/i));
+  const prWaiting = prs.filter(p => is(p.status, /^(pending|pending manager approval|submitted|under review|manager approved|new)$/i));
+  const pays = read('supplier_payments', ['id', 'paymentNo', 'amount', 'status', 'date', 'approvedBy']);
+  const payWaiting = pays.filter(p => !str(p.approvedBy) && is(p.status, /^(unallocated|pending|pending allocation|submitted|draft)$/i));
   const lpoWaiting = lpos.filter(p => is(p.managerApproval, /^pending$/i) || is(p.status, /^(pending|submitted)$/i));
-  const invWaiting = inv.filter(i => is(i.status, /^(pending|submitted|draft|awaiting approval)$/i));
+  const invWaiting = inv.filter(i => is(i.status, /^(pending|submitted|awaiting approval)$/i));
 
   // What customers still owe: posted invoices less the receipts allocated to them.
   const received = new Map(sumBy(read('receipt_allocations', ['invoiceId', 'amount']), a => str(a.invoiceId), a => num(a.amount)));
@@ -45,8 +42,8 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
   const byDept = sumBy(budgets, b => str(b.dept), b => num(b.allocated));
   const spentDept = new Map(sumBy(budgets, b => str(b.dept), b => num(b.spent)));
   const aging = [
-    { label: L('Not yet due', 'لم يستحق بعد'), f: (d: number) => d < 0 },
-    { label: L('1–30 days late', 'متأخر 1–30 يومًا'), f: (d: number) => d >= 0 && d <= 30 },
+    { label: L('Not yet due', 'لم يستحق بعد'), f: (d: number) => d <= 0 },
+    { label: L('1–30 days late', 'متأخر 1–30 يومًا'), f: (d: number) => d > 0 && d <= 30 },
     { label: L('31–60 days late', 'متأخر 31–60 يومًا'), f: (d: number) => d > 30 && d <= 60 },
     { label: L('Over 60 days late', 'متأخر أكثر من 60 يومًا'), f: (d: number) => d > 60 },
   ].map(b => { const rows = unpaid.filter(i => b.f(isDate(day(i.dueDate)) ? daysBetween(day(i.dueDate), today) : -1)); const amt = rows.reduce((s, i) => s + num(i.totalAmount) - num(i.paidAmount), 0); return { label: b.label, value: amt, display: money(amt), note: L(`${rows.length} invoices`, `${rows.length} فواتير`) }; })
@@ -62,17 +59,16 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
 
   if (owedLate.length) { alertEn.push(`${owedLate.length} customer ${owedLate.length === 1 ? 'invoice' : 'invoices'} past due`); alertAr.push(`${owedLate.length} فاتورة عميل متأخرة`); }
 
-  const available = allocated - spent - committed;
   return {
     dept: 'finance', today, fiscalYear,
     title: L('Finance', 'المالية'),
     subtitle: L(`Budget, purchasing, payables and cash · FY ${fiscalYear}`, `الميزانية والمشتريات والدائنون والنقد · ${fiscalYear}`),
     kpis: enrich(ctx, [
       { key: 'budget', label: L('Approved budget', 'الميزانية المعتمدة'), value: money(allocated), unit: 'AED', meta: L(`${budgets.length} budget lines · FY ${fiscalYear}`, `${budgets.length} بنود · ${fiscalYear}`), color: '#005172' },
-      { key: 'commit', label: L('Open commitments', 'الالتزامات المفتوحة'), value: money(committed), unit: 'AED', meta: L('Purchase orders not yet paid', 'أوامر شراء غير مدفوعة'), color: '#9A6B0F' },
+      { key: 'commit', label: L('Open commitments', 'الالتزامات المفتوحة'), value: money(committed), unit: 'AED', meta: L('Held on budget lines and open orders', 'محجوز على البنود وأوامر مفتوحة'), color: '#9A6B0F' },
       { key: 'actual', label: L('Actual spending', 'الصرف الفعلي'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, allocated)} of budget used`, `${pctLabel(spent, allocated)} من الميزانية`), color: '#A85622' },
       { key: 'avail', label: L('Available budget', 'الميزانية المتاحة'), value: available < 0 ? `−${money(-available)}` : money(available), unit: 'AED', meta: L('Budget less spending and commitments', 'الميزانية بعد الصرف والالتزامات'), color: '#2F6B3A', tone: available < 0 ? 'red' : undefined },
-      { key: 'cash', label: L('Cash position', 'الوضع النقدي'), value: banks.length ? money(cash) : null, unit: 'AED', meta: banks.length ? L(`${banks.length} bank ${banks.length === 1 ? 'account' : 'accounts'}`, `${banks.length} حسابات بنكية`) : L('No bank account recorded', 'لا حساب بنكي مسجل'), color: '#4B471A' },
+      { key: 'cash', label: L('Cash position', 'الوضع النقدي'), value: cash === null ? null : cash < 0 ? `−${money(-cash)}` : money(cash), unit: 'AED', meta: unlinked ? L(`${unlinked} bank ${unlinked === 1 ? 'account is' : 'accounts are'} not linked to the ledger`, `${unlinked} حساب بنكي غير مرتبط بدفتر الأستاذ`) : banks ? L(`${banks} bank ${banks === 1 ? 'account' : 'accounts'}, posted entries`, `${banks} حسابات بنكية، القيود المرحّلة`) : L('No bank account recorded', 'لا حساب بنكي مسجل'), color: '#4B471A' },
       { key: 'payable', label: L('Payables due', 'المستحق للموردين'), value: money(payable), unit: 'AED', meta: L(`${unpaid.length} unpaid · ${overdueInv.length} past due`, `${unpaid.length} غير مدفوعة · ${overdueInv.length} متأخرة`), color: '#8E2A22', tone: overdueInv.length ? 'red' : undefined },
       { key: 'pr', label: L('Requests waiting', 'طلبات بالانتظار'), value: prWaiting.length + lpoWaiting.length + invWaiting.length + payWaiting.length, meta: L('Purchases, orders, invoices, payments', 'مشتريات وأوامر وفواتير ودفعات'), color: '#5A5750' },
     ], {
@@ -80,7 +76,7 @@ export function buildFinance(read: Reader, ctx: DeptCtx): DeptData {
       commit: { go: '/finance/lpos', raw: committed, of: { part: committed, whole: allocated, limit: true } },
       actual: { go: '/finance/budget', raw: spent, yearly: true, of: { part: spent, whole: allocated, limit: true } },
       avail: { go: '/finance/budget', better: 'up', raw: available, yearly: true, of: { part: available, whole: allocated } },
-      cash: { go: '/finance/banking', better: 'up', raw: banks.length ? cash : null },
+      cash: { go: '/finance/banking', better: 'up', raw: cash },
       payable: { go: '/finance/payables', better: 'down', raw: payable },
       pr: { go: '/finance/approvals' },
     }),

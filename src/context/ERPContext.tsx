@@ -1604,37 +1604,6 @@ export function ERPProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('storage', handler);
   }, []);
 
-  // Expiry alert notifications for employee documents
-  const expiryNotified = React.useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const docs = state.empDocuments;
-    if (!docs.length || !state.currentUser) return;
-    const daysThresholds = [90, 60, 30, 15, 7];
-    const today = new Date();
-    docs.forEach(doc => {
-      if (!doc.expiryDate || doc.status === 'Expired') return;
-      const expiry = new Date(doc.expiryDate);
-      const diff = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      if (diff < 0) return; // already expired
-      const threshold = daysThresholds.find(t => diff <= t);
-      if (threshold !== undefined) {
-        const key = `${doc.id}-${threshold}`;
-        if (expiryNotified.current.has(key)) return;
-        const empName = doc.empId ? state.employees.find(e => e.id === doc.empId)?.name || doc.empId : doc.empId;
-        addNotification({
-          type: 'warning',
-          message: `[${threshold}d] ${doc.name} for ${empName} expires on ${doc.expiryDate} (${diff} days)`,
-          user: state.currentUser!.username,
-          read: false,
-          date: new Date().toISOString(),
-          requestId: '',
-        });
-        expiryNotified.current.add(key);
-      }
-    });
-  }, [state.empDocuments, state.currentUser, state.employees, addNotification]);
-
-
   return (
     <ERPContext.Provider value={{
       ...state,

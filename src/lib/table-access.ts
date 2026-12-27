@@ -79,12 +79,13 @@ const RESTRICTED: Record<string, Rule> = {
   candidates: { read: HR, write: HR, delete: HR },
 
   // Audit evidence: readable by management, deletable only by a super admin.
-  // Writes stay open so any module can append its audit entry.
-  audit_logs: { read: MANAGERS, write: ALL, delete: SUPER },
-  it_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
-  event_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
-  destination_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
-  training_audit_log: { read: MANAGERS, write: ALL, delete: SUPER },
+  audit_logs: { read: MANAGERS },
+  it_audit_log: { read: MANAGERS },
+  event_audit_log: { read: MANAGERS },
+  destination_audit_log: { read: MANAGERS },
+  training_audit_log: { read: MANAGERS },
+  // Nothing in the ERP uses this register any more; old rows stay for the administrators.
+  attachments: { read: SUPER, write: SUPER, delete: SUPER },
 };
 
 /** Columns that must never be accepted or returned by the generic bridge. */
@@ -269,6 +270,9 @@ function matches(actor: TableActor, accessors: Accessor[] | undefined): boolean 
  * Callers translate a denial into HTTP 403.
  */
 export function tableAccessDenial(actor: TableActor, table: string, action: DataAction): string | null {
+  /* A log is evidence: the server writes it, and nobody changes or deletes a line.
+     IT screens may add a new line; the route stamps who and when. */
+  if (/_audit_log$|^audit_logs$/.test(table) && (action === 'delete' || (action === 'write' && table !== 'it_audit_log'))) return 'The audit record cannot be changed.';
   if(table==='users'&&!isSystemAdministrator(actor))return 'System account administration requires an administrator.';
   if (IT_DATA_TABLES.includes(table)) {
     const allowed = IT_SECURITY_TABLES.includes(table) ? canReadItSecurity(actor) : isItStaff(actor);
@@ -342,7 +346,7 @@ export function tableAccessDenial(actor: TableActor, table: string, action: Data
    service_event_permits:['Services','Services Portal','Permits'],service_guides:['Services','Services Portal','Permits'],service_tourism_companies:['Services','Services Portal','Permits'],service_gov_requests:['Services','Services Portal','Permits'],service_complaints:['Services','Services Portal','Permits'],exploration_missions:['Exploration','Exploration Office'],exploration_sites:['Exploration','Exploration Office'],exploration_petroglyphs:['Exploration','Exploration Office'],exploration_reports:['Exploration','Exploration Office'],exploration_media:['Exploration','Exploration Office'],exploration_team:['Exploration','Exploration Office'],exploration_warnings:['Exploration','Exploration Office'],exploration_fines:['Exploration','Exploration Office'],assets:['Assets','Asset Management','Maintenance'],asset_requests:['Assets','Asset Management','Maintenance'],asset_inspections:['Assets','Asset Management','Maintenance'],asset_history:['Assets','Asset Management','Maintenance'],inventory_transactions:['Assets','Asset Management','Maintenance'],
    strategy_goals:['Strategy','Strategy & Innovation'],strategy_initiatives:['Strategy','Strategy & Innovation'],strategy_kpis:['Strategy','Strategy & Innovation'],strategy_notifications:['Strategy','Strategy & Innovation'],biz_processes:['Strategy','Strategy & Innovation'],improvements:['Strategy','Strategy & Innovation'],risks:['Strategy','Strategy & Innovation'],innovations:['Strategy','Strategy & Innovation'],op_plans:['Strategy','Strategy & Innovation'],
    projects:['Projects','Project Management'],project_tasks:['Projects','Project Management'],project_costs:['Projects','Project Management'],project_approvals:['Projects','Project Management'],project_activity:['Projects','Project Management'],project_reviews:['Projects','Project Management'],project_change_requests:['Projects','Project Management'],project_requests:['Projects','Project Management'],project_risks:['Projects','Project Management'],project_milestones:['Projects','Project Management'],project_timesheets:['Projects','Project Management'],
-   courses:['Training','Training Management'],tickets:['IT'],integrations:['IT'],campaigns:['Marketing','Marketing Management'],social_posts:['Marketing','Marketing Management'],trails:['Exploration','Exploration Office'],admin_letters:['Administration'],admin_meetings:['Administration'],admin_documents:['Administration'],admin_tasks:['Administration'],it_audit_log:['IT'],event_audit_log:['Events'],destination_audit_log:['Destination','Rangers'],training_audit_log:['Training'],
+   courses:['Training','Training Management'],tickets:['IT'],integrations:['IT'],campaigns:['Marketing','Marketing Management'],social_posts:['Marketing','Marketing Management'],trails:['Exploration','Exploration Office'],admin_letters:['Administration'],admin_action_items:['Administration'],admin_record_classes:['Administration'],admin_meetings:['Administration'],admin_documents:['Administration'],admin_tasks:['Administration'],it_audit_log:['IT'],event_audit_log:['Events'],destination_audit_log:['Destination','Rangers'],training_audit_log:['Training'],
   };
   if(departmentRules[table]&&!inDepartment(actor,...departmentRules[table]))return 'This data belongs to another department.';
   if(departmentRules[table]&&table.endsWith('_audit_log')&&action==='read')return null;

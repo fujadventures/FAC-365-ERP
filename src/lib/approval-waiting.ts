@@ -3,6 +3,7 @@ import { getUsers } from '@/lib/user-store';
 import { USERS } from '@/data/users';
 import { DEPT_TO_MODULE } from '@/data/constants';
 import { normalizeAccess } from '@/lib/access-policy';
+import { departmentName } from '@/lib/org-rules';
 import { approvalRows, managersOf as assetManagers, type Account } from '@/lib/asset-server';
 import { reportRef } from '@/lib/it-plan-server';
 import { waitingReports } from '@/lib/it-plan-report-server';
@@ -46,9 +47,10 @@ export async function collectWaitingItems(): Promise<WaitingItem[]> {
   const db = await getDb();
   for (const p of queryAll(db, 'purchase_requests')) {
     if (Number(p.isDeleted || 0) || String(p.status || '') !== 'Pending Manager Approval') continue;
-    const requester = people.find(u => [u.username, u.name].map(normalizeAccess).includes(normalizeAccess(p.requestedBy)));
-    const lm = requester?.managerUsername;
-    if (lm) items.push({ key: `purchase:${p.id}`, title: `Purchase request: ${String(p.item || p.desc || p.id)}`, holder: lm, since: String(p.createdDate || p.date || ''), link: '/finance/purchases' });
+    const requester = people.find(u => [u.username, u.name].map(normalizeAccess).includes(normalizeAccess(p.requester || p.requestedBy)));
+    // Without a named manager, the managers of the requesting department decide.
+    const heads = requester?.managerUsername ? [requester.managerUsername] : people.filter(u => String(u.role) === 'Manager' && departmentName(u.dept) === departmentName(p.dept) && u !== requester).map(u => u.username);
+    for (const lm of heads) items.push({ key: `purchase:${p.id}${requester?.managerUsername ? '' : `:${lm}`}`, escalationKey: `purchase:${p.id}`, title: `Purchase request: ${String(p.item || p.desc || p.id)}`, holder: lm, since: String(p.createdDate || p.date || ''), link: '/finance/purchases' });
   }
   for (const l of queryAll(db, 'leave_requests')) {
     if (String(l.status || '') !== 'Pending') continue;

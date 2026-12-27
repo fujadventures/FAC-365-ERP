@@ -111,6 +111,14 @@ export async function POST(req: NextRequest) {
     // A list lets a screen sync a whole dataset in one request instead of one
     // request per row (the per-IP rate limit makes the latter fail).
     const list = (Array.isArray(data) ? data : [data]) as Record<string, unknown>[];
+    if (table === 'it_audit_log') {
+      const db = await getDb();
+      if (list.some(row => !row?.id || queryById(db, table, String(row.id)))) return NextResponse.json({ error: 'The audit record cannot be changed.' }, { status: 409 });
+      const date = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+      for (const row of list) upsert(db, table, { ...row, user: auth.user.name || auth.username, date });
+      if (list.length) { saveDb(); bumpDataStamp(table); }
+      return NextResponse.json({ success: list.length > 0, saved: list.length });
+    }
     if (['it_requests', 'it_change_requests', 'tickets'].includes(table)) {
       const db = await getDb();
       for (const row of list) {

@@ -71,6 +71,18 @@ In the first seven days of a month the ERP makes last month's report of every de
 - Not kept, because they mean something on the day itself only: present today, on leave today, due today, rangers on duty, teams in the field, late check-ins.
 - The table is read only through the dashboard route, with the same access rule; it is not in the `/api/data` bridge.
 
+## Update, 28 Dec 2026: figures and decisions from one source
+
+- **Budget money, one sum** (`approvedMoney` in `src/lib/dept-dash/budget.ts`): approved lines of the year; spent = posted on the lines + paid orders outside them; committed = held on the lines + open orders outside them. Used by Finance, the budget snapshot of every department, Home and (approved lines only) the Finance Budgets page. The same rule as the Organization budget page.
+- **Cash** (`src/lib/finance-cash.ts`): posted journal entries on the ledger of each active bank account. A bank without a ledger is named, not guessed.
+- **Payables**: drafts, submitted and rejected bills are not payables; a bill due today is not late.
+- **Events**: budget and spending come from Event Finance (released budgets, verified advances).
+- **Needs your decision** (`src/lib/dept-dash/decisions.ts`): the same list as Approvals (`inboxFor`), so it shows only what this person may decide. Work items without an approver (faults, licences, tasks) show for managers of the department only.
+- **New budget** saves a draft; another Finance manager approves it on the same page. The plan document takes up to 2 MB.
+- **Reminders by the server**: papers that end soon (`src/lib/hr-jobs.ts`, once a day; the person for their own paper, HR once for all) and missed ranger check-ins (`src/lib/destination-jobs.ts`, every two minutes). Both no longer need an open page.
+- **Audit tables**: written by the server only.
+- Daily figures whose meaning changed are kept under a new key, so an old figure is never compared with a corrected one.
+
 ## Missing on every dashboard
 
 | Section | Where in the design | Data |

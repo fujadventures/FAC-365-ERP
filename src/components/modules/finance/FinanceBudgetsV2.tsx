@@ -2,6 +2,11 @@
 
 import { useMemo } from 'react';
 import { useERP } from '@/context/ERPContext';
+import { ORG_DEPARTMENTS_FINANCE } from '@/data/finance';
+import { useAdminDeptNames } from '@/hooks/useAdminDepts';
+import { apiFetch } from '@/lib/api-client';
+import { budgetCodec } from '@/lib/finance-datasets';
+import type { FinanceBudget } from '@/types';
 import ProtoV2 from '@/components/proto-v2/ProtoV2';
 import PageV2, { BarsPanel } from '@/components/proto-v2/PageV2';
 import type { PageConfig, Tone } from '@/components/proto-v2/types';
@@ -25,6 +30,11 @@ interface FinanceBudgetRow {
   status: 'Draft' | 'Active' | 'Frozen' | 'Closed' | 'Rejected';
   description: string;
   approvedBy: string;
+  createdBy?: string;
+  /** Set on a plan a department is still writing or has sent. */
+  items?: unknown[];
+  attachmentName?: string;
+  attachmentData?: string;
   comments?: { userName: string; date: string; text: string }[];
 }
 
@@ -32,21 +42,35 @@ const money = (n: number) => 'AED ' + Math.round(n).toLocaleString('en-US').repl
 const stageOf = (r: FinanceBudgetRow) => {
   if (Number(r.remainingAmount) < 0) return 'Over budget';
   if (r.status === 'Rejected') return 'Draft';
+  // A budget made by Finance goes straight to approval; a department's own plan stays a draft until it is sent.
+  if (r.status === 'Draft' && !Array.isArray(r.items)) return 'Submitted';
   return r.status;
 };
 const STAGE_TONE: Record<string, Tone> = {
   Draft: 'nu', Submitted: 'at', Active: 'ok', 'Over budget': 'cr', Frozen: 'in', Closed: 'nu',
 };
 
-export default function FinanceBudgetsV2() {
+/** The same lines as the dashboards count: a draft or a rejected line is not money yet. */
+const approved = (r: FinanceBudgetRow) => /^(active|approved)$/i.test(r.status);
+const MAX_PLAN = 2 * 1024 * 1024;
+async function answerOf(response: Response, fallback: string): Promise<{ error?: string; budget?: FinanceBudget; saved?: number }> {
+  const body = await response.json().catch(() => ({})) as { error?: string; budget?: FinanceBudget; saved?: number };
+  return response.ok ? body : { error: body.error || fallback };
+}
+
+/** `budgets` carry what is held for events; `onSaved` gives the page's own list a row the server accepted. */
+export default function FinanceBudgetsV2({ budgets, onSaved }: { budgets?: FinanceBudget[]; onSaved?: (budget: FinanceBudget) => void }) {
   const { currentUser, deptBudgets, syncDeptBudgets } = useERP();
   const canAct = currentUser?.role === 'Super Admin' || currentUser?.dept === 'Finance';
   const year = new Date().getFullYear();
 
   const rows = useMemo<FinanceBudgetRow[]>(
-    () => (deptBudgets || []) as FinanceBudgetRow[],
-    [deptBudgets],
+    () => (budgets || deptBudgets || []) as FinanceBudgetRow[],
+    [budgets, deptBudgets],
   );
+  const departments = useAdminDeptNames(ORG_DEPARTMENTS_FINANCE);
+  const isManager = currentUser?.role === 'Super Admin' || (canAct && currentUser?.role === 'Manager');
+  const mayDecide = (r: FinanceBudgetRow) => isManager && stageOf(r) === 'Submitted' && String(r.createdBy || '').toLowerCase() !== String(currentUser?.username || '').toLowerCase();
   const config = useMemo<PageConfig<FinanceBudgetRow>>(() => ({
     title: 'Budgets',
     purpose: 'Finance · every department and project budget: planned, spent, committed and left',
@@ -63,7 +87,7 @@ export default function FinanceBudgetsV2() {
     listTitle: 'Budgets',
     listSub: 'Click a row to open it',
     createLabel: 'New budget',
-    onCreate: () => {},
+    ...(canAct ? { onCreate: () => {} } : {}),
     columns: [
       { key: 'id', label: 'Ref', kind: 'ref' },
       { key: 'budget', label: 'Budget', value: r => r.description || `${r.department} ${r.fiscalYear}` },
@@ -84,7 +108,7 @@ export default function FinanceBudgetsV2() {
       { key: 'status', label: 'Status', kind: 'status', value: stageOf, tone: r => STAGE_TONE[stageOf(r)] ?? 'nu' },
     ],
     kpis: list => {
-      const thisYear = list.filter(r => Number(r.fiscalYear) === year);
+      const thisYear = list.filter(r => Number(r.fiscalYear) === year && approved(r));
       const nextYear = list.filter(r => Number(r.fiscalYear) === year + 1);
       const allocated = thisYear.reduce((s, r) => s + (Number(r.totalAllocated) || 0), 0);
       const spent = thisYear.reduce((s, r) => s + (Number(r.usedAmount) || 0), 0);
@@ -98,7 +122,7 @@ export default function FinanceBudgetsV2() {
       return [
         { label: `Budget ${year}`, value: money(allocated), note: `${thisYear.length} budgets`, tone: 'ok', icon: 'wallet' },
         { label: 'Spent', value: money(spent), note: `${allocated ? Math.round((spent / allocated) * 100) : 0}%`, tone: 'ok', icon: 'coins' },
-        { label: 'Committed', value: money(committed), note: 'Open LPOs', tone: 'at', icon: 'receipt' },
+        { label: 'Committed', value: money(committed), note: 'LPOs and events', tone: 'at', icon: 'receipt' },
         { label: 'Over budget', value: String(over.length), note: over[0]?.department || 'None', tone: 'cr', icon: 'alert' },
         {
           label: 'Near the limit', value: String(near.length),
@@ -113,7 +137,7 @@ export default function FinanceBudgetsV2() {
     chips: ['Kind', 'Owner'],
     panels: list => {
       const byDept = new Map<string, number>();
-      for (const r of list.filter(x => Number(x.fiscalYear) === year)) {
+      for (const r of list.filter(x => Number(x.fiscalYear) === year && approved(x))) {
         const total = Number(r.totalAllocated) || 0;
         const used = (Number(r.usedAmount) || 0) + (Number(r.pendingAmount) || 0);
         const pct = total ? Math.round((used / total) * 100) : 0;
@@ -125,7 +149,23 @@ export default function FinanceBudgetsV2() {
       return <BarsPanel title={`Used so far · ${year}`} sub="% of each budget, spent and committed" icon="chart" items={items} />;
     },
     flow: ['Draft', 'Submitted', 'GM approval', 'Active'],
-    actions: [],
+    actions: [
+      { label: 'Approve', tone: 'primary', show: mayDecide, run: async r => {
+        const answer = await answerOf(await apiFetch('/api/finance/budgets/approve', { method: 'POST', body: JSON.stringify({ id: r.id, action: 'approve' }) }), 'The budget could not be approved.');
+        if (answer.error || !answer.budget) return { error: answer.error };
+        onSaved?.(answer.budget);
+        return { message: 'Budget approved' };
+      } },
+      { label: 'Reject', tone: 'danger', show: mayDecide,
+        ask: { title: 'Reject this budget', submit: 'Reject', fields: [{ name: 'why', label: 'Why', kind: 'textarea', required: true, wide: true }] },
+        run: async (r, values) => {
+          const answer = await answerOf(await apiFetch('/api/finance/budgets/approve', { method: 'POST', body: JSON.stringify({ id: r.id, action: 'reject', comment: values?.why || '' }) }), 'The budget could not be rejected.');
+          if (answer.error || !answer.budget) return { error: answer.error };
+          onSaved?.(answer.budget);
+          return { message: 'Budget rejected' };
+        } },
+    ],
+    documents: r => (r.attachmentData ? [{ name: r.attachmentName || 'Plan document', meta: 'Uploaded with the budget', href: r.attachmentData }] : []),
     extraButtons: [
       { label: 'Budget transfer', icon: 'refresh', disabledReason: 'A transfer needs two budget rows and a second approver. Not connected on this page yet.' },
     ],
@@ -151,17 +191,35 @@ export default function FinanceBudgetsV2() {
       sections: [{
         legend: 'Budget',
         fields: [
-          { name: 'name', label: 'Department or project', kind: 'text', required: true },
+          { name: 'name', label: 'Department', kind: 'select', options: departments, required: true },
           { name: 'year', label: 'Year', kind: 'number', required: true },
           { name: 'amount', label: 'Total (AED)', kind: 'money', required: true },
           { name: 'lines', label: 'Lines', kind: 'textarea', wide: true },
-          { name: 'document', label: 'Plan document', kind: 'file', wide: true },
+          { name: 'document', label: 'Plan document', kind: 'file', wide: true, maxMb: 2 },
         ],
       }],
       submit: 'Submit for approval',
-      onSubmit: () => {},
+      flowNote: 'another Finance manager approves it',
+      onSubmit: async values => {
+        const forYear = Number(values.year), amount = Number(values.amount);
+        if (!Number.isInteger(forYear) || forYear < year - 1 || forYear > year + 5) return { error: `Year must be between ${year - 1} and ${year + 5}.` };
+        if (!(amount > 0)) return { error: 'Total must be more than 0.' };
+        const [file] = (() => { try { return JSON.parse(values.document || '[]') as { name: string; size: number; data: string }[]; } catch { return []; } })();
+        if (file && file.size > MAX_PLAN) return { error: 'The plan document must be up to 2 MB.' };
+        const budget: FinanceBudget = {
+          id: `BUD-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, department: values.name, fiscalYear: forYear, fiscalMonth: 0,
+          totalAllocated: amount, usedAmount: 0, pendingAmount: 0, remainingAmount: amount, status: 'Draft', description: (values.lines || '').trim(),
+          attachmentName: file?.name || '', attachmentData: file?.data || '',
+          createdBy: currentUser?.username || '', createdAt: new Date().toISOString().slice(0, 10), approvedBy: '', approvedAt: '',
+        };
+        const answer = await answerOf(await apiFetch('/api/data', { method: 'POST', body: JSON.stringify({ table: 'finance_budgets', data: budgetCodec.toRow(budget) }) }), 'The budget could not be saved.');
+        if (answer.error || !answer.saved) return { error: answer.error || 'The budget could not be saved.' };
+        onSaved?.(budget);
+        return { message: 'Submitted for approval' };
+      },
     },
-  }), [deptBudgets, year]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [rows, deptBudgets, departments, currentUser, onSaved, year]);
 
   return (
     <ProtoV2 label="Finance budgets">

@@ -111,7 +111,7 @@ export const financeBudget = (db: SqlJsDatabase, year: string) => queryAll(db, '
 /* ── Accounts and alerts ───────────────────────────────────────────────── */
 
 export type Account = AccessActor & { username: string; name: string };
-async function accountList(): Promise<Account[]> {
+export async function accountList(): Promise<Account[]> {
   const users = await Promise.all((await listResolvedUsernames()).map(resolveSystemUser));
   return users.flatMap(user => user?.name && normalizeAccess(user.status || 'active') === 'active' ? [user as Account] : []);
 }
@@ -125,7 +125,7 @@ export function seatHolders(accounts: Account[], seat: string, except: unknown[]
 }
 
 export interface Alert { users: string[]; title: string; message: string; dedupeKey?: string }
-async function sendAlerts(alerts: Alert[], by: string) {
+export async function sendAlerts(alerts: Alert[], by: string) {
   for (const alert of alerts) for (const user of new Set(alert.users)) {
     try {
       await addNotification({ user, type: 'destination', title: alert.title, message: `${alert.title}: ${alert.message}`.slice(0, 600), ...(alert.dedupeKey ? { dedupeKey: `${alert.dedupeKey}:${user}` } : {}) }, by);
@@ -176,6 +176,16 @@ export function nearestShift(shifts: Row[], sites: Row[], destId: unknown, notRa
   return shifts.filter(row => shiftActive(row) && row.rangerId !== notRanger)
     .map(row => ({ row, far: row.destId === destId ? -1 : apart(at, sites.find(site => site.id === row.destId)) })).sort((a, b) => a.far - b.far)[0]?.row;
 }
+/** Rangers who gave no sign: the supervisors, and the ranger nearest to the place. */
+export function missedAlerts(db: SqlJsDatabase, accounts: Account[], now: number, shifts = tableRows(db, 'destination_assignments'), sites = liveSites(db)): Alert[] {
+  return shifts.filter(shift => missedCheckIn(shift, now)).map((shift): Alert => {
+    const near = nearestShift(shifts, sites, shift.destId, shift.rangerId);
+    return {
+      users: [...seatHolders(accounts, SUPERVISOR), ...accounts.filter(person => near && normalizeAccess(person.name) === normalizeAccess(near.rangerName))].map(person => person.username),
+      title: 'Missed check-in', message: `${shift.rangerName} at ${shift.destName} has given no sign. Call now${near ? `, or send ${near.rangerName}` : ''}.`, dedupeKey: `dest-missed:${shift.id}:${shift.lastSeen || 'start'}`,
+    };
+  });
+}
 
 /* ── Reading ───────────────────────────────────────────────────────────── */
 
@@ -215,15 +225,8 @@ export async function destinationRead(req: NextRequest) {
     if (!staff) return { ...base, sites: sites.map((site): Row => ({ id: site.id, destNo: site.destNo, name: site.name })) };
 
     const shifts = tableRows(db, 'destination_assignments');
-    // Nobody watches the clock on the server, so a missed check-in is noticed when somebody opens a page.
-    const missed = shifts.filter(shift => missedCheckIn(shift, now.getTime()));
-    await sendAlerts(missed.map((shift): Alert => {
-      const near = nearestShift(shifts, sites, shift.destId, shift.rangerId);
-      return {
-        users: [...seatHolders(accounts, SUPERVISOR), ...accounts.filter(person => near && normalizeAccess(person.name) === normalizeAccess(near.rangerName))].map(person => person.username),
-        title: 'Missed check-in', message: `${shift.rangerName} at ${shift.destName} has given no sign. Call now${near ? `, or send ${near.rangerName}` : ''}.`, dedupeKey: `dest-missed:${shift.id}:${shift.lastSeen || 'start'}`,
-      };
-    }), 'system');
+    // The server looks every two minutes too; opening the page only makes it sooner.
+    await sendAlerts(missedAlerts(db, accounts, now.getTime(), shifts, sites), 'system');
 
     const offenders = new Map(destRecords(db, 'offender').map(row => [String(row.id), row]));
     const plain = (value: unknown) => normalizeAccess(value).replace(/[\s-]/g, '');

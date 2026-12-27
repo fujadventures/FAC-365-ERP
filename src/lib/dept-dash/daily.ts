@@ -1,6 +1,9 @@
 import type { Database as SqlJsDatabase } from 'sql.js';
-import { getDb, saveDb, tableColumns } from '@/lib/db';
+import { getDb, queryAll, saveDb, tableColumns } from '@/lib/db';
+import { eventFinanceSnapshot } from '@/lib/event-finance';
+import { cashPosition } from '@/lib/finance-cash';
 import { planGlance } from '@/lib/it-plan-server';
+import { budgetLineRows, lposOutside } from '@/lib/org-records';
 import { stRecords, strategyRows } from '@/lib/strategy-server';
 import type { DayFigures, DeptCtx, Reader, Row } from './core';
 import { periodFor, periodOf } from './period';
@@ -24,16 +27,35 @@ export function fiscalYearOf(db: SqlJsDatabase): number {
   try { const year = Number(db.exec("SELECT value FROM erp_settings WHERE key='fiscalYear'")[0]?.values?.[0]?.[0]); if (year > 2000 && year < 2100) return year; } catch { /* the running year */ }
   return Number(dubaiDay().slice(0, 4));
 }
-/** Strategy and IT also read their own plan. */
+/** What a builder cannot work out from its tables alone: the plans of Strategy and IT, and money by the rule of the module that owns it. */
 export function addSources(db: SqlJsDatabase, dept: string, ctx: DeptCtx) {
   const period = periodFor(ctx);
+  ctx.money = { committed: new Map(budgetLineRows(db).map(line => [line.id, line.committed])), outside: lposOutside(db, String(ctx.fiscalYear)) };
+  if (dept === 'finance') ctx.cash = cashPosition(db, ctx.today);
+  if (dept === 'events') {
+    const finance = eventFinanceSnapshot(db);
+    ctx.eventMoney = new Map(queryAll(db, 'events').map(event => {
+      const { allocation, totals } = finance.detail(String(event.id));
+      return [String(event.id), { budget: allocation?.status === 'Approved' ? totals.budget : 0, spent: totals.actual }];
+    }));
+  }
   if (dept === 'strategy') ctx.plan = { ...strategyRows(db, ctx.today), changes: stRecords(db, 'change') };
   if (dept === 'it') ctx.itPlan = planGlance(db, ctx.today, period.running ? ctx.today : period.to);
 }
 
+/**
+ * Cards whose rule was corrected in December 2026. They are kept under a new
+ * name, so a figure kept by the old rule is never compared with a new one.
+ */
+const CORRECTED: Record<string, string[]> = { finance: ['budget', 'commit', 'actual', 'avail', 'cash', 'payable'], events: ['budget', 'spent'] };
+const NEW_RULE = '@2';
+const keptName = (dept: string, key: string) => (CORRECTED[dept]?.includes(key) ? key + NEW_RULE : key);
+const comparable = (dept: string, figures: Record<string, number>) => Object.fromEntries(Object.entries(figures)
+  .filter(([key]) => !CORRECTED[dept]?.includes(key)).map(([key, value]) => [key.replace(NEW_RULE, ''), value]));
+
 export function keptFigures(db: SqlJsDatabase, dept: string, from: string, to: string): DayFigures[] {
   const rows = db.exec('SELECT date, fiscalYear, figures FROM dept_daily_figures WHERE dept = ? AND date >= ? AND date <= ? ORDER BY date', [dept, from, to])[0]?.values || [];
-  return rows.flatMap(([date, fiscalYear, figures]) => { try { return [{ date: String(date), fiscalYear: Number(fiscalYear), figures: JSON.parse(String(figures)) as Record<string, number> }]; } catch { return []; } });
+  return rows.flatMap(([date, fiscalYear, figures]) => { try { return [{ date: String(date), fiscalYear: Number(fiscalYear), figures: comparable(dept, JSON.parse(String(figures))) }]; } catch { return []; } });
 }
 
 /** Writes today's row of each department; returns how many rows changed. A department that cannot be read is left out, never written as zero. */
@@ -45,7 +67,7 @@ export function keepToday(db: SqlJsDatabase, today: string, now: string): number
     try {
       const ctx: DeptCtx = { today, fiscalYear, period: periodOf(today.slice(0, 7), today)!, centre: true, user: { username: 'system', name: 'System', dept: 'Management', role: 'Super Admin' } };
       addSources(db, dept, ctx);
-      const figures = JSON.stringify(Object.fromEntries(entry.build(read, ctx).kpis.flatMap(k => (k.raw === undefined ? [] : [[k.key, k.raw]]))));
+      const figures = JSON.stringify(Object.fromEntries(entry.build(read, ctx).kpis.flatMap(k => (k.raw === undefined ? [] : [[keptName(dept, k.key), k.raw]]))));
       const old = db.exec('SELECT fiscalYear, figures FROM dept_daily_figures WHERE date = ? AND dept = ?', [today, dept])[0]?.values[0];
       if (old && Number(old[0]) === fiscalYear && old[1] === figures) continue;
       db.run('INSERT INTO dept_daily_figures (date, dept, fiscalYear, figures, updatedAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT(date, dept) DO UPDATE SET fiscalYear = excluded.fiscalYear, figures = excluded.figures, updatedAt = excluded.updatedAt', [today, dept, fiscalYear, figures, now]);

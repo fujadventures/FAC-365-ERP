@@ -3,6 +3,7 @@ import { hasOrganizationAccess } from '@/lib/access-policy';
 import { authenticate } from '@/lib/auth';
 import { getDb, tableColumns } from '@/lib/db';
 import { buildHome, type HomeRow } from '@/lib/home-dashboard';
+import { lposOutside } from '@/lib/org-records';
 
 /**
  * Figures for the Home dashboard that are not already in the client store:
@@ -38,6 +39,7 @@ export async function GET(req: NextRequest) {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const data = buildHome({
       budgets: read('finance_budgets', ['dept', 'department', 'fiscalYear', 'allocated', 'totalAllocated', 'spent', 'usedAmount', 'status', 'isDeleted']),
+      paidOutside: [...lposOutside(db, String(fiscalYear))].map(([dept, sum]) => ({ dept, amount: sum.paid })),
       lpos: read('lpos', ['dept', 'amount', 'status', 'date', 'isDeleted']),
       milestones,
       calendar: centre ? read('finance_calendar', ['date', 'type', 'dept', 'isDeleted']) : null,

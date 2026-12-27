@@ -6,10 +6,14 @@
  * says so instead of inventing a figure.
  */
 
+import { departmentName } from '@/lib/org-rules';
+
 export type HomeRow = Record<string, unknown>;
 
 export interface HomeInput {
   budgets?: HomeRow[] | null;
+  /** Paid orders of the year that no budget line knows about, by department. */
+  paidOutside?: { dept: string; amount: number }[];
   lpos?: HomeRow[] | null;
   /** event_milestones joined with their event: eventTitle, dept. */
   milestones?: HomeRow[] | null;
@@ -58,14 +62,21 @@ export function buildHome(input: HomeInput, opts: { today: string; fiscalYear: n
   const inScope = (r: HomeRow) => !dept || str(r.dept || r.department) === dept;
   const rows = (x?: HomeRow[] | null) => (x || []).filter(live).filter(inScope);
 
-  // Budget: live lines of this fiscal year.
-  const budgets = rows(input.budgets).filter(b => num(b.fiscalYear) === fiscalYear);
+  // Budget: approved lines of this fiscal year, and what was paid outside them (the sum the dashboards use).
+  const budgets = rows(input.budgets).filter(b => num(b.fiscalYear) === fiscalYear && /^(active|approved)$/i.test(str(b.status)));
   const byDeptMap = new Map<string, { dept: string; allocated: number; spent: number }>();
   for (const b of budgets) {
     const k = str(b.dept || b.department) || '—';
     const x = byDeptMap.get(k) || { dept: k, allocated: 0, spent: 0 };
     x.allocated += num(b.allocated ?? b.totalAllocated);
     x.spent += num(b.spent ?? b.usedAmount);
+    byDeptMap.set(k, x);
+  }
+  for (const paid of input.paidOutside || []) {
+    if (!paid.amount || (dept && departmentName(dept) !== departmentName(paid.dept))) continue;
+    const k = [...byDeptMap.keys()].find(name => departmentName(name) === departmentName(paid.dept)) || paid.dept;
+    const x = byDeptMap.get(k) || { dept: k, allocated: 0, spent: 0 };
+    x.spent += paid.amount;
     byDeptMap.set(k, x);
   }
   const byDept = [...byDeptMap.values()].sort((a, b) => b.allocated - a.allocated);

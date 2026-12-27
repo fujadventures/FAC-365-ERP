@@ -373,6 +373,7 @@ async function collect(actor: Actor): Promise<InboxItem[]> {
       status: wantsManager ? 'Awaiting manager approval' : 'Approved, awaiting order',
     });
     item.preparedByMe = mine(request);
+    item.dept = short(request.dept);
     items.push(item);
   }
 

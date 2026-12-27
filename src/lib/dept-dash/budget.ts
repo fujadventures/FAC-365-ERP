@@ -5,7 +5,8 @@
  * approved budget line the snapshot says so instead of showing zeros.
  */
 import { canonicalBudgetDept } from '@/lib/budget-plan';
-import { L, type Reader, type DeptCtx, str, num, live, is } from './core';
+import { departmentName } from '@/lib/org-rules';
+import { L, type Reader, type DeptCtx, type Row, str, num, live, is } from './core';
 
 export interface DeptBudget {
   /** Whose budget this is, e.g. "Human Resources · fiscal year 2026". */
@@ -25,24 +26,31 @@ export interface DeptBudget {
 }
 
 const APPROVED = /^(active|approved)$/i;
-const OPEN_LPO_EXCLUDED = /cancel|reject|void|closed|completed/i;
+
+export interface ApprovedMoney { lines: Row[]; approved: number; spent: number; committed: number; available: number }
+/**
+ * The one budget sum of the ERP, the same as the Organization budget page:
+ * approved lines of the year; spent = posted on the lines + paid orders outside
+ * them; committed = held on the lines + open orders outside them.
+ */
+export function approvedMoney(read: Reader, ctx: DeptCtx, depts: string[] | 'all'): ApprovedMoney {
+  const lines = read('finance_budgets', ['id', 'fiscalYear', 'dept', 'category', 'allocated', 'spent', 'status', 'isDeleted', 'data'])
+    .filter(live).filter(b => num(b.fiscalYear) === ctx.fiscalYear && is(b.status, APPROVED) && (depts === 'all' || depts.includes(canonicalBudgetDept(b.dept))));
+  const names = depts === 'all' ? null : new Set(depts.map(departmentName));
+  const outside = [...(ctx.money?.outside || [])].filter(([dept]) => !names || names.has(dept)).map(([, sum]) => sum);
+  const add = (list: number[]) => Math.round(list.reduce((sum, n) => sum + n, 0) * 100) / 100;
+  const approved = add(lines.map(b => num(b.allocated)));
+  const spent = add([...lines.map(b => num(b.spent)), ...outside.map(o => o.paid)]);
+  const committed = add([...lines.map(b => ctx.money?.committed.get(str(b.id)) || 0), ...outside.map(o => o.open)]);
+  return { lines, approved, spent, committed, available: add([approved, -spent, -committed]) };
+}
 
 /**
  * @param depts canonical budget departments (see canonicalBudgetDept), or 'all' for the whole Centre.
  */
 export function buildBudgetSnapshot(read: Reader, ctx: DeptCtx, depts: string[] | 'all', name: L, go: string): DeptBudget {
   const { fiscalYear } = ctx;
-  const mine = (dept: unknown) => depts === 'all' || depts.includes(canonicalBudgetDept(dept));
-  const lines = read('finance_budgets', ['id', 'fiscalYear', 'dept', 'category', 'allocated', 'spent', 'status', 'isDeleted', 'data'])
-    .filter(live)
-    .filter(b => num(b.fiscalYear) === fiscalYear && is(b.status, APPROVED) && mine(b.dept));
-  const approved = lines.reduce((s, b) => s + num(b.allocated), 0);
-  const spent = lines.reduce((s, b) => s + num(b.spent), 0);
-  const committed = read('lpos', ['id', 'amount', 'dept', 'status', 'paymentStatus', 'isDeleted'])
-    .filter(live)
-    .filter(p => mine(p.dept) && !is(p.status, OPEN_LPO_EXCLUDED) && !is(p.paymentStatus, /^paid$/i))
-    .reduce((s, p) => s + num(p.amount), 0);
-  const available = approved - spent - committed;
+  const { lines, approved, spent, committed, available } = approvedMoney(read, ctx, depts);
   const used = approved > 0 ? (spent + committed) / approved : 0;
   const status: DeptBudget['status'] = approved <= 0 ? 'none' : used > 1 ? 'over' : used >= 0.85 ? 'watch' : 'ok';
 

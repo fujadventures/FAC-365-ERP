@@ -83,7 +83,7 @@ function openChanges(db: SqlJsDatabase, id: string, pay: boolean): DetailChange[
   }));
 }
 
-const liveDocs = (db: SqlJsDatabase) => queryAll(db, 'employee_documents').filter(row => !row.deletedAt && !['Deleted', 'Replaced'].includes(text(row.status)));
+export const liveDocs = (db: SqlJsDatabase) => queryAll(db, 'employee_documents').filter(row => !row.deletedAt && !['Deleted', 'Replaced'].includes(text(row.status)));
 /** `assignedEmp` holds "نعم" (yes) in the imported register, so it never names anyone. */
 const holderOf = (asset: Rec) => [asset.custodian, asset.assignedTo].map(text).find(name => name && name !== 'نعم') || '';
 const knownAs = (db: SqlJsDatabase, employee: Rec) => knownNames(db).find(person => person.id === text(employee.id))!;

@@ -26,18 +26,21 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
   const lateMiles = miles.filter(m => isDate(day(m.dueDate)) && day(m.dueDate) < today);
   const dueSoon = miles.filter(m => isDate(day(m.dueDate)) && day(m.dueDate) >= today && daysBetween(today, day(m.dueDate)) <= 14);
 
-  const alloc = read('event_finance_allocations', ['eventId', 'amount', 'status']).filter(a => byId.has(str(a.eventId)) && !is(a.status, /reject|cancel/i));
+  // Event Finance's own figures: only a released budget counts, and spending is posted orders, expenses and approved bills.
+  const purse = [...(ctx.eventMoney || [])].filter(([id]) => byId.has(id));
+  const budgeted = purse.filter(([, m]) => m.budget > 0);
   const advances = read('event_finance_advances', ['id', 'eventId', 'requester', 'purpose', 'amount', 'status', 'returned', 'date', 'settlementDue']).filter(a => byId.has(str(a.eventId)));
   const bills = read('event_finance_bills', ['id', 'advanceId', 'description', 'amount', 'status', 'uploadedAt', 'supplier']);
   const advIds = new Set(advances.map(a => str(a.id)));
-  const spentBills = bills.filter(b => is(b.status, /approved|verified|paid/i));
-  const approvedBudget = alloc.reduce((s, a) => s + aed(a.amount), 0);
-  const spent = spentBills.reduce((s, b) => s + aed(b.amount), 0);
+  const approvedBudget = budgeted.reduce((s, [, m]) => s + m.budget, 0);
+  const spent = purse.reduce((s, [, m]) => s + m.spent, 0);
   const plannedBudget = events.reduce((s, e) => s + num(e.budget), 0);
   const reviewDue = events.filter(e => is(e.status, /post-event|review|evaluation/i));
 
-  const advWaiting = advances.filter(a => is(a.status, /^(requested|pending|submitted)$/i));
+  const advWaiting = advances.filter(a => is(a.status, /^(requested|verified|pending|submitted)$/i));
   const billsWaiting = bills.filter(b => is(b.status, /^(pending|submitted|uploaded)$/i) && (!str(b.advanceId) || advIds.has(str(b.advanceId))));
+  const requests = read('event_requests', ['id', 'title', 'status', 'requester', 'requestedBy', 'createdBy', 'createdDate', 'softDeleted']).filter(live).filter(r => is(r.status, /^(submitted|under review)$/i));
+  const buys = unpack(read('event_records', ['id', 'kind', 'data'])).filter(r => is(r.kind, /^(purchase|budget-request)$/) && r.status === 'Waiting approval' && (!str(r.eventId) || byId.has(str(r.eventId))));
   const guests = unpack(read('event_attendees', ['id', 'eventId', 'registrationStatus', 'attendanceStatus', 'checkInTime', 'data']));
   const seats = read('events', ['id', 'maxCapacity', 'expectedCapacity']);
   const placesOf = (id: unknown) => { const row = seats.find(e => e.id === id); return num(row?.maxCapacity) || num(row?.expectedCapacity); };
@@ -51,14 +54,9 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
     ...billsWaiting.map(b => ({ key: 'bill' + b.id, title: L(`Bill to verify · AED ${money(aed(b.amount))}`, `فاتورة للتحقق · ${money(aed(b.amount))} درهم`), meta: [str(b.supplier), str(b.description)].filter(Boolean).join(' · ').slice(0, 70), date: day(b.uploadedAt), late: false, go: '/finance/event-finance', action: REVIEW, tone: 'gry' as const })),
   ];
 
-  const allocByEvent = new Map<string, number>();
-  for (const a of alloc) allocByEvent.set(str(a.eventId), (allocByEvent.get(str(a.eventId)) || 0) + aed(a.amount));
-  const spentByEvent = new Map<string, number>();
-  const advEvent = new Map(advances.map(a => [str(a.id), str(a.eventId)]));
-  for (const b of spentBills) { const ev = advEvent.get(str(b.advanceId)); if (ev) spentByEvent.set(ev, (spentByEvent.get(ev) || 0) + aed(b.amount)); }
-  const budgetRows = [...allocByEvent.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, amt]) => ({
-    label: L(str(byId.get(id)?.title) || id, str(byId.get(id)?.title) || id), value: amt, display: money(amt),
-    note: L(`${pctLabel(spentByEvent.get(id) || 0, amt)} spent`, `${pctLabel(spentByEvent.get(id) || 0, amt)} مصروف`),
+  const budgetRows = budgeted.slice().sort((a, b) => b[1].budget - a[1].budget).slice(0, 5).map(([id, m]) => ({
+    label: L(str(byId.get(id)?.title) || id, str(byId.get(id)?.title) || id), value: m.budget, display: money(m.budget),
+    note: L(`${pctLabel(m.spent, m.budget)} spent`, `${pctLabel(m.spent, m.budget)} مصروف`), tone: m.spent > m.budget ? 'red' as const : undefined,
   }));
 
   const alertEn: string[] = [], alertAr: string[] = [];
@@ -74,8 +72,8 @@ export function buildEvents(read: Reader, ctx: DeptCtx): DeptData {
     kpis: enrich(ctx, [
       { key: 'upcoming', label: L('Upcoming events', 'فعاليات قادمة'), value: upcomingEv.length, meta: next ? L(`Next: ${str(next.title)} · ${day(next.startDate)}`, `التالية: ${str(next.title)} · ${day(next.startDate)}`) : L('None scheduled', 'لا فعاليات مجدولة'), color: '#005172' },
       { key: 'month', label: L('Events this month', 'فعاليات هذا الشهر'), value: thisMonth.length, meta: L(`${events.length} active events in total`, `${events.length} فعالية نشطة إجمالًا`), color: '#4B471A' },
-      { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: waiting.length + advWaiting.length + billsWaiting.length, meta: L('Events, advances and bills', 'فعاليات وسلف وفواتير'), color: '#9A6B0F' },
-      { key: 'budget', label: L('Approved event budget', 'ميزانية الفعاليات المعتمدة'), value: approvedBudget ? money(approvedBudget) : (plannedBudget ? money(plannedBudget) : 0), unit: 'AED', meta: approvedBudget ? L(`${alloc.length} finance allocations`, `${alloc.length} تخصيصات مالية`) : L('Planned on event records', 'المخطط في سجلات الفعاليات'), color: '#005172' },
+      { key: 'approvals', label: L('Approvals waiting', 'اعتمادات بالانتظار'), value: waiting.length + requests.length + buys.length + advWaiting.length + billsWaiting.length, meta: L('Events, requests, purchases and advances', 'فعاليات وطلبات ومشتريات وسلف'), color: '#9A6B0F' },
+      { key: 'budget', label: L('Approved event budget', 'ميزانية الفعاليات المعتمدة'), value: approvedBudget ? money(approvedBudget) : (plannedBudget ? money(plannedBudget) : 0), unit: 'AED', meta: approvedBudget ? L(`${budgeted.length} finance ${budgeted.length === 1 ? 'allocation' : 'allocations'}`, `${budgeted.length} تخصيصات مالية`) : L('Planned on event records', 'المخطط في سجلات الفعاليات'), color: '#005172' },
       { key: 'spent', label: L('Spent', 'المصروف'), value: money(spent), unit: 'AED', meta: L(`${pctLabel(spent, approvedBudget)} of approved budget`, `${pctLabel(spent, approvedBudget)} من المعتمد`), color: '#A85622' },
       { key: 'miles', label: L('Milestones due', 'مراحل مستحقة'), value: dueSoon.length + lateMiles.length, meta: L(`${lateMiles.length} overdue · next 14 days`, `${lateMiles.length} متأخرة · 14 يومًا`), color: '#8E2A22', tone: lateMiles.length ? 'red' : undefined },
       { key: 'review', label: L('Post-event reviews', 'مراجعات ما بعد الفعالية'), value: reviewDue.length, meta: L('Waiting for the evaluation report', 'بانتظار تقرير التقييم'), color: '#5A5750' },

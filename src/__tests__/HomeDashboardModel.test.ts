@@ -44,6 +44,15 @@ describe('buildHome', () => {
     expect(h.budget.byDept[0]).toEqual({ dept: 'Finance', allocated: 60000000, spent: 0 });
   });
 
+  it('counts approved lines only, and adds the paid orders no budget line knows about', () => {
+    const budgets = [...base.budgets, { dept: 'Events', fiscalYear: '2026', allocated: 5000, spent: 50, status: 'Draft', isDeleted: 0 }, { dept: 'Events', fiscalYear: '2026', allocated: 7000, spent: 0, status: 'Rejected', isDeleted: 0 }];
+    const input = { ...base, budgets, paidOutside: [{ dept: 'Events', amount: 300 }, { dept: 'Training', amount: 40 }] };
+    const all = buildHome(input, { today, fiscalYear: 2026, dept: null }).budget;
+    expect(all).toMatchObject({ lines: 4, total: 60400000, spent: 440 });
+    expect(all.byDept.find(row => row.dept === 'Events')).toEqual({ dept: 'Events', allocated: 200000, spent: 300 });
+    expect(buildHome(input, { today, fiscalYear: 2026, dept: 'Events' }).budget).toMatchObject({ lines: 1, total: 200000, spent: 300 });
+  });
+
   it('counts purchase orders that are not cancelled, by month', () => {
     const h = buildHome(base, { today, fiscalYear: 2026, dept: null });
     expect(h.pos.count).toBe(2);

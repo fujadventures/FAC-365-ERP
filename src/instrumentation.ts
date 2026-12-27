@@ -41,6 +41,18 @@ export async function register() {
     console.error('[exploration] failed to start the field watch:', err);
   }
   try {
+    const { startDestinationJobs } = await import('@/lib/destination-jobs');
+    startDestinationJobs();
+  } catch (err) {
+    console.error('[destinations] failed to start the ranger watch:', err);
+  }
+  try {
+    const { startHrJobs } = await import('@/lib/hr-jobs');
+    startHrJobs();
+  } catch (err) {
+    console.error('[hr] failed to start the daily checks:', err);
+  }
+  try {
     const { startStrategyJobs } = await import('@/lib/strategy-jobs');
     startStrategyJobs();
   } catch (err) {

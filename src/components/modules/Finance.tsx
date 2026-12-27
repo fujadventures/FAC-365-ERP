@@ -947,7 +947,7 @@ export default function Finance() {
                 canManage={isFinanceAdmin}
                 onCreate={() => { setEditId(null); setShowForm('budget'); }}
               />
-              : <FinanceBudgetsV2 />
+              : <FinanceBudgetsV2 budgets={displayedBudgets} onSaved={acceptBudget} />
           )}
           {(view as string) === 'budget-legacy' && (
             <>

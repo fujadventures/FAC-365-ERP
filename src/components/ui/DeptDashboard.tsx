@@ -129,13 +129,15 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
     const doneWeek = all.filter(r => (r.submittedBy === me || r.assignedTo === me) && Date.parse(r.resolvedDate || '') >= weekAgo).length;
     const dueToday = openMine.concat(needsMe).filter(r => String(r.dueDate || '').slice(0, 10) === today).length;
     const toDept = all.filter(r => reqGroup(r) === 'pending' && codes.includes(String(r.targetDept || '').toLowerCase()));
+    // Only the person asked, a manager of the department or the organisation may answer. A catalogue request is in the approval inbox already.
+    const toAnswer = toDept.filter(r => !r.serviceId && r.submittedBy !== me && (data?.manages || r.assignedTo === me || r.assignedOfficer === me));
     const lateDept = all.filter(r => codes.includes(String(r.targetDept || '').toLowerCase()) && isOverdue(r, now));
-    return { needsMe, openMine, returned: openMine.filter(r => reqGroup(r) === 'returned').length, approvedToday, returnedToday, doneWeek, dueToday, submittedToday: mine.filter(r => String(r.date).slice(0, 10) === today).length, toDept, lateDept };
-  }, [requests, requestDepts, me, myName, now]);
+    return { needsMe, openMine, returned: openMine.filter(r => reqGroup(r) === 'returned').length, approvedToday, returnedToday, doneWeek, dueToday, submittedToday: mine.filter(r => String(r.date).slice(0, 10) === today).length, toAnswer, lateDept };
+  }, [requests, requestDepts, me, myName, data?.manages, now]);
 
   const decisions = useMemo(() => {
     const ageDays = (d: string) => { const ts = Date.parse(d); return Number.isFinite(ts) ? Math.floor((now.getTime() - ts) / 864e5) : 0; };
-    const fromReq = w.toDept.map(r => ({
+    const fromReq = w.toAnswer.map(r => ({
       key: 'r' + r.id, late: isOverdue(r, now), date: String(r.date || '').slice(0, 10),
       title: `${catName(r.category || r.type || '', ar) || t('Request', 'طلب')} · ${r.id}`,
       meta: `${isOverdue(r, now) ? t('Overdue', 'متأخر') + ' · ' : ''}${holderOf(r)} · ${ageDays(r.date)} ${t('days', 'يوم')}`,
@@ -144,7 +146,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
     const fromSrv = (data?.decisions || []).map(d => ({ key: d.key, late: d.late, date: d.date, title: tl(d.title), meta: d.meta, go: d.go, action: tl(d.action), tone: d.tone }));
     return [...fromReq, ...fromSrv].sort((a, b) => Number(b.late) - Number(a.late) || a.date.localeCompare(b.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w.toDept, data, now, ar]);
+  }, [w.toAnswer, data, now, ar]);
 
   if (!currentUser) return null;
 
@@ -152,7 +154,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
   const greet = ar ? (hour < 12 ? 'صباح الخير' : 'مساء الخير') : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const dateLine = ar ? `${DAY_AR[now.getDay()]} ${now.getDate()} ${MONTH_AR[now.getMonth()]} ${now.getFullYear()}` : `${DAY_EN[now.getDay()]} ${now.getDate()} ${MONTH_LONG[now.getMonth()]} ${now.getFullYear()}`;
   const nDec = decisions.length;
-  const summary = nDec === 0 ? t('Nothing in this department is waiting for a decision.', 'لا يوجد في هذه الوحدة ما ينتظر قرارًا.') : ar ? `${nDec} بانتظار القرار.` : `${nDec} ${nDec === 1 ? 'item is' : 'items are'} waiting for a decision.`;
+  const summary = nDec === 0 ? t('Nothing here is waiting for your decision.', 'لا يوجد هنا ما ينتظر قرارك.') : ar ? `${nDec} بانتظار قرارك.` : `${nDec} ${nDec === 1 ? 'item is' : 'items are'} waiting for your decision.`;
   const asOf = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const nMe = w.needsMe.length;
   const deadlines = data?.deadlines || [];
@@ -294,7 +296,7 @@ export default function DeptDashboard({ dept, actions, requestDepts = [], approv
           <header className="h-nh"><h2>{t('Needs your decision', 'يحتاج قرارك')}</h2><span className="h-mute">{t('Overdue first', 'المتأخر أولًا')}</span><span className="h-pill h-amb">{ar ? `${nDec} مفتوح` : `${nDec} open`}</span>{canOpen(currentUser, approvalsGo, dept) && <button type="button" className="h-link" onClick={() => go(approvalsGo)}>{t('All approvals', 'كل الاعتمادات')}</button>}</header>
           {nDec === 0 ? (!data ? <p className="h-mute">{t('Loading…', 'جارٍ التحميل…')}</p> : (
             <div className="h-clear">
-              <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing is waiting for a decision in this department.', 'لا يوجد ما ينتظر قرارًا في هذه الإدارة.')}</em></div></div>
+              <div className="h-clear-ok"><span className="h-clear-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.2 4.2L19 7" /></svg></span><div><b>{t('All clear', 'لا شيء معلق')}</b><em>{t('Nothing here is waiting for your decision.', 'لا يوجد هنا ما ينتظر قرارك.')}</em></div></div>
               {deadlines.length > 0 && <>
                 <p className="h-clear-h">{t('Coming up next', 'القادم')}</p>
                 <ul className="h-dl">{deadlines.slice(0, 3).map((d, i) => (

@@ -62,11 +62,11 @@ async function settle(work: unknown): Promise<SaveResult> {
   }
 }
 
-/** Files travel as JSON [{ name, size, data }]; anything over 10 MB is left out and named in `tooBig`. */
-async function readFiles(input: HTMLInputElement) {
+/** Files travel as JSON [{ name, size, data }]; anything over the limit is left out and named in `tooBig`. */
+async function readFiles(input: HTMLInputElement, maxMb = 10) {
   const picked = Array.from(input.files ?? []);
   input.value = '';
-  const fits = picked.filter(f => f.size <= 10 * 1024 * 1024);
+  const fits = picked.filter(f => f.size <= maxMb * 1024 * 1024);
   const files = await Promise.all(fits.map(f => new Promise<{ name: string; size: number; data: string }>(res => {
     const r = new FileReader();
     r.onload = () => res({ name: f.name, size: f.size, data: String(r.result) });
@@ -91,17 +91,17 @@ const fileKinds = (video?: boolean, gpx?: boolean | 'only', mail?: boolean) => g
   : { words: ['PDF, JPG, PNG', video && 'MP4', gpx && 'GPX', mail && 'saved email'].filter(Boolean).join(', '), accept: ['.pdf,.jpg,.jpeg,.png', video && '.mp4', gpx && '.gpx', mail && '.eml,.msg'].filter(Boolean).join(',') };
 
 /** The design's drop area for the file fields of a form or a question window. */
-export function FileField({ id, value, video, gpx, mail, onChange, onTooBig }: { id: string; value?: string; video?: boolean; gpx?: boolean | 'only'; mail?: boolean; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
+export function FileField({ id, value, video, gpx, mail, maxMb = 10, onChange, onTooBig }: { id: string; value?: string; video?: boolean; gpx?: boolean | 'only'; mail?: boolean; maxMb?: number; onChange: (value: string) => void; onTooBig: (names: string[]) => void }) {
   const list = pickedFiles(value);
   return (
     <>
       <label className="drop" htmlFor={id}>
         <Icon name="upload" size={18} />
         <span>Drop files or <u>browse</u></span>
-        <small>{fileKinds(video, gpx, mail).words} · up to 10 MB</small>
+        <small>{fileKinds(video, gpx, mail).words} · up to {maxMb} MB</small>
         <input id={id} type="file" multiple hidden accept={fileKinds(video, gpx, mail).accept}
           onChange={async e => {
-            const { files, tooBig } = await readFiles(e.target);
+            const { files, tooBig } = await readFiles(e.target, maxMb);
             if (tooBig.length) onTooBig(tooBig);
             if (files.length) onChange(JSON.stringify([...list, ...files]));
           }} />
@@ -1007,7 +1007,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                           ) : field.kind === 'textarea' ? (
                             <textarea id={id} rows={3} value={values[field.name] ?? ''} onChange={e => changeField(field.name, e.target.value)} />
                           ) : field.kind === 'file' ? (
-                            <FileField id={id} value={values[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                            <FileField id={id} value={values[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} maxMb={field.maxMb} onChange={v => changeField(field.name, v)} onTooBig={names => say(`Too large (over ${field.maxMb || 10} MB): ${names.join(', ')}`)} />
                           ) : (
                             <input
                               id={id}
@@ -1063,7 +1063,7 @@ export default function PageV2<T>({ config, rows, loading, error }: {
                       ) : field.kind === 'textarea' ? (
                         <textarea id={id} rows={3} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       ) : field.kind === 'file' ? (
-                        <FileField id={id} value={askVals[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over 10 MB): ${names.join(', ')}`)} />
+                        <FileField id={id} value={askVals[field.name]} video={field.video} gpx={field.gpx} mail={field.mail} maxMb={field.maxMb} onChange={v => setAskVals(now => ({ ...now, [field.name]: v }))} onTooBig={names => say(`Too large (over ${field.maxMb || 10} MB): ${names.join(', ')}`)} />
                       ) : (
                         <input id={id} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'money' ? 'number' : 'text'} value={askVals[field.name] ?? ''} onChange={e => setAskVals(v => ({ ...v, [field.name]: e.target.value }))} />
                       )}

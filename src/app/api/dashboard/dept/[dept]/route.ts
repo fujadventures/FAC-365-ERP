@@ -6,6 +6,9 @@ import { explorationDoors } from '@/lib/exploration-server';
 import { DEPT_DASHBOARDS, mayReadDept } from '@/lib/dept-dash/registry';
 import { periodKey, periodOf } from '@/lib/dept-dash/period';
 import { dubaiDay, fiscalYearOf } from '@/lib/dept-dash/daily';
+import { personDecisions } from '@/lib/dept-dash/decisions';
+import { inboxFor } from '@/lib/approval-inbox';
+import { canonicalBudgetDept } from '@/lib/budget-plan';
 import { deptData, mayReadSaved, savedReport, savedReports } from '@/lib/dept-dash/monthly';
 
 /**
@@ -40,10 +43,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ dept
     const today = dubaiDay();
     const period = periodOf(req.nextUrl.searchParams.get('period') || periodKey('month', today), today);
     if (!period) return NextResponse.json({ error: 'Choose a month, quarter or year that has started.' }, { status: 400, headers });
-    const data = deptData(db, dept, {
+    const figures = deptData(db, dept, {
       today, period, fiscalYear, centre: hasOrganizationAccess(user),
       user: { username: auth.username, name: String(user.name || ''), dept: String(user.dept || ''), role: String(user.role || '') },
     });
+    const manages = hasOrganizationAccess(user) || titled || (/manager|supervisor/i.test(String(user.role || '')) && entry.budgetDepts.includes(canonicalBudgetDept(user.dept)));
+    const data = personDecisions(figures, await inboxFor({ username: auth.username, name: String(user.name || ''), role: String(user.role || ''), dept: String(user.dept || '') }), manages);
     if (saved) data.saved = savedReports(db, dept);
     return NextResponse.json(data, { headers });
   } catch (e) {
